@@ -33,7 +33,8 @@
   <p>Rooms are temporary and may close when the service restarts. Read the <a href="/privacy">Privacy Policy</a> for details about the data used to run a room.</p>
   {{end}}
   <h2>Questions</h2>
-  <p>{{if development}}GitHub contact · Coming soon{{else}}Visit <a href="https://github.com/susil0311">the maintainer’s GitHub profile</a>. Please keep personal information and room codes out of public issues.{{end}}</p>
+  <p>Visit <a {{if development}}href="#coming-soon"{{else}}href="https://github.com/susil0311"{{end}}>the maintainer’s GitHub profile</a>. Please keep personal information and room codes out of public issues.</p>
 </main>
+{{if development}}<script src="/assets/site/availability.js" defer></script>{{end}}
 </body>
 </html>

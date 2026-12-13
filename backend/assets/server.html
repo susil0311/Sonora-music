@@ -9,8 +9,8 @@
   <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=11">
-  <script src="/assets/site/home.js?v=11" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=12">
+  <script src="/assets/site/home.js?v=12" defer></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -25,7 +25,7 @@
   <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
   <nav aria-label="Main"><a href="/#features">Features</a><a href="/listen-together">Listen Together</a><a href="/#support">Feed our developer</a><a href="/#faq">FAQ</a></nav>
   {{if .Listen}}{{else}}<a class="mobile-room" href="/listen-together">Join room</a>{{end}}
-  {{if development}}<span class="github" aria-disabled="true">Coming soon</span>{{else}}<a class="github" href="https://github.com/susil0311/Sonora-music">GitHub <svg><use href="#out"/></svg></a>{{end}}
+  <a class="github" {{if development}}href="#coming-soon"{{else}}href="https://github.com/susil0311/Sonora-music"{{end}}>GitHub <svg><use href="#out"/></svg></a>
 </header>
 <main id="main">
   {{if .Listen}}
@@ -44,7 +44,7 @@
       <div class="stats" aria-label="Server activity at page load"><span>Active rooms <b>{{.Parties}}</b></span><span>Room members <b>{{.Members}}</b></span></div>
     </div>
   </section>
-  <div class="wrap instructions"><h2>Start a room</h2><p>Open Listen Together in Sonora, create a room and share your invite. Friends can paste the link or six-character code above, then open Sonora to confirm.</p>{{if development}}<span class="button ghost" aria-disabled="true">Coming soon</span>{{else}}<a class="button ghost" href="/#download">Get Sonora</a>{{end}}</div>
+  <div class="wrap instructions"><h2>Start a room</h2><p>Open Listen Together in Sonora, create a room and share your invite. Friends can paste the link or six-character code above, then open Sonora to confirm.</p><a class="button ghost" {{if development}}href="#coming-soon"{{else}}href="/#download"{{end}}>Get Sonora</a></div>
   {{else}}
   <section class="hero wrap" aria-labelledby="title">
     <div class="copy">
@@ -52,7 +52,7 @@
       <h1 id="title">Your music.<br><em>Your way.</em></h1>
       <p>Stream YouTube Music, play local files and follow synced lyrics in one Android app.</p>
       <div class="actions">
-        {{if development}}<span class="button primary" aria-disabled="true">Coming soon</span>{{else}}<a class="button primary" href="#download"><svg><use href="#download-icon"/></svg>Get Sonora</a>{{end}}
+        <a class="button primary" {{if development}}href="#coming-soon"{{else}}href="#download"{{end}}><svg><use href="#download-icon"/></svg>Get Sonora</a>
         <a class="button ghost" href="#features">Explore the app</a>
       </div>
     </div>
@@ -118,6 +118,20 @@
       </article>
     </div>
   </section>
+  <section class="wrap section split lyric-cards" aria-labelledby="cards-title">
+    <div>
+      <h2 id="cards-title">Share a <em>lyrics card.</em></h2>
+      <p>Pick your favourite lines in Sonora, choose from a range of designs and share your card in any aspect ratio.</p>
+      <div class="choices" role="group" aria-label="Lyrics card preview" hidden>
+        <button aria-pressed="true">Still card</button>
+        <button aria-pressed="false">Animated card</button>
+      </div>
+    </div>
+    <div class="card-example">
+      <a href="/assets/site/mun-andhi.jpg" aria-label="View the full-size Mun Andhi lyrics card"><img loading="lazy" src="/assets/site/mun-andhi.jpg" width="948" height="1536" alt="Tamil lyrics from Mun Andhi by Harris Jayaraj with a scan-to-listen code"></a>
+      <video hidden muted playsinline loop preload="none" src="/assets/site/mun-andhi.mp4" aria-label="Animated Mun Andhi lyrics card"></video>
+    </div>
+  </section>
   <section class="wrap section">
     <div class="features">
       <article class="together" id="listen">
@@ -147,7 +161,7 @@
   <section id="download" class="wrap section downloads">
     <div><h2>Get <em>Sonora.</em></h2>
       <p>Android phones · Android TV · Wear OS</p></div>
-    {{if development}}<span class="button primary" aria-disabled="true">Coming soon</span>{{else}}<a class="button primary" href="https://github.com/susil0311/Sonora-music/releases">GitHub Releases <svg><use href="#out"/></svg></a>{{end}}
+    <a class="button primary" {{if development}}href="#coming-soon"{{else}}href="https://github.com/susil0311/Sonora-music/releases"{{end}}>GitHub Releases <svg><use href="#out"/></svg></a>
   </section>
   <section id="support" class="wrap panel">
     <h3>Feed our developer <small>Pay with UPI</small></h3>
@@ -173,7 +187,7 @@
       <details class="answer"><summary>Do I need an account?</summary><p>You can start listening without one. Sign in to access your YouTube Music library or join a Listen Together room.</p></details>
       <details class="answer"><summary>How do I invite friends?</summary><p>Open Listen Together in Sonora, start a room and share the invite link or six-character code. Friends can open the link on their phones or enter the code <a href="/listen-together">on the room page</a>.</p></details>
       <details class="answer"><summary>Can I listen offline?</summary><p>Yes. Play local files and music you’ve downloaded in Sonora. Shared rooms need an internet connection.</p></details>
-      <details class="answer"><summary>Where can I report a problem?</summary><p>{{if development}}GitHub Issues · Coming soon{{else}}Visit <a href="https://github.com/susil0311/Sonora-music/issues">GitHub Issues</a> and include your device, app version and the steps to reproduce it.{{end}}</p></details>
+      <details class="answer"><summary>Where can I report a problem?</summary><p>Visit <a {{if development}}href="#coming-soon"{{else}}href="https://github.com/susil0311/Sonora-music/issues"{{end}}>GitHub Issues</a> and include your device, app version and the steps to reproduce it.</p></details>
     </div>
   </section>
   {{end}}
@@ -184,8 +198,9 @@
   <div class="notices">
     <p>Sonora is an independent project. It is not affiliated with or endorsed by YouTube, Google or Apple. Use Sonora at your own discretion. See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Service</a>.</p>
     <p>The album artwork, song titles, artist names, lyrics and audio preview on this site illustrate Sonora’s features. All rights remain with the respective artists, labels, publishers and other rights holders.</p>
-    <p>Built with ❤️ by {{if development}}@susil0311 · GitHub · Coming soon{{else}}<a href="https://github.com/susil0311">@susil0311</a>{{end}}</p>
+    <p>Built with ❤️ by <a {{if development}}href="#coming-soon"{{else}}href="https://github.com/susil0311"{{end}}>@susil0311</a></p>
   </div>
 </footer>
+{{if development}}<script src="/assets/site/availability.js" defer></script>{{end}}
 </body>
 </html>

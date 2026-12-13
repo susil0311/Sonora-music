@@ -230,11 +230,6 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
  footer{padding-block:25px}
  .notices{font-size:12px;line-height:1.55}
 }
-[aria-disabled=true]{pointer-events:none;opacity:.82}
-@media(max-width:410px){
- header:has(.github[aria-disabled]) .mobile-room{margin-right:6px;font-size:11px}
- .github[aria-disabled]{font-size:11px;padding:8px;white-space:nowrap}
-}
 .replay{text-align:center;background:#141315;border:1px solid var(--line)}
 .replay h3{margin:6px 0 10px;font-size:24px}
 .recap{container-type:inline-size;max-width:380px;margin:24px auto 0}
@@ -250,3 +245,11 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
 .recap-controls button{width:46px;height:44px;font:30px/1 sans-serif;color:#ddd}
 .recap-controls button:hover{color:var(--accent)}
 @media(max-width:580px){.features .replay{padding:20px 7px 6px}.replay p{padding-inline:12px}}
+.lyric-cards h2{margin-bottom:14px}
+.card-example{width:min(224px,72%);margin:auto;aspect-ratio:948/1536}
+.card-example a,.card-example img,.card-example video{display:block;width:100%;height:100%;object-fit:contain;border-radius:16px}
+.card-example{filter:drop-shadow(0 12px 20px #0005)}
+@media(max-width:410px){
+ header:has(.github[href="#coming-soon"]) .mobile-room{margin-right:6px;font-size:11px}
+ .github[href="#coming-soon"]{font-size:11px;padding:8px;white-space:nowrap}
+}

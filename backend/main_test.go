@@ -629,7 +629,7 @@ func TestLandingJoin(t *testing.T) {
 func TestLandingAssets(t *testing.T) {
 	mux := http.NewServeMux()
 	registerLanding(mux)
-	for _, name := range []string{"lyrics-55.mp4", "lyrics-56.mp4", "screen-player.jpg", "screen-library.jpg", "screen-pipeline.jpg", "screen-integrations.jpg", "screen-together.jpg", "screen-home.jpg", "lyrics-55.jpg", "lyrics-56.jpg", "support.svg", "stan.mp3", "stan.jpg", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
+	for _, name := range []string{"mun-andhi.mp4", "lyrics-55.mp4", "lyrics-56.mp4", "screen-player.jpg", "screen-library.jpg", "screen-pipeline.jpg", "screen-integrations.jpg", "screen-together.jpg", "mun-andhi.jpg", "screen-home.jpg", "lyrics-55.jpg", "lyrics-56.jpg", "support.svg", "stan.mp3", "stan.jpg", "availability.js", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
 		req := httptest.NewRequest(http.MethodGet, "/assets/site/"+name, nil)
 		req.Header.Set("Range", "bytes=0-15")
 		res := httptest.NewRecorder()
@@ -684,7 +684,7 @@ func TestPublicDevelopmentLinks(t *testing.T) {
 			body := res.Body.String()
 			hidden := mode == "true"
 			if res.Code != http.StatusOK || strings.Contains(body, "https://github.com/") == hidden ||
-				strings.Contains(body, "Coming soon") != hidden {
+				strings.Contains(body, `href="#coming-soon"`) != hidden || strings.Contains(body, "Coming soon") {
 				t.Errorf("Unexpected public links on %s with DEVELOPMENT=%q", path, mode)
 			}
 		}

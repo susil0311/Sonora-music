@@ -210,3 +210,23 @@ if (listener) {
   controls.lastElementChild.onclick = () => advance(1);
   controls.hidden = false;
 }
+
+const cardsSection = document.querySelector('.lyric-cards');
+if (cardsSection) {
+  const choices = cardsSection.querySelector('.choices');
+  const still = cardsSection.querySelector('a');
+  const video = cardsSection.querySelector('video');
+  function showCard(animated) {
+    choices.firstElementChild.setAttribute('aria-pressed', !animated);
+    choices.lastElementChild.setAttribute('aria-pressed', animated);
+    still.hidden = animated;
+    video.hidden = !animated;
+    if (animated) video.play().catch(() => {
+      if (!video.hidden) showCard(false);
+    });
+    else video.pause();
+  }
+  choices.firstElementChild.onclick = () => showCard(false);
+  choices.lastElementChild.onclick = () => showCard(true);
+  choices.hidden = false;
+}
