@@ -9,8 +9,8 @@
   <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=8">
-  <script src="/assets/site/home.js?v=8" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=9">
+  <script src="/assets/site/home.js?v=9" defer></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -50,7 +50,7 @@
     <div class="copy">
       <div class="eyebrow"><svg><use href="#bars"/></svg> Open source music player</div>
       <h1 id="title">Your music.<br><em>Your way.</em></h1>
-      <p>Play your local collection and stream from YouTube Music in one Android app. Follow every word, tune your sound and take your favourites offline.</p>
+      <p>Stream YouTube Music, play local files and follow synced lyrics in one Android app.</p>
       <div class="actions">
         <a class="button primary" href="#download"><svg><use href="#download-icon"/></svg>Get Sonora</a>
         <a class="button ghost" href="#features">Explore the app</a>
@@ -63,44 +63,40 @@
   </section>
   <section id="features" class="wrap section split tour">
     <div class="phone tour-phone">
-      <img src="/assets/site/screen-library.jpg" loading="lazy" alt="Sonora Library" id="tour-screen">
+      <video muted playsinline loop preload="none" poster="/assets/site/lyrics-55.jpg" src="/assets/site/lyrics-55.mp4" aria-label="Naan Un synced Tamil lyrics, first recording"></video>
+      <video hidden muted playsinline loop preload="none" poster="/assets/site/lyrics-56.jpg" src="/assets/site/lyrics-56.mp4" aria-label="Naan Un synced Tamil lyrics, second recording"></video>
+      <img hidden src="/assets/site/screen-library.jpg" loading="lazy" alt="Sonora Library" id="tour-screen">
     </div>
     <div>
       <div class="eyebrow">Inside Sonora</div>
-      <h2>From the first tap<br>to the <em>last note.</em></h2>
+      <h2>Take a <em>tour.</em></h2>
       <div class="choices" aria-label="Explore app screens" role="group">
-        <button data-screen="library" aria-pressed="true">Library</button>
+        <button data-screen="lyrics" aria-pressed="true">Lyrics</button>
+        <button data-screen="library" aria-pressed="false">Library</button>
         <button data-screen="home" aria-pressed="false">Home</button>
         <button data-screen="player" aria-pressed="false">Player</button>
         <button data-screen="pipeline" aria-pressed="false">Audio Pipeline</button>
       </div>
       <div aria-live="polite">
-        <p id="library-info">Your liked songs, playlists, downloads and local files live side by side. See your listening time at a glance.</p>
+        <div id="lyrics-info">
+          <p>Follow the Tamil lyrics of “Naan Un” as each word lights up.</p>
+          <div class="clip-tools">
+      <div class="choices" role="group" aria-label="Choose a screen recording">
+        <button data-clip="0" aria-pressed="true">Take 01</button>
+        <button data-clip="1" aria-pressed="false">Take 02</button>
+      </div>
+      <button class="button ghost" id="demo-toggle">Play demo</button>
+          </div>
+        </div>
+        <p id="library-info" hidden>Your liked songs, playlists, downloads and local files live side by side. See your listening time at a glance.</p>
         <p id="home-info" hidden>Pick a mood, find a podcast or sign in to bring your YouTube Music library into Sonora.</p>
         <p id="player-info" hidden>Jump to the best part, follow the next lyric or change the output device without leaving the player.</p>
         <p id="pipeline-info" hidden>Trace a lossless track from source to output. See the FLAC bit depth, decoder format and sample rate at each step.</p>
       </div>
     </div>
   </section>
-  <section class="wrap section split demos">
-    <div>
-      <div class="eyebrow">Synced lyrics · Naan Un</div>
-      <h2>Sing along in<br><em>your language.</em></h2>
-      <p>Watch the Tamil lyrics move with the vocals. Each line comes into focus as the last one fades.</p>
-      <div class="choices" role="group" aria-label="Choose a screen recording">
-        <button data-clip="0" aria-pressed="true">Take 01</button>
-        <button data-clip="1" aria-pressed="false">Take 02</button>
-      </div>
-      <button class="button ghost" id="demo-toggle">Play demo</button>
-    </div>
-    <div class="phone demo-phone">
-      <video muted playsinline loop preload="none" poster="/assets/site/lyrics-55.jpg" src="/assets/site/lyrics-55.mp4" aria-label="Naan Un synced Tamil lyrics, first recording"></video>
-      <video hidden muted playsinline loop preload="none" poster="/assets/site/lyrics-56.jpg" src="/assets/site/lyrics-56.mp4" aria-label="Naan Un synced Tamil lyrics, second recording"></video>
-    </div>
-  </section>
-  <section class="wrap section">
-    <div class="eyebrow">Interactive preview · Stan</div>
-    <h2>Hear it. <em>Follow it.</em></h2>
+  <details class="wrap fold" id="preview">
+    <summary>Play Stan <small>24 sec · Synced lyrics</small></summary>
     <div class="split sampler">
     <div class="stage">
       <div class="disc" aria-hidden="true"><div><img alt="" src="/assets/sonora-logo.png" width="48" height="48"></div></div>
@@ -127,12 +123,12 @@
         <h3>Follow every word</h3><p>Watch lyrics light up in time with the music. Switch to a translation or share a favourite line.</p>
       </article>
     </div>
-  </section>
+  </details>
   <section class="wrap section">
     <div class="features">
       <article class="together" id="listen">
         <div class="eyebrow"><span class="dot"></span> Listen Together</div>
-        <h2>One queue,<br><em>anywhere.</em></h2>
+        <h2>One queue, <em>anywhere.</em></h2>
         <p>Start a listening room in Sonora and invite friends to pick the next track together.</p>
         <a class="button primary" href="/listen-together">Join a room <svg><use href="#arrow"/></svg></a>
       </article>
@@ -143,19 +139,15 @@
     </div>
     <p class="services">YouTube Music <i></i> Spotify playlists <i></i> Last.fm <i></i> ListenBrainz <i></i> Discord <i></i> Android Auto</p>
   </section>
-  <section id="download" class="wrap section split">
-    <div><div class="eyebrow">Downloads</div><h2>Get <em>Sonora.</em></h2>
-      <p>Open GitHub Releases and choose the APK for your device under Assets.</p></div>
-    <div class="builds">
-      <a href="https://github.com/susil0311/Sonora-music/releases"><span>Android phone<small>Mobile APK</small></span><svg><use href="#out"/></svg></a>
-      <a href="https://github.com/susil0311/Sonora-music/releases"><span>Android TV<small>TV APK</small></span><svg><use href="#out"/></svg></a>
-      <a href="https://github.com/susil0311/Sonora-music/releases"><span>Wear OS<small>Wear OS APK</small></span><svg><use href="#out"/></svg></a>
-    </div>
+  <section id="download" class="wrap section downloads">
+    <div><h2>Get <em>Sonora.</em></h2>
+      <p>Android phones · Android TV · Wear OS</p></div>
+    <a class="button primary" href="https://github.com/susil0311/Sonora-music/releases">GitHub Releases <svg><use href="#out"/></svg></a>
   </section>
-  <section id="support" class="wrap section split" aria-labelledby="support-title">
+  <details id="support" class="wrap fold">
+    <summary>Support Sonora <small>Pay with UPI</small></summary>
+    <div class="split donation">
     <div>
-      <div class="eyebrow">Support Sonora</div>
-      <h2 id="support-title">Feed our <em>developer.</em></h2>
       <p>Enjoying Sonora? Help Susil keep the music playing with an optional one-time contribution.</p>
       <div class="actions">
         <a class="button primary" href="upi://pay?pa=iamsusil@fam&amp;pn=Susil%20Kumar&amp;cu=INR">Pay with UPI <svg aria-hidden="true"><use href="#out"/></svg></a>
@@ -168,7 +160,8 @@
       <img src="/assets/site/support.svg" width="205" height="205" loading="lazy" alt="Scan to support Susil Kumar via UPI">
       <figcaption>Scan with your UPI app. Choose an amount and check the recipient before you pay.</figcaption>
     </figure>
-  </section>
+    </div>
+  </details>
   <section id="faq" class="wrap section split">
     <h2>Quick <em>answers.</em></h2>
     <div>

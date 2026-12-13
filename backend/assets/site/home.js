@@ -171,10 +171,18 @@ if (tourScreen) {
       item.setAttribute('aria-pressed', item === button);
       document.getElementById(item.dataset.screen + '-info').hidden = item !== button;
     });
+    const lyrics = button.dataset.screen === 'lyrics';
+    tourScreen.hidden = lyrics;
+    current.hidden = !lyrics;
+    if (lyrics) {
+      if (auto) startClip();
+      return;
+    }
+    current.pause();
     tourScreen.src = '/assets/site/screen-' + button.dataset.screen + '.jpg';
     tourScreen.alt = 'Sonora ' + button.textContent;
   }));
-  const clips = document.querySelectorAll('.demo-phone video');
+  const clips = document.querySelectorAll('.tour-phone video');
   const choices = document.querySelectorAll('[data-clip]');
   const toggle = document.querySelector('#demo-toggle');
   let current = clips[0];
@@ -209,11 +217,23 @@ if (tourScreen) {
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (entry.isIntersecting) entry.target.classList.add('reveal');
-        if (!entry.target.classList.contains('demo-phone')) continue;
+        if (current.hidden) continue;
         if (!entry.isIntersecting) current.pause();
         else if (auto) startClip();
       }
     });
-    document.querySelectorAll('.tour-phone,.demo-phone').forEach(phone => observer.observe(phone));
+    document.querySelectorAll('.tour-phone').forEach(phone => observer.observe(phone));
   }
 }
+
+function openPanel() {
+  const panel = document.getElementById(location.hash.slice(1));
+  if (panel?.matches('details.fold')) panel.open = true;
+}
+window.addEventListener('hashchange', openPanel);
+openPanel();
+const preview = document.querySelector('#preview');
+preview?.addEventListener('toggle', () => {
+  if (!preview.open) audio?.pause();
+  else if (audio) audio.dispatchEvent(new Event('seeked'));
+});
