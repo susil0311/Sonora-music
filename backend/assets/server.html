@@ -3,43 +3,107 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101114">
-  <title>Listen Together · Sonora</title>
-  <style>
-    :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #101114; color: #f4f4f6; }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: radial-gradient(ellipse at top, #302338 0, #101114 32rem); }
-    main { max-width: 42rem; margin: auto; padding: clamp(2rem, 8vw, 5rem) 1.25rem; }
-    header { display: flex; align-items: center; gap: .8rem; }
-    img { width: 3rem; height: 3rem; object-fit: contain; }
-    h1 { font-size: clamp(2rem, 7vw, 3.2rem); line-height: 1.1; margin: 1.5rem 0 .75rem; }
-    p { color: #c9c3cf; }
-    .online { margin-left: auto; color: #a5e5bd; }
-    dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 2rem 0; }
-    dl div { background: #1e1b24; border: 1px solid #463c51; padding: 1rem; border-radius: 1rem; }
-    dt { color: #c9c3cf; }
-    dd { margin: .25rem 0 0; font-size: 2rem; font-variant-numeric: tabular-nums; }
-    nav { display: flex; gap: 1rem; flex-wrap: wrap; }
-    a { color: #f2bcea; text-underline-offset: .2em; }
-  </style>
+  <meta name="theme-color" content="#100e10">
+  <meta name="description" content="Play your library, follow synced lyrics and listen with friends in Sonora, an independent music player for Android.">
+  <meta name="referrer" content="no-referrer">
+  <title>Sonora — Music, together</title>
+  <link rel="icon" href="/assets/sonora-logo.png">
+  <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/assets/site/home.css">
+  <script src="/assets/site/home.js" defer></script>
 </head>
 <body>
-  <main>
-    <header>
-      <img src="/assets/sonora-logo.png" width="48" height="48" alt="">
-      <strong>Sonora</strong>
-      <span class="online">Online</span>
-    </header>
-    <h1>Listen Together</h1>
-    <p>Start a room in Sonora or open an invite link to join friends.</p>
-    <dl aria-label="Server activity at page load">
-      <div><dt>Active rooms</dt><dd>{{.Parties}}</dd></div>
-      <div><dt>Room members</dt><dd>{{.Members}}</dd></div>
-    </dl>
-    <nav aria-label="Server diagnostics">
-      <a href="/healthz">Health check</a>
-      <a href="/api/stats/live">Listening stats</a>
-    </nav>
-  </main>
+<a class="skip" href="#main">Skip to content</a>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="headphones" viewBox="0 0 24 24"><path d="M3 16v-4a9 9 0 0 1 18 0v4"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="bars" viewBox="0 0 24 24"><path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-8v6"/></symbol>
+</svg>
+<header class="wrap">
+  <a class="brand" href="#main"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
+  <nav aria-label="Main"><a href="#features">Features</a><a href="#listen">Listen Together</a><a href="#faq">FAQ</a></nav>
+  <a class="github" href="https://github.com/susil0311/Sonora-music">GitHub <svg><use href="#out"/></svg></a>
+</header>
+<main id="main">
+  <section class="hero wrap" aria-labelledby="title">
+    <div class="copy">
+      <div class="eyebrow"><svg><use href="#bars"/></svg> Open source music player</div>
+      <h1 id="title">Your music.<br><em>In sync.</em></h1>
+      <p>Stream your favourites, sing along with synced lyrics and share the queue with friends on Android.</p>
+      <div class="actions">
+        <a class="button primary" href="#download"><svg><use href="#download-icon"/></svg>Get Sonora</a>
+        <a class="button ghost" href="#listen"><svg><use href="#headphones"/></svg>Join a room</a>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="disc" aria-hidden="true"><div><img alt="" src="/assets/sonora-logo.png" width="48" height="48"></div></div>
+      <div class="cover"><img src="/assets/site/afterglow.webp" alt="Album artwork for Afterglow. A listener in headphones faces the setting sun." width="920" height="920" fetchpriority="high"></div>
+      <div class="player" role="group" aria-label="Afterglow audio preview">
+        <audio id="audio" preload="metadata" src="/assets/site/afterglow.mp3" controls></audio>
+        <button class="play" aria-label="Play Afterglow" hidden>
+          <svg viewBox="0 0 24 24"><path class="start" d="M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z"/><path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>
+        </button>
+        <div class="track"><strong>Afterglow</strong><span>Sonora Sessions</span></div>
+        <div class="wave" hidden><div aria-hidden="true"></div><input type="range" aria-label="Seek audio preview" min="0" max="24" step=".1" value="0"></div>
+        <span class="time" hidden>0:24</span>
+      </div>
+    </div>
+  </section>
+  <section id="listen" class="wrap room">
+    <div>
+      <div class="eyebrow"><span class="dot"></span>Listen Together</div>
+      <h2>One queue, <em>anywhere.</em></h2>
+      <p>Start a room in the app, or enter a friend’s code to join. Everyone hears the same moment.</p>
+    </div>
+    <div>
+      <form method="get" action="/join" role="search" aria-label="Find a listening room">
+        <input name="code" aria-describedby="error" aria-label="Six-character room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" required>
+        <button class="button">Join <svg><use href="#arrow"/></svg></button>
+      </form>
+      <div id="error" role="alert">{{if .Invalid}}Enter the six letters or numbers from your invite.{{end}}</div>
+      <div class="stats" aria-label="Server activity at page load"><span>Active rooms <b>{{.Parties}}</b></span><span>Room members <b>{{.Members}}</b></span></div>
+    </div>
+  </section>
+  <section id="features" class="wrap section">
+    <div class="eyebrow">Inside Sonora</div>
+    <h2>Made for <em>repeat listens.</em></h2>
+    <div class="features">
+      <article class="lyrics">
+        <div class="lines" aria-label="Sample synced lyrics"><span>Under the evening sky</span><span>We chase the afterglow</span><span>Until the city sleeps</span></div>
+        <h3>Follow every word</h3><p>Watch lyrics light up in time with the music. Switch to a translation or share a favourite line.</p>
+      </article>
+      <article class="replay">
+        <div class="ticket" aria-label="Example Replay card"><small>SONORA &nbsp; / &nbsp; REPLAY</small><strong>24,680</strong><span>minutes listened</span><i></i></div>
+        <h3>Your year on Replay</h3><p>Look back at your most played artists, tracks and albums with a recap you can share.</p>
+      </article>
+    </div>
+    <p class="services">YouTube Music <i></i> Spotify playlists <i></i> Last.fm <i></i> ListenBrainz <i></i> Discord <i></i> Android Auto</p>
+  </section>
+  <section id="download" class="wrap section split">
+    <div><div class="eyebrow">Downloads</div><h2>Get <em>Sonora.</em></h2>
+      <p>Choose your device, sign in to GitHub and open a successful build. Under Artifacts, download the matching ZIP and extract the APK.</p></div>
+    <div class="builds">
+      <a href="https://github.com/susil0311/Sonora-music/actions/workflows/android.yml"><span>Android phone<small>sonora-mobile-universal-signed</small></span><svg><use href="#out"/></svg></a>
+      <a href="https://github.com/susil0311/Sonora-music/actions/workflows/android.yml"><span>Android TV<small>sonora-tv-universal-signed</small></span><svg><use href="#out"/></svg></a>
+      <a href="https://github.com/susil0311/Sonora-music/actions/workflows/android.yml"><span>Wear OS<small>sonora-wear-signed</small></span><svg><use href="#out"/></svg></a>
+    </div>
+  </section>
+  <section id="faq" class="wrap section split">
+    <h2>Quick <em>answers.</em></h2>
+    <div>
+      <details><summary>Do I need an account?</summary><p>You can start listening without one. Sign in to access your YouTube Music library or join a Listen Together room.</p></details>
+      <details><summary>How do I invite friends?</summary><p>Open Listen Together in Sonora, start a room and share the invite link or six-character code. Friends can open the link on their phones or enter the code <a href="#listen">above</a>.</p></details>
+      <details><summary>Can I listen offline?</summary><p>Yes. Play local files and music you’ve downloaded in Sonora. Shared rooms need an internet connection.</p></details>
+      <details><summary>Where can I report a problem?</summary><p>Visit <a href="https://github.com/susil0311/Sonora-music/issues">GitHub Issues</a> and include your device, app version and the steps to reproduce it.</p></details>
+    </div>
+  </section>
+</main>
+<footer class="wrap">
+  <a class="brand" href="#main"><img alt="" src="/assets/sonora-logo.png" width="32" height="32">Sonora</a>
+  <span>By <a href="https://github.com/susil0311">Susil Kumar</a> · Based on <a href="https://github.com/kushagrasinghx/BitChord">BitChord</a></span>
+  <a href="/healthz">Server health</a><a href="/api/stats/live">Listening stats</a>
+</footer>
 </body>
 </html>

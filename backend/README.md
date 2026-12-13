@@ -113,6 +113,8 @@ matching Kotlin's naming keeps `@SerialName` off every field.
 
 | | |
 |---|---|
+| `GET /` | Sonora landing page for browsers requesting HTML. Other clients receive JSON server status. |
+| `GET /join?code=ABC123` | Redirects to the normalized invite or back to the room form for invalid codes. |
 | `GET /healthz` | Render's health check. |
 | `GET /api/time` | `{"serverMs":…}` — a clock sample before the socket exists. |
 | `POST /api/parties` | Create a party and join it as host. Body: `userId`, `deviceId`, `displayName`, `avatarUrl?`. → `201` with `code`, `token`, `you`, `party`. Creation is capped per IP and by the service-wide party limit. |

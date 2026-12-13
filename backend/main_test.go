@@ -23,7 +23,7 @@ func setupTestServer() *httptest.Server {
 	// Each test server starts with its own party-creation allowance.
 	createLimiter = newIPRateLimiter(time.Minute, config.CreateRatePerMinute, config.RateLimitMaxEntries)
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", handleRoot)
+	registerLanding(mux)
 	mux.HandleFunc("GET /healthz", handleHealthz)
 	mux.HandleFunc("GET /api/health", handleApiHealth)
 	mux.HandleFunc("GET /api/time", handleTime)
@@ -583,7 +583,7 @@ func TestWebSocketTokenAsSubprotocol(t *testing.T) {
 	}
 }
 
-func TestRootServesDashboardAndJSON(t *testing.T) {
+func TestRootServesLandingAndJSON(t *testing.T) {
 	for _, tc := range []struct{ accept, mediaType, body string }{
 		{"text/html", "text/html", "Active rooms"},
 		{"application/json", "application/json", "sonora-listen-together"},
@@ -597,6 +597,36 @@ func TestRootServesDashboardAndJSON(t *testing.T) {
 			!strings.HasPrefix(res.Header().Get("Content-Type"), tc.mediaType) ||
 			!strings.Contains(res.Body.String(), tc.body) {
 			t.Errorf("Accept %q: got HTTP %d, %q", tc.accept, res.Code, res.Header().Get("Content-Type"))
+		}
+	}
+}
+
+func TestLandingJoin(t *testing.T) {
+	mux := http.NewServeMux()
+	registerLanding(mux)
+	for code, want := range map[string]string{
+		"ab-o1c2": "/invite/AB01C2",
+		"abc":     "/?invalid=code#listen",
+		"abcu12":  "/?invalid=code#listen",
+	} {
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/join?code="+code, nil))
+		if res.Code != http.StatusSeeOther || res.Header().Get("Location") != want {
+			t.Errorf("code %q: got %d %q, want redirect to %q", code, res.Code, res.Header().Get("Location"), want)
+		}
+	}
+}
+
+func TestLandingAssets(t *testing.T) {
+	mux := http.NewServeMux()
+	registerLanding(mux)
+	for _, name := range []string{"afterglow.mp3", "afterglow.webp", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
+		req := httptest.NewRequest(http.MethodGet, "/assets/site/"+name, nil)
+		req.Header.Set("Range", "bytes=0-15")
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, req)
+		if res.Code != http.StatusPartialContent || res.Body.Len() != 16 {
+			t.Errorf("%s: got %d, %d bytes", name, res.Code, res.Body.Len())
 		}
 	}
 }

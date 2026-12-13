@@ -63,7 +63,7 @@ func main() {
 	mux := http.NewServeMux()
 
 	// REST endpoints
-	mux.HandleFunc("GET /{$}", handleRoot)
+	registerLanding(mux)
 	mux.HandleFunc("GET /healthz", handleHealthz)
 	mux.HandleFunc("GET /api/health", handleApiHealth)
 	mux.HandleFunc("GET /api/time", handleTime)
@@ -294,7 +294,10 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 	if strings.Contains(r.Header.Get("Accept"), "text/html") {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		_ = serverPage.Execute(w, struct{ Parties, Members int }{store.Len(), store.MemberCount()})
+		_ = serverPage.Execute(w, struct {
+			Parties, Members int
+			Invalid          bool
+		}{store.Len(), store.MemberCount(), r.URL.Query().Get("invalid") == "code"})
 		return
 	}
 	jsonResponse(w, http.StatusOK, map[string]interface{}{
