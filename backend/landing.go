@@ -45,6 +45,8 @@ func handleLandingAsset(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "font/ttf")
 	case "stan.mp3":
 		w.Header().Set("Content-Type", "audio/mpeg")
+	case "support.svg":
+		w.Header().Set("Content-Type", "image/svg+xml")
 	case "stan.jpg":
 		w.Header().Set("Content-Type", "image/jpeg")
 	case "home.css", "home.js":

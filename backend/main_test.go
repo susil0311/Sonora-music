@@ -629,7 +629,7 @@ func TestLandingJoin(t *testing.T) {
 func TestLandingAssets(t *testing.T) {
 	mux := http.NewServeMux()
 	registerLanding(mux)
-	for _, name := range []string{"stan.mp3", "stan.jpg", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
+	for _, name := range []string{"support.svg", "stan.mp3", "stan.jpg", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
 		req := httptest.NewRequest(http.MethodGet, "/assets/site/"+name, nil)
 		req.Header.Set("Range", "bytes=0-15")
 		res := httptest.NewRecorder()

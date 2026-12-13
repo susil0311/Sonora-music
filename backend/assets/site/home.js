@@ -148,3 +148,17 @@ function syncLyrics(media) {
   new ResizeObserver(center).observe(rail);
 }
 if (audio) syncLyrics(audio);
+
+const copyUpi = document.querySelector('#copy-upi');
+if (copyUpi && navigator.clipboard?.writeText) {
+  copyUpi.hidden = false;
+  copyUpi.addEventListener('click', async () => {
+    const status = document.querySelector('#copy-status');
+    try {
+      await navigator.clipboard.writeText(document.querySelector('#upi-id').textContent);
+      status.textContent = 'UPI ID copied';
+    } catch {
+      status.textContent = 'Select the UPI ID above to copy it manually.';
+    }
+  });
+}

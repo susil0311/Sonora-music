@@ -9,8 +9,8 @@
   <title>Sonora — Music, together</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=6">
-  <script src="/assets/site/home.js?v=4" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=7">
+  <script src="/assets/site/home.js?v=5" defer></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -23,7 +23,7 @@
 </svg>
 <header class="wrap">
   <a class="brand" href="#top" aria-label="Sonora, back to top"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
-  <nav aria-label="Main"><a href="#features">Features</a><a href="#listen">Listen Together</a><a href="#faq">FAQ</a></nav>
+  <nav aria-label="Main"><a href="#features">Features</a><a href="#listen">Listen Together</a><a href="#support">Support</a><a href="#faq">FAQ</a></nav>
   <a class="github" href="https://github.com/susil0311/Sonora-music">GitHub <svg><use href="#out"/></svg></a>
 </header>
 <main id="main">
@@ -97,6 +97,23 @@
       <a href="https://github.com/susil0311/Sonora-music/releases"><span>Wear OS<small>Wear OS APK</small></span><svg><use href="#out"/></svg></a>
     </div>
   </section>
+  <section id="support" class="wrap section split" aria-labelledby="support-title">
+    <div>
+      <div class="eyebrow">Support Sonora</div>
+      <h2 id="support-title">Feed our <em>developer.</em></h2>
+      <p>Enjoying Sonora? Help Susil keep the music playing with an optional one-time contribution.</p>
+      <div class="actions">
+        <a class="button primary" href="upi://pay?pa=iamsusil@fam&amp;pn=Susil%20Kumar&amp;cu=INR">Pay with UPI <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <button type="button" class="button ghost" id="copy-upi" hidden>Copy UPI ID</button>
+      </div>
+      <div class="recipient">Susil Kumar · <strong id="upi-id">iamsusil@fam</strong></div>
+      <div id="copy-status" role="status"></div>
+    </div>
+    <figure class="upi-card">
+      <img src="/assets/site/support.svg" width="205" height="205" loading="lazy" alt="Scan to support Susil Kumar via UPI">
+      <figcaption>Scan with your UPI app. Choose an amount and check the recipient before you pay.</figcaption>
+    </figure>
+  </section>
   <section id="faq" class="wrap section split">
     <h2>Quick <em>answers.</em></h2>
     <div>
@@ -109,7 +126,7 @@
 </main>
 <footer class="wrap">
   <a class="brand" href="#top" aria-label="Sonora, back to top"><img alt="" src="/assets/sonora-logo.png" width="32" height="32">Sonora</a>
-  <a href="/healthz">Server health</a><a href="/api/stats/live">Listening stats</a>
+  <a href="#support">Support Sonora</a><a href="/healthz">Server health</a><a href="/api/stats/live">Listening stats</a>
   <div class="notices">
     <p>Sonora is an independent project. It is not affiliated with or endorsed by YouTube, Google or Apple. Use Sonora at your own discretion. See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Service</a>.</p>
     <p>The album artwork, song titles, artist names, lyrics and audio preview on this site illustrate Sonora’s features. All rights remain with the respective artists, labels, publishers and other rights holders.</p>

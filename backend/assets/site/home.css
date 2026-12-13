@@ -154,3 +154,10 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
 .policy h2{margin:32px 0 12px;font-size:24px;letter-spacing:-.03em}
 .policy p{color:var(--muted);line-height:1.8}
 .policy a{text-decoration:underline}
+#support .actions{margin-top:24px}
+.recipient{margin-top:18px;font-size:15px;color:var(--muted)}
+#upi-id{user-select:all;color:#fff9f4}
+#copy-status{min-height:1.6em;color:var(--accent);font-size:14px}
+.upi-card{margin:0 auto;padding:26px;max-width:355px;border:1px solid var(--line);border-radius:28px;background:linear-gradient(150deg,#442123,#191518);text-align:center}
+.upi-card img{display:block;margin:auto;border-radius:12px;max-width:100%;height:auto}
+.upi-card figcaption{margin-top:18px;font-size:14px;color:#eadedb}
