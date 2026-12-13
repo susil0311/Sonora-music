@@ -599,8 +599,8 @@ internal fun SecretMixtapeContent(
             SessionsLabel(sessionText(R.string.sessions_private_collection))
         }
         Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
-            Text(sessionText(R.string.sessions_heading_first), style = sessionsDisplay(36, 39), color = colors.ink)
-            Text(sessionText(R.string.sessions_heading_second), style = sessionsDisplay(36, 39, true), color = colors.rose)
+            Text(sessionText(R.string.sessions_heading_first), style = sessionsDisplay(32, 35), color = colors.ink)
+            Text(sessionText(R.string.sessions_heading_second), style = sessionsDisplay(32, 35, true), color = colors.rose)
         }
         Text(
             mixtape.subtitle
