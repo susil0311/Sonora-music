@@ -793,6 +793,9 @@ internal fun PlayerActionRow(
     val showLabels by PlayerSettings.showPlayerActionLabels.collectAsStateWithLifecycle()
     val inParty = rememberPartyBadge().inParty
     BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val segmentWidth = if (roomAction != null && inParty) {
+            ((maxWidth - BOTTOM_ACTION_SIZE * 2 - 54.dp) / 2).coerceIn(44.dp, PILL_SEGMENT_WIDTH)
+        } else PILL_SEGMENT_WIDTH
         val edgeInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(3)) / 4).coerceAtLeast(0.dp)
         Box(
             modifier = Modifier.fillMaxWidth().padding(horizontal = edgeInset),
@@ -877,9 +880,7 @@ internal fun PlayerActionRow(
                         onParty = onListenTogether,
                         onOpenMembers = onOpenListenTogetherMembers,
                         roomAction = roomAction,
-                        segmentWidth = if (roomAction != null && inParty) {
-                            ((maxWidth - BOTTOM_ACTION_SIZE * 2 - 54.dp) / 2).coerceIn(44.dp, PILL_SEGMENT_WIDTH)
-                        } else PILL_SEGMENT_WIDTH,
+                        segmentWidth = segmentWidth,
                     )
                 }
             }
