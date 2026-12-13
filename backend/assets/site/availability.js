@@ -1,12 +1,13 @@
-// Development links keep their normal labels until activated.
-for (const link of document.querySelectorAll('a[href="#coming-soon"]')) {
-  const label = [...link.childNodes];
+// Native buttons cannot navigate or trigger an Android app link.
+document.querySelectorAll('button[data-coming-soon]').forEach(function (button) {
+  const label = Array.from(button.childNodes);
   let reset;
-  link.setAttribute('aria-live', 'polite');
-  link.addEventListener('click', event => {
-    event.preventDefault();
+  button.addEventListener('click', function () {
     clearTimeout(reset);
-    link.textContent = 'Coming soon';
-    reset = setTimeout(() => link.replaceChildren(...label), 2500);
+    button.textContent = 'Coming soon';
+    reset = setTimeout(function () {
+      button.textContent = '';
+      label.forEach(function (node) { button.appendChild(node); });
+    }, 2500);
   });
-}
+});

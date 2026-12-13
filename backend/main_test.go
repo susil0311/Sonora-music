@@ -679,12 +679,13 @@ func TestPublicDevelopmentLinks(t *testing.T) {
 		for _, path := range []string{"/", "/listen-together", "/terms", "/privacy"} {
 			req := httptest.NewRequest(http.MethodGet, path, nil)
 			req.Header.Set("Accept", "text/html")
+			req.Header.Set("User-Agent", "Mozilla/5.0 (Linux; Android 16) Mobile")
 			res := httptest.NewRecorder()
 			mux.ServeHTTP(res, req)
 			body := res.Body.String()
 			hidden := mode == "true"
 			if res.Code != http.StatusOK || strings.Contains(body, "https://github.com/") == hidden ||
-				strings.Contains(body, `href="#coming-soon"`) != hidden || strings.Contains(body, "Coming soon") {
+				strings.Contains(body, `<button type="button" data-coming-soon`) != hidden || strings.Contains(body, "Coming soon") {
 				t.Errorf("Unexpected public links on %s with DEVELOPMENT=%q", path, mode)
 			}
 		}
@@ -698,7 +699,7 @@ func TestInvitePageStates(t *testing.T) {
 	if err := inviteTemplate.Execute(&page, data); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"1 listener", "&lt;test&gt;", "Artist", "ABC123", "Open in Sonora", `href="#coming-soon"`} {
+	for _, want := range []string{"1 listener", "&lt;test&gt;", "Artist", "ABC123", "Open in Sonora", `<button type="button" data-coming-soon`} {
 		if !strings.Contains(page.String(), want) {
 			t.Errorf("Missing %q in active invite", want)
 		}

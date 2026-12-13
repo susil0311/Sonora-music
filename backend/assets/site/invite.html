@@ -39,6 +39,7 @@ button{min-height:44px;padding:0 16px;background:#ffffff0a;border:1px solid #fff
 .primary{background:#ffdfd7;color:#381912;min-height:54px;gap:12px}
 .primary:after{content:"↗";font-size:20px}
 button:active,.primary:active{opacity:.78}
+button.install{background:none;border:0;font-family:inherit}
 .install{display:inline-block;padding:18px 12px}
 </style>
 </head>
@@ -81,7 +82,7 @@ button:active,.primary:active{opacity:.78}
       {{end}}
     </div>
   </div>
-  <a class="install" {{if development}}href="#coming-soon"{{else}}href="https://github.com/susil0311/Sonora-music/releases"{{end}}>Install Sonora</a>
+  {{if development}}<button type="button" data-coming-soon aria-live="polite" class="install">Install Sonora</button>{{else}}<a class="install" href="https://github.com/susil0311/Sonora-music/releases">Install Sonora</a>{{end}}
 </main>
 {{if .IsActive}}
 <script>
@@ -108,6 +109,6 @@ button.onclick = async () => {
 };
 </script>
 {{end}}
-{{if development}}<script src="/assets/site/availability.js" defer></script>{{end}}
+{{if development}}<script src="/assets/site/availability.js?v=2" defer></script>{{end}}
 </body>
 </html>

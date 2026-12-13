@@ -39,6 +39,7 @@ func registerLanding(mux *http.ServeMux) {
 }
 
 func handlePolicy(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	title := "Privacy Policy"
 	if r.URL.Path == "/terms" {
 		title = "Terms of Service"
