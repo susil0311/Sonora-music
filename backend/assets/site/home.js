@@ -67,7 +67,8 @@ const stanLines = [
 ];
 
 function syncLyrics(media) {
-  const clipStart = 15000;
+  // The preview starts at 15s. Advance the lyric clock by 500ms for both playback and seeking.
+  const lyricOrigin = 15000 + 500;
   const rail = document.querySelector('.verses');
   const toggle = document.querySelector('.lyric-play');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -87,13 +88,13 @@ function syncLyrics(media) {
       event.preventDefault();
       const next = rows[current + direction];
       if (next) {
-        media.currentTime = Math.max(0, stanLines[current + direction][1][0] - clipStart) / 1000;
+        media.currentTime = Math.max(0, stanLines[current + direction][1][0] - lyricOrigin) / 1000;
         paint();
         next.focus({ preventScroll: true });
       }
     };
     row.onclick = () => {
-      media.currentTime = Math.max(0, times[0] - clipStart) / 1000;
+      media.currentTime = Math.max(0, times[0] - lyricOrigin) / 1000;
       if (media.paused) toggle.click();
     };
     rail.append(row);
@@ -107,7 +108,7 @@ function syncLyrics(media) {
     rail.style.transform = 'translateY(' + y + 'px)';
   }
   function paint() {
-    const ms = clipStart + Math.round(media.currentTime * 1000);
+    const ms = lyricOrigin + Math.round(media.currentTime * 1000);
     let index = 0;
     while (index + 1 < rows.length && stanLines[index + 1][1][0] <= ms) index++;
     if (index !== current) {

@@ -690,3 +690,25 @@ func TestPublicDevelopmentLinks(t *testing.T) {
 		}
 	}
 }
+
+func TestInvitePageStates(t *testing.T) {
+	t.Setenv("DEVELOPMENT", "true")
+	var page bytes.Buffer
+	data := invitePageData{Code: "ABC123", IsActive: true, MemberCount: 1, CurrentSongTitle: "<test>", CurrentSongArtist: "Artist"}
+	if err := inviteTemplate.Execute(&page, data); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"1 listener", "&lt;test&gt;", "Artist", "ABC123", "Open in Sonora", `href="#coming-soon"`} {
+		if !strings.Contains(page.String(), want) {
+			t.Errorf("Missing %q in active invite", want)
+		}
+	}
+	page.Reset()
+	data.IsActive = false
+	if err := inviteTemplate.Execute(&page, data); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(page.String(), "Try another code") || strings.Contains(page.String(), "joinBtn") {
+		t.Error("Inactive invite should offer another code without an app join link")
+	}
+}

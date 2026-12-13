@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#100e10">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/assets/sonora-logo.png">
+<title>{{if .IsActive}}Listen Together{{else}}Invite unavailable{{end}} · Sonora</title>
+<style>
+@font-face{font-family:Jakarta;src:url(/assets/site/plus-jakarta.ttf);font-weight:200 800;font-display:swap}
+@font-face{font-family:Fraunces;src:url(/assets/site/fraunces-semibold-italic.ttf);font-style:italic;font-weight:600;font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 0,#682634,transparent 63%),#100e10;color:#fff8f1;font:15px/1.5 Jakarta,system-ui,sans-serif}
+a,button{color:inherit;cursor:pointer;text-decoration:none}
+:focus-visible{outline:3px solid #ffb696;outline-offset:4px}
+header{display:flex;align-items:center;justify-content:space-between;width:min(92%,1080px);margin:20px auto;gap:12px}
+.brand{display:flex;align-items:center;gap:6px;font-size:23px;font-weight:800;letter-spacing:-1px}
+header>a:last-child,.install{font-size:14px;color:#ffcfbf;font-weight:600}
+main{margin:auto;padding:14px 0 44px;width:min(91%,426px);text-align:center}
+.ticket{border-radius:30px;background:linear-gradient(155deg,#39232a,#1d171b 54%);border:1px solid #ffffff21;box-shadow:0 22px 58px #0005;overflow:hidden}
+.top,.stub{padding:clamp(20px,6vw,32px)}
+.record{margin:0 auto 18px;width:clamp(74px,14svh,118px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:repeating-radial-gradient(circle,#ffffff12 0 1px,transparent 1px 4px),conic-gradient(#0b090c,#47363e,#100e10 28%,#080709 48%,#50393d,#100e10 80%);box-shadow:0 7px 16px #0008,0 0 0 1px #ffffff21}
+.record img{width:43%;padding:7%;border-radius:50%;background:#b43e50}
+.label{font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#edafaa}
+h1{font-size:clamp(34px,9vw,46px);line-height:1.04;letter-spacing:-.055em;margin:12px 0}
+em{font:italic 600 1.09em Fraunces,serif;color:#ffb19f}
+p{margin:8px 0 0;color:#d2bfc1;overflow-wrap:anywhere}
+.track{margin:20px 0 0;overflow-wrap:anywhere}
+.track strong{display:block;font-size:18px}
+.track p{margin-top:2px}
+.stub{position:relative;border-top:1px dashed #ffffff35;background:#ffffff03}
+.stub:before,.stub:after{content:"";position:absolute;top:-10px;width:20px;height:20px;border-radius:50%;background:#100e10}
+.stub:before{left:-10px}.stub:after{right:-10px}
+.code{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;margin-bottom:20px}
+code{display:block;font:700 clamp(22px,6vw,30px)/1.4 monospace;letter-spacing:.13em;user-select:all}
+button,.primary{display:flex;align-items:center;justify-content:center;border-radius:40px;font:700 15px Jakarta,system-ui,sans-serif}
+button{min-height:44px;padding:0 16px;background:#ffffff0a;border:1px solid #ffffff30;font-size:14px}
+.primary{background:#ffdfd7;color:#381912;min-height:54px;gap:12px}
+.primary:after{content:"↗";font-size:20px}
+button:active,.primary:active{opacity:.78}
+.install{display:inline-block;padding:18px 12px}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/" aria-label="Sonora home"><img src="/assets/sonora-logo.png" width="36" height="36" alt="">Sonora</a>
+  <a href="/listen-together">Enter a code</a>
+</header>
+<main>
+  <div class="ticket">
+    <div class="top">
+      <div class="record"><img src="/assets/sonora-logo.png" alt=""></div>
+      {{if .IsActive}}
+      <div class="label">Listen Together · {{.MemberCount}} {{if eq .MemberCount 1}}listener{{else}}listeners{{end}}</div>
+      <h1>You’re <em>invited.</em></h1>
+      {{if .CurrentSongTitle}}
+      <div class="track">
+        <div class="label">Now playing</div>
+        <strong>{{.CurrentSongTitle}}</strong>
+        {{with .CurrentSongArtist}}<p>{{.}}</p>{{end}}
+      </div>
+      {{else}}
+      <p>Join the room and pick the next song with your friends.</p>
+      {{end}}
+      {{else}}
+      <div class="label">Listen Together</div>
+      <h1>Invite <em>unavailable.</em></h1>
+      <p>{{if .Code}}This room has closed or the code wasn’t found.{{else}}This invite code is invalid.{{end}} Ask the host for a fresh link.</p>
+      {{end}}
+    </div>
+    <div class="stub">
+      {{if .IsActive}}
+      <div class="code">
+        <div><div class="label">Invite code</div><code id="inviteCode">{{.Code}}</code></div>
+        <button type="button" id="copyBtn" aria-live="polite">Copy</button>
+      </div>
+      <a id="joinBtn" href="{{.SafeDeepLink}}" class="primary">Open in Sonora</a>
+      {{else}}
+      <a href="/listen-together" class="primary">Try another code</a>
+      {{end}}
+    </div>
+  </div>
+  <a class="install" {{if development}}href="#coming-soon"{{else}}href="https://github.com/susil0311/Sonora-music/releases"{{end}}>Install Sonora</a>
+</main>
+{{if .IsActive}}
+<script>
+const button = document.getElementById('copyBtn');
+const code = document.getElementById('inviteCode');
+let reset;
+button.onclick = async () => {
+  clearTimeout(reset);
+  try {
+    await navigator.clipboard.writeText(code.textContent);
+    button.textContent = 'Copied';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch {}
+    if (copied) selection.removeAllRanges();
+    button.textContent = copied ? 'Copied' : 'Select & copy';
+  }
+  reset = setTimeout(() => button.textContent = 'Copy', 2200);
+};
+</script>
+{{end}}
+{{if development}}<script src="/assets/site/availability.js" defer></script>{{end}}
+</body>
+</html>
