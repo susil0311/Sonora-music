@@ -52,3 +52,99 @@ code.addEventListener('input', () => {
   error.textContent = '';
   code.removeAttribute('aria-invalid');
 });
+
+// TTML boundaries in song milliseconds. Each final boundary ends its last word.
+const stanLines = [
+  ["And even if I could it'll all be gray", [13311,13601,14081,14541,14861,15221,15531,16031,16441,16861]],
+  ["But your picture on my wall", [16861,17121,17371,17851,18221,18681,19471]],
+  ["It reminds me", [19471,19891,21111,21441]],
+  ["That it's not so bad it's not so bad", [21441,21661,21871,22201,22451,23081,23361,23661,24071,24770]],
+  ["My tea's gone cold", [25360,25590,25830,26210,26560]],
+  ["I'm wondering why I got out of bed at all", [26560,26830,27530,28960,29190,29450,29670,29980,30270,30520,31370]],
+  ["The morning rain clouds up my window", [31370,31580,31980,32300,32700,33150,33530,34940]],
+  ["And I can't see at all", [34940,35220,35520,35920,36280,36520,37210]],
+  ["And even if I could it'll all be gray", [37210,37450,37750,38200,38600,39070,39420,39940,40300,40790]],
+];
+
+function syncLyrics(media) {
+  const clipStart = 15000;
+  const rail = document.querySelector('.verses');
+  const toggle = document.querySelector('.lyric-play');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const rows = stanLines.map(([text, times]) => {
+    const row = document.createElement('button');
+    row.tabIndex = -1;
+    row.setAttribute('aria-label', text);
+    text.split(' ').forEach((word, i) => {
+      const span = document.createElement('span');
+      span.textContent = word;
+      if (i) row.append(' ');
+      row.append(span);
+    });
+    row.onkeydown = event => {
+      const direction = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (!direction) return;
+      event.preventDefault();
+      const next = rows[current + direction];
+      if (next) {
+        media.currentTime = Math.max(0, stanLines[current + direction][1][0] - clipStart) / 1000;
+        paint();
+        next.focus({ preventScroll: true });
+      }
+    };
+    row.onclick = () => {
+      media.currentTime = Math.max(0, times[0] - clipStart) / 1000;
+      if (media.paused) toggle.click();
+    };
+    rail.append(row);
+    return row;
+  });
+  let current = -1;
+  let frame;
+  function center() {
+    const row = rows[current];
+    const y = (rail.parentElement.clientHeight - row.offsetHeight) / 2 - row.offsetTop;
+    rail.style.transform = 'translateY(' + y + 'px)';
+  }
+  function paint() {
+    const ms = clipStart + Math.round(media.currentTime * 1000);
+    let index = 0;
+    while (index + 1 < rows.length && stanLines[index + 1][1][0] <= ms) index++;
+    if (index !== current) {
+      if (current >= 0) rows[current].tabIndex = -1;
+      rows[current]?.classList.remove('current');
+      current = index;
+      rows[current].classList.add('current');
+      rows[current].tabIndex = 0;
+      center();
+    }
+    const times = stanLines[current][1];
+    Array.from(rows[current].children).forEach((word, i) => {
+      const duration = times[i + 1] - times[i];
+      const progress = Math.min(1, Math.max(0, (ms - times[i]) / duration));
+      const fill = reduced.matches ? Number(ms >= times[i]) : progress;
+      if (word.fill === fill) return;
+      word.fill = fill;
+      const bloom = Math.sin(progress * Math.PI) * Math.min(1, duration / 850);
+      word.style.setProperty('--fill', fill * 100 + '%');
+      word.style.setProperty('--lift', -3 * bloom + 'px');
+      word.style.setProperty('--glow', bloom * .7);
+    });
+  }
+  function update() {
+    cancelAnimationFrame(frame);
+    paint();
+    if (toggle.dataset.paused !== String(media.paused)) {
+      toggle.dataset.paused = String(media.paused);
+      toggle.textContent = media.paused ? '▶  Play Stan' : 'Ⅱ  Pause Stan';
+    }
+    if (!media.paused && !media.ended) frame = requestAnimationFrame(update);
+  }
+  toggle.hidden = false;
+  toggle.onclick = () => document.querySelector('.play').click();
+  for (const event of ['play','pause','seeked','ended']) media.addEventListener(event, update);
+  reduced.addEventListener('change', paint);
+  update();
+  new ResizeObserver(center).observe(rail);
+}
+if (audio) syncLyrics(audio);
