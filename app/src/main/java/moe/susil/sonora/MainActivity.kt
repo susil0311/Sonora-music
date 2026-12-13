@@ -2882,6 +2882,26 @@ private fun SonoraApp(
         NowPlayingScreen(
             song = displayedSong,
             playedBy = playedBy,
+            roomOverlay = {
+                if (partyState.whispers != null) {
+                    moe.susil.sonora.ui.screens.WhispersEntry(partyState, player = true)
+                }
+            },
+            roomLyricAction = if (partyState.whispers != null && partyState.canSyncPlayback &&
+                partyState.playback.track?.videoId == displayedSong.videoId
+            ) ({ text ->
+                androidx.compose.material3.IconButton(
+                    enabled = text.isNotBlank() && text.length <= 280,
+                    onClick = {
+                        val sent = partyState.whispers?.let {
+                            ListenTogether.whisper(it, "lyric", text, trackId = displayedSong.videoId)
+                        } == true
+                        Toast.makeText(context, if (sent) "Sent to Whispers" else "Chat unavailable", Toast.LENGTH_SHORT).show()
+                    },
+                ) {
+                    androidx.compose.material3.Icon(moe.susil.sonora.ui.icons.SfIcons.GraphicEq, "Send lyrics to Whispers")
+                }
+            }) else null,
             accountName = account?.name,
             windowWidth = windowWidth,
             windowHeight = windowHeight,
@@ -5096,6 +5116,15 @@ private fun SonoraApp(
                 likeStatus = likeStatusOf(song),
                 onPlayNext = { playNext(song); songActions = null },
                 onAddToQueue = { addToQueue(song); songActions = null },
+                onRequestSong = if (partyState.canSyncPlayback && partyState.whispers != null &&
+                    song.videoId.matches(Regex("[A-Za-z0-9_-]{11}"))
+                ) ({
+                    val sent = partyState.whispers?.let {
+                        ListenTogether.whisper(it, "request", trackId = song.videoId, title = song.title, artist = song.artist)
+                    } == true
+                    Toast.makeText(context, if (sent) "Requested in Whispers" else "Chat unavailable", Toast.LENGTH_SHORT).show()
+                    songActions = null
+                }) else null,
                 onStartRadio = { startRadio(song); songActions = null },
                 // Stays open: the row it replaces itself with is the
                 // progress, and closing the sheet would hide the only

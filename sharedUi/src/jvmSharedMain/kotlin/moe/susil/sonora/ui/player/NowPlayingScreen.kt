@@ -981,6 +981,8 @@ fun NowPlayingScreen(
      * rather than a still of it.
      */
     onLiveCanvasChanged: (Boolean) -> Unit = {},
+    roomOverlay: (@Composable () -> Unit)? = null,
+    roomLyricAction: (@Composable (String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -2278,7 +2280,12 @@ fun NowPlayingScreen(
         live = spotifyCanvasPresentation,
         // Not the host's ⋯ menu: that takes its own still, of everything.
         overlayOpen = { overlayOpen.value && !currentMenuOpen() },
-        overlays = playerOverlays,
+        overlays = {
+            if (!lyricsOpen && !queueOpen && !videoFullscreen && !videoMode && !dockMoving && !overlayOpen.value) {
+                roomOverlay?.invoke()
+            }
+            playerOverlays()
+        },
     ) {
         if (videoFullscreen) {
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
@@ -2636,6 +2643,8 @@ fun NowPlayingScreen(
                                         !lyricPicker.overBudget,
                                     onCancel = lyricPicker.cancel,
                                     onShare = lyricPicker.share,
+                                    roomAction = roomLyricAction,
+                                    selectedText = lyricPicker.picks.sorted().mapNotNull { lyrics?.getOrNull(it)?.text }.joinToString(" / "),
                                     hazeState = queueHaze,
                                 )
                             },
@@ -4444,6 +4453,8 @@ fun NowPlayingScreen(
                                         !lyricPicker.overBudget,
                                     onCancel = lyricPicker.cancel,
                                     onShare = lyricPicker.share,
+                                    roomAction = roomLyricAction,
+                                    selectedText = lyricPicker.picks.sorted().mapNotNull { lyrics?.getOrNull(it)?.text }.joinToString(" / "),
                                     hazeState = queueHaze,
                                     modifier = Modifier.align(Alignment.BottomCenter),
                                 )

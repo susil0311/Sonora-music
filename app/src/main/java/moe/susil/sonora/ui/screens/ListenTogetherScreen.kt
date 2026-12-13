@@ -735,6 +735,7 @@ private fun InAParty(
     onKick: (String) -> Unit,
 ) {
     NowPlayingInTheParty(state)
+    WhispersEntry(state)
 
     SettingsGroup(
         header = stringResource(R.string.listen_together_code),

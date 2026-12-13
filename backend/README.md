@@ -361,3 +361,18 @@ party/party_test.go   Capacity limits, queue limits, delta moves, step
 ### Website development mode
 
 Set `DEVELOPMENT=true` in the backend service environment and restart the service to show “Coming soon” only when visitors activate GitHub or download links on the public pages. Unset it or set `DEVELOPMENT=false` to restore the links. Room invites and app deep links remain available.
+
+### Whispers
+
+The authenticated Listen Together WebSocket welcome includes the last 40 chat
+messages for the room, including for new members. History lives in memory and
+expires with the room. Deploy the backend first. Clients hide chat when the
+welcome omits `whispers`.
+
+Send a `whisper` frame with kind `message`, `lyric`, `request`, `reaction`,
+`typing` or `delete`. The server assigns sender and ID, stamps the current
+track position when requested, and broadcasts accepted events. Typing and
+reactions are transient. Members can remove their own messages and hosts
+can remove any message. Requests require a separate queue action.
+Each member can send eight events per four-second window, with a 280-character
+limit for text. Rejected chat actions return `whisperRejected`.

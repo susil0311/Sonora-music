@@ -109,6 +109,7 @@ fun SongActionsMenu(
     likeStatus: LikeStatus,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
+    onRequestSong: (() -> Unit)? = null,
     onStartRadio: () -> Unit,
     onDownload: () -> Unit,
     /**
@@ -343,6 +344,9 @@ fun SongActionsMenu(
                 accent = palette.accent,
                 onClick = onAddToQueue,
             )
+        }
+        if (!isOffline && onRequestSong != null) {
+            ActionRow(icon = SfIcons.GraphicEq, label = "Request in Whispers", accent = palette.accent, onClick = onRequestSong)
         }
         DownloadRow(song, palette, isOffline, onDownload)
         onRemoveFromCache?.let {

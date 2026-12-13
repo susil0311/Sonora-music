@@ -491,6 +491,8 @@ func (p *PlaybackState) QueueToWire() map[string]interface{} {
 
 // Member represents a joined device.
 type Member struct {
+	whisperWindow      int64
+	whisperCount       int
 	MemberId           string  `json:"memberId"`
 	UserId             string  `json:"userId"`
 	DeviceId           string  `json:"-"`
@@ -522,6 +524,7 @@ func (m *Member) ToWire() map[string]interface{} {
 
 // Party holds members and playback state for a single room code.
 type Party struct {
+	Whispers   []Whisper `json:"-"`
 	mu         sync.Mutex
 	Code       string
 	Members    map[string]*Member

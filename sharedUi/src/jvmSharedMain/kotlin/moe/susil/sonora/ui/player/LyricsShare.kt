@@ -346,6 +346,8 @@ internal fun LyricsPickBar(
     shareEnabled: Boolean,
     onCancel: () -> Unit,
     onShare: () -> Unit,
+    roomAction: (@Composable (String) -> Unit)? = null,
+    selectedText: String = "",
     /** What the bar frosts over: the queue's source, which holds the backdrop and the lyrics. */
     hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
@@ -370,6 +372,7 @@ internal fun LyricsPickBar(
                 onCancel()
             },
         )
+        roomAction?.invoke(selectedText)
         PickAction(
             label = stringResource(Res.string.share),
             icon = Icons.Rounded.IosShare,

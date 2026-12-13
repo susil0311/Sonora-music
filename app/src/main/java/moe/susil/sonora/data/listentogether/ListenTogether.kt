@@ -187,6 +187,7 @@ object ListenTogether {
         val roundTripMs: Long = 0,
         /** The last thing that went wrong, for the screen to show. */
         val error: String? = null,
+        val whispers: WhisperRoom? = null,
     ) {
         val inParty: Boolean get() = code != null
         // Membership survives a network outage. Playback authority requires a fresh welcome.
@@ -1195,6 +1196,32 @@ object ListenTogether {
         send(frame)
     }
 
+    fun whisper(
+        room: WhisperRoom,
+        kind: String,
+        text: String = "",
+        target: String = "",
+        trackId: String = "",
+        title: String = "",
+        artist: String = "",
+        burst: Boolean = false,
+    ): Boolean {
+        val snapshot = _state.value
+        if (!snapshot.canSyncPlayback || snapshot.whispers !== room) return false
+        val socket = session ?: return false
+        val frame = buildJsonObject {
+            put("type", "whisper")
+            put("kind", kind)
+            put("text", text)
+            put("target", target)
+            put("trackId", trackId)
+            put("title", title)
+            put("artist", artist)
+            put("burst", burst)
+        }
+        return socket.outgoing.trySend(Frame.Text(frame.toString())).isSuccess
+    }
+
     private fun send(frame: JsonObject) {
         if (!_state.value.canSyncPlayback) return
         val live = session ?: return
@@ -1417,7 +1444,14 @@ object ListenTogether {
                 val you = frame["you"]?.let {
                     runCatching { json.decodeFromJsonElement(PartyMember.serializer(), it) }.getOrNull()
                 }
+                val chat = frame["whispers"]?.let { raw ->
+                    val entries = runCatching {
+                        json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(Whisper.serializer()), raw)
+                    }.getOrNull() ?: return@let null
+                    (_state.value.whispers ?: WhisperRoom()).apply { restore(entries) }
+                }
                 _state.update { it.copy(
+                    whispers = chat,
                     code = party.code,
                     you = you ?: it.you,
                     members = party.members,
@@ -1431,6 +1465,16 @@ object ListenTogether {
                     connection = Connection.LIVE,
                     error = null,
                 ) }
+            }
+
+            "whisper", "whisperRejected" -> {
+                val snapshot = _state.value
+                val event = if (frame["type"]?.jsonPrimitive?.content == "whisperRejected") {
+                    Whisper("rejected", "rejected")
+                } else {
+                    runCatching { json.decodeFromJsonElement(Whisper.serializer(), frame) }.getOrNull() ?: return
+                }
+                snapshot.whispers?.receive(event, snapshot.you?.memberId)
             }
 
             "pong" -> {

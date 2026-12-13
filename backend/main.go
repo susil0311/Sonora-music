@@ -774,10 +774,17 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	_ = conn.SetReadDeadline(time.Now().Add(time.Duration(config.ConnectionIdleMs) * time.Millisecond))
 
 	p.Lock()
+	// A member may have left or been removed while the socket upgraded.
+	if current, authErr := p.Authenticate(token); authErr != nil || current != member {
+		p.Unlock()
+		_ = conn.Close()
+		return
+	}
 	p.MarkConnected(member, true)
 	// Queue the welcome before publishing the socket to room broadcasts.
 	welcome := map[string]interface{}{
 		"type":     protocol.FrameWelcome,
+		"whispers": append([]party.Whisper{}, p.Whispers...),
 		"you":      member.ToWire(),
 		"party":    p.ToWire(),
 		"serverMs": clock.NowMs(),
@@ -824,6 +831,13 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 	member.LastSeenMs = clock.NowMs()
 
 	switch kind {
+	case "whisper":
+		if event, ok := p.Whisper(member, frame, clock.NowMs()); ok {
+			hubInst.Broadcast(p.Code, event, "")
+		} else {
+			_ = sc.WriteJSON(map[string]string{"type": "whisperRejected"})
+		}
+
 	case protocol.FramePing:
 		_ = sc.WriteJSON(map[string]interface{}{
 			"type":     protocol.FramePong,
