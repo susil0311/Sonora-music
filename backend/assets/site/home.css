@@ -1,7 +1,7 @@
 @font-face{font-family:Jakarta;src:url(plus-jakarta.ttf);font-weight:200 800;font-display:swap}
 @font-face{font-family:Fraunces;src:url(fraunces-semibold-italic.ttf);font-style:italic;font-weight:600;font-display:swap}
 :root{color-scheme:dark;--accent:#ff7968;--muted:#beb5b4;--line:#ffffff20;background:#100e10;color:#fff9f4;font:16px/1.55 Jakarta,system-ui,sans-serif;scroll-behavior:smooth;scroll-padding-top:26px}
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:radial-gradient(ellipse 62% 620px at 80% 355px,#822d2185,transparent 80%),linear-gradient(165deg,#190f12,transparent 900px)}
 body,main{overflow-x:clip}
 h1,h2,h3,p{margin:0}
@@ -40,6 +40,9 @@ p{font-size:17px;color:var(--muted);line-height:1.7;max-width:44ch}
 .github:hover,.ghost:hover{background:#ffffff15}
 .primary:hover{background:#ff988b}
 .button:hover,.play:hover{transform:translateY(-2px)}
+a,summary,.play,.lyric-play{transition:opacity .14s,transform .14s}
+a:active,summary:active,button:active,.verses button:active{opacity:.72}
+@media(prefers-reduced-motion:no-preference){.button:active,.play:active,.lyric-play:active{transform:scale(.97)}}
 .stage{position:relative;isolation:isolate;width:100%;aspect-ratio:1.27;margin-left:3%}
 .stage:before{content:"";position:absolute;inset:-27% -25% -25% -24%;background:radial-gradient(closest-side,#ff562c50,transparent);z-index:-1}
 .cover,.disc{position:absolute;aspect-ratio:1;box-shadow:0 28px 48px -10px #080509aa}

@@ -672,6 +672,9 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
     <title>Join a Sonora Jam - {{.Code}}</title>
     <style>
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        * { -webkit-tap-highlight-color: transparent; }
+        .brand, .secondary-link { transition: opacity .14s; }
+        a:active, button:active { opacity: .72; }
         :root {
             --bg: #000000;
             --card-bg: rgba(12, 12, 14, 0.92);
@@ -909,6 +912,7 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
             color: var(--text);
             text-decoration: underline;
         }
+        .brand:focus-visible,
         .copy-btn:focus-visible,
         .btn-primary:focus-visible,
         .secondary-link:focus-visible {
@@ -922,7 +926,8 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
             .code-box { padding: 14px 15px; }
         }
         @media (prefers-reduced-motion: reduce) {
-            .copy-btn, .btn-primary { transition: none; }
+            .brand, .secondary-link, .copy-btn, .btn-primary { transition: none; }
+            .copy-btn:active, .btn-primary:active { transform: none; }
         }
     </style>
 </head>
