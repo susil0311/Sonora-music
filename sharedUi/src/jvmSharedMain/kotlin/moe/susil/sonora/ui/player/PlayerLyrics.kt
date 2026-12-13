@@ -1854,6 +1854,7 @@ internal fun LyricsPanel(
     // The uppermost unfinished vocal owns the scroll anchor until its end,
     // even as later rows begin their own independent highlight animations.
     val scrollLine = activeRows.firstOrNull() ?: -1
+    val smoothScroll by PlayerSettings.smoothLyricsScrolling.collectAsStateWithLifecycle()
     // Where the panel is heading, which is a beat ahead of where the singing
     // is. Movement that starts on the downbeat arrives after it — the line is
     // already being sung by the time it settles, and you read it late. Started
@@ -1874,7 +1875,8 @@ internal fun LyricsPanel(
     // What the stack arranges itself around. The outgoing line starts dimming
     // as the panel leaves it rather than when its last word ends, so the dim,
     // the blur and the movement are one gesture.
-    val focusLine = if (leadLine >= 0) leadLine else scrollLine
+    // Instant following has no travel time. Wait for the actual lyric timestamp.
+    val focusLine = if (smoothScroll && leadLine >= 0) leadLine else scrollLine
     val listState = rememberLazyListState()
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.collect(onScrollingChange)
@@ -1955,8 +1957,8 @@ internal fun LyricsPanel(
     // behind it should be running. Held as a plain value plus a frame clock
     // rather than an animation per row: sixty rows each with their own
     // Animatable is sixty animations to start and stop on every handover.
-    var run by remember(lines) { mutableStateOf(ScrollRun(0, 0f, LYRIC_SETTLE_MS)) }
-    val since = remember(lines) { mutableFloatStateOf(0f) }
+    var run by remember(lines, smoothScroll) { mutableStateOf(ScrollRun(0, 0f, LYRIC_SETTLE_MS)) }
+    val since = remember(lines, smoothScroll) { mutableFloatStateOf(0f) }
     LaunchedEffect(run.id) {
         if (run.id == 0) return@LaunchedEffect
         animate(
@@ -1999,7 +2001,7 @@ internal fun LyricsPanel(
     val targetLine = if (resuming) resumeLine else focusLine
     // Keep the tap's target stable while playback advances. Automatic
     // following can switch to the next line once the return scroll finishes.
-    LaunchedEffect(trackKey, targetLine, browsing, controlsOpen, active, resumeGeneration) {
+    LaunchedEffect(trackKey, targetLine, browsing, controlsOpen, active, resumeGeneration, smoothScroll) {
         if (active && isSynced && !browsing && targetLine in lines.indices) {
             // Centred, the top padding is half the viewport, and it only exists
             // a frame after the viewport does. Placing against the frame before
@@ -2010,7 +2012,7 @@ internal fun LyricsPanel(
             // Keep the same anchor whether the playback controls are visible or hidden.
             val visible = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetLine }
             when {
-                !resuming && (!placed || reduceAnimation) -> {
+                !smoothScroll || (!resuming && !placed) -> {
                     listState.scrollToItem(targetLine, scrollOffset = -focusOffset(0))
                     // The row's height is only known once it is laid out, and
                     // centring needs half of it.
@@ -2949,7 +2951,7 @@ private const val LYRIC_FADE_MAX_MS = 700f
  *
  * The line fades out as it nears its end, and the next one slides up in its
  * place — [AnimatedContent] carries the slide, respecting
- * [PlayerSettings.reduceAnimation].
+ * [PlayerSettings.smoothLyricsScrolling].
  */
 @Composable
 private fun CurrentLyricLine(
@@ -3038,6 +3040,8 @@ private fun CurrentLyricLine(
 
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
+    val smoothScroll by PlayerSettings.smoothLyricsScrolling.collectAsStateWithLifecycle()
+
     // Content-based RTL: drive the row's layout direction from the active lyric's
     // own text direction so alignment and sweep geometry match what Compose would
     // produce for that paragraph.  LTR rows keep the chevron on the right; RTL
@@ -3073,8 +3077,8 @@ private fun CurrentLyricLine(
         AnimatedContent(
             targetState = Triple(index, current, text),
             transitionSpec = {
-                val duration = if (reduceAnimation) 0 else 340
-                if (reduceAnimation) {
+                val duration = 340
+                if (!smoothScroll) {
                     (fadeIn(snap()) togetherWith fadeOut(snap())).using(
                         SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> snap() })
                     )

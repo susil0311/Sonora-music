@@ -1213,6 +1213,8 @@
 
     <string name="loudness_lufs">%1$s LUFS</string>
 
+    <string name="smooth_lyrics_scrolling">Smooth lyrics scrolling</string>
+    <string name="smooth_lyrics_scrolling_subtitle">Glide between synced lines even when Reduce animation is on</string>
     <string name="blur_unfocused_lyrics">Blur unfocused lyrics</string>
 
     <string name="blur_unfocused_lyrics_subtitle">Keeps the spotlight on the current line</string>
