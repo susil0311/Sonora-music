@@ -215,4 +215,25 @@ class SecretMixtapeTest {
         refresh("""{"tracks":[{"videoId":"abc123def45"}]}""")
         assertEquals(listOf("ready", "art"), events)
     }
+
+    @Test
+    fun `profile refresh accepts display fields without fetching track metadata`() = runBlocking {
+        var requests = 0
+        SecretMixtapeRepository.preload(
+            endpointUrl = "https://profile.example.org",
+            loadMetadata = false,
+            fetchRemote = { """{"tracks":[{"videoId":"abc123def45"}],"labels":{"sessions_creator_name":"Susil"}}""" },
+            fetchSong = { requests++; null },
+        )
+        assertEquals(0, requests)
+        assertEquals("Susil", SecretMixtapeRepository.state.value.labels["sessions_creator_name"])
+    }
+
+    @Test
+    fun `profile photos require HTTPS and social links must match their service`() {
+        assertEquals("https://t.me/sonora", profileUrl("https://t.me/sonora", "t.me"))
+        assertNull(profileUrl("http://example.com/portrait.jpg"))
+        assertNull(profileUrl("https://example.org/sonora", "t.me"))
+        assertNull(profileUrl("https://instagram.com/music/a", "instagram.com"))
+    }
 }

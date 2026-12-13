@@ -14,7 +14,7 @@ test('editor publishes all controls and reloads through the API', async t => {
   });
   const elements = Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m => [m[1], control()]));
   const labels = [...html.matchAll(/data-label="([^"]+)"/g)].map(m => ({ ...control(), dataset: { label: m[1] } }));
-  assert.equal(labels.length, 30);
+  assert.equal(labels.length, 35);
   const old = process.env;
   process.env = { ...old, KV_REST_API_URL: 'https://storage.example', KV_REST_API_TOKEN: 'mock', ADMIN_SECRET: 'test' };
   t.after(() => { process.env = old; });
@@ -43,7 +43,13 @@ test('editor publishes all controls and reloads through the API', async t => {
   };
   await vm.runInNewContext(read('editor.js'), context);
   assert.equal(elements.tracks.children.length, 5);
-  for (const el of labels) el.value = 'Edited ' + el.dataset.label;
+  const links = {
+    sessions_creator_telegram: 'https://t.me/sonora',
+    sessions_creator_instagram: 'https://instagram.com/sonora.music/',
+    sessions_creator_avatar: 'https://example.com/portrait.jpg',
+  };
+  const edited = key => links[key] ?? 'Edited ' + key;
+  for (const el of labels) el.value = edited(el.dataset.label);
   const fields = ['title', 'subtitle', 'intro', 'caption'];
   for (const name of fields) elements[name].value = 'Edited ' + name;
   elements.shuffleAfter.value = '2';
@@ -56,7 +62,7 @@ test('editor publishes all controls and reloads through the API', async t => {
   assert.equal(JSON.parse(stored).tracks[0].note, 'First note');
   for (const el of labels) el.value = '';
   await elements.reload.click();
-  for (const el of labels) assert.equal(el.value, 'Edited ' + el.dataset.label);
+  for (const el of labels) assert.equal(el.value, edited(el.dataset.label));
   for (const name of fields) assert.equal(elements[name].value, 'Edited ' + name);
   assert.equal(Number(elements.shuffleAfter.value), 2);
 });

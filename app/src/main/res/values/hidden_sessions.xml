@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sessions_behind_music">BEHIND THE MUSIC</string>
-    <string name="sessions_creator_note">Built for late nights, endless repeats, and the songs that somehow become a part of us.</string>
+    <string name="sessions_creator_note">I built Sonora for the songs we play on repeat, the late nights we never forget, and the feelings we can only explain through music.</string>
     <string name="sessions_creator_signature">— Susil</string>
     <string name="sessions_unlock_hint">There\'s more behind the music.</string>
-    <string name="sessions_unlock_curious">Curious, aren\'t you?</string>
+    <string name="sessions_unlock_curious">Curious, aren\'t you? 👀</string>
     <string name="sessions_unlock_intermediate">Some things are better kept secret.</string>
     <string name="sessions_unlock_found">You found my secret.</string>
     <string name="sessions_unlock_private">A little something for your ears only.</string>
@@ -31,4 +31,7 @@
     <string name="sessions_dismiss_confirmation">Dismiss confirmation</string>
     <string name="sessions_refresh_failed">Couldn’t update the mix · Retry</string>
     <string name="sessions_party_tail">Play the rest of this mix before the room queue</string>
+    <string name="sessions_avatar_ready">Interactive portrait</string>
+    <string name="sessions_avatar_again">Tap once more to reveal the envelope</string>
+    <string name="sessions_avatar_unlocked">Envelope unlocked</string>
 </resources>

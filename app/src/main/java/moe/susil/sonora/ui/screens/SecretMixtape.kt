@@ -212,7 +212,7 @@ internal fun SecretMixtapeState.displaySong(seed: Song): Song {
     )
 }
 
-private val LocalSessionLabels = compositionLocalOf<Map<String, String>> { emptyMap() }
+internal val LocalSessionLabels = compositionLocalOf<Map<String, String>> { emptyMap() }
 
 @Composable
 internal fun sessionText(id: Int): String {
@@ -391,6 +391,7 @@ internal object SecretMixtapeRepository {
     suspend fun preload(
         endpointUrl: String = BuildConfig.SECRET_MIXTAPE_URL,
         context: android.content.Context? = null,
+        loadMetadata: Boolean = true,
         onCached: (SecretMixtapeState) -> Unit = {},
         onReady: (SecretMixtapeState) -> Unit = {},
         fetchRemote: suspend (String) -> String? = ::fetchRemoteMixtapeJson,
@@ -433,7 +434,7 @@ internal object SecretMixtapeRepository {
                         publish(it.copy(source = "cache"))
                         val preview = _state.value
                         onCached(preview)
-                        launch { enrich(preview, fetchSong) }
+                        if (loadMetadata) launch { enrich(preview, fetchSong) } else null
                     }
                     val result = response.await()
                     // Finish or cancel the old batch before publishing a new track list.
@@ -451,11 +452,30 @@ internal object SecretMixtapeRepository {
             val base = _state.value
             onReady(base)
 
-            enrich(base, fetchSong)
+            if (loadMetadata) enrich(base, fetchSong)
         }
     }
 
-    private suspend fun enrich(base: SecretMixtapeState, fetchSong: suspend (String) -> Song?) {
+    // A refresh can finish while the cached tape is open. Resolve the visible
+    // sleeves even if the newly published mix has a different track list.
+    suspend fun loadArtwork(session: SecretMixtapeState, onBatch: (Map<String, Song>) -> Unit) {
+        enrich(session, { id -> YtMusicRepository.trackLinks(id).getOrNull() }) { batch ->
+            onBatch(batch)
+            val latest = _state.value
+            if (latest.entries == session.entries) {
+                _state.value = latest.copy(metadata = latest.metadata + batch)
+            }
+        }
+    }
+
+    private suspend fun enrich(
+        base: SecretMixtapeState,
+        fetchSong: suspend (String) -> Song?,
+        onBatch: (Map<String, Song>) -> Unit = { batch ->
+            val latest = _state.value
+            _state.value = latest.copy(metadata = latest.metadata + batch)
+        },
+    ) {
         val missingIds = base.entries
             .map { it.song.videoId }
             .filter { id -> base.metadata[id]?.videoId != id }
@@ -477,10 +497,7 @@ internal object SecretMixtapeRepository {
                     }
                 }.awaitAll().filterNotNull().toMap()
             }
-            if (fetchedMetadata.isNotEmpty()) {
-                val latest = _state.value
-                _state.value = latest.copy(metadata = latest.metadata + fetchedMetadata)
-            }
+            if (fetchedMetadata.isNotEmpty()) onBatch(fetchedMetadata)
         }
     }
 
@@ -576,10 +593,11 @@ internal fun SecretMixtapeContent(
     val playTrack by rememberUpdatedState(onPlayTrack)
     val keepSecret by rememberUpdatedState(onKeepSecret)
     val colors = sessionsColors
-    val latest by SecretMixtapeRepository.state.collectAsStateWithLifecycle()
-    val mixtape = remember(session, latest) {
-        session.copy(metadata = session.metadata + latest.metadata)
+    var artworkById by remember(session.entries) { mutableStateOf(session.metadata) }
+    LaunchedEffect(session.entries) {
+        SecretMixtapeRepository.loadArtwork(session) { artworkById = artworkById + it }
     }
+    val mixtape = remember(session, artworkById) { session.copy(metadata = session.metadata + artworkById) }
     LaunchedEffect(mixtape.source, mixtape.entries.size) {
         if (BuildConfig.DEBUG) android.util.Log.d("HiddenSessions", "source=${mixtape.source} tracks=${mixtape.entries.size}")
     }
@@ -726,7 +744,7 @@ internal fun SecretMixtapeContent(
             )
         }
 
-        TallestTrackBlock(page, entries.size, reduceMotion, center = true) { index ->
+        TallestSessionBlock(page, entries.size, reduceMotion, center = true) { index ->
             val track = mixtape.displaySong(entries[index].song)
             Column(Modifier.fillMaxWidth().padding(top = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
@@ -756,7 +774,7 @@ internal fun SecretMixtapeContent(
         }
 
         SessionsRuledLabel(sessionText(R.string.sessions_between_us), centered = false)
-        TallestTrackBlock(page, entries.size, reduceMotion, center = false) { index ->
+        TallestSessionBlock(page, entries.size, reduceMotion, center = false) { index ->
             val entry = entries[index]
             if (index == 0) {
                 mixtape.title?.let { title ->
@@ -878,7 +896,7 @@ internal fun SecretMixtapeContent(
  * sleeves are placed, and only the current one is exposed to accessibility.
  */
 @Composable
-private fun TallestTrackBlock(
+internal fun TallestSessionBlock(
     page: Int,
     count: Int,
     reduceMotion: Boolean,

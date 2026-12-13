@@ -68,6 +68,11 @@ test('shares reads, falls back to the last good mix, and refreshes after publish
   };
   assert.equal((await request('POST', { ...edited, shuffleAfter: 20 })).statusCode, 400);
   assert.equal((await request('POST', { ...edited, labels: { invalid: 'No' } })).statusCode, 400);
+  for (const labels of [
+    { sessions_creator_avatar: 'http://example.com/photo' },
+    { sessions_creator_instagram: 'https://example.com/name' },
+    { sessions_creator_telegram: 'https://t.me/a/b' },
+  ]) assert.equal((await request('POST', { ...edited, labels })).statusCode, 400);
   assert.equal((await request('POST', edited)).statusCode, 200);
   const saved = await request();
   assert.equal(saved.headers['X-Mixtape-Source'], 'stored');

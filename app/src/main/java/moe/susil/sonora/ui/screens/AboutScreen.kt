@@ -5,6 +5,13 @@ import android.content.ClipData
 import android.os.Build
 import android.os.SystemClock
 import android.widget.Toast
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import coil3.compose.AsyncImage
+import moe.susil.sonora.ui.theme.rememberArtworkPalette
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -137,6 +144,16 @@ private const val INSTAGRAM_URL = "https://www.instagram.com/susil.archive_"
 
 private const val ENVELOPE_OPEN_MS = 580
 private const val AVATAR_TAP_TARGET = 2
+private const val AVATAR_TAP_WINDOW_MS = 5_000L
+
+internal fun profileUrl(raw: String?, vararg hosts: String): String? {
+    val url = raw?.trim()?.toHttpUrlOrNull() ?: return null
+    if (!url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty()) return null
+    if (hosts.isNotEmpty() && (url.host !in hosts || url.query != null || url.fragment != null ||
+            !Regex("/[A-Za-z0-9_.]+/?").matches(url.encodedPath))
+    ) return null
+    return url.toString()
+}
 
 private enum class UpdateCheckStatus { IDLE, CHECKING, UP_TO_DATE, ERROR }
 
@@ -153,6 +170,7 @@ fun AboutScreen(
     val colors = MaterialTheme.colorScheme
     val uriHandler = LocalUriHandler.current
     val haptics = rememberHaptics()
+    val tape by SecretMixtapeRepository.state.collectAsStateWithLifecycle()
     var showDeveloper by rememberSaveable { mutableStateOf(false) }
 
     AboutPage(contentPadding, modifier) {
@@ -164,10 +182,12 @@ fun AboutScreen(
 
         SettingsGroup(header = stringResource(R.string.about_developer_header)) {
             SettingsRow(
-                title = stringResource(R.string.about_developer_name),
-                subtitle = stringResource(R.string.about_developer_role),
+                title = tape.labels["sessions_creator_name"] ?: stringResource(R.string.about_developer_name),
+                subtitle = tape.labels["sessions_creator_role"] ?: stringResource(R.string.about_developer_role),
                 titleMaxLines = Int.MAX_VALUE,
-                iconContent = { DeveloperAvatar(size = 40.dp) },
+                iconContent = {
+                    DeveloperAvatar(size = 40.dp, photo = profileUrl(tape.labels["sessions_creator_avatar"]))
+                },
                 trailing = {
                     Icon(
                         imageVector = SfIcons.ChevronRight,
@@ -634,8 +654,17 @@ private fun DeveloperProfileSheet(
     val reduceMotion = rememberMixtapeReduceMotion()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var page by rememberSaveable { mutableStateOf(DeveloperPage.Profile) }
-    var avatarTapCount by rememberSaveable { mutableIntStateOf(0) }
-    var envelopeOpening by rememberSaveable { mutableStateOf(false) }
+    var avatarTapCount by remember { mutableIntStateOf(0) }
+    val accessibility = LocalAccessibilityManager.current
+    LaunchedEffect(avatarTapCount) {
+        if (avatarTapCount in 1 until AVATAR_TAP_TARGET) {
+            delay(accessibility?.calculateRecommendedTimeoutMillis(
+                AVATAR_TAP_WINDOW_MS, containsIcons = true, containsText = true, containsControls = true,
+            ) ?: AVATAR_TAP_WINDOW_MS)
+            avatarTapCount = 0
+        }
+    }
+    var envelopeOpening by remember { mutableStateOf(false) }
 
     val appContext = LocalContext.current.applicationContext
     val revealHaptics = rememberHaptics()
@@ -644,6 +673,7 @@ private fun DeveloperProfileSheet(
     LaunchedEffect(appContext, refresh) {
         SecretMixtapeRepository.preload(
             context = appContext,
+            loadMetadata = false,
             onCached = { if (refresh == 0) session = it },
             onReady = { updated ->
                 val open = session
@@ -753,7 +783,25 @@ private fun DeveloperProfileContent(
     val uriHandler = LocalUriHandler.current
     val haptics = rememberHaptics()
     val colors = sessionsColors
+    val context = LocalContext.current
+    val labels = LocalSessionLabels.current
+    val name = labels["sessions_creator_name"] ?: stringResource(R.string.about_developer_name)
+    val photo = remember(labels) { profileUrl(labels["sessions_creator_avatar"]) }
+    val palette = rememberArtworkPalette(photo)
+    val wash = lerp(colors.wash, if (photo == null) colors.rose else palette.accent, 0.12f)
     val unlocked = avatarTapCount >= AVATAR_TAP_TARGET
+    val avatarState = stringResource(
+        when {
+            unlocked -> R.string.sessions_avatar_unlocked
+            avatarTapCount > 0 -> R.string.sessions_avatar_again
+            else -> R.string.sessions_avatar_ready
+        },
+    )
+    val signature = sessionText(R.string.sessions_creator_signature)
+    val ink = remember(signature) { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(signature, reduceMotion) {
+        if (reduceMotion) ink.snapTo(1f) else ink.animateTo(1f, tween(620, delayMillis = 120))
+    }
     val pulse = remember { Animatable(1f) }
     LaunchedEffect(avatarTapCount, reduceMotion) {
         if (avatarTapCount > 0 && !reduceMotion) {
@@ -794,7 +842,7 @@ private fun DeveloperProfileContent(
 
     Column(
         modifier = Modifier.fillMaxWidth()
-            .sessionsAtmosphere(colors.paper) { colors.wash }
+            .sessionsAtmosphere(colors.paper) { wash }
             .verticalScroll(rememberScrollState())
             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -816,6 +864,7 @@ private fun DeveloperProfileContent(
                         scaleY = tapScale.value
                     }
                     .clip(CircleShape)
+                    .semantics { stateDescription = avatarState }
                     .clickable(
                         enabled = !unlocked && !envelopeOpening,
                         role = Role.Button,
@@ -837,6 +886,11 @@ private fun DeveloperProfileContent(
                     rotationZ = if (reduceMotion) 0f else grooves * 62f
                 }) {
                     drawCircle(Color(0xFF1C181B))
+                    val glint = colors.rose.copy(alpha = 0.24f)
+                    drawCircle(Brush.sweepGradient(listOf(
+                        Color.Transparent, glint, Color.Transparent, Color.Transparent,
+                        glint, Color.Transparent, Color.Transparent,
+                    )))
                     repeat(5) { index ->
                         val radius = (55 + index * 3).dp.toPx()
                         val fill = (grooves * 5f - index).coerceIn(0f, 1f)
@@ -853,7 +907,7 @@ private fun DeveloperProfileContent(
                         )
                     }
                 }
-                DeveloperAvatar(102.dp, contentDescription = stringResource(R.string.about_developer_avatar_cd))
+                DeveloperAvatar(102.dp, photo = photo, contentDescription = name)
             }
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).offset(x = 48.dp, y = (-9).dp).size(27.dp),
@@ -891,15 +945,15 @@ private fun DeveloperProfileContent(
         }
 
         Text(
-            stringResource(R.string.about_developer_name),
-            style = sessionsDisplay(30, 36),
+            name,
+            style = sessionsDisplay(31, 38),
             color = colors.ink,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp).semantics { heading() },
         )
         Text(
-            stringResource(R.string.about_developer_role),
-            style = OnboardingType.ui(13, FontWeight.Medium),
+            labels["sessions_creator_role"] ?: stringResource(R.string.about_developer_role),
+            style = OnboardingType.ui(13, FontWeight.Medium, 19),
             color = colors.mutedRose,
             textAlign = TextAlign.Center,
         )
@@ -910,53 +964,78 @@ private fun DeveloperProfileContent(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 16.dp).widthIn(max = 300.dp),
         )
-        SessionsSignature(sessionText(R.string.sessions_creator_signature), 28, Modifier.padding(top = 2.dp))
-        FlowRow(
-            modifier = Modifier.padding(top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            for ((label, url) in listOf(
-                R.string.about_developer_telegram to TELEGRAM_URL,
-                R.string.about_instagram to INSTAGRAM_URL,
-            )) {
-                FilledTonalButton(
-                    onClick = {
-                        haptics.play(Haptic.Tick)
-                        runCatching { uriHandler.openUri(url) }
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = colors.panel,
-                        contentColor = colors.ink,
-                    ),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    if (label == R.string.about_developer_telegram) {
-                        Icon(Icons.AutoMirrored.Rounded.Send, null, Modifier.size(16.dp))
-                    } else {
-                        Icon(painterResource(R.drawable.ic_instagram), null, Modifier.size(16.dp))
+        SessionsSignature(signature, 28, Modifier.padding(top = 4.dp).drawWithContent {
+            clipRect(right = size.width * ink.value) { this@drawWithContent.drawContent() }
+        })
+        val telegram = remember(labels) { profileUrl(labels["sessions_creator_telegram"], "t.me") ?: TELEGRAM_URL }
+        val instagram = remember(labels) {
+            profileUrl(labels["sessions_creator_instagram"], "www.instagram.com", "instagram.com") ?: INSTAGRAM_URL
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            val stacked = maxWidth < 290.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val available = constraints.maxWidth
+            val buttonWidth = with(LocalDensity.current) {
+                if (stacked) available.toDp() else ((available - 10.dp.roundToPx()) / 2).toDp()
+            }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for ((label, url) in listOf(
+                    R.string.about_developer_telegram to telegram,
+                    R.string.about_instagram to instagram,
+                )) {
+                    FilledTonalButton(
+                        onClick = {
+                            haptics.play(Haptic.Tick)
+                            runCatching { uriHandler.openUri(url) }.onFailure {
+                                Toast.makeText(context, R.string.couldnt_open_link, Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = colors.panel,
+                            contentColor = colors.ink,
+                        ),
+                        modifier = Modifier.width(buttonWidth).heightIn(min = 48.dp),
+                    ) {
+                        if (label == R.string.about_developer_telegram) {
+                            Icon(Icons.AutoMirrored.Rounded.Send, null, Modifier.size(16.dp))
+                        } else {
+                            Icon(painterResource(R.drawable.ic_instagram), null, Modifier.size(16.dp))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(label), style = OnboardingType.ui(13, FontWeight.SemiBold))
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(label), style = OnboardingType.ui(13, FontWeight.SemiBold))
                 }
             }
         }
 
-        Text(
-            sessionText(hint),
-            style = sessionsDisplay(16, 22, italic = true),
-            color = colors.rose,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        val hints = listOf(
+            R.string.sessions_unlock_hint, R.string.sessions_unlock_curious,
+            R.string.sessions_unlock_intermediate, R.string.sessions_unlock_found,
+            R.string.sessions_unlock_private,
         )
-        if (unlocked) {
-            Text(
-                sessionText(R.string.sessions_open_envelope),
-                style = OnboardingType.ui(12),
-                color = colors.secondary,
-                textAlign = TextAlign.Center,
-            )
+        Box(Modifier.fillMaxWidth().padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+            TallestSessionBlock(hints.indexOf(hint), hints.size, reduceMotion, center = true) { index ->
+                Text(
+                    sessionText(hints[index]),
+                    style = sessionsDisplay(16, 22, italic = true),
+                    color = colors.rose,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (index >= 3) {
+                    Text(
+                        sessionText(R.string.sessions_open_envelope),
+                        style = OnboardingType.ui(12),
+                        color = colors.secondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
         }
     }
 }
@@ -968,6 +1047,14 @@ private fun MixtapeEnvelope(opening: Boolean, reduceMotion: Boolean, onClick: ()
         animationSpec = if (reduceMotion) snap() else tween(ENVELOPE_OPEN_MS, easing = FastOutSlowInEasing),
         label = "Envelope opening",
     )
+    val lift = remember { Animatable(0f) }
+    LaunchedEffect(reduceMotion, opening) {
+        if (reduceMotion || opening) lift.snapTo(0f)
+        else repeat(2) {
+            lift.animateTo(1f, tween(680))
+            lift.animateTo(0f, tween(680))
+        }
+    }
     val label = sessionText(R.string.sessions_open_envelope)
     val paper = Color(0xFFF2E3D1)
     val fold = Color(0xFFB7988F)
@@ -979,6 +1066,7 @@ private fun MixtapeEnvelope(opening: Boolean, reduceMotion: Boolean, onClick: ()
     ) {
         Box(
             Modifier.size(width = 61.dp, height = 39.dp).graphicsLayer {
+                translationY = -3.dp.toPx() * lift.value
                 rotationZ = -6f + 6f * progress
                 val squeeze = (1f - kotlin.math.abs(progress * 7f - 1f)).coerceAtLeast(0f) * 0.06f
                 scaleX = 1f - squeeze
@@ -1054,9 +1142,14 @@ private fun DeveloperAvatar(
     size: Dp,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    photo: String? = null,
 ) {
-    Image(
-        painter = painterResource(R.drawable.developer_avatar),
+    val local = painterResource(R.drawable.developer_avatar)
+    AsyncImage(
+        model = photo,
+        placeholder = local,
+        error = local,
+        fallback = local,
         contentDescription = contentDescription,
         contentScale = ContentScale.Crop,
         modifier = modifier

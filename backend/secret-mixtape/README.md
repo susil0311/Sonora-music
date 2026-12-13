@@ -28,6 +28,7 @@ and stale data. Publishing requires configured storage and an admin secret.
 
 - A published mix includes 1–12 tracks. Nonempty titles and artists take precedence over music metadata.
 - The two heading lines are under App text. The title field above the intro is optional.
+- Profile and unlock controls include the name, role, portrait, social profiles, note, signature and hints. Use a public HTTPS image and direct t.me or instagram.com profile URLs. These values are public. Clear a field to restore its local default.
 - Labels are plain text overrides. Blank labels use Android resources. A track note takes precedence over a custom default note.
 - shuffleAfter is -1 for ordered playback or 0–12 for the number of opening songs held in order.
   The selected song always leads. Party playback follows the host queue.

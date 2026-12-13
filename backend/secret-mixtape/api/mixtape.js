@@ -46,6 +46,11 @@ const DEFAULT_MIXTAPE = {
 
 const labelKeys = new Set([
   "sessions_behind_music",
+  "sessions_creator_name",
+  "sessions_creator_role",
+  "sessions_creator_avatar",
+  "sessions_creator_telegram",
+  "sessions_creator_instagram",
   "sessions_creator_note",
   "sessions_creator_signature",
   "sessions_unlock_hint",
@@ -181,6 +186,24 @@ function extractVideoId(input) {
   return '';
 }
 
+function validateProfileLink(key, value) {
+  const hosts = {
+    sessions_creator_telegram: ['t.me'],
+    sessions_creator_instagram: ['instagram.com', 'www.instagram.com'],
+    sessions_creator_avatar: [],
+  };
+  const allowed = hosts[key];
+  if (!allowed) return;
+  let url;
+  try { url = new URL(value); } catch { throw new Error('Enter a valid HTTPS profile or portrait URL.'); }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) {
+    throw new Error('Use HTTPS without credentials or a custom port.');
+  }
+  if (allowed.length && (!allowed.includes(url.hostname) || !/^\/[A-Za-z0-9_.]+\/?$/.test(url.pathname) || url.search || url.hash)) {
+    throw new Error('Use a direct profile URL on ' + allowed[0] + ' without query parameters.');
+  }
+}
+
 function sanitizeMixtape(raw) {
   if (!raw || typeof raw !== 'object') {
     throw new Error('Request body must be a JSON object.');
@@ -213,7 +236,10 @@ function sanitizeMixtape(raw) {
     if (!labelKeys.has(key) || typeof value !== 'string' || value.length > 500) {
       throw new Error('Invalid label or label longer than 500 characters.');
     }
-    if (value.trim()) labels[key] = value.trim();
+    if (value.trim()) {
+      validateProfileLink(key, value.trim());
+      labels[key] = value.trim();
+    }
   }
   const shuffleAfter = raw.shuffleAfter ?? -1;
   if (!Number.isInteger(shuffleAfter) || shuffleAfter < -1 || shuffleAfter > 12) {
