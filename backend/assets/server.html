@@ -9,8 +9,8 @@
   <title>Sonora — Music, together</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css">
-  <script src="/assets/site/home.js" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=2">
+  <script src="/assets/site/home.js?v=2" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -22,7 +22,7 @@
   <symbol id="bars" viewBox="0 0 24 24"><path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-8v6"/></symbol>
 </svg>
 <header class="wrap">
-  <a class="brand" href="#main"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
+  <a class="brand" href="/" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
   <nav aria-label="Main"><a href="#features">Features</a><a href="#listen">Listen Together</a><a href="#faq">FAQ</a></nav>
   <a class="github" href="https://github.com/susil0311/Sonora-music">GitHub <svg><use href="#out"/></svg></a>
 </header>
@@ -39,15 +39,21 @@
     </div>
     <div class="stage">
       <div class="disc" aria-hidden="true"><div><img alt="" src="/assets/sonora-logo.png" width="48" height="48"></div></div>
-      <div class="cover"><img src="/assets/site/afterglow.webp" alt="Album artwork for Afterglow. A listener in headphones faces the setting sun." width="920" height="920" fetchpriority="high"></div>
-      <div class="player" role="group" aria-label="Afterglow audio preview">
-        <audio id="audio" preload="metadata" src="/assets/site/afterglow.mp3" controls></audio>
-        <button class="play" aria-label="Play Afterglow" hidden>
+      <div class="cover"><img src="/assets/site/stan.jpg" alt="The Marshall Mathers LP by Eminem" width="1536" height="1536" fetchpriority="high"></div>
+      <div class="player" role="group" aria-label="Stan audio preview">
+        {{if .HasPreview}}
+        <audio id="audio" preload="metadata" src="/assets/site/stan.mp3" controls></audio>
+        <button class="play" aria-label="Play Stan" hidden>
           <svg viewBox="0 0 24 24"><path class="start" d="M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z"/><path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>
         </button>
-        <div class="track"><strong>Afterglow</strong><span>Sonora Sessions</span></div>
-        <div class="wave" hidden><div aria-hidden="true"></div><input type="range" aria-label="Seek audio preview" min="0" max="24" step=".1" value="0"></div>
-        <span class="time" hidden>0:24</span>
+        {{end}}
+        <div class="track"><strong>Stan <b class="explicit" role="img" aria-label="Explicit" title="Explicit">E</b></strong><span>Eminem, Dido</span></div>
+        {{if .HasPreview}}
+        <div class="wave" hidden><div aria-hidden="true"></div><input type="range" aria-label="Seek audio preview" min="0" max="0" step=".1" value="0"></div>
+        <span class="time" hidden>0:00</span>
+        {{else}}
+        <span class="pending">Preview unavailable</span>
+        {{end}}
       </div>
     </div>
   </section>
@@ -101,7 +107,7 @@
   </section>
 </main>
 <footer class="wrap">
-  <a class="brand" href="#main"><img alt="" src="/assets/sonora-logo.png" width="32" height="32">Sonora</a>
+  <a class="brand" href="/" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="32" height="32">Sonora</a>
   <span>By <a href="https://github.com/susil0311">Susil Kumar</a> · Based on <a href="https://github.com/kushagrasinghx/BitChord">BitChord</a></span>
   <a href="/healthz">Server health</a><a href="/api/stats/live">Listening stats</a>
 </footer>

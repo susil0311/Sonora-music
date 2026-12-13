@@ -28,10 +28,10 @@ func handleLandingAsset(w http.ResponseWriter, r *http.Request) {
 	case "plus-jakarta.ttf", "fraunces-semibold-italic.ttf":
 		dir = "secret-mixtape/public/fonts/"
 		w.Header().Set("Content-Type", "font/ttf")
-	case "afterglow.mp3":
+	case "stan.mp3":
 		w.Header().Set("Content-Type", "audio/mpeg")
-	case "afterglow.webp":
-		w.Header().Set("Content-Type", "image/webp")
+	case "stan.jpg":
+		w.Header().Set("Content-Type", "image/jpeg")
 	case "home.css", "home.js":
 	default:
 		http.NotFound(w, r)

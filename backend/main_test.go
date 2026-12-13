@@ -532,6 +532,9 @@ func TestInviteLanding(t *testing.T) {
 	if !strings.Contains(content, code) {
 		t.Errorf("Expected HTML content to contain party code %s", code)
 	}
+	if !strings.Contains(content, `<a class="brand" href="/"`) {
+		t.Error("Expected invite branding to link home")
+	}
 	if !strings.Contains(content, "/assets/sonora-logo.png") {
 		t.Error("Expected invite page to reference Sonora monochrome logo")
 	}
@@ -620,7 +623,7 @@ func TestLandingJoin(t *testing.T) {
 func TestLandingAssets(t *testing.T) {
 	mux := http.NewServeMux()
 	registerLanding(mux)
-	for _, name := range []string{"afterglow.mp3", "afterglow.webp", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
+	for _, name := range []string{"stan.jpg", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
 		req := httptest.NewRequest(http.MethodGet, "/assets/site/"+name, nil)
 		req.Header.Set("Range", "bytes=0-15")
 		res := httptest.NewRecorder()

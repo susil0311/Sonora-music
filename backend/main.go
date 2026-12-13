@@ -8,6 +8,7 @@ import (
 	"html"
 	"html/template"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
@@ -294,10 +295,12 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 	if strings.Contains(r.Header.Get("Accept"), "text/html") {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
+		_, previewErr := fs.Stat(landingFiles, "assets/site/stan.mp3")
 		_ = serverPage.Execute(w, struct {
 			Parties, Members int
 			Invalid          bool
-		}{store.Len(), store.MemberCount(), r.URL.Query().Get("invalid") == "code"})
+			HasPreview       bool
+		}{store.Len(), store.MemberCount(), r.URL.Query().Get("invalid") == "code", previewErr == nil})
 		return
 	}
 	jsonResponse(w, http.StatusOK, map[string]interface{}{
@@ -929,10 +932,10 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
 <body>
     <div class="page">
         <header class="topbar">
-            <span class="brand">
+            <a class="brand" href="/" aria-label="Sonora home">
                 <img src="/assets/sonora-logo.png" alt="" width="24" height="24">
                 <span>Sonora</span>
-            </span>
+            </a>
         </header>
 
         <main class="center">

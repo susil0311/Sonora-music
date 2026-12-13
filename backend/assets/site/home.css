@@ -135,3 +135,5 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
 @media(prefers-reduced-motion:reduce){
  :root{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}
 }
+.explicit{display:inline-grid;place-items:center;vertical-align:middle;width:15px;height:15px;margin-left:3px;border-radius:3px;background:#ded4cd;color:#241414;font:800 11px/1 Jakarta,sans-serif}
+.pending{margin-left:auto;text-align:right;font-size:12px;color:#d8c5bf}
