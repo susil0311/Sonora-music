@@ -57,6 +57,7 @@ var (
 )
 
 func main() {
+	go logPerformance()
 	go startHeartbeatTicker()
 	go startPresenceSweeper()
 
@@ -792,7 +793,7 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		"party":          p.ToWire(),
 		"serverMs":       clock.NowMs(),
 	}
-	sc := hubInst.Attach(p.Code, member.MemberId, conn, welcome)
+	sc := hubInst.AttachClient(p.Code, member.MemberId, conn, r.URL.Query().Get("compact") == "1", welcome)
 	hubInst.Broadcast(p.Code, membersFrame(p), "")
 	p.Unlock()
 
@@ -817,7 +818,11 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 }
 
 func broadcastSocial(p *party.Party) {
-	hubInst.Broadcast(p.Code, map[string]interface{}{"type": "social", "social": p.Social}, "")
+	sendSocial(p, nil)
+}
+
+func sendSocial(p *party.Party, patch interface{}) {
+	hubInst.BroadcastSocial(p.Code, map[string]interface{}{"type": "social", "social": p.Social}, patch, "")
 }
 
 func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, frame map[string]interface{}) {
@@ -828,7 +833,20 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 
 	p.Lock()
 	defer p.Unlock()
-	if !p.SpendFrameBudget(member) {
+	if kind == "social" || kind == "direct" || kind == "whisper" {
+		if !p.SpendSocialBudget(member) {
+			throttled.Add(1)
+			if now := clock.NowMs(); now-member.SocialNoticeMs >= 1000 {
+				member.SocialNoticeMs = now
+				id, _ := frame["clientId"].(string)
+				if len(id) > 64 {
+					id = ""
+				}
+				_ = sc.WriteSocial(map[string]string{"type": "whisperRejected", "id": id})
+			}
+			return
+		}
+	} else if !p.SpendFrameBudget(member) {
 		_ = sc.WriteJSON(map[string]interface{}{
 			"type": protocol.FrameError, "error": "rate_limited", "message": "Too many messages at once.",
 		})
@@ -843,41 +861,60 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 		text, _ := frame["text"].(string)
 		event, ok := p.Direct(member, to, text, clock.NowMs())
 		if ok && frame["generation"] == p.Social.Generation && hubInst.SendTo(p.Code, to, event) {
-			_ = sc.WriteJSON(event)
+			_ = sc.WriteSocial(event)
 		} else {
-			_ = sc.WriteJSON(map[string]string{"type": "whisperRejected"})
+			_ = sc.WriteSocial(map[string]string{"type": "whisperRejected"})
 		}
 	case "social":
+		action, _ := frame["action"].(string)
+		value, _ := frame["value"].(string)
+		id := member.MemberId
+		if value != "" && ((action == "presence" && p.Social.Presence[id] == value) ||
+			(action == "ballot" && frame["pollId"] == p.Social.PollID && p.Social.Ballots[id] == value)) {
+			return
+		}
 		before := p.Playback.QueueSeq
 		if !p.SocialAction(member, frame) {
-			_ = sc.WriteJSON(map[string]string{"type": "whisperRejected"})
+			_ = sc.WriteSocial(map[string]string{"type": "whisperRejected"})
 			return
 		}
 		if before != p.Playback.QueueSeq {
 			hubInst.Broadcast(p.Code, queueFrame(p), "")
 			hubInst.Broadcast(p.Code, stateFrame(p), "")
 		}
-		broadcastSocial(p)
+		switch action {
+		case "presence", "vote", "ballot":
+			patch := map[string]interface{}{"type": "socialPatch", "action": action, "by": id, "value": value}
+			if action == "vote" {
+				patch["enabled"] = p.Social.Votes[value][id]
+			} else if action == "ballot" {
+				patch["pollId"] = p.Social.PollID
+			}
+			sendSocial(p, patch)
+		default:
+			broadcastSocial(p)
+		}
 	case "whisper":
 		clientID, _ := frame["clientId"].(string)
 		if clientID != "" {
 			for _, previous := range p.Whispers {
 				if previous.By == member.MemberId && previous.ClientID == clientID {
-					_ = sc.WriteJSON(previous)
+					_ = sc.WriteSocial(previous)
 					return
 				}
 			}
 		}
 		if event, ok := p.Whisper(member, frame, clock.NowMs()); ok {
-			hubInst.Broadcast(p.Code, event, "")
-			if p.Social.Pin != "" {
-				p.PruneSocial()
-				if p.Social.Pin == "" {
-					broadcastSocial(p)
-				}
+			effect := ""
+			if event.Kind == "typing" || (event.Kind == "reaction" && event.Target == "") {
+				effect = event.Kind
+			}
+			hubInst.BroadcastSocial(p.Code, event, nil, effect)
+			if p.Social.Pin != "" && event.Kind != "typing" && event.Kind != "reaction" && p.PruneSocial() {
+				broadcastSocial(p)
 			}
 		} else {
-			_ = sc.WriteJSON(map[string]string{"type": "whisperRejected", "id": clientID})
+			_ = sc.WriteSocial(map[string]string{"type": "whisperRejected", "id": clientID})
 		}
 
 	case protocol.FramePing:
@@ -894,13 +931,7 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 		_ = sc.WriteJSON(queueFrame(p))
 
 	case protocol.FrameReport:
-		// Playhead position report from client for monitoring
-		if posNum, ok := frame["positionMs"].(float64); ok && p.Playback.IsPlaying {
-			drift := int64(posNum) - p.Playback.PositionAt(clock.NowMs())
-			if drift > 1500 || drift < -1500 {
-				log.Printf("party %s: %s drifted %dms", p.Code, member.DisplayName, drift)
-			}
-		}
+		observeReport(frame, p.Playback.IsPlaying)
 
 	case protocol.FrameControl:
 		if !p.SpendControlBudget(member) {
@@ -919,13 +950,16 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 		if success {
 			p.Touch()
 			if queueBefore != p.Playback.QueueSeq || trackBefore != p.Playback.Track || action == protocol.ActionKick {
-				p.PruneSocial()
+				changed := p.PruneSocial() || action == protocol.ActionKick
 				if trackBefore != p.Playback.Track && p.Social.Question != "" {
 					p.Social.Question = ""
 					p.Social.Options = nil
 					p.Social.Ballots = nil
+					changed = true
 				}
-				broadcastSocial(p)
+				if changed {
+					broadcastSocial(p)
+				}
 			}
 			// If queue changed, broadcast queue first
 			if p.Playback.QueueSeq != queueBefore {
@@ -1296,6 +1330,7 @@ func heartbeatPass() {
 	for _, p := range changed {
 		p.Lock()
 		mf := membersFrame(p)
+		broadcastSocial(p)
 		p.Unlock()
 		hubInst.Broadcast(p.Code, mf, "")
 	}

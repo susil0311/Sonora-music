@@ -48,6 +48,24 @@ class WhisperRoom {
     private val directLog = MutableStateFlow(WhisperLog())
     val direct = directLog.asStateFlow()
 
+    internal fun applyPatch(action: String, by: String, value: String, enabled: Boolean, pollId: String?) {
+        features.update { old ->
+            if (old == null) return@update null
+            when (action) {
+                "presence" -> old.copy(presence = old.presence + (by to value))
+                "ballot" -> if (old.question.isNotEmpty() && old.pollId == pollId) {
+                    old.copy(ballots = old.ballots + (by to value))
+                } else old
+                "vote" -> {
+                    val voters = old.votes[value].orEmpty()
+                    val next = if (enabled) voters + (by to true) else voters - by
+                    old.copy(votes = if (next.isEmpty()) old.votes - value else old.votes + (value to next))
+                }
+                else -> old
+            }
+        }
+    }
+
     internal fun configure(value: PartySocial?) {
         if (value?.privateChat != true || value.generation != features.value?.generation) directLog.value = WhisperLog()
         features.value = value

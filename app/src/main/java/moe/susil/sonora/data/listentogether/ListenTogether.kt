@@ -1373,7 +1373,7 @@ object ListenTogether {
             try {
                 _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false) }
                 http.webSocket(
-                    urlString = "${wsBase()}/ws/parties/$code",
+                    urlString = "${wsBase()}/ws/parties/$code?compact=1",
                     request = { header("Authorization", "Bearer $held") },
                 ) {
                     if (!currentScopeActive() || token != held) return@webSocket
@@ -1457,6 +1457,16 @@ object ListenTogether {
      * the membership alive and makes real drift visible in the server log,
      * which is the only place the two halves of this feature can be compared.
      */
+    private data class DriftSample(val code: String?, val seq: Long, val ms: Long, val at: Long)
+
+    @Volatile private var driftSample: DriftSample? = null
+
+    internal fun recordDrift(party: State, ms: Long) {
+        if (party.clockSynced && party.playback.isPlaying) {
+            driftSample = DriftSample(party.code, party.playback.seq, ms, SystemClock.elapsedRealtime())
+        }
+    }
+
     private suspend fun DefaultClientWebSocketSession.reportLoop() {
         while (true) {
             delay(REPORT_INTERVAL_MS)
@@ -1464,7 +1474,15 @@ object ListenTogether {
             val frame = buildJsonObject {
                 put("type", "report")
                 put("positionMs", position)
-                put("isPlaying", _state.value.playback.isPlaying)
+                val snapshot = _state.value
+                put("isPlaying", snapshot.playback.isPlaying)
+                if (snapshot.clockSynced) {
+                    put("rttMs", snapshot.roundTripMs)
+                    val sample = driftSample
+                    if (sample != null && sample.code == snapshot.code && sample.seq == snapshot.playback.seq &&
+                        SystemClock.elapsedRealtime() - sample.at in 0L..5000L
+                    ) put("driftMs", sample.ms)
+                }
             }
             runCatching { send(Frame.Text(frame.toString())) }
         }
@@ -1475,6 +1493,7 @@ object ListenTogether {
         val frame = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
         when (frame["type"]?.jsonPrimitive?.content) {
             "welcome" -> {
+                driftSample = null
                 val party = frame["party"]?.let {
                     runCatching { json.decodeFromJsonElement(PartySnapshot.serializer(), it) }.getOrNull()
                 } ?: return
@@ -1512,6 +1531,26 @@ object ListenTogether {
                 ) }
             }
 
+            "reactions" -> {
+                val snapshot = _state.value
+                val events = frame["events"] ?: return
+                runCatching {
+                    json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(Whisper.serializer()), events)
+                }.getOrNull()?.forEach {
+                    if (it.kind == "reaction" && it.target.isNullOrEmpty()) {
+                        snapshot.whispers?.receive(it, snapshot.you?.memberId)
+                    }
+                }
+            }
+            "socialPatch" -> {
+                _state.value.whispers?.applyPatch(
+                    frame["action"]?.jsonPrimitive?.content ?: return,
+                    frame["by"]?.jsonPrimitive?.content ?: return,
+                    frame["value"]?.jsonPrimitive?.content ?: return,
+                    frame["enabled"]?.jsonPrimitive?.content == "true",
+                    frame["pollId"]?.jsonPrimitive?.content,
+                )
+            }
             "social" -> {
                 val rawSocial = frame["social"] ?: return
                 val social = runCatching { json.decodeFromJsonElement(PartySocial.serializer(), rawSocial) }.getOrNull() ?: return

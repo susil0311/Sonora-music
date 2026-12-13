@@ -4,6 +4,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WhispersTest {
+    @Test fun compactUpdatesAreAbsoluteAndScopedToCurrentPoll() {
+        val room = WhisperRoom()
+        room.configure(PartySocial(question = "Next?", pollId = "new"))
+        room.applyPatch("presence", "a", "paused", false, null)
+        repeat(2) { room.applyPatch("vote", "a", "song", true, null) }
+        assertEquals(mapOf("a" to true), room.social.value?.votes?.get("song"))
+        room.applyPatch("vote", "a", "song", false, null)
+        room.applyPatch("ballot", "a", "yes", false, "new")
+        room.applyPatch("ballot", "a", "no", false, "old")
+        assertEquals("yes", room.social.value?.ballots?.get("a"))
+        assertEquals("paused", room.social.value?.presence?.get("a"))
+        assertEquals(0, room.social.value?.votes?.size)
+    }
+
     @Test fun historyAndUnreadFollowMessageIds() {
         val room = WhisperRoom()
         room.restore(listOf(Whisper("a", "message")))

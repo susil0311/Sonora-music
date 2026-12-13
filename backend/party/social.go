@@ -36,7 +36,8 @@ func (p *Party) Upcoming() []*Track {
 	return q.Queue[q.QueueIndex+1:]
 }
 
-func (p *Party) PruneSocial() {
+func (p *Party) PruneSocial() bool {
+	changed := false
 	for id := range p.Social.Votes {
 		found := false
 		for _, t := range p.Upcoming() {
@@ -47,14 +48,19 @@ func (p *Party) PruneSocial() {
 		}
 		if !found {
 			delete(p.Social.Votes, id)
+			changed = true
 		}
+	}
+	if p.Social.Pin == "" {
+		return changed
 	}
 	for _, w := range p.Whispers {
 		if w.ID == p.Social.Pin {
-			return
+			return changed
 		}
 	}
 	p.Social.Pin = ""
+	return true
 }
 
 func (p *Party) rank(m *Member) {

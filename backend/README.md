@@ -331,7 +331,7 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 | `JAM_EMPTY_PARTY_TTL_MS` | `120000` | How long an empty party survives. |
 | `JAM_PARTY_MAX_AGE_MS` | `43200000` | Hard ceiling on a party's life. |
 | `JAM_CONTROL_RATE_PER_SECOND` | `25` | Per-member control ceiling. |
-| `JAM_FRAME_RATE_PER_SECOND` | `30` | Per-member WebSocket frame ceiling, including ping and sync frames. |
+| `JAM_FRAME_RATE_PER_SECOND` | `30` | Per-member transport limit including ping and sync. Social events have a separate 8/s budget with a burst of 12. |
 | `JAM_MAX_PARTIES` | `50` | Maximum concurrent parties. Conservative default for Render Free (250 sockets at five devices each). |
 | `JAM_CREATE_RATE_PER_MINUTE` | `2` | Maximum new parties per client IP per minute. |
 | `JAM_RATE_LIMIT_MAX_ENTRIES` | `10000` | Maximum tracked client IPs before new creations are rejected, preventing the limiter itself from growing without bound. |
@@ -401,3 +401,9 @@ Turning private chat off invalidates the generation and clears client threads
 when clients receive the new snapshot. Public lyric dedications are visible
 to everyone. Recaps are computed locally from the part of the session observed
 by the device and show up after leaving a room with recorded playback.
+
+### Listen Together performance
+
+The WebSocket query parameter `compact=1` opts into absolute presence, vote and ballot patches and batches of up to 12 untargeted reactions over 45 ms. Each welcome restores full state. Older clients keep individual events and full snapshots. Playback and queue updates take priority over chat between writes. A full durable queue disconnects that client. Ephemeral typing and emoji can expire or be discarded.
+
+Active minute logs count transport frames waiting over 100 ms, expired or dropped effects, frames saved by batching and social throttling. RTT above 250 ms and absolute player drift above 1500 ms are counts over client samples. These measurements use existing reports and do not adjust playback. Compare similar room sizes and message rates before drawing conclusions about latency.

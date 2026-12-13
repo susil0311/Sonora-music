@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -16,18 +17,33 @@ var errConnectionClosed = errors.New("websocket connection closed")
 type outboundFrame struct {
 	data       []byte
 	closeAfter bool
+	expires    time.Time
+	queued     time.Time
 }
 
-// SafeConn uses one ordered writer so a slow socket never holds a room lock.
+// One writer per socket. Welcome, transport and queue frames share a FIFO.
+// Chat has its own bounded FIFO. Only disposable effects may be dropped.
 type SafeConn struct {
 	conn     *websocket.Conn
 	outbound chan outboundFrame
+	social   chan outboundFrame
+	effects  chan outboundFrame
+	compact  bool
 	done     chan struct{}
 	close    sync.Once
 }
 
 func NewSafeConn(conn *websocket.Conn) *SafeConn {
-	s := &SafeConn{conn: conn, outbound: make(chan outboundFrame, outboundQueueSize), done: make(chan struct{})}
+	return newSafeConn(conn, false)
+}
+
+func newSafeConn(conn *websocket.Conn, compact bool) *SafeConn {
+	s := &SafeConn{
+		conn: conn, compact: compact, done: make(chan struct{}),
+		outbound: make(chan outboundFrame, outboundQueueSize),
+		social:   make(chan outboundFrame, outboundQueueSize),
+		effects:  make(chan outboundFrame, 12),
+	}
 	go s.writeFrames()
 	return s
 }
@@ -50,32 +66,125 @@ func (s *SafeConn) Close() error {
 }
 
 func (s *SafeConn) enqueue(frame outboundFrame) error {
+	frame.queued = time.Now()
+	return s.offer(s.outbound, frame)
+}
+
+func (s *SafeConn) WriteSocial(v interface{}) error {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return s.offer(s.social, outboundFrame{data: data})
+}
+
+func (s *SafeConn) offer(queue chan outboundFrame, frame outboundFrame) error {
 	select {
 	case <-s.done:
 		return errConnectionClosed
 	default:
 	}
 	select {
-	case s.outbound <- frame:
+	case queue <- frame:
 		return nil
 	default:
+		if !frame.expires.IsZero() {
+			dropped.Add(1)
+			return nil
+		}
 		// Reconnection gets a fresh snapshot instead of replaying stale controls.
 		_ = s.Close()
 		return errConnectionClosed
 	}
 }
 
+var dropped, delayed, batched atomic.Uint64
+
+// DrainCounters returns interval counts for the server log.
+func DrainCounters() (uint64, uint64, uint64) {
+	return dropped.Swap(0), delayed.Swap(0), batched.Swap(0)
+}
+
+func (s *SafeConn) write(frame outboundFrame) bool {
+	now := time.Now()
+	if !frame.expires.IsZero() && now.After(frame.expires) {
+		dropped.Add(1)
+		return true
+	}
+	if !frame.queued.IsZero() && now.Sub(frame.queued) > 100*time.Millisecond {
+		delayed.Add(1)
+	}
+	_ = s.conn.SetWriteDeadline(now.Add(5 * time.Second))
+	return s.conn.WriteMessage(websocket.TextMessage, frame.data) == nil && !frame.closeAfter
+}
+
+// Prefer already queued playback before selecting any lower priority work.
+func (s *SafeConn) next() (outboundFrame, bool) {
+	select {
+	case <-s.done:
+		return outboundFrame{}, false
+	case frame := <-s.outbound:
+		return frame, true
+	default:
+	}
+	select {
+	case <-s.done:
+		return outboundFrame{}, false
+	case frame := <-s.outbound:
+		return frame, true
+	case frame := <-s.social:
+		return frame, true
+	case frame := <-s.effects:
+		if !s.compact || time.Now().After(frame.expires) {
+			return frame, true
+		}
+		return s.reactionBatch(frame)
+	}
+}
+
+// Never sleep the socket writer for a batch. Controls and durable chat can
+// interrupt the collection window. Only untargeted emoji use this path.
+func (s *SafeConn) reactionBatch(first outboundFrame) (outboundFrame, bool) {
+	events := []json.RawMessage{first.data}
+	timer := time.NewTimer(45 * time.Millisecond)
+	defer timer.Stop()
+collect:
+	for len(events) < cap(s.effects) {
+		select {
+		case <-s.done:
+			return outboundFrame{}, false
+		case <-timer.C:
+			break collect
+		case frame := <-s.outbound:
+			if !s.write(frame) {
+				return outboundFrame{}, false
+			}
+		case frame := <-s.social:
+			if !s.write(frame) {
+				return outboundFrame{}, false
+			}
+		case effect := <-s.effects:
+			if time.Now().After(first.expires) {
+				dropped.Add(uint64(len(events)))
+				first = effect
+				events = events[:0]
+			}
+			events = append(events, effect.data)
+		}
+	}
+	if len(events) > 1 {
+		first.data, _ = json.Marshal(map[string]interface{}{"type": "reactions", "events": events})
+		batched.Add(uint64(len(events) - 1))
+	}
+	return first, true
+}
+
 func (s *SafeConn) writeFrames() {
 	defer s.Close()
 	for {
-		select {
-		case <-s.done:
+		frame, ok := s.next()
+		if !ok || !s.write(frame) {
 			return
-		case frame := <-s.outbound:
-			_ = s.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-			if err := s.conn.WriteMessage(websocket.TextMessage, frame.data); err != nil || frame.closeAfter {
-				return
-			}
 		}
 	}
 }
@@ -93,7 +202,11 @@ func NewHub() *Hub {
 }
 
 func (h *Hub) Attach(code, memberId string, conn *websocket.Conn, welcome ...interface{}) *SafeConn {
-	sc := NewSafeConn(conn)
+	return h.AttachClient(code, memberId, conn, false, welcome...)
+}
+
+func (h *Hub) AttachClient(code, memberId string, conn *websocket.Conn, compact bool, welcome ...interface{}) *SafeConn {
+	sc := newSafeConn(conn, compact)
 	for _, frame := range welcome {
 		_ = sc.WriteJSON(frame)
 	}
@@ -187,12 +300,12 @@ func (h *Hub) SendAndClose(code, memberId string, payload interface{}) {
 	}
 }
 
-func (h *Hub) Broadcast(code string, payload interface{}, skipMemberId string) {
+func (h *Hub) targets(code, skipMemberId string) []*SafeConn {
 	h.mu.RLock()
 	room := h.sockets[code]
-	if room == nil || len(room) == 0 {
+	if len(room) == 0 {
 		h.mu.RUnlock()
-		return
+		return nil
 	}
 	targets := make([]*SafeConn, 0, len(room))
 	for mid, sc := range room {
@@ -201,7 +314,14 @@ func (h *Hub) Broadcast(code string, payload interface{}, skipMemberId string) {
 		}
 	}
 	h.mu.RUnlock()
+	return targets
+}
 
+func (h *Hub) Broadcast(code string, payload interface{}, skipMemberId string) {
+	targets := h.targets(code, skipMemberId)
+	if len(targets) == 0 {
+		return
+	}
 	data, err := json.Marshal(payload)
 	if err != nil {
 		return
@@ -216,5 +336,38 @@ func (h *Hub) SendTo(code, memberID string, payload interface{}) bool {
 	h.mu.RLock()
 	sc := h.sockets[code][memberID]
 	h.mu.RUnlock()
-	return sc != nil && sc.WriteJSON(payload) == nil
+	return sc != nil && sc.WriteSocial(payload) == nil
+}
+
+// BroadcastSocial encodes each protocol variant at most once per room.
+// A nil patch means all clients receive the same frame.
+func (h *Hub) BroadcastSocial(code string, full, patch interface{}, effect string) {
+	var legacy, compact []byte
+	for _, sc := range h.targets(code, "") {
+		buf, value := &legacy, full
+		if sc.compact && patch != nil {
+			buf, value = &compact, patch
+		}
+		if *buf == nil {
+			data, err := json.Marshal(value)
+			if err != nil {
+				return
+			}
+			*buf = data
+		}
+		frame := outboundFrame{data: *buf}
+		switch effect {
+		case "typing":
+			if len(sc.social) >= 8 {
+				dropped.Add(1)
+				continue
+			}
+			frame.expires = time.Now().Add(750 * time.Millisecond)
+		case "reaction":
+			frame.expires = time.Now().Add(time.Second)
+			_ = sc.offer(sc.effects, frame)
+			continue
+		}
+		_ = sc.offer(sc.social, frame)
+	}
 }

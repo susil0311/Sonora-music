@@ -505,6 +505,9 @@ type Member struct {
 	LastSeenMs         int64   `json:"lastSeenMs"`
 	ControlBudget      float64 `json:"-"`
 	ControlBudgetAtMs  int64   `json:"-"`
+	SocialNoticeMs     int64   `json:"-"`
+	SocialBudget       float64 `json:"-"`
+	SocialBudgetAtMs   int64   `json:"-"`
 	FrameBudget        float64 `json:"-"`
 	FrameBudgetAtMs    int64   `json:"-"`
 }
@@ -631,6 +634,8 @@ func (p *Party) Join(userId, deviceId, displayName string, avatarUrl *string, re
 		LastSeenMs:        now,
 		ControlBudget:     config.ControlRatePerSecond,
 		ControlBudgetAtMs: now,
+		SocialBudget:      12,
+		SocialBudgetAtMs:  now,
 		FrameBudget:       config.FrameRatePerSecond,
 		FrameBudgetAtMs:   now,
 	}
@@ -728,23 +733,24 @@ func (p *Party) SpendControlBudget(member *Member) bool {
 	return true
 }
 
-// SpendFrameBudget limits every received WebSocket frame, not just controls.
-// This prevents ping/sync frames from bypassing the control rate limit.
-func (p *Party) SpendFrameBudget(member *Member) bool {
+// Both buckets are protected by the party lock. Chat cannot spend sync tokens.
+func (p *Party) SpendFrameBudget(m *Member) bool {
+	return spendTokens(&m.FrameBudget, &m.FrameBudgetAtMs, config.FrameRatePerSecond, config.FrameRatePerSecond)
+}
+
+func (p *Party) SpendSocialBudget(m *Member) bool {
+	return spendTokens(&m.SocialBudget, &m.SocialBudgetAtMs, 8, 12)
+}
+
+func spendTokens(tokens *float64, last *int64, rate, capacity float64) bool {
 	now := clock.NowMs()
-	elapsedS := float64(now-member.FrameBudgetAtMs) / 1000.0
-	if elapsedS < 0 {
-		elapsedS = 0
-	}
-	member.FrameBudget += elapsedS * config.FrameRatePerSecond
-	if member.FrameBudget > config.FrameRatePerSecond {
-		member.FrameBudget = config.FrameRatePerSecond
-	}
-	member.FrameBudgetAtMs = now
-	if member.FrameBudget < 1.0 {
+	elapsed := max(0, now-*last)
+	*tokens = min(capacity, *tokens+float64(elapsed)*rate/1000)
+	*last = now
+	if *tokens < 1 {
 		return false
 	}
-	member.FrameBudget -= 1.0
+	*tokens -= 1
 	return true
 }
 

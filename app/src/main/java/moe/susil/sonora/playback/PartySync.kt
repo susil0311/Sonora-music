@@ -599,6 +599,7 @@ class PartySync(
         }
 
         val drift = exo.currentPosition - want
+        if (target.seq == alignedSeq) ListenTogether.recordDrift(party, drift)
         // A control this device has not yet put itself on. Everyone is meant to
         // land on it exactly, so it is matched without regard to the drift
         // limit — including on the device that issued it, which is otherwise
