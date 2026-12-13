@@ -1172,6 +1172,7 @@ private fun SonoraApp(
     val playlistsViewType by AppSettings.playlistsViewType.collectAsStateWithLifecycle()
     var playlistOrderDraft by remember(playlistOrderScope) { mutableStateOf<List<ShelfItem>?>(null) }
     val onPlaylistsPage = (route as? AppRoute.LibraryShowAll)?.shelf?.title == YtMusicRepository.PLAYLISTS_SHELF
+    var playlistSearching by rememberSaveable(playlistOrderScope, onPlaylistsPage) { mutableStateOf(false) }
     LaunchedEffect(onPlaylistsPage) {
         if (!onPlaylistsPage) playlistOrderDraft = null
     }
@@ -1192,16 +1193,6 @@ private fun SonoraApp(
         )
     }
     val downloadedPlaylists = remember(downloadedReleases) { downloadedReleases.filter { it.playlist } }
-    val downloadedPlaylistIds = remember(downloadedPlaylists) {
-        buildSet {
-            downloadedPlaylists.forEach { release ->
-                val id = release.id.removePrefix("VL")
-                add(id)
-                add("VL$id")
-                add(Downloads.pageIdFor(release.id))
-            }
-        }
-    }
     val accountPlaylistIds = remember(accountPlaylists) {
         accountPlaylists.mapNotNull { it.browseId?.removePrefix("VL") }.toSet()
     }
@@ -3232,6 +3223,9 @@ private fun SonoraApp(
         // and dialog further down registers its own handler as it opens, and
         // so outranks all of these while it is up.
         BackHandler(enabled = canGoBack, onBack = goBack)
+        BackHandler(enabled = onPlaylistsPage && playlistSearching && playlistOrderDraft == null) {
+            playlistSearching = false
+        }
         // Replay's stories and its share sheet are drawn over everything, and
         // unwind in the order they were opened. Only while there is a summary
         // to draw them from — otherwise back would spend a step closing
@@ -3435,7 +3429,7 @@ private fun SonoraApp(
                                     contentPadding = listPadding,
                                     viewType = if (isPlaylists) playlistsViewType else LibraryViewType.GRID,
                                     customPlaylistIds = customPlaylistIds.takeIf { isPlaylists },
-                                    downloadedIds = downloadedPlaylistIds,
+                                    searching = isPlaylists && playlistSearching,
                                     playlistScope = playlistOrderScope,
                                 )
                             }
@@ -4404,6 +4398,7 @@ private fun SonoraApp(
                     // offered on anything pushed over a tab.
                     onBack = when {
                         onPlaylistsPage && playlistOrderDraft != null -> { { playlistOrderDraft = null } }
+                        onPlaylistsPage && playlistSearching -> { { playlistSearching = false } }
                         route != null || detail != null || selectedMoodGenre != null -> goBack
                         else -> null
                     },
@@ -4532,6 +4527,15 @@ private fun SonoraApp(
                             }
                             if (route is AppRoute.LibraryShowAll && playlistOrderDraft == null) {
                                 if (onPlaylistsPage) {
+                                    IconButton(onClick = { playlistSearching = !playlistSearching }) {
+                                        Icon(
+                                            if (playlistSearching) Icons.Rounded.Close else SonoraIcons.Search,
+                                            contentDescription = stringResource(
+                                                if (playlistSearching) R.string.close_search else R.string.search_this_list,
+                                            ),
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
                                     val grid = playlistsViewType == LibraryViewType.GRID
                                     IconButton(
                                         onClick = {
