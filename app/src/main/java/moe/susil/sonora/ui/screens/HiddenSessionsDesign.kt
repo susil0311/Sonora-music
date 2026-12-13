@@ -122,9 +122,9 @@ internal fun SessionsSignature(text: String, size: Int, modifier: Modifier = Mod
 }
 
 @Composable
-internal fun SessionsRuledLabel(text: String, centered: Boolean) {
+internal fun SessionsRuledLabel(text: String, centered: Boolean, modifier: Modifier = Modifier) {
     Row(
-        Modifier.fillMaxWidth(),
+        modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -72,6 +72,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -87,6 +89,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -119,6 +122,7 @@ import moe.susil.sonora.data.sources.readBounded
 import moe.susil.sonora.playback.PlayerState
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
+import moe.susil.sonora.ui.icons.SfIcons
 import moe.susil.sonora.ui.onboarding.OnboardingType
 import moe.susil.sonora.ui.theme.rememberArtworkPalette
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -560,6 +564,11 @@ internal fun SecretMixtapeContent(
     }
     var preparing by remember(playbackScope) { mutableStateOf(false) }
     val closeProgress = remember { Animatable(0f) }
+    val sleeveReveal = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) sleeveReveal.snapTo(1f)
+        else sleeveReveal.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+    }
     val isCurrent = currentPage == page
     var includeRest by remember(party.code) { mutableStateOf(false) }
     val playing = isCurrent && player.isPlaying
@@ -599,8 +608,8 @@ internal fun SecretMixtapeContent(
     // Size the sheet from the window, never from the selected track or playback state.
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val sheetHeight = minOf(maxHeight, 780.dp * fontScale)
-        val headingSize = if (sheetHeight < 720.dp) 26 else 32
+        val sheetHeight = minOf(maxHeight, 736.dp * fontScale)
+        val headingSize = if (sheetHeight < 720.dp) 25 else 29
         Column(
             Modifier.fillMaxWidth().height(sheetHeight)
                 .sessionsAtmosphere(colors.paper) { atmosphere }
@@ -643,15 +652,18 @@ internal fun SecretMixtapeContent(
                         modifier = Modifier.semantics { heading() },
                     )
                     Text(
-                        mixtape.subtitle
+                        mixtape.subtitle?.takeUnless {
+                            it.removeSuffix(" 👀") == "Psst... looking for the creator of Sonora?"
+                        }
                             ?: stringResource(R.string.sessions_subtitle),
                         style = OnboardingType.ui(14),
                         color = colors.secondary,
                         modifier = Modifier.padding(top = 2.dp, bottom = 5.dp),
                     )
-                    SessionsLabel(
+                    SessionsRuledLabel(
                         trackCounter(page + 1, entries.size),
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        centered = false,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 },
                 artwork = {
@@ -673,12 +685,13 @@ internal fun SecretMixtapeContent(
                                     (player.position.positionMs.toFloat() / player.durationMs).coerceIn(0f, 1f)
                                 else null
                             },
+                            revealProgress = { sleeveReveal.value },
                             closeProgress = { closeProgress.value },
                             modifier = Modifier.graphicsLayer {
                                 if (!reduceMotion) {
                                     val distance = kotlin.math.abs(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
                                     val offset = distance.coerceIn(0f, 1f)
-                                    alpha = 1f - offset * 0.42f
+                                    alpha = 1f - offset
                                     scaleX = 1f - offset * 0.06f
                                     scaleY = scaleX
                                 }
@@ -696,7 +709,9 @@ internal fun SecretMixtapeContent(
                             )
                             if (track.artist.isNotBlank()) {
                                 Text(
-                                    track.artist, style = OnboardingType.ui(13, FontWeight.Medium, 19),
+                                    track.artist,
+                                    style = OnboardingType.ui(13, FontWeight.Medium, 19)
+                                        .copy(lineBreak = LineBreak.Heading),
                                     color = colors.secondary, textAlign = TextAlign.Center,
                                 )
                             }
@@ -727,7 +742,9 @@ internal fun SecretMixtapeContent(
                                 )
                             }
                             Text(
-                                mixtape.intro
+                                mixtape.intro?.takeUnless {
+                                    it.removeSuffix(" 😉") == "My developer made me promise to keep his favourite songs a secret. He's pretty strict about that. But one song for you? I think I can risk it."
+                                }
                                     ?: stringResource(R.string.sessions_liner_intro),
                                 style = OnboardingType.ui(13, lineHeight = 19),
                                 color = colors.secondary,
@@ -737,12 +754,14 @@ internal fun SecretMixtapeContent(
                                 Text(caption, style = OnboardingType.ui(12), color = colors.mutedRose)
                             }
                         }
-                        val note = entry.note ?: mixtape.labels["sessions_note_fallback"] ?: sessionText(
+                        val note = entry.note?.takeUnless {
+                            entry.song.videoId == "_Z6wxp-WPjw" && it == "He cares more than he shows. I have got proof."
+                        } ?: mixtape.labels["sessions_note_fallback"] ?: sessionText(
                             TrackNoteResources[entry.song.videoId] ?: R.string.sessions_note_fallback,
                         )
                         Text(
                             note, style = sessionsDisplay(16, 21, italic = true), color = colors.rose,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 7.dp),
+                            modifier = Modifier.padding(top = 9.dp, bottom = 7.dp),
                         )
                     }
 
@@ -831,6 +850,8 @@ internal fun SecretMixtapeContent(
                 colors = ButtonDefaults.textButtonColors(contentColor = colors.rose),
                 modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),
             ) {
+                Icon(SfIcons.Lock, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.size(7.dp))
                 Text(sessionText(R.string.secret_mixtape_keep), style = OnboardingType.ui(14, FontWeight.Medium))
             }
         }
@@ -865,7 +886,7 @@ private fun SessionBody(
             val gap = height - top.height - bottom.height - art.height
             layout(bounds.maxWidth, height) {
                 top.placeRelative(0, 0)
-                art.placeRelative(0, top.height + gap / 2)
+                art.placeRelative(0, top.height + gap * 3 / 5)
                 bottom.placeRelative(0, height - bottom.height)
             }
         }
@@ -929,7 +950,7 @@ private fun TrackNavigation(
 ) {
     val colors = sessionsColors
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -996,12 +1017,26 @@ private fun SessionPlaybackButton(
         animationSpec = if (reduceMotion) snap() else tween(if (pressed) 90 else 160),
         label = "Playback button press",
     )
+    val glow by animateFloatAsState(
+        targetValue = if (playing || pressed) 1f else 0f,
+        animationSpec = if (reduceMotion) snap() else tween(420, easing = FastOutSlowInEasing),
+        label = "Playback gradient",
+    )
     val buttonText = Color(0xFFF8F3E9)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 54.dp)
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .clip(shape)
-            .then(if (enabled) Modifier.background(PlayButtonFill) else Modifier.background(sessionsColors.panel))
+            .then(
+                if (enabled) Modifier.background(PlayButtonFill).drawBehind {
+                    val center = Offset(size.width * (0.18f + glow * 0.64f), 0f)
+                    drawRect(Brush.radialGradient(
+                        listOf(Color(0x21FF9DAB), Color.Transparent),
+                        center = center,
+                        radius = size.width.coerceAtLeast(1f) * 0.65f,
+                    ))
+                } else Modifier.background(sessionsColors.panel),
+            )
             .clickable(interactionSource = interaction, indication = ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

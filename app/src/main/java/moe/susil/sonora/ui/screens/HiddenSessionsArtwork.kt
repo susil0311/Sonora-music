@@ -74,12 +74,13 @@ internal fun AlbumSleeve(
     labelTint: Color,
     spinning: Boolean,
     progress: () -> Float?,
+    revealProgress: () -> Float,
     closeProgress: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     val colors = sessionsColors
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val sleeve = minOf(156.dp, maxWidth / 1.47f, maxHeight)
+        val sleeve = minOf(168.dp, maxWidth / 1.47f, maxHeight)
         val reveal = sleeve * 0.43f
         val shape = RoundedCornerShape(9.dp)
         Box(
@@ -94,8 +95,8 @@ internal fun AlbumSleeve(
                 song.videoId, labelTint, spinning,
                 Modifier.size(sleeve * 0.97f).align(Alignment.CenterStart).graphicsLayer {
                     val insertion = (closeProgress() / 0.67f).coerceIn(0f, 1f)
-                    translationX = (reveal.toPx() + sleeve.toPx() * 0.03f) * (1f - insertion)
-                }.shadow(4.dp, CircleShape, clip = false).drawWithCache {
+                    translationX = (reveal.toPx() + sleeve.toPx() * 0.03f) * revealProgress() * (1f - insertion)
+                }.shadow(7.dp, CircleShape, clip = false).drawWithCache {
                     // The sleeve covers the left side. Map the full duration to the exposed rim.
                     val rim = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
                     onDrawWithContent {
@@ -109,7 +110,7 @@ internal fun AlbumSleeve(
             )
             Box(
                 Modifier.size(sleeve).align(Alignment.CenterStart)
-                    .shadow(8.dp, shape, clip = false, spotColor = Color(0xFF481526))
+                    .shadow(10.dp, shape, clip = false, spotColor = Color(0xFF481526))
                     .clip(shape)
                     .background(colors.panel),
                 contentAlignment = Alignment.Center,
@@ -156,10 +157,10 @@ private fun VinylRecord(id: String, tint: Color, spinning: Boolean, modifier: Mo
             val reflection = Brush.sweepGradient(
                 0f to Color.Transparent,
                 0.22f to Color.Transparent,
-                0.31f to Color(0x305C4957),
+                0.31f to Color(0x406D5965),
                 0.38f to Color.Transparent,
                 0.71f to Color.Transparent,
-                0.81f to Color(0x286E6069),
+                0.81f to Color(0x387B6976),
                 0.87f to Color.Transparent,
                 1f to Color.Transparent,
                 center = Offset(size.width / 2f, size.height / 2f),

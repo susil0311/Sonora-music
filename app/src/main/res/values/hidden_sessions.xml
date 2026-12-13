@@ -12,11 +12,11 @@
     <string name="sessions_private_collection">PRIVATE COLLECTION</string>
     <string name="sessions_heading_first">The Hidden</string>
     <string name="sessions_heading_second">Sessions.</string>
-    <string name="sessions_subtitle">A little piece of my playlist.</string>
+    <string name="sessions_subtitle">You weren’t supposed to find this.</string>
     <string name="sessions_track_index">SIDE A · TRACK %1$02d / %2$02d</string>
     <string name="sessions_between_us">BETWEEN US</string>
-    <string name="sessions_liner_intro">I was supposed to keep these songs a secret. But I think I can trust you.</string>
-    <string name="sessions_note_munbe_vaa">Some songs never grow old. This is one of them.</string>
+    <string name="sessions_liner_intro">My developer made me promise to keep his favourite songs a secret. But just one song? I think I can risk it.</string>
+    <string name="sessions_note_munbe_vaa">He cares more than he shows. I’ve got proof.</string>
     <string name="sessions_note_naan_un">Some melodies say more than words ever could.</string>
     <string name="sessions_note_mudhal_mazhai">For the moments you wish would last a little longer.</string>
     <string name="sessions_note_fallback">The kind of song you always come back to.</string>
