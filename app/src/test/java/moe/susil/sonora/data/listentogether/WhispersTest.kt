@@ -20,4 +20,25 @@ class WhispersTest {
         room.markRead()
         assertEquals(0, room.history.value.unread)
     }
+
+    @Test fun reconnectRestoresMissedMessagesAndConfirmsPendingSend() {
+        val room = WhisperRoom()
+        val outgoing = Whisper("client", "message", text = "hello")
+        room.sending(outgoing)
+        room.fail(outgoing)
+        assertEquals(setOf("client"), room.failed.value)
+        room.toggleMute("quiet")
+        room.restore(listOf(
+            Whisper("a", "message", "me", clientId = "client"),
+            Whisper("b", "message", "quiet"),
+            Whisper("c", "message", "other"),
+        ), "me", reconnect = true)
+        assertEquals(0, room.pending.value.size)
+        assertEquals(0, room.failed.value.size)
+        assertEquals(setOf("c"), room.history.value.unreadIds)
+        room.receive(Whisper("d", "reaction", "other", target = "a", reactions = mapOf("other" to "🔥")), "me")
+        assertEquals("🔥", room.history.value.entries.first().reactions["other"])
+        room.toggleMute("other")
+        assertEquals(0, room.history.value.unread)
+    }
 }

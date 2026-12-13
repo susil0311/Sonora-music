@@ -376,3 +376,11 @@ reactions are transient. Members can remove their own messages and hosts
 can remove any message. Requests require a separate queue action.
 Each member can send eight events per four-second window, with a 280-character
 limit for text. Rejected chat actions return `whisperRejected`.
+
+Welcome version `whisperVersion: 2` supports a client-generated UUID in
+`clientId` for messages, lyrics and requests. Retrying the same ID while
+the message remains in history returns the original event to its sender.
+The server includes the sender’s avatar URL, host status, send time and song
+context in room history. A targeted reaction toggles one emoji per member
+on that message. Untargeted reactions remain transient. Local mute affects
+only the listener’s own view.

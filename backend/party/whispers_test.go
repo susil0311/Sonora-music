@@ -59,3 +59,27 @@ func TestWhisperLimits(t *testing.T) {
 		t.Fatal(len(p.Whispers))
 	}
 }
+
+func TestWhisperProfileAndReactions(t *testing.T) {
+	p := NewParty("ABC123")
+	photo, cover := "https://example.com/me", "https://example.com/art"
+	m := &Member{MemberId: "host", Connected: true, IsHost: true, AvatarUrl: &photo}
+	p.Members[m.MemberId] = m
+	p.Playback.Track = &Track{VideoId: "abcdefghijk", Title: "Title", Artist: "Artist", ThumbnailUrl: &cover}
+	w, ok := p.Whisper(m, map[string]interface{}{
+		"kind": "message", "trackId": "abcdefghijk", "text": "here", "avatarUrl": "spoof",
+	}, 5000)
+	if !ok || !w.Host || w.SentAt != 5000 || w.Avatar != &photo || w.Cover != &cover || w.Artist != "Artist" {
+		t.Fatalf("wrong snapshot: %+v", w)
+	}
+	reaction := map[string]interface{}{"kind": "reaction", "text": "🔥", "target": w.ID}
+	first, ok := p.Whisper(m, reaction, 5100)
+	if !ok || first.Reactions["host"] != "🔥" {
+		t.Fatal("missing reaction")
+	}
+	_, ok = p.Whisper(m, reaction, 5200)
+	delete(p.Members, "host")
+	if !ok || len(p.Whispers[0].Reactions) != 0 || first.Reactions["host"] != "🔥" || p.Whispers[0].Avatar != &photo {
+		t.Fatal("incorrect toggle or lost profile")
+	}
+}

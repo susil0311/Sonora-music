@@ -1205,12 +1205,18 @@ object ListenTogether {
         title: String = "",
         artist: String = "",
         burst: Boolean = false,
+        retryId: String = "",
     ): Boolean {
         val snapshot = _state.value
         if (!snapshot.canSyncPlayback || snapshot.whispers !== room) return false
         val socket = session ?: return false
+        val tracked = room.acknowledgements && kind in setOf("message", "lyric", "request")
+        if (retryId.isNotEmpty() && (!tracked || retryId !in room.failed.value)) return false
+        if (tracked && retryId.isEmpty() && room.pending.value.size >= 8) return false
+        val id = if (tracked) retryId.ifEmpty { UUID.randomUUID().toString() } else ""
         val frame = buildJsonObject {
             put("type", "whisper")
+            if (tracked) put("clientId", id)
             put("kind", kind)
             put("text", text)
             put("target", target)
@@ -1219,7 +1225,16 @@ object ListenTogether {
             put("artist", artist)
             put("burst", burst)
         }
-        return socket.outgoing.trySend(Frame.Text(frame.toString())).isSuccess
+        val pending = if (tracked) Whisper(id, kind, sentAt = System.nanoTime(), text = text, target = target, trackId = trackId,
+            title = title, artist = artist).also { room.sending(it) } else null
+        val sent = socket.outgoing.trySend(Frame.Text(frame.toString())).isSuccess
+        if (pending != null) {
+            if (!sent) room.fail(pending) else scope.launch {
+                delay(10000)
+                room.fail(pending)
+            }
+        }
+        return sent || pending != null
     }
 
     private fun send(frame: JsonObject) {
@@ -1448,7 +1463,11 @@ object ListenTogether {
                     val entries = runCatching {
                         json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(Whisper.serializer()), raw)
                     }.getOrNull() ?: return@let null
-                    (_state.value.whispers ?: WhisperRoom()).apply { restore(entries) }
+                    val existing = _state.value.whispers
+                    (existing ?: WhisperRoom()).apply {
+                        acknowledgements = frame["whisperVersion"]?.jsonPrimitive?.content == "2"
+                        restore(entries, you?.memberId, existing != null)
+                    }
                 }
                 _state.update { it.copy(
                     whispers = chat,
@@ -1470,7 +1489,7 @@ object ListenTogether {
             "whisper", "whisperRejected" -> {
                 val snapshot = _state.value
                 val event = if (frame["type"]?.jsonPrimitive?.content == "whisperRejected") {
-                    Whisper("rejected", "rejected")
+                    Whisper(frame["id"]?.jsonPrimitive?.content ?: "", "rejected")
                 } else {
                     runCatching { json.decodeFromJsonElement(Whisper.serializer(), frame) }.getOrNull() ?: return
                 }

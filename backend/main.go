@@ -783,11 +783,12 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	p.MarkConnected(member, true)
 	// Queue the welcome before publishing the socket to room broadcasts.
 	welcome := map[string]interface{}{
-		"type":     protocol.FrameWelcome,
-		"whispers": append([]party.Whisper{}, p.Whispers...),
-		"you":      member.ToWire(),
-		"party":    p.ToWire(),
-		"serverMs": clock.NowMs(),
+		"type":           protocol.FrameWelcome,
+		"whisperVersion": 2,
+		"whispers":       append([]party.Whisper{}, p.Whispers...),
+		"you":            member.ToWire(),
+		"party":          p.ToWire(),
+		"serverMs":       clock.NowMs(),
 	}
 	sc := hubInst.Attach(p.Code, member.MemberId, conn, welcome)
 	hubInst.Broadcast(p.Code, membersFrame(p), "")
@@ -832,10 +833,19 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 
 	switch kind {
 	case "whisper":
+		clientID, _ := frame["clientId"].(string)
+		if clientID != "" {
+			for _, previous := range p.Whispers {
+				if previous.By == member.MemberId && previous.ClientID == clientID {
+					_ = sc.WriteJSON(previous)
+					return
+				}
+			}
+		}
 		if event, ok := p.Whisper(member, frame, clock.NowMs()); ok {
 			hubInst.Broadcast(p.Code, event, "")
 		} else {
-			_ = sc.WriteJSON(map[string]string{"type": "whisperRejected"})
+			_ = sc.WriteJSON(map[string]string{"type": "whisperRejected", "id": clientID})
 		}
 
 	case protocol.FramePing:

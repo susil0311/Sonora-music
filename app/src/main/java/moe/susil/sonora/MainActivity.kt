@@ -2894,7 +2894,7 @@ private fun SonoraApp(
                         val sent = partyState.whispers?.let {
                             ListenTogether.whisper(it, "lyric", text, trackId = displayedSong.videoId)
                         } == true
-                        Toast.makeText(context, if (sent) "Sent to Whispers" else "Chat unavailable", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, if (sent) "Sending to Whispers…" else "Chat unavailable", Toast.LENGTH_SHORT).show()
                     },
                 ) {
                     androidx.compose.material3.Icon(moe.susil.sonora.ui.icons.SfIcons.GraphicEq, "Send lyrics to Whispers")
@@ -5120,7 +5120,7 @@ private fun SonoraApp(
                     val sent = partyState.whispers?.let {
                         ListenTogether.whisper(it, "request", trackId = song.videoId, title = song.title, artist = song.artist)
                     } == true
-                    Toast.makeText(context, if (sent) "Requested in Whispers" else "Chat unavailable", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, if (sent) "Sending request…" else "Chat unavailable", Toast.LENGTH_SHORT).show()
                     songActions = null
                 }) else null,
                 onStartRadio = { startRadio(song); songActions = null },

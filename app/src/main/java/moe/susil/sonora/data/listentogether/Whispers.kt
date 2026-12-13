@@ -21,6 +21,14 @@ data class Whisper(
     val artist: String = "",
     val position: Long = -1,
     val burst: Boolean = false,
+    val avatarUrl: String? = null,
+    val host: Boolean = false,
+    val clientId: String = "",
+    val sentAt: Long = 0,
+    val cover: String? = null,
+    val playing: String = "",
+    val song: String = "",
+    val reactions: Map<String, String> = emptyMap(),
 )
 
 data class WhisperLog(
@@ -37,15 +45,56 @@ class WhisperRoom {
     private val live = MutableSharedFlow<Whisper>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val events = live.asSharedFlow()
 
-    internal fun restore(entries: List<Whisper>) {
+    private val hidden = MutableStateFlow<Set<String>>(emptySet())
+    val muted = hidden.asStateFlow()
+    private val outgoing = MutableStateFlow<List<Whisper>>(emptyList())
+    val pending = outgoing.asStateFlow()
+    private val failures = MutableStateFlow<Set<String>>(emptySet())
+    val failed = failures.asStateFlow()
+    internal var acknowledgements = false
+
+    fun toggleMute(id: String) {
+        hidden.update { if (id in it) it - id else it + id }
+        log.update { old ->
+            old.copy(unreadIds = old.unreadIds - old.entries.filter { it.by == id }.map { it.id }.toSet())
+        }
+    }
+
+    internal fun sending(event: Whisper) {
+        failures.update { it - event.id }
+        outgoing.update { list -> list.filterNot { it.id == event.id } + event }
+    }
+
+    internal fun fail(event: Whisper) {
+        if (pending.value.any { it === event }) failures.update { it + event.id }
+    }
+
+    fun discard(id: String) {
+        outgoing.update { list -> list.filterNot { it.id == id } }
+        failures.update { it - id }
+    }
+
+    internal fun restore(entries: List<Whisper>, me: String? = null, reconnect: Boolean = false) {
+        entries.filter { it.by == me && it.clientId.isNotEmpty() }.forEach { discard(it.clientId) }
         log.update { old ->
             val recent = entries.takeLast(40)
-            WhisperLog(recent, old.unreadIds.intersect(recent.map { it.id }.toSet()))
+            val missed = recent.filter { entry ->
+                reconnect && entry.by != me && entry.by !in hidden.value && old.entries.none { it.id == entry.id }
+            }
+            WhisperLog(recent, old.unreadIds.intersect(recent.map { it.id }.toSet()) + missed.map { it.id })
         }
     }
 
     internal fun receive(event: Whisper, me: String?) {
+        if (event.by == me && event.clientId.isNotEmpty()) discard(event.clientId)
+        val mutedSender = event.by in hidden.value
         when (event.kind) {
+            "rejected" -> pending.value.find { it.id == event.id }?.let { fail(it) }
+            "reaction" -> if (event.target.isNotBlank()) log.update { old ->
+                old.copy(entries = old.entries.map {
+                    if (it.id == event.target) it.copy(reactions = event.reactions) else it
+                })
+            }
             "delete" -> log.update { old ->
                 val kept = old.entries.filterNot { it.id == event.target }
                 WhisperLog(kept, old.unreadIds - event.target)
@@ -53,10 +102,10 @@ class WhisperRoom {
             "message", "lyric", "request" -> log.update { old ->
                 if (old.entries.any { it.id == event.id }) return@update old
                 val retained = if (old.entries.size == 40) old.unreadIds - old.entries.first().id else old.unreadIds
-                WhisperLog((old.entries + event).takeLast(40), if (event.by == me) retained else retained + event.id)
+                WhisperLog((old.entries + event).takeLast(40), if (event.by == me || mutedSender) retained else retained + event.id)
             }
         }
-        live.tryEmit(event)
+        if (!mutedSender || event.kind == "delete") live.tryEmit(event)
     }
 
     fun markRead() = log.update { it.copy(unreadIds = emptySet()) }

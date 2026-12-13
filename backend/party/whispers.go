@@ -8,20 +8,29 @@ import (
 
 // Only authenticated room sockets receive these. Never include chat in a preview.
 type Whisper struct {
-	Type     string `json:"type"`
-	ID       string `json:"id"`
-	Kind     string `json:"kind"`
-	By       string `json:"by"`
-	Name     string `json:"name"`
-	Text     string `json:"text"`
-	Target   string `json:"target,omitempty"`
-	TrackID  string `json:"trackId,omitempty"`
-	Title    string `json:"title,omitempty"`
-	Artist   string `json:"artist,omitempty"`
-	Position int64  `json:"position"`
-	Burst    bool   `json:"burst,omitempty"`
+	ClientID  string            `json:"clientId,omitempty"`
+	SentAt    int64             `json:"sentAt,omitempty"`
+	Avatar    *string           `json:"avatarUrl,omitempty"`
+	Host      bool              `json:"host,omitempty"`
+	Cover     *string           `json:"cover,omitempty"`
+	Playing   string            `json:"playing,omitempty"`
+	Song      string            `json:"song,omitempty"`
+	Reactions map[string]string `json:"reactions,omitempty"`
+	Type      string            `json:"type"`
+	ID        string            `json:"id"`
+	Kind      string            `json:"kind"`
+	By        string            `json:"by"`
+	Name      string            `json:"name"`
+	Text      string            `json:"text"`
+	Target    string            `json:"target,omitempty"`
+	TrackID   string            `json:"trackId,omitempty"`
+	Title     string            `json:"title,omitempty"`
+	Artist    string            `json:"artist,omitempty"`
+	Position  int64             `json:"position"`
+	Burst     bool              `json:"burst,omitempty"`
 }
 
+var whisperID = regexp.MustCompile(`^[a-f0-9-]{36}$`)
 var songID = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
 
 // Caller holds the party lock. No chat action can mutate the playback queue.
@@ -41,6 +50,16 @@ func (p *Party) Whisper(m *Member, raw map[string]interface{}, now int64) (Whisp
 		return strings.Join(strings.Fields(value), " ")
 	}
 	w := Whisper{Type: "whisper", ID: randomHex(8), Kind: field("kind"), By: m.MemberId, Name: m.DisplayName, Position: -1}
+	if w.Kind == "message" || w.Kind == "request" || w.Kind == "lyric" {
+		w.ClientID = field("clientId")
+		if w.ClientID != "" && !whisperID.MatchString(w.ClientID) {
+			return Whisper{}, false
+		}
+		w.SentAt, w.Avatar, w.Host = now, m.AvatarUrl, m.IsHost
+		if t := p.Playback.Track; t != nil {
+			w.Playing, w.Song = t.VideoId, t.Title
+		}
+	}
 	w.Target = field("target")
 	index := -1
 	if w.Target != "" {
@@ -68,6 +87,21 @@ func (p *Party) Whisper(m *Member, raw map[string]interface{}, now int64) (Whisp
 		w.Burst, _ = raw["burst"].(bool)
 		switch w.Text {
 		case "❤️", "🔥", "😭", "🫶", "✨", "🎶", "😂":
+			if index >= 0 {
+				// Copy before updating: a queued welcome may still refer to the old map.
+				old := p.Whispers[index].Reactions
+				next := make(map[string]string)
+				for id, symbol := range old {
+					if id != m.MemberId && len(next) < 39 {
+						next[id] = symbol
+					}
+				}
+				if old[m.MemberId] != w.Text {
+					next[m.MemberId] = w.Text
+				}
+				p.Whispers[index].Reactions = next
+				w.Reactions = next
+			}
 			return w, true
 		}
 		return Whisper{}, false
@@ -86,6 +120,7 @@ func (p *Party) Whisper(m *Member, raw map[string]interface{}, now int64) (Whisp
 			if t == nil || t.VideoId != field("trackId") {
 				return Whisper{}, false
 			}
+			w.Artist, w.Cover = t.Artist, t.ThumbnailUrl
 			w.TrackID, w.Title, w.Position = t.VideoId, t.Title, p.Playback.PositionAt(now)
 		}
 	default:
