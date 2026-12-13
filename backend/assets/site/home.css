@@ -161,3 +161,49 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
 .upi-card{margin:0 auto;padding:26px;max-width:355px;border:1px solid var(--line);border-radius:28px;background:linear-gradient(150deg,#442123,#191518);text-align:center}
 .upi-card img{display:block;margin:auto;border-radius:12px;max-width:100%;height:auto}
 .upi-card figcaption{margin-top:18px;font-size:14px;color:#eadedb}
+
+/* Product showcase */
+.hero{padding-block:60px 96px}
+.devices{position:relative;aspect-ratio:1/.99;width:100%;isolation:isolate}
+.phone{position:relative;box-sizing:border-box;width:min(268px,80%);margin:auto;padding:1.35%;border-radius:15% / 7.4%;background:linear-gradient(125deg,#88858a,#252429 20%,#565358 44%,#17171a 72%,#88858a);box-shadow:0 0 0 1px #ffffff40,inset 0 0 0 2px #ffffff20,0 24px 44px #0009}
+.phone:before{content:"";position:absolute;right:-1%;top:25%;width:1.2%;height:12%;background:#777176;border-radius:4px;z-index:-1}
+.phone img,.phone video{display:block;width:100%;aspect-ratio:12/25;object-fit:cover;background:black;border-radius:12.8% / 6.15%;box-shadow:0 0 0 3px #09090a}
+.devices .phone{position:absolute;width:46%;padding:1.15%;transition:transform .55s ease}
+.rear{top:4%;left:8%;transform:rotate(-9deg) scale(.9)}
+.front{top:0;right:6%;transform:rotate(8deg)}
+@media(hover:hover){.devices:hover .front{transform:translateX(4%) rotate(5deg)}.devices:hover .rear{transform:translateX(-5%) rotate(-6deg) scale(.93)}}
+.tour,.demos{border-radius:32px;background:radial-gradient(ellipse closest-side at 24% 50%,#265f7666,transparent)}
+.demos{background:radial-gradient(ellipse closest-side at 75% 50%,#7a334a80,transparent)}
+.tour-phone,.demo-phone{padding:7px;isolation:isolate}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0}
+.choices button{font-size:14px;padding:11px 17px;border:1px solid #ffffff36;border-radius:30px}
+.choices [aria-pressed=true]{background:#ffdfd7;color:#381912}
+.tour p{min-height:7em}
+.sampler{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:8%}
+.sampler .stage{margin:0}
+.together{background:radial-gradient(ellipse at top right,#59312b,#21191b 80%);display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.together a,.instructions a{margin-top:28px}
+.dedicated{margin-block:64px}
+.instructions{padding-bottom:76px}
+.instructions a{width:fit-content}
+@media(max-width:840px){
+  .hero{padding-block:38px 65px;gap:48px}
+  .devices{max-width:490px;margin:auto}
+  .sampler{grid-template-columns:100%;gap:60px}
+  .tour,.demos{text-align:center;gap:32px;background-position:center}
+  .tour-phone{grid-row:2}
+  .tour p,.demos p,#demo-toggle,.sampler .stage{margin-inline:auto}
+  .choices{justify-content:center}
+  .tour p{min-height:5em}
+  .tour-phone,.demo-phone{width:min(265px,76%)}
+  .dedicated{margin-block:32px}
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes appear{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+  .devices,.tour-phone.reveal,.demo-phone.reveal{animation:appear .65s ease-out}
+}
+.mobile-room{display:none}
+@media(max-width:840px){
+  .mobile-room{display:block;font-size:13px;margin-left:auto;margin-right:16px;color:var(--accent);padding-block:12px}
+}
+@media(max-width:380px){.github{font-size:12px;padding:8px 10px}.mobile-room{margin-right:10px}}

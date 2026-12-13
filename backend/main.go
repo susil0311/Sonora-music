@@ -287,12 +287,13 @@ func parseSocketToken(r *http.Request) string {
 
 func handleRoot(w http.ResponseWriter, r *http.Request) {
 	w.Header().Add("Vary", "Accept")
-	if r.URL.Path != "/" {
+	listen := r.URL.Path == "/listen-together"
+	if !listen && r.URL.Path != "/" {
 		http.NotFound(w, r)
 		return
 	}
 	// Keep the machine-readable root for API clients and uptime checks.
-	if strings.Contains(r.Header.Get("Accept"), "text/html") {
+	if listen || strings.Contains(r.Header.Get("Accept"), "text/html") {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		_, previewErr := fs.Stat(landingFiles, "assets/site/stan.mp3")
@@ -300,7 +301,8 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 			Parties, Members int
 			Invalid          bool
 			HasPreview       bool
-		}{store.Len(), store.MemberCount(), r.URL.Query().Get("invalid") == "code", previewErr == nil})
+			Listen           bool
+		}{store.Len(), store.MemberCount(), r.URL.Query().Get("invalid") == "code", previewErr == nil, listen})
 		return
 	}
 	jsonResponse(w, http.StatusOK, map[string]interface{}{

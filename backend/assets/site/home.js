@@ -46,9 +46,9 @@ if (audio) {
 }
 
 const join = document.querySelector('#listen form');
-const code = join.elements.code;
+const code = join?.elements.code;
 const error = document.querySelector('#error');
-code.addEventListener('input', () => {
+code?.addEventListener('input', () => {
   error.textContent = '';
   code.removeAttribute('aria-invalid');
 });
@@ -161,4 +161,59 @@ if (copyUpi && navigator.clipboard?.writeText) {
       status.textContent = 'Select the UPI ID above to copy it manually.';
     }
   });
+}
+
+const tourScreen = document.querySelector('#tour-screen');
+if (tourScreen) {
+  const screens = document.querySelectorAll('[data-screen]');
+  screens.forEach(button => button.addEventListener('click', () => {
+    screens.forEach(item => {
+      item.setAttribute('aria-pressed', item === button);
+      document.getElementById(item.dataset.screen + '-info').hidden = item !== button;
+    });
+    tourScreen.src = '/assets/site/screen-' + button.dataset.screen + '.jpg';
+    tourScreen.alt = 'Sonora ' + button.textContent;
+  }));
+  const clips = document.querySelectorAll('.demo-phone video');
+  const choices = document.querySelectorAll('[data-clip]');
+  const toggle = document.querySelector('#demo-toggle');
+  let current = clips[0];
+  let auto = !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData;
+  function startClip() {
+    const clip = current;
+    clip.play().catch(() => {
+      if (clip === current && clip.paused) toggle.textContent = 'Play demo';
+    });
+  }
+  clips.forEach(clip => {
+    clip.addEventListener('play', () => { if (clip === current) toggle.textContent = 'Pause demo'; });
+    clip.addEventListener('pause', () => { if (clip === current) toggle.textContent = 'Play demo'; });
+  });
+  choices.forEach((button, i) => button.addEventListener('click', () => {
+    if (current === clips[i]) return;
+    const resume = !current.paused;
+    current.pause();
+    current.hidden = true;
+    current = clips[i];
+    current.hidden = false;
+    choices.forEach(item => item.setAttribute('aria-pressed', item === button));
+    toggle.textContent = 'Play demo';
+    if (resume) startClip();
+  }));
+  toggle.addEventListener('click', () => {
+    auto = false;
+    if (current.paused) startClip();
+    else current.pause();
+  });
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) entry.target.classList.add('reveal');
+        if (!entry.target.classList.contains('demo-phone')) continue;
+        if (!entry.isIntersecting) current.pause();
+        else if (auto) startClip();
+      }
+    });
+    document.querySelectorAll('.tour-phone,.demo-phone').forEach(phone => observer.observe(phone));
+  }
 }

@@ -21,6 +21,7 @@ var policyPage = template.Must(template.ParseFS(landingFiles, "assets/site/polic
 
 func registerLanding(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", handleRoot)
+	mux.HandleFunc("GET /listen-together", handleRoot)
 	mux.HandleFunc("GET /assets/site/{name}", handleLandingAsset)
 	mux.HandleFunc("GET /join", handleJoinLink)
 	mux.HandleFunc("GET /privacy", handlePolicy)
@@ -47,7 +48,9 @@ func handleLandingAsset(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "audio/mpeg")
 	case "support.svg":
 		w.Header().Set("Content-Type", "image/svg+xml")
-	case "stan.jpg":
+	case "lyrics-55.mp4", "lyrics-56.mp4":
+		w.Header().Set("Content-Type", "video/mp4")
+	case "stan.jpg", "screen-home.jpg", "screen-player.jpg", "screen-library.jpg", "screen-pipeline.jpg", "lyrics-55.jpg", "lyrics-56.jpg":
 		w.Header().Set("Content-Type", "image/jpeg")
 	case "home.css", "home.js":
 	default:
@@ -76,7 +79,7 @@ func handleJoinLink(w http.ResponseWriter, r *http.Request) {
 	code := codes.Normalise(raw)
 	w.Header().Set("Cache-Control", "no-store")
 	if !codes.IsValid(code) {
-		http.Redirect(w, r, "/?invalid=code#listen", http.StatusSeeOther)
+		http.Redirect(w, r, "/listen-together?invalid=code#listen", http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, "/invite/"+code, http.StatusSeeOther)

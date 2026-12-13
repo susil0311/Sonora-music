@@ -114,6 +114,7 @@ matching Kotlin's naming keeps `@SerialName` off every field.
 | | |
 |---|---|
 | `GET /` | Sonora landing page for browsers requesting HTML. Other clients receive JSON server status. |
+| `GET /listen-together` | Join a room with a code or invite link and view room activity. |
 | `GET /join?code=ABC123` | Redirects to the normalized invite or back to the room form for invalid codes. |
 | `GET /healthz` | Render's health check. |
 | `GET /api/time` | `{"serverMs":…}` — a clock sample before the socket exists. |

@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#100e10">
   <meta name="description" content="Play your library, follow synced lyrics and listen with friends in Sonora, an independent music player for Android.">
   <meta name="referrer" content="no-referrer">
-  <title>Sonora — Music, together</title>
+  <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=7">
-  <script src="/assets/site/home.js?v=5" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=8">
+  <script src="/assets/site/home.js?v=8" defer></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -22,21 +22,86 @@
   <symbol id="bars" viewBox="0 0 24 24"><path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-8v6"/></symbol>
 </svg>
 <header class="wrap">
-  <a class="brand" href="#top" aria-label="Sonora, back to top"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
-  <nav aria-label="Main"><a href="#features">Features</a><a href="#listen">Listen Together</a><a href="#support">Support</a><a href="#faq">FAQ</a></nav>
+  <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/listen-together">Listen Together</a><a href="/#support">Support</a><a href="/#faq">FAQ</a></nav>
+  {{if .Listen}}{{else}}<a class="mobile-room" href="/listen-together">Join room</a>{{end}}
   <a class="github" href="https://github.com/susil0311/Sonora-music">GitHub <svg><use href="#out"/></svg></a>
 </header>
 <main id="main">
+  {{if .Listen}}
+  <section id="listen" class="wrap room dedicated">
+    <div>
+      <div class="eyebrow"><span class="dot"></span>Listen Together</div>
+      <h2>One queue, <em>anywhere.</em></h2>
+      <p>Start a room in the app, or enter a friend’s code to join. Everyone hears the same moment.</p>
+    </div>
+    <div>
+      <form method="get" action="/join" role="search" aria-label="Find a listening room">
+        <input name="code" aria-describedby="error" aria-label="Room code or invite link" placeholder="Code or link" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2048" required>
+        <button class="button">Join <svg><use href="#arrow"/></svg></button>
+      </form>
+      <div id="error" role="alert">{{if .Invalid}}Enter a six-character room code or paste an invite link.{{end}}</div>
+      <div class="stats" aria-label="Server activity at page load"><span>Active rooms <b>{{.Parties}}</b></span><span>Room members <b>{{.Members}}</b></span></div>
+    </div>
+  </section>
+  <div class="wrap instructions"><h2>Start a room</h2><p>Open Listen Together in Sonora, create a room and share your invite. Friends can paste the link or six-character code above, then open Sonora to confirm.</p><a class="button ghost" href="/#download">Get Sonora</a></div>
+  {{else}}
   <section class="hero wrap" aria-labelledby="title">
     <div class="copy">
       <div class="eyebrow"><svg><use href="#bars"/></svg> Open source music player</div>
-      <h1 id="title">Your music.<br><em>In sync.</em></h1>
-      <p>Stream your favourites, sing along with synced lyrics and share the queue with friends on Android.</p>
+      <h1 id="title">Your music.<br><em>Your way.</em></h1>
+      <p>Play your local collection and stream from YouTube Music in one Android app. Follow every word, tune your sound and take your favourites offline.</p>
       <div class="actions">
         <a class="button primary" href="#download"><svg><use href="#download-icon"/></svg>Get Sonora</a>
-        <a class="button ghost" href="#listen"><svg><use href="#headphones"/></svg>Join a room</a>
+        <a class="button ghost" href="#features">Explore the app</a>
       </div>
     </div>
+    <div class="devices">
+      <div class="phone rear"><img src="/assets/site/screen-home.jpg" alt="Sonora Home with mood filters and personalised picks"></div>
+      <div class="phone front"><img src="/assets/site/screen-player.jpg" fetchpriority="high" alt="Sonora Now Playing with full artwork, lyric preview and playback controls"></div>
+    </div>
+  </section>
+  <section id="features" class="wrap section split tour">
+    <div class="phone tour-phone">
+      <img src="/assets/site/screen-library.jpg" loading="lazy" alt="Sonora Library" id="tour-screen">
+    </div>
+    <div>
+      <div class="eyebrow">Inside Sonora</div>
+      <h2>From the first tap<br>to the <em>last note.</em></h2>
+      <div class="choices" aria-label="Explore app screens" role="group">
+        <button data-screen="library" aria-pressed="true">Library</button>
+        <button data-screen="home" aria-pressed="false">Home</button>
+        <button data-screen="player" aria-pressed="false">Player</button>
+        <button data-screen="pipeline" aria-pressed="false">Audio Pipeline</button>
+      </div>
+      <div aria-live="polite">
+        <p id="library-info">Your liked songs, playlists, downloads and local files live side by side. See your listening time at a glance.</p>
+        <p id="home-info" hidden>Pick a mood, find a podcast or sign in to bring your YouTube Music library into Sonora.</p>
+        <p id="player-info" hidden>Jump to the best part, follow the next lyric or change the output device without leaving the player.</p>
+        <p id="pipeline-info" hidden>Trace a lossless track from source to output. See the FLAC bit depth, decoder format and sample rate at each step.</p>
+      </div>
+    </div>
+  </section>
+  <section class="wrap section split demos">
+    <div>
+      <div class="eyebrow">Synced lyrics · Naan Un</div>
+      <h2>Sing along in<br><em>your language.</em></h2>
+      <p>Watch the Tamil lyrics move with the vocals. Each line comes into focus as the last one fades.</p>
+      <div class="choices" role="group" aria-label="Choose a screen recording">
+        <button data-clip="0" aria-pressed="true">Take 01</button>
+        <button data-clip="1" aria-pressed="false">Take 02</button>
+      </div>
+      <button class="button ghost" id="demo-toggle">Play demo</button>
+    </div>
+    <div class="phone demo-phone">
+      <video muted playsinline loop preload="none" poster="/assets/site/lyrics-55.jpg" src="/assets/site/lyrics-55.mp4" aria-label="Naan Un synced Tamil lyrics, first recording"></video>
+      <video hidden muted playsinline loop preload="none" poster="/assets/site/lyrics-56.jpg" src="/assets/site/lyrics-56.mp4" aria-label="Naan Un synced Tamil lyrics, second recording"></video>
+    </div>
+  </section>
+  <section class="wrap section">
+    <div class="eyebrow">Interactive preview · Stan</div>
+    <h2>Hear it. <em>Follow it.</em></h2>
+    <div class="split sampler">
     <div class="stage">
       <div class="disc" aria-hidden="true"><div><img alt="" src="/assets/sonora-logo.png" width="48" height="48"></div></div>
       <div class="cover"><img src="/assets/site/stan.jpg" alt="The Marshall Mathers LP by Eminem" width="1536" height="1536" fetchpriority="high"></div>
@@ -56,30 +121,20 @@
         {{end}}
       </div>
     </div>
-  </section>
-  <section id="listen" class="wrap room">
-    <div>
-      <div class="eyebrow"><span class="dot"></span>Listen Together</div>
-      <h2>One queue, <em>anywhere.</em></h2>
-      <p>Start a room in the app, or enter a friend’s code to join. Everyone hears the same moment.</p>
-    </div>
-    <div>
-      <form method="get" action="/join" role="search" aria-label="Find a listening room">
-        <input name="code" aria-describedby="error" aria-label="Room code or invite link" placeholder="Code or link" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2048" required>
-        <button class="button">Join <svg><use href="#arrow"/></svg></button>
-      </form>
-      <div id="error" role="alert">{{if .Invalid}}Enter a six-character room code or paste an invite link.{{end}}</div>
-      <div class="stats" aria-label="Server activity at page load"><span>Active rooms <b>{{.Parties}}</b></span><span>Room members <b>{{.Members}}</b></span></div>
-    </div>
-  </section>
-  <section id="features" class="wrap section">
-    <div class="eyebrow">Inside Sonora</div>
-    <h2>Made for <em>repeat listens.</em></h2>
-    <div class="features">
       <article class="lyrics">
           <div class="lines" aria-label="Synced lyrics for Stan"><div class="verses"></div></div>
           <button class="lyric-play" hidden>Play Stan</button>
         <h3>Follow every word</h3><p>Watch lyrics light up in time with the music. Switch to a translation or share a favourite line.</p>
+      </article>
+    </div>
+  </section>
+  <section class="wrap section">
+    <div class="features">
+      <article class="together" id="listen">
+        <div class="eyebrow"><span class="dot"></span> Listen Together</div>
+        <h2>One queue,<br><em>anywhere.</em></h2>
+        <p>Start a listening room in Sonora and invite friends to pick the next track together.</p>
+        <a class="button primary" href="/listen-together">Join a room <svg><use href="#arrow"/></svg></a>
       </article>
       <article class="replay">
         <div class="ticket" aria-label="Example Replay card"><small>SONORA &nbsp; / &nbsp; REPLAY</small><strong>24,680</strong><span>minutes listened</span><i></i></div>
@@ -118,15 +173,16 @@
     <h2>Quick <em>answers.</em></h2>
     <div>
       <details><summary>Do I need an account?</summary><p>You can start listening without one. Sign in to access your YouTube Music library or join a Listen Together room.</p></details>
-      <details><summary>How do I invite friends?</summary><p>Open Listen Together in Sonora, start a room and share the invite link or six-character code. Friends can open the link on their phones or enter the code <a href="#listen">above</a>.</p></details>
+      <details><summary>How do I invite friends?</summary><p>Open Listen Together in Sonora, start a room and share the invite link or six-character code. Friends can open the link on their phones or enter the code <a href="/listen-together">on the room page</a>.</p></details>
       <details><summary>Can I listen offline?</summary><p>Yes. Play local files and music you’ve downloaded in Sonora. Shared rooms need an internet connection.</p></details>
       <details><summary>Where can I report a problem?</summary><p>Visit <a href="https://github.com/susil0311/Sonora-music/issues">GitHub Issues</a> and include your device, app version and the steps to reproduce it.</p></details>
     </div>
   </section>
+  {{end}}
 </main>
 <footer class="wrap">
-  <a class="brand" href="#top" aria-label="Sonora, back to top"><img alt="" src="/assets/sonora-logo.png" width="32" height="32">Sonora</a>
-  <a href="#support">Support Sonora</a><a href="/healthz">Server health</a><a href="/api/stats/live">Listening stats</a>
+  <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="32" height="32">Sonora</a>
+  <a href="/#support">Support Sonora</a><a href="/healthz">Server health</a><a href="/api/stats/live">Listening stats</a>
   <div class="notices">
     <p>Sonora is an independent project. It is not affiliated with or endorsed by YouTube, Google or Apple. Use Sonora at your own discretion. See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Service</a>.</p>
     <p>The album artwork, song titles, artist names, lyrics and audio preview on this site illustrate Sonora’s features. All rights remain with the respective artists, labels, publishers and other rights holders.</p>

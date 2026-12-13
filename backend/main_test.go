@@ -591,7 +591,7 @@ func TestWebSocketTokenAsSubprotocol(t *testing.T) {
 
 func TestRootServesLandingAndJSON(t *testing.T) {
 	for _, tc := range []struct{ accept, mediaType, body string }{
-		{"text/html", "text/html", "Active rooms"},
+		{"text/html", "text/html", "Explore the app"},
 		{"application/json", "application/json", "sonora-listen-together"},
 		{"", "application/json", "sonora-listen-together"},
 	} {
@@ -612,9 +612,9 @@ func TestLandingJoin(t *testing.T) {
 	registerLanding(mux)
 	for code, want := range map[string]string{
 		"ab-o1c2": "/invite/AB01C2",
-		"abc":     "/?invalid=code#listen",
+		"abc":     "/listen-together?invalid=code#listen",
 		"abcu12": "/invite/ABCU12",
-		"abc1234": "/?invalid=code#listen",
+		"abc1234": "/listen-together?invalid=code#listen",
 		"https://example.org/invite/abcu12?x=1": "/invite/ABCU12",
 		"sonora://party/u12345": "/invite/U12345",
 	} {
@@ -629,7 +629,7 @@ func TestLandingJoin(t *testing.T) {
 func TestLandingAssets(t *testing.T) {
 	mux := http.NewServeMux()
 	registerLanding(mux)
-	for _, name := range []string{"support.svg", "stan.mp3", "stan.jpg", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
+	for _, name := range []string{"lyrics-55.mp4", "lyrics-56.mp4", "screen-player.jpg", "screen-library.jpg", "screen-pipeline.jpg", "screen-home.jpg", "lyrics-55.jpg", "lyrics-56.jpg", "support.svg", "stan.mp3", "stan.jpg", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
 		req := httptest.NewRequest(http.MethodGet, "/assets/site/"+name, nil)
 		req.Header.Set("Range", "bytes=0-15")
 		res := httptest.NewRecorder()
@@ -656,5 +656,17 @@ func TestLandingPolicyLinks(t *testing.T) {
 		if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "<h1>"+title+"</h1>") {
 			t.Errorf("Expected %s at %s, got HTTP %d", title, path, page.Code)
 		}
+	}
+}
+
+func TestListenTogetherPage(t *testing.T) {
+	mux := http.NewServeMux()
+	registerLanding(mux)
+	res := httptest.NewRecorder()
+	mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/listen-together?invalid=code", nil))
+	body := res.Body.String()
+	if res.Code != http.StatusOK || !strings.Contains(body, `action="/join"`) ||
+		!strings.Contains(body, "Enter a six-character room code") || strings.Contains(body, "screen-home.jpg") {
+		t.Error("Expected a dedicated room form with validation feedback")
 	}
 }
