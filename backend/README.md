@@ -364,7 +364,7 @@ Set `DEVELOPMENT=true` in the backend service environment and restart the servic
 
 ### Whispers
 
-The authenticated Listen Together WebSocket welcome includes the last 40 chat
+The legacy authenticated Listen Together WebSocket welcome includes the last 40 chat
 messages for the room, including for new members. History lives in memory and
 expires with the room. Deploy the backend first. Clients hide chat when the
 welcome omits `whispers`.
@@ -407,3 +407,13 @@ by the device and show up after leaving a room with recorded playback.
 The WebSocket query parameter `compact=1` opts into absolute presence, vote and ballot patches and batches of up to 12 untargeted reactions over 45 ms. Each welcome restores full state. Older clients keep individual events and full snapshots. Playback and queue updates take priority over chat between writes. A full durable queue disconnects that client. Ephemeral typing and emoji can expire or be discarded.
 
 Active minute logs count transport frames waiting over 100 ms, expired or dropped effects, frames saved by batching and social throttling. RTT above 250 ms and absolute player drift above 1500 ms are counts over client samples. These measurements use existing reports and do not adjust playback. Compare similar room sizes and message rates before drawing conclusions about latency.
+
+### Independent chat transport
+
+Deploy the Go backend first, then update Android. Keep both routes on the same instance because membership lives in memory. Forward WebSocket upgrades and Authorization on both paths. No new service or environment variables are required.
+
+- Android requests `/ws/parties/{code}?compact=1&split=1`. Without a `chatKey` in the welcome it continues using the legacy socket.
+- With a key, the app opens `/ws/parties/{code}/chat?generation={chatKey}` using the same bearer token. The key binds chat to one playback connection. The separate chat welcome restores public history and settings. Direct messages remain live only.
+- Chat retries use jittered backoff. Disconnecting chat leaves playback, clock sync and membership intact. Replacing playback invalidates its chat socket.
+- Each chat reader feeds an ordered 16-entry queue. Concurrent workers are limited across rooms. Busy workers shed typing and untargeted reactions, while messages wait for capacity and remain subject to existing per-member rate limits.
+- Compare minute counters `chat_opens`, `chat_shed` and `chat_backlogs` with playback queue delay and drift. A chat open includes both initial connections and retries. Each updated party member uses two sockets.

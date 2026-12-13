@@ -185,7 +185,7 @@ private fun WhisperSheet(
 ) {
     val me = state.you?.memberId
     val track = state.playback.track
-    val live = state.canSyncPlayback
+    val live = state.canMessage
     val list = rememberLazyListState()
     val muted by room.muted.collectAsStateWithLifecycle()
     val pending by room.pending.collectAsStateWithLifecycle()
@@ -274,7 +274,7 @@ private fun WhisperSheet(
                         Spacer(Modifier.width(6.dp))
                         Column {
                             Text("Whispers", fontWeight = FontWeight.Bold, fontSize = 19.sp, maxLines = 1)
-                            Text(if (direct.unread > 0) "${direct.unread} private" else if (live) "●  ${online.size} online" else "Reconnecting…",
+                            Text(if (direct.unread > 0) "${direct.unread} private" else if (live) "●  ${online.size} online" else "Reconnecting chat…",
                                 fontSize = 12.sp, color = if (live) accent else Color.LightGray, maxLines = 1)
                         }
                     }
@@ -366,7 +366,7 @@ private fun WhisperSheet(
                     }
                     Text(
                         when {
-                            !live -> "Reconnecting…"
+                            !live -> "Reconnecting chat…"
                             notice?.kind == "rejected" -> "Couldn’t send. Check the message or try again shortly."
                             notice != null -> "${notice?.name} reacted ${notice?.text}" +
                                 (history.entries.find { it.id == notice?.target && it.by !in muted }?.let { " to " + it.text.ifBlank { it.title } } ?: "")
@@ -509,7 +509,7 @@ private fun WhisperBubble(
     val photo = member?.avatarUrl?.takeIf { it.isNotBlank() } ?: entry.avatarUrl
     val clipboard = LocalClipboardManager.current
     var actions by remember(entry.id) { mutableStateOf(false) }
-    val live = state.canSyncPlayback
+    val live = state.canMessage
     val entrance = remember { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(Unit) { if (animate) entrance.animateTo(1f, tween(180)) }
     val reduced = rememberMixtapeReduceMotion()

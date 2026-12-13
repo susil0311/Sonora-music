@@ -1285,9 +1285,9 @@ private fun SonoraApp(
         player.isPlaying -> "listening"
         else -> "paused"
     }
-    LaunchedEffect(partyState.whispers, partyState.canSyncPlayback, partyPresence) {
+    LaunchedEffect(partyState.whispers, partyState.canMessage, partyPresence) {
         val room = partyState.whispers ?: return@LaunchedEffect
-        if (partyState.canSyncPlayback) {
+        if (partyState.canMessage) {
             kotlinx.coroutines.delay(350)
             ListenTogether.social(room, "presence", partyPresence)
         }

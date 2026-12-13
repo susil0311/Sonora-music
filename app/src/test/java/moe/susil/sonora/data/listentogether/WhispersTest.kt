@@ -4,6 +4,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WhispersTest {
+    @Test fun chatDisconnectKeepsPlaybackAuthority() {
+        val playing = ListenTogether.State(code = "ABC123", connection = ListenTogether.Connection.LIVE)
+        assertEquals(true, playing.canSyncPlayback)
+        assertEquals(false, playing.canMessage)
+        val restored = playing.copy(chatConnected = true)
+        assertEquals(true, restored.canMessage)
+        assertEquals(false, restored.copy(connection = ListenTogether.Connection.CONNECTING).canMessage)
+    }
+
     @Test fun compactUpdatesAreAbsoluteAndScopedToCurrentPoll() {
         val room = WhisperRoom()
         room.configure(PartySocial(question = "Next?", pollId = "new"))

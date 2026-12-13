@@ -38,6 +38,7 @@ func setupTestServer() *httptest.Server {
 	mux.HandleFunc("GET /assets/sonora-logo.png", handleSonoraLogo)
 	mux.HandleFunc("GET /.well-known/assetlinks.json", handleAndroidAssetLinks)
 	mux.HandleFunc("GET /ws/parties/{code}", handleWebSocket)
+	mux.HandleFunc("GET /ws/parties/{code}/chat", handleWebSocket)
 
 	return httptest.NewServer(corsMiddleware(mux))
 }

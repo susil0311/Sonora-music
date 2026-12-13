@@ -85,7 +85,7 @@ internal fun PartyOptions(room: WhisperRoom, social: PartySocial, host: Boolean,
 internal fun VotePanel(state: ListenTogether.State, room: WhisperRoom, social: PartySocial, reduced: Boolean) {
     val me = state.you?.memberId
     val host = state.you?.isHost == true
-    val live = state.canSyncPlayback
+    val live = state.canMessage
     val index = state.playback.queueIndex
     val upcoming = if (index >= 0 && state.queue.items.getOrNull(index)?.videoId == state.playback.track?.videoId)
         state.queue.items.drop(index + 1).distinctBy { it.videoId } else emptyList()
@@ -169,7 +169,7 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(peer.displayName, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val status = when {
-                    !state.canSyncPlayback -> "Reconnecting…"
+                    !state.canMessage -> "Reconnecting chat…"
                     !peer.connected -> "Offline"
                     social?.presence?.get(peer.memberId) == "listening" -> "Listening · " + state.playback.track?.title.orEmpty()
                     else -> social?.presence?.get(peer.memberId) ?: "Online"
@@ -203,7 +203,7 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
                 modifier = Modifier.weight(1f), shape = RoundedCornerShape(22.dp), maxLines = 3,
                 colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
                 placeholder = { Text(if (peer.connected) "Private message" else "Listener offline") })
-            IconButton(enabled = peer.connected && state.canSyncPlayback && draft.isNotBlank(), onClick = {
+            IconButton(enabled = peer.connected && state.canMessage && draft.isNotBlank(), onClick = {
                 error = !ListenTogether.whisper(room, "direct", draft.trim(), recipient = peer.memberId)
                 if (!error) draft = ""
             }) { Icon(SfIcons.Upload, "Send privately", tint = if (draft.isBlank()) Color.Gray else accent) }

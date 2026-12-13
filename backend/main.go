@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -86,6 +87,7 @@ func main() {
 
 	// WebSocket endpoint
 	mux.HandleFunc("GET /ws/parties/{code}", handleWebSocket)
+	mux.HandleFunc("GET /ws/parties/{code}/chat", handleWebSocket)
 
 	handler := corsMiddleware(mux)
 
@@ -782,18 +784,38 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		_ = conn.Close()
 		return
 	}
+	if r.Pattern == "GET /ws/parties/{code}/chat" {
+		chat := hubInst.AttachChat(p.Code, member.MemberId, r.URL.Query().Get("generation"), conn, map[string]interface{}{
+			"type": "chatWelcome", "social": p.Social, "whispers": append([]party.Whisper{}, p.Whispers...),
+		})
+		p.Unlock()
+		if chat == nil {
+			_ = conn.Close()
+			return
+		}
+		defer chat.Close()
+		defer hubInst.DetachChat(p.Code, member.MemberId, chat)
+		serveChat(p, member, chat, conn)
+		return
+	}
 	p.MarkConnected(member, true)
 	// Queue the welcome before publishing the socket to room broadcasts.
 	welcome := map[string]interface{}{
 		"type":           protocol.FrameWelcome,
 		"whisperVersion": 2,
-		"social":         p.Social,
-		"whispers":       append([]party.Whisper{}, p.Whispers...),
 		"you":            member.ToWire(),
 		"party":          p.ToWire(),
 		"serverMs":       clock.NowMs(),
 	}
-	sc := hubInst.AttachClient(p.Code, member.MemberId, conn, r.URL.Query().Get("compact") == "1", welcome)
+	key := ""
+	if r.URL.Query().Get("split") == "1" {
+		key = rand.Text()
+		welcome["chatKey"] = key
+	} else {
+		welcome["whispers"] = append([]party.Whisper{}, p.Whispers...)
+		welcome["social"] = p.Social
+	}
+	sc := hubInst.AttachPlayback(p.Code, member.MemberId, conn, r.URL.Query().Get("compact") == "1", key, welcome)
 	hubInst.Broadcast(p.Code, membersFrame(p), "")
 	p.Unlock()
 
@@ -813,6 +835,9 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		_ = conn.SetReadDeadline(time.Now().Add(time.Duration(config.ConnectionIdleMs) * time.Millisecond))
+		if kind, _ := raw["type"].(string); key != "" && isSocial(kind) {
+			continue
+		}
 		handleSocketFrame(p, member, sc, raw)
 	}
 }
@@ -833,7 +858,10 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 
 	p.Lock()
 	defer p.Unlock()
-	if kind == "social" || kind == "direct" || kind == "whisper" {
+	if p.Members[member.MemberId] != member || !hubInst.Current(p.Code, member.MemberId, sc) {
+		return
+	}
+	if isSocial(kind) {
 		if !p.SpendSocialBudget(member) {
 			throttled.Add(1)
 			if now := clock.NowMs(); now-member.SocialNoticeMs >= 1000 {

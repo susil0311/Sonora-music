@@ -30,12 +30,13 @@ func logPerformance() {
 	defer ticker.Stop()
 	for range ticker.C {
 		drops, delays, saved := hub.DrainCounters()
+		opens, shed, stalls := chatOpens.Swap(0), shedEffects.Swap(0), chatBacklogs.Swap(0)
 		limits := throttled.Swap(0)
 		rtt, slow := rttSamples.Swap(0), highRTT.Swap(0)
 		drift, off := driftSamples.Swap(0), highDrift.Swap(0)
-		if drops+delays+saved+limits+rtt+slow+drift+off > 0 {
-			log.Printf("sync minute: rtt_gt250ms=%d/%d drift_gt1500ms=%d/%d queued_gt100ms=%d effects_dropped=%d frames_saved=%d social_throttled=%d",
-				slow, rtt, off, drift, delays, drops, saved, limits)
+		if opens+shed+stalls+drops+delays+saved+limits+rtt+slow+drift+off > 0 {
+			log.Printf("sync minute: rtt_gt250ms=%d/%d drift_gt1500ms=%d/%d queued_gt100ms=%d effects_dropped=%d frames_saved=%d social_throttled=%d chat_opens=%d chat_shed=%d chat_backlogs=%d",
+				slow, rtt, off, drift, delays, drops, saved, limits, opens, shed, stalls)
 		}
 	}
 }

@@ -88,6 +88,7 @@ class WhisperRoom {
     val pending = outgoing.asStateFlow()
     private val failures = MutableStateFlow<Set<String>>(emptySet())
     val failed = failures.asStateFlow()
+    internal var receivedSnapshot = false
     internal var acknowledgements = false
 
     fun toggleMute(id: String) {

@@ -188,10 +188,12 @@ object ListenTogether {
         /** The last thing that went wrong, for the screen to show. */
         val error: String? = null,
         val whispers: WhisperRoom? = null,
+        val chatConnected: Boolean = false,
     ) {
         val inParty: Boolean get() = code != null
         // Membership survives a network outage. Playback authority requires a fresh welcome.
         val canSyncPlayback: Boolean get() = inParty && connection == Connection.LIVE
+        val canMessage: Boolean get() = canSyncPlayback && chatConnected
         val isFull: Boolean get() = members.size >= maxMembers
 
         /**
@@ -703,6 +705,16 @@ object ListenTogether {
     @Volatile
     private var socketJob: Job? = null
 
+    // A retry can only publish a socket on the route that created it.
+    private class ChatRoute(val owner: DefaultClientWebSocketSession) {
+        @Volatile var socket: DefaultClientWebSocketSession? = null
+    }
+
+    @Volatile private var chatRoute: ChatRoute? = null
+
+    private fun messagingSocket(): DefaultClientWebSocketSession? =
+        chatRoute?.takeIf { it.owner === session }?.socket
+
     fun init(context: Context) {
         appContext = context.applicationContext
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -1205,8 +1217,8 @@ object ListenTogether {
 
     fun social(room: WhisperRoom, action: String, value: String, pollId: String = "") {
         val current = state.value
-        if (current.whispers !== room || !current.canSyncPlayback || room.social.value == null) return
-        session?.outgoing?.trySend(Frame.Text(buildJsonObject {
+        if (current.whispers !== room || !current.canMessage || room.social.value == null) return
+        messagingSocket()?.outgoing?.trySend(Frame.Text(buildJsonObject {
             put("type", "social")
             put("action", action)
             put("value", value)
@@ -1227,8 +1239,8 @@ object ListenTogether {
         recipient: String = "",
     ): Boolean {
         val snapshot = _state.value
-        if (!snapshot.canSyncPlayback || snapshot.whispers !== room) return false
-        val socket = session ?: return false
+        if (!snapshot.canMessage || snapshot.whispers !== room) return false
+        val socket = messagingSocket() ?: return false
         if (kind == "direct" && (recipient.isBlank() || room.social.value?.privateChat != true)) return false
         val tracked = room.acknowledgements && kind in setOf("message", "lyric", "request")
         if (retryId.isNotEmpty() && (!tracked || retryId !in room.failed.value)) return false
@@ -1371,9 +1383,9 @@ object ListenTogether {
             val base = resolveHttpBase(activePartyServerBase ?: effectiveIdleServerBase())
             var opened = false
             try {
-                _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false) }
+                _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false, chatConnected = false) }
                 http.webSocket(
-                    urlString = "${wsBase()}/ws/parties/$code?compact=1",
+                    urlString = "${wsBase()}/ws/parties/$code?compact=1&split=1",
                     request = { header("Authorization", "Bearer $held") },
                 ) {
                     if (!currentScopeActive() || token != held) return@webSocket
@@ -1383,14 +1395,31 @@ object ListenTogether {
                     // Only onFrame("welcome") can make this socket LIVE.
                     val pings = launch { pingLoop() }
                     val reports = launch { reportLoop() }
+                    val route = ChatRoute(this)
+                    chatRoute = route
+                    var chatJob: Job? = null
                     try {
                         for (frame in incoming) {
                             if (token != held || session !== this) break
-                            if (frame is Frame.Text) onFrame(frame.readText(), held)
+                            if (frame !is Frame.Text) continue
+                            val data = decodeFrame(frame.readText()) ?: continue
+                            onFrame(data, held)
+                            if (data["type"]?.jsonPrimitive?.content == "welcome" && state.value.canSyncPlayback) {
+                                val key = data["chatKey"]?.jsonPrimitive?.content
+                                if (key == null) {
+                                    route.socket = this
+                                    _state.update { it.copy(chatConnected = true) }
+                                } else {
+                                    chatJob = scope.launch { runChatLoop(route, code, held, key) }
+                                }
+                            }
                         }
                     } finally {
                         pings.cancel()
                         reports.cancel()
+                        chatJob?.cancel()
+                        route.socket = null
+                        if (chatRoute === route) chatRoute = null
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -1400,7 +1429,7 @@ object ListenTogether {
             } finally {
                 if (token == held && currentScopeActive()) {
                     session = null
-                    _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false) }
+                    _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false, chatConnected = false) }
                     clock.reset()
                 }
             }
@@ -1488,9 +1517,61 @@ object ListenTogether {
         }
     }
 
-    private fun onFrame(text: String, held: String) {
+    private fun decodeFrame(text: String): JsonObject? =
+        runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
+
+    // Chat retries never reset the playback clock or trigger a membership check.
+    private suspend fun runChatLoop(route: ChatRoute, code: String, held: String, key: String) {
+        var backoff = 1_000L
+        val room = state.value.whispers ?: return
+        fun current() = chatRoute === route && session === route.owner && token == held && state.value.whispers === room
+        while (currentScopeActive() && current()) {
+            try {
+                http.webSocket(
+                    urlString = "${wsBase()}/ws/parties/$code/chat?generation=$key",
+                    request = { header("Authorization", "Bearer $held") },
+                ) {
+                    val first = kotlinx.coroutines.withTimeout(10_000L) { incoming.receive() }
+                    if (first !is Frame.Text || !current()) return@webSocket
+                    val welcome = decodeFrame(first.readText()) ?: return@webSocket
+                    if (welcome["type"]?.jsonPrimitive?.content != "chatWelcome") return@webSocket
+                    val social = json.decodeFromJsonElement(PartySocial.serializer(), welcome.getValue("social"))
+                    val entries = json.decodeFromJsonElement(
+                        kotlinx.serialization.builtins.ListSerializer(Whisper.serializer()), welcome.getValue("whispers"),
+                    )
+                    if (!current()) return@webSocket
+                    room.configure(social)
+                    room.restore(entries, state.value.you?.memberId, room.receivedSnapshot)
+                    room.receivedSnapshot = true
+                    route.socket = this
+                    _state.update { if (current()) it.copy(chatConnected = true) else it }
+                    backoff = 1_000L
+                    for (frame in incoming) {
+                        if (!current()) break
+                        if (frame !is Frame.Text) continue
+                        val data = decodeFrame(frame.readText()) ?: continue
+                        when (data["type"]?.jsonPrimitive?.content) {
+                            "social", "socialPatch", "whisper", "direct", "whisperRejected", "reactions" ->
+                                onFrame(data, held)
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                if (!currentScopeActive()) throw cancelled
+            } catch (failure: Exception) {
+                Log.w(TAG, "Chat disconnected (${failure.javaClass.simpleName})")
+            } finally {
+                route.socket = null
+                _state.update { if (current()) it.copy(chatConnected = false) else it }
+            }
+            if (!current()) return
+            delay(backoff / 2 + Random.nextLong(backoff + 1))
+            backoff = (backoff * 2).coerceAtMost(30_000L)
+        }
+    }
+
+    private fun onFrame(frame: JsonObject, held: String) {
         val received = clock.nowMs()
-        val frame = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
         when (frame["type"]?.jsonPrimitive?.content) {
             "welcome" -> {
                 driftSample = null
@@ -1500,7 +1581,12 @@ object ListenTogether {
                 val you = frame["you"]?.let {
                     runCatching { json.decodeFromJsonElement(PartyMember.serializer(), it) }.getOrNull()
                 }
-                val chat = frame["whispers"]?.let { raw ->
+                val chat = if ("chatKey" in frame) {
+                    (_state.value.whispers ?: WhisperRoom()).apply {
+                        acknowledgements = true
+                        stats.observe(party.playback, party.members)
+                    }
+                } else frame["whispers"]?.let { raw ->
                     val entries = runCatching {
                         json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(Whisper.serializer()), raw)
                     }.getOrNull() ?: return@let null
@@ -1512,6 +1598,7 @@ object ListenTogether {
                         })
                         stats.observe(party.playback, party.members)
                         restore(entries, you?.memberId, existing != null)
+                        receivedSnapshot = true
                     }
                 }
                 _state.update { it.copy(

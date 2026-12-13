@@ -28,6 +28,8 @@ type SafeConn struct {
 	outbound chan outboundFrame
 	social   chan outboundFrame
 	effects  chan outboundFrame
+	chatKey  string
+	chat     atomic.Pointer[SafeConn]
 	compact  bool
 	done     chan struct{}
 	close    sync.Once
@@ -56,10 +58,13 @@ func (s *SafeConn) WriteJSON(v interface{}) error {
 	return s.enqueue(outboundFrame{data: data})
 }
 
+func (s *SafeConn) Done() <-chan struct{} { return s.done }
+
 func (s *SafeConn) Close() error {
 	var err error
 	s.close.Do(func() {
 		close(s.done)
+		s.closeChat()
 		err = s.conn.Close()
 	})
 	return err
@@ -206,7 +211,12 @@ func (h *Hub) Attach(code, memberId string, conn *websocket.Conn, welcome ...int
 }
 
 func (h *Hub) AttachClient(code, memberId string, conn *websocket.Conn, compact bool, welcome ...interface{}) *SafeConn {
+	return h.AttachPlayback(code, memberId, conn, compact, "", welcome...)
+}
+
+func (h *Hub) AttachPlayback(code, memberId string, conn *websocket.Conn, compact bool, key string, welcome ...interface{}) *SafeConn {
 	sc := newSafeConn(conn, compact)
+	sc.chatKey = key
 	for _, frame := range welcome {
 		_ = sc.WriteJSON(frame)
 	}
@@ -291,6 +301,7 @@ func (h *Hub) SendAndClose(code, memberId string, payload interface{}) {
 	h.mu.RUnlock()
 
 	if target != nil {
+		target.closeChat()
 		data, err := json.Marshal(payload)
 		if err != nil {
 			_ = target.Close()
@@ -336,6 +347,7 @@ func (h *Hub) SendTo(code, memberID string, payload interface{}) bool {
 	h.mu.RLock()
 	sc := h.sockets[code][memberID]
 	h.mu.RUnlock()
+	sc = sc.socialTarget()
 	return sc != nil && sc.WriteSocial(payload) == nil
 }
 
@@ -343,7 +355,11 @@ func (h *Hub) SendTo(code, memberID string, payload interface{}) bool {
 // A nil patch means all clients receive the same frame.
 func (h *Hub) BroadcastSocial(code string, full, patch interface{}, effect string) {
 	var legacy, compact []byte
-	for _, sc := range h.targets(code, "") {
+	for _, primary := range h.targets(code, "") {
+		sc := primary.socialTarget()
+		if sc == nil {
+			continue
+		}
 		buf, value := &legacy, full
 		if sc.compact && patch != nil {
 			buf, value = &compact, patch
@@ -370,4 +386,60 @@ func (h *Hub) BroadcastSocial(code string, full, patch interface{}, effect strin
 		}
 		_ = sc.offer(sc.social, frame)
 	}
+}
+
+// An unattached split client recovers room history on chat welcome. Never
+// redirect its traffic back to the playback connection during retries.
+func (s *SafeConn) socialTarget() *SafeConn {
+	if s == nil || s.chatKey == "" {
+		return s
+	}
+	return s.chat.Load()
+}
+
+func (s *SafeConn) closeChat() {
+	if chat := s.chat.Swap(nil); chat != nil {
+		_ = chat.Close()
+	}
+}
+
+// The authenticated member and playback generation must both match.
+// The caller holds the room lock across snapshot creation and attachment.
+func (h *Hub) AttachChat(code, id, key string, conn *websocket.Conn, welcome interface{}) *SafeConn {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	primary := h.sockets[code][id]
+	if primary == nil || key == "" || primary.chatKey != key {
+		return nil
+	}
+	chat := newSafeConn(conn, true)
+	if err := chat.WriteJSON(welcome); err != nil {
+		_ = chat.Close()
+		return nil
+	}
+	if previous := primary.chat.Swap(chat); previous != nil {
+		_ = previous.Close()
+	}
+	select {
+	case <-primary.done:
+		primary.closeChat()
+		return nil
+	default:
+		return chat
+	}
+}
+
+func (h *Hub) DetachChat(code, id string, chat *SafeConn) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if primary := h.sockets[code][id]; primary != nil {
+		primary.chat.CompareAndSwap(chat, nil)
+	}
+}
+
+func (h *Hub) Current(code, id string, sc *SafeConn) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	primary := h.sockets[code][id]
+	return primary != nil && (primary == sc || primary.chat.Load() == sc)
 }
