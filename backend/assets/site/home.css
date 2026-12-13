@@ -88,8 +88,6 @@ form .button{min-height:48px;background:#ffede7;color:#261413;border-radius:13px
 article{padding:38px;border-radius:28px;overflow:hidden;background:#1c191b}
 h3{font-size:29px;letter-spacing:-.045em;margin:32px 0 13px}
 .lyrics{background:linear-gradient(155deg,#5c282a,#201619 73%)}
-.services{max-width:100%;justify-content:space-evenly;flex-wrap:wrap;gap:12px;font-weight:600;font-size:15px;margin:48px 0 0}
-.services i{width:4px;height:4px;background:#826e6c;border-radius:50%}
 .split{gap:6%}
 .split h2{margin-top:14px}
 .answer{padding:5px 0;border-bottom:1px solid var(--line)}
@@ -119,8 +117,7 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
   .room{padding:32px 6%;gap:26px;border-radius:26px}.stats{gap:14px;font-size:12px}
   .section{padding-block:30px}.split{gap:24px}.split h2{margin:0 0 14px}#download h2{margin-top:16px}
   .features{margin-top:0;gap:14px}article{padding:28px}.lines{font-size:clamp(18px,5.8vw,32px);height:210px}
-  .services{justify-content:center;margin-top:26px;font-size:13px}
-  .services{gap:10px}.services i{display:none}footer{gap:17px}
+  footer{gap:17px}
 }
 @media(max-width:380px){
  .button{padding-inline:13px;font-size:13px}.hero{padding-top:28px}.player{gap:8px;padding:11px}
@@ -201,7 +198,7 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
   .mobile-room{display:block;font-size:13px;margin-left:auto;margin-right:16px;color:var(--accent);padding-block:12px}
 }
 @media(max-width:380px){.github{font-size:12px;padding:8px 10px}.mobile-room{margin-right:10px}}
-.tour-phone{width:min(218px,72%)}
+.tour-phone{width:min(244px,78%)}
 .downloads,.panel h3{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .downloads{justify-content:space-between}
 .downloads h2{margin:0 0 8px}
@@ -213,15 +210,13 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
 .together h2{font-size:clamp(32px,3vw,44px)}
 .together a{margin-top:16px}
 .features article{padding:26px}
-.services{margin-top:22px}
 @media(max-width:840px){
  .tour{gap:16px}
- .tour-phone{width:min(196px,62%)}
+ .tour-phone{width:min(224px,67%)}
  .tour .choices{gap:5px;margin:12px 0}
  .tour .choices button{padding:10px 12px;font-size:13px}
  .devices{width:84%;max-width:340px}
  .features article{padding:22px}
- .services{line-height:1.45}
  .panel h3{min-height:66px;font-size:17px;gap:8px}
  .panel small{font-size:12px}
  .downloads{justify-content:center;text-align:center}
@@ -258,3 +253,50 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
 .sound[aria-pressed=true]{background:#ffdfd7;color:#381912}
 video[hidden]+.sound,.sound[aria-pressed=true] .silent,.sound[aria-pressed=false] .audible{display:none}
 .card-example .sound{top:5px;right:5px}
+
+.integrations{text-align:center;padding:clamp(28px,4vw,54px) 0 4px}
+.integrations h3{margin:0 0 10px;font-size:clamp(22px,2.2vw,30px)}
+.integrations p,.replay p{margin-inline:auto}
+.integrations p{max-width:56ch;font-size:16px}
+.services{list-style:none;justify-content:center;flex-wrap:wrap;gap:22px 30px;margin:26px auto 0;padding:0;color:#e8deda;font-size:15px;font-weight:650}
+.services li{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.services svg{width:22px;height:22px;fill:currentColor;stroke:none}
+.services .cut{stroke:#100e10;stroke-width:1.6;fill:none}
+.services .ink{fill:#100e10}
+.tour [aria-live]{min-height:5.1em}
+.tour .choices button{min-height:44px}
+@media(min-width:841px){
+ .hero,.split,.features{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hero{gap:3%;padding-block:42px 70px}
+ .devices{max-width:490px;justify-self:center}
+ .tour,.lyric-cards{padding-block:44px}
+ .tour{grid-template-columns:40% 1fr}
+ .lyric-cards{grid-template-columns:1fr 40%}
+ .lyric-cards>div:first-child{padding-left:6%}
+ .features .together{padding:clamp(28px,4vw,58px)}
+ .features .together a{margin-top:24px}
+}
+@media(max-width:840px){
+ .hero,.split,.features,.room{grid-template-columns:minmax(0,1fr)}
+ .tour .eyebrow,.lyric-cards .choices{justify-content:center}
+ .tour{background:radial-gradient(ellipse at 50% 72%,#265f7655,transparent 63%)}
+ .lyric-cards,.panel>h3,.donation{text-align:center}
+ .lyric-cards p,.donation p{margin-inline:auto}
+ .panel>h3{flex-direction:column;justify-content:center;gap:5px;line-height:1.4;padding-top:18px}
+ .panel .split{padding-block:24px 34px}
+ .services{max-width:490px;gap:18px 22px;font-size:14px}
+ .services svg{width:20px;height:20px}
+ .integrations p{font-size:14px}
+}
+@media(max-width:490px){
+ .services{display:grid;grid-template-columns:repeat(2,max-content);gap:17px 6vw;font-size:clamp(12px,3.65vw,15px)}
+ .services li{gap:6px}
+ .services li:last-child{grid-column:1/-1;justify-self:center}
+ .copy .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .copy .button{padding-inline:4px;gap:6px;font-size:clamp(12px,3.5vw,14px)}
+ .tour .choices button{padding:8px 11px}
+ .tour [aria-live]{min-height:0}
+ .tour [aria-live] p{font-size:14px;line-height:1.55}
+}
+@media(min-width:841px) and (max-width:1040px){nav{gap:16px;font-size:13px}.github{padding-inline:13px}}
+@media(max-width:360px){header .brand{font-size:19px;gap:4px}.brand img{width:28px;height:28px}.mobile-room{font-size:11px;margin-right:7px}}

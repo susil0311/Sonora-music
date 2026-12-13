@@ -67,8 +67,8 @@ const stanLines = [
 ];
 
 function syncLyrics(media) {
-  // The preview starts at 15s. Advance the lyric clock by 500ms for both playback and seeking.
-  const lyricOrigin = 15000 + 500;
+  // The preview starts at 15s. Advance the lyric clock by 550ms for both playback and seeking.
+  const lyricOrigin = 15000 + 550;
   const rail = document.querySelector('.verses');
   const toggle = document.querySelector('.lyric-play');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -166,22 +166,26 @@ if (copyUpi && navigator.clipboard?.writeText) {
 
 const tourScreen = document.querySelector('#tour-screen');
 if (tourScreen) {
-  const current = document.querySelector(".tour-phone video");
+  const previews = document.querySelectorAll('.tour-phone video');
   const screens = document.querySelectorAll('[data-screen]');
   screens.forEach(button => button.addEventListener('click', () => {
     screens.forEach(item => {
       item.setAttribute('aria-pressed', item === button);
       document.getElementById(item.dataset.screen + '-info').hidden = item !== button;
     });
-    const lyrics = button.dataset.screen === 'lyrics';
-    tourScreen.hidden = lyrics;
-    current.hidden = !lyrics;
-    if (lyrics) {
-      current.play().catch(() => {});
-      return;
-    }
-    current.muted = true;
-    current.pause();
+    const screen = button.dataset.screen;
+    tourScreen.hidden = false;
+    previews.forEach(video => {
+      video.hidden = video.dataset.demo !== screen;
+      if (video.hidden) {
+        video.muted = true;
+        video.pause();
+      } else {
+        tourScreen.hidden = true;
+        video.play().catch(() => {});
+      }
+    });
+    if (tourScreen.hidden) return;
     tourScreen.src = '/assets/site/screen-' + button.dataset.screen + '.jpg';
     tourScreen.alt = 'Sonora ' + button.textContent;
   }));
@@ -244,8 +248,8 @@ function muteDemos(except) {
 }
 audio?.addEventListener('play', () => muteDemos());
 for (const video of demos) {
-  const button = video.parentElement.querySelector('.sound');
-  if (!button) continue;
+  const button = video.nextElementSibling;
+  if (!button?.matches('.sound')) continue;
   const updateSound = () => button.setAttribute('aria-pressed', !video.muted);
   video.addEventListener('volumechange', updateSound);
   button.addEventListener('click', async () => {

@@ -9,8 +9,8 @@
   <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=15">
-  <script src="/assets/site/home.js?v=14" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=16">
+  <script src="/assets/site/home.js?v=16" defer></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -63,8 +63,16 @@
   </section>
   <section id="features" class="wrap section split tour">
     <div class="phone tour-phone">
-      <video autoplay muted playsinline loop poster="/assets/site/lyrics-55.jpg?v=4" src="/assets/site/lyrics-55.mp4?v=4" aria-label="Word-synced lyrics for Naan Un"></video>
+      <video data-demo="lyrics" autoplay muted playsinline loop poster="/assets/site/lyrics-55.jpg?v=4" src="/assets/site/lyrics-55.mp4?v=4" aria-label="Word-synced lyrics for Naan Un"></video>
       <button type="button" hidden class="sound" aria-label="Sound for Naan Un" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3z"/>
+          <path class="silent" d="m16 10 5 5m0-5-5 5"/>
+          <path class="audible" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+        </svg>
+      </button>
+      <video data-demo="canvas" hidden preload="none" muted playsinline loop poster="/assets/site/apple-canvas.jpg" src="/assets/site/apple-canvas.mp4" aria-label="Apple Music animated artwork for Moth To A Flame"></video>
+      <button type="button" hidden class="sound" aria-label="Sound for Moth To A Flame" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 9h4l5-4v14l-5-4H3z"/>
           <path class="silent" d="m16 10 5 5m0-5-5 5"/>
@@ -78,6 +86,7 @@
       <h2>Take a <em>tour.</em></h2>
       <div class="choices" aria-label="Explore app screens" role="group">
         <button data-screen="lyrics" aria-pressed="true">Lyrics</button>
+        <button data-screen="canvas" aria-pressed="false">Apple Canvas</button>
         <button data-screen="library" aria-pressed="false">Library</button>
         <button data-screen="home" aria-pressed="false">Home</button>
         <button data-screen="player" aria-pressed="false">Player</button>
@@ -89,6 +98,7 @@
         <p id="lyrics-info">Follow the word-synced lyrics as each word lights up.</p>
         <p id="integrations-info" hidden>Connect Spotify to load your playlists or show what you’re playing on Discord.</p>
         <p id="together-info" hidden>Start a party and invite friends to listen and add songs together in real time.</p>
+        <p id="canvas-info" hidden>Watch the cover of “Moth To A Flame” come to life with animated artwork from Apple Music.</p>
         <p id="library-info" hidden>Your liked songs, playlists, downloads and local files live side by side. See your listening time at a glance.</p>
         <p id="home-info" hidden>Pick a mood, find a podcast or sign in to bring your YouTube Music library into Sonora.</p>
         <p id="player-info" hidden>Jump to the best part, follow the next lyric or change the output device without leaving the player.</p>
@@ -170,7 +180,19 @@
         </div>
       </article>
     </div>
-    <p class="services">YouTube Music <i></i> Spotify playlists <i></i> Last.fm <i></i> ListenBrainz <i></i> Discord <i></i> Android Auto</p>
+    <div class="integrations">
+      <h3>Connect your music apps</h3>
+      <p>Bring in playlists, track your listens and share what’s playing.</p>
+      <ul class="services" aria-label="Supported services">
+        <li><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="7" class="cut"/><path class="ink" d="M10 8.5v7l6-3.5z"/></svg>YouTube Music</li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path class="cut" d="M5 8q7-2.5 14 1.2M6 12q6-2 12 1M7 15.6q5-1.5 9.5.9"/></svg>Spotify playlists</li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M20.317,4.3698C18.7632,3.6566 17.1166,3.1458 15.4319,2.8546C15.4015,2.8489 15.3683,2.8646 15.3534,2.8917C15.1424,3.267 14.9087,3.7565 14.7451,4.1412C12.9004,3.865 11.0651,3.865 9.2583,4.1412C9.0947,3.7479 8.8525,3.267 8.6406,2.8917C8.625,2.8652 8.5924,2.8499 8.5621,2.8547C6.8773,3.1453 5.2305,3.6559 3.6769,4.3697C3.6637,4.3753 3.6523,4.3852 3.6448,4.3974C0.5334,9.0458 -0.319,13.5799 0.0992,18.0578C0.1016,18.0797 0.1131,18.1004 0.1304,18.1139C2.1832,19.6215 4.1717,20.5367 6.1233,21.1433C6.1534,21.1523 6.1885,21.1408 6.2075,21.1157C6.6691,20.4853 7.0806,19.8205 7.4335,19.1215C7.4432,19.1024 7.4443,19.0792 7.4364,19.0593C7.4286,19.0394 7.412,19.0232 7.3919,19.0158C6.7391,18.7682 6.1176,18.4663 5.5197,18.1235C5.498,18.1108 5.4833,18.0868 5.4818,18.0617C5.4803,18.0366 5.4921,18.011 5.5121,17.9958C5.6379,17.9015 5.7638,17.8035 5.8839,17.7044C5.9051,17.6869 5.9364,17.6827 5.9615,17.6939C9.8893,19.4872 14.1415,19.4872 18.0229,17.6939C18.048,17.682 18.0799,17.6858 18.1014,17.7034C18.2216,17.8024 18.3474,17.9015 18.4742,17.9958C18.4943,18.0109 18.5062,18.0363 18.5049,18.0614C18.5036,18.0864 18.4891,18.1105 18.4676,18.1234C17.8698,18.4725 17.2425,18.7711 16.5946,19.0148C16.5745,19.0225 16.558,19.039 16.5504,19.059C16.5427,19.0791 16.544,19.1024 16.5539,19.1215C16.9143,19.8195 17.3258,20.4843 17.7789,21.1147C17.7973,21.1405 17.8328,21.1526 17.8631,21.1433C19.8241,20.5366 21.8126,19.6214 23.8654,18.1139C23.883,18.1011 23.8947,18.0804 23.8967,18.0587C24.3971,12.8817 23.0585,8.3848 20.3482,4.3983C20.3416,4.3855 20.3303,4.3751 20.317,4.3697L20.317,4.3698ZM8.02,15.3312C6.8375,15.3312 5.8631,14.2455 5.8631,12.9122C5.8631,11.579 6.8186,10.4933 8.0201,10.4933C9.2309,10.4933 10.1958,11.5885 10.1769,12.9123C10.1769,14.2455 9.2214,15.3312 8.02,15.3312L8.02,15.3312ZM15.9948,15.3312C14.8123,15.3312 13.8379,14.2455 13.8379,12.9122C13.8379,11.579 14.7933,10.4933 15.9948,10.4933C17.2056,10.4933 18.1705,11.5885 18.1516,12.9123C18.1516,14.2455 17.2056,15.3312 15.9948,15.3312L15.9948,15.3312Z"/></svg>Discord</li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" d="M9 15a4.5 4.5 0 1 1 .5-5l3 6q1 2 4.8 2c6.2 0 6-5.1 2-6.1l-2.5-.8c-3.9-1.3-1.8-6.3 2.7-4.5q1.3.5 1.7 2"/></svg>Last.fm</li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 6.5 11 1v22l-9-5.5zm11-5.5 9 5.5v11L13 23z"/></svg>ListenBrainz</li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M2 8V4h20v16h-7M2 10a10 10 0 0 1 10 10M2 14a6 6 0 0 1 6 6M2 18a2 2 0 0 1 2 2"/></svg>Google Cast</li>
+        <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 1 11 20-11-5-11 5zm0 17 6 3-6 2-6-2z"/></svg>Android Auto</li>
+      </ul>
+    </div>
   </section>
   <section id="download" class="wrap section downloads">
     <div><h2>Get <em>Sonora.</em></h2>

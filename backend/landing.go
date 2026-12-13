@@ -59,9 +59,9 @@ func handleLandingAsset(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "audio/mpeg")
 	case "support.svg":
 		w.Header().Set("Content-Type", "image/svg+xml")
-	case "mun-andhi.mp4", "lyrics-55.mp4", "lyrics-56.mp4":
+	case "apple-canvas.mp4", "mun-andhi.mp4", "lyrics-55.mp4", "lyrics-56.mp4":
 		w.Header().Set("Content-Type", "video/mp4")
-	case "stan.jpg", "mun-andhi.jpg", "screen-home.jpg", "screen-player.jpg", "screen-library.jpg", "screen-pipeline.jpg", "screen-integrations.jpg", "screen-together.jpg", "lyrics-55.jpg", "lyrics-56.jpg":
+	case "stan.jpg", "apple-canvas.jpg", "mun-andhi.jpg", "screen-home.jpg", "screen-player.jpg", "screen-library.jpg", "screen-pipeline.jpg", "screen-integrations.jpg", "screen-together.jpg", "lyrics-55.jpg", "lyrics-56.jpg":
 		w.Header().Set("Content-Type", "image/jpeg")
 	case "availability.js", "home.css", "home.js":
 	default:
