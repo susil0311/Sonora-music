@@ -165,6 +165,7 @@ if (copyUpi && navigator.clipboard?.writeText) {
 
 const tourScreen = document.querySelector('#tour-screen');
 if (tourScreen) {
+  const current = document.querySelector(".tour-phone video");
   const screens = document.querySelectorAll('[data-screen]');
   screens.forEach(button => button.addEventListener('click', () => {
     screens.forEach(item => {
@@ -175,65 +176,11 @@ if (tourScreen) {
     tourScreen.hidden = lyrics;
     current.hidden = !lyrics;
     if (lyrics) {
-      if (auto) startClip();
+      current.play().catch(() => {});
       return;
     }
     current.pause();
     tourScreen.src = '/assets/site/screen-' + button.dataset.screen + '.jpg';
     tourScreen.alt = 'Sonora ' + button.textContent;
   }));
-  const clips = document.querySelectorAll('.tour-phone video');
-  const choices = document.querySelectorAll('[data-clip]');
-  const toggle = document.querySelector('#demo-toggle');
-  let current = clips[0];
-  let auto = !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData;
-  function startClip() {
-    const clip = current;
-    clip.play().catch(() => {
-      if (clip === current && clip.paused) toggle.textContent = 'Play demo';
-    });
-  }
-  clips.forEach(clip => {
-    clip.addEventListener('play', () => { if (clip === current) toggle.textContent = 'Pause demo'; });
-    clip.addEventListener('pause', () => { if (clip === current) toggle.textContent = 'Play demo'; });
-  });
-  choices.forEach((button, i) => button.addEventListener('click', () => {
-    if (current === clips[i]) return;
-    const resume = !current.paused;
-    current.pause();
-    current.hidden = true;
-    current = clips[i];
-    current.hidden = false;
-    choices.forEach(item => item.setAttribute('aria-pressed', item === button));
-    toggle.textContent = 'Play demo';
-    if (resume) startClip();
-  }));
-  toggle.addEventListener('click', () => {
-    auto = false;
-    if (current.paused) startClip();
-    else current.pause();
-  });
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) entry.target.classList.add('reveal');
-        if (current.hidden) continue;
-        if (!entry.isIntersecting) current.pause();
-        else if (auto) startClip();
-      }
-    });
-    document.querySelectorAll('.tour-phone').forEach(phone => observer.observe(phone));
-  }
 }
-
-function openPanel() {
-  const panel = document.getElementById(location.hash.slice(1));
-  if (panel?.matches('details.fold')) panel.open = true;
-}
-window.addEventListener('hashchange', openPanel);
-openPanel();
-const preview = document.querySelector('#preview');
-preview?.addEventListener('toggle', () => {
-  if (!preview.open) audio?.pause();
-  else if (audio) audio.dispatchEvent(new Event('seeked'));
-});

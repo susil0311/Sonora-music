@@ -9,8 +9,8 @@
   <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=9">
-  <script src="/assets/site/home.js?v=9" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=10">
+  <script src="/assets/site/home.js?v=10" defer></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -23,7 +23,7 @@
 </svg>
 <header class="wrap">
   <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
-  <nav aria-label="Main"><a href="/#features">Features</a><a href="/listen-together">Listen Together</a><a href="/#support">Support</a><a href="/#faq">FAQ</a></nav>
+  <nav aria-label="Main"><a href="/#features">Features</a><a href="/listen-together">Listen Together</a><a href="/#support">Feed our developer</a><a href="/#faq">FAQ</a></nav>
   {{if .Listen}}{{else}}<a class="mobile-room" href="/listen-together">Join room</a>{{end}}
   <a class="github" href="https://github.com/susil0311/Sonora-music">GitHub <svg><use href="#out"/></svg></a>
 </header>
@@ -63,8 +63,7 @@
   </section>
   <section id="features" class="wrap section split tour">
     <div class="phone tour-phone">
-      <video muted playsinline loop preload="none" poster="/assets/site/lyrics-55.jpg" src="/assets/site/lyrics-55.mp4" aria-label="Naan Un synced Tamil lyrics, first recording"></video>
-      <video hidden muted playsinline loop preload="none" poster="/assets/site/lyrics-56.jpg" src="/assets/site/lyrics-56.mp4" aria-label="Naan Un synced Tamil lyrics, second recording"></video>
+      <video autoplay muted playsinline loop poster="/assets/site/lyrics-55.jpg" src="/assets/site/lyrics-55.mp4" aria-label="Word-synced lyrics for Naan Un"></video>
       <img hidden src="/assets/site/screen-library.jpg" loading="lazy" alt="Sonora Library" id="tour-screen">
     </div>
     <div>
@@ -76,18 +75,13 @@
         <button data-screen="home" aria-pressed="false">Home</button>
         <button data-screen="player" aria-pressed="false">Player</button>
         <button data-screen="pipeline" aria-pressed="false">Audio Pipeline</button>
+        <button data-screen="integrations" aria-pressed="false">Integrations</button>
+        <button data-screen="together" aria-pressed="false">Listen Together</button>
       </div>
       <div aria-live="polite">
-        <div id="lyrics-info">
-          <p>Follow the Tamil lyrics of “Naan Un” as each word lights up.</p>
-          <div class="clip-tools">
-      <div class="choices" role="group" aria-label="Choose a screen recording">
-        <button data-clip="0" aria-pressed="true">Take 01</button>
-        <button data-clip="1" aria-pressed="false">Take 02</button>
-      </div>
-      <button class="button ghost" id="demo-toggle">Play demo</button>
-          </div>
-        </div>
+        <p id="lyrics-info">Follow the word-synced lyrics as each word lights up.</p>
+        <p id="integrations-info" hidden>Connect Spotify to load your playlists or show what you’re playing on Discord.</p>
+        <p id="together-info" hidden>Start a party and invite friends to listen and add songs together in real time.</p>
         <p id="library-info" hidden>Your liked songs, playlists, downloads and local files live side by side. See your listening time at a glance.</p>
         <p id="home-info" hidden>Pick a mood, find a podcast or sign in to bring your YouTube Music library into Sonora.</p>
         <p id="player-info" hidden>Jump to the best part, follow the next lyric or change the output device without leaving the player.</p>
@@ -95,8 +89,8 @@
       </div>
     </div>
   </section>
-  <details class="wrap fold" id="preview">
-    <summary>Play Stan <small>24 sec · Synced lyrics</small></summary>
+  <section class="wrap panel" id="preview">
+    <h3>Play Stan <small>24 sec · Synced lyrics</small></h3>
     <div class="split sampler">
     <div class="stage">
       <div class="disc" aria-hidden="true"><div><img alt="" src="/assets/sonora-logo.png" width="48" height="48"></div></div>
@@ -123,7 +117,7 @@
         <h3>Follow every word</h3><p>Watch lyrics light up in time with the music. Switch to a translation or share a favourite line.</p>
       </article>
     </div>
-  </details>
+  </section>
   <section class="wrap section">
     <div class="features">
       <article class="together" id="listen">
@@ -144,8 +138,8 @@
       <p>Android phones · Android TV · Wear OS</p></div>
     <a class="button primary" href="https://github.com/susil0311/Sonora-music/releases">GitHub Releases <svg><use href="#out"/></svg></a>
   </section>
-  <details id="support" class="wrap fold">
-    <summary>Support Sonora <small>Pay with UPI</small></summary>
+  <section id="support" class="wrap panel">
+    <h3>Feed our developer <small>Pay with UPI</small></h3>
     <div class="split donation">
     <div>
       <p>Enjoying Sonora? Help Susil keep the music playing with an optional one-time contribution.</p>
@@ -161,21 +155,21 @@
       <figcaption>Scan with your UPI app. Choose an amount and check the recipient before you pay.</figcaption>
     </figure>
     </div>
-  </details>
+  </section>
   <section id="faq" class="wrap section split">
     <h2>Quick <em>answers.</em></h2>
     <div>
-      <details><summary>Do I need an account?</summary><p>You can start listening without one. Sign in to access your YouTube Music library or join a Listen Together room.</p></details>
-      <details><summary>How do I invite friends?</summary><p>Open Listen Together in Sonora, start a room and share the invite link or six-character code. Friends can open the link on their phones or enter the code <a href="/listen-together">on the room page</a>.</p></details>
-      <details><summary>Can I listen offline?</summary><p>Yes. Play local files and music you’ve downloaded in Sonora. Shared rooms need an internet connection.</p></details>
-      <details><summary>Where can I report a problem?</summary><p>Visit <a href="https://github.com/susil0311/Sonora-music/issues">GitHub Issues</a> and include your device, app version and the steps to reproduce it.</p></details>
+      <div class="answer"><h3>Do I need an account?</h3><p>You can start listening without one. Sign in to access your YouTube Music library or join a Listen Together room.</p></div>
+      <div class="answer"><h3>How do I invite friends?</h3><p>Open Listen Together in Sonora, start a room and share the invite link or six-character code. Friends can open the link on their phones or enter the code <a href="/listen-together">on the room page</a>.</p></div>
+      <div class="answer"><h3>Can I listen offline?</h3><p>Yes. Play local files and music you’ve downloaded in Sonora. Shared rooms need an internet connection.</p></div>
+      <div class="answer"><h3>Where can I report a problem?</h3><p>Visit <a href="https://github.com/susil0311/Sonora-music/issues">GitHub Issues</a> and include your device, app version and the steps to reproduce it.</p></div>
     </div>
   </section>
   {{end}}
 </main>
 <footer class="wrap">
   <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="32" height="32">Sonora</a>
-  <a href="/#support">Support Sonora</a><a href="/healthz">Server health</a><a href="/api/stats/live">Listening stats</a>
+  <a href="/#support">Feed our developer</a><a href="/healthz">Server health</a><a href="/api/stats/live">Listening stats</a>
   <div class="notices">
     <p>Sonora is an independent project. It is not affiliated with or endorsed by YouTube, Google or Apple. Use Sonora at your own discretion. See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Service</a>.</p>
     <p>The album artwork, song titles, artist names, lyrics and audio preview on this site illustrate Sonora’s features. All rights remain with the respective artists, labels, publishers and other rights holders.</p>
