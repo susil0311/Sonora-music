@@ -1,0 +1,149 @@
+package moe.susil.sonora.ui.screens
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import moe.susil.sonora.data.listentogether.*
+import moe.susil.sonora.ui.icons.SfIcons
+import moe.susil.sonora.ui.theme.rememberArtworkPalette
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PartySheetFrame(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    accent: Color = MaterialTheme.colorScheme.primary,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = lerp(containerColor, accent, .07f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 600.dp).padding(horizontal = 22.dp)) {
+            ProvideTextStyle(MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) { title() }
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.weight(1f, fill = false)) { text() }
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.End) {
+                dismissButton?.invoke()
+                confirmButton()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PartyCover(track: PartyTrack?, modifier: Modifier) {
+    val url = track?.thumbnailUrl?.takeIf { it.isNotBlank() }
+        ?: track?.videoId?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{11}")) }?.let { "https://i.ytimg.com/vi/$it/mqdefault.jpg" }
+    var loading by remember(url) { mutableStateOf(url != null) }
+    val pulse = if (loading && !rememberMixtapeReduceMotion()) rememberInfiniteTransition(label = "cover")
+        .animateFloat(.06f, .18f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "loading") else null
+    Box(modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = pulse?.value ?: .1f)),
+        contentAlignment = Alignment.Center) {
+        Icon(SfIcons.MusicNote, null, tint = Color.White)
+        if (url != null) key(url) {
+            AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                onSuccess = { loading = false }, onError = { loading = false })
+        }
+    }
+}
+
+@Composable
+internal fun PartyHero(state: ListenTogether.State, title: String, position: String, connection: String, progress: Float?) {
+    val song = state.playback.track
+    val accent = rememberArtworkPalette(song?.thumbnailUrl).accent
+    val reduced = rememberMixtapeReduceMotion()
+    val social = state.whispers?.social?.collectAsStateWithLifecycle()?.value
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(26.dp))
+        .background(lerp(Color.Black, accent, .45f))) {
+        song?.thumbnailUrl?.let { url ->
+            AsyncImage(url, null, Modifier.matchParentSize().blur(28.dp), contentScale = ContentScale.Crop, alpha = .4f)
+        }
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
+            Color.Black.copy(alpha = .32f), Color.Black.copy(alpha = .8f)))).padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy((-9).dp)) {
+                    state.members.take(4).forEach { ListenerFace(it, social, lerp(accent, Color.White, .5f), 34.dp, reduced) }
+                }
+                Text(connection, fontSize = 12.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 130.dp).background(Color.Black.copy(alpha = .38f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 5.dp))
+            }
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PartyCover(song, Modifier.size(80.dp))
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (song != null) {
+                        Text(song.artist, color = Color.White.copy(alpha = .8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(position, color = Color.White.copy(alpha = .72f), fontSize = 12.sp)
+                    }
+                }
+            }
+            if (progress != null) LinearProgressIndicator(progress = { progress },
+                modifier = Modifier.fillMaxWidth().padding(top = 18.dp).height(4.dp),
+                color = Color.White, trackColor = Color.White.copy(alpha = .22f))
+        }
+    }
+}
+
+@Composable
+internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, openChat: () -> Unit, unread: Int, accent: Color) {
+    var queue by remember(state.code) { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        listOf("Invite", "Whispers", "Queue").forEachIndexed { i, label ->
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                .background(lerp(MaterialTheme.colorScheme.surfaceContainer, accent, .09f))
+                .clickable(role = Role.Button) {
+                    when (i) {
+                        0 -> invite()
+                        1 -> openChat()
+                        else -> queue = true
+                    }
+                }.padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box {
+                    if (i == 1) ChatGlyph(MaterialTheme.colorScheme.onSurface)
+                    else Icon(if (i == 0) SfIcons.Share else SfIcons.PlaylistPlay, null, Modifier.size(22.dp))
+                    if (i == 1 && unread > 0) Badge(Modifier.align(Alignment.TopEnd).offset(10.dp, (-4).dp)) { Text(unread.toString()) }
+                }
+                Text(label, Modifier.padding(top = 4.dp), fontSize = 12.sp, maxLines = 1)
+            }
+        }
+    }
+    if (queue) PartySheetFrame(onDismissRequest = { queue = false }, accent = accent,
+        title = { Text("Party queue") }, confirmButton = { TextButton(onClick = { queue = false }) { Text("Done") } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                state.playback.track?.let { Text("Now playing · " + it.title, fontWeight = FontWeight.Bold) }
+                val room = state.whispers
+                val social = room?.social?.collectAsStateWithLifecycle()?.value
+                if (room != null && social != null) VotePanel(state, room, social, rememberMixtapeReduceMotion())
+                else state.queue.items.drop((state.playback.queueIndex + 1).coerceAtLeast(0)).forEach { Text(it.title) }
+            }
+        })
+}

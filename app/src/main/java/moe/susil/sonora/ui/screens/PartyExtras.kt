@@ -1,6 +1,9 @@
 package moe.susil.sonora.ui.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -134,42 +137,78 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
     val rows = direct.entries.filter { it.by == peer.memberId || it.recipient == peer.memberId }
     var draft by remember(peer.memberId) { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
-    LaunchedEffect(rows.lastOrNull()?.id, peer.memberId) { room.readDirect(peer.memberId) }
+    val social by room.social.collectAsStateWithLifecycle()
+    val reduced = rememberMixtapeReduceMotion()
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val latest by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
+    var travel by remember { mutableFloatStateOf(0f) }
+    val slide = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!reduced) slide.animateTo(1f, tween(210)) }
+    LaunchedEffect(latest, rows.lastOrNull()?.id) {
+        if (latest) room.readDirect(peer.memberId)
+        if (rows.isNotEmpty() && (latest || rows.last().by == state.you?.memberId)) list.scrollToItem(0)
+    }
     LaunchedEffect(room) { room.events.collect { if (it.kind == "rejected") error = true } }
-    AlertDialog(onDismissRequest = close, title = {
+    androidx.activity.compose.BackHandler(onBack = close)
+    Column(Modifier.fillMaxSize().imePadding().graphicsLayer {
+        alpha = slide.value
+        translationX = (1f - slide.value) * 48.dp.toPx() + if (reduced) 0f else travel * .4f
+    }.pointerInput(peer.memberId) {
+        val distance = 76.dp.toPx()
+        detectHorizontalDragGestures(
+            onDragCancel = { travel = 0f },
+            onDragEnd = {
+                if (travel >= distance) close()
+                travel = 0f
+            },
+        ) { _, dx -> travel = (travel + dx).coerceIn(0f, distance * 1.5f) }
+    }.padding(horizontal = 14.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Portrait(peer.displayName, peer.avatarUrl, accent)
-            Spacer(Modifier.width(8.dp))
-            Text("Private · " + peer.displayName, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            IconButton(onClick = close) { Icon(SfIcons.ArrowBack, "Back to Whispers") }
+            ListenerFace(peer, social, accent, 42.dp, reduced)
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                Text(peer.displayName, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val status = when {
+                    !state.canSyncPlayback -> "Reconnecting…"
+                    !peer.connected -> "Offline"
+                    social?.presence?.get(peer.memberId) == "listening" -> "Listening · " + state.playback.track?.title.orEmpty()
+                    else -> social?.presence?.get(peer.memberId) ?: "Online"
+                }
+                Text(status, color = accent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(SfIcons.Lock, "Private conversation", tint = accent, modifier = Modifier.size(17.dp))
         }
-    },
-        text = {
-            Column {
-                Text("Only you and this listener receive these messages. Live only, no reconnect history.", fontSize = 12.sp)
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 240.dp), reverseLayout = true) {
-                    items(rows.asReversed(), key = { it.id }) { message ->
-                        val mine = message.by != peer.memberId
-                        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
-                            Text(message.text, Modifier.background(
-                                if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                RoundedCornerShape(14.dp)).padding(10.dp),
-                                color = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+        Text("Private · Only you and ${peer.displayName} receive these messages. No offline delivery.",
+            fontSize = 12.sp, color = Color.LightGray, modifier = Modifier.padding(vertical = 12.dp))
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, reverseLayout = true) {
+            if (rows.isEmpty()) item {
+                Text("Start a private conversation", color = accent, modifier = Modifier.padding(vertical = 20.dp))
+            }
+            items(rows.asReversed(), key = { it.id }) { message ->
+                val mine = message.by != peer.memberId
+                Box(Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
+                    Column(Modifier.widthIn(max = 270.dp).background(
+                        if (mine) accent.copy(alpha = .23f) else Color.White.copy(alpha = .09f),
+                        RoundedCornerShape(17.dp)).padding(horizontal = 13.dp, vertical = 8.dp)) {
+                        Text(message.text, color = Color.White)
+                        MessageTime(message, mine, false)
                     }
                 }
-                if (error) Text("Message couldn’t be sent.", color = MaterialTheme.colorScheme.error)
-                OutlinedTextField(value = draft, onValueChange = { if (it.length <= 280) draft = it },
-                    maxLines = 3, placeholder = { Text(if (peer.connected) "Private message" else "Listener offline") })
             }
-        },
-        dismissButton = { TextButton(onClick = close) { Text("Back") } },
-        confirmButton = {
-            Button(enabled = peer.connected && state.canSyncPlayback && draft.isNotBlank(), onClick = {
+        }
+        if (error) Text("Message couldn’t be sent.", color = Color(0xFFFFADBA))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextField(value = draft, onValueChange = { if (it.length <= 280) draft = it },
+                modifier = Modifier.weight(1f), shape = RoundedCornerShape(22.dp), maxLines = 3,
+                colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
+                placeholder = { Text(if (peer.connected) "Private message" else "Listener offline") })
+            IconButton(enabled = peer.connected && state.canSyncPlayback && draft.isNotBlank(), onClick = {
                 error = !ListenTogether.whisper(room, "direct", draft.trim(), recipient = peer.memberId)
                 if (!error) draft = ""
-            }) { Text("Send privately") }
-        })
+            }) { Icon(SfIcons.Upload, "Send privately", tint = if (draft.isBlank()) Color.Gray else accent) }
+        }
+    }
 }
 
 @Composable
@@ -186,7 +225,7 @@ internal fun DedicateLyric(state: ListenTogether.State, videoId: String, text: S
     IconButton(enabled = text.isNotBlank() && text.length <= 280, onClick = { open = true }) {
         Icon(SfIcons.Heart, "Share or dedicate lyrics")
     }
-    if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text("Share in Whispers") },
+    if (open) PartySheetFrame(accent = moe.susil.sonora.ui.theme.rememberArtworkPalette(state.playback.track?.thumbnailUrl).accent, onDismissRequest = { open = false }, title = { Text("Share in Whispers") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Everyone in the room can see this lyric and dedication.")

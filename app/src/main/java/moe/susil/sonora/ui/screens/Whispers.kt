@@ -1,6 +1,8 @@
 package moe.susil.sonora.ui.screens
 
 import android.os.SystemClock
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -48,14 +50,15 @@ private val reactions = listOf("❤️", "🔥", "😭", "🫶", "✨", "🎶", 
 private val glass = Color(0xEA201C24)
 
 @Composable
-internal fun WhispersEntry(state: ListenTogether.State, player: Boolean = false) {
+internal fun WhispersEntry(state: ListenTogether.State, player: Boolean = false, invite: (() -> Unit)? = null) {
     val room = state.whispers ?: return
     val history by room.history.collectAsStateWithLifecycle()
     var open by remember(room) { mutableStateOf(false) }
     val direct by room.direct.collectAsStateWithLifecycle()
     val unread = history.unread + direct.unread
     val target = lerp(rememberArtworkPalette(state.playback.track?.thumbnailUrl).accent, Color.White, .48f)
-    val accent by animateColorAsState(target, tween(if (rememberMixtapeReduceMotion()) 0 else 650), label = "party palette")
+    val reduced = rememberMixtapeReduceMotion()
+    val accent by animateColorAsState(target, tween(if (reduced) 0 else 650), label = "party palette")
     if (player) {
         Box(
             Modifier.width(52.dp).fillMaxHeight()
@@ -65,23 +68,18 @@ internal fun WhispersEntry(state: ListenTogether.State, player: Boolean = false)
         ) {
             ChatGlyph(Color.White)
             if (unread > 0) {
+                val dot = remember { Animatable(if (reduced) 1f else .55f) }
+                LaunchedEffect(unread, reduced) {
+                    if (!reduced) dot.animateTo(1.23f, tween(120))
+                    dot.animateTo(1f, tween(if (reduced) 0 else 170))
+                }
                 Box(Modifier.offset(x = 10.dp, y = (-9).dp).size(9.dp)
+                    .graphicsLayer { scaleX = dot.value; scaleY = dot.value }
                     .background(accent, CircleShape).border(1.dp, glass, CircleShape))
             }
         }
-    } else {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .clickable { open = true }.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ChatGlyph(MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(14.dp))
-            Text("Whispers", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-            if (unread > 0) Badge { Text(unread.toString()) }
-            Icon(SfIcons.ChevronRight, null, Modifier.padding(start = 10.dp).size(16.dp))
-        }
+    } else if (invite != null) {
+        PartyShortcuts(state, invite, { open = true }, unread, accent)
     }
     if (open) {
         WhisperSheet(state, room, history, accent) { open = false }
@@ -128,7 +126,7 @@ private fun MusicCard(entry: Whisper, accent: Color) {
 }
 
 @Composable
-private fun ChatGlyph(color: Color) {
+internal fun ChatGlyph(color: Color) {
     Canvas(Modifier.size(22.dp)) {
         val unit = size.width / 22f
         drawRoundRect(color, Offset(unit, 2 * unit), androidx.compose.ui.geometry.Size(20 * unit, 16 * unit),
@@ -139,7 +137,11 @@ private fun ChatGlyph(color: Color) {
             lineTo(11 * unit, 17 * unit)
             close()
         }, color)
-        for (x in 7..15 step 4) drawCircle(glass, 1.15f * unit, Offset(x * unit, 10 * unit))
+        listOf(2f, 4f, 2.8f, 1.4f).forEachIndexed { index, height ->
+            val x = (6.5f + 3f * index) * unit
+            drawLine(glass, Offset(x, (10 - height) * unit), Offset(x, (10 + height) * unit),
+                1.6f * unit, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
     }
 }
 
@@ -237,11 +239,12 @@ private fun WhisperSheet(
     LaunchedEffect(history.entries) {
         if (reply != null && history.entries.none { it.id == reply?.id }) reply = null
     }
-    LaunchedEffect(atBottom, history.unread) { if (atBottom) room.markRead() }
+    LaunchedEffect(atBottom, history.unread, peer, panel) { if (atBottom && peer == null && panel.isEmpty()) room.markRead() }
     LaunchedEffect(social?.privateChat, state.members) {
         if (social?.privateChat != true || state.members.none { it.memberId == peer }) peer = null
     }
-    LaunchedEffect(history.entries.lastOrNull()?.id) {
+    LaunchedEffect(history.entries.lastOrNull()?.id, peer) {
+        if (peer != null) return@LaunchedEffect
         if (history.entries.isNotEmpty() && (list.firstVisibleItemIndex == 0 || history.entries.last().by == me)) {
             if (reduced) list.scrollToItem(0) else list.animateScrollToItem(0)
         }
@@ -251,8 +254,13 @@ private fun WhisperSheet(
         containerColor = Color(0xFF17151B), contentColor = Color.White,
         dragHandle = null,
     ) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(.88f)) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(.88f)) thread@ {
             PartyBackdrop(accent, ambient, reduced)
+            val other = state.members.find { it.memberId == peer }
+            if (social?.privateChat == true && other != null) {
+                key(other.memberId, social?.generation) { PrivateThread(room, state, other, accent) { peer = null } }
+                return@thread
+            }
             Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 12.dp)) {
                 Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).size(34.dp, 4.dp).background(Color.DarkGray, CircleShape))
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -277,11 +285,8 @@ private fun WhisperSheet(
                     IconButton(onClick = { panel = "Chat settings" }) { Icon(SfIcons.Settings, "Chat settings", Modifier.size(19.dp)) }
                     IconButton(onClick = dismiss) { Icon(SfIcons.Close, "Close chat", Modifier.size(18.dp)) }
                 }
-                if (social?.privateChat == true) state.members.find { it.memberId == peer }?.let { other ->
-                    PrivateThread(room, state, other, accent) { peer = null }
-                }
                 if (panel.isNotEmpty()) {
-                    AlertDialog(onDismissRequest = { panel = "" }, title = { Text(panel) },
+                    PartySheetFrame(onDismissRequest = { panel = "" }, accent = accent, title = { Text(panel) },
                         confirmButton = { TextButton(onClick = { panel = "" }) { Text("Done") } },
                         text = {
                             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -304,7 +309,10 @@ private fun WhisperSheet(
                                                     if (!person.connected) "Reconnecting" else social?.presence?.get(person.memberId) ?: "Online", fontSize = 12.sp)
                                                 if (canChat) {
                                                     val count = direct.entries.count { it.by == person.memberId && it.id in direct.unreadIds }
-                                                    TextButton(onClick = openThread) { Text(if (count > 0) "Chat ($count)" else "Chat") }
+                                                    TextButton(onClick = openThread) {
+                                                        Text("Chat")
+                                                        if (count > 0) Badge(Modifier.padding(start = 5.dp)) { Text(count.toString()) }
+                                                    }
                                                 }
                                             }
                                             if (person.memberId != me) TextButton(onClick = {
@@ -403,6 +411,16 @@ private fun WhisperSheet(
                         itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                             if (entry.id == firstUnread) Text("New messages", color = accent, fontSize = 12.sp)
                             val previous = entries.getOrNull(index + 1)
+                            if (entry.sentAt > 0) {
+                                val day = remember(entry.sentAt, previous?.sentAt) {
+                                    val format = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
+                                    val label = format.format(java.util.Date(entry.sentAt))
+                                    label.takeIf { previous == null || format.format(java.util.Date(previous.sentAt)) != label }
+                                }
+                                if (day != null) Text(day, color = Color.LightGray, fontSize = 11.sp,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                            }
                             val newSong = entry.playing.isNotBlank() && previous?.playing != entry.playing
                             val grouped = previous != null && !newSong && previous.by == entry.by &&
                                 entry.sentAt - previous.sentAt in 0L..120000L
@@ -490,22 +508,28 @@ private fun WhisperBubble(
     val member = state.members.find { it.memberId == entry.by }
     val photo = member?.avatarUrl?.takeIf { it.isNotBlank() } ?: entry.avatarUrl
     val clipboard = LocalClipboardManager.current
-    var actions by remember { mutableStateOf(false) }
+    var actions by remember(entry.id) { mutableStateOf(false) }
     val live = state.canSyncPlayback
     val entrance = remember { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(Unit) { if (animate) entrance.animateTo(1f, tween(180)) }
+    val reduced = rememberMixtapeReduceMotion()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var drag by remember { mutableFloatStateOf(0f) }
+    val offset by animateFloatAsState(drag, if (drag > 0f || reduced) tween(0) else spring(dampingRatio = .78f), label = "reply")
     Row(
         Modifier.fillMaxWidth().graphicsLayer {
             alpha = entrance.value
             translationY = (1f - entrance.value) * 8.dp.toPx()
-            translationX = drag
-        }.pointerInput(entry.id) {
+            translationX = if (reduced) 0f else offset
+        }.pointerInput(entry.id, reduced) {
             val threshold = 52.dp.toPx()
             detectHorizontalDragGestures(
                 onDragCancel = { drag = 0f },
                 onDragEnd = {
-                    if (drag >= threshold) reply()
+                    if (drag >= threshold) {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        reply()
+                    }
                     drag = 0f
                 },
             ) { _, delta -> drag = (drag + delta).coerceIn(0f, threshold * 1.2f) }
@@ -526,7 +550,7 @@ private fun WhisperBubble(
             .background(if (mine) lerp(glass, accent, .22f) else Color.White.copy(alpha = .08f))
             .combinedClickable(onClick = { actions = !actions }, onLongClick = { actions = true },
                 onDoubleClick = { if (live) ListenTogether.whisper(room, "reaction", "❤️", entry.id) })
-            .padding(horizontal = 13.dp, vertical = 9.dp)) {
+            .padding(horizontal = 12.dp, vertical = 7.dp)) {
             if (!grouped) Text((if (member?.isHost ?: entry.host) "♛  " else "") + if (mine) "You" else entry.name,
                 color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             if (entry.target.isNotBlank()) Text("↪ " + (parent?.let { it.name + " · " + it.text.ifBlank { it.title } } ?: "Earlier message"),
@@ -556,19 +580,16 @@ private fun WhisperBubble(
                         .padding(6.dp))
                 }
             }
-            if (entry.sentAt > 0) {
-                val time = remember(entry.sentAt) {
-                    java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(entry.sentAt))
-                }
-                Text(time + if (mine) "  ✓ Sent" else "", Modifier.align(Alignment.End), fontSize = 10.sp, color = Color.LightGray)
-            }
-            if (actions) {
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
+            MessageTime(entry, mine, animate)
+            DropdownMenu(expanded = actions, onDismissRequest = { actions = false },
+                modifier = Modifier.width(282.dp), shape = RoundedCornerShape(22.dp),
+                containerColor = lerp(glass, accent, .1f)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     reactions.forEach { symbol ->
                         Text(symbol, Modifier.clickable(enabled = live) {
                             ListenTogether.whisper(room, "reaction", symbol, entry.id)
                             actions = false
-                        }.padding(9.dp), fontSize = 19.sp)
+                        }.padding(horizontal = 5.dp, vertical = 10.dp), fontSize = 18.sp)
                     }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -590,6 +611,23 @@ private fun WhisperBubble(
         if (mine) {
             Spacer(Modifier.width(8.dp))
             if (!grouped) Portrait(entry.name, photo, accent) else Spacer(Modifier.width(36.dp))
+        }
+    }
+}
+
+@Composable
+internal fun ColumnScope.MessageTime(entry: Whisper, mine: Boolean, animate: Boolean) {
+    if (entry.sentAt <= 0) return
+    val time = remember(entry.sentAt) {
+        java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(entry.sentAt))
+    }
+    Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+        Text(time, fontSize = 10.sp, color = Color.LightGray)
+        if (mine) {
+            val tick = remember { Animatable(if (animate) 0f else 1f) }
+            LaunchedEffect(Unit) { if (animate) tick.animateTo(1f, spring(dampingRatio = .76f)) }
+            Text("  ✓ Sent", Modifier.graphicsLayer { alpha = tick.value; scaleX = tick.value; scaleY = tick.value },
+                fontSize = 10.sp, color = Color.LightGray)
         }
     }
 }

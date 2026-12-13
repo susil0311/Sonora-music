@@ -73,4 +73,17 @@ class WhispersTest {
         assertEquals("First", summary.favourite)
         assertEquals(0, summary.moments.size)
     }
+
+    @Test fun mostPlayedCountsReturnsButIgnoresPauseAndDuplicateState() {
+        val stats = SessionStats()
+        val first = PartyPlayback(track = PartyTrack("a", "First"), isPlaying = true)
+        val second = first.copy(track = PartyTrack("b", "Second"))
+        listOf(first, first.copy(isPlaying = false), first, second, first, first).forEach {
+            stats.observe(it, emptyList())
+        }
+        val recap = checkNotNull(stats.finish())
+        assertEquals(mapOf("a" to 2, "b" to 1), recap.playCounts)
+        assertEquals(3, recap.plays)
+        assertEquals(2, recap.tracks.size)
+    }
 }

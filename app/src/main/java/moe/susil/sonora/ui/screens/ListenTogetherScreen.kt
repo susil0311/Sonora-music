@@ -42,10 +42,8 @@ import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import moe.susil.sonora.ui.components.IosSwitch
@@ -266,7 +264,7 @@ fun ListenTogetherScreen(
 
     pendingServerSwitchInvite?.let { (codeToJoin, serverToSet) ->
         val isSwitchToOfficial = serverToSet == ListenTogether.defaultServer
-        AlertDialog(
+        PartySheetFrame(
             onDismissRequest = {
                 pendingServerSwitchInvite = null
                 onInviteHandled()
@@ -735,7 +733,7 @@ private fun InAParty(
     onKick: (String) -> Unit,
 ) {
     NowPlayingInTheParty(state)
-    WhispersEntry(state)
+    WhispersEntry(state, invite = onShare)
 
     SettingsGroup(
         header = stringResource(R.string.listen_together_code),
@@ -753,25 +751,20 @@ private fun InAParty(
                 .fillMaxWidth()
                 .padding(top = 18.dp, bottom = 14.dp),
         )
-        Text(
-            text = connectionLine(state),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        )
         RowDivider()
         SettingsRow(
             icon = SfIcons.ContentCopy,
             title = stringResource(R.string.copy_code),
             onClick = onCopy,
         )
-        RowDivider()
-        SettingsRow(
-            icon = SfIcons.Share,
-            title = stringResource(R.string.listen_together_invite_friends),
-            onClick = onShare,
-        )
+        if (state.whispers == null) {
+            RowDivider()
+            SettingsRow(
+                icon = SfIcons.Share,
+                title = stringResource(R.string.listen_together_invite_friends),
+                onClick = onShare,
+            )
+        }
     }
 
     SettingsGroup(
@@ -870,33 +863,13 @@ private fun NowPlayingInTheParty(state: ListenTogether.State) {
 
     val nothingPlaying = stringResource(R.string.listen_together_nothing_playing)
 
-    SettingsGroup(header = stringResource(R.string.listen_together_now_playing)) {
-        SettingsRow(
-            icon = SfIcons.MusicNote,
-            title = track?.title?.takeIf { it.isNotBlank() } ?: nothingPlaying,
-            subtitle = if (track == null) {
-                null
-            } else {
-                buildString {
-                    if (track.artist.isNotBlank()) {
-                        append(track.artist)
-                        append(" · ")
-                    }
-                    append(elapsed(positionMs))
-                    track.durationMs?.let {
-                        append(" / ")
-                        append(elapsed(it))
-                    }
-                }
-            },
-        )
-        track?.durationMs?.takeIf { it > 0 }?.let { duration ->
-            LinearProgressIndicator(
-                progress = { (positionMs.toFloat() / duration).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_INSET).padding(bottom = 12.dp),
-            )
-        }
-    }
+    PartyHero(
+        state = state,
+        title = track?.title?.takeIf { it.isNotBlank() } ?: nothingPlaying,
+        position = elapsed(positionMs) + (track?.durationMs?.let { " / " + elapsed(it) } ?: ""),
+        connection = connectionLine(state),
+        progress = track?.durationMs?.takeIf { it > 0 }?.let { (positionMs.toFloat() / it).coerceIn(0f, 1f) },
+    )
 }
 
 /** One line saying whether this device is actually keeping up, and how well. */

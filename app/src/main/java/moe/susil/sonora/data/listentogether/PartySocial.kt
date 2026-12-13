@@ -23,6 +23,7 @@ data class SessionRecap(
     val plays: Int,
     val favourite: String?,
     val moments: List<String>,
+    val playCounts: Map<String, Int> = emptyMap(),
 )
 
 // Keep only track metadata for the recap. No message, lyric or DM bodies.
@@ -30,6 +31,7 @@ internal class SessionStats {
     private val start = System.nanoTime()
     private val people = linkedMapOf<String, PartyMember>()
     private val tracks = linkedMapOf<String, PartyTrack>()
+    private val counts = linkedMapOf<String, Int>()
     private val reactions = mutableMapOf<String, Int>()
     private val moments = linkedMapOf<String, String>()
     private var last = ""
@@ -41,7 +43,10 @@ internal class SessionStats {
         if (!playback.isPlaying || track.videoId == last) return
         last = track.videoId
         plays++
-        if (tracks.size < 500) tracks[last] = track
+        if (tracks.size < 500 || last in tracks) {
+            tracks[last] = track
+            counts[last] = (counts[last] ?: 0) + 1
+        }
     }
 
     @Synchronized fun record(event: Whisper, history: List<Whisper>) {
@@ -64,6 +69,6 @@ internal class SessionStats {
     @Synchronized fun finish(): SessionRecap? {
         if (tracks.isEmpty()) return null
         return SessionRecap((System.nanoTime() - start) / 1_000_000, people.values.toList(), tracks.values.toList(),
-            plays, reactions.maxByOrNull { it.value }?.let { tracks[it.key]?.title }, moments.values.toList())
+            plays, reactions.maxByOrNull { it.value }?.let { tracks[it.key]?.title }, moments.values.toList(), counts.toMap())
     }
 }

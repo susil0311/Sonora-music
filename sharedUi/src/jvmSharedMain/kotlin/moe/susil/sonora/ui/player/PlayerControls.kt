@@ -48,6 +48,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,6 +82,8 @@ import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -1403,28 +1406,30 @@ private fun OutputPartyPill(
             vibrant = true,
         )
         PillDivider()
-        PillSegment(
-            width = segmentWidth,
-            // Person rather than Groups: the three-person glyph is drawn half
-            // the height of Headphones and wider than the segment holding it,
-            // so the two halves of the capsule never looked like a pair.
-            icon = Icons.Rounded.Person,
-            iconSize = PILL_PARTY_SIZE,
-            // The count is here and nowhere else: spoken, it is the whole
-            // point of the control; drawn, it would cost the capsule its
-            // symmetry for something the caption below already implies.
-            contentDescription = if (badge.inParty) {
-                stringResource(Res.string.listen_together_open_count, badge.members)
-            } else {
-                stringResource(Res.string.listen_together_open)
-            },
-            // Already in a party, this opens who's in it rather than the
-            // settings page directly; there is nothing to create or join once
-            // there is a party, so [onParty] only ever fires beforehand.
-            onClick = if (badge.inParty) onOpenMembers else onParty,
-            highlighted = badge.inParty,
-            trailingLabel = badge.members.takeIf { badge.inParty }?.toString(),
-        )
+        Box {
+            var quickActions by remember(badge.inParty) { mutableStateOf(false) }
+            val countLabel = stringResource(Res.string.listen_together_open_count, badge.members)
+            PillSegment(
+                width = segmentWidth,
+                icon = Icons.Rounded.Person,
+                iconSize = PILL_PARTY_SIZE,
+                contentDescription = if (badge.inParty) countLabel else stringResource(Res.string.listen_together_open),
+                onClick = if (badge.inParty) onOpenMembers else onParty,
+                onLongClick = if (badge.inParty) ({ quickActions = true }) else null,
+                highlighted = badge.inParty,
+                trailingLabel = badge.members.takeIf { badge.inParty }?.toString(),
+            )
+            DropdownMenu(expanded = quickActions, onDismissRequest = { quickActions = false }) {
+                DropdownMenuItem(text = { Text(countLabel) }, onClick = {
+                    quickActions = false
+                    onOpenMembers()
+                })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.listen_together_manage)) }, onClick = {
+                    quickActions = false
+                    onParty()
+                })
+            }
+        }
         if (roomAction != null && badge.inParty) {
             PillDivider()
             roomAction()
@@ -1479,10 +1484,12 @@ private data class OutputGlyph(val icon: ImageVector, val size: Dp = PILL_OUTPUT
  * has to fill its share of the capsule edge to edge or the join stops reading
  * as one.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PillSegment(
     contentDescription: String,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     icon: ImageVector? = null,
     iconSize: Dp = PILL_ICON_SIZE,
     label: String? = null,
@@ -1507,7 +1514,8 @@ private fun PillSegment(
             // Round the highlight and both fades, not inside them — see [CircleGlyph].
             .additiveChrome(chrome && !vibrant)
             .background(if (highlighted) Color.White.copy(alpha = 0.14f) else Color.Transparent)
-            .clickable(
+            .combinedClickable(
+                onLongClick = onLongClick,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 enabled = !loading,
