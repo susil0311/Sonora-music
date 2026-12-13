@@ -357,3 +357,7 @@ main.go               REST routes, the socket loop, the heartbeat ticker
 main_test.go          REST endpoints and WebSocket integration tests
 party/party_test.go   Capacity limits, queue limits, delta moves, step
 ```
+
+### Website development mode
+
+Set `DEVELOPMENT=true` in the backend service environment and restart the service to show “Coming soon” in place of GitHub and download links on the public pages. Unset it or set `DEVELOPMENT=false` to restore the links. Room invites and app deep links remain available.

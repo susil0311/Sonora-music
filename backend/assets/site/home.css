@@ -88,18 +88,16 @@ form .button{min-height:48px;background:#ffede7;color:#261413;border-radius:13px
 article{padding:38px;border-radius:28px;overflow:hidden;background:#1c191b}
 h3{font-size:29px;letter-spacing:-.045em;margin:32px 0 13px}
 .lyrics{background:linear-gradient(155deg,#5c282a,#201619 73%)}
-.replay{background:radial-gradient(ellipse at top,#7f4132,#211919 70%)}
-.ticket{margin:auto;display:grid;justify-items:center;align-content:center;gap:8px;background:#f9dcc0;color:#632625;height:216px;width:min(280px,96%);border-radius:14px;transform:rotate(5deg);box-shadow:-12px 9px #db6653,-20px 22px 28px #0004}
-.ticket small{font:bold 12px monospace;letter-spacing:2px}
-.ticket strong{font:italic 600 52px/1 Fraunces,serif;letter-spacing:-3px}
-.ticket i{height:23px;width:64%;margin-top:8px;background:repeating-linear-gradient(90deg,#692622 0 2px,transparent 2px 6px,#692622 6px 7px,transparent 7px 9px,#692622 9px 14px,transparent 14px 16px)}
 .services{max-width:100%;justify-content:space-evenly;flex-wrap:wrap;gap:12px;font-weight:600;font-size:15px;margin:48px 0 0}
 .services i{width:4px;height:4px;background:#826e6c;border-radius:50%}
 .split{gap:6%}
 .split h2{margin-top:14px}
-.answer{padding:14px 0;border-bottom:1px solid var(--line)}
-.answer h3,.panel h3{margin:0}
-.answer h3{font-size:17px}
+.answer{padding:5px 0;border-bottom:1px solid var(--line)}
+.panel h3{margin:0}
+.answer summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;cursor:pointer;font-weight:600;min-height:44px}
+.answer summary::-webkit-details-marker{display:none}
+.answer summary:after{content:"+";color:var(--accent);font-size:24px}
+.answer[open] summary:after{content:"−"}
 .answer p{margin:6px 0 0;font-size:15px}
 #tour-screen{object-position:center 69%}
 .answer a,.notices a{text-decoration:underline;text-underline-offset:4px}
@@ -121,7 +119,7 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
   .room{padding:32px 6%;gap:26px;border-radius:26px}.stats{gap:14px;font-size:12px}
   .section{padding-block:30px}.split{gap:24px}.split h2{margin:0 0 14px}#download h2{margin-top:16px}
   .features{margin-top:0;gap:14px}article{padding:28px}.lines{font-size:clamp(18px,5.8vw,32px);height:210px}
-  .ticket{height:180px;width:222px}.services{justify-content:center;margin-top:26px;font-size:13px}
+  .services{justify-content:center;margin-top:26px;font-size:13px}
   .services{gap:10px}.services i{display:none}footer{gap:17px}
 }
 @media(max-width:380px){
@@ -143,7 +141,6 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
 .lyric-play:hover{background:#fff3}
 @media(max-width:500px){.lines{font-size:clamp(17px,5.4vw,24px);height:210px}}
 @media(prefers-reduced-motion:reduce){.verses button,.verses .current span{transform:none;filter:none;text-shadow:none}}
-
 .notices{width:100%;display:grid;gap:14px;line-height:1.75;border-top:1px solid var(--line);padding-top:24px}
 .notices p{max-width:92ch}
 .notices a,.notices p:last-child{color:#fff9f4}
@@ -160,7 +157,6 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
 .upi-card{margin:0 auto;padding:26px;max-width:355px;border:1px solid var(--line);border-radius:28px;background:linear-gradient(150deg,#442123,#191518);text-align:center}
 .upi-card img{display:block;margin:auto;border-radius:12px;max-width:100%;height:auto}
 .upi-card figcaption{margin-top:18px;font-size:14px;color:#eadedb}
-
 /* Product showcase */
 .hero{padding-block:30px 52px}
 .devices{position:relative;aspect-ratio:1/.99;width:100%;isolation:isolate}
@@ -205,7 +201,6 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
   .mobile-room{display:block;font-size:13px;margin-left:auto;margin-right:16px;color:var(--accent);padding-block:12px}
 }
 @media(max-width:380px){.github{font-size:12px;padding:8px 10px}.mobile-room{margin-right:10px}}
-
 .tour-phone{width:min(218px,72%)}
 .downloads,.panel h3{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .downloads{justify-content:space-between}
@@ -218,10 +213,6 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
 .together h2{font-size:clamp(32px,3vw,44px)}
 .together a{margin-top:16px}
 .features article{padding:26px}
-.ticket{height:118px;width:195px;gap:3px;box-shadow:-6px 5px #db6653}
-.ticket strong{font-size:34px}
-.ticket i{display:none}
-.replay h3{margin:22px 0 6px}
 .services{margin-top:22px}
 @media(max-width:840px){
  .tour{gap:16px}
@@ -230,8 +221,6 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
  .tour .choices button{padding:10px 12px;font-size:13px}
  .devices{width:84%;max-width:340px}
  .features article{padding:22px}
- .replay .ticket{display:none}
- .replay h3{margin:0 0 6px}
  .services{line-height:1.45}
  .panel h3{min-height:66px;font-size:17px;gap:8px}
  .panel small{font-size:12px}
@@ -241,3 +230,23 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
  footer{padding-block:25px}
  .notices{font-size:12px;line-height:1.55}
 }
+[aria-disabled=true]{pointer-events:none;opacity:.82}
+@media(max-width:410px){
+ header:has(.github[aria-disabled]) .mobile-room{margin-right:6px;font-size:11px}
+ .github[aria-disabled]{font-size:11px;padding:8px;white-space:nowrap}
+}
+.replay{text-align:center;background:#141315;border:1px solid var(--line)}
+.replay h3{margin:6px 0 10px;font-size:24px}
+.recap{container-type:inline-size;max-width:380px;margin:24px auto 0}
+.listener{--tone:#63206d;display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1.59;padding:4% 6% 6%;border-radius:7% / 11%;background:radial-gradient(ellipse at 80% 0%,var(--tone),transparent 90%),linear-gradient(145deg,#30163a,#100b15);box-shadow:inset 0 0 0 1px #ffffff29,0 9px 22px #0005;text-align:left;text-transform:uppercase;font-size:3.55cqw;letter-spacing:.14em;font-weight:750;line-height:1.25;color:#ffffffbf}
+.listener>div:first-child,.listener>div:last-child{display:flex;align-items:center;justify-content:space-between}
+.listener img{width:12%;filter:brightness(0) invert(1)}
+.listener strong{display:block;color:white;font-size:8.6cqw;letter-spacing:-.04em;text-transform:none;text-shadow:0 3px 5px #0008}
+.listener b{display:block;color:white;font:600 4.2cqw monospace;letter-spacing:.12em}
+.listener small{display:block;margin-top:1.2cqw;font:500 3.5cqw Jakarta,sans-serif;letter-spacing:0;text-transform:none;color:#ffffffc9}
+.listener div:last-child span{text-align:right;font-size:2.4cqw;line-height:1.1}
+.listener span b{margin-top:1cqw}
+.recap-controls{margin-top:10px}
+.recap-controls button{width:46px;height:44px;font:30px/1 sans-serif;color:#ddd}
+.recap-controls button:hover{color:var(--accent)}
+@media(max-width:580px){.features .replay{padding:20px 7px 6px}.replay p{padding-inline:12px}}

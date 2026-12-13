@@ -184,3 +184,29 @@ if (tourScreen) {
     tourScreen.alt = 'Sonora ' + button.textContent;
   }));
 }
+
+const listener = document.querySelector('.listener');
+if (listener) {
+  const controls = document.querySelector('.recap-controls');
+  const value = listener.querySelector('strong');
+  const category = listener.querySelector('strong + span');
+  const detail = listener.querySelector('small');
+  const cards = [
+    [value.textContent, category.textContent, detail.textContent, '#63206d'],
+    ['Munbe Vaa', 'Top song', 'A.R. Rahman · 186 plays', '#952257'],
+    ['A.R. Rahman', 'Top artist', '3,142 min · 812 plays', '#756536'],
+    ['Vaaranam Aayiram', 'Top album', 'Harris Jayaraj · 1,320 min', '#555963'],
+  ];
+  let index = 0;
+  function advance(step) {
+    index = (index + step + cards.length) % cards.length;
+    const [title, label, stats, tone] = cards[index];
+    value.textContent = title;
+    category.textContent = label;
+    detail.textContent = stats;
+    listener.style.setProperty('--tone', tone);
+  }
+  controls.firstElementChild.onclick = () => advance(-1);
+  controls.lastElementChild.onclick = () => advance(1);
+  controls.hidden = false;
+}

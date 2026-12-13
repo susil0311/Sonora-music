@@ -9,8 +9,8 @@
   <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=10">
-  <script src="/assets/site/home.js?v=10" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=11">
+  <script src="/assets/site/home.js?v=11" defer></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -25,7 +25,7 @@
   <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
   <nav aria-label="Main"><a href="/#features">Features</a><a href="/listen-together">Listen Together</a><a href="/#support">Feed our developer</a><a href="/#faq">FAQ</a></nav>
   {{if .Listen}}{{else}}<a class="mobile-room" href="/listen-together">Join room</a>{{end}}
-  <a class="github" href="https://github.com/susil0311/Sonora-music">GitHub <svg><use href="#out"/></svg></a>
+  {{if development}}<span class="github" aria-disabled="true">Coming soon</span>{{else}}<a class="github" href="https://github.com/susil0311/Sonora-music">GitHub <svg><use href="#out"/></svg></a>{{end}}
 </header>
 <main id="main">
   {{if .Listen}}
@@ -44,7 +44,7 @@
       <div class="stats" aria-label="Server activity at page load"><span>Active rooms <b>{{.Parties}}</b></span><span>Room members <b>{{.Members}}</b></span></div>
     </div>
   </section>
-  <div class="wrap instructions"><h2>Start a room</h2><p>Open Listen Together in Sonora, create a room and share your invite. Friends can paste the link or six-character code above, then open Sonora to confirm.</p><a class="button ghost" href="/#download">Get Sonora</a></div>
+  <div class="wrap instructions"><h2>Start a room</h2><p>Open Listen Together in Sonora, create a room and share your invite. Friends can paste the link or six-character code above, then open Sonora to confirm.</p>{{if development}}<span class="button ghost" aria-disabled="true">Coming soon</span>{{else}}<a class="button ghost" href="/#download">Get Sonora</a>{{end}}</div>
   {{else}}
   <section class="hero wrap" aria-labelledby="title">
     <div class="copy">
@@ -52,7 +52,7 @@
       <h1 id="title">Your music.<br><em>Your way.</em></h1>
       <p>Stream YouTube Music, play local files and follow synced lyrics in one Android app.</p>
       <div class="actions">
-        <a class="button primary" href="#download"><svg><use href="#download-icon"/></svg>Get Sonora</a>
+        {{if development}}<span class="button primary" aria-disabled="true">Coming soon</span>{{else}}<a class="button primary" href="#download"><svg><use href="#download-icon"/></svg>Get Sonora</a>{{end}}
         <a class="button ghost" href="#features">Explore the app</a>
       </div>
     </div>
@@ -127,8 +127,19 @@
         <a class="button primary" href="/listen-together">Join a room <svg><use href="#arrow"/></svg></a>
       </article>
       <article class="replay">
-        <div class="ticket" aria-label="Example Replay card"><small>SONORA &nbsp; / &nbsp; REPLAY</small><strong>24,680</strong><span>minutes listened</span><i></i></div>
-        <h3>Your year on Replay</h3><p>Look back at your most played artists, tracks and albums with a recap you can share.</p>
+        <h3>Your year in music</h3>
+        <p>Replay turns your listening time and favourite songs, artists and albums into cards you can share.</p>
+        <div class="recap" role="group" aria-label="Example Sonora Replay cards">
+          <div class="listener" aria-live="polite" aria-atomic="true">
+            <div>Your listening experience <img src="/assets/sonora-logo.png" alt="Sonora"></div>
+            <div><strong>24,680</strong><span>Minutes listened</span></div>
+            <div><b>SONORA LISTENER<small>6,172 plays · 2026</small></b><span>Member<br>since<b>04/25</b></span></div>
+          </div>
+          <div class="recap-controls" hidden>
+            <button aria-label="Previous Replay card">‹</button>
+            <button aria-label="Next Replay card">›</button>
+          </div>
+        </div>
       </article>
     </div>
     <p class="services">YouTube Music <i></i> Spotify playlists <i></i> Last.fm <i></i> ListenBrainz <i></i> Discord <i></i> Android Auto</p>
@@ -136,7 +147,7 @@
   <section id="download" class="wrap section downloads">
     <div><h2>Get <em>Sonora.</em></h2>
       <p>Android phones · Android TV · Wear OS</p></div>
-    <a class="button primary" href="https://github.com/susil0311/Sonora-music/releases">GitHub Releases <svg><use href="#out"/></svg></a>
+    {{if development}}<span class="button primary" aria-disabled="true">Coming soon</span>{{else}}<a class="button primary" href="https://github.com/susil0311/Sonora-music/releases">GitHub Releases <svg><use href="#out"/></svg></a>{{end}}
   </section>
   <section id="support" class="wrap panel">
     <h3>Feed our developer <small>Pay with UPI</small></h3>
@@ -159,10 +170,10 @@
   <section id="faq" class="wrap section split">
     <h2>Quick <em>answers.</em></h2>
     <div>
-      <div class="answer"><h3>Do I need an account?</h3><p>You can start listening without one. Sign in to access your YouTube Music library or join a Listen Together room.</p></div>
-      <div class="answer"><h3>How do I invite friends?</h3><p>Open Listen Together in Sonora, start a room and share the invite link or six-character code. Friends can open the link on their phones or enter the code <a href="/listen-together">on the room page</a>.</p></div>
-      <div class="answer"><h3>Can I listen offline?</h3><p>Yes. Play local files and music you’ve downloaded in Sonora. Shared rooms need an internet connection.</p></div>
-      <div class="answer"><h3>Where can I report a problem?</h3><p>Visit <a href="https://github.com/susil0311/Sonora-music/issues">GitHub Issues</a> and include your device, app version and the steps to reproduce it.</p></div>
+      <details class="answer"><summary>Do I need an account?</summary><p>You can start listening without one. Sign in to access your YouTube Music library or join a Listen Together room.</p></details>
+      <details class="answer"><summary>How do I invite friends?</summary><p>Open Listen Together in Sonora, start a room and share the invite link or six-character code. Friends can open the link on their phones or enter the code <a href="/listen-together">on the room page</a>.</p></details>
+      <details class="answer"><summary>Can I listen offline?</summary><p>Yes. Play local files and music you’ve downloaded in Sonora. Shared rooms need an internet connection.</p></details>
+      <details class="answer"><summary>Where can I report a problem?</summary><p>{{if development}}GitHub Issues · Coming soon{{else}}Visit <a href="https://github.com/susil0311/Sonora-music/issues">GitHub Issues</a> and include your device, app version and the steps to reproduce it.{{end}}</p></details>
     </div>
   </section>
   {{end}}
@@ -173,7 +184,7 @@
   <div class="notices">
     <p>Sonora is an independent project. It is not affiliated with or endorsed by YouTube, Google or Apple. Use Sonora at your own discretion. See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Service</a>.</p>
     <p>The album artwork, song titles, artist names, lyrics and audio preview on this site illustrate Sonora’s features. All rights remain with the respective artists, labels, publishers and other rights holders.</p>
-    <p>Built with ❤️ by <a href="https://github.com/susil0311">@susil0311</a></p>
+    <p>Built with ❤️ by {{if development}}@susil0311 · GitHub · Coming soon{{else}}<a href="https://github.com/susil0311">@susil0311</a>{{end}}</p>
   </div>
 </footer>
 </body>

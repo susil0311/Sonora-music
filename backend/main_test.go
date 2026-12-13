@@ -670,3 +670,23 @@ func TestListenTogetherPage(t *testing.T) {
 		t.Error("Expected a dedicated room form with validation feedback")
 	}
 }
+
+func TestPublicDevelopmentLinks(t *testing.T) {
+	mux := http.NewServeMux()
+	registerLanding(mux)
+	for _, mode := range []string{"true", "false", ""} {
+		t.Setenv("DEVELOPMENT", mode)
+		for _, path := range []string{"/", "/listen-together", "/terms", "/privacy"} {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.Header.Set("Accept", "text/html")
+			res := httptest.NewRecorder()
+			mux.ServeHTTP(res, req)
+			body := res.Body.String()
+			hidden := mode == "true"
+			if res.Code != http.StatusOK || strings.Contains(body, "https://github.com/") == hidden ||
+				strings.Contains(body, "Coming soon") != hidden {
+				t.Errorf("Unexpected public links on %s with DEVELOPMENT=%q", path, mode)
+			}
+		}
+	}
+}

@@ -5,7 +5,9 @@ import (
 	"embed"
 	"html/template"
 	"net/http"
+	"os"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/susil0311/Sonora-music/backend/codes"
@@ -17,7 +19,15 @@ import (
 //go:embed assets/site/* secret-mixtape/public/fonts/plus-jakarta.ttf secret-mixtape/public/fonts/fraunces-semibold-italic.ttf
 var landingFiles embed.FS
 
-var policyPage = template.Must(template.ParseFS(landingFiles, "assets/site/policy.html"))
+func publicTemplate(name string) *template.Template {
+	return template.New(name).Funcs(template.FuncMap{
+		"development": func() bool {
+			return strings.EqualFold(strings.TrimSpace(os.Getenv("DEVELOPMENT")), "true")
+		},
+	})
+}
+
+var policyPage = template.Must(publicTemplate("policy.html").ParseFS(landingFiles, "assets/site/policy.html"))
 
 func registerLanding(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", handleRoot)
