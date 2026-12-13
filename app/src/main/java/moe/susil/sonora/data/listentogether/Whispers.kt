@@ -20,6 +20,8 @@ data class Whisper(
     val title: String = "",
     val artist: String = "",
     val position: Long = -1,
+    val recipient: String = "",
+    val dedicatee: String = "",
     val burst: Boolean = false,
     val avatarUrl: String? = null,
     val host: Boolean = false,
@@ -40,6 +42,23 @@ data class WhisperLog(
 
 // One instance per membership. Reactions and typing never invalidate the player state.
 class WhisperRoom {
+    internal val stats = SessionStats()
+    private val features = MutableStateFlow<PartySocial?>(null)
+    val social = features.asStateFlow()
+    private val directLog = MutableStateFlow(WhisperLog())
+    val direct = directLog.asStateFlow()
+
+    internal fun configure(value: PartySocial?) {
+        if (value?.privateChat != true || value.generation != features.value?.generation) directLog.value = WhisperLog()
+        features.value = value
+    }
+
+    fun readDirect(peer: String) {
+        directLog.update { old ->
+            old.copy(unreadIds = old.unreadIds - old.entries.filter { it.by == peer }.map { it.id }.toSet())
+        }
+    }
+
     private val log = MutableStateFlow(WhisperLog())
     val history = log.asStateFlow()
     private val live = MutableSharedFlow<Whisper>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -54,6 +73,7 @@ class WhisperRoom {
     internal var acknowledgements = false
 
     fun toggleMute(id: String) {
+        readDirect(id)
         hidden.update { if (id in it) it - id else it + id }
         log.update { old ->
             old.copy(unreadIds = old.unreadIds - old.entries.filter { it.by == id }.map { it.id }.toSet())
@@ -88,6 +108,17 @@ class WhisperRoom {
     internal fun receive(event: Whisper, me: String?) {
         if (event.by == me && event.clientId.isNotEmpty()) discard(event.clientId)
         val mutedSender = event.by in hidden.value
+        if (event.kind == "direct") {
+            if (features.value?.privateChat != true || mutedSender || me == null ||
+                (event.by != me && event.recipient != me)) return
+            directLog.update { old ->
+                val rows = (old.entries + event).takeLast(40)
+                val unread = old.unreadIds.intersect(rows.map { it.id }.toSet())
+                WhisperLog(rows, if (event.by == me) unread else unread + event.id)
+            }
+            return
+        }
+        if (!mutedSender) stats.record(event, history.value.entries)
         when (event.kind) {
             "rejected" -> pending.value.find { it.id == event.id }?.let { fail(it) }
             "reaction" -> if (event.target.isNotBlank()) log.update { old ->

@@ -8,6 +8,8 @@ import (
 
 // Only authenticated room sockets receive these. Never include chat in a preview.
 type Whisper struct {
+	Recipient string            `json:"recipient,omitempty"`
+	Dedicatee string            `json:"dedicatee,omitempty"`
 	ClientID  string            `json:"clientId,omitempty"`
 	SentAt    int64             `json:"sentAt,omitempty"`
 	Avatar    *string           `json:"avatarUrl,omitempty"`
@@ -38,13 +40,9 @@ func (p *Party) Whisper(m *Member, raw map[string]interface{}, now int64) (Whisp
 	if p.Members[m.MemberId] != m || !m.Connected {
 		return Whisper{}, false
 	}
-	if now-m.whisperWindow >= 4000 {
-		m.whisperWindow, m.whisperCount = now, 0
-	}
-	if m.whisperCount >= 8 {
+	if !m.spendChat(now) {
 		return Whisper{}, false
 	}
-	m.whisperCount++
 	field := func(key string) string {
 		value, _ := raw[key].(string)
 		return strings.Join(strings.Fields(value), " ")
@@ -111,6 +109,13 @@ func (p *Party) Whisper(m *Member, raw map[string]interface{}, now int64) (Whisp
 			return Whisper{}, false
 		}
 	case "message", "lyric":
+		if to := field("recipient"); w.Kind == "lyric" && to != "" {
+			dst := p.Members[to]
+			if dst == nil || dst == m {
+				return Whisper{}, false
+			}
+			w.Recipient, w.Dedicatee = to, dst.DisplayName
+		}
 		w.Text = field("text")
 		if w.Text == "" || utf8.RuneCountInString(w.Text) > 280 {
 			return Whisper{}, false
@@ -131,4 +136,15 @@ func (p *Party) Whisper(m *Member, raw map[string]interface{}, now int64) (Whisp
 	}
 	p.Whispers = append(p.Whispers, w)
 	return w, true
+}
+
+func (m *Member) spendChat(now int64) bool {
+	if now-m.whisperWindow >= 4000 {
+		m.whisperWindow, m.whisperCount = now, 0
+	}
+	if m.whisperCount >= 8 {
+		return false
+	}
+	m.whisperCount++
+	return true
 }

@@ -524,6 +524,7 @@ func (m *Member) ToWire() map[string]interface{} {
 
 // Party holds members and playback state for a single room code.
 type Party struct {
+	Social     Social    `json:"-"`
 	Whispers   []Whisper `json:"-"`
 	mu         sync.Mutex
 	Code       string
@@ -693,6 +694,7 @@ func (p *Party) Remove(memberId string) *Member {
 		return nil
 	}
 	delete(p.Members, memberId)
+	p.Social.forget(memberId)
 	if m.IsHost && len(p.Members) > 0 {
 		var successor *Member
 		for _, candidate := range p.Members {

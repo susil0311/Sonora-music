@@ -812,6 +812,22 @@ private fun InAParty(
                 },
                 onClick = { onSetHostOnlyControl(!state.hostOnlyControl) },
             )
+            state.whispers?.let { room ->
+                val social by room.social.collectAsStateWithLifecycle()
+                social?.let { options ->
+                    RowDivider()
+                    val setPrivate: (Boolean) -> Unit = { allowed ->
+                        ListenTogether.social(room, "privateChat", allowed.toString())
+                    }
+                    SettingsRow(
+                        icon = SfIcons.Lock,
+                        title = "Allow private chat",
+                        subtitle = "Let listeners message each other during this session",
+                        trailing = { IosSwitch(checked = options.privateChat, onCheckedChange = setPrivate) },
+                        onClick = { setPrivate(!options.privateChat) },
+                    )
+                }
+            }
             RowDivider()
         }
         state.members.forEachIndexed { index, member ->

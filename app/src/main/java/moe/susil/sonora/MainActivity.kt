@@ -1280,6 +1280,18 @@ private fun SonoraApp(
     // to a listener the two are the same fact: it is coming, wait.
     val awaitingPartyStart by ListenTogether.awaitingStart.collectAsStateWithLifecycle()
     val playPauseBusy = player.isLoading || awaitingPartyStart
+    val partyPresence = when {
+        player.isLoading -> "buffering"
+        player.isPlaying -> "listening"
+        else -> "paused"
+    }
+    LaunchedEffect(partyState.whispers, partyState.canSyncPlayback, partyPresence) {
+        val room = partyState.whispers ?: return@LaunchedEffect
+        if (partyState.canSyncPlayback) {
+            kotlinx.coroutines.delay(350)
+            ListenTogether.social(room, "presence", partyPresence)
+        }
+    }
     // Listening in a party whose host has taken the controls. Read once here
     // and handed to every surface, so the player, the mini player and the glass
     // bar can never disagree about whether this device may drive the music.
@@ -2888,17 +2900,7 @@ private fun SonoraApp(
             roomLyricAction = if (partyState.whispers != null && partyState.canSyncPlayback &&
                 partyState.playback.track?.videoId == displayedSong.videoId
             ) ({ text ->
-                androidx.compose.material3.IconButton(
-                    enabled = text.isNotBlank() && text.length <= 280,
-                    onClick = {
-                        val sent = partyState.whispers?.let {
-                            ListenTogether.whisper(it, "lyric", text, trackId = displayedSong.videoId)
-                        } == true
-                        Toast.makeText(context, if (sent) "Sending to Whispers…" else "Chat unavailable", Toast.LENGTH_SHORT).show()
-                    },
-                ) {
-                    androidx.compose.material3.Icon(moe.susil.sonora.ui.icons.SfIcons.GraphicEq, "Send lyrics to Whispers")
-                }
+                moe.susil.sonora.ui.screens.DedicateLyric(partyState, displayedSong.videoId, text)
             }) else null,
             accountName = account?.name,
             windowWidth = windowWidth,
@@ -5676,6 +5678,13 @@ private fun SonoraApp(
             }
         }
 
+        val recap by ListenTogether.lastSession.collectAsStateWithLifecycle()
+        if (!partyState.inParty && queuePlaylistSongs == null) recap?.let { summary ->
+            moe.susil.sonora.ui.screens.SessionCard(summary, ListenTogether::dismissRecap) {
+                queuePlaylistCompletion = null
+                queuePlaylistSongs = summary.tracks.map { it.toSong() }
+            }
+        }
         queuePlaylistSongs?.let { targets ->
             val completion = queuePlaylistCompletion
             val finish: (Boolean) -> Unit = { completed ->

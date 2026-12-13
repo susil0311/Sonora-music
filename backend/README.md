@@ -384,3 +384,20 @@ The server includes the sender’s avatar URL, host status, send time and song
 context in room history. A targeted reaction toggles one emoji per member
 on that message. Untargeted reactions remain transient. Local mute affects
 only the listener’s own view.
+
+### Party interactions
+
+The welcome frame includes a `social` snapshot. Deploy the Go service before
+the updated Android client. Hosts can enable private chat for the current
+room, pin a public message, start or close an advisory poll, and opt into
+ranking upcoming tracks by votes. The server checks host permissions.
+Votes and poll choices are visible to room members. Voting never skips a song.
+
+Private chat defaults to off. A `direct` frame carries the recipient member ID
+and the current chat generation. The service reads it and forwards it only
+to the recipient and sender. Direct messages are not end-to-end encrypted.
+They are absent from room history and recaps, with no offline delivery.
+Turning private chat off invalidates the generation and clears client threads
+when clients receive the new snapshot. Public lyric dedications are visible
+to everyone. Recaps are computed locally from the part of the session observed
+by the device and show up after leaving a room with recorded playback.

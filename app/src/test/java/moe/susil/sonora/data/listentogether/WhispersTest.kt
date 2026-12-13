@@ -41,4 +41,36 @@ class WhispersTest {
         room.toggleMute("other")
         assertEquals(0, room.history.value.unread)
     }
+
+    @Test fun directMessagesStayOutOfHistoryAndExpireOnHostChange() {
+        val room = WhisperRoom()
+        val dm = Whisper("d", "direct", "peer", recipient = "me", text = "private")
+        room.receive(dm, "me")
+        assertEquals(0, room.direct.value.unread)
+        room.configure(PartySocial(privateChat = true, generation = "1"))
+        room.receive(dm, "stranger")
+        assertEquals(0, room.direct.value.unread)
+        room.receive(dm, "me")
+        assertEquals(1, room.direct.value.unread)
+        assertEquals(0, room.history.value.entries.size)
+        room.configure(PartySocial(privateChat = true, generation = "2"))
+        assertEquals(0, room.direct.value.entries.size)
+        room.receive(dm, "me")
+        room.configure(PartySocial())
+        assertEquals(0, room.direct.value.entries.size)
+    }
+
+    @Test fun recapCountsTracksOncePerTransitionAndExcludesPrivateMessages() {
+        val stats = SessionStats()
+        val playback = PartyPlayback(track = PartyTrack("a", "First"), isPlaying = true)
+        stats.observe(playback, emptyList())
+        stats.observe(playback, emptyList())
+        stats.record(Whisper("r", "reaction", text = "❤️"), emptyList())
+        stats.record(Whisper("p", "direct", text = "secret", position = 1200), emptyList())
+        stats.observe(playback.copy(track = PartyTrack("b", "Second")), emptyList())
+        val summary = checkNotNull(stats.finish())
+        assertEquals(2, summary.plays)
+        assertEquals("First", summary.favourite)
+        assertEquals(0, summary.moments.size)
+    }
 }

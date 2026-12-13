@@ -210,3 +210,11 @@ func (h *Hub) Broadcast(code string, payload interface{}, skipMemberId string) {
 		_ = sc.enqueue(outboundFrame{data: data})
 	}
 }
+
+// SendTo queues a frame only for the named member of this room.
+func (h *Hub) SendTo(code, memberID string, payload interface{}) bool {
+	h.mu.RLock()
+	sc := h.sockets[code][memberID]
+	h.mu.RUnlock()
+	return sc != nil && sc.WriteJSON(payload) == nil
+}

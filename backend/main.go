@@ -640,6 +640,7 @@ func handleLeaveParty(w http.ResponseWriter, r *http.Request) {
 
 	memberId := member.MemberId
 	p.Remove(memberId)
+	broadcastSocial(p)
 
 	// Notify room and drop leaving member socket
 	hubInst.SendAndClose(p.Code, memberId, map[string]interface{}{
@@ -785,6 +786,7 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	welcome := map[string]interface{}{
 		"type":           protocol.FrameWelcome,
 		"whisperVersion": 2,
+		"social":         p.Social,
 		"whispers":       append([]party.Whisper{}, p.Whispers...),
 		"you":            member.ToWire(),
 		"party":          p.ToWire(),
@@ -814,6 +816,10 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func broadcastSocial(p *party.Party) {
+	hubInst.Broadcast(p.Code, map[string]interface{}{"type": "social", "social": p.Social}, "")
+}
+
 func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, frame map[string]interface{}) {
 	kind, _ := frame["type"].(string)
 	if kind == "" {
@@ -832,6 +838,26 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 	member.LastSeenMs = clock.NowMs()
 
 	switch kind {
+	case "direct":
+		to, _ := frame["recipient"].(string)
+		text, _ := frame["text"].(string)
+		event, ok := p.Direct(member, to, text, clock.NowMs())
+		if ok && frame["generation"] == p.Social.Generation && hubInst.SendTo(p.Code, to, event) {
+			_ = sc.WriteJSON(event)
+		} else {
+			_ = sc.WriteJSON(map[string]string{"type": "whisperRejected"})
+		}
+	case "social":
+		before := p.Playback.QueueSeq
+		if !p.SocialAction(member, frame) {
+			_ = sc.WriteJSON(map[string]string{"type": "whisperRejected"})
+			return
+		}
+		if before != p.Playback.QueueSeq {
+			hubInst.Broadcast(p.Code, queueFrame(p), "")
+			hubInst.Broadcast(p.Code, stateFrame(p), "")
+		}
+		broadcastSocial(p)
 	case "whisper":
 		clientID, _ := frame["clientId"].(string)
 		if clientID != "" {
@@ -844,6 +870,12 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 		}
 		if event, ok := p.Whisper(member, frame, clock.NowMs()); ok {
 			hubInst.Broadcast(p.Code, event, "")
+			if p.Social.Pin != "" {
+				p.PruneSocial()
+				if p.Social.Pin == "" {
+					broadcastSocial(p)
+				}
+			}
 		} else {
 			_ = sc.WriteJSON(map[string]string{"type": "whisperRejected", "id": clientID})
 		}
@@ -880,11 +912,21 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 			return
 		}
 
+		trackBefore := p.Playback.Track
 		queueBefore := p.Playback.QueueSeq
 		action, _ := frame["action"].(string)
 		success, errCode, errMsg := applyControl(p, member, action, frame)
 		if success {
 			p.Touch()
+			if queueBefore != p.Playback.QueueSeq || trackBefore != p.Playback.Track || action == protocol.ActionKick {
+				p.PruneSocial()
+				if trackBefore != p.Playback.Track && p.Social.Question != "" {
+					p.Social.Question = ""
+					p.Social.Options = nil
+					p.Social.Ballots = nil
+				}
+				broadcastSocial(p)
+			}
 			// If queue changed, broadcast queue first
 			if p.Playback.QueueSeq != queueBefore {
 				hubInst.Broadcast(p.Code, queueFrame(p), "")
