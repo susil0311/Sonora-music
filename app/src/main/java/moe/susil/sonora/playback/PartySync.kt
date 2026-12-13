@@ -197,7 +197,10 @@ class PartySync(
                 // A new state, or leaving/joining. Not every field: this exists
                 // to react promptly to a control, and the round-trip counter
                 // changing is not one.
-                .map { ReconcileKey(it.playback.seq, it.queue.seq, it.code, it.clockSynced) }
+                .map { party ->
+                    val liveCode = if (party.canSyncPlayback) party.code else null
+                    ReconcileKey(party.playback.seq, party.queue.seq, liveCode, party.clockSynced)
+                }
                 .distinctUntilChanged()
                 .collect { key ->
                     if (key.code != lastPartyCode) {
@@ -247,7 +250,7 @@ class PartySync(
      */
     fun onLocalIntent() {
         val party = ListenTogether.state.value
-        if (!party.inParty) return
+        if (!party.canSyncPlayback) return
         // Nothing this device does while the host holds control is the party's
         // business. [publish] works by diffing this player against the party's
         // state, so without this an unrelated intent arriving later would read
@@ -417,7 +420,7 @@ class PartySync(
      */
     fun shouldDeferPlay(): Boolean {
         val party = ListenTogether.state.value
-        if (!party.inParty || party.connection != ListenTogether.Connection.LIVE) return false
+        if (!party.canSyncPlayback) return false
         if (!party.clockSynced) return false
         // Already going, so there is nothing to hold back: `play()` on a player
         // that never stopped does nothing anywhere, and swallowing it here made
@@ -453,7 +456,7 @@ class PartySync(
             // left to start. This flag is what the transport draws as "the
             // party is about to start" — a wait that is over by any route at
             // all has to end here, not only the route this fallback exists for.
-            if (!deferredPlayPending || !ListenTogether.state.value.inParty) return@launch
+            if (!deferredPlayPending || !ListenTogether.state.value.canSyncPlayback) return@launch
             deferredPlayPending = false
             val exo = player() ?: return@launch
             if (!exo.playWhenReady) {
@@ -467,7 +470,7 @@ class PartySync(
 
     private fun reconcile() {
         val party = ListenTogether.state.value
-        if (!party.inParty) {
+        if (!party.canSyncPlayback) {
             loadingVideoId = null
             focusLost = false
             rejoining = false
@@ -678,7 +681,7 @@ class PartySync(
             // [MediaController.playSongs], which moves it for the same reason.
             val items = withContext(Dispatchers.Default) { queue.map { it.toSong().toMediaItem() } }
             val latest = ListenTogether.state.value
-            if (latest.code != party.code || latest.playback.track?.videoId != track.videoId ||
+            if (!latest.canSyncPlayback || latest.code != party.code || latest.playback.track?.videoId != track.videoId ||
                 loadingVideoId != track.videoId
             ) return@launch
             val exo = player()
@@ -720,7 +723,7 @@ class PartySync(
 
     private fun publish() {
         val party = ListenTogether.state.value
-        if (!party.inParty) return
+        if (!party.canSyncPlayback) return
         // Coming back from having lost the audio. This device is behind, and
         // possibly on a track the party left minutes ago — everything it could
         // say right now is stale, and every one of those is a control that would

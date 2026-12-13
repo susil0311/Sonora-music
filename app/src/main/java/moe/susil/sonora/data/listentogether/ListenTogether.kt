@@ -189,6 +189,8 @@ object ListenTogether {
         val error: String? = null,
     ) {
         val inParty: Boolean get() = code != null
+        // Membership survives a network outage. Playback authority requires a fresh welcome.
+        val canSyncPlayback: Boolean get() = inParty && connection == Connection.LIVE
         val isFull: Boolean get() = members.size >= maxMembers
 
         /**
@@ -204,7 +206,7 @@ object ListenTogether {
          * listener mid-party. Everything reading it has to follow.
          */
         val controlsLocked: Boolean
-            get() = inParty && hostOnlyControl && you?.isHost != true
+            get() = canSyncPlayback && hostOnlyControl && you?.isHost != true
     }
 
     /** A refusal from the server, carrying the machine-readable half. */
@@ -658,6 +660,7 @@ object ListenTogether {
 
     private lateinit var prefs: SharedPreferences
     private lateinit var appContext: Context
+    @Volatile
     private var token: String? = null
 
     /**
@@ -692,6 +695,7 @@ object ListenTogether {
 
     @Volatile
     private var session: DefaultClientWebSocketSession? = null
+    @Volatile
     private var socketJob: Job? = null
 
     fun init(context: Context) {
@@ -1100,21 +1104,27 @@ object ListenTogether {
     }
 
     /** Give up this device's slot. The party carries on without it. */
-    suspend fun leaveParty() = switchMutex.withLock {
+    suspend fun leaveParty() = leaveMembership(null)
+
+    private suspend fun leaveMembership(expectedToken: String?) = switchMutex.withLock {
+        // A late response from a previous socket must never evict a newly joined room.
+        if (expectedToken != null && token != expectedToken) return@withLock
+
         withContext(Dispatchers.IO) {
             val code = _state.value.code
             val held = token
             val currentServer = activePartyServerBase ?: resolveHttpBase(effectiveIdleServerBase())
-            socketJob?.cancel()
+            val previousSocket = socketJob
+            token = null
             socketJob = null
             session = null
             clock.reset()
-            token = null
             activePartyServerBase = null
             prefs.edit().remove(KEY_CODE).remove(KEY_PARTY_SERVER).apply()
             writeStoredToken(null)
             _state.value = State()
-            if (code != null && held != null) {
+            previousSocket?.cancel()
+            if (expectedToken == null && code != null && held != null) {
                 releaseStaleSlotOnServer(currentServer, code, held)
             }
         }
@@ -1186,6 +1196,7 @@ object ListenTogether {
     }
 
     private fun send(frame: JsonObject) {
+        if (!_state.value.canSyncPlayback) return
         val live = session ?: return
         scope.launch {
             runCatching { live.send(Frame.Text(frame.toString())) }
@@ -1229,7 +1240,7 @@ object ListenTogether {
      * thing to seek to: wait for [State.clockSynced] before acting on it.
      */
     fun partyPositionMs(): Long? {
-        val playback = _state.value.playback
+        val playback = _state.value.takeIf { it.canSyncPlayback }?.playback ?: return null
         val track = playback.track ?: return null
         if (!playback.isPlaying) return playback.positionMs
         val serverNow = clock.serverNowMs() ?: return playback.effectivePositionMs
@@ -1253,6 +1264,26 @@ object ListenTogether {
 
     // ------------------------------------------------------------- socket --
 
+    internal fun membershipExpired(status: Int, reason: String): Boolean =
+        (status == 404 && reason == "no_such_party") || (status == 401 && reason == "bad_token")
+
+    // A rejected WebSocket upgrade has no error frame. Confirm with the authenticated
+    // room endpoint, since a proxy 404 or temporary deployment failure is retryable.
+    private suspend fun confirmExpiredMembership(base: String, code: String, held: String): Boolean {
+        return try {
+            val response = http.get("$base/api/parties/$code") {
+                header("Authorization", "Bearer $held")
+                timeout { requestTimeoutMillis = 5_000L }
+            }
+            val status = response.status.value
+            (status == 404 || status == 401) && membershipExpired(status, response.toPartyException().code)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun connect() {
         socketJob?.cancel()
         socketJob = scope.launch { runSocketLoop() }
@@ -1273,35 +1304,47 @@ object ListenTogether {
         while (currentScopeActive()) {
             val code = _state.value.code ?: return
             val held = token ?: return
+            val base = resolveHttpBase(activePartyServerBase ?: effectiveIdleServerBase())
+            var opened = false
             try {
-                _state.update { it.copy(connection = Connection.CONNECTING) }
+                _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false) }
                 http.webSocket(
                     urlString = "${wsBase()}/ws/parties/$code",
                     request = { header("Authorization", "Bearer $held") },
                 ) {
+                    if (!currentScopeActive() || token != held) return@webSocket
+                    opened = true
                     session = this
                     backoffMs = 1_000L
-                    _state.update { it.copy(connection = Connection.LIVE, error = null) }
-                    launch { pingLoop() }
-                    launch { reportLoop() }
-                    for (frame in incoming) {
-                        if (frame is Frame.Text) onFrame(frame.readText())
+                    // Only onFrame("welcome") can make this socket LIVE.
+                    val pings = launch { pingLoop() }
+                    val reports = launch { reportLoop() }
+                    try {
+                        for (frame in incoming) {
+                            if (token != held || session !== this) break
+                            if (frame is Frame.Text) onFrame(frame.readText(), held)
+                        }
+                    } finally {
+                        pings.cancel()
+                        reports.cancel()
                     }
                 }
             } catch (cancelled: CancellationException) {
-                throw cancelled
+                if (!currentScopeActive()) throw cancelled
             } catch (failure: Exception) {
                 Log.w(TAG, "party socket dropped: ${redact(failure.message)}")
             } finally {
-                session = null
+                if (token == held && currentScopeActive()) {
+                    session = null
+                    _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false) }
+                    clock.reset()
+                }
             }
-            if (!currentScopeActive()) return
-            _state.update { it.copy(connection = Connection.CONNECTING) }
-            // The clock is not carried across a gap. Whatever the offset was
-            // before the socket died, the only honest thing to say afterwards is
-            // that it has not been measured since.
-            clock.reset()
-            _state.update { it.copy(clockSynced = false) }
+            if (!currentScopeActive() || token != held) return
+            if (!opened && confirmExpiredMembership(base, code, held)) {
+                leaveMembership(held)
+                return
+            }
             // Jittered, or every client that lost the socket in the same outage
             // retries at the same instants and a recovering server is hit by the
             // whole crowd at once.
@@ -1363,7 +1406,7 @@ object ListenTogether {
         }
     }
 
-    private fun onFrame(text: String) {
+    private fun onFrame(text: String, held: String) {
         val received = clock.nowMs()
         val frame = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
         when (frame["type"]?.jsonPrimitive?.content) {
@@ -1480,7 +1523,7 @@ object ListenTogether {
                 // ordinary way to reach here is the server having restarted,
                 // which on a free instance is every idle spin-down.
                 if (reason == "bad_token" || reason == "no_such_party") {
-                    scope.launch { leaveParty() }
+                    scope.launch { leaveMembership(held) }
                 }
             }
 
@@ -1495,7 +1538,7 @@ object ListenTogether {
                 if (frame["reason"]?.jsonPrimitive?.content == "kicked") {
                     _state.value.code?.let(::recordKick)
                 }
-                scope.launch { leaveParty() }
+                scope.launch { leaveMembership(held) }
             }
         }
     }

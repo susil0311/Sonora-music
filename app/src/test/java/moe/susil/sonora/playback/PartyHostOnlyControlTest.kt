@@ -20,6 +20,19 @@ import org.junit.Test
  */
 class PartyHostOnlyControlTest {
 
+    @Test
+    fun `reconnecting keeps membership without applying stale playback or host locks`() {
+        val live = state(hostOnly = true)
+        val reconnecting = live.copy(connection = ListenTogether.Connection.CONNECTING)
+        assertTrue(reconnecting.inParty)
+        assertFalse(reconnecting.canSyncPlayback)
+        assertFalse(reconnecting.controlsLocked)
+        assertFalse(live.copy(connection = ListenTogether.Connection.OFFLINE).canSyncPlayback)
+        assertFalse(live.copy(code = null).canSyncPlayback)
+        assertTrue(live.canSyncPlayback)
+        assertTrue(live.controlsLocked)
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun member(id: String, host: Boolean) = PartyMember(
@@ -38,6 +51,7 @@ class PartyHostOnlyControlTest {
         members = listOfNotNull(you),
         hostOnlyControl = hostOnly,
         playback = PartyPlayback(),
+        connection = ListenTogether.Connection.LIVE,
     )
 
     @Test
