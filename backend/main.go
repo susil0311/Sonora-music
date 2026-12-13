@@ -655,10 +655,7 @@ func handleLeaveParty(w http.ResponseWriter, r *http.Request) {
 
 type invitePageData struct {
 	Code              string
-	DeepLink          string
-	IntentURI         template.URL
 	SafeDeepLink      template.URL
-	ServerOrigin      string
 	CurrentSongTitle  string
 	CurrentSongArtist string
 	MemberCount       int
@@ -967,33 +964,20 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
                         </button>
                     </div>
 
-                    <p id="statusNote" class="status-note" aria-live="polite">Opening Sonora…</p>
-
-                    <a id="joinBtn" href="{{.IntentURI}}" class="btn-primary">
+                    <a id="joinBtn" href="{{.SafeDeepLink}}" class="btn-primary">
                         <span>Open in Sonora</span>
                     </a>
-                    <a id="fallbackOpen" href="{{.SafeDeepLink}}" class="secondary-link" style="display: none;">Open in Sonora</a>
+                    <a href="https://github.com/susil0311/Sonora-music/releases" class="secondary-link" target="_blank" rel="noopener">Install Sonora</a>
                 </section>
 
                 <script>
                     (function () {
                         var code = {{.Code}};
-                        var intentUri = {{.IntentURI}};
-                        var deepLink = {{.SafeDeepLink}};
-                        var installUrl = "https://github.com/susil0311/Sonora-music/releases/latest";
-                        var isAndroid = /Android/i.test(navigator.userAgent);
-
                         var copyBtn = document.getElementById("copyBtn");
                         var copyLabel = document.getElementById("copyLabel");
                         var copyIcon = document.getElementById("copyIcon");
-                        var statusNote = document.getElementById("statusNote");
-                        var joinBtn = document.getElementById("joinBtn");
-                        var fallbackOpen = document.getElementById("fallbackOpen");
-
                         var copySvg = '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>';
                         var checkSvg = '<polyline points="20 6 9 17 4 12"/>';
-                        var extSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
-
                         function copyCode() {
                             if (navigator.clipboard && navigator.clipboard.writeText) {
                                 navigator.clipboard.writeText(code).then(showCopied, fallbackCopy);
@@ -1026,26 +1010,6 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
                         }
 
                         if (copyBtn) copyBtn.addEventListener("click", copyCode);
-
-                        function showInstallState() {
-                            statusNote.textContent = "Looks like Sonora is not installed on your device.";
-                            joinBtn.href = installUrl;
-                            joinBtn.target = "_blank";
-                            joinBtn.rel = "noopener";
-                            joinBtn.innerHTML = "<span>Install Sonora</span>" + extSvg;
-                            if (fallbackOpen) fallbackOpen.style.display = "inline-block";
-                        }
-
-                        if (!isAndroid) {
-                            showInstallState();
-                        } else {
-                            setTimeout(function () {
-                                window.location.href = intentUri;
-                            }, 120);
-                            setTimeout(function () {
-                                if (!document.hidden) showInstallState();
-                            }, 1600);
-                        }
                     })();
                 </script>
             {{else}}
@@ -1130,7 +1094,6 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 	}
 
 	deepLink := fmt.Sprintf("sonora://party/%s?server=%s", url.PathEscape(code), url.QueryEscape(origin))
-	intentURI := fmt.Sprintf("intent://party/%s?server=%s#Intent;scheme=sonora;end", url.PathEscape(code), url.QueryEscape(origin))
 
 	currentSongTitle := ""
 	currentSongArtist := ""
@@ -1145,10 +1108,7 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	_ = inviteTemplate.Execute(w, invitePageData{
 		Code:              code,
-		DeepLink:          deepLink,
-		IntentURI:         template.URL(intentURI),
 		SafeDeepLink:      template.URL(deepLink),
-		ServerOrigin:      origin,
 		CurrentSongTitle:  currentSongTitle,
 		CurrentSongArtist: currentSongArtist,
 		MemberCount:       memberCount,

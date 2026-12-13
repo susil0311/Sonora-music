@@ -523,7 +523,10 @@ func TestInviteLanding(t *testing.T) {
 	content := buf.String()
 
 	expectedDeepLinkPrefix := "sonora://party/" + code
-	if !strings.Contains(content, expectedDeepLinkPrefix) {
+	if strings.Contains(content, "joinBtn.href") || strings.Contains(content, "window.location.href") {
+		t.Error("Invite must keep the app link available until tapped")
+	}
+	if !strings.Contains(content, `id="joinBtn" href="`+expectedDeepLinkPrefix+"?server=") {
 		t.Errorf("Expected HTML content to contain deep link %s", expectedDeepLinkPrefix)
 	}
 	if !strings.Contains(content, "Open in Sonora") {
