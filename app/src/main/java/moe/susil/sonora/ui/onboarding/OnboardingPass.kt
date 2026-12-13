@@ -1,11 +1,8 @@
 package moe.susil.sonora.ui.onboarding
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -16,12 +13,19 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.key
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -102,7 +106,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -131,7 +134,7 @@ internal class FirstTrackIntro(initial: Float) {
     val turn = Animatable(0f)
 
     suspend fun play() = coroutineScope {
-        launch { delay(80); vinyl.animateTo(1f, tween(560, easing = FastOutSlowInEasing)) }
+        launch { delay(80); vinyl.animateTo(1f, tween(650, easing = FastOutSlowInEasing)) }
         launch { headline.animateTo(1f, tween(330, easing = LinearOutSlowInEasing)) }
         launch { delay(50); accent.animateTo(1f, tween(330, easing = LinearOutSlowInEasing)) }
     }
@@ -143,12 +146,13 @@ internal class FirstTrackIntro(initial: Float) {
 
 /**
  * The shared pass: one header and one ticket surface for both tracks. Only the body and the stub
- * swap, and the container height animates between them like one sleeve sliding into another.
+ * change. Both faces share the taller body and stub so the perforation stays in place.
  */
 @Composable
 internal fun FirstTrackTicket(
     welcomed: Boolean,
     name: String,
+    skipName: Boolean,
     signedIn: Boolean,
     connecting: Boolean,
     interactive: Boolean,
@@ -161,15 +165,9 @@ internal fun FirstTrackTicket(
     onConnect: () -> Unit,
     onComplete: () -> Unit,
 ) {
-    val density = LocalDensity.current
-    val shift = with(density) { 20.dp.roundToPx() }
-    val spec = trackTransition(reduceMotion, shift)
+    val claimReveal = remember { BringIntoViewRequester() }
     val flip by animateFloatAsState(
         if (welcomed) 1f else 0f, if (reduceMotion) snap() else tween(380), label = "passTurn",
-    )
-    // TRACK 02 ends on the creator row, so it needs ~10dp less before the perforation.
-    val bottomPadding by animateDpAsState(
-        if (welcomed) 10.dp else 20.dp, if (reduceMotion) snap() else tween(350), label = "ticketBottomPadding",
     )
     Column(Modifier.fillMaxWidth().graphicsLayer {
         val arc = 4f * flip * (1f - flip)
@@ -184,21 +182,22 @@ internal fun FirstTrackTicket(
                     ambientColor = Color(0x33000000), spotColor = Color(0x40000000),
                 )
                 .clip(TicketShape).background(OnboardingColors.Paper).paperGrain()
-                .padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = bottomPadding),
+                .padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp),
         ) {
             TicketHeader(welcomed, reduceMotion)
-            Spacer(Modifier.height(if (welcomed) 16.dp else 16.dp))
-            AnimatedContent(targetState = welcomed, transitionSpec = spec, label = "firstTrackBody") { showWelcome ->
-                if (showWelcome) {
-                    TrackTwoContent(name.trim(), reduceMotion)
+            Spacer(Modifier.height(16.dp))
+            PassFaces(welcomed, { flip }) { second ->
+                if (second) {
+                    // Keep the measurement copy silent. Start its effects only on entry.
+                    key(welcomed) {
+                        TrackTwoContent(onboardingNameToSave(name, skipName).orEmpty(), reduceMotion || !welcomed)
+                    }
                 } else {
-                    TrackOneContent(
-                        name, interactive && showWelcome == welcomed, reduceMotion, intro, onNameChange, onClaim,
-                    )
+                    TrackOneContent(name, interactive && !welcomed, reduceMotion, intro, claimReveal, onNameChange, onClaim)
                 }
             }
         }
-        TicketPerforation(tearProgress)
+        TicketPerforation({ intro.vinyl.value }, tearProgress)
         Column(
             Modifier.fillMaxWidth().graphicsLayer {
                 val separation = ((tearProgress() - 0.15f) / 0.85f).coerceIn(0f, 1f)
@@ -208,32 +207,49 @@ internal fun FirstTrackTicket(
             }.clip(StubShape).background(OnboardingColors.Stub).paperGrain()
                 .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 18.dp),
         ) {
-            AnimatedContent(targetState = welcomed, transitionSpec = spec, label = "firstTrackStub") { showWelcome ->
+            PassFaces(welcomed, { flip }, alignTop = true) { showWelcome ->
                 val live = interactive && showWelcome == welcomed
                 if (showWelcome) {
                     TrackTwoStub(signedIn, connecting, live, reduceMotion, onConnect, onComplete)
                 } else {
-                    TrackOneStub(name.isNotBlank(), live, reduceMotion, onClaim, onSkip)
+                    TrackOneStub(name.trim(), live, reduceMotion, claimReveal, onClaim, onSkip)
                 }
             }
         }
     }
 }
 
-private fun trackTransition(
-    reduceMotion: Boolean,
-    shift: Int,
-): AnimatedContentTransitionScope<Boolean>.() -> ContentTransform = {
-    if (reduceMotion) {
-        (EnterTransition.None togetherWith ExitTransition.None).using(null)
-    } else {
-        val forward = if (targetState) 1 else -1
-        val enterDelay = if (targetState) 130 else 60
-        val enter = fadeIn(tween(290, enterDelay)) +
-            slideInHorizontally(tween(300, enterDelay, FastOutSlowInEasing)) { forward * shift }
-        val exit = fadeOut(tween(170)) +
-            slideOutHorizontally(tween(170, easing = FastOutSlowInEasing)) { -forward * shift }
-        (enter togetherWith exit).using(SizeTransform(clip = false) { _, _ -> tween(if (targetState) 380 else 330) })
+/** Only place the visible face. Hidden controls cannot take touches or accessibility focus. */
+@Composable
+private fun PassFaces(
+    welcomed: Boolean,
+    progress: () -> Float,
+    alignTop: Boolean = false,
+    content: @Composable (Boolean) -> Unit,
+) {
+    Layout(
+        modifier = Modifier.fillMaxWidth(),
+        content = {
+            repeat(2) { index ->
+                val second = index == 1
+                Box(if (second == welcomed) Modifier else Modifier.clearAndSetSemantics { }) {
+                    content(second)
+                }
+            }
+        },
+    ) { children, constraints ->
+        val faces = children.map { it.measure(constraints.copy(minHeight = 0)) }
+        val height = faces.maxOf { it.height }
+        layout(constraints.maxWidth, height) {
+            val turn = progress()
+            val second = turn >= 0.5f
+            val face = faces[if (second) 1 else 0]
+            val visibility = kotlin.math.abs(2f * turn - 1f)
+            face.placeRelativeWithLayer(0, if (alignTop) 0 else (height - face.height) / 2) {
+                alpha = visibility
+                translationX = (if (second) 1f else -1f) * (1f - visibility) * 20.dp.toPx()
+            }
+        }
     }
 }
 
@@ -311,15 +327,15 @@ private fun TrackOneContent(
     interactive: Boolean,
     reduceMotion: Boolean,
     intro: FirstTrackIntro,
+    claimReveal: BringIntoViewRequester,
     onNameChange: (String) -> Unit,
     onClaim: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fontScale = LocalDensity.current.fontScale
-            // Leaves room for the headline; hidden outright when there is not enough of it.
-            val vinyl = minOf(120.dp, (maxWidth - 196.dp) / 0.62f)
-            if (vinyl >= 76.dp && fontScale <= 1.3f) {
+            val vinyl = ((maxWidth - 184.dp * fontScale) / 0.62f).coerceIn(46.dp, 120.dp)
+            if (maxWidth >= 160.dp) {
                 VinylRecordArtwork(
                     vinyl, { intro.vinyl.value }, Modifier.matchParentSize(),
                     style = VinylStyle.SideA, turn = { intro.turn.value },
@@ -353,7 +369,7 @@ private fun TrackOneContent(
                 )
             }
         }
-        ListenerNameField(name, interactive, reduceMotion, onNameChange, onClaim)
+        ListenerNameField(name, interactive, reduceMotion, claimReveal, onNameChange, onClaim)
         DecorativeAudioWaveform()
     }
 }
@@ -363,11 +379,24 @@ private fun ListenerNameField(
     name: String,
     enabled: Boolean,
     reduceMotion: Boolean,
+    claimReveal: BringIntoViewRequester,
     onNameChange: (String) -> Unit,
     onClaim: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val colorSpec = if (reduceMotion) snap<Color>() else tween<Color>(165)
+    val reveal = remember { BringIntoViewRequester() }
+    val density = LocalDensity.current
+    val keyboard = WindowInsets.ime.getBottom(density)
+    LaunchedEffect(focused, keyboard, enabled) {
+        if (focused && enabled && keyboard > 0) {
+            // Wait for the IME resize, then reveal the action below the field where space allows.
+            delay(80)
+            claimReveal.bringIntoView()
+            // On short landscape screens the field takes priority. IME Next still works.
+            reveal.bringIntoView()
+        }
+    }
+    val colorSpec = if (reduceMotion) snap<Color>() else tween<Color>(180)
     val border by animateColorAsState(
         if (focused) OnboardingColors.Cherry else OnboardingColors.FieldBorder, colorSpec, label = "nameBorder",
     )
@@ -386,7 +415,8 @@ private fun ListenerNameField(
                 capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Next,
             ),
             keyboardActions = KeyboardActions(onNext = { onClaim() }, onDone = { onClaim() }),
-            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
+            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(reveal)
+                .onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = label },
             decorationBox = { field ->
                 Box(
@@ -422,8 +452,8 @@ private fun TrackTwoContent(name: String, reduceMotion: Boolean) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fontScale = LocalDensity.current.fontScale
-            val vinyl = minOf(104.dp, (maxWidth - 190.dp) / 0.62f)
-            if (vinyl >= 64.dp && fontScale <= 1.3f) {
+            val vinyl = ((maxWidth - 180.dp * fontScale) / 0.62f).coerceIn(44.dp, 104.dp)
+            if (maxWidth >= 160.dp) {
                 val reveal = remember { Animatable(if (reduceMotion) 1f else 0f) }
                 LaunchedEffect(reduceMotion) {
                     if (reduceMotion) reveal.snapTo(1f)
@@ -472,15 +502,25 @@ private fun PersonalizedWelcome(name: String, reduceMotion: Boolean) {
                     stringResource(R.string.pass_welcome_prefix),
                     style = OnboardingType.display(31, 38), color = OnboardingColors.Ink,
                 )
-                // Long names wrap naturally; only very long ones step down a little.
-                val size = if (name.length > 34) 31 else 36
-                Text(
-                    stringResource(R.string.pass_welcome_name, name),
-                    modifier = Modifier.graphicsLayer {
-                        alpha = ((progress.value - 0.28f) / 0.72f).coerceIn(0f, 1f)
-                    },
-                    style = OnboardingType.display(size, size + 5, italic = true), color = OnboardingColors.Cherry,
-                )
+                val greeting = stringResource(R.string.pass_welcome_name, name)
+                val measurer = rememberTextMeasurer()
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val width = constraints.maxWidth
+                    val style = remember(greeting, width, measurer) {
+                        listOf(36, 33, 30, 27).map { OnboardingType.display(it, it + 5, italic = true) }
+                            .firstOrNull {
+                                measurer.measure(greeting, style = it, constraints = Constraints(maxWidth = width))
+                                    .lineCount <= 2
+                            } ?: OnboardingType.display(26, 31, italic = true)
+                    }
+                    Text(
+                        greeting,
+                        modifier = Modifier.graphicsLayer {
+                            alpha = ((progress.value - 0.28f) / 0.72f).coerceIn(0f, 1f)
+                        },
+                        style = style, color = OnboardingColors.Cherry,
+                    )
+                }
             }
         }
         Text(
@@ -499,8 +539,9 @@ private fun AccessGrantedStamp(reduceMotion: Boolean) {
         if (reduceMotion) progress.snapTo(1f)
         else if (progress.value < 1f) {
             delay(170)
-            progress.animateTo(1f, tween(270, easing = FastOutSlowInEasing))
+            progress.animateTo(0.76f, tween(220, easing = FastOutSlowInEasing))
             haptics.play(Haptic.Tap)
+            progress.animateTo(1f, tween(100, easing = LinearOutSlowInEasing))
         }
     }
     Row(
@@ -532,7 +573,7 @@ private fun CreatorNote(reduceMotion: Boolean) {
         if (reduceMotion) signature.snapTo(1f)
         else if (signature.value < 1f) {
             delay(460)
-            signature.animateTo(1f, tween(480, easing = LinearOutSlowInEasing))
+            signature.animateTo(1f, tween(650, easing = LinearOutSlowInEasing))
         }
     }
     val progress = remember { Animatable(if (reduceMotion) 1f else 0f) }
@@ -591,12 +632,24 @@ private fun CreatorNote(reduceMotion: Boolean) {
 }
 
 @Composable
-private fun TrackOneStub(nameValid: Boolean, live: Boolean, reduceMotion: Boolean, onClaim: () -> Unit, onSkip: () -> Unit) {
+private fun TrackOneStub(
+    name: String,
+    live: Boolean,
+    reduceMotion: Boolean,
+    claimReveal: BringIntoViewRequester,
+    onClaim: () -> Unit,
+    onSkip: () -> Unit,
+) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OnboardingPrimaryButton(stringResource(R.string.pass_claim), live && nameValid, reduceMotion, onClaim)
-        OnboardingSecondaryButton(stringResource(R.string.pass_skip), live, reduceMotion, onSkip)
+        Box(Modifier.fillMaxWidth().bringIntoViewRequester(claimReveal)) {
+            OnboardingPrimaryButton(stringResource(R.string.pass_claim), live, reduceMotion, onClaim)
+        }
+        if (name.isNotBlank()) {
+            OnboardingSecondaryButton(stringResource(R.string.pass_skip), live, reduceMotion, onSkip)
+        }
         Text(
-            stringResource(R.string.pass_side_a),
+            if (name.isBlank()) stringResource(R.string.pass_side_a) else stringResource(R.string.pass_preview, name),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clearAndSetSemantics { },
             style = OnboardingType.mono(9, letterSpacing = 1.sp),
             color = OnboardingColors.Cherry.copy(alpha = 0.85f), textAlign = TextAlign.Center,
@@ -635,7 +688,7 @@ private fun TrackTwoStub(
 
 /** Perforated seam. The notches are real cut-outs, so the animated background shows through. */
 @Composable
-private fun TicketPerforation(tearProgress: () -> Float) {
+private fun TicketPerforation(entrance: () -> Float, tearProgress: () -> Float) {
     Spacer(
         Modifier.fillMaxWidth().height(22.dp).drawWithCache {
             val y = size.height / 2f
@@ -655,7 +708,7 @@ private fun TicketPerforation(tearProgress: () -> Float) {
                     drawRect(OnboardingColors.Paper, size = Size(size.width, y))
                     drawLine(
                         lerp(OnboardingColors.Perforation, OnboardingColors.Cherry, highlight),
-                        Offset(inset + (size.width - 2f * inset) * separation, y), Offset(size.width - inset, y),
+                        Offset(inset + (size.width - 2f * inset) * separation, y), Offset(inset + (size.width - 2f * inset) * maxOf(entrance(), separation), y),
                         strokeWidth = (1f + highlight * 0.45f).dp.toPx(), pathEffect = dashes,
                     )
                 }

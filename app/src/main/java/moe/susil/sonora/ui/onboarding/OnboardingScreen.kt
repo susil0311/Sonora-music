@@ -143,8 +143,8 @@ internal fun OnboardingScreen(
     val scope = rememberCoroutineScope()
     val intro = remember { FirstTrackIntro(if (entrancePlayed || reduceMotion) 1f else 0f) }
 
-    DisposableEffect(context, owner, reduceMotion) {
-        if (!reduceMotion) paperSound.load(context)
+    DisposableEffect(context, owner, muted) {
+        if (!muted) paperSound.load(context)
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) paperSound.stop()
         }
@@ -166,7 +166,7 @@ internal fun OnboardingScreen(
         } else if (entrance.value < 1f) {
             coroutineScope {
                 launch { intro.play() }
-                entrance.animateTo(1f, tween(480, easing = LinearOutSlowInEasing))
+                entrance.animateTo(1f, tween(450, easing = LinearOutSlowInEasing))
             }
         }
         entrancePlayed = true
@@ -179,7 +179,7 @@ internal fun OnboardingScreen(
             otherMusicActive = environment.otherMusicActive && !cue.isPlaying,
         ))
         cue.fadeOutAndStop()
-        if (!reduceMotion && lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
+        if (lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
             if (!muted && tearAudible) paperSound.play()
             haptics.play(Haptic.Tap)
         }
@@ -229,10 +229,10 @@ internal fun OnboardingScreen(
     }
 
     fun advance(skip: Boolean) {
-        if (welcomed || completing || (!skip && normalizeOnboardingName(name) == null)) return
-        skipped = skip
+        if (welcomed || completing) return
+        skipped = skip || normalizeOnboardingName(name) == null
         startCue()
-        if (!reduceMotion) haptics.play(Haptic.Tap)
+        haptics.play(Haptic.Tap)
         focus.clearFocus()
         if (!reduceMotion) scope.launch { intro.turn.animateTo(25f, tween(280, easing = LinearOutSlowInEasing)) }
         welcomed = true
@@ -264,7 +264,8 @@ internal fun OnboardingScreen(
                 ) {
                     FirstTrackTicket(
                         welcomed = welcomed,
-                        name = if (welcomed && skipped) "" else name,
+                        name = name,
+                        skipName = welcomed && skipped,
                         signedIn = signedIn,
                         connecting = connectRequested || signInActive,
                         interactive = !completing,
@@ -308,7 +309,7 @@ internal fun OnboardingScreen(
                 enabled = !completing && !connectRequested && !signInActive,
                 reduceMotion = reduceMotion,
                 onClick = {
-                    if (!reduceMotion) haptics.play(Haptic.Tap)
+                    haptics.play(Haptic.Tap)
                     backToName()
                 },
                 modifier = Modifier.align(Alignment.TopStart).padding(start = (gutter - 8.dp).coerceAtLeast(8.dp), top = 4.dp),

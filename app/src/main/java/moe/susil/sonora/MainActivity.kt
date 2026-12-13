@@ -6188,7 +6188,7 @@ private fun SonoraApp(
         AnimatedVisibility(
             visibleState = onboardingShown,
             enter = EnterTransition.None,
-            exit = if (reduceOnboardingMotion) ExitTransition.None else fadeOut(tween(230)),
+            exit = if (reduceOnboardingMotion) ExitTransition.None else fadeOut(tween(250)),
         ) {
             OnboardingScreen(
                 signedIn = signedIn,

@@ -180,6 +180,11 @@ internal fun VinylRecordArtwork(
                 val d = diameter.toPx()
                 val r = d / 2f
                 val c = vinylCenter(size, d, style, this)
+                val glint = OnboardingColors.SoftCherry.copy(alpha = 0.16f * style.alphaScale)
+                val sheen = Brush.sweepGradient(
+                    listOf(Color.Transparent, glint, Color.Transparent, Color.Transparent, glint, Color.Transparent),
+                    center = c,
+                )
                 val labelRadius = r * 0.29f
                 val hairline = 0.8.dp.toPx()
                 val logoSize = labelRadius * 1.05f
@@ -189,6 +194,7 @@ internal fun VinylRecordArtwork(
                 onDrawBehind {
                     val ink = OnboardingColors.Cherry
                     val k = style.alphaScale
+                    drawCircle(sheen, r, c)
                     drawCircle(ink, r, c, alpha = 0.24f * k, style = Stroke(1.3.dp.toPx()))
                     style.grooves.forEachIndexed { index, fraction ->
                         // Groove weight varies a little, as on a pressed record.

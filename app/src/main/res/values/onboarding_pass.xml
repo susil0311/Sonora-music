@@ -8,7 +8,7 @@
     <string name="pass_step_description">Track %1$d of 2</string>
     <string name="pass_claim_headline_lead">Music feels</string>
     <string name="pass_claim_headline_accent">personal.</string>
-    <string name="pass_claim_subtitle">Every great playlist starts with someone.</string>
+    <string name="pass_claim_subtitle">Let’s make Sonora yours.</string>
     <string name="pass_name_label">YOUR NAME · OPTIONAL</string>
     <string name="pass_name_placeholder">What should we call you?</string>
     <string name="pass_name_help">Your name on Listen Together. Change it anytime in Settings.</string>
@@ -21,14 +21,15 @@
     <string name="pass_welcome_fallback">Welcome to Sonora.</string>
     <string name="pass_welcome_subtitle">Your next favourite song is waiting.</string>
     <string name="pass_creator_label">FROM THE CREATOR</string>
-    <string name="pass_creator_note_lead">I built Sonora for the songs we play on repeat, the late nights, and the memories we never want to forget.</string>
+    <string name="pass_creator_note_lead">I built Sonora for the songs we play on repeat, the nights we wish lasted longer, and the memories we never want to lose.</string>
     <string name="pass_creator_note_close">I hope you find a little piece of yourself here.</string>
     <string name="pass_creator_role">Creator of Sonora</string>
     <string name="pass_start">Start listening</string>
     <string name="pass_optional">No account needed. Connect anytime to access your YouTube Music library.</string>
     <string name="pass_connecting">Connecting to YouTube Music</string>
-    <string name="pass_skip">Maybe later</string>
+    <string name="pass_skip">Continue without a name</string>
     <string name="pass_signature" translatable="false">— Susil ♡</string>
     <string name="pass_sound_on">Mute welcome sounds</string>
     <string name="pass_sound_off">Enable welcome sounds</string>
+    <string name="pass_preview">PASS FOR · %1$s</string>
 </resources>
