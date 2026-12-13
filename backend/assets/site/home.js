@@ -179,6 +179,7 @@ if (tourScreen) {
       current.play().catch(() => {});
       return;
     }
+    current.muted = true;
     current.pause();
     tourScreen.src = '/assets/site/screen-' + button.dataset.screen + '.jpg';
     tourScreen.alt = 'Sonora ' + button.textContent;
@@ -217,16 +218,49 @@ if (cardsSection) {
   const still = cardsSection.querySelector('a');
   const video = cardsSection.querySelector('video');
   function showCard(animated) {
-    choices.firstElementChild.setAttribute('aria-pressed', !animated);
-    choices.lastElementChild.setAttribute('aria-pressed', animated);
+    choices.firstElementChild.setAttribute('aria-pressed', animated);
+    choices.lastElementChild.setAttribute('aria-pressed', !animated);
     still.hidden = animated;
     video.hidden = !animated;
     if (animated) video.play().catch(() => {
       if (!video.hidden) showCard(false);
     });
-    else video.pause();
+    else {
+      video.muted = true;
+      video.pause();
+    }
   }
-  choices.firstElementChild.onclick = () => showCard(false);
-  choices.lastElementChild.onclick = () => showCard(true);
+  choices.firstElementChild.onclick = () => showCard(true);
+  choices.lastElementChild.onclick = () => showCard(false);
   choices.hidden = false;
+}
+
+const demos = document.querySelectorAll('video');
+function muteDemos(except) {
+  for (const video of demos) {
+    if (video !== except) video.muted = true;
+  }
+}
+audio?.addEventListener('play', () => muteDemos());
+for (const video of demos) {
+  const button = video.parentElement.querySelector('.sound');
+  if (!button) continue;
+  const updateSound = () => button.setAttribute('aria-pressed', !video.muted);
+  video.addEventListener('volumechange', updateSound);
+  button.addEventListener('click', async () => {
+    if (!video.muted) {
+      video.muted = true;
+      return;
+    }
+    muteDemos(video);
+    audio?.pause();
+    video.muted = false;
+    try {
+      await video.play();
+    } catch {
+      video.muted = true;
+    }
+  });
+  updateSound();
+  button.hidden = false;
 }

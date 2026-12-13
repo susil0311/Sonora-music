@@ -253,3 +253,8 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
  header:has(.github[href="#coming-soon"]) .mobile-room{margin-right:6px;font-size:11px}
  .github[href="#coming-soon"]{font-size:11px;padding:8px;white-space:nowrap}
 }
+.card-example{position:relative}
+.sound{position:absolute;top:14px;right:14px;z-index:1;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#100e10c9;color:white;border:1px solid #ffffff42}
+.sound[aria-pressed=true]{background:#ffdfd7;color:#381912}
+video[hidden]+.sound,.sound[aria-pressed=true] .silent,.sound[aria-pressed=false] .audible{display:none}
+.card-example .sound{top:5px;right:5px}

@@ -9,8 +9,8 @@
   <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=12">
-  <script src="/assets/site/home.js?v=12" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=13">
+  <script src="/assets/site/home.js?v=13" defer></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -63,7 +63,14 @@
   </section>
   <section id="features" class="wrap section split tour">
     <div class="phone tour-phone">
-      <video autoplay muted playsinline loop poster="/assets/site/lyrics-55.jpg" src="/assets/site/lyrics-55.mp4" aria-label="Word-synced lyrics for Naan Un"></video>
+      <video autoplay muted playsinline loop poster="/assets/site/lyrics-55.jpg" src="/assets/site/lyrics-55.mp4?v=2" aria-label="Word-synced lyrics for Naan Un"></video>
+      <button type="button" hidden class="sound" aria-label="Sound for Naan Un" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3z"/>
+          <path class="silent" d="m16 10 5 5m0-5-5 5"/>
+          <path class="audible" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+        </svg>
+      </button>
       <img hidden src="/assets/site/screen-library.jpg" loading="lazy" alt="Sonora Library" id="tour-screen">
     </div>
     <div>
@@ -123,13 +130,20 @@
       <h2 id="cards-title">Share a <em>lyrics card.</em></h2>
       <p>Pick your favourite lines in Sonora, choose from a range of designs and share your card in any aspect ratio.</p>
       <div class="choices" role="group" aria-label="Lyrics card preview" hidden>
-        <button aria-pressed="true">Still card</button>
-        <button aria-pressed="false">Animated card</button>
+        <button aria-pressed="true">Animated card</button>
+        <button aria-pressed="false">Still card</button>
       </div>
     </div>
     <div class="card-example">
-      <a href="/assets/site/mun-andhi.jpg" aria-label="View the full-size Mun Andhi lyrics card"><img loading="lazy" src="/assets/site/mun-andhi.jpg" width="948" height="1536" alt="Tamil lyrics from Mun Andhi by Harris Jayaraj with a scan-to-listen code"></a>
-      <video hidden muted playsinline loop preload="none" src="/assets/site/mun-andhi.mp4" aria-label="Animated Mun Andhi lyrics card"></video>
+      <a hidden href="/assets/site/mun-andhi.jpg" aria-label="View the full-size Mun Andhi lyrics card"><img loading="lazy" src="/assets/site/mun-andhi.jpg" width="948" height="1536" alt="Tamil lyrics from Mun Andhi by Harris Jayaraj with a scan-to-listen code"></a>
+      <video autoplay muted playsinline loop src="/assets/site/mun-andhi.mp4?v=2" aria-label="Animated Mun Andhi lyrics card"></video>
+      <button type="button" hidden class="sound" aria-label="Sound for Mun Andhi" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3z"/>
+          <path class="silent" d="m16 10 5 5m0-5-5 5"/>
+          <path class="audible" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+        </svg>
+      </button>
     </div>
   </section>
   <section class="wrap section">
