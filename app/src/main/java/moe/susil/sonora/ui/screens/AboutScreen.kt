@@ -916,6 +916,7 @@ private fun DeveloperProfileContent(
                 border = BorderStroke(1.dp, Color(0xFFAD7787)),
             ) {
                 Crossfade(
+                    modifier = Modifier.fillMaxSize(),
                     targetState = when {
                         unlocked -> Icons.Rounded.LockOpen
                         avatarTapCount > 0 -> SfIcons.Lock
@@ -924,7 +925,7 @@ private fun DeveloperProfileContent(
                     animationSpec = if (reduceMotion) snap() else tween(160),
                     label = "Portrait badge",
                 ) { icon ->
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(icon, null, Modifier.size(14.dp), tint = Color(0xFFDDA5B4))
                     }
                 }
