@@ -10,7 +10,7 @@
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/assets/site/home.css?v=2">
-  <script src="/assets/site/home.js?v=2" defer></script>
+  <script src="/assets/site/home.js?v=3" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -65,10 +65,10 @@
     </div>
     <div>
       <form method="get" action="/join" role="search" aria-label="Find a listening room">
-        <input name="code" aria-describedby="error" aria-label="Six-character room code" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" required>
+        <input name="code" aria-describedby="error" aria-label="Room code or invite link" placeholder="Code or link" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2048" required>
         <button class="button">Join <svg><use href="#arrow"/></svg></button>
       </form>
-      <div id="error" role="alert">{{if .Invalid}}Enter the six letters or numbers from your invite.{{end}}</div>
+      <div id="error" role="alert">{{if .Invalid}}Enter a six-character room code or paste an invite link.{{end}}</div>
       <div class="stats" aria-label="Server activity at page load"><span>Active rooms <b>{{.Parties}}</b></span><span>Room members <b>{{.Members}}</b></span></div>
     </div>
   </section>
@@ -89,11 +89,11 @@
   </section>
   <section id="download" class="wrap section split">
     <div><div class="eyebrow">Downloads</div><h2>Get <em>Sonora.</em></h2>
-      <p>Choose your device, sign in to GitHub and open a successful build. Under Artifacts, download the matching ZIP and extract the APK.</p></div>
+      <p>Open GitHub Releases and choose the APK for your device under Assets.</p></div>
     <div class="builds">
-      <a href="https://github.com/susil0311/Sonora-music/actions/workflows/android.yml"><span>Android phone<small>sonora-mobile-universal-signed</small></span><svg><use href="#out"/></svg></a>
-      <a href="https://github.com/susil0311/Sonora-music/actions/workflows/android.yml"><span>Android TV<small>sonora-tv-universal-signed</small></span><svg><use href="#out"/></svg></a>
-      <a href="https://github.com/susil0311/Sonora-music/actions/workflows/android.yml"><span>Wear OS<small>sonora-wear-signed</small></span><svg><use href="#out"/></svg></a>
+      <a href="https://github.com/susil0311/Sonora-music/releases"><span>Android phone<small>Mobile APK</small></span><svg><use href="#out"/></svg></a>
+      <a href="https://github.com/susil0311/Sonora-music/releases"><span>Android TV<small>TV APK</small></span><svg><use href="#out"/></svg></a>
+      <a href="https://github.com/susil0311/Sonora-music/releases"><span>Wear OS<small>Wear OS APK</small></span><svg><use href="#out"/></svg></a>
     </div>
   </section>
   <section id="faq" class="wrap section split">

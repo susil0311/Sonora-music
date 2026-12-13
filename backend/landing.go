@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"embed"
 	"net/http"
+	"regexp"
 	"time"
 
 	"github.com/susil0311/Sonora-music/backend/codes"
@@ -47,9 +48,16 @@ func handleLandingAsset(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
 }
 
+// Accept shared web links and Android deep links, but only redirect locally.
+var inviteCodePath = regexp.MustCompile(`(?i)(/invite/|sonora://party/)([a-z0-9]{6})([/?#[:space:]]|$)`)
+
 // Let the existing invite handler check the room and build the app link.
 func handleJoinLink(w http.ResponseWriter, r *http.Request) {
-	code := codes.Normalise(r.URL.Query().Get("code"))
+	raw := r.URL.Query().Get("code")
+	if match := inviteCodePath.FindStringSubmatch(raw); match != nil {
+		raw = match[2]
+	}
+	code := codes.Normalise(raw)
 	w.Header().Set("Cache-Control", "no-store")
 	if !codes.IsValid(code) {
 		http.Redirect(w, r, "/?invalid=code#listen", http.StatusSeeOther)

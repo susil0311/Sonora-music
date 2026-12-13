@@ -6,7 +6,7 @@ if (audio) {
   const time = document.querySelector('.time');
   const stage = document.querySelector('.stage');
 
-  const levels = Array.from({ length: 48 }, (_, i) => 20 + 67 * Math.sin(i * 2.1) ** 2);
+  const levels = [19, 36, 20, 20, 34, 28, 31, 33, 24, 25, 25, 11, 32, 47, 70, 49, 45, 30, 87, 86, 94, 90, 94, 74, 86, 95, 86, 89, 80, 66, 92, 86, 90, 87, 88, 68, 89, 90, 87, 84, 83, 68, 90, 85, 74, 52, 30, 16];
   const bars = levels.map(level => {
     const bar = document.createElement('i');
     bar.style.height = level + '%';
@@ -51,13 +51,4 @@ const error = document.querySelector('#error');
 code.addEventListener('input', () => {
   error.textContent = '';
   code.removeAttribute('aria-invalid');
-});
-join.addEventListener('submit', event => {
-  const clean = code.value.trim().replace(/[\s-]/g, '');
-  if (!/^[a-tv-z0-9]{6}$/i.test(clean)) {
-    event.preventDefault();
-    error.textContent = 'Enter the six letters or numbers from your invite.';
-    code.setAttribute('aria-invalid', 'true');
-    code.focus();
-  }
 });

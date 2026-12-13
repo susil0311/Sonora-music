@@ -610,10 +610,13 @@ func TestLandingJoin(t *testing.T) {
 	for code, want := range map[string]string{
 		"ab-o1c2": "/invite/AB01C2",
 		"abc":     "/?invalid=code#listen",
-		"abcu12":  "/?invalid=code#listen",
+		"abcu12": "/invite/ABCU12",
+		"abc1234": "/?invalid=code#listen",
+		"https://example.org/invite/abcu12?x=1": "/invite/ABCU12",
+		"sonora://party/u12345": "/invite/U12345",
 	} {
 		res := httptest.NewRecorder()
-		mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/join?code="+code, nil))
+		mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/join?code="+url.QueryEscape(code), nil))
 		if res.Code != http.StatusSeeOther || res.Header().Get("Location") != want {
 			t.Errorf("code %q: got %d %q, want redirect to %q", code, res.Code, res.Header().Get("Location"), want)
 		}
@@ -623,7 +626,7 @@ func TestLandingJoin(t *testing.T) {
 func TestLandingAssets(t *testing.T) {
 	mux := http.NewServeMux()
 	registerLanding(mux)
-	for _, name := range []string{"stan.jpg", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
+	for _, name := range []string{"stan.mp3", "stan.jpg", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
 		req := httptest.NewRequest(http.MethodGet, "/assets/site/"+name, nil)
 		req.Header.Set("Range", "bytes=0-15")
 		res := httptest.NewRecorder()
