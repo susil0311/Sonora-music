@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.}} · Sonora</title>
+  <link rel="stylesheet" href="/assets/site/home.css?v=6">
+</head>
+<body>
+<header class="wrap">
+  <a class="brand" href="/" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
+</header>
+<main class="wrap policy">
+  <div class="eyebrow">Sonora website &amp; Listen Together</div>
+  <h1>{{.}}</h1>
+  {{if eq . "Privacy Policy"}}
+  <h2>Visiting the site</h2>
+  <p>Your browser requests pages, artwork and audio from this server. The hosting provider may log your IP address, request time and requested URL. Room codes and pasted invite links can appear in URLs, browser history and request logs. Share invites only with people you trust.</p>
+  <h2>Listening together</h2>
+  <p>The server processes user and device identifiers, display names, avatars, playback positions and queue changes to keep a room in sync. Other participants can see your profile and shared playback activity. Anyone with an active invite can preview room information, including the current song.</p>
+  <h2>Storage and visibility</h2>
+  <p>Active rooms are held in server memory. Disconnecting alone may leave your membership active. Use Leave Party in Sonora to give up your place. Diagnostic logs may include room codes and display names. Public activity counts are shown on the website.</p>
+  <h2>Other services</h2>
+  <p>External sites such as GitHub apply their own privacy policies when you follow a link. See our <a href="/terms">Terms of Service</a>.</p>
+  {{else}}
+  <h2>Using Sonora</h2>
+  <p>These terms cover the Sonora website and Listen Together service. Use them at your own discretion, follow applicable laws and respect the terms of any music services you use.</p>
+  <h2>Shared rooms</h2>
+  <p>Join only rooms you are invited to. Respect other listeners and their privacy. Do not impersonate others, distribute private invites without permission or interfere with the service.</p>
+  <h2>Music and artwork</h2>
+  <p>Artists and other rights holders retain their rights to the music, lyrics and artwork. The preview demonstrates playback features and grants no permission to redistribute that material.</p>
+  <h2>Availability</h2>
+  <p>Rooms are temporary and may close when the service restarts. Read the <a href="/privacy">Privacy Policy</a> for details about the data used to run a room.</p>
+  {{end}}
+  <h2>Questions</h2>
+  <p>Visit <a href="https://github.com/susil0311">the maintainer’s GitHub profile</a>. Please keep personal information and room codes out of public issues.</p>
+</main>
+</body>
+</html>

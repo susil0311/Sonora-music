@@ -103,7 +103,7 @@ summary::-webkit-details-marker{display:none}
 summary:after{content:"+";color:var(--accent);font-size:25px}
 details[open] summary:after{content:"−"}
 details p{padding:16px 0}
-details a,footer span a{text-decoration:underline;text-underline-offset:4px}
+details a,.notices a{text-decoration:underline;text-underline-offset:4px}
 footer{gap:24px;flex-wrap:wrap;padding-block:40px 56px;font-size:13px;color:var(--muted)}
 footer .brand{margin-right:auto;color:white;font-size:20px}
 @media(max-width:1050px){
@@ -123,7 +123,7 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
   .section{padding-block:64px}.split{gap:24px}.split h2{margin:0 0 14px}#download h2{margin-top:16px}
   .features{margin-top:28px;gap:16px}article{padding:28px}.lines{font-size:clamp(18px,5.8vw,32px);height:210px}
   .ticket{height:180px;width:222px}.services{justify-content:center;margin-top:26px;font-size:13px}
-  .services{gap:10px}.services i{display:none}footer{gap:17px}footer span{width:100%;order:2}
+  .services{gap:10px}.services i{display:none}footer{gap:17px}
 }
 @media(max-width:380px){
  .button{padding-inline:13px;font-size:13px}.hero{padding-top:28px}.player{gap:8px;padding:11px}
@@ -144,3 +144,13 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
 .lyric-play:hover{background:#fff3}
 @media(max-width:500px){.lines{font-size:clamp(17px,5.4vw,24px);height:210px}}
 @media(prefers-reduced-motion:reduce){.verses button,.verses .current span{transform:none;filter:none;text-shadow:none}}
+
+.notices{width:100%;display:grid;gap:14px;line-height:1.75;border-top:1px solid var(--line);padding-top:24px}
+.notices p{max-width:92ch}
+.notices a,.notices p:last-child{color:#fff9f4}
+.notices a:hover{color:var(--accent)}
+.policy{max-width:720px;padding-block:40px 80px}
+.policy h1{font-size:clamp(36px,7vw,60px)}
+.policy h2{margin:32px 0 12px;font-size:24px;letter-spacing:-.03em}
+.policy p{color:var(--muted);line-height:1.8}
+.policy a{text-decoration:underline}

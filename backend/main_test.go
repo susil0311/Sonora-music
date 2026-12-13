@@ -639,3 +639,22 @@ func TestLandingAssets(t *testing.T) {
 		}
 	}
 }
+
+func TestLandingPolicyLinks(t *testing.T) {
+	mux := http.NewServeMux()
+	registerLanding(mux)
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Accept", "text/html")
+	home := httptest.NewRecorder()
+	mux.ServeHTTP(home, req)
+	for path, title := range map[string]string{"/privacy": "Privacy Policy", "/terms": "Terms of Service"} {
+		if !strings.Contains(home.Body.String(), `href="`+path+`">`+title+`</a>`) {
+			t.Errorf("Missing footer link to %s", path)
+		}
+		page := httptest.NewRecorder()
+		mux.ServeHTTP(page, httptest.NewRequest(http.MethodGet, path, nil))
+		if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "<h1>"+title+"</h1>") {
+			t.Errorf("Expected %s at %s, got HTTP %d", title, path, page.Code)
+		}
+	}
+}

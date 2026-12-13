@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"embed"
+	"html/template"
 	"net/http"
 	"regexp"
 	"time"
@@ -16,10 +17,23 @@ import (
 //go:embed assets/site/* secret-mixtape/public/fonts/plus-jakarta.ttf secret-mixtape/public/fonts/fraunces-semibold-italic.ttf
 var landingFiles embed.FS
 
+var policyPage = template.Must(template.ParseFS(landingFiles, "assets/site/policy.html"))
+
 func registerLanding(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", handleRoot)
 	mux.HandleFunc("GET /assets/site/{name}", handleLandingAsset)
 	mux.HandleFunc("GET /join", handleJoinLink)
+	mux.HandleFunc("GET /privacy", handlePolicy)
+	mux.HandleFunc("GET /terms", handlePolicy)
+}
+
+func handlePolicy(w http.ResponseWriter, r *http.Request) {
+	title := "Privacy Policy"
+	if r.URL.Path == "/terms" {
+		title = "Terms of Service"
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = policyPage.Execute(w, title)
 }
 
 func handleLandingAsset(w http.ResponseWriter, r *http.Request) {
