@@ -19,7 +19,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,100 +43,82 @@ internal fun WhispersEntry(state: ListenTogether.State, player: Boolean = false)
     val room = state.whispers ?: return
     val history by room.history.collectAsStateWithLifecycle()
     var open by remember(room) { mutableStateOf(false) }
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("whispers", 0) }
-    var bubbles by remember { mutableStateOf(prefs.getBoolean("messages", true)) }
-    var emoji by remember { mutableStateOf(prefs.getBoolean("reactions", true)) }
-    val accent = lerp(rememberArtworkPalette(state.playback.track?.thumbnailUrl).accent, Color.White, .48f)
-    val unread = if (history.unread > 0) " · ${history.unread}" else ""
+    val unread = history.unread
     if (player) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth > maxHeight
-            val top = if (wide) 12.dp else 66.dp
-            Column(
-                Modifier.statusBarsPadding().padding(start = 16.dp, top = top)
-                    .widthIn(max = if (wide) maxWidth * .4f else maxWidth * .78f),
-                horizontalAlignment = Alignment.Start,
-            ) {
-                Surface(
-                    onClick = { open = true }, shape = CircleShape, color = glass,
-                    border = BorderStroke(1.dp, accent.copy(alpha = .32f)),
-                ) {
-                    Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(SfIcons.GraphicEq, null, Modifier.size(17.dp), tint = accent)
-                        Spacer(Modifier.width(7.dp))
-                        Text("Whispers$unread", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                    }
-                }
-                if (!open && state.canSyncPlayback && (bubbles || emoji)) {
-                    FloatingWhispers(room, bubbles, emoji, accent, if (wide) 1 else 3)
-                }
+        Box(
+            Modifier.width(52.dp).fillMaxHeight()
+                .semantics { contentDescription = if (unread > 0) "Whispers, $unread unread" else "Whispers" }
+                .clickable(role = androidx.compose.ui.semantics.Role.Button) { open = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            ChatGlyph(Color.White)
+            if (unread > 0) {
+                Box(Modifier.offset(x = 10.dp, y = (-9).dp).size(9.dp)
+                    .background(Color(0xFFFF6984), CircleShape).border(1.dp, glass, CircleShape))
             }
         }
     } else {
-        FilledTonalButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            Icon(SfIcons.GraphicEq, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Whispers$unread")
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .clickable { open = true }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChatGlyph(MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(14.dp))
+            Text("Whispers", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            if (unread > 0) Badge { Text(unread.toString()) }
+            Icon(SfIcons.ChevronRight, null, Modifier.padding(start = 10.dp).size(16.dp))
         }
     }
     if (open) {
-        WhisperSheet(state, room, history, accent, bubbles, emoji, { messages, reactionsOn ->
-            bubbles = messages
-            emoji = reactionsOn
-            prefs.edit().putBoolean("messages", messages).putBoolean("reactions", reactionsOn).apply()
-        }) { open = false }
+        val accent = lerp(rememberArtworkPalette(state.playback.track?.thumbnailUrl).accent, Color.White, .48f)
+        WhisperSheet(state, room, history, accent) { open = false }
     }
 }
 
 @Composable
-private fun FloatingWhispers(room: WhisperRoom, bubbles: Boolean, emoji: Boolean, accent: Color, limit: Int) {
-    val reduced = rememberMixtapeReduceMotion()
-    val visible = remember(room, bubbles, emoji) { mutableStateListOf<Whisper>() }
-    LaunchedEffect(bubbles, emoji, room, reduced, limit) {
+private fun ChatGlyph(color: Color) {
+    Canvas(Modifier.size(22.dp)) {
+        val unit = size.width / 22f
+        drawRoundRect(color, Offset(unit, 2 * unit), androidx.compose.ui.geometry.Size(20 * unit, 16 * unit),
+            CornerRadius(7 * unit))
+        drawPath(androidx.compose.ui.graphics.Path().apply {
+            moveTo(5 * unit, 15 * unit)
+            lineTo(4 * unit, 21 * unit)
+            lineTo(11 * unit, 17 * unit)
+            close()
+        }, color)
+        for (x in 7..15 step 4) drawCircle(glass, 1.15f * unit, Offset(x * unit, 10 * unit))
+    }
+}
+
+@Composable
+private fun ReactionFlight(room: WhisperRoom) {
+    val visible = remember(room) { mutableStateListOf<Whisper>() }
+    LaunchedEffect(room) {
         room.events.collect { event ->
-            when (event.kind) {
-                "delete" -> visible.removeAll { it.id == event.target }
-                "reaction" -> if (emoji) visible.add(event)
-                "message", "request", "lyric" -> if (bubbles) visible.add(event)
+            if (event.kind == "reaction") {
+                if (visible.size == 3) visible.removeAt(0)
+                visible.add(event)
             }
-            while (visible.size > limit) visible.removeAt(0)
         }
     }
-    Box(Modifier.fillMaxWidth().height(if (limit == 1) 80.dp else 172.dp).clip(RoundedCornerShape(12.dp))) {
+    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))) {
         visible.forEachIndexed { index, item ->
             key(item.id) {
-                val reaction = item.kind == "reaction"
-                val life = if (reaction) 2100 else 5000
                 val progress = remember { Animatable(0f) }
-                LaunchedEffect(reduced) {
-                    if (reduced) delay(life.toLong()) else progress.animateTo(1f, tween(life, easing = LinearEasing))
+                LaunchedEffect(Unit) {
+                    progress.animateTo(1f, tween(1750, easing = LinearEasing))
                     visible.remove(item)
                 }
-                if (reaction) {
-                    repeat(if (item.burst && !reduced) 3 else 1) { n ->
-                        Text(item.text, fontSize = 27.sp, modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer {
-                            val t = if (reduced) .5f else progress.value
-                            translationY = -t * (if (limit == 1) 40.dp else 126.dp).toPx()
-                            translationX = (sin(t * 5f + index + n) * 23f + n * 29f - 24f).dp.toPx()
-                            alpha = ((1f - t) * 4f).coerceIn(0f, 1f)
-                        })
-                    }
-                } else {
-                    Row(
-                        Modifier.offset(y = (index * 54 + 8).dp).graphicsLayer {
-                            if (!reduced) {
-                                val t = progress.value
-                                translationY = (1f - t * 2f) * 7.dp.toPx()
-                                alpha = minOf(t * 12, (1f - t) * 8, 1f)
-                            }
-                        }.background(glass, RoundedCornerShape(14.dp)).padding(horizontal = 11.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(item.name, Modifier.widthIn(max = 72.dp), color = accent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.width(7.dp))
-                        Text(item.text.ifBlank { "♫ " + item.title }, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                repeat(if (item.burst) 3 else 1) { n ->
+                    Text(item.text, fontSize = 24.sp, modifier = Modifier.align(Alignment.BottomEnd).graphicsLayer {
+                        val t = progress.value
+                        translationY = -t * 112.dp.toPx()
+                        translationX = (sin(t * 5f + index + n) * 12f - n * 24f - 16f).dp.toPx()
+                        alpha = minOf(t * 10f, (1f - t) * 3f, 1f)
+                    })
                 }
             }
         }
@@ -144,7 +129,7 @@ private fun FloatingWhispers(room: WhisperRoom, bubbles: Boolean, emoji: Boolean
 @Composable
 private fun WhisperSheet(
     state: ListenTogether.State, room: WhisperRoom, history: WhisperLog, accent: Color,
-    bubbles: Boolean, emoji: Boolean, preferences: (Boolean, Boolean) -> Unit, dismiss: () -> Unit,
+    dismiss: () -> Unit,
 ) {
     val me = state.you?.memberId
     val track = state.playback.track
@@ -153,7 +138,9 @@ private fun WhisperSheet(
     var draft by remember(room) { mutableStateOf("") }
     var reply by remember(room) { mutableStateOf<Whisper?>(null) }
     var stamp by remember(track?.videoId) { mutableStateOf(false) }
-    var settings by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("whispers", 0) }
+    var animateReactions by remember { mutableStateOf(prefs.getBoolean("reactions", true)) }
     var lastTyped by remember { mutableLongStateOf(0L) }
     var typing by remember { mutableStateOf<Whisper?>(null) }
     var notice by remember { mutableStateOf<Whisper?>(null) }
@@ -170,6 +157,9 @@ private fun WhisperSheet(
     }
     LaunchedEffect(typing) { delay(2600); typing = null }
     LaunchedEffect(notice) { delay(2300); notice = null }
+    LaunchedEffect(history.entries) {
+        if (reply != null && history.entries.none { it.id == reply?.id }) reply = null
+    }
     LaunchedEffect(history.entries.lastOrNull()?.id) {
         room.markRead()
         if (history.entries.isNotEmpty() && (list.firstVisibleItemIndex == 0 || history.entries.last().by == me)) {
@@ -183,14 +173,22 @@ private fun WhisperSheet(
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(.84f).imePadding().padding(horizontal = 16.dp)) {
             Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).size(34.dp, 4.dp).background(Color.DarkGray, CircleShape))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Whispers", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 23.sp)
-                TextButton(onClick = { settings = !settings }) { Text(if (settings) "Done" else "Effects", color = accent) }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).background(accent.copy(alpha = .13f), CircleShape), contentAlignment = Alignment.Center) {
+                    ChatGlyph(accent)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Whispers", fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                    Text("${state.members.size} in room", fontSize = 12.sp, color = Color.LightGray)
+                }
+                if (!reduced) IconToggleButton(checked = animateReactions, onCheckedChange = {
+                    animateReactions = it
+                    prefs.edit().putBoolean("reactions", it).apply()
+                }) {
+                    Icon(SfIcons.GraphicEq, "Animate reactions", tint = if (animateReactions) accent else Color.Gray)
+                }
                 IconButton(onClick = dismiss) { Icon(SfIcons.Close, "Close chat", Modifier.size(18.dp)) }
-            }
-            if (settings) {
-                EffectSwitch("Floating messages", bubbles) { preferences(it, emoji) }
-                EffectSwitch("Flying reactions", emoji) { preferences(bubbles, it) }
             }
             Text(
                 when {
@@ -199,34 +197,45 @@ private fun WhisperSheet(
                     notice != null -> "${notice?.name} reacted ${notice?.text}" +
                         (history.entries.find { it.id == notice?.target }?.let { " to " + it.text.ifBlank { it.title } } ?: "")
                     typing != null -> "${typing?.name} is typing…"
-                    track != null -> "♫  ${track.title}  ·  ${state.members.size} in room"
+                    track != null -> "♫  ${track.title}" + track.artist.takeIf { it.isNotBlank() }?.let { "  ·  $it" }.orEmpty()
                     else -> "Only people in this room can see the chat"
-                }, color = accent, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                    .background(accent.copy(alpha = .08f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                color = accent, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true,
-                contentPadding = PaddingValues(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                val entries = history.entries.asReversed()
-                if (entries.isEmpty()) item {
-                    Text("Start the conversation or send a reaction.", color = Color.LightGray, modifier = Modifier.padding(vertical = 18.dp))
-                }
-                itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
-                    WhisperBubble(entry, history.entries.find { it.id == entry.target }, state, room, accent) { reply = entry }
-                    val previous = entries.getOrNull(index + 1)
-                    if (entry.position >= 0 && entry.trackId != previous?.trackId) {
-                        Text("♫  " + entry.title, color = accent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(), state = list, reverseLayout = true,
+                    contentPadding = PaddingValues(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val entries = history.entries.asReversed()
+                    if (entries.isEmpty()) item {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            ChatGlyph(accent)
+                            Text("What’s on your mind?", Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold)
+                            Text("Send a reaction or share a lyric.", color = Color.LightGray, fontSize = 13.sp)
+                        }
                     }
+                    itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
+                        WhisperBubble(entry, history.entries.find { it.id == entry.target }, state, room, accent) { reply = entry }
+                        val previous = entries.getOrNull(index + 1)
+                        if (entry.position >= 0 && entry.trackId != previous?.trackId) {
+                            Text("♫  " + entry.title, color = accent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    item { Text("The last 40 messages are shared with everyone who joins. Chat clears when the room ends.", color = Color.Gray, fontSize = 12.sp) }
                 }
-                item { Text("The last 40 messages are shared with everyone who joins. Chat clears when the room ends.", color = Color.Gray, fontSize = 12.sp) }
+                if (!reduced && animateReactions) ReactionFlight(room)
             }
+            HorizontalDivider(color = Color.White.copy(alpha = .08f))
             reply?.let { selected ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("↪ ${selected.name} · ${selected.text.ifBlank { selected.title }}", Modifier.weight(1f), color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     IconButton(onClick = { reply = null }) { Icon(SfIcons.Close, "Cancel reply", Modifier.size(16.dp)) }
                 }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.SpaceEvenly) {
                 reactions.forEach { symbol ->
                     fun react(burst: Boolean) {
                         if (ListenTogether.whisper(room, "reaction", symbol, reply?.id.orEmpty(), burst = burst)) reply = null
@@ -280,14 +289,6 @@ private fun WhisperSheet(
 }
 
 @Composable
-private fun EffectSwitch(label: String, checked: Boolean, change: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        Switch(checked, change)
-    }
-}
-
-@Composable
 private fun WhisperBubble(
     entry: Whisper, parent: Whisper?, state: ListenTogether.State, room: WhisperRoom, accent: Color, reply: () -> Unit,
 ) {
@@ -309,7 +310,10 @@ private fun WhisperBubble(
             Spacer(Modifier.width(7.dp))
         }
         Column(
-            Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(18.dp))
+            Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(
+                topStart = 18.dp, topEnd = 18.dp,
+                bottomStart = if (mine) 18.dp else 5.dp, bottomEnd = if (mine) 5.dp else 18.dp,
+            ))
                 .background(if (mine) lerp(glass, accent, .23f) else glass)
                 .clickable { actions = !actions }.padding(horizontal = 13.dp, vertical = 9.dp),
         ) {

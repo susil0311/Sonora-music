@@ -787,6 +787,7 @@ internal fun PlayerActionRow(
     onListenTogether: () -> Unit,
     /** Opens [ListenTogetherMembersSheet] rather than settings directly. */
     onOpenListenTogetherMembers: () -> Unit,
+    roomAction: (@Composable () -> Unit)? = null,
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val showLabels by PlayerSettings.showPlayerActionLabels.collectAsStateWithLifecycle()
@@ -875,6 +876,10 @@ internal fun PlayerActionRow(
                         onOutput = onOpenOutput,
                         onParty = onListenTogether,
                         onOpenMembers = onOpenListenTogetherMembers,
+                        roomAction = roomAction,
+                        segmentWidth = if (roomAction != null && inParty) {
+                            ((maxWidth - BOTTOM_ACTION_SIZE * 2 - 54.dp) / 2).coerceIn(44.dp, PILL_SEGMENT_WIDTH)
+                        } else PILL_SEGMENT_WIDTH,
                     )
                 }
             }
@@ -1368,6 +1373,8 @@ private fun OutputPartyPill(
     onParty: () -> Unit,
     /** Who's in it, before the settings page — see [ListenTogetherMembersSheet]. */
     onOpenMembers: () -> Unit,
+    roomAction: (@Composable () -> Unit)?,
+    segmentWidth: Dp,
 ) {
     val badge = rememberPartyBadge()
     val shown by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
@@ -1387,6 +1394,7 @@ private fun OutputPartyPill(
     }
     Pill {
         PillSegment(
+            width = segmentWidth,
             icon = output.icon,
             iconSize = output.size,
             contentDescription = stringResource(Res.string.audio_output),
@@ -1395,6 +1403,7 @@ private fun OutputPartyPill(
         )
         PillDivider()
         PillSegment(
+            width = segmentWidth,
             // Person rather than Groups: the three-person glyph is drawn half
             // the height of Headphones and wider than the segment holding it,
             // so the two halves of the capsule never looked like a pair.
@@ -1415,6 +1424,10 @@ private fun OutputPartyPill(
             highlighted = badge.inParty,
             trailingLabel = badge.members.takeIf { badge.inParty }?.toString(),
         )
+        if (roomAction != null && badge.inParty) {
+            PillDivider()
+            roomAction()
+        }
     }
 }
 

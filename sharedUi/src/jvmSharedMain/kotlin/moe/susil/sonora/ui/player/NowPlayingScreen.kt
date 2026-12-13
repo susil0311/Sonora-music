@@ -981,7 +981,7 @@ fun NowPlayingScreen(
      * rather than a still of it.
      */
     onLiveCanvasChanged: (Boolean) -> Unit = {},
-    roomOverlay: (@Composable () -> Unit)? = null,
+    roomAction: (@Composable () -> Unit)? = null,
     roomLyricAction: (@Composable (String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -1918,6 +1918,7 @@ fun NowPlayingScreen(
             onOpenOutput = openAudioOutput,
             onListenTogether = onListenTogether,
             onOpenListenTogetherMembers = openListenTogetherMembers,
+            roomAction = roomAction,
         )
         // Keep the current output caption visible in every state, except on
         // a phone on its side: its left column is only a phone's width tall,
@@ -2280,12 +2281,7 @@ fun NowPlayingScreen(
         live = spotifyCanvasPresentation,
         // Not the host's ⋯ menu: that takes its own still, of everything.
         overlayOpen = { overlayOpen.value && !currentMenuOpen() },
-        overlays = {
-            if (!lyricsOpen && !queueOpen && !videoFullscreen && !videoMode && !dockMoving && !overlayOpen.value) {
-                roomOverlay?.invoke()
-            }
-            playerOverlays()
-        },
+        overlays = playerOverlays,
     ) {
         if (videoFullscreen) {
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()

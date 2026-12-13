@@ -2882,11 +2882,9 @@ private fun SonoraApp(
         NowPlayingScreen(
             song = displayedSong,
             playedBy = playedBy,
-            roomOverlay = {
-                if (partyState.whispers != null) {
-                    moe.susil.sonora.ui.screens.WhispersEntry(partyState, player = true)
-                }
-            },
+            roomAction = if (partyState.whispers != null) ({
+                moe.susil.sonora.ui.screens.WhispersEntry(partyState, player = true)
+            }) else null,
             roomLyricAction = if (partyState.whispers != null && partyState.canSyncPlayback &&
                 partyState.playback.track?.videoId == displayedSong.videoId
             ) ({ text ->
