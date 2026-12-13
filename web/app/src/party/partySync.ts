@@ -102,8 +102,6 @@ let driftCooldownUntil = 0;
 let publishTimer: ReturnType<typeof setTimeout> | undefined;
 let startTimer: ReturnType<typeof setTimeout> | undefined;
 let lastPartyCode: string | null = null;
-/** The personal queue, put back after the party (PartyPersonalQueueStash). */
-let stash: { queue: ReturnType<typeof usePlayer.getState>['queue']; index: number; positionSec: number; wasPlaying: boolean } | null = null;
 
 const setAwaiting = (value: boolean): void => {
   if (useParty.getState().awaitingStart !== value) useParty.setState({ awaitingStart: value });
@@ -358,24 +356,16 @@ function seedEmptyParty(state: PartyState): void {
   publish();
 }
 
-function onEnteredParty(): void {
-  const { queue, index, status } = usePlayer.getState();
-  stash = queue.length ? { queue, index, positionSec: getAudio()?.currentTime ?? 0, wasPlaying: status === 'playing' } : null;
-}
-
+// Leave the live audio element and its queue in place for local playback.
 function onLeftParty(): void {
+  clearTimeout(publishTimer);
+  clearTimeout(startTimer);
   loadingVideoId = null;
-  const saved = stash;
-  stash = null;
-  if (!saved || saved.index < 0) return;
-  const entries = saved.queue;
-  void partyPlayer.load(
-    entries.map((e) => e.track),
-    entries.map((e) => (e.tier === 'autoplay' ? 'autoplay' : 'user')),
-    saved.index,
-    saved.positionSec,
-    saved.wasPlaying,
-  );
+  reconcileQuietUntil = 0;
+  awaitPlaybackSeq = awaitQueueSeq = Number.MAX_SAFE_INTEGER;
+  alignedSeq = -1;
+  driftStrikes = driftCooldownUntil = 0;
+  autoplaySeed = null;
 }
 
 // ---- AutoPlay: one supplier for the whole party ------------------------------------------
@@ -448,10 +438,8 @@ export function startPartySync(): () => void {
     if (next === key) return;
     key = next;
     if (state.code !== lastPartyCode) {
-      const was = lastPartyCode !== null;
+      if (lastPartyCode) onLeftParty();
       lastPartyCode = state.code;
-      if (!was && state.code) onEnteredParty();
-      else if (was && !state.code) onLeftParty();
     }
     // Every control this device sent has come back around (or someone moved the party past ours).
     if (state.playback.seq >= awaitPlaybackSeq && state.queue.seq >= awaitQueueSeq) reconcileQuietUntil = 0;

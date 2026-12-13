@@ -93,6 +93,7 @@ class PartySync(
     private val jobs = mutableListOf<Job>()
     private var publishJob: Job? = null
     private var startJob: Job? = null
+    private var loadJob: Job? = null
 
     /**
      * Until when [reconcile] should keep its hands off.
@@ -200,14 +201,8 @@ class PartySync(
                 .distinctUntilChanged()
                 .collect { key ->
                     if (key.code != lastPartyCode) {
-                        val wasInParty = lastPartyCode != null
-                        val nowInParty = key.code != null
+                        if (lastPartyCode != null) onLeftParty()
                         lastPartyCode = key.code
-                        if (!wasInParty && nowInParty) {
-                            onEnteredParty()
-                        } else if (wasInParty && !nowInParty) {
-                            onLeftParty()
-                        }
                     }
                     // Every control this device sent has come back around, so
                     // the party now describes the world the user made — or
@@ -237,6 +232,7 @@ class PartySync(
     fun stop() {
         jobs.forEach(Job::cancel)
         jobs.clear()
+        loadJob?.cancel()
         publishJob?.cancel()
         startJob?.cancel()
     }
@@ -457,7 +453,7 @@ class PartySync(
             // left to start. This flag is what the transport draws as "the
             // party is about to start" — a wait that is over by any route at
             // all has to end here, not only the route this fallback exists for.
-            if (!deferredPlayPending) return@launch
+            if (!deferredPlayPending || !ListenTogether.state.value.inParty) return@launch
             deferredPlayPending = false
             val exo = player() ?: return@launch
             if (!exo.playWhenReady) {
@@ -662,8 +658,8 @@ class PartySync(
         val track = party.playback.track ?: return
         if (loadingVideoId == track.videoId) return
         loadingVideoId = track.videoId
-
-        scope.launch {
+        loadJob?.cancel()
+        loadJob = scope.launch {
             // The queue is only usable if the track is actually in it. It may
             // not be: the queue and the track are two controls, and between them
             // the party holds a new running order with the old song still
@@ -681,6 +677,10 @@ class PartySync(
             // already on disk, which is a stat per downloaded song. See
             // [MediaController.playSongs], which moves it for the same reason.
             val items = withContext(Dispatchers.Default) { queue.map { it.toSong().toMediaItem() } }
+            val latest = ListenTogether.state.value
+            if (latest.code != party.code || latest.playback.track?.videoId != track.videoId ||
+                loadingVideoId != track.videoId
+            ) return@launch
             val exo = player()
             if (exo == null) {
                 // Nothing was applied, so the next tick has to be free to try
@@ -908,30 +908,24 @@ class PartySync(
         publish()
     }
 
-    private fun onEnteredParty() {
-        val exo = player() ?: return
-        Log.i(TAG, "entered party, stashing personal queue")
-        PartyPersonalQueueStash.stashFromPlayer(exo)
-    }
-
+    // Detach sync without touching the player's current item, clock or play intent.
     private fun onLeftParty() {
-        Log.i(TAG, "left party, restoring personal queue if stashed")
+        loadJob?.cancel()
+        publishJob?.cancel()
+        startJob?.cancel()
         loadingVideoId = null
+        queueDragDirty = false
+        queueDragActive = false
+        reconcileQuietUntilMs = 0L
+        awaitPlaybackSeq = Long.MAX_VALUE
+        awaitQueueSeq = Long.MAX_VALUE
+        alignedSeq = -1L
+        driftStrikes = 0
+        driftCooldownUntilMs = 0L
+        deferredPlayPending = false
+        locallyPaused = false
         focusLost = false
         rejoining = false
-        val stashed = PartyPersonalQueueStash.load()
-        if (stashed != null) {
-            val exo = player() ?: return
-            val items = stashed.songs.map { it.toMediaItem() }
-            exo.setMediaItems(items, stashed.index, stashed.positionMs)
-            exo.prepare()
-            if (stashed.wasPlaying) {
-                exo.play()
-            } else {
-                exo.pause()
-            }
-            PartyPersonalQueueStash.clear()
-        }
     }
 
     private fun reconcileQueue(party: ListenTogether.State, exo: Player) {
