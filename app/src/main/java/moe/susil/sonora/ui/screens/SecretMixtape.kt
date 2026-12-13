@@ -170,13 +170,6 @@ private val DefaultMixtapeEntries = MixtapeTracks.map { MixtapeEntry(song = it) 
 
 private const val REMOTE_FETCH_TIMEOUT_SECONDS = 4L
 
-internal fun mixtapeQueue(
-    metadata: Map<String, Song>,
-    baseTracks: List<Song> = MixtapeTracks,
-): List<Song> = baseTracks.map { track ->
-    metadata[track.videoId]?.takeIf { it.videoId == track.videoId } ?: track
-}
-
 // Each queue entry gets its own identity, even when two sleeves share a video.
 internal fun SecretMixtapeState.queuePrefix(): String {
     val sequence = entries.joinToString("|") { it.song.videoId }
@@ -303,79 +296,16 @@ internal fun parseRemoteMixtapeJson(raw: String): SecretMixtapeState? = runCatch
     )
 }.getOrNull()
 
-/**
- * Resolves metadata and verifies that the chosen song's stream resolves before
- * touching the active player queue.
- */
+/** Artwork loads separately. Verify only the selected stream before replacing the queue. */
 internal suspend fun prepareMixtapeTrack(
     song: Song,
-    metadata: Map<String, Song>,
-    fetchSong: suspend (String) -> Song? = { id ->
-        YtMusicRepository.trackLinks(id).getOrNull()
-    },
-    verifyStream: suspend (String) -> Boolean = { id ->
-        try {
-            StreamResolver.resolve(id).isNotBlank()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            false
-        }
-    },
-): Song? {
-    var candidate = resolveMixtapeSong(song, metadata)
-    if (candidate.thumbnailUrl.isNullOrBlank()) {
-        val fetched = try {
-            fetchSong(song.videoId)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        }
-        if (fetched != null && fetched.videoId == song.videoId) {
-            candidate = fetched
-        }
-    }
-    return if (verifyStream(candidate.videoId)) candidate else null
-}
-
-/**
- * Refreshes any missing track metadata and confirms the opener stream resolves
- * before the active playback queue is touched.
- */
-internal suspend fun prepareMixtapeQueue(
-    metadata: Map<String, Song>,
-    fetchSong: suspend (String) -> Song? = { id ->
-        YtMusicRepository.trackLinks(id).getOrNull()
-    },
-    verifyStream: suspend (String) -> Boolean = { id ->
-        try {
-            StreamResolver.resolve(id).isNotBlank()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            false
-        }
-    },
-): List<Song>? {
-    val enriched = metadata.toMutableMap()
-    for (track in MixtapeTracks) {
-        if (enriched[track.videoId]?.videoId != track.videoId) {
-            val fetched = try {
-                fetchSong(track.videoId)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            }
-            if (fetched != null && fetched.videoId == track.videoId) {
-                enriched[track.videoId] = fetched
-            }
-        }
-    }
-    val queue = mixtapeQueue(enriched)
-    val opener = queue.firstOrNull() ?: return null
-    return if (verifyStream(opener.videoId)) queue else null
+    verifyStream: suspend (String) -> Boolean = { StreamResolver.resolve(it).isNotBlank() },
+): Song? = try {
+    if (verifyStream(song.videoId)) song else null
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    null
 }
 
 internal object SecretMixtapeRepository {
@@ -384,20 +314,13 @@ internal object SecretMixtapeRepository {
     private val _state = MutableStateFlow(SecretMixtapeState())
     val state: StateFlow<SecretMixtapeState> = _state.asStateFlow()
 
-    /**
-     * Preloads remote mixtape config (when [endpointUrl] is configured) and
-     * track metadata in parallel so the secret sheet opens ready to swipe and play.
-     */
+    /** Refresh the profile and track list. Artwork is requested only when the tape opens. */
     suspend fun preload(
         endpointUrl: String = BuildConfig.SECRET_MIXTAPE_URL,
         context: android.content.Context? = null,
-        loadMetadata: Boolean = true,
         onCached: (SecretMixtapeState) -> Unit = {},
         onReady: (SecretMixtapeState) -> Unit = {},
         fetchRemote: suspend (String) -> String? = ::fetchRemoteMixtapeJson,
-        fetchSong: suspend (String) -> Song? = { id ->
-            YtMusicRepository.trackLinks(id).getOrNull()
-        },
     ) {
         preloadMutex.withLock {
             val url = normalizeMixtapeEndpointUrl(endpointUrl)
@@ -420,28 +343,18 @@ internal object SecretMixtapeRepository {
                         preferences?.getString("published_v2", null)?.let(::parseRemoteMixtapeJson)
                     else null
                 }
-                val raw = coroutineScope {
-                    val response = async {
-                        try {
-                            fetchRemote(url)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            null
-                        }
-                    }
-                    val warmup = cached?.let {
-                        publish(it.copy(source = "cache"))
-                        val preview = _state.value
-                        onCached(preview)
-                        if (loadMetadata) launch { enrich(preview, fetchSong) } else null
-                    }
-                    val result = response.await()
-                    // Finish or cancel the old batch before publishing a new track list.
-                    warmup?.cancel()
-                    result
+                if (cached != null) {
+                    publish(cached.copy(source = "cache"))
+                    onCached(_state.value)
                 }
-                val valid = raw?.let(::parseRemoteMixtapeJson)
+                val raw = try {
+                    fetchRemote(url)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+                val valid = raw?.let { withContext(Dispatchers.Default) { parseRemoteMixtapeJson(it) } }
                 if (valid == null) {
                     _state.value = _state.value.copy(refreshFailed = true)
                 } else {
@@ -449,36 +362,18 @@ internal object SecretMixtapeRepository {
                     preferences?.edit()?.putString("endpoint", url)?.putString("published_v2", raw)?.apply()
                 }
             }
-            val base = _state.value
-            onReady(base)
-
-            if (loadMetadata) enrich(base, fetchSong)
+            onReady(_state.value)
         }
     }
 
-    // A refresh can finish while the cached tape is open. Resolve the visible
-    // sleeves even if the newly published mix has a different track list.
-    suspend fun loadArtwork(session: SecretMixtapeState, onBatch: (Map<String, Song>) -> Unit) {
-        enrich(session, { id -> YtMusicRepository.trackLinks(id).getOrNull() }) { batch ->
-            onBatch(batch)
-            val latest = _state.value
-            if (latest.entries == session.entries) {
-                _state.value = latest.copy(metadata = latest.metadata + batch)
-            }
-        }
-    }
-
-    private suspend fun enrich(
-        base: SecretMixtapeState,
-        fetchSong: suspend (String) -> Song?,
-        onBatch: (Map<String, Song>) -> Unit = { batch ->
-            val latest = _state.value
-            _state.value = latest.copy(metadata = latest.metadata + batch)
-        },
+    suspend fun loadArtwork(
+        session: SecretMixtapeState,
+        fetchSong: suspend (String) -> Song? = { YtMusicRepository.trackLinks(it).getOrNull() },
+        onBatch: (Map<String, Song>) -> Unit,
     ) {
-        val missingIds = base.entries
+        val missingIds = session.entries
             .map { it.song.videoId }
-            .filter { id -> base.metadata[id]?.videoId != id }
+            .filter { id -> session.metadata[id]?.videoId != id }
             .distinct()
         if (missingIds.isEmpty()) return
 
@@ -497,7 +392,13 @@ internal object SecretMixtapeRepository {
                     }
                 }.awaitAll().filterNotNull().toMap()
             }
-            if (fetchedMetadata.isNotEmpty()) onBatch(fetchedMetadata)
+            if (fetchedMetadata.isEmpty()) continue
+            onBatch(fetchedMetadata)
+            // Keep the current sheet intact if a refresh published a different tape.
+            val latest = _state.value
+            if (latest.entries == session.entries) {
+                _state.value = latest.copy(metadata = latest.metadata + fetchedMetadata)
+            }
         }
     }
 
@@ -850,7 +751,7 @@ internal fun SecretMixtapeContent(
                     try {
                         // Preload owns artwork. Never delay playback for a second metadata request.
                         val resolved = withTimeoutOrNull(RESOLVE_TIMEOUT_MS) {
-                            prepareMixtapeTrack(song, emptyMap(), fetchSong = { null })
+                            prepareMixtapeTrack(song)
                         }
                         if (!active || closing || pagerState.currentPage != page ||
                             pagerState.isScrollInProgress || ListenTogether.state.value.controlsLocked

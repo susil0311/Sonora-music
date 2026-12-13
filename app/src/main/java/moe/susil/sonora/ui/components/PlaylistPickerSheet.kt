@@ -237,7 +237,7 @@ fun PlaylistPickerSheet(
 
                     else -> {
                         PlaylistSearchField(query = query, onQueryChange = { query = it })
-                        val shown = remember(playlists, query) { filterPlaylists(playlists, query) { it.title } }
+                        val shown = rememberFilteredPlaylists(playlists, query) { it.title }
                         if (shown.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.no_playlists_match, query.trim()),

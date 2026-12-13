@@ -673,7 +673,6 @@ private fun DeveloperProfileSheet(
     LaunchedEffect(appContext, refresh) {
         SecretMixtapeRepository.preload(
             context = appContext,
-            loadMetadata = false,
             onCached = { if (refresh == 0) session = it },
             onReady = { updated ->
                 val open = session

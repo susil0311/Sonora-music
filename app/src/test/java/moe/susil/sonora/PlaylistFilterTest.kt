@@ -1,13 +1,24 @@
 package moe.susil.sonora
 
-import moe.susil.sonora.ui.components.filterPlaylists
+import moe.susil.sonora.ui.components.PlaylistSearchIndex
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** Add to playlist's Find a playlist box. */
 class PlaylistFilterTest {
     private val names = listOf("Nepali Rock", "Road Trip", "rock classics", "Beyoncé mix")
-    private fun find(query: String) = filterPlaylists(names, query) { it }
+    private val index = PlaylistSearchIndex(names) { it }
+    private fun find(query: String) = index.find(query)
+
+    @Test
+    fun repeatedQueriesReuseNamesAndPreserveDuplicateRows() {
+        var reads = 0
+        val rows = listOf("Singing", "Rock", "Singing")
+        val search = PlaylistSearchIndex(rows) { reads++; it }
+        assertEquals(listOf("Singing", "Singing"), search.find("s"))
+        assertEquals(listOf("Singing", "Singing"), search.find("sing"))
+        assertEquals(rows.size, reads)
+    }
 
     @Test
     fun everyPlaylistForABlankSearch() = assertEquals(names, find("  "))

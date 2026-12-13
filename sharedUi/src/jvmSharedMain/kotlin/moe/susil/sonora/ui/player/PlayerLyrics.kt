@@ -181,12 +181,6 @@ private fun isRtl(text: String): Boolean {
     return rtlCount > ltrCount
 }
 
-/** Returns the text direction for [text]: LTR by default, RTL when detected. */
-private fun textDirectionFor(text: String): androidx.compose.ui.text.style.TextDirection {
-    return if (isRtl(text)) androidx.compose.ui.text.style.TextDirection.Rtl
-    else androidx.compose.ui.text.style.TextDirection.Ltr
-}
-
 /** Whether [text] carries Arabic-script letters (Persian, Arabic, Urdu…). */
 private fun usesArabicScript(text: String): Boolean = text.any { ch ->
     val code = ch.code
@@ -205,10 +199,14 @@ private fun voiceStyle(
     text: String,
     alignEnd: Boolean,
     laneLocked: Boolean,
-): TextStyle = base.copy(
-    textAlign = if (alignsRight(text, alignEnd, laneLocked)) TextAlign.Right else TextAlign.Left,
-    textDirection = if (isRtl(text)) androidx.compose.ui.text.style.TextDirection.Rtl else androidx.compose.ui.text.style.TextDirection.Ltr,
-)
+): TextStyle {
+    val rtl = isRtl(text)
+    val right = if (laneLocked) alignEnd else rtl
+    return base.copy(
+        textAlign = if (right) TextAlign.Right else TextAlign.Left,
+        textDirection = if (rtl) androidx.compose.ui.text.style.TextDirection.Rtl else androidx.compose.ui.text.style.TextDirection.Ltr,
+    )
+}
 
 /**
  * How far back the part of the playing line that hasn't been sung yet is held.
@@ -495,16 +493,7 @@ private class ScrollRun(val id: Int, val delta: Float, val durationMs: Int) {
  * held breath in one song and half a verse in another, and neither the snap
  * nor the drift is what you want to be reading against.
  */
-private fun scrollLead(lines: List<LyricLine>, positionMs: Long): Long {
-    val current = lines.indexOfLast { it.timeMs <= positionMs }
-    // Before the first line's own timestamp there is no current line to
-    // measure a run-up from. [indexOfLast] answers -1 there, and the guard
-    // below does not catch it: `current + 1` is 0, which is a perfectly real
-    // line, so the elvis never fires and `lines[current]` indexes at -1.
-    //
-    // Only reachable while the playhead is genuinely before the first lyric —
-    // a track paused at 0:00 whose words start a few seconds in, which is
-    // every track that opens on an intro.
+private fun scrollLead(lines: List<LyricLine>, current: Int): Long {
     if (current < 0) return SCROLL_LEAD_MIN_MS
     val next = lines.getOrNull(current + 1) ?: return SCROLL_LEAD_MIN_MS
     val gap = next.timeMs - lines[current].endMs
@@ -597,6 +586,12 @@ internal fun adjustedLyricsPosition(positionMs: Long, offsetMs: Int): Long =
 internal fun adjustedLyricsSeekTarget(lineTimeMs: Long, offsetMs: Int): Long =
     (lineTimeMs + offsetMs.toLong()).coerceAtLeast(0L)
 
+@Composable
+private fun LyricBoundaries.currentBoundary(clock: MutableLongState, leadMs: Long = 0L): Long =
+    remember(this, clock, leadMs) {
+        derivedStateOf { at(clock.longValue + leadMs) }
+    }.value
+
 /**
  * The current lyric, one line, directly above the scrubber — or the line
  * saying why there isn't one.
@@ -612,32 +607,26 @@ internal fun CurrentLyricStrip(
     loadingText: String,
     onClick: () -> Unit,
 ) {
-    // Compute the active lyric text so we can determine RTL direction at the
-    // strip level.  This lets us override the parent Column's forced
-    // CenterHorizontally alignment and flush RTL lines to the right edge.
+    // Direction, label and word highlighting must use the same clock and intro text.
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
-    var stripRtl by remember { mutableStateOf(false) }
-    var activeText by remember { mutableStateOf("") }
-    if (isSynced) {
-        val clock = rememberLyricClock(trackKey, playhead, isPlaying)
-        val index by remember(lines) {
-            derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
-        }
-        val current = lines.getOrNull(index)
-        val instrumental = current == null || current.isGap
-        val firstSung = remember(lines) { lines.indexOfFirst { !it.isGap } }
-        val intro = instrumental && firstSung >= 0 && index < firstSung
-        val introLines = stringArrayResource(Res.array.lyrics_intro_lines)
-        val introLine = remember(trackKey) { introLines.random() }
-        activeText = when {
-            intro -> introLine
-            instrumental -> stringResource(Res.string.instrumental)
-            else -> current.text
-        }
-        stripRtl = isRtl(activeText)
+    val clock = if (isSynced) rememberLyricClock(trackKey, playhead, isPlaying) else null
+    val boundary = if (clock == null) Long.MIN_VALUE else remember(lines) { LyricBoundaries(lines) }.currentBoundary(clock)
+    val index = remember(lines, boundary) {
+        if (clock == null) -1 else lines.indexOfLast { it.timeMs <= boundary }
     }
-
-    val align: Alignment = if (stripRtl) Alignment.CenterStart else Alignment.CenterStart
+    val current = lines.getOrNull(index)
+    val firstSung = remember(lines) { lines.indexOfFirst { !it.isGap } }
+    val introLine = if (isSynced) {
+        val intros = stringArrayResource(Res.array.lyrics_intro_lines)
+        remember(trackKey) { intros.random() }
+    } else ""
+    val text = when {
+        !isSynced -> ""
+        current != null && !current.isGap -> current.text
+        index < firstSung -> introLine
+        else -> stringResource(Res.string.instrumental)
+    }
+    val stripRtl = remember(text) { isRtl(text) }
 
     CompositionLocalProvider(LocalLayoutDirection provides if (stripRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Box(
@@ -652,27 +641,27 @@ internal fun CurrentLyricStrip(
             if (lines.isNotEmpty()) {
                 CurrentLyricLine(
                     lines = lines,
-                    trackKey = trackKey,
-                    playhead = playhead,
-                    isPlaying = isPlaying,
+                    clock = clock,
+                    index = index,
+                    text = text,
+                    stripRtl = stripRtl,
                     durationMs = durationMs,
                     onClick = onClick,
-                    modifier = Modifier
-                        .align(align),
+                    modifier = Modifier.align(Alignment.CenterStart),
                 )
             } else if (lyricsUnavailable) {
                 LyricsUnavailableLine(
                     trackKey = trackKey,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .align(align),
+                        .align(Alignment.CenterStart),
                 )
             } else {
                 LyricsLoadingLine(
                     text = loadingText,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .align(align),
+                        .align(Alignment.CenterStart),
                 )
             }
         }
@@ -1846,10 +1835,10 @@ internal fun LyricsPanel(
     // panel into lanes for it would just be a narrower panel.
     val duet = remember(lines) { lines.any { it.alignment == LyricAlignment.End } }
 
-    val activeRows by remember(lines, isSynced) {
-        derivedStateOf {
-            if (!isSynced) emptyList() else activeLyricRows(lines, clock.longValue)
-        }
+    val boundaries = remember(lines) { if (isSynced) LyricBoundaries(lines) else null }
+    val boundary = boundaries?.currentBoundary(clock) ?: Long.MIN_VALUE
+    val activeRows = remember(lines, boundary) {
+        if (isSynced) activeLyricRows(lines, boundary) else emptyList()
     }
     // The uppermost unfinished vocal owns the scroll anchor until its end,
     // even as later rows begin their own independent highlight animations.
@@ -1862,15 +1851,10 @@ internal fun LyricsPanel(
     //
     // Kept apart from [scrollLine] on purpose: this leads, and the sweep must
     // not. Everything lit by the clock still goes through the real one.
-    val leadLine by remember(lines, isSynced) {
-        derivedStateOf {
-            if (!isSynced) {
-                -1
-            } else {
-                val now = clock.longValue
-                activeLyricRows(lines, now + scrollLead(lines, now)).firstOrNull() ?: -1
-            }
-        }
+    val leadMs = scrollLead(lines, activeRows.lastOrNull() ?: -1)
+    val leadBoundary = if (smoothScroll && boundaries != null) boundaries.currentBoundary(clock, leadMs) else boundary
+    val leadLine = remember(lines, leadBoundary, boundary) {
+        if (leadBoundary == boundary) scrollLine else activeLyricRows(lines, leadBoundary).firstOrNull() ?: -1
     }
     // What the stack arranges itself around. The outgoing line starts dimming
     // as the panel leaves it rather than when its last word ends, so the dim,
@@ -2025,7 +2009,7 @@ internal fun LyricsPanel(
                 // A visible row has a measured offset, so the list can ease
                 // directly to its reading position.
                 visible != null -> {
-                    val span = if (resuming) LYRIC_SETTLE_MS else scrollLead(lines, clock.longValue).toInt()
+                    val span = if (resuming) LYRIC_SETTLE_MS else leadMs.toInt()
                     val distance = (visible.offset - focusOffset(visible.size)).toFloat()
                     if (!resuming) run = ScrollRun(run.id + 1, distance, span)
                     // The same curve the rows catch up on. Two different
@@ -2956,14 +2940,14 @@ private const val LYRIC_FADE_MAX_MS = 700f
 @Composable
 private fun CurrentLyricLine(
     lines: List<LyricLine>,
-    trackKey: Any,
-    playhead: LyricPlayhead,
-    isPlaying: Boolean,
+    clock: MutableLongState?,
+    index: Int,
+    text: String,
+    stripRtl: Boolean,
     durationMs: Long,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     // One line box whatever the script: left to the font, a Devanagari or
     // Gurmukhi line is taller than a Latin one and the credits and artwork
     // above this strip shift up and down as lines change language.
@@ -2974,7 +2958,7 @@ private fun CurrentLyricLine(
             trim = LineHeightStyle.Trim.None,
         ),
     )
-    if (!isSynced) {
+    if (clock == null) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = modifier
@@ -3008,36 +2992,8 @@ private fun CurrentLyricLine(
         return
     }
 
-    val clock = rememberLyricClock(trackKey, playhead, isPlaying)
-
-    val index by remember(lines) {
-        derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
-    }
     val current = lines.getOrNull(index)
-    // Before the first line, and through instrumental breaks, show the note.
     val instrumental = current == null || current.isGap
-    // Everything ahead of the first sung line is the intro — LRC files open on a
-    // bare [00:00.00] gap, so that stretch is gap lines rather than nothing.
-    val firstSung = remember(lines) { lines.indexOfFirst { !it.isGap } }
-    val intro = instrumental && firstSung >= 0 && index < firstSung
-    // The intro gets one of the slang lines; mid-song breaks stay plain.
-    val introLines = stringArrayResource(Res.array.lyrics_intro_lines)
-    // `stringArrayResource` may return a new array on every recomposition.
-    // Keying this selection to that array made the intro copy change whenever
-    // the playback clock recomposed the strip. Pick it once for this track.
-    val introLine = remember(trackKey) { introLines.random() }
-    // The strip is one line and switches the moment the next one is due, so
-    // the answering vocal — where there is one — has nowhere to go: showing
-    // it would mean either cutting it short when the next line arrives or
-    // holding the strip back and leaving a gap before the next line's own
-    // words appear. [LyricsPanel] has the room to draw it properly; here it
-    // is simply left off, same as before this line had a bracket in it.
-    val text = when {
-        intro -> introLine
-        instrumental -> stringResource(Res.string.instrumental)
-        else -> current.text
-    }
-
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
     val smoothScroll by PlayerSettings.smoothLyricsScrolling.collectAsStateWithLifecycle()
@@ -3055,7 +3011,6 @@ private fun CurrentLyricLine(
         animationSpec = tween(durationMillis = 420),
         label = "stripLyricGlow",
     )
-    val stripRtl = isRtl(text)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -3126,7 +3081,7 @@ private fun CurrentLyricLine(
                 SweptLyricLine(
                     line = swept,
                     clock = clock,
-                    style = voiceStyle(stripStyle, text, alignEnd = false, laneLocked = false),
+                    style = voiceStyle(stripStyle, lineText, alignEnd = false, laneLocked = false),
                     dimAlpha = UNSUNG_ALPHA_STRIP,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -3154,26 +3109,13 @@ private fun CurrentLyricLine(
             }
         }
 
-        if (!stripRtl) {
-            Spacer(Modifier.width(6.dp))
-            // Disclosure hint: this strip opens the full lyrics screen.
-            Icon(
-                imageVector = SonoraIcons.ChevronRight,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.5f),
-                modifier = Modifier.size(14.dp),
-            )
-        } else {
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = SonoraIcons.ChevronRight,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.5f),
-                modifier = Modifier
-                    .size(14.dp)
-                    .graphicsLayer { scaleX = -1f },
-            )
-        }
+        Spacer(Modifier.width(6.dp))
+        Icon(
+            imageVector = SonoraIcons.ChevronRight,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.5f),
+            modifier = Modifier.size(14.dp).graphicsLayer { scaleX = if (stripRtl) -1f else 1f },
+        )
     }
 }
 

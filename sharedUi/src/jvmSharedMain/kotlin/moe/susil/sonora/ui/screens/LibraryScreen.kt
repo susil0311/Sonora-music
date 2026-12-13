@@ -14,8 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.SolidColor
-import java.text.Normalizer
-import java.util.Locale
+import moe.susil.sonora.ui.components.rememberFilteredPlaylists
 import moe.susil.sonora.data.model.BrowseItem
 import moe.susil.sonora.data.model.BrowseType
 import moe.susil.sonora.data.model.inPlaylistOrder
@@ -459,10 +458,12 @@ fun LibraryGridPage(
     val playlists = shelf.title == PLAYLISTS
     val gridView = !playlists || viewType == LibraryViewType.GRID
     var query by rememberSaveable(shelf.title, playlistScope, searching) { mutableStateOf("") }
-    val visible = remember(shelf, pinnedPlaylists, librarySort, customPlaylistIds, query) {
-        val ordered = shelf.inLibraryOrder(pinnedPlaylists, librarySort, customPlaylistIds).items
-        if (playlists) filterLibraryItems(ordered, query) else ordered
+    val ordered = remember(shelf, pinnedPlaylists, librarySort, customPlaylistIds) {
+        shelf.inLibraryOrder(pinnedPlaylists, librarySort, customPlaylistIds).items
     }
+    val visible = if (playlists) {
+        rememberFilteredPlaylists(ordered, query) { "${it.title} ${it.subtitle}" }
+    } else ordered
     val cardKeys = remember(visible) { shelfCardKeys(visible) }
     val canCreate = onNewPlaylist != null && query.isBlank()
 
@@ -637,21 +638,6 @@ private fun LibraryFilterField(
                 )
             }
         }
-    }
-}
-
-private val filterMarks = Regex("\\p{M}+")
-private val filterWhitespace = Regex("\\s+")
-
-private fun foldFilterText(text: String): String =
-    Normalizer.normalize(text, Normalizer.Form.NFKD).replace(filterMarks, "").lowercase(Locale.ROOT)
-
-private fun filterLibraryItems(items: List<ShelfItem>, query: String): List<ShelfItem> {
-    val words = foldFilterText(query).split(filterWhitespace).filter { it.isNotEmpty() }
-    if (words.isEmpty()) return items
-    return items.filter { item ->
-        val haystack = foldFilterText("${item.title} ${item.subtitle}")
-        words.all { it in haystack }
     }
 }
 

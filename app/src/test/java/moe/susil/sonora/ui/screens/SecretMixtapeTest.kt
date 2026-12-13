@@ -9,9 +9,14 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 
 class SecretMixtapeTest {
+    private fun defaultSongs(metadata: Map<String, Song> = emptyMap()): List<Song> {
+        val state = SecretMixtapeState(metadata = metadata)
+        return state.entries.map { state.displaySong(it.song) }
+    }
+
     @Test
     fun `the original opener and encores are playable without a metadata lookup`() {
-        val queue = mixtapeQueue(emptyMap())
+        val queue = defaultSongs()
         assertEquals(listOf("_Z6wxp-WPjw", "CTQvEx3ajJA", "VuhgLQUE0aQ", "lkMHudxfO0M", "-nBQFsq9UjQ"), queue.map { it.videoId })
         assertEquals(listOf("Munbe Vaa", "Ennamo Edho", "Hosanna", "Naan Un", "Mudhal Mazhai"), queue.map { it.title })
     }
@@ -20,7 +25,7 @@ class SecretMixtapeTest {
     fun `metadata enriches an exact match and leaves other tracks intact`() {
         val opener = Song("_Z6wxp-WPjw", "Munbe Vaa", "A.R. Rahman", "cover")
         val mismatch = Song("different-id", "Different song", "Other artist", null)
-        val queue = mixtapeQueue(mapOf(opener.videoId to opener, "lkMHudxfO0M" to mismatch))
+        val queue = defaultSongs(mapOf(opener.videoId to opener, "lkMHudxfO0M" to mismatch))
 
         assertSame(opener, queue.first())
         assertEquals("lkMHudxfO0M", queue[3].videoId)
@@ -29,28 +34,11 @@ class SecretMixtapeTest {
     }
 
     @Test
-    fun `prepareMixtapeQueue resolves missing metadata and verifies opener stream`() = runBlocking {
-        val enrichedOpener = Song("_Z6wxp-WPjw", "Munbe Vaa", "A.R. Rahman", "art")
-        val queue = prepareMixtapeQueue(
-            metadata = emptyMap(),
-            fetchSong = { id -> if (id == "_Z6wxp-WPjw") enrichedOpener else null },
-            verifyStream = { id -> id == "_Z6wxp-WPjw" },
-        )
-
-        assertNotNull(queue)
-        assertSame(enrichedOpener, queue!!.first())
-        assertEquals(listOf("_Z6wxp-WPjw", "CTQvEx3ajJA", "VuhgLQUE0aQ", "lkMHudxfO0M", "-nBQFsq9UjQ"), queue.map { it.videoId })
-    }
-
-    @Test
-    fun `prepareMixtapeQueue returns null when opener stream is unavailable`() = runBlocking {
-        val queue = prepareMixtapeQueue(
-            metadata = emptyMap(),
-            fetchSong = { null },
-            verifyStream = { false },
-        )
-
-        assertNull(queue)
+    fun `stream check keeps the selected credits and rejects failed playback`() = runBlocking {
+        val selected = defaultSongs().first()
+        assertSame(selected, prepareMixtapeTrack(selected) { it == selected.videoId })
+        assertNull(prepareMixtapeTrack(selected) { false })
+        assertNull(prepareMixtapeTrack(selected) { throw java.io.IOException() })
     }
 
     @Test
@@ -79,18 +67,17 @@ class SecretMixtapeTest {
     }
 
     @Test
-    fun `prepareMixtapeTrack enriches missing art and verifies stream`() = runBlocking {
-        val seed = Song("lkMHudxfO0M", "Naan Un", "A.R. Rahman", null)
-        val enriched = Song("lkMHudxfO0M", "Naan Un", "A.R. Rahman, Arijit Singh", "art-url")
-
-        val resolved = prepareMixtapeTrack(
-            song = seed,
-            metadata = emptyMap(),
-            fetchSong = { id -> if (id == "lkMHudxfO0M") enriched else null },
-            verifyStream = { id -> id == "lkMHudxfO0M" },
+    fun `artwork fetch skips cached tracks and resolves duplicate sleeves once`() = runBlocking {
+        val (first, second) = defaultSongs()
+        val session = SecretMixtapeState(
+            entries = listOf(first, second, second).map { MixtapeEntry(it) },
+            metadata = mapOf(first.videoId to first),
         )
-
-        assertSame(enriched, resolved)
+        val requests = mutableListOf<String>()
+        SecretMixtapeRepository.loadArtwork(session, { requests += it; second }) { batch ->
+            assertEquals(mapOf(second.videoId to second), batch)
+        }
+        assertEquals(listOf(second.videoId), requests)
     }
 
     @Test
@@ -107,8 +94,10 @@ class SecretMixtapeTest {
                 }
                 """.trimIndent()
             },
-            fetchSong = { id -> Song(id, "Remote Song", "Dev Pick", "cover-url") },
         )
+        SecretMixtapeRepository.loadArtwork(SecretMixtapeRepository.state.value, { id ->
+            Song(id, "Remote Song", "Dev Pick", "cover-url")
+        }) { }
 
         val current = SecretMixtapeRepository.state.value
         assertEquals("Remote Tape", current.title)
@@ -146,7 +135,7 @@ class SecretMixtapeTest {
 
     @Test
     fun `remote playback starts at the selected occurrence and respects the editor order`() {
-        val (a, b, c) = mixtapeQueue(emptyMap())
+        val (a, b, c) = defaultSongs()
         val songs = listOf(a, b, a, c, b, a)
         val tape = SecretMixtapeState(entries = songs.map { MixtapeEntry(it) })
         assertEquals(songs.drop(2), playbackTape(tape, 2, a))
@@ -159,8 +148,10 @@ class SecretMixtapeTest {
             SecretMixtapeRepository.preload(
                 endpointUrl = "https://example.org",
                 fetchRemote = { json },
-                fetchSong = { id -> Song(id, id, "", "art") },
             )
+            SecretMixtapeRepository.loadArtwork(SecretMixtapeRepository.state.value, { id ->
+                Song(id, id, "", "art")
+            }) { }
         }
         refresh("""{"tracks":[{"videoId":"abc123def45"}]}""")
         refresh(null)
@@ -189,7 +180,7 @@ class SecretMixtapeTest {
 
     @Test
     fun `session identity follows duplicate sleeves and ignores an ordinary queue`() {
-        val (a, b) = mixtapeQueue(emptyMap())
+        val (a, b) = defaultSongs()
         val tape = SecretMixtapeState(entries = listOf(a, b, a).map { MixtapeEntry(it) })
         val queue = playbackTape(tape, 0, a, java.util.UUID.randomUUID())
         assertEquals(listOf(0, 1, 2), queue.map { tape.playingPage(it) })
@@ -206,8 +197,8 @@ class SecretMixtapeTest {
                 endpointUrl = "https://retry.example.org",
                 fetchRemote = { raw },
                 onReady = { events += if (it.refreshFailed) "retry" else "ready" },
-                fetchSong = { events += "art"; null },
             )
+            SecretMixtapeRepository.loadArtwork(SecretMixtapeRepository.state.value, { events += "art"; null }) { }
         }
         refresh(null)
         assertEquals("retry", events.first())
@@ -218,14 +209,11 @@ class SecretMixtapeTest {
 
     @Test
     fun `profile refresh accepts display fields without fetching track metadata`() = runBlocking {
-        var requests = 0
         SecretMixtapeRepository.preload(
             endpointUrl = "https://profile.example.org",
-            loadMetadata = false,
             fetchRemote = { """{"tracks":[{"videoId":"abc123def45"}],"labels":{"sessions_creator_name":"Susil"}}""" },
-            fetchSong = { requests++; null },
         )
-        assertEquals(0, requests)
+        assertEquals(emptyMap<String, Song>(), SecretMixtapeRepository.state.value.metadata)
         assertEquals("Susil", SecretMixtapeRepository.state.value.labels["sessions_creator_name"])
     }
 

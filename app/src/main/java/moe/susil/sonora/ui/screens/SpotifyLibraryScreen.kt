@@ -61,7 +61,7 @@ import moe.susil.sonora.sharedui.resources.spotify_logo
 import moe.susil.sonora.ui.components.MessageState
 import moe.susil.sonora.ui.components.PAGE_GUTTER
 import moe.susil.sonora.ui.components.PullToRefresh
-import moe.susil.sonora.ui.components.filterPlaylists
+import moe.susil.sonora.ui.components.rememberFilteredPlaylists
 import moe.susil.sonora.ui.icons.SonoraIcons
 import org.jetbrains.compose.resources.painterResource
 
@@ -106,14 +106,14 @@ fun SpotifyLibraryScreen(
         refreshing = false
     }
 
-    val shownPlaylists = remember(playlists, query, sort) {
-        val filtered = filterPlaylists(playlists, query) { it.name }
+    val ordered = remember(playlists, sort) {
         when (sort) {
-            LibrarySort.DEFAULT -> filtered
-            LibrarySort.TITLE_ASC -> filtered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-            LibrarySort.TITLE_DESC -> filtered.sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name })
+            LibrarySort.DEFAULT -> playlists
+            LibrarySort.TITLE_ASC -> playlists.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            LibrarySort.TITLE_DESC -> playlists.sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name })
         }
     }
+    val shownPlaylists = rememberFilteredPlaylists(ordered, query) { it.name }
 
     PullToRefresh(
         refreshing = refreshing,

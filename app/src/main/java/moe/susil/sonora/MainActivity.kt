@@ -6179,33 +6179,33 @@ private fun SonoraApp(
         }
 
         // ---- Welcome (once; under the sign-in WebView it can open) ----
-        val reduceOnboardingMotion = rememberOnboardingReduceMotion()
-        val onboardingCue = rememberOnboardingWelcomeCueController()
         var onboardingSignInAccepted by rememberSaveable { mutableStateOf(false) }
-        LaunchedEffect(onboardingVisible, player.isPlaying, onboardingCue) {
-            if (!onboardingVisible && player.isPlaying) onboardingCue.stop()
-        }
-        AnimatedVisibility(
-            visibleState = onboardingShown,
-            enter = EnterTransition.None,
-            exit = if (reduceOnboardingMotion) ExitTransition.None else fadeOut(tween(250)),
-        ) {
-            OnboardingScreen(
-                signedIn = signedIn,
-                signInActive = webSession?.mode == WebSessionMode.SIGN_IN,
-                signInAccepted = onboardingSignInAccepted,
-                initialName = remember {
-                    ListenTogether.nickname().ifBlank { account?.name.orEmpty() }
-                },
-                reduceMotion = reduceOnboardingMotion,
-                cue = onboardingCue,
-                onNameChosen = ListenTogether::setNickname,
-                onSignIn = {
-                    onboardingSignInAccepted = false
-                    webSession = WebSessionRequest(WebSessionMode.SIGN_IN, fromOnboarding = true)
-                },
-                onFinish = AppSettings::setOnboardingComplete,
-            )
+        // Keep the controller through the exit transition, then release its lifecycle observers.
+        if (onboardingVisible) {
+            val reduceOnboardingMotion = rememberOnboardingReduceMotion()
+            val onboardingCue = rememberOnboardingWelcomeCueController()
+            AnimatedVisibility(
+                visibleState = onboardingShown,
+                enter = EnterTransition.None,
+                exit = if (reduceOnboardingMotion) ExitTransition.None else fadeOut(tween(250)),
+            ) {
+                OnboardingScreen(
+                    signedIn = signedIn,
+                    signInActive = webSession?.mode == WebSessionMode.SIGN_IN,
+                    signInAccepted = onboardingSignInAccepted,
+                    initialName = remember {
+                        ListenTogether.nickname().ifBlank { account?.name.orEmpty() }
+                    },
+                    reduceMotion = reduceOnboardingMotion,
+                    cue = onboardingCue,
+                    onNameChosen = ListenTogether::setNickname,
+                    onSignIn = {
+                        onboardingSignInAccepted = false
+                        webSession = WebSessionRequest(WebSessionMode.SIGN_IN, fromOnboarding = true)
+                    },
+                    onFinish = AppSettings::setOnboardingComplete,
+                )
+            }
         }
 
         // ---- Google sign-in (full screen WebView) ----
