@@ -95,7 +95,7 @@ internal fun AlbumSleeve(
                 Modifier.size(sleeve * 0.97f).align(Alignment.CenterStart).graphicsLayer {
                     val insertion = (closeProgress() / 0.67f).coerceIn(0f, 1f)
                     translationX = (reveal.toPx() + sleeve.toPx() * 0.03f) * (1f - insertion)
-                }.drawWithCache {
+                }.shadow(4.dp, CircleShape, clip = false).drawWithCache {
                     // The sleeve covers the left side. Map the full duration to the exposed rim.
                     val rim = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
                     onDrawWithContent {
@@ -109,7 +109,7 @@ internal fun AlbumSleeve(
             )
             Box(
                 Modifier.size(sleeve).align(Alignment.CenterStart)
-                    .shadow(5.dp, shape)
+                    .shadow(8.dp, shape, clip = false, spotColor = Color(0xFF481526))
                     .clip(shape)
                     .background(colors.panel),
                 contentAlignment = Alignment.Center,

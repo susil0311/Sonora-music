@@ -671,15 +671,24 @@ private fun DeveloperProfileSheet(
     var refresh by remember { mutableIntStateOf(0) }
     var session by remember { mutableStateOf<SecretMixtapeState?>(null) }
     LaunchedEffect(appContext, refresh) {
-        SecretMixtapeRepository.preload(
-            context = appContext,
-            onCached = { if (refresh == 0) session = it },
-            onReady = { updated ->
-                val open = session
-                session = if (page == DeveloperPage.Profile || open == null) updated
-                else open.copy(refreshFailed = updated.refreshFailed)
-            },
-        )
+        // Retry only while this sheet is open. Keep the visible sleeves stable.
+        var retryDelay = 5_000L
+        do {
+            var retry = false
+            SecretMixtapeRepository.preload(
+                context = appContext,
+                onCached = { if (session == null) session = it },
+                onReady = { updated ->
+                    retry = updated.refreshFailed && updated.hasSavedTracks
+                    val open = session
+                    session = if (page == DeveloperPage.Profile || open == null) updated
+                    else open.copy(refreshFailed = updated.refreshFailed)
+                },
+            )
+            if (!retry) break
+            delay(retryDelay)
+            retryDelay = (retryDelay * 2).coerceAtMost(60_000L)
+        } while (true)
     }
 
     // Adopt a background refresh only after leaving the open sleeves and confirmation.
@@ -704,7 +713,10 @@ private fun DeveloperProfileSheet(
         }
     }
 
-    AboutProfileModal(onDismiss, sheetState, dismissOnBack = page == DeveloperPage.Profile, session = session) {
+    AboutProfileModal(
+        onDismiss, sheetState, dismissOnBack = page == DeveloperPage.Profile,
+        session = session, inlineHandle = page == DeveloperPage.Mixtape,
+    ) {
         BackHandler(enabled = page != DeveloperPage.Profile) { page = DeveloperPage.Profile }
         AnimatedContent(
             targetState = page,
@@ -1018,7 +1030,7 @@ private fun DeveloperProfileContent(
             R.string.sessions_unlock_private,
         )
         Box(Modifier.fillMaxWidth().padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-            TallestSessionBlock(hints.indexOf(hint), hints.size, reduceMotion, center = true) { index ->
+            TallestSessionBlock(hints.indexOf(hint), hints.size, reduceMotion) { index ->
                 Text(
                     sessionText(hints[index]),
                     style = sessionsDisplay(16, 22, italic = true),

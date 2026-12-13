@@ -9,6 +9,23 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 
 class SecretMixtapeTest {
+    @Test
+    fun `sleeve removes only trailing soundtrack credits`() {
+        assertEquals("Song", sessionDisplayTitle("""Song (From "Bheema")"""))
+        assertEquals("Song", sessionDisplayTitle("Song [from “Bheema”]"))
+        assertEquals("Song (Live)", sessionDisplayTitle("Song (Live)"))
+        assertEquals("(From Here)", sessionDisplayTitle("(From Here)"))
+    }
+
+    @Test
+    fun `silent retry requires saved tracks`() {
+        val cached = SecretMixtapeState(source = "cache", refreshFailed = true)
+        assertEquals(true, cached.hasSavedTracks)
+        assertEquals(true, cached.copy(source = "server").hasSavedTracks)
+        assertEquals(false, cached.copy(entries = emptyList()).hasSavedTracks)
+        assertEquals(false, cached.copy(source = "local").hasSavedTracks)
+    }
+
     private fun defaultSongs(metadata: Map<String, Song> = emptyMap()): List<Song> {
         val state = SecretMixtapeState(metadata = metadata)
         return state.entries.map { state.displaySong(it.song) }
