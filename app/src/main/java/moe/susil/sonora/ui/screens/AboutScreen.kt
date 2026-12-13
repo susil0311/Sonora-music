@@ -976,9 +976,20 @@ private fun DeveloperProfileContent(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 16.dp).widthIn(max = 300.dp),
         )
-        SessionsSignature(signature, 28, Modifier.padding(top = 4.dp).drawWithContent {
-            clipRect(right = size.width * ink.value) { this@drawWithContent.drawContent() }
-        })
+        SessionsSignature(
+            signature, 28,
+            Modifier.padding(top = 4.dp)
+                .drawWithContent {
+                    val progress = ink.value
+                    if (progress >= 1f) {
+                        drawContent()
+                    } else {
+                        clipRect(right = size.width * progress) { this@drawWithContent.drawContent() }
+                    }
+                }
+                // Leave room for the script font’s trailing flourish during the reveal.
+                .padding(horizontal = 12.dp, vertical = 3.dp),
+        )
         val telegram = remember(labels) { profileUrl(labels["sessions_creator_telegram"], "t.me") ?: TELEGRAM_URL }
         val instagram = remember(labels) {
             profileUrl(labels["sessions_creator_instagram"], "www.instagram.com", "instagram.com") ?: INSTAGRAM_URL

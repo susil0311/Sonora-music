@@ -753,42 +753,43 @@ internal fun SecretMixtapeContent(
                     Text(stringResource(R.string.sessions_party_tail), color = colors.ink)
                 }
             }
-            SessionPlaybackButton(
-                enabled = canPlay,
-                loading = loading,
-                playing = playing,
-                resumable = isCurrent && !unavailable,
-                unavailable = unavailable,
-                reduceMotion = reduceMotion,
-            ) {
-                if (!preparing && !closing && active && !ListenTogether.state.value.controlsLocked) {
-                    haptics.play(Haptic.Tap)
-                    unavailableId = null
-                    if (isCurrent && player.error == null && onTogglePlayback(player.song?.queueEntryId.orEmpty())) {
-                        return@SessionPlaybackButton
-                    }
-                    preparing = true
-                    playbackScope.launch {
-                        try {
-                            // Preload owns artwork. Never delay playback for a second metadata request.
-                            val resolved = withTimeoutOrNull(RESOLVE_TIMEOUT_MS) {
-                                prepareMixtapeTrack(song)
-                            }
-                            if (!active || closing || pagerState.currentPage != page ||
-                                pagerState.isScrollInProgress || ListenTogether.state.value.controlsLocked
-                            ) return@launch
-                            val room = ListenTogether.state.value
-                            if (room.code != party.code) return@launch
-                            val tape = resolved?.let { playbackTape(mixtape, page, it, UUID.randomUUID()) }.orEmpty()
-                            val queue = if (room.inParty && !includeRest) tape.take(1) else tape
-                            if (queue.isEmpty() || !playTrack(queue)) unavailableId = song.videoId
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            unavailableId = song.videoId
-                        } finally {
-                            preparing = false
+        }
+        Spacer(Modifier.height(6.dp))
+        SessionPlaybackButton(
+            enabled = canPlay,
+            loading = loading,
+            playing = playing,
+            resumable = isCurrent && !unavailable,
+            unavailable = unavailable,
+            reduceMotion = reduceMotion,
+        ) {
+            if (!preparing && !closing && active && !ListenTogether.state.value.controlsLocked) {
+                haptics.play(Haptic.Tap)
+                unavailableId = null
+                if (isCurrent && player.error == null && onTogglePlayback(player.song?.queueEntryId.orEmpty())) {
+                    return@SessionPlaybackButton
+                }
+                preparing = true
+                playbackScope.launch {
+                    try {
+                        // Preload owns artwork. Never delay playback for a second metadata request.
+                        val resolved = withTimeoutOrNull(RESOLVE_TIMEOUT_MS) {
+                            prepareMixtapeTrack(song)
                         }
+                        if (!active || closing || pagerState.currentPage != page ||
+                            pagerState.isScrollInProgress || ListenTogether.state.value.controlsLocked
+                        ) return@launch
+                        val room = ListenTogether.state.value
+                        if (room.code != party.code) return@launch
+                        val tape = resolved?.let { playbackTape(mixtape, page, it, UUID.randomUUID()) }.orEmpty()
+                        val queue = if (room.inParty && !includeRest) tape.take(1) else tape
+                        if (queue.isEmpty() || !playTrack(queue)) unavailableId = song.videoId
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        unavailableId = song.videoId
+                    } finally {
+                        preparing = false
                     }
                 }
             }
