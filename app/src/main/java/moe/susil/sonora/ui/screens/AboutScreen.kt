@@ -638,13 +638,34 @@ private fun DeveloperProfileSheet(
     var envelopeOpening by rememberSaveable { mutableStateOf(false) }
 
     val appContext = LocalContext.current.applicationContext
-    LaunchedEffect(appContext) {
-        SecretMixtapeRepository.preload(context = appContext)
+    val revealHaptics = rememberHaptics()
+    var refresh by remember { mutableIntStateOf(0) }
+    var session by remember { mutableStateOf<SecretMixtapeState?>(null) }
+    LaunchedEffect(appContext, refresh) {
+        SecretMixtapeRepository.preload(
+            context = appContext,
+            onCached = { if (refresh == 0) session = it },
+            onReady = { updated ->
+                val open = session
+                session = if (page == DeveloperPage.Profile || open == null) updated
+                else open.copy(refreshFailed = updated.refreshFailed)
+            },
+        )
+    }
+
+    // Adopt a background refresh only after leaving the open sleeves and confirmation.
+    LaunchedEffect(page) {
+        if (page == DeveloperPage.Profile && session != null) session = SecretMixtapeRepository.state.value
     }
 
     LaunchedEffect(envelopeOpening, reduceMotion) {
         if (envelopeOpening) {
-            if (!reduceMotion) delay(ENVELOPE_OPEN_MS.toLong())
+            if (!reduceMotion) {
+                val unfolding = ENVELOPE_OPEN_MS.toLong() / 2
+                delay(unfolding)
+                revealHaptics.play(Haptic.Tick)
+                delay(ENVELOPE_OPEN_MS.toLong() - unfolding)
+            }
             snapshotFlow {
                 sheetState.currentValue == SheetValue.Expanded || sheetState.targetValue != SheetValue.Expanded
             }.first { it }
@@ -654,7 +675,7 @@ private fun DeveloperProfileSheet(
         }
     }
 
-    AboutProfileModal(onDismiss, sheetState, dismissOnBack = page == DeveloperPage.Profile) {
+    AboutProfileModal(onDismiss, sheetState, dismissOnBack = page == DeveloperPage.Profile, session = session) {
         BackHandler(enabled = page != DeveloperPage.Profile) { page = DeveloperPage.Profile }
         AnimatedContent(
             targetState = page,
@@ -687,17 +708,29 @@ private fun DeveloperProfileSheet(
                         }
                     },
                 )
-                DeveloperPage.Mixtape -> SecretMixtapeContent(
-                    player = player,
-                    active = page == DeveloperPage.Mixtape && sheetState.targetValue == SheetValue.Expanded,
-                    onBack = { page = DeveloperPage.Profile },
-                    onKeepSecret = { if (page == DeveloperPage.Mixtape) page = DeveloperPage.Confirmation },
-                    onTogglePlayback = onToggleMixtapePlayback,
-                    onPlayTrack = { tape ->
-                        page == DeveloperPage.Mixtape &&
-                            sheetState.targetValue == SheetValue.Expanded && onPlayMixtape(tape)
-                    },
-                )
+                DeveloperPage.Mixtape -> {
+                    val ready = session
+                    if (ready == null) {
+                        Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = sessionsColors.rose)
+                        }
+                    } else SecretMixtapeContent(
+                        session = ready,
+                        onRefresh = {
+                            session = null
+                            refresh++
+                        },
+                        player = player,
+                        active = page == DeveloperPage.Mixtape && sheetState.targetValue == SheetValue.Expanded,
+                        onBack = { page = DeveloperPage.Profile },
+                        onKeepSecret = { if (page == DeveloperPage.Mixtape) page = DeveloperPage.Confirmation },
+                        onTogglePlayback = onToggleMixtapePlayback,
+                        onPlayTrack = { tape ->
+                            page == DeveloperPage.Mixtape &&
+                                sheetState.targetValue == SheetValue.Expanded && onPlayMixtape(tape)
+                        },
+                    )
+                }
                 DeveloperPage.Confirmation -> HiddenSessionsConfirmation(
                     reduceMotion = reduceMotion,
                     onDismiss = { page = DeveloperPage.Profile },
@@ -973,6 +1006,7 @@ private fun MixtapeEnvelope(opening: Boolean, reduceMotion: Boolean, onClick: ()
                 }
                 if (sleeve > 0f) {
                     val top = h * (0.12f - 0.74f * sleeve)
+                    drawRoundRect(fold.copy(alpha = 0.32f * sleeve), Offset(w * 0.16f, top + stroke * 2), Size(w * 0.72f, h * 0.9f), corner)
                     drawRoundRect(Color(0xFFFFF7EC), Offset(w * 0.14f, top), Size(w * 0.72f, h * 0.9f), corner)
                     repeat(3) { row ->
                         val y = top + h * (0.14f + row * 0.12f)

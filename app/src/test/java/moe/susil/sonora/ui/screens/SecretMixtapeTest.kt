@@ -186,4 +186,33 @@ class SecretMixtapeTest {
         assertEquals(2, tape.shuffleAfter)
         assertEquals(listOf("My title", "Second"), playbackTape(tape, 0, selected).map { it.title })
     }
+
+    @Test
+    fun `session identity follows duplicate sleeves and ignores an ordinary queue`() {
+        val (a, b) = mixtapeQueue(emptyMap())
+        val tape = SecretMixtapeState(entries = listOf(a, b, a).map { MixtapeEntry(it) })
+        val queue = playbackTape(tape, 0, a, java.util.UUID.randomUUID())
+        assertEquals(listOf(0, 1, 2), queue.map { tape.playingPage(it) })
+        assertNull(tape.playingPage(a.copy(queueEntryId = java.util.UUID.randomUUID().toString())))
+        assertNull(tape.playingPage(queue.first().copy(videoId = b.videoId)))
+        assertNull(tape.copy(entries = tape.entries.dropLast(1)).playingPage(queue.first()))
+    }
+
+    @Test
+    fun `failed refresh signals retry and success clears it before artwork loads`() = runBlocking {
+        val events = mutableListOf<String>()
+        suspend fun refresh(raw: String?) {
+            SecretMixtapeRepository.preload(
+                endpointUrl = "https://retry.example.org",
+                fetchRemote = { raw },
+                onReady = { events += if (it.refreshFailed) "retry" else "ready" },
+                fetchSong = { events += "art"; null },
+            )
+        }
+        refresh(null)
+        assertEquals("retry", events.first())
+        events.clear()
+        refresh("""{"tracks":[{"videoId":"abc123def45"}]}""")
+        assertEquals(listOf("ready", "art"), events)
+    }
 }

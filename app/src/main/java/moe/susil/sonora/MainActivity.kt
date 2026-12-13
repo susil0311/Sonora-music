@@ -246,6 +246,7 @@ import moe.susil.sonora.playback.playBoundedContext
 import moe.susil.sonora.playback.contextEntryKey
 import moe.susil.sonora.playback.toMediaItem
 import moe.susil.sonora.playback.toSong
+import moe.susil.sonora.playback.queueEntryId
 import moe.susil.sonora.playback.toDirectYouTubeMediaItem
 import moe.susil.sonora.playback.toggleAutoplay
 import moe.susil.sonora.playback.toggleShuffle
@@ -2055,10 +2056,10 @@ private fun SonoraApp(
         }
     }
 
-    val toggleSecretMixtapePlayback: (String) -> Boolean = toggle@{ videoId ->
+    val toggleSecretMixtapePlayback: (String) -> Boolean = toggle@{ entryId ->
         val current = controller ?: return@toggle false
         if (refusedByHost() ||
-            current.currentMediaItem?.mediaId != videoId ||
+            current.currentMediaItem?.queueEntryId != entryId ||
             current.playbackState == Player.STATE_IDLE ||
             !current.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
         ) return@toggle false
@@ -2090,7 +2091,12 @@ private fun SonoraApp(
                 source = source,
                 upcomingPartyTracks = upcomingPartyTracks,
             )
-            c.playSongs(timeline, 0)
+            val remaining = tape.drop(1).map { it.copy(queueTier = QueueTier.USER_QUEUE) }
+            if (remaining.isNotEmpty() && timeline.size - 1 + remaining.size > 25) {
+                showQueueNotice(context.getString(R.string.party_queue_full, 25))
+                return@play false
+            }
+            c.playSongs(timeline.take(1) + remaining + timeline.drop(1), 0, preserveOrder = true)
         } else {
             val currentTimeline = player.queue.takeIf { it.size == c.mediaItemCount }
                 ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }

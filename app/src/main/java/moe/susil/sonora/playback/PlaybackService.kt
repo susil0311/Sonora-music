@@ -231,6 +231,22 @@ const val EXTRA_BOUNDED_CONTEXT_SOURCE_TYPE = "sonora.boundedContext.sourceType"
 const val EXTRA_BOUNDED_CONTEXT_SOURCE_ID = "sonora.boundedContext.sourceId"
 const val EXTRA_BOUNDED_CONTEXT_CONTINUATION = "sonora.boundedContext.continuation"
 
+/**
+ * Outer cap on stream resolution. Individual client calls and probes
+ * have their own timeouts, but iterating all seven plus the NewPipe
+ * fallback can accumulate far beyond what a listener should wait.
+ *
+ * The NewPipe fallback alone — a scrape of the watch page, shaped
+ * harder than anything else this app asks Google for — routinely
+ * takes 45-90s on its own when every player client is bot-checked, a
+ * state that has become the common case rather than the rare one. A
+ * cap shorter than that doesn't bound the wait; it cancels the
+ * resolve just as it was about to succeed, and the retry that
+ * follows restarts the same slow walk from zero, so the listener
+ * waits *longer* under a tighter cap than a looser one.
+ */
+internal const val RESOLVE_TIMEOUT_MS = 120_000L
+
 /** Session command used to smoothly swap the current track's version (film vs release). */
 const val ACTION_SWAP_VERSION = "moe.susil.sonora.action.SWAP_VERSION"
 const val EXTRA_SWAP_MEDIA_ITEM = "sonora.swap.media_item"
@@ -11983,21 +11999,6 @@ class PlaybackService : MediaLibraryService() {
         /** More room after a stall than at the start — see the load control. */
         const val RESUME_PLAYBACK_MS = 2_000
 
-        /**
-         * Outer cap on stream resolution. Individual client calls and probes
-         * have their own timeouts, but iterating all seven plus the NewPipe
-         * fallback can accumulate far beyond what a listener should wait.
-         *
-         * The NewPipe fallback alone — a scrape of the watch page, shaped
-         * harder than anything else this app asks Google for — routinely
-         * takes 45-90s on its own when every player client is bot-checked, a
-         * state that has become the common case rather than the rare one. A
-         * cap shorter than that doesn't bound the wait; it cancels the
-         * resolve just as it was about to succeed, and the retry that
-         * follows restarts the same slow walk from zero, so the listener
-         * waits *longer* under a tighter cap than a looser one.
-         */
-        const val RESOLVE_TIMEOUT_MS = 120_000L
 
         /**
          * Cap on offering a YouTube track to a higher-ranked source.

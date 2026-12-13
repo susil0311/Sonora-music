@@ -29,4 +29,6 @@
     <string name="sessions_confirmation_closing">Until the next secret track.</string>
     <string name="sessions_confirmation_signature">— Sonora</string>
     <string name="sessions_dismiss_confirmation">Dismiss confirmation</string>
+    <string name="sessions_refresh_failed">Couldn’t update the mix · Retry</string>
+    <string name="sessions_party_tail">Play the rest of this mix before the room queue</string>
 </resources>

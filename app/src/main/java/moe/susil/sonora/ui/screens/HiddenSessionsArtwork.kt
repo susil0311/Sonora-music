@@ -73,6 +73,7 @@ internal fun AlbumSleeve(
     song: Song,
     labelTint: Color,
     spinning: Boolean,
+    progress: () -> Float?,
     closeProgress: () -> Float,
     modifier: Modifier = Modifier,
 ) {
@@ -94,6 +95,16 @@ internal fun AlbumSleeve(
                 Modifier.size(sleeve * 0.97f).align(Alignment.CenterStart).graphicsLayer {
                     val insertion = (closeProgress() / 0.67f).coerceIn(0f, 1f)
                     translationX = (reveal.toPx() + sleeve.toPx() * 0.03f) * (1f - insertion)
+                }.drawWithCache {
+                    // The sleeve covers the left side. Map the full duration to the exposed rim.
+                    val rim = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
+                    onDrawWithContent {
+                        drawContent()
+                        progress()?.let { fraction ->
+                            drawArc(colors.panel.copy(alpha = 0.42f), -78f, 156f, false, style = rim)
+                            drawArc(Color(0xFFFFB7B0), -78f, 156f * fraction, false, style = rim)
+                        }
+                    }
                 },
             )
             Box(
@@ -299,7 +310,11 @@ internal fun HiddenSessionsConfirmation(reduceMotion: Boolean, onDismiss: () -> 
             }
             SessionsSignature(
                 sessionText(R.string.sessions_confirmation_signature), 25,
-                Modifier.graphicsLayer { alpha = signature.value },
+                Modifier.graphicsLayer {
+                    alpha = signature.value
+                    translationY = (1f - signature.value) * 8.dp.toPx()
+                    rotationZ = (signature.value - 1f) * 3f
+                },
             )
         }
         IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd)) {
