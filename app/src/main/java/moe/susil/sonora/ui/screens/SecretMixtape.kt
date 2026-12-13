@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -76,15 +77,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.concurrent.TimeUnit
@@ -593,223 +596,278 @@ internal fun SecretMixtapeContent(
         }
     }
 
-    Column(
-        Modifier.fillMaxWidth()
-            .sessionsAtmosphere(colors.paper) { atmosphere }
-            .navigationBarsPadding()
-            .padding(horizontal = 24.dp),
-    ) {
-        Box(
-            Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp)
-                .size(32.dp, 3.dp).background(colors.mutedRose.copy(alpha = 0.55f), CircleShape),
-        )
-        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        stringResource(R.string.about_developer_profile_back),
-                        tint = colors.rose,
-                    )
-                }
-                SessionsLabel(sessionText(R.string.sessions_private_collection))
-            }
-            Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
-                Text(sessionText(R.string.sessions_heading_first), style = sessionsDisplay(32, 35), color = colors.ink)
-                Text(sessionText(R.string.sessions_heading_second), style = sessionsDisplay(32, 35, true), color = colors.rose)
-            }
-            Text(
-                mixtape.subtitle
-                    ?: stringResource(R.string.sessions_subtitle),
-                style = OnboardingType.ui(14),
-                color = colors.secondary,
-                modifier = Modifier.padding(top = 3.dp, bottom = 9.dp),
+    // Size the sheet from the window, never from the selected track or playback state.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val sheetHeight = minOf(maxHeight, 780.dp * fontScale)
+        val headingSize = if (sheetHeight < 720.dp) 26 else 32
+        Column(
+            Modifier.fillMaxWidth().height(sheetHeight)
+                .sessionsAtmosphere(colors.paper) { atmosphere }
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp),
+        ) {
+            Box(
+                Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp)
+                    .size(32.dp, 3.dp).background(colors.mutedRose.copy(alpha = 0.55f), CircleShape),
             )
-            SessionsLabel(
-                trackCounter(page + 1, entries.size),
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-
-            HorizontalPager(
-                state = pagerState,
-                key = { pageKeys[it] },
-                userScrollEnabled = canNavigate,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-            ) { index ->
-                val entry = entries.getOrNull(index) ?: return@HorizontalPager
-                val track = mixtape.displaySong(entry.song)
-                val displayed = index == page
-                AlbumSleeve(
-                    song = track,
-                    labelTint = if (displayed) labelTint else Color(0xFF962B45),
-                    spinning = displayed && playing && active && !closing && !reduceMotion,
-                    progress = {
-                        if (displayed && isCurrent && player.durationMs > 0L)
-                            (player.position.positionMs.toFloat() / player.durationMs).coerceIn(0f, 1f)
-                        else null
-                    },
-                    closeProgress = { closeProgress.value },
-                    modifier = Modifier.graphicsLayer {
-                        if (!reduceMotion) {
-                            val distance = kotlin.math.abs(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
-                            val offset = distance.coerceIn(0f, 1f)
-                            alpha = 1f - offset * 0.42f
-                            scaleX = 1f - offset * 0.06f
-                            scaleY = scaleX
+            SessionBody(
+                modifier = Modifier.weight(1f),
+                header = {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                stringResource(R.string.about_developer_profile_back),
+                                tint = colors.rose,
+                            )
                         }
-                    },
-                )
-            }
-
-            TallestSessionBlock(page, entries.size, reduceMotion) { index ->
-                val track = mixtape.displaySong(entries[index].song)
-                Column(Modifier.fillMaxWidth().padding(top = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        SessionsLabel(sessionText(R.string.sessions_private_collection))
+                    }
+                    val first = sessionText(R.string.sessions_heading_first)
+                    val second = sessionText(R.string.sessions_heading_second)
+                    val accent = sessionsDisplay(headingSize, headingSize + 3, italic = true)
+                        .toSpanStyle().copy(color = colors.rose)
                     Text(
-                        sessionDisplayTitle(track.title), style = OnboardingType.ui(21, FontWeight.Bold), color = colors.ink,
-                        textAlign = TextAlign.Center,
+                        text = buildAnnotatedString {
+                            append(first)
+                            append(if (sheetHeight < 720.dp) " " else "\n")
+                            withStyle(accent) { append(second) }
+                        },
+                        style = sessionsDisplay(headingSize, headingSize + 3),
+                        color = colors.ink,
+                        modifier = Modifier.semantics { heading() },
                     )
-                    if (track.artist.isNotBlank()) {
-                        Text(
-                            track.artist, style = OnboardingType.ui(13, FontWeight.Medium, 19),
-                            color = colors.secondary, textAlign = TextAlign.Center,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-
-            if (entries.size > 1) {
-                TrackNavigation(
-                    page, entries.size, canNavigate && !pagerState.isScrollInProgress, reduceMotion,
-                ) { target ->
-                    scope.launch {
-                        if (reduceMotion) pagerState.scrollToPage(target)
-                        else pagerState.animateScrollToPage(target, animationSpec = tween(290, easing = FastOutSlowInEasing))
-                    }
-                }
-            } else {
-                Spacer(Modifier.height(10.dp))
-            }
-
-            SessionsRuledLabel(sessionText(R.string.sessions_between_us), centered = false)
-            TallestSessionBlock(page, entries.size, reduceMotion, slide = true) { index ->
-                val entry = entries[index]
-                if (index == 0) {
-                    mixtape.title?.let { title ->
-                        Text(
-                            title, style = OnboardingType.ui(13, FontWeight.SemiBold),
-                            color = colors.ink, modifier = Modifier.padding(top = 6.dp),
-                        )
-                    }
                     Text(
-                        mixtape.intro
-                            ?: stringResource(R.string.sessions_liner_intro),
-                        style = OnboardingType.ui(13, lineHeight = 19),
+                        mixtape.subtitle
+                            ?: stringResource(R.string.sessions_subtitle),
+                        style = OnboardingType.ui(14),
                         color = colors.secondary,
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 2.dp, bottom = 5.dp),
                     )
-                    mixtape.caption?.let { caption ->
-                        Text(caption, style = OnboardingType.ui(12), color = colors.mutedRose)
+                    SessionsLabel(
+                        trackCounter(page + 1, entries.size),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                },
+                artwork = {
+                    HorizontalPager(
+                        state = pagerState,
+                        key = { pageKeys[it] },
+                        userScrollEnabled = canNavigate,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    ) { index ->
+                        val entry = entries.getOrNull(index) ?: return@HorizontalPager
+                        val track = mixtape.displaySong(entry.song)
+                        val displayed = index == page
+                        AlbumSleeve(
+                            song = track,
+                            labelTint = if (displayed) labelTint else Color(0xFF962B45),
+                            spinning = displayed && playing && active && !closing && !reduceMotion,
+                            progress = {
+                                if (displayed && isCurrent && player.durationMs > 0L)
+                                    (player.position.positionMs.toFloat() / player.durationMs).coerceIn(0f, 1f)
+                                else null
+                            },
+                            closeProgress = { closeProgress.value },
+                            modifier = Modifier.graphicsLayer {
+                                if (!reduceMotion) {
+                                    val distance = kotlin.math.abs(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
+                                    val offset = distance.coerceIn(0f, 1f)
+                                    alpha = 1f - offset * 0.42f
+                                    scaleX = 1f - offset * 0.06f
+                                    scaleY = scaleX
+                                }
+                            },
+                        )
                     }
-                }
-                val note = entry.note ?: mixtape.labels["sessions_note_fallback"] ?: sessionText(
-                    TrackNoteResources[entry.song.videoId] ?: R.string.sessions_note_fallback,
-                )
-                Text(
-                    note, style = sessionsDisplay(16, 23, italic = true), color = colors.rose,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 7.dp),
-                )
-            }
-
-            if (unavailable || party.controlsLocked) {
-                Text(
-                    sessionText(
-                        if (party.controlsLocked) R.string.secret_mixtape_host_locked
-                        else R.string.secret_mixtape_unavailable,
-                    ),
-                    color = colors.secondary,
-                    style = OnboardingType.ui(13),
-                    modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-
-            if (mixtape.refreshFailed && !mixtape.hasSavedTracks) {
-                TextButton(onClick = onRefresh, enabled = canNavigate && !preparing) {
-                    Text(stringResource(R.string.sessions_refresh_failed), color = colors.rose)
-                }
-            }
-            if (party.inParty && !party.controlsLocked && entries.size > 1) {
-                val canIncludeRest = !isCurrent && page < entries.lastIndex
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.Checkbox(
-                        checked = canIncludeRest && includeRest,
-                        onCheckedChange = { includeRest = it },
-                        enabled = canPlay && canIncludeRest,
-                    )
-                    Text(stringResource(R.string.sessions_party_tail), color = colors.ink)
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        SessionPlaybackButton(
-            enabled = canPlay,
-            loading = loading,
-            playing = playing,
-            resumable = isCurrent && !unavailable,
-            unavailable = unavailable,
-            reduceMotion = reduceMotion,
-        ) {
-            if (!preparing && !closing && active && !ListenTogether.state.value.controlsLocked) {
-                haptics.play(Haptic.Tap)
-                unavailableId = null
-                if (isCurrent && player.error == null && onTogglePlayback(player.song?.queueEntryId.orEmpty())) {
-                    return@SessionPlaybackButton
-                }
-                preparing = true
-                playbackScope.launch {
-                    try {
-                        // Preload owns artwork. Never delay playback for a second metadata request.
-                        val resolved = withTimeoutOrNull(RESOLVE_TIMEOUT_MS) {
-                            prepareMixtapeTrack(song)
+                },
+                details = {
+                    TallestSessionBlock(page, entries.size, reduceMotion) { index ->
+                        val track = mixtape.displaySong(entries[index].song)
+                        Column(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                sessionDisplayTitle(track.title), style = OnboardingType.ui(21, FontWeight.Bold), color = colors.ink,
+                                textAlign = TextAlign.Center,
+                            )
+                            if (track.artist.isNotBlank()) {
+                                Text(
+                                    track.artist, style = OnboardingType.ui(13, FontWeight.Medium, 19),
+                                    color = colors.secondary, textAlign = TextAlign.Center,
+                                )
+                            }
                         }
-                        if (!active || closing || pagerState.currentPage != page ||
-                            pagerState.isScrollInProgress || ListenTogether.state.value.controlsLocked
-                        ) return@launch
-                        val room = ListenTogether.state.value
-                        if (room.code != party.code) return@launch
-                        val tape = resolved?.let { playbackTape(mixtape, page, it, UUID.randomUUID()) }.orEmpty()
-                        val queue = if (room.inParty && !includeRest) tape.take(1) else tape
-                        if (queue.isEmpty() || !playTrack(queue)) unavailableId = song.videoId
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        unavailableId = song.videoId
-                    } finally {
-                        preparing = false
+                    }
+
+                    if (entries.size > 1) {
+                        TrackNavigation(
+                            page, entries.size, canNavigate && !pagerState.isScrollInProgress, reduceMotion,
+                        ) { target ->
+                            scope.launch {
+                                if (reduceMotion) pagerState.scrollToPage(target)
+                                else pagerState.animateScrollToPage(target, animationSpec = tween(290, easing = FastOutSlowInEasing))
+                            }
+                        }
+                    } else {
+                        Spacer(Modifier.height(10.dp))
+                    }
+
+                    SessionsRuledLabel(sessionText(R.string.sessions_between_us), centered = false)
+                    TallestSessionBlock(page, entries.size, reduceMotion, slide = true) { index ->
+                        val entry = entries[index]
+                        if (index == 0) {
+                            mixtape.title?.let { title ->
+                                Text(
+                                    title, style = OnboardingType.ui(13, FontWeight.SemiBold),
+                                    color = colors.ink, modifier = Modifier.padding(top = 6.dp),
+                                )
+                            }
+                            Text(
+                                mixtape.intro
+                                    ?: stringResource(R.string.sessions_liner_intro),
+                                style = OnboardingType.ui(13, lineHeight = 19),
+                                color = colors.secondary,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                            mixtape.caption?.let { caption ->
+                                Text(caption, style = OnboardingType.ui(12), color = colors.mutedRose)
+                            }
+                        }
+                        val note = entry.note ?: mixtape.labels["sessions_note_fallback"] ?: sessionText(
+                            TrackNoteResources[entry.song.videoId] ?: R.string.sessions_note_fallback,
+                        )
+                        Text(
+                            note, style = sessionsDisplay(16, 21, italic = true), color = colors.rose,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 7.dp),
+                        )
+                    }
+
+                    if (unavailable || party.controlsLocked) {
+                        Text(
+                            sessionText(
+                                if (party.controlsLocked) R.string.secret_mixtape_host_locked
+                                else R.string.secret_mixtape_unavailable,
+                            ),
+                            color = colors.secondary,
+                            style = OnboardingType.ui(13),
+                            modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+
+                    if (mixtape.refreshFailed && !mixtape.hasSavedTracks) {
+                        TextButton(onClick = onRefresh, enabled = canNavigate && !preparing) {
+                            Text(stringResource(R.string.sessions_refresh_failed), color = colors.rose)
+                        }
+                    }
+                    if (party.inParty && !party.controlsLocked && entries.size > 1) {
+                        val canIncludeRest = !isCurrent && page < entries.lastIndex
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(
+                                checked = canIncludeRest && includeRest,
+                                onCheckedChange = { includeRest = it },
+                                enabled = canPlay && canIncludeRest,
+                            )
+                            Text(stringResource(R.string.sessions_party_tail), color = colors.ink)
+                        }
+                    }
+                },
+            )
+            Spacer(Modifier.height(6.dp))
+            SessionPlaybackButton(
+                enabled = canPlay,
+                loading = loading,
+                playing = playing,
+                resumable = isCurrent && !unavailable,
+                unavailable = unavailable,
+                reduceMotion = reduceMotion,
+            ) {
+                if (!preparing && !closing && active && !ListenTogether.state.value.controlsLocked) {
+                    haptics.play(Haptic.Tap)
+                    unavailableId = null
+                    if (isCurrent && player.error == null && onTogglePlayback(player.song?.queueEntryId.orEmpty())) {
+                        return@SessionPlaybackButton
+                    }
+                    preparing = true
+                    playbackScope.launch {
+                        try {
+                            // Preload owns artwork. Never delay playback for a second metadata request.
+                            val resolved = withTimeoutOrNull(RESOLVE_TIMEOUT_MS) {
+                                prepareMixtapeTrack(song)
+                            }
+                            if (!active || closing || pagerState.currentPage != page ||
+                                pagerState.isScrollInProgress || ListenTogether.state.value.controlsLocked
+                            ) return@launch
+                            val room = ListenTogether.state.value
+                            if (room.code != party.code) return@launch
+                            val tape = resolved?.let { playbackTape(mixtape, page, it, UUID.randomUUID()) }.orEmpty()
+                            val queue = if (room.inParty && !includeRest) tape.take(1) else tape
+                            if (queue.isEmpty() || !playTrack(queue)) unavailableId = song.videoId
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            unavailableId = song.videoId
+                        } finally {
+                            preparing = false
+                        }
                     }
                 }
             }
-        }
-        TextButton(
-            onClick = {
-                if (!closing && active) {
-                    haptics.play(Haptic.Tick)
-                    closing = true
-                    scope.launch {
-                        if (!reduceMotion) closeProgress.animateTo(1f, tween(430, easing = LinearEasing))
-                        keepSecret()
+            TextButton(
+                onClick = {
+                    if (!closing && active) {
+                        haptics.play(Haptic.Tick)
+                        closing = true
+                        scope.launch {
+                            if (!reduceMotion) closeProgress.animateTo(1f, tween(430, easing = LinearEasing))
+                            keepSecret()
+                        }
                     }
-                }
+                },
+                enabled = active && !closing,
+                colors = ButtonDefaults.textButtonColors(contentColor = colors.rose),
+                modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),
+            ) {
+                Text(sessionText(R.string.secret_mixtape_keep), style = OnboardingType.ui(14, FontWeight.Medium))
+            }
+        }
+    }
+}
+
+// Measure text and navigation first. Only unusually long content or a short
+// window needs the scroll fallback, and neither footer action scrolls away.
+@Composable
+private fun SessionBody(
+    modifier: Modifier,
+    header: @Composable () -> Unit,
+    artwork: @Composable () -> Unit,
+    details: @Composable () -> Unit,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val viewport = constraints.maxHeight
+        Layout(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            content = {
+                Column { header() }
+                Box(contentAlignment = Alignment.Center) { artwork() }
+                Column { details() }
             },
-            enabled = active && !closing,
-            colors = ButtonDefaults.textButtonColors(contentColor = colors.rose),
-            modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),
-        ) {
-            Text(sessionText(R.string.secret_mixtape_keep), style = OnboardingType.ui(14, FontWeight.Medium))
+        ) { children, bounds ->
+            val relaxed = bounds.copy(minHeight = 0)
+            val top = children[0].measure(relaxed)
+            val bottom = children[2].measure(relaxed)
+            val remaining = viewport - top.height - bottom.height
+            val art = children[1].measure(relaxed.copy(maxHeight = remaining.coerceAtLeast(88.dp.roundToPx())))
+            val height = maxOf(viewport, top.height + art.height + bottom.height)
+            val gap = height - top.height - bottom.height - art.height
+            layout(bounds.maxWidth, height) {
+                top.placeRelative(0, 0)
+                art.placeRelative(0, top.height + gap / 2)
+                bottom.placeRelative(0, height - bottom.height)
+            }
         }
     }
 }

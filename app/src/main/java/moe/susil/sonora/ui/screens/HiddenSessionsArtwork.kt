@@ -79,7 +79,7 @@ internal fun AlbumSleeve(
 ) {
     val colors = sessionsColors
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val sleeve = minOf(156.dp, maxWidth / 1.47f)
+        val sleeve = minOf(156.dp, maxWidth / 1.47f, maxHeight)
         val reveal = sleeve * 0.43f
         val shape = RoundedCornerShape(9.dp)
         Box(
