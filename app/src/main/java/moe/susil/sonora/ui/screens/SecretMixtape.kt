@@ -1,7 +1,8 @@
 package moe.susil.sonora.ui.screens
 
 import android.provider.Settings
-import androidx.compose.animation.Crossfade
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -725,19 +726,16 @@ internal fun SecretMixtapeContent(
             )
         }
 
-        Crossfade(
-            targetState = song.title to song.artist,
-            animationSpec = if (reduceMotion) snap() else tween(260),
-            label = "Track credits",
-        ) { (title, artist) ->
+        TallestTrackBlock(page, entries.size, reduceMotion, center = true) { index ->
+            val track = mixtape.displaySong(entries[index].song)
             Column(Modifier.fillMaxWidth().padding(top = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    title, style = OnboardingType.ui(21, FontWeight.Bold), color = colors.ink,
+                    track.title, style = OnboardingType.ui(21, FontWeight.Bold), color = colors.ink,
                     textAlign = TextAlign.Center,
                 )
-                if (artist.isNotBlank()) {
+                if (track.artist.isNotBlank()) {
                     Text(
-                        artist, style = OnboardingType.ui(13, FontWeight.Medium, 19),
+                        track.artist, style = OnboardingType.ui(13, FontWeight.Medium, 19),
                         color = colors.secondary, textAlign = TextAlign.Center,
                     )
                 }
@@ -758,37 +756,32 @@ internal fun SecretMixtapeContent(
         }
 
         SessionsRuledLabel(sessionText(R.string.sessions_between_us), centered = false)
-        if (page == 0) {
-            mixtape.title?.let { title ->
+        TallestTrackBlock(page, entries.size, reduceMotion, center = false) { index ->
+            val entry = entries[index]
+            if (index == 0) {
+                mixtape.title?.let { title ->
+                    Text(
+                        title, style = OnboardingType.ui(13, FontWeight.SemiBold),
+                        color = colors.ink, modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
                 Text(
-                    title, style = OnboardingType.ui(13, FontWeight.SemiBold),
-                    color = colors.ink, modifier = Modifier.padding(top = 6.dp),
+                    mixtape.intro
+                        ?: stringResource(R.string.sessions_liner_intro),
+                    style = OnboardingType.ui(13, lineHeight = 19),
+                    color = colors.secondary,
+                    modifier = Modifier.padding(top = 6.dp),
                 )
+                mixtape.caption?.let { caption ->
+                    Text(caption, style = OnboardingType.ui(12), color = colors.mutedRose)
+                }
             }
-            Text(
-                mixtape.intro
-                    ?: stringResource(R.string.sessions_liner_intro),
-                style = OnboardingType.ui(13, lineHeight = 19),
-                color = colors.secondary,
-                modifier = Modifier.padding(top = 6.dp),
+            val note = entry.note ?: mixtape.labels["sessions_note_fallback"] ?: sessionText(
+                TrackNoteResources[entry.song.videoId] ?: R.string.sessions_note_fallback,
             )
-            mixtape.caption?.let { caption ->
-                Text(caption, style = OnboardingType.ui(12), color = colors.mutedRose)
-            }
-        }
-        val note = selectedEntry.note ?: mixtape.labels["sessions_note_fallback"] ?: sessionText(
-            TrackNoteResources[song.videoId] ?: R.string.sessions_note_fallback,
-        )
-        Crossfade(note, animationSpec = if (reduceMotion) snap() else tween(260), label = "Track liner note") {
-            val reveal = remember(it) { Animatable(if (reduceMotion) 1f else 0f) }
-            LaunchedEffect(it, reduceMotion) {
-                if (reduceMotion) reveal.snapTo(1f) else reveal.animateTo(1f, tween(320))
-            }
             Text(
-                it, style = sessionsDisplay(16, 23, italic = true), color = colors.rose,
-                modifier = Modifier.padding(top = 5.dp, bottom = 12.dp).graphicsLayer {
-                    translationY = (1f - reveal.value) * 6.dp.toPx()
-                },
+                note, style = sessionsDisplay(16, 23, italic = true), color = colors.rose,
+                modifier = Modifier.padding(top = 5.dp, bottom = 12.dp),
             )
         }
 
@@ -809,12 +802,13 @@ internal fun SecretMixtapeContent(
                 Text(stringResource(R.string.sessions_refresh_failed), color = colors.rose)
             }
         }
-        if (party.inParty && !party.controlsLocked && !isCurrent && page < entries.lastIndex) {
+        if (party.inParty && !party.controlsLocked && entries.size > 1) {
+            val canIncludeRest = !isCurrent && page < entries.lastIndex
             Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.Checkbox(
-                    checked = includeRest,
+                    checked = canIncludeRest && includeRest,
                     onCheckedChange = { includeRest = it },
-                    enabled = canPlay,
+                    enabled = canPlay && canIncludeRest,
                 )
                 Text(stringResource(R.string.sessions_party_tail), color = colors.ink)
             }
@@ -874,6 +868,53 @@ internal fun SecretMixtapeContent(
             modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),
         ) {
             Text(sessionText(R.string.secret_mixtape_keep), style = OnboardingType.ui(14, FontWeight.Medium))
+        }
+    }
+}
+
+/**
+ * Measure only the text for each sleeve at the real sheet width and font scale.
+ * Reserve the tallest block from the first frame. Only the current and fading
+ * sleeves are placed, and only the current one is exposed to accessibility.
+ */
+@Composable
+private fun TallestTrackBlock(
+    page: Int,
+    count: Int,
+    reduceMotion: Boolean,
+    center: Boolean,
+    content: @Composable (Int) -> Unit,
+) {
+    val opacity = List(count) { index ->
+        animateFloatAsState(
+            targetValue = if (index == page) 1f else 0f,
+            animationSpec = if (reduceMotion) snap() else tween(260),
+            label = "Sleeve text",
+        )
+    }
+    Layout(
+        modifier = Modifier.fillMaxWidth(),
+        content = {
+            repeat(count) { index ->
+                Column(if (index == page) Modifier else Modifier.clearAndSetSemantics { }) {
+                    content(index)
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val blocks = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
+        val tallest = blocks.maxOf { it.height }
+        layout(constraints.maxWidth, tallest) {
+            blocks.forEachIndexed { index, block ->
+                val fade = opacity[index].value
+                if (fade > 0f) {
+                    val y = if (center) (tallest - block.height) / 2 else 0
+                    block.placeRelativeWithLayer(0, y) {
+                        alpha = fade
+                        if (!center) translationY = (1f - fade) * 6.dp.toPx()
+                    }
+                }
+            }
         }
     }
 }
