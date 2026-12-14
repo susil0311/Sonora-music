@@ -1,5 +1,9 @@
 package moe.susil.sonora.ui.screens
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.graphics.lerp
+import moe.susil.sonora.ui.icons.SfIcons
+import moe.susil.sonora.ui.theme.rememberArtworkPalette
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -668,24 +672,33 @@ internal fun InviteSheet(
 ) {
     val code = state.code.orEmpty()
     val song = state.playback.track
-    val colors = MaterialTheme.colorScheme
+    val accent = rememberArtworkPalette(song?.thumbnailUrl).accent
     Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         SheetHeader(title = stringResource(R.string.listen_together_invite_title))
         Spacer(Modifier.height(16.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(colors.primaryContainer, colors.surfaceVariant)))
+            .background(Brush.linearGradient(listOf(lerp(Color.Black, accent, .45f), Color(0xFF18151B))))
             .padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MemberAvatarStack(state.members.map { it.displayName to it.avatarUrl },
-                    state.members.size, Modifier.weight(1f), faceSize = 32.dp)
+                Column(Modifier.weight(1f)) {
+                    MemberAvatarStack(state.members.map { it.displayName to it.avatarUrl },
+                        state.members.size, faceSize = 28.dp, shown = 2)
+                    Spacer(Modifier.height(4.dp))
+                    Text(stringResource(R.string.listen_together_listening, state.members.size, state.maxMembers),
+                        fontSize = 11.sp, color = Color.White)
+                }
                 TextButton(onClick = onCopyCode) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(code, color = colors.onSurface, fontWeight = FontWeight.Bold,
+                        Text(code, color = Color.White, fontWeight = FontWeight.Bold,
                             letterSpacing = 2.sp, fontSize = 18.sp)
-                        Text(stringResource(R.string.copy_code), fontSize = 12.sp, color = colors.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(SfIcons.ContentCopy, null, Modifier.size(14.dp), tint = Color.White)
+                            Text(stringResource(R.string.copy_code), Modifier.padding(start = 5.dp),
+                                fontSize = 12.sp, color = Color.White)
+                        }
                     }
                 }
             }
@@ -694,9 +707,9 @@ internal fun InviteSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PartyCover(song, Modifier.size(56.dp))
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(song.title, color = colors.onSurface, fontWeight = FontWeight.Bold,
+                        Text(song.title, color = Color.White, fontWeight = FontWeight.Bold,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(song.artist, color = colors.onSurfaceVariant, maxLines = 1,
+                        Text(song.artist, color = Color.White.copy(alpha = .85f), maxLines = 1,
                             overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
                     }
                 }

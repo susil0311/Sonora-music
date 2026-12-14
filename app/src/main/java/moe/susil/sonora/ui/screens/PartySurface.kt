@@ -105,7 +105,7 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                         drawCircle(color, 3.dp.toPx())
                     }
                     Spacer(Modifier.width(4.dp))
-                    Text(connection, fontSize = 12.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(connection, fontSize = 12.sp, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             Spacer(Modifier.height(18.dp))
@@ -133,7 +133,7 @@ internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, ope
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         listOf("Invite", "Whispers", "Queue").forEachIndexed { i, label ->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
-                .background(lerp(MaterialTheme.colorScheme.surfaceContainer, accent, .09f))
+                .background(lerp(Color(0xFF18151B), accent, .13f))
                 .clickable(role = Role.Button) {
                     when (i) {
                         0 -> invite()
@@ -142,11 +142,11 @@ internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, ope
                     }
                 }.padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box {
-                    if (i == 1) ChatGlyph(MaterialTheme.colorScheme.onSurface)
-                    else Icon(if (i == 0) SfIcons.Share else SfIcons.PlaylistPlay, null, Modifier.size(22.dp))
+                    if (i == 1) ChatGlyph(Color.White)
+                    else Icon(if (i == 0) SfIcons.Share else SfIcons.PlaylistPlay, null, Modifier.size(22.dp), tint = Color.White)
                     if (i == 1 && unread > 0) Badge(Modifier.align(Alignment.TopEnd).offset(10.dp, (-4).dp)) { Text(unread.toString()) }
                 }
-                Text(label, Modifier.padding(top = 4.dp), fontSize = 12.sp, maxLines = 1)
+                Text(label, Modifier.padding(top = 4.dp), color = Color.White, fontSize = 12.sp, maxLines = 1)
             }
         }
     }

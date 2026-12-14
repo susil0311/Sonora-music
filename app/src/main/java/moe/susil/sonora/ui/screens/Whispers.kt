@@ -347,8 +347,14 @@ private fun WhisperSheet(
                         Spacer(Modifier.width(6.dp))
                         Column {
                             Text("Whispers", fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
-                            Text(if (direct.unread > 0) "${direct.unread} private" else if (live) "• ${online.size} online" else "Reconnecting chat…",
-                                fontSize = 11.sp, color = if (live) accent else Color.LightGray, maxLines = 1)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (live) {
+                                    Box(Modifier.size(6.dp).background(Color(0xFFA0E8C4), CircleShape))
+                                    Spacer(Modifier.width(5.dp))
+                                }
+                                Text(if (direct.unread > 0) "${direct.unread} private" else if (live) "${online.size} online" else "Reconnecting chat…",
+                                    fontSize = 11.sp, color = if (live) accent else Color.LightGray, maxLines = 1)
+                            }
                         }
                     }
                     if (social != null) IconButton(onClick = { panel = "Votes & polls" }) {
@@ -459,6 +465,15 @@ private fun WhisperSheet(
                         color = accent, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
+                Row(
+                    Modifier.align(Alignment.CenterHorizontally).clip(CircleShape)
+                        .clickable { panel = "Chat settings" }.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(SfIcons.Lock, null, Modifier.size(13.dp), tint = Color.LightGray)
+                    Spacer(Modifier.width(6.dp))
+                    Text("End-to-end encrypted", color = Color.LightGray, fontSize = 11.sp)
+                }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(), state = list, reverseLayout = true,
@@ -509,15 +524,6 @@ private fun WhisperSheet(
                                     onReplay = { replay = entry }, reply = { reply = entry })
                             }
                         }
-                        item(key = "encryption") {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                TextButton(onClick = { panel = "Chat settings" }) {
-                                    Icon(SfIcons.Lock, null, Modifier.size(13.dp), tint = Color.LightGray)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("End-to-end encrypted", color = Color.LightGray, fontSize = 11.sp)
-                                }
-                            }
-                        }
                     }
                     if (!atBottom) FilledTonalButton(modifier = Modifier.align(Alignment.BottomCenter),
                         onClick = { scope.launch { if (reduced) list.scrollToItem(0) else list.animateScrollToItem(0) } }) {
@@ -542,14 +548,17 @@ private fun WhisperSheet(
                                 Modifier.size(44.dp).clip(CircleShape).combinedClickable(
                                     enabled = live, onClick = { react(false) }, onLongClick = { react(true) },
                                 ), contentAlignment = Alignment.Center,
-                            ) { Text(symbol, fontSize = 19.sp) }
+                            ) {
+                                if (symbol == "🎶") Icon(SfIcons.MusicNote, "Music notes", Modifier.size(22.dp), tint = accent)
+                                else Text(symbol, fontSize = 19.sp)
+                            }
                         }
                     }
                     val canSend = live && draft.isNotBlank()
-                    val sendTint by animateColorAsState(if (canSend) accent else glass,
+                    val sendTint by animateColorAsState(if (canSend) accent else lerp(glass, accent, .13f),
                         tween(if (reduced) 0 else 160), label = "sendTint")
-                    Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TextField(
+                    Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.foundation.text.BasicTextField(
                             value = draft,
                             onValueChange = { value ->
                                 if (value.length <= 280) draft = value
@@ -559,17 +568,22 @@ private fun WhisperSheet(
                                     lastTyped = now
                                 }
                             },
-                            modifier = Modifier.weight(1f), maxLines = 3, shape = RoundedCornerShape(24.dp),
-                            placeholder = { Text(if (stamp) "At this moment…" else "Message…") },
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = glass, unfocusedContainerColor = glass,
-                                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                                focusedPlaceholderColor = Color.LightGray, unfocusedPlaceholderColor = Color.LightGray,
-                                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = accent,
-                            ),
-                            trailingIcon = {
-                                if (track != null) IconToggleButton(checked = stamp, onCheckedChange = { stamp = it }) {
-                                    Icon(SfIcons.MusicNote, "Include song and timestamp", Modifier.size(19.dp), tint = if (stamp) accent else Color.Gray)
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(glass),
+                            maxLines = 3,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
+                            decorationBox = { inner ->
+                                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                                        if (draft.isEmpty()) Text(if (stamp) "At this moment…" else "Message…",
+                                            color = Color.LightGray, style = MaterialTheme.typography.bodyLarge)
+                                        inner()
+                                    }
+                                    if (track != null) IconToggleButton(checked = stamp, onCheckedChange = { stamp = it }) {
+                                        Icon(SfIcons.MusicNote, "Include song and timestamp", Modifier.size(19.dp),
+                                            tint = if (stamp) accent else Color.LightGray)
+                                    }
                                 }
                             },
                         )
@@ -583,7 +597,7 @@ private fun WhisperSheet(
                                     reply = null
                                 } else notice = Whisper("failed", "rejected")
                             },
-                        ) { Icon(SfIcons.Upload, "Send", tint = if (canSend) Color.Black else Color.Gray) }
+                        ) { Icon(SfIcons.Upload, "Send", tint = if (canSend) Color.Black else Color.LightGray) }
                     }
                 }
             }
@@ -645,7 +659,7 @@ private fun WhisperBubble(
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy((-6).dp)) {
             Column(Modifier.clip(RoundedCornerShape(19.dp, 19.dp, if (mine) 6.dp else 19.dp, if (mine) 19.dp else 6.dp))
-                .background(if (mine) lerp(glass, accent, .23f) else Color.White.copy(alpha = .08f))
+                .background(if (mine) lerp(glass, accent, .30f) else Color.White.copy(alpha = .08f))
                 .combinedClickable(onClick = { actions = !actions }, onLongClick = { actions = true },
                     onDoubleClick = { if (live) ListenTogether.whisper(room, "reaction", "❤️", entry.id) })
                 .padding(horizontal = 13.dp, vertical = 8.dp)) {

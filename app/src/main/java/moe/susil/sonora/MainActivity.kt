@@ -4473,7 +4473,7 @@ private fun SonoraApp(
                         // This is intentionally scoped to Listen together: the
                         // round-trip time is meaningful while coordinating a
                         // party, but would be noise in the rest of the app.
-                        if (route == AppRoute.ListenTogether) {
+                        if (route == AppRoute.ListenTogether && !partyState.inParty) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 8.dp),

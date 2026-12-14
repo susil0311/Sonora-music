@@ -338,7 +338,9 @@ fun ListenTogetherScreen(
                 // sheet that is no longer there.
                 failure = null
             },
-            sheetState = sheetState,
+            sheetState = if (open == PartySheet.Invite) {
+                rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            } else sheetState,
             containerColor = MaterialTheme.colorScheme.background,
         ) {
             when (open) {
@@ -732,31 +734,28 @@ private fun InAParty(
     onSetHostOnlyControl: (Boolean) -> Unit,
     onKick: (String) -> Unit,
 ) {
-    NowPlayingInTheParty(state)
-    WhispersEntry(state, invite = onShare)
+    Column(Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET)) {
+        NowPlayingInTheParty(state)
+        WhispersEntry(state, invite = onShare)
+    }
 
-    SettingsGroup(
-        header = stringResource(R.string.listen_together_code),
-        footer = stringResource(R.string.listen_together_code_footer),
-    ) {
-        Text(
-            text = state.code.orEmpty(),
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-            // Wide tracking because this is a string to be read out loud and
-            // typed by somebody else, not a word to be scanned.
-            letterSpacing = 8.sp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 18.dp, bottom = 14.dp),
-        )
-        RowDivider()
-        SettingsRow(
-            icon = SfIcons.ContentCopy,
-            title = stringResource(R.string.copy_code),
-            onClick = onCopy,
-        )
+    SettingsGroup(header = stringResource(R.string.listen_together_code)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = state.code.orEmpty(),
+                style = MaterialTheme.typography.headlineSmall,
+                letterSpacing = 3.sp,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onCopy) {
+                androidx.compose.material3.Icon(SfIcons.ContentCopy, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.copy_code))
+            }
+        }
         if (state.whispers == null) {
             RowDivider()
             SettingsRow(
