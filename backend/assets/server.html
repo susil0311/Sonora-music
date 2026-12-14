@@ -9,8 +9,8 @@
   <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=17">
-  <script src="/assets/site/home.js?v=17" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=18">
+  <script src="/assets/site/home.js?v=18" defer></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -188,11 +188,18 @@
         <h2>One queue, <em>anywhere.</em></h2>
         <p>Share the queue, chat in Whispers and react to the same beat.</p>
         <div class="room-demo" role="group" aria-label="Simulated listening room">
-          <div class="demo-top"><span class="faces" aria-hidden="true"><b>M</b><b>A</b><b>Y</b></span>Room preview
-            <button type="button" class="demo-toggle" aria-label="Pause room preview" hidden>Ⅱ</button></div>
-          <div class="demo-track"><strong>Munbe Vaa</strong> · A.R. Rahman <time>1:24</time></div>
-          <div class="demo-bar"></div>
-          <div class="chat-line"><span><b>Mira</b> This part gets me every time</span><button aria-label="Send a heart in the preview" hidden>❤️</button></div>
+          <div class="demo-top">
+            <span>Room preview</span>
+            <span class="faces" aria-hidden="true"><b>M</b><b>A</b><b>Y</b></span>
+            <span class="demo-sync">3 in sync</span>
+          </div>
+          <div class="demo-track">
+            <div class="demo-vinyl" aria-hidden="true"><img src="/assets/sonora-logo.png" alt="" width="22" height="22"></div>
+            <div><strong>Munbe Vaa</strong><small>A.R. Rahman</small></div>
+            <button type="button" class="demo-toggle" aria-label="Pause room preview" hidden>Ⅱ</button>
+          </div>
+          <div class="demo-timeline"><time>1:24</time><div class="demo-bar"></div>5:55</div>
+          <div class="chat-line"><span><b>Mira</b> This part gets me every time</span><button type="button" aria-label="Send a heart in the preview" hidden>❤️</button></div>
         </div>
         <a class="button primary" href="/listen-together">Join a room <svg><use href="#arrow"/></svg></a>
       </article>
@@ -291,8 +298,8 @@
   <a href="/#support">Feed our developer</a><a href="/healthz">Server health</a><a href="/api/stats/live">Listening stats</a>
   <div class="notices">
     <p>Sonora is an independent project. It is not affiliated with or endorsed by YouTube, Google or Apple. Use Sonora at your own discretion. See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Service</a>.</p>
-    <p>The album artwork, song titles, artist names, lyrics and audio preview on this site illustrate Sonora’s features. All rights remain with the respective artists, labels, publishers and other rights holders.</p>
-    <p>Built with ❤️ by {{if development}}<button type="button" data-coming-soon aria-live="polite">@susil0311</button>{{else}}<a href="https://github.com/susil0311">@susil0311</a>{{end}}</p>
+    <p>Made with ❤️ by {{if development}}<button type="button" data-coming-soon aria-live="polite">Susil Kumar</button>{{else}}<a href="https://github.com/susil0311">Susil Kumar</a>{{end}}</p>
+    <p>© 2026 Sonora · GPL-3.0</p>
   </div>
 </footer>
 {{if development}}<script src="/assets/site/availability.js?v=2" defer></script>{{end}}

@@ -422,8 +422,8 @@ function heart() {
   setTimeout(() => note.remove(), 1500);
 }
 function tickRoom() {
-  elapsed = (elapsed + 1) % 100;
-  const seconds = 84 + elapsed;
+  elapsed++;
+  const seconds = (84 + elapsed) % 355;
   roomDemo.querySelector('time').textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0');
   roomDemo.style.setProperty('--progress', seconds / 355 * 100 + '%');
   if (elapsed % 4 === 0) {
@@ -456,7 +456,7 @@ if (roomDemo) {
   };
   react.onclick = () => {
     heart();
-    react.textContent = '❤️ 1';
+    react.textContent = '💖';
     clearTimeout(react.reset);
     react.reset = setTimeout(() => { react.textContent = '❤️'; }, 1400);
   };
