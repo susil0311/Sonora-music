@@ -1,0 +1,20 @@
+package moe.susil.sonora.ui.player
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlayerDockTest {
+    @Test fun growthKeepsBothEndpointsAndNeverOvershoots() {
+        assertEquals(0f, dockGrowth(0f), 0f)
+        assertEquals(1f, dockGrowth(1f), 0f)
+        assertTrue(dockGrowth(.01f) < .001f)
+        var previous = 0f
+        for (step in 1..1000) {
+            val t = step / 1000f
+            val growth = dockGrowth(t)
+            assertTrue(growth in previous..t)
+            previous = growth
+        }
+    }
+}

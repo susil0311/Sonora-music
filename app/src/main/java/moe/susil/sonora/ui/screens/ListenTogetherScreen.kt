@@ -425,7 +425,7 @@ fun ListenTogetherScreen(
                 )
 
                 PartySheet.Invite -> InviteSheet(
-                    code = state.code.orEmpty(),
+                    state = state,
                     link = inviteLinkFor(state.code.orEmpty()),
                     onShareLink = {
                         sheet = null

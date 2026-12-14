@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import moe.susil.sonora.data.listentogether.*
 import moe.susil.sonora.ui.icons.SfIcons
+import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.ui.theme.rememberArtworkPalette
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,10 +79,11 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
     val song = state.playback.track
     val accent = rememberArtworkPalette(song?.thumbnailUrl).accent
     val reduced = rememberMixtapeReduceMotion()
+    val lightEffects by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val social = state.whispers?.social?.collectAsStateWithLifecycle()?.value
     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(26.dp))
         .background(lerp(Color.Black, accent, .45f))) {
-        song?.thumbnailUrl?.let { url ->
+        if (!lightEffects) song?.thumbnailUrl?.let { url ->
             AsyncImage(url, null, Modifier.matchParentSize().blur(28.dp), contentScale = ContentScale.Crop, alpha = .4f)
         }
         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
@@ -90,9 +92,21 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy((-9).dp)) {
                     state.members.take(4).forEach { ListenerFace(it, social, lerp(accent, Color.White, .5f), 34.dp, reduced) }
                 }
-                Text(connection, fontSize = 12.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 130.dp).background(Color.Black.copy(alpha = .38f), CircleShape)
-                        .padding(horizontal = 10.dp, vertical = 5.dp))
+                val synced = state.canSyncPlayback && state.clockSynced
+                Row(Modifier.widthIn(max = 150.dp).background(Color.Black.copy(alpha = .38f), CircleShape)
+                    .padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val pulse = if (synced && state.playback.isPlaying && song != null && !reduced && !lightEffects)
+                        rememberInfiniteTransition(label = "room sync").animateFloat(
+                            0f, 1f, infiniteRepeatable(tween(1550, easing = LinearEasing)), label = "sync ring")
+                    else null
+                    Canvas(Modifier.size(16.dp)) {
+                        val color = if (synced) Color(0xFFA0E8C4) else Color(0xFFFFCA8A)
+                        pulse?.value?.let { t -> drawCircle(color, (3f + t * 5f).dp.toPx(), alpha = .55f * (1f - t)) }
+                        drawCircle(color, 3.dp.toPx())
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Text(connection, fontSize = 12.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {

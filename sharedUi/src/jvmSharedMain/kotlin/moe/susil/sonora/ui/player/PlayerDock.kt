@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,8 +37,8 @@ class PlayerDock {
      * on every scroll that folds it, and working out a screen position for each
      * of those frames would be paid for by a player that isn't open.
      */
-    private var miniArt: LayoutCoordinates? = null
-    private var miniArtCorner: Dp = 8.dp
+    private var miniArt by mutableStateOf<LayoutCoordinates?>(null)
+    private var miniArtCorner by mutableStateOf(8.dp)
 
     /**
      * How far the player sheet sits below fully open, in pixels. Set by the
@@ -68,7 +69,9 @@ class PlayerDock {
         if (miniArt === coordinates) miniArt = null
     }
 
-    internal fun hasMiniArt(): Boolean = miniArt?.isAttached == true
+    internal fun hasMiniArt(): Boolean = miniArt?.let {
+        it.isAttached && it.size.width > 0 && it.size.height > 0
+    } == true
 
     /**
      * Both corners mapped through every transform above the cover, not its
@@ -78,10 +81,10 @@ class PlayerDock {
     internal fun miniArtOnScreen(): Rect? {
         val coordinates = miniArt?.takeIf { it.isAttached } ?: return null
         val size = coordinates.size.toSize()
-        return Rect(
-            coordinates.localToScreen(Offset.Zero),
-            coordinates.localToScreen(Offset(size.width, size.height)),
-        )
+        val start = coordinates.localToScreen(Offset.Zero)
+        val end = coordinates.localToScreen(Offset(size.width, size.height))
+        if (!start.isSpecified || !end.isSpecified) return null
+        return Rect(start, end).takeIf { !it.isEmpty && it.width.isFinite() && it.height.isFinite() }
     }
 
     internal fun miniArtCorner(): Dp = miniArtCorner
@@ -115,8 +118,12 @@ class PlayerDock {
     // and every one of those invalidated the page's whole window behind the
     // player: a full redraw, liquid glass and all, for a cover that hadn't
     // changed.
-    private val coversMiniArtState = derivedStateOf { attached && openFraction() > 0f }
+    private val coversMiniArtState = derivedStateOf { attached && hasMiniArt() && openFraction() > 0f }
 }
 
 /** The [PlayerDock] around the player, if its host has a mini player to dock into. */
 val LocalPlayerDock = staticCompositionLocalOf<PlayerDock?> { null }
+
+// Ease the initial growth without delaying the sheet under the finger.
+// The slope returns to 1 at full size, preserving the existing landing.
+internal fun dockGrowth(t: Float): Float = t * t * (2f - t)

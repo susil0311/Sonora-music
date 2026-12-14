@@ -8,6 +8,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,7 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import moe.susil.sonora.data.settings.AppSettings
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -102,8 +104,10 @@ internal fun GlowingAvatar(
     size: Dp = 104.dp,
     glow: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val breathe = rememberInfiniteTransition(label = "partyGlow")
-    val spread by breathe.animateFloat(
+    val lightEffects by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduced = rememberMixtapeReduceMotion()
+    val breathe = if (reduced || lightEffects) null else rememberInfiniteTransition(label = "partyGlow")
+    val spread = breathe?.animateFloat(
         initialValue = 0.92f,
         targetValue = 1.14f,
         animationSpec = infiniteRepeatable(
@@ -112,7 +116,7 @@ internal fun GlowingAvatar(
         ),
         label = "partyGlowSpread",
     )
-    val intensity by breathe.animateFloat(
+    val intensity = breathe?.animateFloat(
         initialValue = 0.35f,
         targetValue = 0.6f,
         animationSpec = infiniteRepeatable(
@@ -132,21 +136,17 @@ internal fun GlowingAvatar(
         Box(
             modifier = Modifier
                 .size(size * 1.75f)
-                .scale(spread)
-                // Blurred as well as faded to transparent: a radial gradient
-                // alone bands visibly on the dark background at this size.
-                //
-                // Unbounded, which is the whole point: the default edge
-                // treatment clips the blur to the layout rectangle, so a glow
-                // that grows past its own box gets a straight edge sliced
-                // across it — a round light inside a visible square, breathing
-                // in and out of its own corners.
-                .blur(28.dp, BlurredEdgeTreatment.Unbounded)
+                .graphicsLayer {
+                    scaleX = spread?.value ?: 1f
+                    scaleY = scaleX
+                    alpha = intensity?.value ?: .4f
+                }
+                .then(if (lightEffects) Modifier else Modifier.blur(28.dp, BlurredEdgeTreatment.Unbounded))
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            glow.copy(alpha = intensity),
-                            glow.copy(alpha = intensity * 0.35f),
+                            glow,
+                            glow.copy(alpha = .35f),
                             Color.Transparent,
                         ),
                     ),
@@ -661,17 +661,48 @@ internal fun JoinConfirmSheet(
  */
 @Composable
 internal fun InviteSheet(
-    code: String,
+    state: ListenTogether.State,
     link: String,
     onShareLink: () -> Unit,
     onCopyCode: () -> Unit,
 ) {
+    val code = state.code.orEmpty()
+    val song = state.playback.track
+    val colors = MaterialTheme.colorScheme
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         SheetHeader(title = stringResource(R.string.listen_together_invite_title))
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(colors.primaryContainer, colors.surfaceVariant)))
+            .padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MemberAvatarStack(state.members.map { it.displayName to it.avatarUrl },
+                    state.members.size, Modifier.weight(1f), faceSize = 32.dp)
+                TextButton(onClick = onCopyCode) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(code, color = colors.onSurface, fontWeight = FontWeight.Bold,
+                            letterSpacing = 2.sp, fontSize = 18.sp)
+                        Text(stringResource(R.string.copy_code), fontSize = 12.sp, color = colors.onSurfaceVariant)
+                    }
+                }
+            }
+            if (song != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PartyCover(song, Modifier.size(56.dp))
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(song.title, color = colors.onSurface, fontWeight = FontWeight.Bold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(song.artist, color = colors.onSurfaceVariant, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
         Button(
             onClick = onShareLink,
             shape = RoundedCornerShape(percent = 50),
@@ -702,25 +733,6 @@ internal fun InviteSheet(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(10.dp))
-                // The code under the square, because the square is useless to
-                // somebody on the phone the party was made on — reading six
-                // characters out is still the fastest way into a party in the
-                // same room.
-                TextButton(
-                    onClick = onCopyCode,
-                    contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
-                    modifier = Modifier.offset(x = (-12).dp),
-                ) {
-                    Text(
-                        text = code,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 3.sp,
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
             }
             QrCode(content = link, size = 132.dp)
         }

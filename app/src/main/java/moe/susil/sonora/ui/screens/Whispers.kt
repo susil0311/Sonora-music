@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -146,7 +147,7 @@ internal fun ChatGlyph(color: Color) {
 }
 
 @Composable
-private fun ReactionFlight(room: WhisperRoom) {
+private fun ReactionFlight(room: WhisperRoom, faces: List<String>, accent: Color) {
     val visible = remember(room) { mutableStateListOf<Whisper>() }
     LaunchedEffect(room) {
         room.events.collect { event ->
@@ -156,20 +157,30 @@ private fun ReactionFlight(room: WhisperRoom) {
             }
         }
     }
-    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))) {
-        visible.forEachIndexed { index, item ->
-            key(item.id) {
-                val progress = remember { Animatable(0f) }
-                LaunchedEffect(Unit) {
-                    progress.animateTo(1f, tween(1750, easing = LinearEasing))
-                    visible.remove(item)
-                }
+    visible.forEach { item ->
+        key(item.id) {
+            val progress = remember { Animatable(0f) }
+            LaunchedEffect(item.id) {
+                progress.animateTo(1f, tween(1300, easing = LinearEasing))
+                visible.remove(item)
+            }
+            val slot = faces.indexOf(item.by)
+            // The header overlaps 28dp portraits by 10dp. Overflow senders
+            // briefly occupy the last slot so their reaction has a source too.
+            val origin = if (slot >= 0) slot else faces.lastIndex.coerceAtLeast(0)
+            Box(Modifier.offset(x = (origin * 18).dp).size(28.dp), contentAlignment = Alignment.Center) {
+                if (slot < 0) Box(Modifier.graphicsLayer {
+                    alpha = ((1f - progress.value) * 4f).coerceAtMost(1f)
+                }) { Portrait(item.name, item.avatarUrl, accent, 28.dp) }
                 repeat(if (item.burst) 3 else 1) { n ->
-                    Text(item.text, fontSize = 24.sp, modifier = Modifier.align(Alignment.BottomEnd).graphicsLayer {
+                    Text(item.text, fontSize = 21.sp, maxLines = 1, modifier = Modifier.graphicsLayer {
                         val t = progress.value
-                        translationY = -t * 112.dp.toPx()
-                        translationX = (sin(t * 5f + index + n) * 12f - n * 24f - 16f).dp.toPx()
-                        alpha = minOf(t * 10f, (1f - t) * 3f, 1f)
+                        val spread = if (item.burst) n - 1 else 0
+                        translationY = (t * 95f - sin(t * 3.14159f) * 12f).dp.toPx()
+                        translationX = (t * (24f + spread * 20f) + sin(t * 6f) * 6f).dp.toPx()
+                        alpha = minOf(t * 12f, (1f - t) * 3f, 1f)
+                        scaleX = .55f + .55f * sin(t * 3.14159f)
+                        scaleY = scaleX
                     })
                 }
             }
@@ -264,12 +275,18 @@ private fun WhisperSheet(
             }
             Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 12.dp)) {
                 Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).size(34.dp, 4.dp).background(Color.DarkGray, CircleShape))
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().zIndex(1f).padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).clickable { panel = "Listeners" }.padding(vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
-                            state.members.take(3).forEach { person ->
-                                ListenerFace(person, social, accent, 28.dp, reduced)
+                        val faces = state.members.take(3)
+                        Box(Modifier.zIndex(1f)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
+                                faces.forEach { person -> ListenerFace(person, social, accent, 28.dp, reduced) }
+                            }
+                            if (live && !reduced && animateReactions && panel.isEmpty()) {
+                                Box(Modifier.matchParentSize()) {
+                                    ReactionFlight(room, faces.map { it.memberId }, accent)
+                                }
                             }
                         }
                         Spacer(Modifier.width(6.dp))
@@ -437,7 +454,6 @@ private fun WhisperSheet(
                         }
                         item { Text("Whispers are end-to-end encrypted. New listeners can only read messages sent after they join. Compare safety codes in Chat settings.", color = Color.Gray, fontSize = 12.sp) }
                     }
-                    if (!reduced && animateReactions) ReactionFlight(room)
                     if (!atBottom) FilledTonalButton(modifier = Modifier.align(Alignment.BottomCenter),
                         onClick = { scope.launch { if (reduced) list.scrollToItem(0) else list.animateScrollToItem(0) } }) {
                         Text(if (history.unread > 0) "↓  ${history.unread} new" else "↓  Latest")

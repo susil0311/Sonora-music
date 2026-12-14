@@ -1105,6 +1105,8 @@ object AppSettings {
      * one here was a measurable slice of cold start.
      */
     fun init(context: Context, authStore: AuthStore) {
+        val memory = context.getSystemService(android.app.ActivityManager::class.java)
+        lowMemoryDevice = memory?.let { it.isLowRamDevice || it.memoryClass <= 128 } == true
         prefs = context.getSharedPreferences("sonora_settings", Context.MODE_PRIVATE)
         this.authStore = authStore
         moveSecretsOutOfSettings()
@@ -1192,7 +1194,11 @@ object AppSettings {
 
     private fun putSecret(key: String, value: String) = authStore.setSettingSecret(key, value)
 
+    private var lowMemoryDevice = false
+
     private fun readAll() {
+        // Only change defaults. Keep saved preferences, shared artwork motion and lyric timing.
+        val lightEffects = lowMemoryDevice && !prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         proxyEnabled.value = prefs.getBoolean(KEY_PROXY_ENABLED, false)
         proxyProtocol.value = runCatching {
             ProxyProtocol.valueOf(prefs.getString(KEY_PROXY_PROTOCOL, null).orEmpty())
@@ -1307,12 +1313,12 @@ object AppSettings {
         squareVideoThumbnails.value = prefs.getBoolean(KEY_SQUARE_VIDEO_THUMBNAILS, false)
         VideoThumbnails.square = squareVideoThumbnails.value
         smartVersionAlignment.value = prefs.getBoolean(KEY_SMART_VERSION_ALIGNMENT, true)
-        reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
+        reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, lightEffects)
         disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
-        glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
+        glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, lightEffects)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
-        lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
+        lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, !lightEffects)
         smoothLyricsScrolling.value = prefs.getBoolean(KEY_SMOOTH_LYRICS_SCROLLING, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)

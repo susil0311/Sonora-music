@@ -8,7 +8,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -27,6 +27,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.susil.sonora.data.listentogether.*
 import moe.susil.sonora.ui.icons.SfIcons
 import kotlin.math.sin
+import kotlinx.coroutines.launch
+import moe.susil.sonora.data.settings.AppSettings
 
 @Composable
 internal fun ListenerFace(person: PartyMember, social: PartySocial?, accent: Color, size: Dp, reduced: Boolean) {
@@ -55,7 +57,8 @@ internal fun ListenerFace(person: PartyMember, social: PartySocial?, accent: Col
 
 @Composable
 internal fun PartyBackdrop(accent: Color, ambient: Boolean, reduced: Boolean) {
-    val phase = if (ambient && !reduced) rememberInfiniteTransition(label = "ambient")
+    val lightEffects by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val phase = if (ambient && !reduced && !lightEffects) rememberInfiniteTransition(label = "ambient")
         .animateFloat(.2f, .8f, infiniteRepeatable(tween(9000), RepeatMode.Reverse), label = "drift") else null
     Canvas(Modifier.fillMaxSize()) {
         drawRect(Brush.radialGradient(listOf(accent.copy(alpha = .15f), Color.Transparent),
@@ -134,13 +137,19 @@ internal fun VotePanel(state: ListenTogether.State, room: WhisperRoom, social: P
 @Composable
 internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer: PartyMember, accent: Color, close: () -> Unit) {
     val direct by room.direct.collectAsStateWithLifecycle()
-    val rows = direct.entries.filter { it.by == peer.memberId || it.recipient == peer.memberId }
+    val rows = remember(direct.entries, peer.memberId) {
+        direct.entries.filter { it.by == peer.memberId || it.recipient == peer.memberId }
+    }
+    val directory by room.crypto.roster.collectAsStateWithLifecycle()
+    val supported = directory?.keys?.containsKey(peer.memberId) == true
+    val ready = peer.connected && state.canMessage && supported
+    val scope = rememberCoroutineScope()
     var draft by remember(peer.memberId) { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     val social by room.social.collectAsStateWithLifecycle()
     val reduced = rememberMixtapeReduceMotion()
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    val latest by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
+    val latest by remember { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 } }
     var travel by remember { mutableFloatStateOf(0f) }
     val slide = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) { if (!reduced) slide.animateTo(1f, tween(210)) }
@@ -171,6 +180,7 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
                 val status = when {
                     !state.canMessage -> "Reconnecting chat…"
                     !peer.connected -> "Offline"
+                    !supported -> "Encrypted chat unavailable"
                     social?.presence?.get(peer.memberId) == "listening" -> "Listening · " + state.playback.track?.title.orEmpty()
                     else -> social?.presence?.get(peer.memberId) ?: "Online"
                 }
@@ -178,36 +188,69 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
             }
             Icon(SfIcons.Lock, "Private conversation", tint = accent, modifier = Modifier.size(17.dp))
         }
-        Text("End-to-end encrypted · Only you and ${peer.displayName} receive these messages. No offline delivery.",
-            fontSize = 12.sp, color = Color.LightGray, modifier = Modifier.padding(vertical = 12.dp))
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, reverseLayout = true) {
-            if (rows.isEmpty()) item {
-                Text("Start a private conversation", color = accent, modifier = Modifier.padding(vertical = 20.dp))
-            }
-            items(rows.asReversed(), key = { it.id }) { message ->
-                val mine = message.by != peer.memberId
-                Box(Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                    contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
-                    Column(Modifier.widthIn(max = 270.dp).background(
-                        if (mine) accent.copy(alpha = .23f) else Color.White.copy(alpha = .09f),
-                        RoundedCornerShape(17.dp)).padding(horizontal = 13.dp, vertical = 8.dp)) {
-                        Text(message.text, color = Color.White)
-                        MessageTime(message, mine, false)
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Color.White.copy(alpha = .08f))
+        Text("End-to-end encrypted · No offline delivery", color = Color.LightGray, fontSize = 12.sp,
+            modifier = Modifier.align(Alignment.CenterHorizontally))
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            if (rows.isEmpty()) {
+                Column(Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Portrait(peer.displayName, peer.avatarUrl, accent, 64.dp)
+                    Text(peer.displayName, Modifier.padding(top = 10.dp), fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Only the two of you can read this chat.", color = Color.LightGray, fontSize = 13.sp)
+                }
+            } else LazyColumn(Modifier.fillMaxSize(), state = list, reverseLayout = true,
+                contentPadding = PaddingValues(vertical = 12.dp)) {
+                itemsIndexed(rows.asReversed(), key = { _, row -> row.id }) { reversedIndex, message ->
+                    val mine = message.by != peer.memberId
+                    val index = rows.lastIndex - reversedIndex
+                    val next = rows.getOrNull(index + 1)
+                    val grouped = next != null && next.by == message.by &&
+                        next.sentAt - message.sentAt in 0L..120000L
+                    Row(Modifier.fillMaxWidth().padding(bottom = if (grouped) 3.dp else 12.dp),
+                        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
+                        verticalAlignment = Alignment.Bottom) {
+                        if (!mine) {
+                            if (grouped) Spacer(Modifier.width(28.dp))
+                            else Portrait(peer.displayName, peer.avatarUrl, accent, 28.dp)
+                            Spacer(Modifier.width(7.dp))
+                        }
+                        val shape = RoundedCornerShape(18.dp, 18.dp,
+                            if (mine && !grouped) 4.dp else 18.dp, if (!mine && !grouped) 4.dp else 18.dp)
+                        Column(Modifier.widthIn(max = 290.dp).background(
+                            if (mine) accent.copy(alpha = .25f) else Color.White.copy(alpha = .09f), shape)
+                            .padding(horizontal = 13.dp, vertical = 9.dp)) {
+                            Text(message.text, color = Color.White, fontSize = 15.sp, lineHeight = 21.sp)
+                            if (!grouped) MessageTime(message, mine, false)
+                        }
                     }
                 }
+            }
+            if (!latest && rows.isNotEmpty()) {
+                val unread = rows.count { it.id in direct.unreadIds }
+                FilledTonalButton(modifier = Modifier.align(Alignment.BottomCenter), onClick = {
+                    scope.launch { if (reduced) list.scrollToItem(0) else list.animateScrollToItem(0) }
+                }) { Text(if (unread > 0) "↓  $unread new" else "↓  Latest") }
             }
         }
         if (error) Text("Message couldn’t be sent.", color = Color(0xFFFFADBA))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextField(value = draft, onValueChange = { if (it.length <= 280) draft = it },
-                modifier = Modifier.weight(1f), shape = RoundedCornerShape(22.dp), maxLines = 3,
+            TextField(value = draft, onValueChange = {
+                if (it.length <= 280) { draft = it; error = false }
+            }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp), maxLines = 3,
                 colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
-                placeholder = { Text(if (peer.connected) "Private message" else "Listener offline") })
-            IconButton(enabled = peer.connected && state.canMessage && draft.isNotBlank(), onClick = {
-                error = !ListenTogether.whisper(room, "direct", draft.trim(), recipient = peer.memberId)
-                if (!error) draft = ""
-            }) { Icon(SfIcons.Upload, "Send privately", tint = if (draft.isBlank()) Color.Gray else accent) }
+                placeholder = { Text(if (ready) "Private message" else "Chat unavailable") })
+            Spacer(Modifier.width(8.dp))
+            val canSend = ready && draft.isNotBlank()
+            IconButton(modifier = Modifier.background(if (canSend) accent else Color.White.copy(alpha = .09f), CircleShape),
+                enabled = canSend, onClick = {
+                    error = !ListenTogether.whisper(room, "direct", draft.trim(), recipient = peer.memberId)
+                    if (!error) draft = ""
+                }) { Icon(SfIcons.Upload, "Send privately", tint = if (canSend) Color.Black else Color.Gray) }
         }
+        if (draft.length >= 240) Text("${draft.length} / 280", Modifier.align(Alignment.End),
+            fontSize = 11.sp, color = Color.LightGray)
     }
 }
 

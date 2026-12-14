@@ -2370,7 +2370,7 @@ fun NowPlayingScreen(
                     size = Size(sleeve.size.width.toFloat(), sleeve.size.height.toFloat()),
                 )
                 val ride = ((mini.top - open.top) / travel).coerceIn(0f, 1f)
-                val rect = lerp(mini, open.translate(0f, offset * ride), t)
+                val rect = lerp(mini, open.translate(0f, offset * ride), dockGrowth(t))
                 // In the player's own pixels, where it sits this frame.
                 return LandscapeDockPose(
                     left = rect.left - anchor.x,
@@ -2387,7 +2387,7 @@ fun NowPlayingScreen(
                     dockFrame.cornerShape(LANDSCAPE_ART_CORNER)
                 } else {
                     val scale = landscapeDockPose()?.scale?.takeIf { it > 0f } ?: 1f
-                    dockFrame.cornerShape(lerp(dock.miniArtCorner(), LANDSCAPE_ART_CORNER, t) / scale)
+                    dockFrame.cornerShape(lerp(dock.miniArtCorner(), LANDSCAPE_ART_CORNER, dockGrowth(t)) / scale)
                 }
             }
 
@@ -3664,7 +3664,7 @@ fun NowPlayingScreen(
                         fun towardsDock(rect: Rect, mini: Rect?): Rect {
                             if (mini == null) return rect
                             val unridden = dockFrame.offset * (1f - dockFrame.ride)
-                            return lerp(mini, rect.translate(0f, -unridden), dockT())
+                            return lerp(mini, rect.translate(0f, -unridden), dockGrowth(dockT()))
                         }
                         // The banner's dissolve, firmed up into the cover's hard edge as
                         // it docks.
@@ -3672,7 +3672,7 @@ fun NowPlayingScreen(
                         fun sleeveCorner(): Dp {
                             val corner = 8.dp * (1f - sleeveShown())
                             val t = dockT()
-                            return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, t)
+                            return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, dockGrowth(t))
                         }
 
                         // The sleeve proper — card, banner and thumbnail in turn, see
