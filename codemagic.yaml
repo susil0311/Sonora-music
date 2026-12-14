@@ -1,0 +1,50 @@
+workflows:
+  android-release:
+    name: Sonora signed Android APKs
+    instance_type: linux_x2
+    environment:
+      java: 17
+      groups:
+        - sonora_release
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Configure Sonora and release signing
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          umask 077
+          if [[ ! "${LISTEN_TOGETHER_SERVER:-}" =~ ^https://[a-zA-Z0-9.-]+/?$ ]]; then
+            echo "Set LISTEN_TOGETHER_SERVER to a public HTTPS origin."
+            exit 1
+          fi
+          : "${KEYSTORE_BASE64:?}" "${KEYSTORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > sonora-release.jks
+          test -s sonora-release.jks
+          cat > keystore.properties <<PROPERTIES
+          storeFile=sonora-release.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          PROPERTIES
+          printf '\nLASTFM_API_KEY=%s\nLASTFM_SECRET=%s\n' "${LASTFM_API_KEY:-}" "${LASTFM_SECRET:-}" >> local.properties
+          chmod +x gradlew
+      - name: Build and check production APKs
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          ./gradlew :app:assembleProdRelease :tv:assembleProdRelease :wearos:assembleProdRelease
+          for pattern in \
+            'app/build/outputs/apk/prod/release/*universal*.apk' \
+            'tv/build/outputs/apk/prod/release/*universal*.apk' \
+            'wearos/build/outputs/apk/prod/release/*.apk'; do
+            compgen -G "$pattern" >/dev/null || { echo "Missing APK matching $pattern"; exit 1; }
+          done
+    artifacts:
+      - app/build/outputs/apk/prod/release/*universal*.apk
+      - tv/build/outputs/apk/prod/release/*universal*.apk
+      - wearos/build/outputs/apk/prod/release/*.apk
