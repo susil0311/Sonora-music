@@ -656,11 +656,14 @@ func TestHomeTourAndPrivacy(t *testing.T) {
 				t.Errorf("Missing tour choice or caption for %s", key)
 			}
 		}
-		if !strings.Contains(body, "Does Sonora collect my data?") ||
-			!strings.Contains(body, "Does Listen Together get my Google login?") ||
-			!strings.Contains(body, "Who can read my Whispers?") ||
-			!strings.Contains(body, `href="/privacy">Read the Privacy Policy`) {
-			t.Error("Missing privacy FAQ or policy link")
+		if strings.Count(body, `<details class="answer"><summary>`) != 5 ||
+			!strings.Contains(body, `href="/privacy">Privacy details`) {
+			t.Error("Expected five FAQ entries and a privacy link")
+		}
+		for _, question := range []string{"What is Sonora?", "Is it free and ad-free?", "Does it work offline?", "Is my data private?", "How do I install or update it?"} {
+			if !strings.Contains(body, "<summary>"+question+"</summary>") {
+				t.Errorf("Missing FAQ question %q", question)
+			}
 		}
 		if strings.Count(body, `class="package" data-device="`) != 3 ||
 			(strings.Contains(body, "Sonora-music/releases") != (mode == "false")) {

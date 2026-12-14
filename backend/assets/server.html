@@ -245,9 +245,6 @@
       <div class="package" data-device="watch"><svg aria-hidden="true"><use href="#i-watch"/></svg><div><strong>Wear OS</strong><small>Wear OS 3+ · API 30+</small></div>
         {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
     </div>
-    <details class="answer"><summary>How do I install Sonora?</summary>
-      <p>Choose the APK for your device. On a phone, open the downloaded file and follow the installer prompts. On a TV or watch, transfer the matching APK and install it with a compatible sideloading tool or ADB. If a button says Releases, open the latest stable release and check its Assets for Sonora, SonoraTV or SonoraWear. Prefer the universal build when available.</p>
-    </details>
   </section>
   <section id="support" class="wrap panel">
     <h3>Feed our developer <small>Pay with UPI</small></h3>
@@ -270,19 +267,21 @@
   <section id="faq" class="wrap section split">
     <h2>Quick <em>answers.</em></h2>
     <div>
-      <details class="answer"><summary>Do I need an account?</summary><p>You can start listening without one. Sign in to access your YouTube Music library or join a Listen Together room.</p></details>
-      <details class="answer"><summary>How do I invite friends?</summary><p>Open Listen Together in Sonora, start a room and share the invite link or six-character code. Friends can open the link on their phones or enter the code <a href="/listen-together">on the room page</a>.</p></details>
-      <details class="answer"><summary>Can I listen offline?</summary><p>Yes. Play local files and music you’ve downloaded in Sonora. Shared rooms need an internet connection.</p></details>
-      <details class="answer"><summary>Does Listen Together get my Google login?</summary>
-        <p>No. When you’re signed in, Sonora can stream songs from YouTube Music using your account on your device. Your Google password and sign-in cookies aren’t sent to the Listen Together server.</p>
+      <details class="answer"><summary>What is Sonora?</summary>
+        <p>An Android music player that streams YouTube Music and matches its colors to your album art.</p>
       </details>
-      <details class="answer"><summary>Does Sonora collect my data?</summary>
-        <p>Listen Together uses your profile, server-specific IDs and playback activity to sync the room. Your Google sign-in stays on your device when you stream through YouTube Music with your account. Updated versions encrypt Whisper messages end to end. Our website host may log IP addresses. <a href="/privacy">Read the Privacy Policy</a>.</p></p>
+      <details class="answer"><summary>Is it free and ad-free?</summary>
+        <p>Yes. Sonora is free and open source under GPL-3.0, with no ads or subscriptions.</p>
       </details>
-      <details class="answer"><summary>Who can read my Whispers?</summary>
-        <p>On updated versions, Whispers are end-to-end encrypted. Room messages go to chat devices in the room when you send them. Private messages go only to you and your recipient. Compare the room safety code in Chat settings with everyone outside Sonora whenever the group changes. The server still sees who messages whom and when.</p></p>
+      <details class="answer"><summary>Does it work offline?</summary>
+        <p>Yes. Play local songs or download favorites for later. Sonora manages the cache automatically.</p>
       </details>
-      <details class="answer"><summary>Where can I report a problem?</summary><p>Visit {{if development}}<button type="button" data-coming-soon aria-live="polite">GitHub Issues</button>{{else}}<a href="https://github.com/susil0311/Sonora-music/issues">GitHub Issues</a>{{end}} and include your device, app version and the steps to reproduce it.</p></details>
+      <details class="answer"><summary>Is my data private?</summary>
+        <p>Your local history stays on your device. Updated apps encrypt Whispers end to end. <a href="/privacy">Privacy details</a></p>
+      </details>
+      <details class="answer"><summary>How do I install or update it?</summary>
+        <p>Get the latest APK <a href="#download">here</a> or from {{if development}}<button type="button" data-coming-soon aria-live="polite">GitHub Releases</button>{{else}}<a href="https://github.com/susil0311/Sonora-music/releases">GitHub Releases</a>{{end}}, then open it to install or update.</p>
+      </details>
     </div>
   </section>
   {{end}}
