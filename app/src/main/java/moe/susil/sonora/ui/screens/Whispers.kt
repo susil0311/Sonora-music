@@ -73,6 +73,7 @@ internal fun WhispersEntry(state: ListenTogether.State, player: Boolean = false,
             contentAlignment = Alignment.Center,
         ) {
             ChatGlyph(Color.White)
+            if (!open) RoomPeek(room, state.you?.memberId, accent, reduced) { open = true }
             if (unread > 0) {
                 val dot = remember { Animatable(if (reduced) 1f else .55f) }
                 LaunchedEffect(unread, reduced) {
@@ -264,6 +265,7 @@ private fun WhisperSheet(
     val direct by room.direct.collectAsStateWithLifecycle()
     var peer by remember(room) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val typingFocus = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     val atBottom by remember { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 } }
     val firstUnread = remember(room) { history.entries.firstOrNull { it.id in history.unreadIds }?.id }
     val initialIds = remember(room) { history.entries.map { it.id }.toSet() }
@@ -272,6 +274,7 @@ private fun WhisperSheet(
     var stamp by remember(track?.videoId) { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("whispers", 0) }
+    var previews by remember { mutableStateOf(prefs.getBoolean("previews", false)) }
     var ambient by remember { mutableStateOf(prefs.getBoolean("ambient", false)) }
     var animateReactions by remember { mutableStateOf(prefs.getBoolean("reactions", true)) }
     var feedback by remember { mutableStateOf(prefs.getBoolean("feedback", false)) }
@@ -315,7 +318,7 @@ private fun WhisperSheet(
     }
     LaunchedEffect(history.entries.lastOrNull()?.id, peer, inbox) {
         if (inbox || peer != null) return@LaunchedEffect
-        if (history.entries.isNotEmpty() && (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 || history.entries.last().by == me)) {
+        if (history.entries.isNotEmpty() && (atBottom || history.entries.last().by == me)) {
             if (reduced) list.scrollToItem(0) else list.animateScrollToItem(0)
         }
     }
@@ -355,7 +358,7 @@ private fun WhisperSheet(
                 key(other.memberId, social?.generation) { PrivateThread(room, state, other, accent) { peer = null } }
                 return@thread
             }
-            Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 12.dp)) {
+            Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 12.dp)) chatContent@ {
                 Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).size(34.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
                 Row(Modifier.fillMaxWidth().zIndex(1f).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).clickable { panel = "Listeners" }.padding(vertical = 5.dp),
@@ -439,6 +442,13 @@ private fun WhisperSheet(
                                     }
                                     social?.let { PartyOptions(room, it, state.you?.isHost == true, live) }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(stringResource(R.string.chat_preview), Modifier.weight(1f))
+                                        Switch(previews, onCheckedChange = {
+                                            previews = it
+                                            prefs.edit().putBoolean("previews", it).apply()
+                                        })
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("Ambient motion", Modifier.weight(1f))
                                         Switch(ambient && !reduced, enabled = !reduced, onCheckedChange = {
                                             ambient = it
@@ -464,12 +474,12 @@ private fun WhisperSheet(
                             }
                         })
                 }
-                if (social?.privateChat == true) {
+                if (social?.privateChat == true && (!typingFocus || inbox)) {
                     ChatTabs(inbox, history.unread, direct.unread, accent, reduced) { inbox = it }
                     if (inbox) {
                         androidx.activity.compose.BackHandler(enabled = panel.isEmpty()) { inbox = false }
                         ConversationList(state, room, direct, outbox, muted, accent, reduced) { peer = it }
-                        return@thread
+                        return@chatContent
                     }
                 }
                 history.entries.find { it.id == social?.pin && it.by !in muted }?.let { pinned ->
@@ -504,7 +514,7 @@ private fun WhisperSheet(
                         color = accent, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Row(
+                if (!typingFocus) Row(
                     Modifier.align(Alignment.CenterHorizontally).clip(CircleShape)
                         .clickable { panel = "Chat settings" }.padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -580,7 +590,7 @@ private fun WhisperSheet(
                             IconButton(onClick = { reply = null }) { Icon(SfIcons.Close, "Cancel reply", Modifier.size(16.dp)) }
                         }
                     }
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    if (!typingFocus) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.SpaceEvenly) {
                         reactions.forEach { symbol ->
                             fun react(burst: Boolean) {
                                 if (ListenTogether.whisper(room, "reaction", symbol, reply?.id.orEmpty(), burst = burst)) reply = null
@@ -797,6 +807,51 @@ internal fun ColumnScope.MessageTime(entry: Whisper, mine: Boolean, animate: Boo
             val status = stringResource(if (delivered) R.string.chat_delivered else R.string.chat_sent)
             Text(if (delivered) "  ✓✓" else "  ✓", Modifier.semantics { contentDescription = status }.graphicsLayer { alpha = tick.value; scaleX = tick.value; scaleY = tick.value },
                 fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+// Only live public messages reach this flow. Never preview a DM or replayed history.
+@Composable
+private fun RoomPeek(room: WhisperRoom, me: String?, accent: Color, reduced: Boolean, open: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("whispers", 0) }
+    var preview by remember(room) { mutableStateOf<Whisper?>(null) }
+    val muted by room.muted.collectAsStateWithLifecycle()
+    LaunchedEffect(room, me) {
+        room.events.collect { event ->
+            if (event.kind == "message" && event.by != me && prefs.getBoolean("previews", false)) {
+                preview = event
+            }
+            if (event.kind == "delete" && event.target == preview?.id) preview = null
+        }
+    }
+    val message = preview ?: return
+    LaunchedEffect(message.id) {
+        delay(3200)
+        preview = null
+    }
+    if (message.by in muted) return
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.ui.window.Popup(
+        alignment = Alignment.BottomCenter,
+        offset = androidx.compose.ui.unit.IntOffset(0, with(density) { (-60).dp.roundToPx() }),
+        onDismissRequest = { preview = null },
+    ) {
+        val entrance = remember { Animatable(if (reduced) 1f else 0f) }
+        LaunchedEffect(Unit) { if (!reduced) entrance.animateTo(1f, tween(180)) }
+        Surface(Modifier.widthIn(max = 280.dp).graphicsLayer {
+            alpha = entrance.value
+            translationY = (1f - entrance.value) * 8.dp.toPx()
+        }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 5.dp) {
+            Row(Modifier.clickable(onClick = open).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Portrait(message.name, message.avatarUrl, accent, 32.dp)
+                Column(Modifier.padding(start = 10.dp)) {
+                    Text(message.name, color = accent, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                    Text(message.text, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
     }
 }

@@ -740,31 +740,21 @@ private fun InAParty(
         WhispersEntry(state, invite = onShare)
     }
 
-    SettingsGroup(header = stringResource(R.string.listen_together_code), headerTopSpacing = 12.dp) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = state.code.orEmpty(),
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.headlineSmall,
-                letterSpacing = 3.sp,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onCopy) {
-                androidx.compose.material3.Icon(SfIcons.ContentCopy, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.copy_code))
-            }
+    Row(Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 8.dp)
+        .clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+        .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.listen_together_code), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(state.code.orEmpty(), style = MaterialTheme.typography.titleLarge,
+                letterSpacing = 3.sp, color = MaterialTheme.colorScheme.onSurface)
         }
-        if (state.whispers == null) {
-            RowDivider()
-            SettingsRow(
-                icon = SfIcons.Share,
-                title = stringResource(R.string.listen_together_invite_friends),
-                onClick = onShare,
-            )
+        androidx.compose.material3.IconButton(onClick = onCopy) {
+            androidx.compose.material3.Icon(SfIcons.ContentCopy, stringResource(R.string.copy_code), Modifier.size(20.dp))
+        }
+        androidx.compose.material3.FilledTonalIconButton(onClick = onShare) {
+            androidx.compose.material3.Icon(SfIcons.Share, stringResource(R.string.listen_together_invite_friends),
+                Modifier.size(20.dp))
         }
     }
 
@@ -782,52 +772,58 @@ private fun InAParty(
                 Text(stringResource(R.string.listen_together_host_controls), Modifier.weight(1f))
                 Text(if (expanded) "−" else "+", style = MaterialTheme.typography.titleLarge)
             }
-            if (expanded) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            val duration = if (rememberMixtapeReduceMotion()) 0 else 210
+            androidx.compose.animation.AnimatedVisibility(
+                visible = expanded,
+                enter = androidx.compose.animation.expandVertically(tween(duration)) + androidx.compose.animation.fadeIn(tween(duration)),
+                exit = androidx.compose.animation.shrinkVertically(tween(duration)) + androidx.compose.animation.fadeOut(tween(duration)),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.listen_together_party_size),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(stringResource(R.string.listen_together_host_controls), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.maxMembers > maxOf(2, state.members.size)) { Text("−", color = MaterialTheme.colorScheme.onSurface) }
-                Text("${state.maxMembers}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
-                TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.maxMembers < 10) { Text("+", color = MaterialTheme.colorScheme.onSurface) }
-            }
-            RowDivider()
-            SettingsRow(
-                icon = SfIcons.Lock,
-                title = stringResource(R.string.listen_together_host_only),
-                subtitle = stringResource(R.string.listen_together_host_only_subtitle),
-                trailing = {
-                    IosSwitch(
-                        checked = state.hostOnlyControl,
-                        onCheckedChange = onSetHostOnlyControl,
-                    )
-                },
-                onClick = { onSetHostOnlyControl(!state.hostOnlyControl) },
-            )
-            state.whispers?.let { room ->
-                val social by room.social.collectAsStateWithLifecycle()
-                social?.let { options ->
-                    RowDivider()
-                    val setPrivate: (Boolean) -> Unit = { allowed ->
-                        ListenTogether.social(room, "privateChat", allowed.toString())
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.listen_together_party_size),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.maxMembers > maxOf(2, state.members.size)) { Text("−", color = MaterialTheme.colorScheme.onSurface) }
+                        Text("${state.maxMembers}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
+                        TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.maxMembers < 10) { Text("+", color = MaterialTheme.colorScheme.onSurface) }
                     }
+                    RowDivider()
                     SettingsRow(
                         icon = SfIcons.Lock,
-                        title = "Allow private chat",
-                        subtitle = "Let listeners message each other during this session",
-                        trailing = { IosSwitch(checked = options.privateChat, onCheckedChange = setPrivate) },
-                        onClick = { setPrivate(!options.privateChat) },
+                        title = stringResource(R.string.listen_together_host_only),
+                        subtitle = stringResource(R.string.listen_together_host_only_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = state.hostOnlyControl,
+                                onCheckedChange = onSetHostOnlyControl,
+                            )
+                        },
+                        onClick = { onSetHostOnlyControl(!state.hostOnlyControl) },
                     )
+                    state.whispers?.let { room ->
+                        val social by room.social.collectAsStateWithLifecycle()
+                        social?.let { options ->
+                            RowDivider()
+                            val setPrivate: (Boolean) -> Unit = { allowed ->
+                                ListenTogether.social(room, "privateChat", allowed.toString())
+                            }
+                            SettingsRow(
+                                icon = SfIcons.Lock,
+                                title = "Allow private chat",
+                                subtitle = "Let listeners message each other during this session",
+                                trailing = { IosSwitch(checked = options.privateChat, onCheckedChange = setPrivate) },
+                                onClick = { setPrivate(!options.privateChat) },
+                            )
+                        }
+                    }
                 }
-            }
             }
             RowDivider()
         }

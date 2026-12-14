@@ -14,4 +14,6 @@
     <string name="chat_dm">தனிப்பட்ட செய்தி</string>
     <string name="chat_message">செய்தி…</string>
     <string name="chat_encrypted">முனையிலிருந்து முனை வரை மறையாக்கம்</string>
+    <string name="chat_preview">பிளேயரில் அறைச் செய்திகளின் முன்னோட்டம்</string>
+    <string name="chat_emoji">எமோஜியைத் தேர்வு செய்க</string>
 </resources>

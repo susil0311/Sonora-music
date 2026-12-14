@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.screens
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.widget.Toast
 import androidx.compose.ui.res.stringResource
 import moe.susil.sonora.R
@@ -153,6 +155,8 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
     val colors = MaterialTheme.colorScheme
     var draft by remember(peer.memberId) { mutableStateOf(room.draft(peer.memberId)) }
     var error by remember { mutableStateOf(false) }
+    var emojis by remember { mutableStateOf(false) }
+    val emojiLabel = stringResource(R.string.chat_emoji)
     val social by room.social.collectAsStateWithLifecycle()
     val reduced = rememberMixtapeReduceMotion()
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -264,6 +268,19 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
             }
         }
         if (error) Text("Message couldn’t be sent.", color = colors.error)
+        if (emojis) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                listOf("❤️", "🫶", "🎶", "🔥", "🥹", "😂", "✨", "🎧", "💃", "🕺").forEach { symbol ->
+                    IconButton(onClick = {
+                        val next = draft + symbol
+                        if (next.codePointCount(0, next.length) <= 280) {
+                            draft = next
+                            room.saveDraft(peer.memberId, next)
+                        }
+                    }) { Text(symbol, fontSize = 22.sp) }
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextField(value = draft, onValueChange = {
                 if (it.codePointCount(0, it.length) <= 280) {
@@ -273,6 +290,12 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
                 }
             }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp), maxLines = 3,
                 colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
+                leadingIcon = {
+                    IconToggleButton(checked = emojis, onCheckedChange = { emojis = it },
+                        modifier = Modifier.semantics { contentDescription = emojiLabel }) {
+                        Text(if (emojis) "×" else "☺", fontSize = 23.sp)
+                    }
+                },
                 placeholder = { Text(stringResource(if (ready) R.string.chat_dm else R.string.chat_offline)) })
             Spacer(Modifier.width(8.dp))
             val canSend = ready && draft.isNotBlank()

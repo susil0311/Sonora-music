@@ -16,7 +16,7 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      - run: go test -race ./...
+      - run: go test -race ./... && go test -run ^$ -bench BenchmarkDirectReceipt -benchmem ./party
         working-directory: backend
   android:
     runs-on: ubuntu-latest
@@ -27,4 +27,4 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - run: bash gradlew :app:testDevDebugUnitTest :app:assembleDevDebug
+      - run: bash gradlew --stacktrace :app:testDevDebugUnitTest :app:assembleDevDebug
