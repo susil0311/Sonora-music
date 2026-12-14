@@ -71,6 +71,9 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -165,6 +168,11 @@ internal fun FirstTrackTicket(
     onComplete: () -> Unit,
 ) {
     val claimReveal = remember { BringIntoViewRequester() }
+    var emptyAttempts by remember { mutableStateOf(0) }
+    // IME Next and the main action follow the same validation path.
+    val claim: () -> Unit = {
+        if (name.isBlank()) emptyAttempts++ else onClaim()
+    }
     val flip by animateFloatAsState(
         if (welcomed) 1f else 0f, if (reduceMotion) snap() else tween(380), label = "passTurn",
     )
@@ -192,7 +200,7 @@ internal fun FirstTrackTicket(
                         TrackTwoContent(onboardingNameToSave(name, skipName).orEmpty(), reduceMotion || !welcomed)
                     }
                 } else {
-                    TrackOneContent(name, interactive && !welcomed, reduceMotion, intro, claimReveal, onNameChange, onClaim)
+                    TrackOneContent(name, interactive && !welcomed, reduceMotion, intro, claimReveal, emptyAttempts, onNameChange, claim)
                 }
             }
         }
@@ -211,7 +219,7 @@ internal fun FirstTrackTicket(
                 if (showWelcome) {
                     TrackTwoStub(signedIn, connecting, live, reduceMotion, onConnect, onComplete)
                 } else {
-                    TrackOneStub(name.trim(), live, reduceMotion, claimReveal, onClaim)
+                    TrackOneStub(name.trim(), live, reduceMotion, claimReveal, claim, onSkip = onClaim)
                 }
             }
         }
@@ -327,6 +335,7 @@ private fun TrackOneContent(
     reduceMotion: Boolean,
     intro: FirstTrackIntro,
     claimReveal: BringIntoViewRequester,
+    emptyAttempts: Int,
     onNameChange: (String) -> Unit,
     onClaim: () -> Unit,
 ) {
@@ -368,7 +377,7 @@ private fun TrackOneContent(
                 )
             }
         }
-        ListenerNameField(name, interactive, reduceMotion, claimReveal, onNameChange, onClaim)
+        ListenerNameField(name, interactive, reduceMotion, claimReveal, emptyAttempts, onNameChange, onClaim)
         DecorativeAudioWaveform()
     }
 }
@@ -379,10 +388,23 @@ private fun ListenerNameField(
     enabled: Boolean,
     reduceMotion: Boolean,
     claimReveal: BringIntoViewRequester,
+    emptyAttempts: Int,
     onNameChange: (String) -> Unit,
     onClaim: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    val ime = LocalSoftwareKeyboardController.current
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(emptyAttempts) {
+        if (emptyAttempts == 0 || !enabled || name.isNotBlank()) return@LaunchedEffect
+        focus.requestFocus()
+        ime?.show()
+        if (!reduceMotion) {
+            shake.snapTo(0f)
+            for (x in listOf(-6f, 5f, -4f, 2f, 0f)) shake.animateTo(x, tween(48))
+        }
+    }
     val reveal = remember { BringIntoViewRequester() }
     val density = LocalDensity.current
     val keyboard = WindowInsets.ime.getBottom(density)
@@ -415,6 +437,8 @@ private fun ListenerNameField(
             ),
             keyboardActions = KeyboardActions(onNext = { onClaim() }, onDone = { onClaim() }),
             modifier = Modifier.fillMaxWidth().bringIntoViewRequester(reveal)
+                .focusRequester(focus)
+                .graphicsLayer { translationX = shake.value.dp.toPx() }
                 .onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = label },
             decorationBox = { field ->
@@ -637,13 +661,17 @@ private fun TrackOneStub(
     reduceMotion: Boolean,
     claimReveal: BringIntoViewRequester,
     onClaim: () -> Unit,
+    onSkip: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.fillMaxWidth().bringIntoViewRequester(claimReveal)) {
             OnboardingPrimaryButton(
-                stringResource(if (name.isBlank()) R.string.pass_skip else R.string.pass_claim),
-                live, reduceMotion, onClaim,
+                stringResource(R.string.pass_claim), live, reduceMotion, onClaim,
+                muted = name.isBlank(),
             )
+        }
+        if (name.isBlank()) {
+            OnboardingSecondaryButton(stringResource(R.string.pass_skip), live, reduceMotion, onSkip)
         }
         Text(
             if (name.isBlank()) stringResource(R.string.pass_side_a) else stringResource(R.string.pass_preview, name),
@@ -723,12 +751,13 @@ private fun OnboardingPrimaryButton(
     onClick: () -> Unit,
     provider: Boolean = false,
     loading: Boolean = false,
+    muted: Boolean = false,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
-    val active = enabled || loading
+    val active = (enabled && !muted) || loading
     val scale by animateFloatAsState(
-        if (enabled && pressed) 0.98f else 1f,
+        if (active && pressed) 0.98f else 1f,
         if (reduceMotion) snap() else tween(if (pressed) 90 else 140), label = "passPress",
     )
     val fillSpec = if (reduceMotion) snap<Color>() else tween<Color>(210)
@@ -751,13 +780,13 @@ private fun OnboardingPrimaryButton(
     )
     // Arrow nudge plays once when the button turns valid, never per keystroke.
     val nudge = remember { Animatable(0f) }
-    var wasEnabled by remember { mutableStateOf(enabled) }
-    LaunchedEffect(enabled) {
-        if (enabled && !wasEnabled && !reduceMotion) {
+    var wasEnabled by remember { mutableStateOf(active) }
+    LaunchedEffect(active) {
+        if (active && !wasEnabled && !reduceMotion) {
             nudge.animateTo(3f, tween(100))
             nudge.animateTo(0f, tween(110))
         }
-        wasEnabled = enabled
+        wasEnabled = active
     }
     val connecting = stringResource(R.string.pass_connecting)
     Row(
@@ -792,6 +821,21 @@ private fun OnboardingPrimaryButton(
                 modifier = Modifier.size(20.dp).offset { IntOffset(nudge.value.dp.roundToPx(), 0) },
             )
         }
+    }
+}
+
+@Composable
+private fun OnboardingSecondaryButton(label: String, enabled: Boolean, reduceMotion: Boolean, onClick: () -> Unit) {
+    val ink by animateColorAsState(
+        if (enabled) OnboardingColors.Cherry else OnboardingColors.DisabledText,
+        if (reduceMotion) snap() else tween(210), label = "passSecondaryInk",
+    )
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(ButtonShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = OnboardingType.ui(14, FontWeight.SemiBold, 18), color = ink, textAlign = TextAlign.Center)
     }
 }
 
