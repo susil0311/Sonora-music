@@ -185,14 +185,14 @@ function refreshVideo(video) {
   const shown = visible.has(video) && !document.hidden && !video.hidden;
   const suspended = conserve() && !manual.has(video);
   const start = startButtons.get(video);
-  start.hidden = video.hidden || !suspended;
+  if (start) start.hidden = video.hidden || !suspended;
   if (!shown || suspended) {
     video.pause();
     video.muted = true;
     if (!shown) manual.delete(video);
   } else if (video.paused) {
     video.play().catch(() => {
-      if (video.paused) start.hidden = video.hidden;
+      if (start && video.paused) start.hidden = video.hidden;
     });
   }
 }
@@ -274,7 +274,7 @@ if (tourScreen) {
   let start, swiped = false;
   phone.addEventListener('pointerdown', e => {
     swiped = false;
-    if (e.isPrimary && !e.target.closest('.sound,.start-demo')) start = [e.clientX,e.clientY];
+    if (e.isPrimary && !e.target.closest('.sound')) start = [e.clientX,e.clientY];
   });
   phone.addEventListener('pointercancel', () => { start = null; });
   phone.addEventListener('pointerup', e => {
@@ -374,18 +374,21 @@ audio?.addEventListener('play', () => muteDemos());
 for (const video of demos) {
   const button = video.nextElementSibling;
   if (!button?.matches('.sound')) continue;
-  const start = document.createElement('button');
-  start.className = 'start-demo';
-  start.textContent = '▶';
-  start.setAttribute('aria-label', 'Play ' + video.getAttribute('aria-label'));
-  start.hidden = true;
-  button.after(start);
-  startButtons.set(video, start);
-  start.onclick = () => {
-    manual.add(video);
-    video.play().catch(() => { start.hidden = false; });
-  };
-  video.addEventListener('playing', () => { start.hidden = true; });
+  // The app tour uses a single sound control. Keep the separate card preview unchanged.
+  if (!video.closest('.tour-phone')) {
+    const start = document.createElement('button');
+    start.className = 'start-demo';
+    start.textContent = '▶';
+    start.setAttribute('aria-label', 'Play ' + video.getAttribute('aria-label'));
+    start.hidden = true;
+    button.after(start);
+    startButtons.set(video, start);
+    start.onclick = () => {
+      manual.add(video);
+      video.play().catch(() => { start.hidden = false; });
+    };
+    video.addEventListener('playing', () => { start.hidden = true; });
+  }
   const updateSound = () => button.setAttribute('aria-pressed', !video.muted);
   video.addEventListener('volumechange', updateSound);
   button.addEventListener('click', async () => {

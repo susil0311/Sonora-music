@@ -19,9 +19,14 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(channel='chrome')
     page = browser.new_page(reduced_motion='reduce', color_scheme='dark')
     page.set_default_timeout(5000)
+    # Battery conservation used to freeze the phone entrance near opacity zero.
+    page.add_init_script("""Object.defineProperty(navigator, 'getBattery', {
+        value: async () => Object.assign(new EventTarget(), {charging:false, level:0.13})
+    })""")
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.route('**/*', route)
     for width in (320, 390, 768, 1024, 1440):
+        page.emulate_media(reduced_motion='no-preference' if width == 390 else 'reduce')
         page.set_viewport_size({'width': width, 'height': 844})
         for path in ('/', '/listen-together'):
             page.goto(base + path)
@@ -39,6 +44,10 @@ with sync_playwright() as playwright:
                 page.keyboard.press('Escape')
                 expect(page.locator('#nav-links')).to_be_hidden()
             if path == '/':
+                expect(page.locator('html.quiet')).to_have_count(1)
+                expect(page.locator('.devices')).to_have_css('opacity', '1')
+                expect(page.locator('.tour-phone .start-demo')).to_have_count(0)
+                expect(page.locator('.tour-phone .sound:visible')).to_have_count(1)
                 expect(page.locator('#hero-version')).to_contain_text('v1.2.3')
                 page.locator('[data-view=library]').click()
                 expect(page.locator('.front img')).to_have_attribute('src', '/assets/site/screen-library.webp')

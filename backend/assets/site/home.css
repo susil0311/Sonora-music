@@ -187,10 +187,7 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
   .tour-phone{width:min(265px,76%)}
   .dedicated{margin-block:32px}
 }
-@media(prefers-reduced-motion:no-preference){
-  @keyframes appear{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
-  .devices{animation:appear .65s ease-out}
-}
+/* The hero must remain visible when low battery pauses animations. */
 .mobile-room{display:none}
 @media(max-width:840px){
   .mobile-room{padding-block:12px}
@@ -213,7 +210,7 @@ footer .brand{margin-right:auto;color:white;font-size:20px}
  .tour-phone{width:min(224px,67%)}
  .tour .choices{gap:5px;margin:12px 0}
  .tour .choices button{padding:10px 12px;font-size:13px}
- .devices{width:84%;max-width:340px}
+ .devices{width:96%;max-width:372px}
  .features article{padding:22px}
  .panel h3{min-height:66px;font-size:17px;gap:8px}
  .panel small{font-size:12px}
