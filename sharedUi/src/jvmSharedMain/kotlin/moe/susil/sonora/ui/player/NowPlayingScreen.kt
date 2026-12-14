@@ -2640,7 +2640,7 @@ fun NowPlayingScreen(
                                     onCancel = lyricPicker.cancel,
                                     onShare = lyricPicker.share,
                                     roomAction = roomLyricAction,
-                                    selectedText = lyricPicker.picks.sorted().mapNotNull { lyrics?.getOrNull(it)?.text }.joinToString(" / "),
+                                    selectedText = lyricPicker.picks.sorted().mapNotNull { lyrics?.getOrNull(it)?.text }.joinToString("\n"),
                                     hazeState = queueHaze,
                                 )
                             },
@@ -4450,7 +4450,7 @@ fun NowPlayingScreen(
                                     onCancel = lyricPicker.cancel,
                                     onShare = lyricPicker.share,
                                     roomAction = roomLyricAction,
-                                    selectedText = lyricPicker.picks.sorted().mapNotNull { lyrics?.getOrNull(it)?.text }.joinToString(" / "),
+                                    selectedText = lyricPicker.picks.sorted().mapNotNull { lyrics?.getOrNull(it)?.text }.joinToString("\n"),
                                     hazeState = queueHaze,
                                     modifier = Modifier.align(Alignment.BottomCenter),
                                 )

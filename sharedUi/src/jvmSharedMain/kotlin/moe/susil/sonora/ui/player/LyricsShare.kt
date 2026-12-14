@@ -355,11 +355,12 @@ internal fun LyricsPickBar(
     val haptics = rememberHaptics()
     Row(
         modifier = modifier
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 4.dp, vertical = 12.dp)
             .fillMaxWidth()
             .playerBarSurface(RoundedCornerShape(18.dp), hazeState)
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         PickAction(
             label = stringResource(Res.string.cancel),
@@ -423,7 +424,7 @@ private fun RowScope.PickAction(
             .clip(RoundedCornerShape(14.dp))
             .background(background)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 15.dp),
+            .padding(horizontal = 4.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -433,13 +434,13 @@ private fun RowScope.PickAction(
             tint = foreground,
             modifier = Modifier.size(19.dp),
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(5.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.W700,
             color = foreground,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

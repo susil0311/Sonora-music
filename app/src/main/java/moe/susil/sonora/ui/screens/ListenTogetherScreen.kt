@@ -449,8 +449,9 @@ fun ListenTogetherScreen(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .padding(bottom = contentPadding.calculateBottomPadding())
             .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+            .padding(top = contentPadding.calculateTopPadding(), bottom = 12.dp),
     ) {
         SettingsPageTitle(stringResource(R.string.listen_together))
 
@@ -739,13 +740,14 @@ private fun InAParty(
         WhispersEntry(state, invite = onShare)
     }
 
-    SettingsGroup(header = stringResource(R.string.listen_together_code)) {
+    SettingsGroup(header = stringResource(R.string.listen_together_code), headerTopSpacing = 12.dp) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = state.code.orEmpty(),
+                color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.headlineSmall,
                 letterSpacing = 3.sp,
                 modifier = Modifier.weight(1f),

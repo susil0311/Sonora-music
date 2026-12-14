@@ -100,7 +100,7 @@ internal fun Portrait(name: String, url: String?, accent: Color, size: Dp = 36.d
 }
 
 @Composable
-private fun MusicCard(entry: Whisper, accent: Color, canPlay: Boolean, onPlay: () -> Unit) {
+private fun MusicCard(entry: Whisper, accent: Color, canPlay: Boolean, onPlay: () -> Unit, compact: Boolean = false) {
     val seconds = entry.position / 1000
     val cover = entry.cover?.takeIf { it.startsWith("https://", true) }
         ?: entry.trackId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }?.let { "https://i.ytimg.com/vi/$it/mqdefault.jpg" }
@@ -108,12 +108,14 @@ private fun MusicCard(entry: Whisper, accent: Color, canPlay: Boolean, onPlay: (
         .background(Brush.horizontalGradient(listOf(accent.copy(alpha = .12f), Color.Black.copy(alpha = .25f))),
             RoundedCornerShape(14.dp)).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(46.dp).clip(RoundedCornerShape(9.dp)).background(glass), contentAlignment = Alignment.Center) {
-            Icon(SfIcons.MusicNote, null, tint = accent)
-            if (cover != null) AsyncImage(model = cover, contentDescription = null,
-                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (!compact) {
+            Box(Modifier.size(46.dp).clip(RoundedCornerShape(9.dp)).background(glass), contentAlignment = Alignment.Center) {
+                Icon(SfIcons.MusicNote, null, tint = accent)
+                if (cover != null) AsyncImage(model = cover, contentDescription = null,
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+            Spacer(Modifier.width(10.dp))
         }
-        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(when (entry.kind) {
                 "request" -> "Song request"
@@ -121,8 +123,8 @@ private fun MusicCard(entry: Whisper, accent: Color, canPlay: Boolean, onPlay: (
                 else -> "Shared moment"
             } + if (entry.position >= 0) " · ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}" else "",
                 color = accent, fontSize = 11.sp)
-            Text(entry.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (entry.artist.isNotBlank()) Text(entry.artist, color = Color.LightGray, fontSize = 12.sp,
+            if (!compact) Text(entry.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!compact && entry.artist.isNotBlank()) Text(entry.artist, color = Color.LightGray, fontSize = 12.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (canPlay) IconButton(onClick = onPlay) {
@@ -520,7 +522,9 @@ private fun WhisperSheet(
                                 if (newSong && entry.song.isNotBlank()) TimelineLabel("♫  " + entry.song, accent)
                                 if (entry.id == firstUnread) TimelineLabel("New messages", accent)
                                 WhisperBubble(entry, entries.find { it.id == entry.target }, state, room, accent,
-                                    grouped, muted, social, { id -> peer = id }, !reduced && entry.id !in initialIds && index == 0,
+                                    grouped, grouped && entry.kind == "lyric" && previous?.kind == "lyric" &&
+                                        entry.trackId.isNotBlank() && previous.trackId == entry.trackId,
+                                    muted, social, { id -> peer = id }, !reduced && entry.id !in initialIds && index == 0,
                                     onReplay = { replay = entry }, reply = { reply = entry })
                             }
                         }
@@ -557,7 +561,7 @@ private fun WhisperSheet(
                     val canSend = live && draft.isNotBlank()
                     val sendTint by animateColorAsState(if (canSend) accent else lerp(glass, accent, .13f),
                         tween(if (reduced) 0 else 160), label = "sendTint")
-                    Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.navigationBarsPadding().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         androidx.compose.foundation.text.BasicTextField(
                             value = draft,
                             onValueChange = { value ->
@@ -609,7 +613,7 @@ private fun WhisperSheet(
 @Composable
 private fun WhisperBubble(
     entry: Whisper, parent: Whisper?, state: ListenTogether.State, room: WhisperRoom, accent: Color,
-    grouped: Boolean, muted: Set<String>, social: PartySocial?, openDirect: (String) -> Unit, animate: Boolean, onReplay: () -> Unit, reply: () -> Unit,
+    grouped: Boolean, repeatLyric: Boolean, muted: Set<String>, social: PartySocial?, openDirect: (String) -> Unit, animate: Boolean, onReplay: () -> Unit, reply: () -> Unit,
 ) {
     val mine = entry.by == state.you?.memberId
     val member = state.members.find { it.memberId == entry.by }
@@ -670,7 +674,7 @@ private fun WhisperBubble(
                     if (entry.recipient == state.you?.memberId) "you" else entry.dedicatee, color = accent)
                 if (entry.kind == "request" || entry.position >= 0) MusicCard(entry, accent,
                     entry.position >= 0 && entry.trackId.isNotBlank() && state.canSyncPlayback && !state.controlsLocked,
-                    onReplay)
+                    onReplay, compact = repeatLyric)
                 if (entry.kind == "request") {
                     if (!state.controlsLocked) {
                         val queued = state.queue.items.any { it.videoId == entry.trackId }
@@ -682,7 +686,15 @@ private fun WhisperBubble(
                             }
                         }) { Text(if (queued) "In queue" else "+ Add to queue", color = accent) }
                     }
-                } else Text(if (entry.kind == "lyric") "“${entry.text}”" else entry.text, color = Color.White)
+                } else if (entry.kind == "lyric") {
+                    val quote = remember(entry.text) { entry.text.replace(" / ", "\n") }
+                    Box(Modifier.padding(vertical = 4.dp)) {
+                        Box(Modifier.matchParentSize()) {
+                            Spacer(Modifier.width(2.dp).fillMaxHeight().background(accent.copy(alpha = .7f), CircleShape))
+                        }
+                        Text(quote, Modifier.padding(start = 10.dp), color = Color.White, lineHeight = 23.sp)
+                    }
+                } else Text(entry.text, color = Color.White)
                 MessageTime(entry, mine, animate)
                 DropdownMenu(expanded = actions, onDismissRequest = { actions = false },
                     modifier = Modifier.width(282.dp), shape = RoundedCornerShape(22.dp),

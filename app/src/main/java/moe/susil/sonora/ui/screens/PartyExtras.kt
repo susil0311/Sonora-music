@@ -265,8 +265,9 @@ internal fun DedicateLyric(state: ListenTogether.State, videoId: String, text: S
         Toast.makeText(context, if (ok) "Sending to Whispers…" else "Chat unavailable", Toast.LENGTH_SHORT).show()
         open = false
     }
-    IconButton(enabled = text.isNotBlank() && text.length <= 280, onClick = { open = true }) {
-        Icon(SfIcons.Heart, "Share or dedicate lyrics")
+    val canDedicate = text.isNotBlank() && text.length <= 280
+    IconButton(enabled = canDedicate, onClick = { open = true }) {
+        Icon(SfIcons.Heart, "Share or dedicate lyrics", tint = Color.White.copy(alpha = if (canDedicate) 1f else .5f))
     }
     if (open) PartySheetFrame(accent = moe.susil.sonora.ui.theme.rememberArtworkPalette(state.playback.track?.thumbnailUrl).accent, onDismissRequest = { open = false }, title = { Text("Share in Whispers") },
         text = {

@@ -129,11 +129,13 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
 
 @Composable
 internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, openChat: () -> Unit, unread: Int, accent: Color) {
+    val colors = MaterialTheme.colorScheme
+    val foreground = colors.onSurface
     var queue by remember(state.code) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         listOf("Invite", "Whispers", "Queue").forEachIndexed { i, label ->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
-                .background(lerp(Color(0xFF18151B), accent, .13f))
+                .background(lerp(colors.surfaceContainer, accent, .13f))
                 .clickable(role = Role.Button) {
                     when (i) {
                         0 -> invite()
@@ -142,11 +144,11 @@ internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, ope
                     }
                 }.padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box {
-                    if (i == 1) ChatGlyph(Color.White)
-                    else Icon(if (i == 0) SfIcons.Share else SfIcons.PlaylistPlay, null, Modifier.size(22.dp), tint = Color.White)
+                    if (i == 1) ChatGlyph(foreground)
+                    else Icon(if (i == 0) SfIcons.Share else SfIcons.PlaylistPlay, null, Modifier.size(22.dp), tint = foreground)
                     if (i == 1 && unread > 0) Badge(Modifier.align(Alignment.TopEnd).offset(10.dp, (-4).dp)) { Text(unread.toString()) }
                 }
-                Text(label, Modifier.padding(top = 4.dp), color = Color.White, fontSize = 12.sp, maxLines = 1)
+                Text(label, Modifier.padding(top = 4.dp), color = foreground, fontSize = 12.sp, maxLines = 1)
             }
         }
     }
