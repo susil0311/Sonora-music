@@ -127,9 +127,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ProcessLifecycleOwner
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -462,6 +459,16 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        // The singleTask launcher retains its task across foreground changes and
+        // activity recreation, even when playback keeps the process alive.
+        val greeting = getPreferences(MODE_PRIVATE)
+        val newTask = greeting.getInt("greetingTask", -1) != taskId
+        val seed = greeting.getInt("greetingSeed", 0) + if (newTask) 1 else 0
+        val hour = if (newTask) java.time.LocalTime.now().hour else greeting.getInt("greetingHour", 0)
+        if (newTask) {
+            greeting.edit().putInt("greetingTask", taskId)
+                .putInt("greetingSeed", seed).putInt("greetingHour", hour).apply()
+        }
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -514,6 +521,8 @@ class MainActivity : AppCompatActivity() {
                 // the split is about to be laid out in.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     SonoraApp(
+                        homeGreetingSeed = seed,
+                        homeGreetingHour = hour,
                         darkTheme = darkTheme,
                         windowWidth = maxWidth,
                         windowHeight = maxHeight,
@@ -575,6 +584,8 @@ class MainActivity : AppCompatActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SonoraApp(
+    homeGreetingSeed: Int,
+    homeGreetingHour: Int,
     darkTheme: Boolean,
     /** The width of the window this is laid out in — see the call site. */
     windowWidth: Dp,
@@ -2806,10 +2817,6 @@ private fun SonoraApp(
             )
         }
     }
-    var homeGreetingSeed by rememberSaveable { mutableIntStateOf(kotlin.random.Random.nextInt()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_START, lifecycleOwner = ProcessLifecycleOwner.get()) {
-        homeGreetingSeed++
-    }
     // The story has its own soundtrack: whatever was playing stops for it, and
     // stays stopped after, rather than coming back in under the last card.
     LaunchedEffect(yearStoryOpen) { if (yearStoryOpen) controller?.pause() }
@@ -3972,6 +3979,7 @@ private fun SonoraApp(
                                 artworkMotion = artworkMotion,
                                 greetingName = savedNickname.ifBlank { account?.name.orEmpty() },
                                 greetingSeed = homeGreetingSeed,
+                                greetingHour = homeGreetingHour,
                                 homeLayout = homeLayout,
                                 displayFlags = homeDisplay,
                                 pageFailed = if (selectedHomeChip == null) homeFailure != null else chipFailure != null,

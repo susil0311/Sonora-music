@@ -228,9 +228,9 @@ internal fun OnboardingScreen(
         }
     }
 
-    fun advance(skip: Boolean) {
+    fun advance() {
         if (welcomed || completing) return
-        skipped = skip || normalizeOnboardingName(name) == null
+        skipped = normalizeOnboardingName(name) == null
         startCue()
         haptics.play(Haptic.Tap)
         focus.clearFocus()
@@ -273,8 +273,7 @@ internal fun OnboardingScreen(
                         intro = intro,
                         tearProgress = { tear.value },
                         onNameChange = { if (!welcomed) name = limitOnboardingName(it) },
-                        onClaim = { advance(false) },
-                        onSkip = { advance(true) },
+                        onClaim = { advance() },
                         onConnect = connect@{
                             if (connectRequested || signInActive || completing) return@connect
                             connectRequested = true

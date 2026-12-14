@@ -52,7 +52,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -182,6 +181,7 @@ fun HomeScreen(
     /** Saved listener name used for the personalized Home greeting, or null/blank for fallback. */
     greetingName: String? = null,
     greetingSeed: Int = 0,
+    greetingHour: Int = rememberSaveable { java.time.LocalTime.now().hour },
     /**
      * YouTube Music's chips across the top of Home (Energize, Workout,
      * Relax…). The row is only drawn when [onChipSelect] is set. While one is
@@ -239,7 +239,7 @@ fun HomeScreen(
                     Column {
                         HomeBrand(title, replayYear)
                         if ((displayFlags and 4) == 0) {
-                            HomeGreeting(greetingName = greetingName, seed = greetingSeed)
+                            HomeGreeting(greetingName = greetingName, seed = greetingSeed, hour = greetingHour)
                         }
                     }
                 }
@@ -664,6 +664,7 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?) {
 @Composable
 private fun HomeGreeting(
     greetingName: String?,
+    hour: Int,
     seed: Int,
 ) {
     val greetingStyle = MaterialTheme.typography.headlineMedium.copy(
@@ -671,12 +672,6 @@ private fun HomeGreeting(
         lineHeight = 30.sp,
         fontWeight = FontWeight.W700,
     )
-    val hour by produceState(java.time.LocalTime.now().hour, seed) {
-        while (true) {
-            value = java.time.LocalTime.now().hour
-            kotlinx.coroutines.delay(60_000)
-        }
-    }
     val greetings = stringArrayResource(
         when (hour) {
             in 5..11 -> Res.array.greetings_morning

@@ -161,7 +161,6 @@ internal fun FirstTrackTicket(
     tearProgress: () -> Float,
     onNameChange: (String) -> Unit,
     onClaim: () -> Unit,
-    onSkip: () -> Unit,
     onConnect: () -> Unit,
     onComplete: () -> Unit,
 ) {
@@ -212,7 +211,7 @@ internal fun FirstTrackTicket(
                 if (showWelcome) {
                     TrackTwoStub(signedIn, connecting, live, reduceMotion, onConnect, onComplete)
                 } else {
-                    TrackOneStub(name.trim(), live, reduceMotion, claimReveal, onClaim, onSkip)
+                    TrackOneStub(name.trim(), live, reduceMotion, claimReveal, onClaim)
                 }
             }
         }
@@ -638,14 +637,13 @@ private fun TrackOneStub(
     reduceMotion: Boolean,
     claimReveal: BringIntoViewRequester,
     onClaim: () -> Unit,
-    onSkip: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.fillMaxWidth().bringIntoViewRequester(claimReveal)) {
-            OnboardingPrimaryButton(stringResource(R.string.pass_claim), live, reduceMotion, onClaim)
-        }
-        if (name.isNotBlank()) {
-            OnboardingSecondaryButton(stringResource(R.string.pass_skip), live, reduceMotion, onSkip)
+            OnboardingPrimaryButton(
+                stringResource(if (name.isBlank()) R.string.pass_skip else R.string.pass_claim),
+                live, reduceMotion, onClaim,
+            )
         }
         Text(
             if (name.isBlank()) stringResource(R.string.pass_side_a) else stringResource(R.string.pass_preview, name),
@@ -794,21 +792,6 @@ private fun OnboardingPrimaryButton(
                 modifier = Modifier.size(20.dp).offset { IntOffset(nudge.value.dp.roundToPx(), 0) },
             )
         }
-    }
-}
-
-@Composable
-private fun OnboardingSecondaryButton(label: String, enabled: Boolean, reduceMotion: Boolean, onClick: () -> Unit) {
-    val ink by animateColorAsState(
-        if (enabled) OnboardingColors.Cherry else OnboardingColors.DisabledText,
-        if (reduceMotion) snap() else tween(210), label = "passSecondaryInk",
-    )
-    Box(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(ButtonShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = OnboardingType.ui(14, FontWeight.SemiBold, 18), color = ink, textAlign = TextAlign.Center)
     }
 }
 
