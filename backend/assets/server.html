@@ -9,8 +9,8 @@
   <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=16">
-  <script src="/assets/site/home.js?v=16" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=17">
+  <script src="/assets/site/home.js?v=17" defer></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -20,12 +20,31 @@
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
   <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
   <symbol id="bars" viewBox="0 0 24 24"><path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-8v6"/></symbol>
+  <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7m5-3 2 2 4-5"/></symbol>
+  <symbol id="i-canvas" viewBox="0 0 24 24"><path d="M4 3h16v18H4zM10 9l5 3-5 3z"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 5l6 14"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v11h-6v-7H9v7H3z"/></symbol>
+  <symbol id="i-player" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M10 8l6 4-6 4z"/></symbol>
+  <symbol id="i-pipeline" viewBox="0 0 24 24"><path d="M3 10v4m5-10v16m5-13v10m5-12v14m4-9v4"/></symbol>
+  <symbol id="i-integrations" viewBox="0 0 24 24"><path d="M9 15l6-6M6 11l-2 2a5 5 0 0 0 7 7l2-2M11 6l2-2a5 5 0 0 1 7 7l-2 2"/></symbol>
+  <symbol id="i-together" viewBox="0 0 24 24"><path d="M16 21v-2a6 6 0 0 0-6-6H8a6 6 0 0 0-6 6v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a4 4 0 0 1 0 7M18 14q4 1 4 7"/></symbol>
+  <symbol id="i-whispers" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4zM7 9h10M7 13h6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6m6 4v6"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><path d="M2 4h20v13H2zM8 21h8M12 17v4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6 2h12v20H6zM11 18h2"/></symbol>
+  <symbol id="i-watch" viewBox="0 0 24 24"><path d="M5 6h14v12H5zM8 6V2h8v4M8 18v4h8v-4"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/></symbol>
 </svg>
 <header class="wrap">
   <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
-  <nav aria-label="Main"><a href="/#features">Features</a><a href="/listen-together">Listen Together</a><a href="/#support">Feed our developer</a><a href="/#faq">FAQ</a></nav>
+  <nav aria-label="Main" id="nav-links"><a href="/#features">Features</a><a href="/listen-together">Listen Together</a><a href="/#download">Download</a><a href="/#support">Feed our developer</a><a href="/#faq">FAQ</a>
+    {{if development}}<button type="button" data-coming-soon aria-live="polite" class="mobile-source">GitHub</button>{{else}}<a class="mobile-source" href="https://github.com/susil0311/Sonora-music">GitHub</a>{{end}}
+  </nav>
   {{if .Listen}}{{else}}<a class="mobile-room" href="/listen-together">Join room</a>{{end}}
   {{if development}}<button type="button" data-coming-soon aria-live="polite" class="github">GitHub <svg><use href="#out"/></svg></button>{{else}}<a class="github" href="https://github.com/susil0311/Sonora-music">GitHub <svg><use href="#out"/></svg></a>{{end}}
+  <button class="menu-toggle" aria-label="Menu" aria-controls="nav-links" aria-expanded="false" hidden><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
 </header>
 <main id="main">
   {{if .Listen}}
@@ -44,26 +63,26 @@
       <div class="stats" aria-label="Server activity at page load"><span>Active rooms <b>{{.Parties}}</b></span><span>Room members <b>{{.Members}}</b></span></div>
     </div>
   </section>
-  <div class="wrap instructions"><h2>Start a room</h2><p>Open Listen Together in Sonora, create a room and share your invite. Friends can paste the link or six-character code above, then open Sonora to confirm.</p>{{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Get Sonora</button>{{else}}<a class="button ghost" href="/#download">Get Sonora</a>{{end}}</div>
+  <div class="wrap instructions"><h2>Start a room</h2><p>Open Listen Together in Sonora, create a room and share your invite. Friends can paste the link or six-character code above, then open Sonora to confirm.</p>{{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download Sonora</button>{{else}}<a class="button ghost" href="/#download">Download Sonora</a>{{end}}</div>
   {{else}}
   <section class="hero wrap" aria-labelledby="title">
     <div class="copy">
       <div class="eyebrow"><svg><use href="#bars"/></svg> Open source music player</div>
-      <h1 id="title">Your music.<br><em>Your way.</em></h1>
-      <p>Stream YouTube Music, play local files and follow synced lyrics in one Android app.</p>
+      <h1 id="title">Your music.<br><em>More personal.</em></h1>
+      <p>Stream YouTube Music, play local tracks and follow every word. Invite friends to listen together on Android.</p>
       <div class="actions">
-        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button primary"><svg><use href="#download-icon"/></svg>Get Sonora</button>{{else}}<a class="button primary" href="#download"><svg><use href="#download-icon"/></svg>Get Sonora</a>{{end}}
+        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button primary"><svg><use href="#download-icon"/></svg>Download Sonora</button>{{else}}<a class="button primary" href="#download"><svg><use href="#download-icon"/></svg>Download Sonora</a>{{end}}
         <a class="button ghost" href="#features">Explore the app</a>
       </div>
     </div>
     <div class="devices">
-      <div class="phone rear"><img src="/assets/site/screen-home.jpg" alt="Sonora Home with mood filters and personalised picks"></div>
-      <div class="phone front"><img src="/assets/site/screen-player.jpg" fetchpriority="high" alt="Sonora Now Playing with full artwork, lyric preview and playback controls"></div>
+      <div class="phone rear"><img src="/assets/site/screen-home.webp" alt="Sonora Home with mood filters and personalised picks"></div>
+      <div class="phone front"><img src="/assets/site/screen-player.webp" fetchpriority="high" alt="Sonora Now Playing with full artwork, lyric preview and playback controls"></div>
     </div>
   </section>
   <section id="features" class="wrap section split tour">
     <div class="phone tour-phone">
-      <video data-demo="lyrics" autoplay muted playsinline loop poster="/assets/site/lyrics-55.jpg?v=4" src="/assets/site/lyrics-55.mp4?v=4" aria-label="Word-synced lyrics for Naan Un"></video>
+      <video data-demo="lyrics" preload="none" muted playsinline loop poster="/assets/site/lyrics-55.jpg?v=4" src="/assets/site/lyrics-55.mp4?v=4" aria-label="Word-synced lyrics for Naan Un"></video>
       <button type="button" hidden class="sound" aria-label="Sound for Naan Un" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 9h4l5-4v14l-5-4H3z"/>
@@ -79,22 +98,23 @@
           <path class="audible" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
         </svg>
       </button>
-      <img hidden src="/assets/site/screen-library.jpg" loading="lazy" alt="Sonora Library" id="tour-screen">
+      <button id="zoom-screen" hidden aria-label="Enlarge screenshot"><img alt="" id="tour-screen" decoding="async"></button>
     </div>
     <div>
       <div class="eyebrow">Inside Sonora</div>
       <h2>Take a <em>tour.</em></h2>
       <div class="choices" aria-label="Explore app screens" role="group">
-        <button data-screen="lyrics" aria-pressed="true">Lyrics</button>
-        <button data-screen="canvas" aria-pressed="false">Apple Canvas</button>
-        <button data-screen="library" aria-pressed="false">Library</button>
-        <button data-screen="home" aria-pressed="false">Home</button>
-        <button data-screen="player" aria-pressed="false">Player</button>
-        <button data-screen="pipeline" aria-pressed="false">Audio Pipeline</button>
-        <button data-screen="integrations" aria-pressed="false">Integrations</button>
-        <button data-screen="together" aria-pressed="false">Listen Together</button>
-        <button data-screen="whispers" aria-pressed="false">Whispers</button>
+        <button data-screen="lyrics" aria-pressed="true"><svg aria-hidden="true"><use href="#i-lyrics"/></svg>Lyrics</button>
+        <button data-screen="canvas" aria-pressed="false"><svg aria-hidden="true"><use href="#i-canvas"/></svg>Apple Canvas</button>
+        <button data-screen="library" aria-pressed="false"><svg aria-hidden="true"><use href="#i-library"/></svg>Library</button>
+        <button data-screen="home" aria-pressed="false"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</button>
+        <button data-screen="player" aria-pressed="false"><svg aria-hidden="true"><use href="#i-player"/></svg>Player</button>
+        <button data-screen="pipeline" aria-pressed="false"><svg aria-hidden="true"><use href="#i-pipeline"/></svg>Audio Pipeline</button>
+        <button data-screen="integrations" aria-pressed="false"><svg aria-hidden="true"><use href="#i-integrations"/></svg>Integrations</button>
+        <button data-screen="together" aria-pressed="false"><svg aria-hidden="true"><use href="#i-together"/></svg>Listen Together</button>
+        <button data-screen="whispers" aria-pressed="false"><svg aria-hidden="true"><use href="#i-whispers"/></svg>Whispers</button>
       </div>
+      <div class="page-dots" aria-hidden="true"></div>
       <div aria-live="polite">
         <p id="lyrics-info">Follow the word-synced lyrics as each word lights up.</p>
         <p id="integrations-info" hidden>Connect Spotify to load your playlists or show what you’re playing on Discord.</p>
@@ -108,15 +128,16 @@
       </div>
     </div>
   </section>
+  <dialog id="lightbox" aria-label="App screenshot"><button aria-label="Close screenshot" autofocus>×</button><img alt=""></dialog>
   <section class="wrap panel" id="preview">
     <h3>Feel every word. <small>Listen to a preview and watch the lyrics come alive.</small></h3>
     <div class="split sampler">
     <div class="stage">
       <div class="disc" aria-hidden="true"><div><img alt="" src="/assets/sonora-logo.png" width="48" height="48"></div></div>
-      <div class="cover"><img src="/assets/site/stan.jpg" alt="The Marshall Mathers LP by Eminem" width="1536" height="1536" fetchpriority="high"></div>
+      <div class="cover"><img src="/assets/site/stan.webp" alt="The Marshall Mathers LP by Eminem" width="1536" height="1536" loading="lazy"></div>
       <div class="player" role="group" aria-label="Stan audio preview">
         {{if .HasPreview}}
-        <audio id="audio" preload="metadata" src="/assets/site/stan.mp3" controls></audio>
+        <audio id="audio" preload="none" src="/assets/site/stan.mp3" controls></audio>
         <button class="play" aria-label="Play Stan" hidden>
           <svg viewBox="0 0 24 24"><path class="start" d="M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z"/><path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>
         </button>
@@ -132,11 +153,13 @@
     </div>
       <article class="lyrics">
           <div class="lines" aria-label="Synced lyrics for Stan"><div class="verses"></div></div>
-          <button class="lyric-play" hidden>Play Stan</button>
+          <div class="lyric-tools"><button class="lyric-play" hidden>Play Stan</button>
+          <button id="expand-lyrics" hidden><svg aria-hidden="true"><use href="#i-zoom"/></svg><span>Full screen</span></button></div>
         <h3>Follow every word</h3><p>Watch lyrics light up in time with the music. Switch to a translation or share a favourite line.</p>
       </article>
     </div>
   </section>
+  <dialog id="immersive" aria-label="Stan synced lyrics"></dialog>
   <section class="wrap section split lyric-cards" aria-labelledby="cards-title">
     <div>
       <h2 id="cards-title">Share a <em>lyrics card.</em></h2>
@@ -147,8 +170,8 @@
       </div>
     </div>
     <div class="card-example">
-      <a hidden href="/assets/site/mun-andhi.jpg" aria-label="View the full-size Mun Andhi lyrics card"><img loading="lazy" src="/assets/site/mun-andhi.jpg" width="948" height="1536" alt="Tamil lyrics from Mun Andhi by Harris Jayaraj with a scan-to-listen code"></a>
-      <video autoplay muted playsinline loop src="/assets/site/mun-andhi.mp4?v=2" aria-label="Animated Mun Andhi lyrics card"></video>
+      <a hidden href="/assets/site/mun-andhi.webp" aria-label="View the full-size Mun Andhi lyrics card"><img loading="lazy" src="/assets/site/mun-andhi.webp" width="948" height="1536" alt="Tamil lyrics from Mun Andhi by Harris Jayaraj with a scan-to-listen code"></a>
+      <video preload="none" muted playsinline loop poster="/assets/site/mun-andhi.webp" src="/assets/site/mun-andhi.mp4?v=2" aria-label="Animated Mun Andhi lyrics card"></video>
       <button type="button" hidden class="sound" aria-label="Sound for Mun Andhi" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 9h4l5-4v14l-5-4H3z"/>
@@ -163,7 +186,14 @@
       <article class="together" id="listen">
         <div class="eyebrow"><span class="dot"></span> Listen Together</div>
         <h2>One queue, <em>anywhere.</em></h2>
-        <p>Start a listening room in Sonora and invite friends to pick the next track together.</p>
+        <p>Share the queue, chat in Whispers and react to the same beat.</p>
+        <div class="room-demo" role="group" aria-label="Simulated listening room">
+          <div class="demo-top"><span class="faces" aria-hidden="true"><b>M</b><b>A</b><b>Y</b></span>Room preview
+            <button type="button" class="demo-toggle" aria-label="Pause room preview" hidden>Ⅱ</button></div>
+          <div class="demo-track"><strong>Munbe Vaa</strong> · A.R. Rahman <time>1:24</time></div>
+          <div class="demo-bar"></div>
+          <div class="chat-line"><span><b>Mira</b> This part gets me every time</span><button aria-label="Send a heart in the preview" hidden>❤️</button></div>
+        </div>
         <a class="button primary" href="/listen-together">Join a room <svg><use href="#arrow"/></svg></a>
       </article>
       <article class="replay">
@@ -182,6 +212,14 @@
         </div>
       </article>
     </div>
+    <ul class="highlights" aria-label="More features">
+      <li><svg aria-hidden="true"><use href="#i-pipeline"/></svg><div><strong>Hi-Res Audio</strong><p>Trace the signal from FLAC to output.</p></div></li>
+      <li><svg aria-hidden="true"><use href="#download-icon"/></svg><div><strong>Offline music</strong><p>Play downloads and local files.</p></div></li>
+      <li><svg aria-hidden="true"><use href="#i-canvas"/></svg><div><strong>Animated artwork</strong><p>Watch album covers come to life.</p></div></li>
+      <li><svg aria-hidden="true"><use href="#i-moon"/></svg><div><strong>Sleep timer</strong><p>Let the music stop as you drift off.</p></div></li>
+      <li><svg aria-hidden="true"><use href="#i-sliders"/></svg><div><strong>Personalisation</strong><p>Choose your colours and player style.</p></div></li>
+      <li><svg aria-hidden="true"><use href="#i-tv"/></svg><div><strong>Android TV</strong><p>Control playback with your remote.</p></div></li>
+    </ul>
     <div class="integrations">
       <h3>Connect your music apps</h3>
       <p>Bring in playlists, track your listens and share what’s playing.</p>
@@ -198,8 +236,18 @@
   </section>
   <section id="download" class="wrap section downloads">
     <div><h2>Get <em>Sonora.</em></h2>
-      <p>Android phones · Android TV · Wear OS</p></div>
-    {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button primary">GitHub Releases <svg><use href="#out"/></svg></button>{{else}}<a class="button primary" href="https://github.com/susil0311/Sonora-music/releases">GitHub Releases <svg><use href="#out"/></svg></a>{{end}}
+      <p id="version">Choose your device</p></div>
+    <div class="packages">
+      <div class="package" data-device="phone"><svg aria-hidden="true"><use href="#i-phone"/></svg><div><strong>Android phone</strong><small>Android 8.0+</small></div>
+        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
+      <div class="package" data-device="tv"><svg aria-hidden="true"><use href="#i-tv"/></svg><div><strong>Android TV</strong><small>Android 8.0+</small></div>
+        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
+      <div class="package" data-device="watch"><svg aria-hidden="true"><use href="#i-watch"/></svg><div><strong>Wear OS</strong><small>Wear OS 3+ · API 30+</small></div>
+        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
+    </div>
+    <details class="answer"><summary>How do I install Sonora?</summary>
+      <p>Choose the APK for your device. On a phone, open the downloaded file and follow the installer prompts. On a TV or watch, transfer the matching APK and install it with a compatible sideloading tool or ADB. If a button says Releases, open the latest stable release and check its Assets for Sonora, SonoraTV or SonoraWear. Prefer the universal build when available.</p>
+    </details>
   </section>
   <section id="support" class="wrap panel">
     <h3>Feed our developer <small>Pay with UPI</small></h3>
@@ -225,6 +273,10 @@
       <details class="answer"><summary>Do I need an account?</summary><p>You can start listening without one. Sign in to access your YouTube Music library or join a Listen Together room.</p></details>
       <details class="answer"><summary>How do I invite friends?</summary><p>Open Listen Together in Sonora, start a room and share the invite link or six-character code. Friends can open the link on their phones or enter the code <a href="/listen-together">on the room page</a>.</p></details>
       <details class="answer"><summary>Can I listen offline?</summary><p>Yes. Play local files and music you’ve downloaded in Sonora. Shared rooms need an internet connection.</p></details>
+      <details class="answer"><summary>Does Sonora collect my data?</summary>
+        <p>Yes, for some features. Listen Together processes your user and device IDs, profile, queue, playback position and chat to run the room. Anyone who joins can see up to 40 recent room messages. The server relays private messages separately. They aren’t end-to-end encrypted.</p>
+        <p>Our website host may log your IP address and the pages you visit. Connected services have their own privacy policies. <a href="/privacy">Read the Privacy Policy</a> for details.</p>
+      </details>
       <details class="answer"><summary>Where can I report a problem?</summary><p>Visit {{if development}}<button type="button" data-coming-soon aria-live="polite">GitHub Issues</button>{{else}}<a href="https://github.com/susil0311/Sonora-music/issues">GitHub Issues</a>{{end}} and include your device, app version and the steps to reproduce it.</p></details>
     </div>
   </section>

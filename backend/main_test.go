@@ -630,13 +630,38 @@ func TestLandingJoin(t *testing.T) {
 func TestLandingAssets(t *testing.T) {
 	mux := http.NewServeMux()
 	registerLanding(mux)
-	for _, name := range []string{"apple-canvas.mp4", "mun-andhi.mp4", "lyrics-55.mp4", "lyrics-56.mp4", "screen-player.jpg", "screen-library.jpg", "screen-pipeline.jpg", "screen-integrations.jpg", "screen-together.jpg", "screen-whispers.jpg", "apple-canvas.jpg", "mun-andhi.jpg", "screen-home.jpg", "lyrics-55.jpg", "lyrics-56.jpg", "support.svg", "stan.mp3", "stan.jpg", "availability.js", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
+	for _, name := range []string{"mun-andhi.webp", "screen-home.webp", "screen-integrations.webp", "screen-library.webp", "screen-pipeline.webp", "screen-player.webp", "screen-together.webp", "screen-whispers.webp", "stan.webp", "apple-canvas.mp4", "mun-andhi.mp4", "lyrics-55.mp4", "lyrics-56.mp4", "screen-player.jpg", "screen-library.jpg", "screen-pipeline.jpg", "screen-integrations.jpg", "screen-together.jpg", "screen-whispers.jpg", "apple-canvas.jpg", "mun-andhi.jpg", "screen-home.jpg", "lyrics-55.jpg", "lyrics-56.jpg", "support.svg", "stan.mp3", "stan.jpg", "availability.js", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
 		req := httptest.NewRequest(http.MethodGet, "/assets/site/"+name, nil)
 		req.Header.Set("Range", "bytes=0-15")
 		res := httptest.NewRecorder()
 		mux.ServeHTTP(res, req)
 		if res.Code != http.StatusPartialContent || res.Body.Len() != 16 {
 			t.Errorf("%s: got %d, %d bytes", name, res.Code, res.Body.Len())
+		}
+	}
+}
+
+func TestHomeTourAndPrivacy(t *testing.T) {
+	mux := http.NewServeMux()
+	registerLanding(mux)
+	for _, mode := range []string{"true", "false"} {
+		t.Setenv("DEVELOPMENT", mode)
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.Header.Set("Accept", "text/html")
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, req)
+		body := res.Body.String()
+		for _, key := range []string{"lyrics", "canvas", "library", "home", "player", "pipeline", "integrations", "together", "whispers"} {
+			if !strings.Contains(body, `data-screen="`+key+`"`) || !strings.Contains(body, `id="`+key+`-info"`) {
+				t.Errorf("Missing tour choice or caption for %s", key)
+			}
+		}
+		if !strings.Contains(body, "Does Sonora collect my data?") || !strings.Contains(body, `href="/privacy">Read the Privacy Policy`) {
+			t.Error("Missing privacy FAQ or policy link")
+		}
+		if strings.Count(body, `class="package" data-device="`) != 3 ||
+			(strings.Contains(body, "Sonora-music/releases") != (mode == "false")) {
+			t.Errorf("Incorrect device downloads in development mode %s", mode)
 		}
 	}
 }
@@ -667,7 +692,7 @@ func TestListenTogetherPage(t *testing.T) {
 	mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/listen-together?invalid=code", nil))
 	body := res.Body.String()
 	if res.Code != http.StatusOK || !strings.Contains(body, `action="/join"`) ||
-		!strings.Contains(body, "Enter a six-character room code") || strings.Contains(body, "screen-home.jpg") {
+		!strings.Contains(body, "Enter a six-character room code") || strings.Contains(body, "screen-home.webp") {
 		t.Error("Expected a dedicated room form with validation feedback")
 	}
 }

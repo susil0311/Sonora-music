@@ -20,7 +20,13 @@
   <p>The server processes user and device identifiers, display names, avatars, playback positions and queue changes to keep a room in sync. Other participants can see your profile and shared playback activity. Anyone with an active invite can preview room information, including the current song.</p>
   <h2>Storage and visibility</h2>
   <p>Active rooms are held in server memory. Disconnecting alone may leave your membership active. Use Leave Party in Sonora to give up your place. Diagnostic logs may include room codes and display names. Public activity counts are shown on the website.</p>
+  <h2>Whispers and room history</h2>
+  <p>Anyone who joins a room can see its last 40 public messages, including shared lyrics, requests and reactions. This history stays in server memory until messages are removed, replaced by newer messages or the room ends. Leaving doesn’t remove your messages from an active room.</p>
+  <p>If the host enables private chat, the server reads and forwards direct messages to the sender and the selected recipient. These messages are not end-to-end encrypted or included in room history. Recipients can keep copies.</p>
+  <h2>Activity and diagnostics</h2>
+  <p>Clients with activity reporting enabled can send a random ID, platform and open status for the live count. The Android app currently disables this reporting. Listen Together separately reports connection timing and playback drift to help diagnose sync problems.</p>
   <h2>Other services</h2>
+  <p>When downloads are available, the download section requests release information from GitHub. GitHub receives your network address. Music providers and optional connected services process requests under their own policies.</p>
   <p>External sites such as GitHub apply their own privacy policies when you follow a link. See our <a href="/terms">Terms of Service</a>.</p>
   {{else}}
   <h2>Using Sonora</h2>

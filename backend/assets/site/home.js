@@ -71,6 +71,7 @@ function syncLyrics(media) {
   const lyricOrigin = 15000 + 550;
   const rail = document.querySelector('.verses');
   const toggle = document.querySelector('.lyric-play');
+  const lyricsPanel = rail.closest('.lyrics');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const rows = stanLines.map(([text, times]) => {
     const row = document.createElement('button');
@@ -139,14 +140,20 @@ function syncLyrics(media) {
       toggle.dataset.paused = String(media.paused);
       toggle.textContent = media.paused ? '▶  Play Stan' : 'Ⅱ  Pause Stan';
     }
-    if (!media.paused && !media.ended) frame = requestAnimationFrame(update);
+    if (!media.paused && !media.ended && !document.hidden && lyricsPanel.classList.contains('onscreen')) {
+      frame = requestAnimationFrame(update);
+    }
   }
   toggle.hidden = false;
   toggle.onclick = () => document.querySelector('.play').click();
   for (const event of ['play','pause','seeked','ended']) media.addEventListener(event, update);
   reduced.addEventListener('change', paint);
+  document.addEventListener('visibilitychange', update);
+  lyricsPanel.addEventListener('visibilityrefresh', update);
   update();
-  new ResizeObserver(center).observe(rail);
+  const observer = new ResizeObserver(center);
+  observer.observe(rail);
+  observer.observe(rail.parentElement);
 }
 if (audio) syncLyrics(audio);
 
@@ -164,31 +171,147 @@ if (copyUpi && navigator.clipboard?.writeText) {
   });
 }
 
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const connection = navigator.connection;
+let battery;
+const conserve = () => motion.matches || connection?.saveData || (battery?.charging === false && battery.level <= .2);
+const demos = [...document.querySelectorAll('video')];
+const roomDemo = document.querySelector('.room-demo');
+const visible = new Set();
+const manual = new WeakSet();
+const startButtons = new WeakMap();
+
+function refreshVideo(video) {
+  const shown = visible.has(video) && !document.hidden && !video.hidden;
+  const suspended = conserve() && !manual.has(video);
+  const start = startButtons.get(video);
+  start.hidden = video.hidden || !suspended;
+  if (!shown || suspended) {
+    video.pause();
+    video.muted = true;
+    if (!shown) manual.delete(video);
+  } else if (video.paused) {
+    video.play().catch(() => {
+      if (video.paused) start.hidden = video.hidden;
+    });
+  }
+}
+
+function refreshPage() {
+  document.documentElement.classList.toggle('quiet', Boolean(conserve()) || document.hidden);
+  demos.forEach(refreshVideo);
+  refreshRoom();
+}
+
+const menu = document.querySelector('.menu-toggle');
+if (menu) {
+  const links = document.querySelector('#nav-links');
+  function openMenu(open) {
+    links.classList.toggle('open', open);
+    menu.setAttribute('aria-expanded', open);
+  }
+  menu.hidden = false;
+  menu.onclick = () => openMenu(!links.classList.contains('open'));
+  document.addEventListener('click', e => { if (!menu.contains(e.target) && !e.target.closest('[data-coming-soon]')) openMenu(false); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && links.classList.contains('open')) {
+      openMenu(false);
+      menu.focus();
+    }
+  });
+}
+
 const tourScreen = document.querySelector('#tour-screen');
 if (tourScreen) {
-  const previews = document.querySelectorAll('.tour-phone video');
-  const screens = document.querySelectorAll('[data-screen]');
-  screens.forEach(button => button.addEventListener('click', () => {
-    screens.forEach(item => {
+  const phone = document.querySelector('.tour-phone');
+  const zoom = document.querySelector('#zoom-screen');
+  const previews = phone.querySelectorAll('video');
+  const screens = [...document.querySelectorAll('[data-screen]')];
+  const strip = screens[0].parentElement;
+  const tones = ['#265f76','#9b3a33','#235b74','#b95821','#676153','#4f5060','#735677','#405177','#91334f'];
+  const dots = document.querySelector('.page-dots');
+  const lightbox = document.querySelector('#lightbox');
+  let selected = 0;
+  function select(index) {
+    selected = (index + screens.length) % screens.length;
+    const button = screens[selected];
+    const screen = button.dataset.screen;
+    screens.forEach((item, i) => {
       item.setAttribute('aria-pressed', item === button);
       document.getElementById(item.dataset.screen + '-info').hidden = item !== button;
+      dots.children[i].classList.toggle('active', item === button);
     });
-    const screen = button.dataset.screen;
-    tourScreen.hidden = false;
+    const left = button.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+    strip.scrollBy({left: left + (button.offsetWidth - strip.clientWidth) / 2, behavior: conserve() ? 'auto' : 'smooth'});
+    phone.closest('.tour').style.setProperty('--tone', tones[selected]);
+    zoom.hidden = false;
     previews.forEach(video => {
       video.hidden = video.dataset.demo !== screen;
-      if (video.hidden) {
-        video.muted = true;
-        video.pause();
-      } else {
-        tourScreen.hidden = true;
-        video.play().catch(() => {});
-      }
+      if (!video.hidden) zoom.hidden = true;
+      refreshVideo(video);
     });
-    if (tourScreen.hidden) return;
-    tourScreen.src = '/assets/site/screen-' + button.dataset.screen + '.jpg';
-    tourScreen.alt = 'Sonora ' + button.textContent;
-  }));
+    if (!zoom.hidden) {
+      tourScreen.src = '/assets/site/screen-' + screen + '.webp';
+      tourScreen.alt = 'Sonora ' + button.textContent.trim();
+    }
+    if (!conserve()) phone.animate?.([{opacity:.55,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:260});
+  }
+  screens.forEach((button,i) => {
+    dots.append(document.createElement('i'));
+    button.onclick = () => select(i);
+    button.onkeydown = e => {
+      if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      select(i + (e.key === 'ArrowLeft' ? -1 : 1));
+      screens[selected].focus({preventScroll:true});
+    };
+  });
+  dots.firstElementChild.classList.add('active');
+  let start, swiped = false;
+  phone.addEventListener('pointerdown', e => {
+    swiped = false;
+    if (e.isPrimary && !e.target.closest('.sound,.start-demo')) start = [e.clientX,e.clientY];
+  });
+  phone.addEventListener('pointercancel', () => { start = null; });
+  phone.addEventListener('pointerup', e => {
+    if (!start || !e.isPrimary) return;
+    const dx = e.clientX - start[0], dy = e.clientY - start[1];
+    start = null;
+    if (Math.abs(dx) > Math.max(36, Math.abs(dy)*1.4)) {
+      swiped = true;
+      select(selected + (dx < 0 ? 1 : -1));
+    }
+  });
+  tourScreen.draggable = false;
+  zoom.onclick = e => {
+    if (e.detail && swiped) return;
+    const image = lightbox.querySelector('img');
+    image.src = tourScreen.src;
+    image.alt = tourScreen.alt;
+    lightbox.showModal();
+  };
+  lightbox.onclick = () => lightbox.close();
+}
+
+if (audio) {
+  const dialog = document.querySelector('#immersive');
+  const lyrics = document.querySelector('.lyrics');
+  const parent = lyrics.parentElement;
+  const expand = document.querySelector('#expand-lyrics');
+  const label = expand.querySelector('span');
+  expand.hidden = false;
+  expand.onclick = () => {
+    if (dialog.open) return dialog.close();
+    dialog.append(lyrics);
+    label.textContent = 'Exit full screen';
+    dialog.showModal();
+    expand.focus();
+  };
+  dialog.onclose = () => {
+    parent.append(lyrics);
+    label.textContent = 'Full screen';
+    expand.focus({preventScroll:true});
+  };
 }
 
 const listener = document.querySelector('.listener');
@@ -227,20 +350,17 @@ if (cardsSection) {
     choices.lastElementChild.setAttribute('aria-pressed', !animated);
     still.hidden = animated;
     video.hidden = !animated;
-    if (animated) video.play().catch(() => {
-      if (!video.hidden) showCard(false);
-    });
-    else {
-      video.muted = true;
-      video.pause();
-    }
+    if (animated) manual.add(video);
+    refreshVideo(video);
+    const shown = animated ? video : still;
+    if (!conserve()) shown.animate?.([{opacity:.25},{opacity:1}],300);
   }
   choices.firstElementChild.onclick = () => showCard(true);
   choices.lastElementChild.onclick = () => showCard(false);
   choices.hidden = false;
 }
 
-const demos = document.querySelectorAll('video');
+
 function muteDemos(except) {
   for (const video of demos) {
     if (video !== except) video.muted = true;
@@ -250,6 +370,18 @@ audio?.addEventListener('play', () => muteDemos());
 for (const video of demos) {
   const button = video.nextElementSibling;
   if (!button?.matches('.sound')) continue;
+  const start = document.createElement('button');
+  start.className = 'start-demo';
+  start.textContent = '▶';
+  start.setAttribute('aria-label', 'Play ' + video.getAttribute('aria-label'));
+  start.hidden = true;
+  button.after(start);
+  startButtons.set(video, start);
+  start.onclick = () => {
+    manual.add(video);
+    video.play().catch(() => { start.hidden = false; });
+  };
+  video.addEventListener('playing', () => { start.hidden = true; });
   const updateSound = () => button.setAttribute('aria-pressed', !video.muted);
   video.addEventListener('volumechange', updateSound);
   button.addEventListener('click', async () => {
@@ -257,6 +389,7 @@ for (const video of demos) {
       video.muted = true;
       return;
     }
+    manual.add(video);
     muteDemos(video);
     audio?.pause();
     video.muted = false;
@@ -268,4 +401,126 @@ for (const video of demos) {
   });
   updateSound();
   button.hidden = false;
+}
+
+// Local animation only. A demo never connects to the room server.
+let roomTimer, roomPaused = false, roomStarted = false, elapsed = 0;
+const conversation = [
+  ['Mira','This part gets me every time'],
+  ['Arjun','Turn it up 🎧'],
+  ['You','Straight back to college 🥹'],
+  ['Mira','Hosanna next?'],
+  ['You','Added it to the queue ❤️']
+];
+function heart() {
+  if (conserve()) return;
+  const note = document.createElement('span');
+  note.className = 'heart';
+  note.textContent = '❤️';
+  note.setAttribute('aria-hidden','true');
+  roomDemo.append(note);
+  setTimeout(() => note.remove(), 1500);
+}
+function tickRoom() {
+  elapsed = (elapsed + 1) % 100;
+  const seconds = 84 + elapsed;
+  roomDemo.querySelector('time').textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0');
+  roomDemo.style.setProperty('--progress', seconds / 355 * 100 + '%');
+  if (elapsed % 4 === 0) {
+    const [name, message] = conversation[elapsed / 4 % conversation.length];
+    const bubble = roomDemo.querySelector('.chat-line span');
+    const sender = document.createElement('b');
+    sender.textContent = name;
+    bubble.replaceChildren(sender, ' ' + message);
+    if (!conserve()) bubble.animate?.([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],250);
+  }
+  if (elapsed % 12 === 3) heart();
+}
+function refreshRoom() {
+  if (!roomDemo) return;
+  const paused = roomPaused || (conserve() && !roomStarted);
+  const control = roomDemo.querySelector('.demo-toggle');
+  control.textContent = paused ? '▶' : 'Ⅱ';
+  control.setAttribute('aria-label', paused ? 'Play room preview' : 'Pause room preview');
+  clearInterval(roomTimer);
+  if (!paused && visible.has(roomDemo) && !document.hidden) roomTimer = setInterval(tickRoom,1000);
+}
+if (roomDemo) {
+  const toggle = roomDemo.querySelector('.demo-toggle');
+  const react = roomDemo.querySelector('.chat-line button');
+  toggle.hidden = react.hidden = false;
+  toggle.onclick = () => {
+    roomPaused = !(roomPaused || (conserve() && !roomStarted));
+    roomStarted = true;
+    refreshRoom();
+  };
+  react.onclick = () => {
+    heart();
+    react.textContent = '❤️ 1';
+    clearTimeout(react.reset);
+    react.reset = setTimeout(() => { react.textContent = '❤️'; }, 1400);
+  };
+}
+const observed = [...demos, roomDemo, document.querySelector('.devices'), document.querySelector('.lyrics')].filter(Boolean);
+if ('IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      const shown = entry.isIntersecting && entry.intersectionRatio >= .15;
+      if (shown) visible.add(entry.target);
+      else visible.delete(entry.target);
+      entry.target.classList.toggle('onscreen', shown);
+      if (shown && entry.target.classList.contains('lyrics')) entry.target.dispatchEvent(new Event('visibilityrefresh'));
+    }
+    refreshPage();
+  }, {threshold:[0,.15]});
+  observed.forEach(item => observer.observe(item));
+} else {
+  observed.forEach(item => { visible.add(item); item.classList.add('onscreen'); });
+}
+document.addEventListener('visibilitychange',refreshPage);
+motion.addEventListener('change',refreshPage);
+connection?.addEventListener?.('change',refreshPage);
+if (demos.length && navigator.getBattery) navigator.getBattery().then(status => {
+  battery = status;
+  status.addEventListener('levelchange',refreshPage);
+  status.addEventListener('chargingchange',refreshPage);
+  refreshPage();
+}).catch(() => {});
+refreshPage();
+
+// Production only. Retain the releases link when metadata or a matching build is unavailable.
+function applyRelease(release, links) {
+  if (release.draft || release.prerelease || !release.tag_name || !Array.isArray(release.assets)) return;
+  document.querySelector('#version').textContent = 'Latest stable · ' + release.tag_name;
+  const patterns = {
+    phone: /^Sonora[-_]/i, tv: /^Sonora[-_]?TV[-_]/i, watch: /^Sonora[-_]?Wear(?:OS)?[-_.]/i
+  };
+  for (const link of links) {
+    const device = link.closest('.package').dataset.device;
+    const file = release.assets.find(asset => patterns[device].test(asset.name) &&
+      /\.apk$/i.test(asset.name) && !/(?:debug|unsigned|arm64|armeabi|x86|beta)/i.test(asset.name) &&
+      !(device === 'phone' && /^Sonora[-_](?:TV|Wear)/i.test(asset.name)) &&
+      asset.browser_download_url?.startsWith('https://github.com/susil0311/Sonora-music/releases/download/'));
+    if (!file) continue;
+    link.href = file.browser_download_url;
+    link.textContent = 'Download APK';
+    if (file.size > 0) link.closest('.package').querySelector('small').append(' · ' + (file.size / 1048576).toFixed(1) + ' MB');
+  }
+}
+const downloadLinks = document.querySelectorAll('.package a');
+if (downloadLinks.length) {
+  const loadRelease = async () => {
+    try {
+      const response = await fetch('https://api.github.com/repos/susil0311/Sonora-music/releases/latest', {credentials:'omit',referrerPolicy:'no-referrer'});
+      if (response.ok) applyRelease(await response.json(), downloadLinks);
+    } catch { /* Offline or private repository. Keep manual links. */ }
+  };
+  if ('IntersectionObserver' in window) {
+    const loader = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      loader.disconnect();
+      loadRelease();
+    }, {rootMargin:'250px'});
+    loader.observe(document.querySelector('#download'));
+  } else loadRelease();
 }
