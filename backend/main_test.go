@@ -656,7 +656,10 @@ func TestHomeTourAndPrivacy(t *testing.T) {
 				t.Errorf("Missing tour choice or caption for %s", key)
 			}
 		}
-		if !strings.Contains(body, "Does Sonora collect my data?") || !strings.Contains(body, `href="/privacy">Read the Privacy Policy`) {
+		if !strings.Contains(body, "Does Sonora collect my data?") ||
+			!strings.Contains(body, "Does Listen Together get my Google login?") ||
+			!strings.Contains(body, "Who can read my Whispers?") ||
+			!strings.Contains(body, `href="/privacy">Read the Privacy Policy`) {
 			t.Error("Missing privacy FAQ or policy link")
 		}
 		if strings.Count(body, `class="package" data-device="`) != 3 ||
