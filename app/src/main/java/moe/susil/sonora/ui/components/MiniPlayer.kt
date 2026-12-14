@@ -2,6 +2,13 @@ package moe.susil.sonora.ui.components
 
 import moe.susil.sonora.R
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -458,18 +465,22 @@ fun MiniPlayer(
                 }
             }
             Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
+            MiniTrackInfo(
+                song = song,
+                motion = animationsActive && !reduceAnimation,
+                modifier = Modifier.weight(1f).padding(end = 4.dp),
+            ) { track ->
                 // The badge in the artist line's colour and a long line faded
                 // out at its end, as on the glass bar's mini player.
                 ExplicitSongTitle(
-                    song = song,
+                    song = track,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     fadeOverflow = true,
                 )
                 FadingLine(
-                    text = song.artist,
+                    text = track.artist,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -557,3 +568,30 @@ internal fun MiniPlayerNextGlyph(tint: Color, motion: PlayerSkipMotion) {
 }
 
 private val NEXT_GLYPH_SIZE = 25.dp
+
+// Keep the video surface and playback controls mounted when tracks change.
+@Composable
+internal fun MiniTrackInfo(
+    song: Song,
+    motion: Boolean,
+    modifier: Modifier,
+    lines: @Composable (Song) -> Unit,
+) {
+    if (!motion) {
+        Column(modifier) { lines(song) }
+        return
+    }
+    AnimatedContent(
+        targetState = song,
+        contentKey = { it.videoId },
+        modifier = modifier,
+        transitionSpec = {
+            (fadeIn(tween(155, delayMillis = 55)) + slideInVertically(tween(210)) { it / 4 })
+                .togetherWith(fadeOut(tween(85)) + slideOutVertically(tween(105)) { -it / 5 })
+                .using(null)
+        },
+        label = "miniTrackInfo",
+    ) { track ->
+        Column(Modifier.fillMaxWidth()) { lines(track) }
+    }
+}

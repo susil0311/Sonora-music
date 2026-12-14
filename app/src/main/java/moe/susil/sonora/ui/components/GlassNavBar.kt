@@ -20,7 +20,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -430,17 +429,21 @@ private fun GlassNowPlaying(
             // small, openly spaced type (see [ACCESSORY_TITLE_SIZE]). The inline
             // row shares its width with the tab pill and the Search circle, so
             // a long line fades out at its end, as Apple's does.
-            Column(Modifier.weight(1f)) {
+            MiniTrackInfo(
+                song = song,
+                motion = animationsActive && !reduceAnimation,
+                modifier = Modifier.weight(1f).padding(end = 4.dp),
+            ) { track ->
                 val secondary = contentColor.copy(alpha = 0.7f)
                 ExplicitSongTitle(
-                    song = song,
+                    song = track,
                     style = titleStyle,
                     color = contentColor,
                     badgeColor = secondary,
                     fadeOverflow = true,
                 )
                 FadingLine(
-                    text = song.artist,
+                    text = track.artist,
                     style = artistStyle,
                     color = secondary,
                 )

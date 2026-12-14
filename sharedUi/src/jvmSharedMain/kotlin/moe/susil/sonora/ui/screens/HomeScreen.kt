@@ -31,6 +31,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -380,18 +385,40 @@ private fun HomeChipRow(
 
 @Composable
 private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    val fill by animateColorAsState(if (selected) ink else ink.copy(alpha = CHIP_FILL_ALPHA), label = "chipFill")
-    val label by animateColorAsState(if (selected) MaterialTheme.colorScheme.surface else ink, label = "chipLabel")
-    Box(
+    val colors = MaterialTheme.colorScheme
+    val motion = LocalArtworkMotion.current
+    val duration = if (motion) 160 else 0
+    val fill by animateColorAsState(
+        if (selected) colors.primary else colors.onSurface.copy(alpha = CHIP_FILL_ALPHA),
+        animationSpec = tween(duration),
+        label = "chipFill",
+    )
+    val label by animateColorAsState(
+        if (selected) colors.onPrimary else colors.onSurface,
+        animationSpec = tween(duration),
+        label = "chipLabel",
+    )
+    Row(
         modifier = Modifier
-            .clip(ChipShape)
+            .clip(CircleShape)
             .semantics { this.selected = selected }
             .background(fill)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        AnimatedVisibility(
+            visible = selected,
+            enter = expandHorizontally(tween(duration), expandFrom = Alignment.Start),
+            exit = shrinkHorizontally(tween(duration), shrinkTowards = Alignment.Start),
+        ) {
+            Icon(
+                Icons.Rounded.Check,
+                contentDescription = null,
+                tint = label,
+                modifier = Modifier.padding(end = 6.dp).size(16.dp),
+            )
+        }
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
@@ -401,7 +428,6 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
     }
 }
 
-private val ChipShape = RoundedCornerShape(8.dp)
 private val CHIP_SPACING = 8.dp
 /** The unselected chip's fill: the page's ink, faint enough to sit on the backdrop. */
 private const val CHIP_FILL_ALPHA = 0.1f
