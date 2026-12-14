@@ -247,7 +247,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="sonora-listen-together.onrender.com"
+                    android:host="${partyHost}"
                     android:pathPattern="/invite/......" />
             </intent-filter>
 

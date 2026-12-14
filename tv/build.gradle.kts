@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -34,23 +35,25 @@ val lastfmSecret: String = (
         ?: ""
     ).trim()
 
-/*
- * Where Listen Together's party server lives. Not a credential — it is a public
- * URL, and every device in a party has to be pointed at the same one — but it is
- * deployment-specific rather than a property of the source, which is what puts
- * it here beside the others instead of in a constant.
- *
- * Empty is a supported state, not a broken build: the field below is only the
- * *default* the address box on the Listen Together screen starts with, and
- * anything typed there wins and persists. So a fresh checkout without this line
- * builds and runs, and simply asks for an address the first time somebody opens
- * the screen. See ListenTogether.DEFAULT_SERVER.
- */
-val listenTogetherServer: String = (
-    localProps.getProperty("LISTEN_TOGETHER_SERVER")
-        ?: System.getenv("LISTEN_TOGETHER_SERVER")
-        ?: "https://sonora-listen-together.onrender.com"
-    ).trim().trimEnd('/')
+// Use the same origin for playback, generated invites and Android App Links.
+val configuredPartyServer = sequenceOf(
+    localProps.getProperty("LISTEN_TOGETHER_SERVER"),
+    System.getenv("LISTEN_TOGETHER_SERVER"),
+).filterNotNull().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.trimEnd('/')
+
+// Keep IDE sync and debug builds usable without production configuration.
+val listenTogetherServer = configuredPartyServer ?: "https://localhost"
+val partyHost = URI(listenTogetherServer).host
+    ?: error("LISTEN_TOGETHER_SERVER must be a URL with a host")
+
+tasks.matching { it.name == "preProdReleaseBuild" }.configureEach {
+    val validOrigin = configuredPartyServer != null &&
+        listenTogetherServer.equals("https://$partyHost", ignoreCase = true) &&
+        partyHost.contains('.') && !partyHost.endsWith('.')
+    doFirst {
+        check(validOrigin) { "Set LISTEN_TOGETHER_SERVER to the public HTTPS origin before building a release." }
+    }
+}
 
 val secretMixtapeUrl: String = (
     localProps.getProperty("SECRET_MIXTAPE_URL")?.trim()?.takeIf { it.isNotEmpty() }
@@ -90,6 +93,7 @@ android {
     }
 
     defaultConfig {
+        manifestPlaceholders["partyHost"] = partyHost.lowercase()
         // Its own id, so the TV app is a separate install from the phone app
         // rather than an upgrade over it (or under it).
         applicationId = "moe.susil.sonora.tv"

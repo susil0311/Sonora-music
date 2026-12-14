@@ -14,6 +14,7 @@ jobs:
     name: Android
     runs-on: ubuntu-latest
     env:
+      LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER || vars.LISTEN_TOGETHER_SERVER }}
       SECRET_MIXTAPE_URL: ${{ secrets.SECRET_MIXTAPE_URL || vars.SECRET_MIXTAPE_URL }}
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +31,6 @@ jobs:
         run: |
           echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" > local.properties
           echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
-          echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
 
       # The local debug key, so this APK installs over a local dev build and
       # back. Fork PRs get no secrets; AGP then makes a throwaway key itself.

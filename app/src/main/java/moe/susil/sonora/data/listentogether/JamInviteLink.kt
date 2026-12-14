@@ -16,8 +16,8 @@ data class ParsedJamInvite(
 /** Relays a web or scheme invite from [moe.susil.sonora.MainActivity] to Compose. */
 object JamInviteLink {
 
-    const val ORIGIN = JamInvite.ORIGIN
-    private val publicHost = URI(ORIGIN).host
+    val ORIGIN = ListenTogether.defaultServer
+    private val publicHost = URI(ORIGIN).host.lowercase()
 
     private const val EXTRA_CONSUMED = "sonora.jamInviteConsumed"
     private const val CUSTOM_SCHEME = "sonora"
@@ -49,7 +49,7 @@ object JamInviteLink {
 
     /**
      * Parses an incoming invite:
-     * Official web invites lead to the Render room server by default.
+     * Official web invites lead to the configured room server by default.
      * Legacy web invites and custom-scheme invites can carry an explicit server.
      */
     fun parseInvite(value: String?): ParsedJamInvite? {

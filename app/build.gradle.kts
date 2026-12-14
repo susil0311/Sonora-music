@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Properties
 import java.security.MessageDigest
 import java.io.FileInputStream
@@ -35,20 +36,25 @@ val lastfmSecret: String = (
         ?: ""
     ).trim()
 
-/*
- * Where Listen Together's party server lives. Not a credential — it is a public
- * URL, and every device in a party has to be pointed at the same one — but it is
- * deployment-specific rather than a property of the source, which is what puts
- * it here beside the others instead of in a constant.
- *
- * Local builds can use a different backend for testing. An empty override
- * falls through to Sonora's public server.
- */
-val listenTogetherServer: String = (
-    localProps.getProperty("LISTEN_TOGETHER_SERVER")?.trim()?.takeIf { it.isNotEmpty() }
-        ?: System.getenv("LISTEN_TOGETHER_SERVER")?.trim()?.takeIf { it.isNotEmpty() }
-        ?: "https://sonora-listen-together.onrender.com"
-    ).trimEnd('/')
+// Use the same origin for playback, generated invites and Android App Links.
+val configuredPartyServer = sequenceOf(
+    localProps.getProperty("LISTEN_TOGETHER_SERVER"),
+    System.getenv("LISTEN_TOGETHER_SERVER"),
+).filterNotNull().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.trimEnd('/')
+
+// Keep IDE sync and debug builds usable without production configuration.
+val listenTogetherServer = configuredPartyServer ?: "https://localhost"
+val partyHost = URI(listenTogetherServer).host
+    ?: error("LISTEN_TOGETHER_SERVER must be a URL with a host")
+
+tasks.matching { it.name == "preProdReleaseBuild" }.configureEach {
+    val validOrigin = configuredPartyServer != null &&
+        listenTogetherServer.equals("https://$partyHost", ignoreCase = true) &&
+        partyHost.contains('.') && !partyHost.endsWith('.')
+    doFirst {
+        check(validOrigin) { "Set LISTEN_TOGETHER_SERVER to the public HTTPS origin before building a release." }
+    }
+}
 
 /*
  * The service that checks this app's hardware key attestation and issues addon
@@ -91,6 +97,7 @@ android {
     }
 
     defaultConfig {
+        manifestPlaceholders["partyHost"] = partyHost.lowercase()
         applicationId = "moe.susil.sonora"
         // 26 keeps reach wide; real-time blur (RenderEffect) kicks in on API 31+,
         // Haze falls back to a translucent scrim below that.

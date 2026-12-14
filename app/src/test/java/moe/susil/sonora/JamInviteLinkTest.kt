@@ -18,6 +18,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class JamInviteLinkTest {
+    private val origin = BuildConfig.LISTEN_TOGETHER_SERVER
+
     @Test
     fun `retired alternate origin is no longer an official invite`() {
         assertNull(JamInviteLink.parse("https://sonora-listen-together.vercel.app/invite/ab12cd"))
@@ -28,41 +30,41 @@ class JamInviteLinkTest {
     fun `parses and normalizes a public invite`() {
         assertEquals(
             "A1B2C3",
-            JamInviteLink.parse("https://sonora-listen-together.onrender.com/invite/a1b2c3"),
+            JamInviteLink.parse("$origin/invite/a1b2c3"),
         )
     }
 
     @Test
-    fun `Sonora invite links join the Render server`() {
+    fun `Sonora invite links join the configured server`() {
         val link = JamInviteLink.url("a1b2c3")
-        assertEquals("https://sonora-listen-together.onrender.com/invite/A1B2C3", link)
+        assertEquals("$origin/invite/A1B2C3", link)
         assertEquals("A1B2C3", JamInviteLink.parseInvite(link)?.code)
-        assertEquals("https://sonora-listen-together.onrender.com", JamInviteLink.parseInvite(link)?.serverUrl)
+        assertEquals("$origin", JamInviteLink.parseInvite(link)?.serverUrl)
     }
 
     @Test
     fun `accepts query parameters without making them part of the code`() {
         assertEquals(
             "ABC123",
-            JamInviteLink.parse("https://sonora-listen-together.onrender.com/invite/ABC123?from=share"),
+            JamInviteLink.parse("$origin/invite/ABC123?from=share"),
         )
     }
 
     @Test
     fun `rejects other hosts schemes paths and malformed codes`() {
-        assertNull(JamInviteLink.parse("http://sonora-listen-together.onrender.com/invite/ABC123"))
+        assertNull(JamInviteLink.parse("http://${origin.removePrefix("https://")}/invite/ABC123"))
         assertNull(JamInviteLink.parse("https://example.com/invite/ABC123"))
-        assertNull(JamInviteLink.parse("https://sonora-listen-together.onrender.com/"))
-        assertNull(JamInviteLink.parse("https://sonora-listen-together.onrender.com/download"))
-        assertNull(JamInviteLink.parse("https://sonora-listen-together.onrender.com/invite/ABC123/"))
-        assertNull(JamInviteLink.parse("https://sonora-listen-together.onrender.com/invite/ABC123/extra"))
-        assertNull(JamInviteLink.parse("https://sonora-listen-together.onrender.com/invite/TOO-LONG"))
+        assertNull(JamInviteLink.parse("$origin/"))
+        assertNull(JamInviteLink.parse("$origin/download"))
+        assertNull(JamInviteLink.parse("$origin/invite/ABC123/"))
+        assertNull(JamInviteLink.parse("$origin/invite/ABC123/extra"))
+        assertNull(JamInviteLink.parse("$origin/invite/TOO-LONG"))
     }
 
     @Test
     fun `builds the canonical share URL`() {
         assertEquals(
-            "https://sonora-listen-together.onrender.com/invite/ABC123",
+            "$origin/invite/ABC123",
             JamInviteLink.url("abc123"),
         )
     }
@@ -78,11 +80,11 @@ class JamInviteLinkTest {
             JamInviteLink.url("abc123", "https://my-party.onrender.com/"),
         )
         assertEquals(
-            "https://sonora-listen-together.onrender.com/invite/ABC123",
+            "$origin/invite/ABC123",
             JamInviteLink.url("abc123", ""),
         )
         assertEquals(
-            "https://sonora-listen-together.onrender.com/invite/ABC123",
+            "$origin/invite/ABC123",
             JamInviteLink.url("abc123", null),
         )
     }
@@ -115,7 +117,7 @@ class JamInviteLinkTest {
 
     @Test
     fun `parses web invite with server parameter`() {
-        val invite = JamInviteLink.parseInvite("https://sonora-listen-together.onrender.com/invite/ABC123?server=https%3A%2F%2Fcustom.example.com")
+        val invite = JamInviteLink.parseInvite("$origin/invite/ABC123?server=https%3A%2F%2Fcustom.example.com")
         assertEquals("ABC123", invite?.code)
         assertEquals("https://custom.example.com", invite?.serverUrl)
     }
@@ -142,7 +144,7 @@ class JamInviteLinkTest {
     @Test
     fun `invariant 1 default server generates canonical invite`() {
         val link = JamInviteLink.url("JAM001", JamInviteLink.ORIGIN)
-        assertEquals("https://sonora-listen-together.onrender.com/invite/JAM001", link)
+        assertEquals("$origin/invite/JAM001", link)
     }
 
     @Test
@@ -151,7 +153,7 @@ class JamInviteLinkTest {
         val customHost = "https://custom.jam.example.com"
         val link = JamInviteLink.url(code, customHost)
         assertEquals("https://custom.jam.example.com/invite/JAM002", link)
-        assertNotEquals("https://sonora-listen-together.onrender.com/invite/JAM002", link)
+        assertNotEquals("$origin/invite/JAM002", link)
     }
 
     @Test
@@ -168,7 +170,7 @@ class JamInviteLinkTest {
 
     @Test
     fun `invariant 4 explicit invite target ignores idle fallback`() {
-        val explicitInvite = "https://sonora-listen-together.onrender.com/invite/JAM004?server=https%3A%2F%2Ftarget.party.com"
+        val explicitInvite = "$origin/invite/JAM004?server=https%3A%2F%2Ftarget.party.com"
         val parsed = JamInviteLink.parseInvite(explicitInvite)
         assertEquals("JAM004", parsed?.code)
         assertEquals("https://target.party.com", parsed?.serverUrl)
