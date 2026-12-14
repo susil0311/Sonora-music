@@ -110,7 +110,8 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
             }
             Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PartyCover(song, Modifier.size(80.dp))
+                androidx.compose.animation.Crossfade(targetState = song, animationSpec = tween(if (reduced) 0 else 320),
+                    label = "Party artwork") { cover -> PartyCover(cover, Modifier.size(94.dp)) }
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)

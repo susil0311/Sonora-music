@@ -67,8 +67,39 @@ class WhisperRoom {
         }
     }
 
+    // Drafts live only for this membership. An empty key denotes the room.
+    private val drafts = MutableStateFlow<Map<String, String>>(emptyMap())
+    fun draft(peer: String = "") = drafts.value[peer].orEmpty()
+    fun saveDraft(peer: String, text: String) {
+        drafts.update { if (text.isEmpty()) it - peer else it + (peer to text) }
+    }
+
+    private val confirmations = MutableStateFlow<Set<String>>(emptySet())
+    val delivered = confirmations.asStateFlow()
+    internal var receiptSupport = false
+
+    internal fun receipt(me: String, peer: String, id: String, client: String, time: Long, delivered: Boolean) {
+        val queued = pending.value.find { it.kind == "direct" && it.recipient == peer && it.id == client }
+        if (queued != null) receive(queued.copy(id = id, by = me, sentAt = time), me)
+        if (delivered && direct.value.entries.any { it.id == id && it.by == me && it.recipient == peer }) {
+            confirmations.update { it + id }
+        }
+    }
+
+    internal fun retainPeers(ids: Set<String>) {
+        drafts.update { all -> all.filterKeys { it.isEmpty() || it in ids } }
+        pending.value.filter { it.kind == "direct" && it.recipient !in ids }.forEach { discard(it.id) }
+        directLog.update { old ->
+            val kept = old.entries.filter { it.by in ids && it.recipient in ids }
+            WhisperLog(kept, old.unreadIds.intersect(kept.map { it.id }.toSet()))
+        }
+        confirmations.update { it.intersect(direct.value.entries.map { row -> row.id }.toSet()) }
+    }
+
     internal fun configure(value: PartySocial?) {
-        if (value?.privateChat != true || value.generation != features.value?.generation) directLog.value = WhisperLog()
+        if (value?.privateChat != true || value.generation != features.value?.generation) {
+            retainPeers(emptySet())
+        }
         features.value = value
     }
 
@@ -132,11 +163,22 @@ class WhisperRoom {
             if (features.value?.privateChat != true || mutedSender || me == null ||
                 (event.by != me && event.recipient != me)) return
             directLog.update { old ->
-                val rows = (old.entries + event).takeLast(40)
+                if (old.entries.any { it.id == event.id || (event.clientId.isNotEmpty() &&
+                        it.by == event.by && it.clientId == event.clientId) }) return@update old
+                val peer = if (event.by == me) event.recipient else event.by
+                val thread = old.entries.filter { it.by == peer || it.recipient == peer }
+                val rows = (if (thread.size >= 40) old.entries - thread.first() else old.entries) + event
                 val unread = old.unreadIds.intersect(rows.map { it.id }.toSet())
                 WhisperLog(rows, if (event.by == me) unread else unread + event.id)
             }
+            confirmations.update { it.intersect(direct.value.entries.map { row -> row.id }.toSet()) }
             return
+        }
+        if (event.kind == "rejected") {
+            pending.value.find { it.id == event.id && it.kind == "direct" }?.let {
+                fail(it)
+                return
+            }
         }
         if (!mutedSender) stats.record(event, history.value.entries)
         when (event.kind) {

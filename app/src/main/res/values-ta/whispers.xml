@@ -1,0 +1,17 @@
+<resources>
+    <string name="chat_room">அறை</string>
+    <string name="chat_private">தனிப்பட்டவை</string>
+    <string name="chat_sent">அனுப்பப்பட்டது</string>
+    <string name="chat_delivered">சென்றடைந்தது</string>
+    <string name="chat_failed">உறுதிப்படுத்தப்படவில்லை</string>
+    <string name="chat_sending">அனுப்பப்படுகிறது…</string>
+    <string name="chat_draft">வரைவு · %1$s</string>
+    <string name="chat_offline">தற்போது கிடைக்கவில்லை</string>
+    <string name="chat_start">தனிப்பட்ட உரையாடலைத் தொடங்குங்கள்</string>
+    <string name="chat_empty">வேறு கேட்போர் யாரும் இல்லை</string>
+    <string name="chat_retry">மீண்டும் முயல்க</string>
+    <string name="chat_dismiss">நீக்கு</string>
+    <string name="chat_dm">தனிப்பட்ட செய்தி</string>
+    <string name="chat_message">செய்தி…</string>
+    <string name="chat_encrypted">முனையிலிருந்து முனை வரை மறையாக்கம்</string>
+</resources>

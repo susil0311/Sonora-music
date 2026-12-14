@@ -1244,9 +1244,9 @@ object ListenTogether {
         if (!snapshot.canMessage || snapshot.whispers !== room) return false
         val socket = messagingSocket() ?: return false
         if (kind == "direct" && (recipient.isBlank() || room.social.value?.privateChat != true)) return false
-        val tracked = room.acknowledgements && kind in setOf("message", "lyric", "request")
+        val tracked = room.acknowledgements && kind in setOf("message", "lyric", "request", "direct")
         if (retryId.isNotEmpty() && (!tracked || retryId !in room.failed.value)) return false
-        if (tracked && retryId.isEmpty() && room.pending.value.size >= 8) return false
+        if (tracked && retryId.isEmpty() && room.pending.value.count { (it.kind == "direct") == (kind == "direct") && (kind != "direct" || it.recipient == recipient) } >= 8) return false
         val id = retryId.ifEmpty { UUID.randomUUID().toString() }
         val audience = room.crypto.roster.value ?: return false
         val generation = if (kind == "direct") room.social.value?.generation ?: return false else ""
@@ -1521,6 +1521,17 @@ object ListenTogether {
     private fun decodeFrame(text: String): JsonObject? =
         runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
 
+    private fun applyReceipt(room: WhisperRoom, data: JsonObject) {
+        val me = state.value.you?.memberId ?: return
+        room.receipt(
+            me, data["recipient"]?.jsonPrimitive?.content ?: return,
+            data["id"]?.jsonPrimitive?.content ?: return,
+            data["clientId"]?.jsonPrimitive?.content ?: return,
+            data["sentAt"]?.jsonPrimitive?.content?.toLongOrNull() ?: return,
+            data["delivered"]?.jsonPrimitive?.content == "true",
+        )
+    }
+
     // Chat retries never reset the playback clock or trigger a membership check.
     private suspend fun runChatLoop(route: ChatRoute, code: String, held: String, key: String) {
         var backoff = 1_000L
@@ -1549,6 +1560,10 @@ object ListenTogether {
                     }
                     if (!current()) return@webSocket
                     room.configure(social)
+                    room.receiptSupport = welcome["receiptSupport"]?.jsonPrimitive?.content == "true"
+                    (welcome["receipts"] as? kotlinx.serialization.json.JsonArray)?.forEach {
+                        applyReceipt(room, it.jsonObject)
+                    }
                     room.restore(entries, state.value.you?.memberId, room.receivedSnapshot)
                     room.receivedSnapshot = true
                     route.socket = this
@@ -1560,6 +1575,7 @@ object ListenTogether {
                         val data = decodeFrame(frame.readText()) ?: continue
                         if (data["type"]?.jsonPrimitive?.content == "social") room.crypto.install(data)
                         when (data["type"]?.jsonPrimitive?.content) {
+                            "directReceipt" -> data["receipt"]?.let { applyReceipt(room, it.jsonObject) }
                             "social", "socialPatch", "whisper", "direct", "whisperRejected", "reactions" ->
                                 onFrame(data, held)
                         }
@@ -1595,6 +1611,7 @@ object ListenTogether {
                         val existing = _state.value.takeIf { it.code == party.code && it.you?.memberId == you.memberId }?.whispers
                         (existing ?: WhisperRoom().apply { crypto = WhisperCrypto(party.code, you.memberId) }).apply {
                             acknowledgements = true
+                            retainPeers(party.members.map { it.memberId }.toSet())
                             stats.observe(party.playback, party.members)
                         }
                     }.getOrNull()
@@ -1648,6 +1665,14 @@ object ListenTogether {
                     room.crypto.open(frame, room.social.value?.generation.orEmpty()) ?: return
                 }
                 snapshot.whispers?.receive(event, snapshot.you?.memberId)
+                if (event.kind == "direct" && event.recipient == snapshot.you?.memberId &&
+                    snapshot.whispers?.receiptSupport == true) {
+                    messagingSocket()?.outgoing?.trySend(Frame.Text(buildJsonObject {
+                        put("type", "directAck")
+                        put("sender", event.by)
+                        put("id", event.id)
+                    }.toString()))
+                }
             }
 
             "pong" -> {
@@ -1697,6 +1722,7 @@ object ListenTogether {
                         )
                     }.getOrNull()
                 } ?: return
+                state.value.whispers?.retainPeers(members.map { it.memberId }.toSet())
                 state.value.whispers?.stats?.observe(state.value.playback, members)
                 val maxMembers = frame["maxMembers"]?.jsonPrimitive?.content?.toIntOrNull() ?: _state.value.maxMembers
                 // Absent on a server that predates the setting, which is not

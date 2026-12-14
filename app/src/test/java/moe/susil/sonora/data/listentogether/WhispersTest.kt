@@ -109,4 +109,43 @@ class WhispersTest {
         assertEquals(3, recap.plays)
         assertEquals(2, recap.tracks.size)
     }
+
+    @Test fun receiptRecoversLostEchoWithoutExposingTextInRoom() {
+        val room = WhisperRoom()
+        room.configure(PartySocial(privateChat = true, generation = "one"))
+        val item = Whisper("local", "direct", clientId = "local", recipient = "peer", text = "private")
+        room.sending(item)
+        room.receive(Whisper("local", "rejected"), "me")
+        assertEquals(setOf("local"), room.failed.value)
+        room.receipt("me", "other", "remote", "local", 12L, true)
+        assertEquals(1, room.pending.value.size)
+        repeat(2) { room.receipt("me", "peer", "remote", "local", 12L, true) }
+        room.fail(item)
+        assertEquals(0, room.pending.value.size)
+        assertEquals(0, room.failed.value.size)
+        assertEquals("private", room.direct.value.entries.single().text)
+        assertEquals(setOf("remote"), room.delivered.value)
+        assertEquals(0, room.history.value.entries.size)
+    }
+
+    @Test fun threadsHaveSeparateLimitsAndDraftsExpireWithMembership() {
+        val room = WhisperRoom()
+        room.configure(PartySocial(privateChat = true, generation = "one"))
+        room.saveDraft("", "public")
+        room.saveDraft("a", "secret")
+        room.receive(Whisper("b1", "direct", "b", recipient = "me"), "me")
+        repeat(50) { n ->
+            repeat(2) { room.receive(Whisper("a$n", "direct", "a", recipient = "me"), "me") }
+        }
+        assertEquals(41, room.direct.value.unread)
+        room.retainPeers(setOf("me", "b"))
+        assertEquals(1, room.direct.value.unread)
+        assertEquals("", room.draft("a"))
+        room.saveDraft("b", "secret")
+        room.sending(Whisper("pending", "direct", recipient = "b"))
+        room.configure(PartySocial(privateChat = true, generation = "two"))
+        assertEquals("", room.draft("b"))
+        assertEquals(0, room.pending.value.size)
+        assertEquals("public", room.draft())
+    }
 }

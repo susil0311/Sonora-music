@@ -777,6 +777,12 @@ private fun InAParty(
         footer = stringResource(R.string.listen_together_members_footer, state.maxMembers),
     ) {
         if (state.you?.isHost == true) {
+            var expanded by remember(state.code) { mutableStateOf(false) }
+            TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.listen_together_host_controls), Modifier.weight(1f))
+                Text(if (expanded) "−" else "+", style = MaterialTheme.typography.titleLarge)
+            }
+            if (expanded) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -821,6 +827,7 @@ private fun InAParty(
                         onClick = { setPrivate(!options.privateChat) },
                     )
                 }
+            }
             }
             RowDivider()
         }
