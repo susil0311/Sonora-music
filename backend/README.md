@@ -364,38 +364,22 @@ Set `DEVELOPMENT=true` in the backend service environment and restart the servic
 
 ### Whispers
 
-The legacy authenticated Listen Together WebSocket welcome includes the last 40 chat
-messages for the room, including for new members. History lives in memory and
-expires with the room. Deploy the backend first. Clients hide chat when the
-welcome omits `whispers`.
+Deploy the Go server first. Require TLS and forward the X-Sonora-Key header on chat upgrades. Updated clients and servers disable legacy chat. Playback remains available. No server decryption key is needed.
 
-Send a `whisper` frame with kind `message`, `lyric`, `request`, `reaction`,
-`typing` or `delete`. The server assigns sender and ID, stamps the current
-track position when requested, and broadcasts accepted events. Typing and
-reactions are transient. Members can remove their own messages and hosts
-can remove any message. Requests require a separate queue action.
-Each member can send eight events per four-second window, with a 280-character
-limit for text. Rejected chat actions return `whisperRejected`.
+Each membership generates an in-memory X25519 key pair. Registration changes and member removals rotate the roster epoch. Clients encrypt each payload with a fresh AES-256-GCM key and wrap it separately for each recipient using authenticated HPKE (X25519, HKDF-SHA256, AES-128-GCM). The wraps bind the encrypted body digest and routing header. Verify the device count and safety code out of band after changes. The relay distributes identities and can substitute keys if listeners skip verification. Compromise of a membership key can expose recorded messages for that membership.
 
-Welcome version `whisperVersion: 2` supports a client-generated UUID in
-`clientId` for messages, lyrics and requests. Retrying the same ID while
-the message remains in history returns the original event to its sender.
-The server includes the sender’s avatar URL, host status, send time and song
-context in room history. A targeted reaction toggles one emoji per member
-on that message. Untargeted reactions remain transient. Local mute affects
-only the listener’s own view.
+The relay validates audience, epoch and rate limits. It keeps up to 40 encrypted group messages for reconnects, indexed by recipient and deduplicated by sender and clientId. Reactions are transient. Text validation happens on receiving devices. Metadata, playback, presence, polls and votes remain visible. Test on multiple devices and review the protocol before a production rollout.
 
 ### Party interactions
 
-The welcome frame includes a `social` snapshot. Deploy the Go service before
+The chat welcome includes a `social` snapshot. Deploy the Go service before
 the updated Android client. Hosts can enable private chat for the current
 room, pin a public message, start or close an advisory poll, and opt into
 ranking upcoming tracks by votes. The server checks host permissions.
 Votes and poll choices are visible to room members. Voting never skips a song.
 
 Private chat defaults to off. A `direct` frame carries the recipient member ID
-and the current chat generation. The service reads it and forwards it only
-to the recipient and sender. Direct messages are not end-to-end encrypted.
+and the current chat generation. The service routes ciphertext to the recipient and sender.
 They are absent from room history and recaps, with no offline delivery.
 Turning private chat off invalidates the generation and clears client threads
 when clients receive the new snapshot. Public lyric dedications are visible
@@ -412,7 +396,7 @@ Active minute logs count transport frames waiting over 100 ms, expired or droppe
 
 Deploy the Go backend first, then update Android. Keep both routes on the same instance because membership lives in memory. Forward WebSocket upgrades and Authorization on both paths. No new service or environment variables are required.
 
-- Android requests `/ws/parties/{code}?compact=1&split=1`. Without a `chatKey` in the welcome it continues using the legacy socket.
+- Android requests `/ws/parties/{code}?compact=1&split=1&cipher=hpke1`. Without a negotiated cipher and chatKey, only playback is available.
 - With a key, the app opens `/ws/parties/{code}/chat?generation={chatKey}` using the same bearer token. The key binds chat to one playback connection. The separate chat welcome restores public history and settings. Direct messages remain live only.
 - Chat retries use jittered backoff. Disconnecting chat leaves playback, clock sync and membership intact. Replacing playback invalidates its chat socket.
 - Each chat reader feeds an ordered 16-entry queue. Concurrent workers are limited across rooms. Busy workers shed typing and untargeted reactions, while messages wait for capacity and remain subject to existing per-member rate limits.

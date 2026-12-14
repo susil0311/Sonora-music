@@ -7,21 +7,27 @@ func TestHostPrivateChatAndVoting(t *testing.T) {
 	host := &Member{MemberId: "h", IsHost: true, Connected: true}
 	guest := &Member{MemberId: "g", Connected: true}
 	p.Members["h"], p.Members["g"] = host, guest
+	host.ChatPublic, guest.ChatPublic, p.ChatEpoch = "host", "guest", "epoch"
+	sendDirect := func() (Whisper, bool) {
+		raw := testBox(p, "direct")
+		raw["type"], raw["recipient"], raw["generation"] = "direct", "h", p.Social.Generation
+		return p.Whisper(guest, raw, 5000)
+	}
 	action := func(m *Member, name, value string) bool {
 		return p.SocialAction(m, map[string]interface{}{"action": name, "value": value})
 	}
-	if _, ok := p.Direct(guest, "h", "hello", 5000); ok || action(guest, "privateChat", "true") {
+	if _, ok := sendDirect(); ok || action(guest, "privateChat", "true") {
 		t.Fatal("private chat must require host opt-in")
 	}
 	if !action(host, "privateChat", "true") {
 		t.Fatal("host toggle")
 	}
 	first := p.Social.Generation
-	if dm, ok := p.Direct(guest, "h", "hello", 5000); !ok || dm.Recipient != "h" || dm.By != "g" || len(p.Whispers) != 0 {
+	if dm, ok := sendDirect(); !ok || dm.Recipient != "h" || dm.By != "g" || len(p.Whispers) != 0 {
 		t.Fatal("direct routing")
 	}
 	action(host, "privateChat", "false")
-	if _, ok := p.Direct(guest, "h", "hello", 5000); ok || first == p.Social.Generation {
+	if _, ok := sendDirect(); ok || first == p.Social.Generation {
 		t.Fatal("revoked direct chat")
 	}
 	q := p.Playback

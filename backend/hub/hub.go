@@ -24,6 +24,7 @@ type outboundFrame struct {
 // One writer per socket. Welcome, transport and queue frames share a FIFO.
 // Chat has its own bounded FIFO. Only disposable effects may be dropped.
 type SafeConn struct {
+	playbackOnly bool
 	conn     *websocket.Conn
 	outbound chan outboundFrame
 	social   chan outboundFrame
@@ -217,6 +218,7 @@ func (h *Hub) AttachClient(code, memberId string, conn *websocket.Conn, compact 
 func (h *Hub) AttachPlayback(code, memberId string, conn *websocket.Conn, compact bool, key string, welcome ...interface{}) *SafeConn {
 	sc := newSafeConn(conn, compact)
 	sc.chatKey = key
+	sc.playbackOnly = key == ""
 	for _, frame := range welcome {
 		_ = sc.WriteJSON(frame)
 	}
@@ -391,7 +393,10 @@ func (h *Hub) BroadcastSocial(code string, full, patch interface{}, effect strin
 // An unattached split client recovers room history on chat welcome. Never
 // redirect its traffic back to the playback connection during retries.
 func (s *SafeConn) socialTarget() *SafeConn {
-	if s == nil || s.chatKey == "" {
+	if s == nil || s.playbackOnly {
+		return nil
+	}
+	if s.chatKey == "" {
 		return s
 	}
 	return s.chat.Load()

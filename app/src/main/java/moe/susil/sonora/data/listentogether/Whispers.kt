@@ -42,6 +42,7 @@ data class WhisperLog(
 
 // One instance per membership. Reactions and typing never invalidate the player state.
 class WhisperRoom {
+    internal lateinit var crypto: WhisperCrypto
     internal val stats = SessionStats()
     private val features = MutableStateFlow<PartySocial?>(null)
     val social = features.asStateFlow()
@@ -142,7 +143,11 @@ class WhisperRoom {
             "rejected" -> pending.value.find { it.id == event.id }?.let { fail(it) }
             "reaction" -> if (event.target.isNotBlank()) log.update { old ->
                 old.copy(entries = old.entries.map {
-                    if (it.id == event.target) it.copy(reactions = event.reactions) else it
+                    if (it.id == event.target) it.copy(reactions = when {
+                        event.reactions.isNotEmpty() -> event.reactions
+                        it.reactions[event.by] == event.text -> it.reactions - event.by
+                        else -> it.reactions + (event.by to event.text)
+                    }) else it
                 })
             }
             "delete" -> log.update { old ->
@@ -155,7 +160,12 @@ class WhisperRoom {
                 WhisperLog((old.entries + event).takeLast(40), if (event.by == me || mutedSender) retained else retained + event.id)
             }
         }
-        if (!mutedSender || event.kind == "delete") live.tryEmit(event)
+        if (!mutedSender || event.kind == "delete") {
+            val updated = if (event.kind == "reaction" && event.target.isNotEmpty()) {
+                event.copy(reactions = log.value.entries.find { it.id == event.target }?.reactions.orEmpty())
+            } else event
+            live.tryEmit(updated)
+        }
     }
 
     fun markRead() = log.update { it.copy(unreadIds = emptySet()) }

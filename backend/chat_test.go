@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -26,7 +27,10 @@ func TestSplitChatLifecycle(t *testing.T) {
 	base := "ws" + strings.TrimPrefix(ts.URL, "http") + "/ws/parties/" + created.Code
 	dial := func(path string) *websocket.Conn {
 		t.Helper()
-		ws, _, err := websocket.DefaultDialer.Dial(base+path, http.Header{"Authorization": {"Bearer " + created.Token}})
+		ws, _, err := websocket.DefaultDialer.Dial(base+path, http.Header{
+			"Authorization": {"Bearer " + created.Token},
+			"X-Sonora-Key":  {base64.StdEncoding.EncodeToString(append([]byte{9}, make([]byte, 31)...))},
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -41,7 +45,7 @@ func TestSplitChatLifecycle(t *testing.T) {
 		}
 		return data
 	}
-	primary := dial("?compact=1&split=1")
+	primary := dial("?compact=1&split=1&cipher=hpke1")
 	defer primary.Close()
 	welcome := read(primary, "welcome")
 	key, _ := welcome["chatKey"].(string)
@@ -51,8 +55,15 @@ func TestSplitChatLifecycle(t *testing.T) {
 	read(primary, "members")
 	chat := dial("/chat?generation=" + key)
 	defer chat.Close()
-	read(chat, "chatWelcome")
-	if err := chat.WriteJSON(map[string]string{"type": "whisper", "kind": "message", "text": "hello"}); err != nil {
+	snapshot := read(chat, "chatWelcome")
+	read(chat, "social")
+	id := welcome["you"].(map[string]interface{})["memberId"].(string)
+	if err := chat.WriteJSON(map[string]interface{}{
+		"type": "whisper", "kind": "message", "epoch": snapshot["epoch"],
+		"clientId": "12345678-1234-4567-89ab-123456789012",
+		"body": base64.StdEncoding.EncodeToString(make([]byte, 35)),
+		"boxes": map[string]string{id: base64.StdEncoding.EncodeToString(make([]byte, 80))},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	read(chat, "whisper")
@@ -71,7 +82,7 @@ func TestSplitChatLifecycle(t *testing.T) {
 	if len(history) != 1 {
 		t.Fatal("chat reconnect lost history")
 	}
-	replacement := dial("?split=1")
+	replacement := dial("?split=1&cipher=hpke1")
 	defer replacement.Close()
 	read(replacement, "welcome")
 	expectClosed(t, retry)

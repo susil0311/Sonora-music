@@ -56,6 +56,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.coroutines.CoroutineStart
@@ -707,6 +708,7 @@ object ListenTogether {
 
     // A retry can only publish a socket on the route that created it.
     private class ChatRoute(val owner: DefaultClientWebSocketSession) {
+        val outgoing = kotlinx.coroutines.channels.Channel<() -> Unit>(16)
         @Volatile var socket: DefaultClientWebSocketSession? = null
     }
 
@@ -1245,23 +1247,21 @@ object ListenTogether {
         val tracked = room.acknowledgements && kind in setOf("message", "lyric", "request")
         if (retryId.isNotEmpty() && (!tracked || retryId !in room.failed.value)) return false
         if (tracked && retryId.isEmpty() && room.pending.value.size >= 8) return false
-        val id = if (tracked) retryId.ifEmpty { UUID.randomUUID().toString() } else ""
-        val frame = buildJsonObject {
-            put("type", if (kind == "direct") "direct" else "whisper")
-            if (recipient.isNotEmpty()) put("recipient", recipient)
-            if (kind == "direct") put("generation", room.social.value?.generation.orEmpty())
-            if (tracked) put("clientId", id)
-            put("kind", kind)
-            put("text", text)
-            put("target", target)
-            put("trackId", trackId)
-            put("title", title)
-            put("artist", artist)
-            put("burst", burst)
-        }
-        val pending = if (tracked) Whisper(id, kind, recipient = recipient, sentAt = System.nanoTime(), text = text, target = target, trackId = trackId,
-            title = title, artist = artist).also { room.sending(it) } else null
-        val sent = socket.outgoing.trySend(Frame.Text(frame.toString())).isSuccess
+        val id = retryId.ifEmpty { UUID.randomUUID().toString() }
+        val audience = room.crypto.roster.value ?: return false
+        val generation = if (kind == "direct") room.social.value?.generation ?: return false else ""
+        if (kind == "direct" && recipient !in audience.keys) return false
+        val event = Whisper(id, kind, recipient = recipient, sentAt = System.nanoTime(), text = text,
+            target = target, trackId = trackId, title = title, artist = artist, burst = burst, clientId = id)
+        val pending = if (tracked) event.also { room.sending(it) } else null
+        val sent = chatRoute?.outgoing?.trySend {
+            val delivered = runCatching {
+                check(messagingSocket() === socket && state.value.whispers === room)
+                val frame = room.crypto.seal(event, generation, audience)
+                socket.outgoing.trySend(Frame.Text(frame.toString())).isSuccess
+            }.getOrDefault(false)
+            if (!delivered && pending != null) room.fail(pending)
+        }?.isSuccess == true
         if (pending != null) {
             if (!sent) room.fail(pending) else scope.launch {
                 delay(10000)
@@ -1385,7 +1385,7 @@ object ListenTogether {
             try {
                 _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false, chatConnected = false) }
                 http.webSocket(
-                    urlString = "${wsBase()}/ws/parties/$code?compact=1&split=1",
+                    urlString = "${wsBase()}/ws/parties/$code?compact=1&split=1&cipher=hpke1",
                     request = { header("Authorization", "Bearer $held") },
                 ) {
                     if (!currentScopeActive() || token != held) return@webSocket
@@ -1396,6 +1396,7 @@ object ListenTogether {
                     val pings = launch { pingLoop() }
                     val reports = launch { reportLoop() }
                     val route = ChatRoute(this)
+                    val encryptor = launch(Dispatchers.Default) { for (task in route.outgoing) task() }
                     chatRoute = route
                     var chatJob: Job? = null
                     try {
@@ -1403,13 +1404,11 @@ object ListenTogether {
                             if (token != held || session !== this) break
                             if (frame !is Frame.Text) continue
                             val data = decodeFrame(frame.readText()) ?: continue
+                            if (data["type"]?.jsonPrimitive?.content in setOf("social", "socialPatch", "whisper", "direct", "whisperRejected", "reactions")) continue
                             onFrame(data, held)
                             if (data["type"]?.jsonPrimitive?.content == "welcome" && state.value.canSyncPlayback) {
                                 val key = data["chatKey"]?.jsonPrimitive?.content
-                                if (key == null) {
-                                    route.socket = this
-                                    _state.update { it.copy(chatConnected = true) }
-                                } else {
+                                if (key != null && state.value.whispers != null) {
                                     chatJob = scope.launch { runChatLoop(route, code, held, key) }
                                 }
                             }
@@ -1417,6 +1416,8 @@ object ListenTogether {
                     } finally {
                         pings.cancel()
                         reports.cancel()
+                        encryptor.cancel()
+                        route.outgoing.cancel()
                         chatJob?.cancel()
                         route.socket = null
                         if (chatRoute === route) chatRoute = null
@@ -1529,16 +1530,23 @@ object ListenTogether {
             try {
                 http.webSocket(
                     urlString = "${wsBase()}/ws/parties/$code/chat?generation=$key",
-                    request = { header("Authorization", "Bearer $held") },
+                    request = {
+                        header("Authorization", "Bearer $held")
+                        header("X-Sonora-Key", room.crypto.publicKey)
+                    },
                 ) {
                     val first = kotlinx.coroutines.withTimeout(10_000L) { incoming.receive() }
                     if (first !is Frame.Text || !current()) return@webSocket
                     val welcome = decodeFrame(first.readText()) ?: return@webSocket
                     if (welcome["type"]?.jsonPrimitive?.content != "chatWelcome") return@webSocket
                     val social = json.decodeFromJsonElement(PartySocial.serializer(), welcome.getValue("social"))
-                    val entries = json.decodeFromJsonElement(
-                        kotlinx.serialization.builtins.ListSerializer(Whisper.serializer()), welcome.getValue("whispers"),
-                    )
+                    room.crypto.install(welcome)
+                    val old = room.history.value.entries.associateBy { it.id }
+                    val entries = welcome.getValue("whispers").jsonArray.mapNotNull {
+                        val entry = it.jsonObject
+                        old[entry.getValue("id").jsonPrimitive.content]
+                            ?: room.crypto.open(entry, social.generation, history = true)
+                    }
                     if (!current()) return@webSocket
                     room.configure(social)
                     room.restore(entries, state.value.you?.memberId, room.receivedSnapshot)
@@ -1550,6 +1558,7 @@ object ListenTogether {
                         if (!current()) break
                         if (frame !is Frame.Text) continue
                         val data = decodeFrame(frame.readText()) ?: continue
+                        if (data["type"]?.jsonPrimitive?.content == "social") room.crypto.install(data)
                         when (data["type"]?.jsonPrimitive?.content) {
                             "social", "socialPatch", "whisper", "direct", "whisperRejected", "reactions" ->
                                 onFrame(data, held)
@@ -1581,26 +1590,15 @@ object ListenTogether {
                 val you = frame["you"]?.let {
                     runCatching { json.decodeFromJsonElement(PartyMember.serializer(), it) }.getOrNull()
                 }
-                val chat = if ("chatKey" in frame) {
-                    (_state.value.whispers ?: WhisperRoom()).apply {
-                        acknowledgements = true
-                        stats.observe(party.playback, party.members)
-                    }
-                } else frame["whispers"]?.let { raw ->
-                    val entries = runCatching {
-                        json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(Whisper.serializer()), raw)
-                    }.getOrNull() ?: return@let null
-                    val existing = _state.value.whispers
-                    (existing ?: WhisperRoom()).apply {
-                        acknowledgements = frame["whisperVersion"]?.jsonPrimitive?.content == "2"
-                        configure(frame["social"]?.let { rawSocial ->
-                            runCatching { json.decodeFromJsonElement(PartySocial.serializer(), rawSocial) }.getOrNull()
-                        })
-                        stats.observe(party.playback, party.members)
-                        restore(entries, you?.memberId, existing != null)
-                        receivedSnapshot = true
-                    }
-                }
+                val chat = if ("chatKey" in frame && frame["cipher"]?.jsonPrimitive?.content == "hpke1" && you != null) {
+                    runCatching {
+                        val existing = _state.value.takeIf { it.code == party.code && it.you?.memberId == you.memberId }?.whispers
+                        (existing ?: WhisperRoom().apply { crypto = WhisperCrypto(party.code, you.memberId) }).apply {
+                            acknowledgements = true
+                            stats.observe(party.playback, party.members)
+                        }
+                    }.getOrNull()
+                } else null
                 _state.update { it.copy(
                     whispers = chat,
                     code = party.code,
@@ -1620,10 +1618,8 @@ object ListenTogether {
 
             "reactions" -> {
                 val snapshot = _state.value
-                val events = frame["events"] ?: return
-                runCatching {
-                    json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(Whisper.serializer()), events)
-                }.getOrNull()?.forEach {
+                val room = snapshot.whispers ?: return
+                frame["events"]?.jsonArray?.mapNotNull { room.crypto.open(it.jsonObject, "") }?.forEach {
                     if (it.kind == "reaction" && it.target.isNullOrEmpty()) {
                         snapshot.whispers?.receive(it, snapshot.you?.memberId)
                     }
@@ -1648,7 +1644,8 @@ object ListenTogether {
                 val event = if (frame["type"]?.jsonPrimitive?.content == "whisperRejected") {
                     Whisper(frame["id"]?.jsonPrimitive?.content ?: "", "rejected")
                 } else {
-                    runCatching { json.decodeFromJsonElement(Whisper.serializer(), frame) }.getOrNull() ?: return
+                    val room = snapshot.whispers ?: return
+                    room.crypto.open(frame, room.social.value?.generation.orEmpty()) ?: return
                 }
                 snapshot.whispers?.receive(event, snapshot.you?.memberId)
             }

@@ -23,8 +23,9 @@
   <h2>Storage and visibility</h2>
   <p>Active rooms are held in server memory. Disconnecting alone may leave your membership active. Use Leave Party in Sonora to give up your place. Diagnostic logs may include room codes and display names. Public activity counts are shown on the website.</p>
   <h2>Whispers and room history</h2>
-  <p>Anyone who joins a room can see its last 40 public messages, including shared lyrics, requests and reactions. This history stays in server memory until messages are removed, replaced by newer messages or the room ends. Leaving doesn’t remove your messages from an active room.</p>
-  <p>If the host enables private chat, the server reads and forwards direct messages to the sender and the selected recipient. These messages are not end-to-end encrypted or included in room history. Recipients can keep copies.</p>
+  <p>Updated clients encrypt room and private Whispers on your device. The service relays encrypted content and keeps up to 40 encrypted room messages in memory for reconnecting members. New chat participants cannot read earlier messages. Leaving does not erase copies already delivered. A disconnected device can remain a member until it leaves or times out.</p>
+  <p>When the host enables private chat, only the sender and recipient receive the encrypted message. Private messages have no server history. The service sees public keys, sender and recipient IDs, message types, timing, reply targets and shared playback details. Polls, votes, presence and queue changes are visible to the service.</p>
+  <p>Compare the safety code and chat device count in Chat settings with everyone over another trusted channel, especially after membership changes. The server distributes public keys. Without verification, a substituted key may go unnoticed. Older app and server combinations may still use unencrypted chat.</p>
   <h2>Activity and diagnostics</h2>
   <p>Clients with activity reporting enabled can send a random ID, platform and open status for the live count. The Android app currently disables this reporting. Listen Together separately reports connection timing and playback drift to help diagnose sync problems.</p>
   <h2>Other services</h2>

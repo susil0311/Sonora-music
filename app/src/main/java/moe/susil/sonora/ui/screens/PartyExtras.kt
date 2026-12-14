@@ -178,7 +178,7 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
             }
             Icon(SfIcons.Lock, "Private conversation", tint = accent, modifier = Modifier.size(17.dp))
         }
-        Text("Private · Only you and ${peer.displayName} receive these messages. No offline delivery.",
+        Text("End-to-end encrypted · Only you and ${peer.displayName} receive these messages. No offline delivery.",
             fontSize = 12.sp, color = Color.LightGray, modifier = Modifier.padding(vertical = 12.dp))
         LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, reverseLayout = true) {
             if (rows.isEmpty()) item {

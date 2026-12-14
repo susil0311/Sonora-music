@@ -785,9 +785,21 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Pattern == "GET /ws/parties/{code}/chat" {
+		previous, epoch := member.ChatPublic, p.ChatEpoch
+		if !p.RegisterKey(member, r.Header.Get("X-Sonora-Key")) {
+			p.Unlock()
+			_ = conn.Close()
+			return
+		}
 		chat := hubInst.AttachChat(p.Code, member.MemberId, r.URL.Query().Get("generation"), conn, map[string]interface{}{
-			"type": "chatWelcome", "social": p.Social, "whispers": append([]party.Whisper{}, p.Whispers...),
+			"type": "chatWelcome", "social": p.Social, "whispers": p.HistoryFor(member.MemberId),
+			"keys": p.ChatKeys(), "epoch": p.ChatEpoch,
 		})
+		if chat == nil {
+			member.ChatPublic, p.ChatEpoch = previous, epoch
+		} else if epoch != p.ChatEpoch {
+			broadcastSocial(p)
+		}
 		p.Unlock()
 		if chat == nil {
 			_ = conn.Close()
@@ -802,18 +814,15 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	// Queue the welcome before publishing the socket to room broadcasts.
 	welcome := map[string]interface{}{
 		"type":           protocol.FrameWelcome,
-		"whisperVersion": 2,
 		"you":            member.ToWire(),
 		"party":          p.ToWire(),
 		"serverMs":       clock.NowMs(),
 	}
 	key := ""
-	if r.URL.Query().Get("split") == "1" {
+	if r.URL.Query().Get("split") == "1" && r.URL.Query().Get("cipher") == "hpke1" {
 		key = rand.Text()
 		welcome["chatKey"] = key
-	} else {
-		welcome["whispers"] = append([]party.Whisper{}, p.Whispers...)
-		welcome["social"] = p.Social
+		welcome["cipher"] = "hpke1"
 	}
 	sc := hubInst.AttachPlayback(p.Code, member.MemberId, conn, r.URL.Query().Get("compact") == "1", key, welcome)
 	hubInst.Broadcast(p.Code, membersFrame(p), "")
@@ -835,7 +844,7 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		_ = conn.SetReadDeadline(time.Now().Add(time.Duration(config.ConnectionIdleMs) * time.Millisecond))
-		if kind, _ := raw["type"].(string); key != "" && isSocial(kind) {
+		if kind, _ := raw["type"].(string); isSocial(kind) {
 			continue
 		}
 		handleSocketFrame(p, member, sc, raw)
@@ -847,7 +856,9 @@ func broadcastSocial(p *party.Party) {
 }
 
 func sendSocial(p *party.Party, patch interface{}) {
-	hubInst.BroadcastSocial(p.Code, map[string]interface{}{"type": "social", "social": p.Social}, patch, "")
+	hubInst.BroadcastSocial(p.Code, map[string]interface{}{
+		"type": "social", "social": p.Social, "keys": p.ChatKeys(), "epoch": p.ChatEpoch,
+	}, patch, "")
 }
 
 func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, frame map[string]interface{}) {
@@ -884,15 +895,6 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 	member.LastSeenMs = clock.NowMs()
 
 	switch kind {
-	case "direct":
-		to, _ := frame["recipient"].(string)
-		text, _ := frame["text"].(string)
-		event, ok := p.Direct(member, to, text, clock.NowMs())
-		if ok && frame["generation"] == p.Social.Generation && hubInst.SendTo(p.Code, to, event) {
-			_ = sc.WriteSocial(event)
-		} else {
-			_ = sc.WriteSocial(map[string]string{"type": "whisperRejected"})
-		}
 	case "social":
 		action, _ := frame["action"].(string)
 		value, _ := frame["value"].(string)
@@ -922,9 +924,9 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 		default:
 			broadcastSocial(p)
 		}
-	case "whisper":
+	case "whisper", "direct":
 		clientID, _ := frame["clientId"].(string)
-		if clientID != "" {
+		if clientID != "" && kind == "whisper" {
 			for _, previous := range p.Whispers {
 				if previous.By == member.MemberId && previous.ClientID == clientID {
 					_ = sc.WriteSocial(previous)
@@ -933,6 +935,14 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 			}
 		}
 		if event, ok := p.Whisper(member, frame, clock.NowMs()); ok {
+			if kind == "direct" {
+				if hubInst.SendTo(p.Code, event.Recipient, event) {
+					_ = sc.WriteSocial(event)
+				} else {
+					_ = sc.WriteSocial(map[string]string{"type": "whisperRejected", "id": clientID})
+				}
+				return
+			}
 			effect := ""
 			if event.Kind == "typing" || (event.Kind == "reaction" && event.Target == "") {
 				effect = event.Kind

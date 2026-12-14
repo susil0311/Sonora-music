@@ -493,6 +493,7 @@ func (p *PlaybackState) QueueToWire() map[string]interface{} {
 type Member struct {
 	whisperWindow      int64
 	whisperCount       int
+	ChatPublic         string  `json:"-"`
 	MemberId           string  `json:"memberId"`
 	UserId             string  `json:"userId"`
 	DeviceId           string  `json:"-"`
@@ -528,6 +529,7 @@ func (m *Member) ToWire() map[string]interface{} {
 // Party holds members and playback state for a single room code.
 type Party struct {
 	Social     Social    `json:"-"`
+	ChatEpoch  string    `json:"-"`
 	Whispers   []Whisper `json:"-"`
 	mu         sync.Mutex
 	Code       string
@@ -697,6 +699,9 @@ func (p *Party) Remove(memberId string) *Member {
 	m, ok := p.Members[memberId]
 	if !ok {
 		return nil
+	}
+	if m.ChatPublic != "" {
+		p.ChatEpoch = randomHex(16)
 	}
 	delete(p.Members, memberId)
 	p.Social.forget(memberId)

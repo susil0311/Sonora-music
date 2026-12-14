@@ -3,7 +3,6 @@ package party
 import (
 	"sort"
 	"strings"
-	"unicode/utf8"
 )
 
 // The caller holds the party lock. Never put direct messages in this snapshot.
@@ -188,15 +187,4 @@ func (p *Party) SocialAction(m *Member, frame map[string]interface{}) bool {
 		}
 	}
 	return true
-}
-
-func (p *Party) Direct(m *Member, to, text string, now int64) (Whisper, bool) {
-	dst := p.Members[to]
-	text = strings.TrimSpace(text)
-	if !p.Social.Private || p.Members[m.MemberId] != m || !m.Connected || dst == nil ||
-		!dst.Connected || dst == m || text == "" || utf8.RuneCountInString(text) > 280 || !m.spendChat(now) {
-		return Whisper{}, false
-	}
-	return Whisper{Type: "direct", ID: randomHex(8), Kind: "direct", By: m.MemberId, Name: m.DisplayName,
-		Avatar: m.AvatarUrl, SentAt: now, Recipient: to, Text: text, Position: -1}, true
 }

@@ -1,9 +1,9 @@
 package party
 
 import (
+	"crypto/ecdh"
+	"encoding/base64"
 	"regexp"
-	"strings"
-	"unicode/utf8"
 )
 
 // Only authenticated room sockets receive these. Never include chat in a preview.
@@ -17,13 +17,15 @@ type Whisper struct {
 	Cover     *string           `json:"cover,omitempty"`
 	Playing   string            `json:"playing,omitempty"`
 	Song      string            `json:"song,omitempty"`
-	Reactions map[string]string `json:"reactions,omitempty"`
+	Body       string            `json:"body"`
+	Boxes      map[string]string `json:"boxes"`
+	Epoch      string            `json:"epoch"`
+	Generation string            `json:"generation,omitempty"`
 	Type      string            `json:"type"`
 	ID        string            `json:"id"`
 	Kind      string            `json:"kind"`
 	By        string            `json:"by"`
 	Name      string            `json:"name"`
-	Text      string            `json:"text"`
 	Target    string            `json:"target,omitempty"`
 	TrackID   string            `json:"trackId,omitempty"`
 	Title     string            `json:"title,omitempty"`
@@ -33,32 +35,114 @@ type Whisper struct {
 }
 
 var whisperID = regexp.MustCompile(`^[a-f0-9-]{36}$`)
-var songID = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
 
-// Caller holds the party lock. No chat action can mutate the playback queue.
+// Chat keys are scoped to an authenticated membership. Neither keys nor
+// encrypted history belong in the public party preview or playback welcome.
+func (p *Party) ChatKeys() map[string]string {
+	keys := make(map[string]string)
+	for id, m := range p.Members {
+		if m.ChatPublic != "" {
+			keys[id] = m.ChatPublic
+		}
+	}
+	return keys
+}
+
+func (p *Party) RegisterKey(m *Member, key string) bool {
+	data, err := base64.StdEncoding.Strict().DecodeString(key)
+	if err != nil || len(data) != 32 || base64.StdEncoding.EncodeToString(data) != key || p.Members[m.MemberId] != m {
+		return false
+	}
+	// Reject low-order points before publishing them to every sender.
+	curve := ecdh.X25519()
+	public, err := curve.NewPublicKey(data)
+	if err != nil {
+		return false
+	}
+	probe, err := curve.NewPrivateKey(make([]byte, 32))
+	if err != nil {
+		return false
+	}
+	if _, err := probe.ECDH(public); err != nil {
+		return false
+	}
+	for _, other := range p.Members {
+		if other != m && other.ChatPublic == key {
+			return false
+		}
+	}
+	if m.ChatPublic != key {
+		m.ChatPublic, p.ChatEpoch = key, randomHex(16)
+	}
+	return true
+}
+
+func (p *Party) HistoryFor(id string) []Whisper {
+	history := make([]Whisper, 0, len(p.Whispers))
+	for _, w := range p.Whispers {
+		if w.Boxes[id] != "" {
+			history = append(history, w)
+		}
+	}
+	return history
+}
+
+// Check the routing envelope only. A 32-byte content key wrapped with
+// X25519 HPKE has a 32-byte encapsulation and a 16-byte authentication tag.
 func (p *Party) Whisper(m *Member, raw map[string]interface{}, now int64) (Whisper, bool) {
-	if p.Members[m.MemberId] != m || !m.Connected {
+	if p.Members[m.MemberId] != m || !m.Connected || m.ChatPublic == "" || !m.spendChat(now) {
 		return Whisper{}, false
 	}
-	if !m.spendChat(now) {
+	field := func(k string) string { v, _ := raw[k].(string); return v }
+	w := Whisper{
+		Type: field("type"), Kind: field("kind"), ClientID: field("clientId"), ID: randomHex(8),
+		By: m.MemberId, Name: m.DisplayName, Avatar: m.AvatarUrl, Host: m.IsHost, SentAt: now,
+		Body: field("body"), Epoch: field("epoch"), Generation: field("generation"),
+		Recipient: field("recipient"), Target: field("target"), Position: -1,
+		Boxes: make(map[string]string),
+	}
+	w.Burst, _ = raw["burst"].(bool)
+	if w.Epoch != p.ChatEpoch || !whisperID.MatchString(w.ClientID) || len(w.Body) > 6000 ||
+		raw["text"] != nil || raw["title"] != nil || raw["artist"] != nil {
 		return Whisper{}, false
 	}
-	field := func(key string) string {
-		value, _ := raw[key].(string)
-		return strings.Join(strings.Fields(value), " ")
+	payload, err := base64.StdEncoding.Strict().DecodeString(w.Body)
+	if err != nil || len(payload) < 29 {
+		return Whisper{}, false
 	}
-	w := Whisper{Type: "whisper", ID: randomHex(8), Kind: field("kind"), By: m.MemberId, Name: m.DisplayName, Position: -1}
-	if w.Kind == "message" || w.Kind == "request" || w.Kind == "lyric" {
-		w.ClientID = field("clientId")
-		if w.ClientID != "" && !whisperID.MatchString(w.ClientID) {
+	boxes, ok := raw["boxes"].(map[string]interface{})
+	if !ok || len(boxes) == 0 || len(boxes) > len(p.Members) {
+		return Whisper{}, false
+	}
+	for id, value := range boxes {
+		box, _ := value.(string)
+		data, err := base64.StdEncoding.Strict().DecodeString(box)
+		if err != nil || len(data) != 80 || len(box) != 108 {
 			return Whisper{}, false
 		}
-		w.SentAt, w.Avatar, w.Host = now, m.AvatarUrl, m.IsHost
-		if t := p.Playback.Track; t != nil {
-			w.Playing, w.Song = t.VideoId, t.Title
+		w.Boxes[id] = box
+	}
+	if w.Type == "direct" {
+		dst := p.Members[w.Recipient]
+		if w.Kind != "direct" || !p.Social.Private || w.Generation != p.Social.Generation ||
+			dst == nil || dst == m || !dst.Connected || dst.ChatPublic == "" ||
+			len(boxes) != 2 || w.Boxes[m.MemberId] == "" || w.Boxes[w.Recipient] == "" {
+			return Whisper{}, false
+		}
+		return w, true
+	}
+	if w.Type != "whisper" || w.Generation != "" || (w.Kind != "lyric" && w.Recipient != "") {
+		return Whisper{}, false
+	}
+	keys := p.ChatKeys()
+	if len(keys) != len(boxes) {
+		return Whisper{}, false
+	}
+	for id := range keys {
+		if w.Boxes[id] == "" {
+			return Whisper{}, false
 		}
 	}
-	w.Target = field("target")
 	index := -1
 	if w.Target != "" {
 		for i, entry := range p.Whispers {
@@ -72,7 +156,7 @@ func (p *Party) Whisper(m *Member, raw map[string]interface{}, now int64) (Whisp
 		}
 	}
 	switch w.Kind {
-	case "typing":
+	case "typing", "reaction":
 		return w, true
 	case "delete":
 		if index < 0 || (!m.IsHost && p.Whispers[index].By != m.MemberId) {
@@ -80,45 +164,15 @@ func (p *Party) Whisper(m *Member, raw map[string]interface{}, now int64) (Whisp
 		}
 		p.Whispers = append(p.Whispers[:index], p.Whispers[index+1:]...)
 		return w, true
-	case "reaction":
-		w.Text = field("text")
-		w.Burst, _ = raw["burst"].(bool)
-		switch w.Text {
-		case "❤️", "🔥", "😭", "🫶", "✨", "🎶", "😂":
-			if index >= 0 {
-				// Copy before updating: a queued welcome may still refer to the old map.
-				old := p.Whispers[index].Reactions
-				next := make(map[string]string)
-				for id, symbol := range old {
-					if id != m.MemberId && len(next) < 39 {
-						next[id] = symbol
-					}
-				}
-				if old[m.MemberId] != w.Text {
-					next[m.MemberId] = w.Text
-				}
-				p.Whispers[index].Reactions = next
-				w.Reactions = next
-			}
-			return w, true
-		}
-		return Whisper{}, false
 	case "request":
-		w.TrackID, w.Title, w.Artist = field("trackId"), field("title"), field("artist")
-		if !songID.MatchString(w.TrackID) || w.Title == "" || len(w.Title)+len(w.Artist) > 900 {
-			return Whisper{}, false
-		}
+		// Requested track details are encrypted until explicitly queued.
 	case "message", "lyric":
-		if to := field("recipient"); w.Kind == "lyric" && to != "" {
-			dst := p.Members[to]
+		if w.Recipient != "" {
+			dst := p.Members[w.Recipient]
 			if dst == nil || dst == m {
 				return Whisper{}, false
 			}
-			w.Recipient, w.Dedicatee = to, dst.DisplayName
-		}
-		w.Text = field("text")
-		if w.Text == "" || utf8.RuneCountInString(w.Text) > 280 {
-			return Whisper{}, false
+			w.Dedicatee = dst.DisplayName
 		}
 		if w.Kind == "lyric" || field("trackId") != "" {
 			t := p.Playback.Track
@@ -130,6 +184,9 @@ func (p *Party) Whisper(m *Member, raw map[string]interface{}, now int64) (Whisp
 		}
 	default:
 		return Whisper{}, false
+	}
+	if t := p.Playback.Track; t != nil {
+		w.Playing, w.Song = t.VideoId, t.Title
 	}
 	if len(p.Whispers) >= 40 {
 		p.Whispers = p.Whispers[1:]

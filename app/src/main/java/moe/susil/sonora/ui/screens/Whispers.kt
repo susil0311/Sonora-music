@@ -193,6 +193,7 @@ private fun WhisperSheet(
     var panel by remember { mutableStateOf("") }
     val online = state.members.filter { it.connected }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val directory by room.crypto.roster.collectAsStateWithLifecycle()
     val social by room.social.collectAsStateWithLifecycle()
     val direct by room.direct.collectAsStateWithLifecycle()
     var peer by remember(room) { mutableStateOf<String?>(null) }
@@ -295,7 +296,7 @@ private fun WhisperSheet(
                                 } else if (panel == "Listeners") {
                                     state.members.forEach { person ->
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            val canChat = person.memberId != me && social?.privateChat == true && person.memberId !in muted
+                                            val canChat = directory?.keys?.containsKey(person.memberId) == true && person.memberId != me && social?.privateChat == true && person.memberId !in muted
                                             val openThread: () -> Unit = {
                                                 panel = ""
                                                 peer = person.memberId
@@ -325,6 +326,11 @@ private fun WhisperSheet(
                                     }
                                     Text("Muting hides their messages and reactions for you in this room.", fontSize = 12.sp)
                                 } else {
+                                    directory?.let { keys ->
+                                        Text("Room safety code · ${keys.keys.size} chat devices")
+                                        Text(keys.safetyCode, fontSize = 14.sp)
+                                        Text("Compare this code with everyone outside Sonora before sharing sensitive messages. Check again when the group changes.", fontSize = 12.sp)
+                                    }
                                     social?.let { PartyOptions(room, it, state.you?.isHost == true, live) }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("Ambient motion", Modifier.weight(1f))
@@ -429,7 +435,7 @@ private fun WhisperSheet(
                             WhisperBubble(entry, entries.find { it.id == entry.target }, state, room, accent,
                                 grouped, muted, social, { id -> peer = id }, !reduced && entry.id !in initialIds && index == 0) { reply = entry }
                         }
-                        item { Text("The last 40 messages are shared with everyone who joins. Chat clears when the room ends.", color = Color.Gray, fontSize = 12.sp) }
+                        item { Text("Whispers are end-to-end encrypted. New listeners can only read messages sent after they join. Compare safety codes in Chat settings.", color = Color.Gray, fontSize = 12.sp) }
                     }
                     if (!reduced && animateReactions) ReactionFlight(room)
                     if (!atBottom) FilledTonalButton(modifier = Modifier.align(Alignment.BottomCenter),

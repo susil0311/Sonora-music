@@ -307,6 +307,7 @@ val newPipeExtractorStripped = tasks.register<org.gradle.api.tasks.bundling.Jar>
 }
 
 dependencies {
+    implementation("org.bouncycastle:bcprov-jdk18on:1.85")
     implementation(project(":shared"))
     implementation(project(":sharedUi"))
 
