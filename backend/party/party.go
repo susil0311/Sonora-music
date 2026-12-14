@@ -531,6 +531,7 @@ type Party struct {
 	Social     Social    `json:"-"`
 	ChatEpoch  string    `json:"-"`
 	Whispers   []Whisper `json:"-"`
+	directReceipts map[string][]DirectReceipt
 	mu         sync.Mutex
 	Code       string
 	Members    map[string]*Member
@@ -703,6 +704,7 @@ func (p *Party) Remove(memberId string) *Member {
 	if m.ChatPublic != "" {
 		p.ChatEpoch = randomHex(16)
 	}
+	p.forgetDirect(memberId)
 	delete(p.Members, memberId)
 	p.Social.forget(memberId)
 	if m.IsHost && len(p.Members) > 0 {

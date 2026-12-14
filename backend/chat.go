@@ -17,7 +17,7 @@ var chatSlots = make(chan struct{}, max(2, runtime.GOMAXPROCS(0)))
 var chatOpens, shedEffects, chatBacklogs atomic.Uint64
 
 func isSocial(kind string) bool {
-	return kind == "social" || kind == "direct" || kind == "whisper"
+	return kind == "directAck" || kind == "social" || kind == "direct" || kind == "whisper"
 }
 
 func disposable(frame map[string]interface{}) bool {

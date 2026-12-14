@@ -130,6 +130,7 @@ func (p *Party) SocialAction(m *Member, frame map[string]interface{}) bool {
 		switch action {
 		case "privateChat":
 			if s.Private != (value == "true") {
+				p.directReceipts = nil
 				s.Generation = randomHex(8)
 				s.Private = value == "true"
 			}

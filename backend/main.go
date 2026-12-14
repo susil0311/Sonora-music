@@ -792,6 +792,7 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		chat := hubInst.AttachChat(p.Code, member.MemberId, r.URL.Query().Get("generation"), conn, map[string]interface{}{
+			"receipts": p.ReceiptsFor(member.MemberId), "receiptSupport": true,
 			"type": "chatWelcome", "social": p.Social, "whispers": p.HistoryFor(member.MemberId),
 			"keys": p.ChatKeys(), "epoch": p.ChatEpoch,
 		})
@@ -895,6 +896,12 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 	member.LastSeenMs = clock.NowMs()
 
 	switch kind {
+	case "directAck":
+		sender, _ := frame["sender"].(string)
+		id, _ := frame["id"].(string)
+		if r, ok := p.ConfirmDirect(member.MemberId, sender, id); ok {
+			hubInst.SendTo(p.Code, sender, map[string]interface{}{"type": "directReceipt", "receipt": r})
+		}
 	case "social":
 		action, _ := frame["action"].(string)
 		value, _ := frame["value"].(string)
@@ -926,6 +933,14 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 		}
 	case "whisper", "direct":
 		clientID, _ := frame["clientId"].(string)
+		if kind == "direct" {
+			for _, r := range p.ReceiptsFor(member.MemberId) {
+				if r.ClientID == clientID {
+					_ = sc.WriteSocial(map[string]interface{}{"type": "directReceipt", "receipt": r})
+					return
+				}
+			}
+		}
 		if clientID != "" && kind == "whisper" {
 			for _, previous := range p.Whispers {
 				if previous.By == member.MemberId && previous.ClientID == clientID {
@@ -937,6 +952,7 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 		if event, ok := p.Whisper(member, frame, clock.NowMs()); ok {
 			if kind == "direct" {
 				if hubInst.SendTo(p.Code, event.Recipient, event) {
+					p.RememberDirect(event)
 					_ = sc.WriteSocial(event)
 				} else {
 					_ = sc.WriteSocial(map[string]string{"type": "whisperRejected", "id": clientID})
