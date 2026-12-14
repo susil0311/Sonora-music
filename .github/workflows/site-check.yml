@@ -1,0 +1,28 @@
+name: Sonora website
+on:
+  push:
+    branches: [revamp, fets]
+    paths: ['backend/**', '.github/workflows/site-check.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: python -m pip install playwright==1.55.0
+      - name: Check public pages in Chrome
+        run: |
+          go build -o "$RUNNER_TEMP/sonora-server" .
+          PORT=8272 DEVELOPMENT=false "$RUNNER_TEMP/sonora-server" &
+          trap 'kill $!' EXIT
+          curl --retry 8 --retry-connrefused -fsS http://localhost:8272/healthz
+          python tests/site.py

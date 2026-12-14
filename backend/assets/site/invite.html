@@ -76,6 +76,11 @@ button.install{background:none;border:0;font-family:inherit}
         <div><div class="label">Invite code</div><code id="inviteCode">{{.Code}}</code></div>
         <button type="button" id="copyBtn" aria-live="polite">Copy</button>
       </div>
+      <details id="invite-qr" hidden style="text-align:center;margin:14px 0">
+        <summary style="cursor:pointer;padding:10px">Show invite QR code</summary>
+        <canvas width="246" height="246" style="max-width:100%;height:auto" aria-label="Scan to open this invite"></canvas>
+      </details>
+      <script src="/assets/site/invite-qr.js" defer></script>
       <a id="joinBtn" href="{{.SafeDeepLink}}" class="primary">Open in Sonora</a>
       {{else}}
       <a href="/listen-together" class="primary">Try another code</a>

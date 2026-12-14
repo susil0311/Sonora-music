@@ -5,12 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#100e10">
   <meta name="description" content="Play your library, follow synced lyrics and listen with friends in Sonora, an independent music player for Android.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sonora">
+  <meta property="og:title" content="{{if .Listen}}Listen Together · Sonora{{else}}Sonora · Music player for Android{{end}}">
+  <meta property="og:description" content="One shared queue, time-stamped messages and synced lyrics. Listen with friends in Sonora.">
+  <meta property="og:image" content="https://sonora-music-production.up.railway.app/assets/site/screen-player.jpg">
+  <meta property="og:image:alt" content="The Sonora player on Android">
+  <meta name="twitter:card" content="summary">
   <meta name="referrer" content="no-referrer">
   <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=18">
-  <script src="/assets/site/home.js?v=18" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=19">
+  <script src="/assets/site/home.js?v=19" defer></script>
+  <script src="/assets/site/experience.js?v=1" defer></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -44,6 +52,7 @@
   </nav>
   {{if .Listen}}{{else}}<a class="mobile-room" href="/listen-together">Join room</a>{{end}}
   {{if development}}<button type="button" data-coming-soon aria-live="polite" class="github">GitHub <svg><use href="#out"/></svg></button>{{else}}<a class="github" href="https://github.com/susil0311/Sonora-music">GitHub <svg><use href="#out"/></svg></a>{{end}}
+  <button type="button" id="theme" hidden aria-label="Use light theme" title="Change theme">☼</button>
   <button class="menu-toggle" aria-label="Menu" aria-controls="nav-links" aria-expanded="false" hidden><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
 </header>
 <main id="main">
@@ -51,18 +60,28 @@
   <section id="listen" class="wrap room dedicated">
     <div>
       <div class="eyebrow"><span class="dot"></span>Listen Together</div>
-      <h2>One queue, <em>anywhere.</em></h2>
-      <p>Start a room in the app, or enter a friend’s code to join. Everyone hears the same moment.</p>
+      <h1>One queue,<br><em>anywhere.</em></h1>
+      <p>Enter a friend’s code or paste their invite link. You’ll confirm in Sonora before joining.</p>
     </div>
     <div>
+      <label for="room-code" class="code-label">Room code or invite link</label>
       <form method="get" action="/join" role="search" aria-label="Find a listening room">
-        <input name="code" aria-describedby="error" aria-label="Room code or invite link" placeholder="Code or link" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2048" required>
+        <div class="codebox">
+        <input id="room-code" name="code" aria-describedby="error" aria-label="Room code or invite link" placeholder="Code or link" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2048" required>
+        <div class="cells" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
         <button class="button">Join <svg><use href="#arrow"/></svg></button>
       </form>
       <div id="error" role="alert">{{if .Invalid}}Enter a six-character room code or paste an invite link.{{end}}</div>
-      <div class="stats" aria-label="Server activity at page load"><span>Active rooms <b>{{.Parties}}</b></span><span>Room members <b>{{.Members}}</b></span></div>
+      <div id="join-state" role="status"></div>
+      <div class="qr-row" hidden><button type="button" id="scan">Scan QR image</button>
+        <input type="file" hidden id="qr-photo" accept="image/*">
+        <small>Scanned on this device</small>
+      </div>
+      <div class="stats" aria-label="Server activity"><span>Active rooms <b>{{.Parties}}</b></span><span>Room members <b>{{.Members}}</b></span></div>
     </div>
   </section>
+  {{template "whispers"}}
   <div class="wrap instructions"><h2>Start a room</h2><p>Open Listen Together in Sonora, create a room and share your invite. Friends can paste the link or six-character code above, then open Sonora to confirm.</p>{{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download Sonora</button>{{else}}<a class="button ghost" href="/#download">Download Sonora</a>{{end}}</div>
   {{else}}
   <section class="hero wrap" aria-labelledby="title">
@@ -74,12 +93,20 @@
         {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button primary"><svg><use href="#download-icon"/></svg>Download Sonora</button>{{else}}<a class="button primary" href="#download"><svg><use href="#download-icon"/></svg>Download Sonora</a>{{end}}
         <a class="button ghost" href="#features">Explore the app</a>
       </div>
+      <div class="release-line"><span id="hero-version">Android · TV · Wear OS</span><a href="/listen-together">Join a room ↗</a>
+      </div>
     </div>
-    <div class="devices">
+    <div class="devices" aria-label="Explore app screens">
       <div class="phone rear"><img src="/assets/site/screen-home.webp" alt="Sonora Home with mood filters and personalised picks"></div>
       <div class="phone front"><img src="/assets/site/screen-player.webp" fetchpriority="high" alt="Sonora Now Playing with full artwork, lyric preview and playback controls"></div>
+      <div class="screen-switch" hidden aria-label="Preview screen" role="group">
+        <button data-view="player" aria-pressed="true">Player</button>
+        <button data-view="home" aria-pressed="false">Home</button>
+        <button data-view="library" aria-pressed="false">Library</button>
+      </div>
     </div>
   </section>
+  {{template "whispers"}}
   <section id="features" class="wrap section split tour">
     <div class="phone tour-phone">
       <video data-demo="lyrics" preload="none" muted playsinline loop poster="/assets/site/lyrics-55.jpg?v=4" src="/assets/site/lyrics-55.mp4?v=4" aria-label="Word-synced lyrics for Naan Un"></video>
@@ -98,6 +125,26 @@
           <path class="audible" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
         </svg>
       </button>
+      <div hidden class="app-preview" data-preview="together">
+        <strong>‹　 Listen Together</strong>
+        <div class="mini-art"><span>●　In sync</span><b>Afterglow</b>Mira Lane<progress value="43" max="100">43%</progress></div>
+        <div class="mini-tabs"><span>Invite</span><a href="#whispers">Whispers</a><span>Queue</span></div>
+        <div class="mini-row">Anya <small>Save this one for later?</small></div>
+        <div class="mini-row">Room code <small>•••　•••</small></div>
+        <div class="mini-row">Host controls　＋</div>
+        <div class="mini-row">3 listening <small>You · Anya · Arjun</small></div>
+      </div>
+      <div hidden class="app-preview" data-preview="whispers">
+        <strong>Whispers</strong><small>●　3 online</small>
+        <div class="mini-tabs"><b>Room</b><a href="#whispers">Private · 1</a></div>
+        <div class="mini-row">♫　Afterglow · Mira Lane</div>
+        <small>End-to-end encrypted</small>
+        <div class="mini-row">Arjun <small>Headphones on?</small></div>
+        <div class="mini-row mine">Of course　🎧</div>
+        <div class="mini-row">Anya <small>Save this one for later?</small></div>
+        <div class="mini-row mine">Already saved it　✓</div>
+        <a class="mini-row" href="#whispers">Try a message　 ↗</a>
+      </div>
       <button id="zoom-screen" hidden aria-label="Enlarge screenshot"><img alt="" id="tour-screen" decoding="async"></button>
     </div>
     <div>
@@ -118,8 +165,8 @@
       <div aria-live="polite">
         <p id="lyrics-info">Follow the word-synced lyrics as each word lights up.</p>
         <p id="integrations-info" hidden>Connect Spotify to load your playlists or show what you’re playing on Discord.</p>
-        <p id="together-info" hidden>Start a party and invite friends to listen and add songs together in real time.</p>
-        <p id="whispers-info" hidden>Chat while you listen. Share the exact moment you love, react with emoji or request the next song.</p>
+        <p id="together-info" hidden>Preview the new room with a shared queue, sync status and host controls.</p>
+        <p id="whispers-info" hidden>Preview room and private chats. Send a song moment, react with emoji or request the next song.</p>
         <p id="canvas-info" hidden>Watch the cover of “Moth To A Flame” come to life with animated artwork from Apple Music.</p>
         <p id="library-info" hidden>Your liked songs, playlists, downloads and local files live side by side. See your listening time at a glance.</p>
         <p id="home-info" hidden>Pick a mood, find a podcast or sign in to bring your YouTube Music library into Sonora.</p>
@@ -187,20 +234,7 @@
         <div class="eyebrow"><span class="dot"></span> Listen Together</div>
         <h2>One queue, <em>anywhere.</em></h2>
         <p>Share the queue, chat in Whispers and react to the same beat.</p>
-        <div class="room-demo" role="group" aria-label="Simulated listening room">
-          <div class="demo-top">
-            <span>Room preview</span>
-            <span class="faces" aria-hidden="true"><b>M</b><b>A</b><b>Y</b></span>
-            <span class="demo-sync">3 in sync</span>
-          </div>
-          <div class="demo-track">
-            <div class="demo-vinyl" aria-hidden="true"><img src="/assets/sonora-logo.png" alt="" width="22" height="22"></div>
-            <div><strong>Munbe Vaa</strong><small>A.R. Rahman</small></div>
-            <button type="button" class="demo-toggle" aria-label="Pause room preview" hidden>Ⅱ</button>
-          </div>
-          <div class="demo-timeline"><time>1:24</time><div class="demo-bar"></div>5:55</div>
-          <div class="chat-line"><span><b>Mira</b> This part gets me every time</span><button type="button" aria-label="Send a heart in the preview" hidden>❤️</button></div>
-        </div>
+        <a class="button ghost" href="#whispers">Try Whispers</a>
         <a class="button primary" href="/listen-together">Join a room <svg><use href="#arrow"/></svg></a>
       </article>
       <article class="replay">
@@ -253,6 +287,14 @@
         {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
     </div>
   </section>
+  <section class="wrap changes" id="changelog">
+    <div><div class="eyebrow">Changelog</div><h2>What’s <em>new.</em></h2></div>
+    <div><details open><summary>In development · Listen Together</summary>
+      <p>Separate room and private chats, saved drafts during a session, delivery indicators and optional player previews.</p></details>
+      {{if development}}{{else}}<div id="release-history"></div>
+      <a href="https://github.com/susil0311/Sonora-music/releases">All releases ↗</a>{{end}}
+    </div>
+  </section>
   <section id="support" class="wrap panel">
     <h3>Feed our developer <small>Pay with UPI</small></h3>
     <div class="split donation">
@@ -295,7 +337,7 @@
 </main>
 <footer class="wrap">
   <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="32" height="32">Sonora</a>
-  <a href="/#support">Feed our developer</a><a href="/healthz">Server health</a><a href="/api/stats/live">Listening stats</a>
+  <a href="/#changelog">Changelog</a><a href="/#support">Feed our developer</a><a href="/healthz">Server health</a><a href="/api/stats/live">Listening stats</a>
   <div class="notices">
     <p>Sonora is an independent project. It is not affiliated with or endorsed by YouTube, Google or Apple. Use Sonora at your own discretion. See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Service</a>.</p>
     <p>Made with ❤️ by {{if development}}<button type="button" data-coming-soon aria-live="polite">Susil Kumar</button>{{else}}<a href="https://github.com/susil0311">Susil Kumar</a>{{end}}</p>
@@ -305,3 +347,35 @@
 {{if development}}<script src="/assets/site/availability.js?v=2" defer></script>{{end}}
 </body>
 </html>
+{{define "whispers"}}
+  <section id="whispers" class="wrap whispers-show">
+    <div>
+      <div class="eyebrow"><svg aria-hidden="true"><use href="#i-whispers"/></svg> Whispers</div>
+      <h2>Hear it.<br><em>Share the moment.</em></h2>
+      <p>Send a timestamp to the room or switch to a private conversation. Your friends stay in sync while you chat.</p>
+      <small>Interactive preview · Messages stay on this page.</small>
+    </div>
+        <div class="room-demo" role="group" aria-label="Simulated listening room">
+          <div class="demo-top">
+            <span>Room preview</span>
+            <span class="faces" aria-hidden="true"><b>M</b><b>A</b><b>Y</b></span>
+            <span class="demo-sync">3 in sync</span>
+          </div>
+          <div class="demo-track">
+            <div class="demo-vinyl" aria-hidden="true"><img src="/assets/sonora-logo.png" alt="" width="22" height="22"></div>
+            <div><strong>Munbe Vaa</strong><small>A.R. Rahman</small></div>
+            <button type="button" class="demo-toggle" aria-label="Pause room preview" hidden>Ⅱ</button>
+          </div>
+          <div class="demo-timeline"><time>1:24</time><div class="demo-bar"></div>5:55</div>
+          <div class="chat-tabs" hidden role="group" aria-label="Whispers preview">
+            <button aria-pressed="true">Room</button><button aria-pressed="false">Private</button>
+          </div>
+          <div class="chat-line"><span><b>Mira</b> This part gets me every time</span><button type="button" aria-label="Send a heart in the preview" hidden>❤️</button></div>
+          <div class="direct-demo" hidden>
+            <div class="peer"><b>A</b><span>Anya<small>Private conversation</small></span></div>
+            <p>Save this one for later?</p><p class="mine">Already saved it <span>✓✓</span></p>
+          </div>
+          <div class="demo-message" hidden><input aria-label="Preview message" placeholder="Try a message…" maxlength="140"><button aria-label="Send preview message">↑</button></div>
+        </div>
+  </section>
+{{end}}

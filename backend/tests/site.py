@@ -1,0 +1,73 @@
+"""Smoke test the actual Go templates with local data and no external media."""
+from playwright.sync_api import sync_playwright, expect
+
+base = 'http://localhost:8272'
+errors = []
+
+
+def route(request):
+    url = request.request.url
+    if url.startswith('https://api.github.com/'):
+        request.fulfill(json=[dict(tag_name='v1.2.3', assets=[], body='Release notes')])
+    elif url.startswith(base + '/') and request.request.resource_type != 'media':
+        request.continue_()
+    else:
+        request.abort()
+
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(channel='chrome')
+    page = browser.new_page(reduced_motion='reduce', color_scheme='dark')
+    page.set_default_timeout(5000)
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.route('**/*', route)
+    for width in (320, 390, 768, 1024, 1440):
+        page.set_viewport_size({'width': width, 'height': 844})
+        for path in ('/', '/listen-together'):
+            page.goto(base + path)
+            page.evaluate('document.fonts.ready')
+            expect(page.locator('h1')).to_have_count(1)
+            expect(page.locator('#theme')).to_be_visible()
+            for selector in ['header .brand', '#theme', '.menu-toggle', 'h1', '.cells', '.screen-switch', '.whispers-show', '.demo-message']:
+                el = page.locator(selector)
+                if el.is_visible():
+                    rect = el.bounding_box()
+                    assert rect['x'] >= -1 and rect['x'] + rect['width'] <= width + 1, (width, path, selector, rect)
+            if width <= 1024:
+                page.locator('.menu-toggle').click()
+                expect(page.locator('#nav-links')).to_be_visible()
+                page.keyboard.press('Escape')
+                expect(page.locator('#nav-links')).to_be_hidden()
+            if path == '/':
+                expect(page.locator('#hero-version')).to_contain_text('v1.2.3')
+                page.locator('[data-view=library]').click()
+                expect(page.locator('.front img')).to_have_attribute('src', '/assets/site/screen-library.webp')
+                page.locator('[data-screen=whispers]').click()
+                expect(page.locator('[data-preview=whispers]')).to_be_visible()
+            print('Checked', width, path)
+    page.locator('#theme').click()
+    expect(page.locator('html')).to_have_attribute('data-theme','light')
+    message = page.locator('.demo-message input')
+    message.fill('Room example')
+    message.press('Enter')
+    page.locator('.chat-tabs button').last.click()
+    expect(page.locator('.sent-list')).not_to_contain_text('Room example')
+    message.fill('Private example')
+    message.press('Enter')
+    page.locator('.chat-tabs button').first.click()
+    expect(page.locator('.sent-list')).to_contain_text('Room example')
+    expect(page.locator('.sent-list')).not_to_contain_text('Private example')
+    field = page.locator('#room-code')
+    field.fill('abc')
+    page.locator('form button').click()
+    expect(page.locator('#error')).to_contain_text('six-character')
+    room = page.request.post(base + '/api/parties',data=dict(userId='user',deviceId='phone',displayName='Host')).json()
+    code = room['code']
+    field.fill(base + '/invite/' + code)
+    expect(field).to_have_value(code)
+    page.locator('form button').click()
+    expect(page.locator('#joinBtn')).to_be_visible()
+    page.locator('#invite-qr summary').click()
+    expect(page.locator('#invite-qr canvas')).to_be_visible()
+    assert not errors, errors
+    browser.close()

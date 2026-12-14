@@ -65,7 +65,7 @@ func handleLandingAsset(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/webp")
 	case "stan.jpg", "apple-canvas.jpg", "mun-andhi.jpg", "screen-home.jpg", "screen-player.jpg", "screen-library.jpg", "screen-pipeline.jpg", "screen-integrations.jpg", "screen-together.jpg", "screen-whispers.jpg", "lyrics-55.jpg", "lyrics-56.jpg":
 		w.Header().Set("Content-Type", "image/jpeg")
-	case "availability.js", "home.css", "home.js":
+	case "experience.js", "invite-qr.js", "availability.js", "home.css", "home.js":
 	default:
 		http.NotFound(w, r)
 		return

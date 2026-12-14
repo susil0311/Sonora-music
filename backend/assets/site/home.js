@@ -250,6 +250,10 @@ if (tourScreen) {
       if (!video.hidden) zoom.hidden = true;
       refreshVideo(video);
     });
+    phone.querySelectorAll('[data-preview]').forEach(preview => {
+      preview.hidden = preview.dataset.preview !== screen;
+      if (!preview.hidden) zoom.hidden = true;
+    });
     if (!zoom.hidden) {
       tourScreen.src = '/assets/site/screen-' + screen + '.webp';
       tourScreen.alt = 'Sonora ' + button.textContent.trim();
@@ -509,18 +513,26 @@ function applyRelease(release, links) {
 }
 const downloadLinks = document.querySelectorAll('.package a');
 if (downloadLinks.length) {
-  const loadRelease = async () => {
+  // One request supplies the version, device links and recent release notes.
+  (async () => {
     try {
-      const response = await fetch('https://api.github.com/repos/susil0311/Sonora-music/releases/latest', {credentials:'omit',referrerPolicy:'no-referrer'});
-      if (response.ok) applyRelease(await response.json(), downloadLinks);
-    } catch { /* Offline or private repository. Keep manual links. */ }
-  };
-  if ('IntersectionObserver' in window) {
-    const loader = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return;
-      loader.disconnect();
-      loadRelease();
-    }, {rootMargin:'250px'});
-    loader.observe(document.querySelector('#download'));
-  } else loadRelease();
+      const response = await fetch('https://api.github.com/repos/susil0311/Sonora-music/releases?per_page=20',
+        {credentials:'omit',referrerPolicy:'no-referrer'});
+      if (!response.ok) return;
+      const releases = (await response.json()).filter(r => !r.draft && !r.prerelease && r.tag_name);
+      if (!releases.length) return;
+      applyRelease(releases[0], downloadLinks);
+      document.querySelector('#hero-version').textContent = 'Stable · ' + releases[0].tag_name;
+      const history = document.querySelector('#release-history');
+      for (const release of releases.slice(0,4)) {
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = release.tag_name + ' · ' + (release.published_at || '').slice(0,10);
+        const note = document.createElement('p');
+        note.textContent = (release.body || 'See GitHub for this release.').replace(/^#+ +/gm,'').slice(0,900);
+        details.append(summary,note);
+        history.append(details);
+      }
+    } catch { /* Static device links remain usable offline. */ }
+  })();
 }
