@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 528e1a0b9e33eb749af8eb3297235cd76f09975d
+          ref: 4ae6712c38419ea2b89b1b3f9fd8c3f088259a66
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -27,7 +27,4 @@ jobs:
         with:
           cache-read-only: false
           cache-write-only: false
-      - name: Prefer Google’s mirror for Maven Central in this CI checkout
-        run: |
-          sed -i 's|mavenCentral()|maven("https://maven-central.storage-download.googleapis.com/maven2/"); mavenCentral()|g' settings.gradle.kts
       - run: bash gradlew --continue ${{ matrix.tasks }}
