@@ -16,8 +16,8 @@
   <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=22">
-  <script src="/assets/site/home.js?v=21" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=23">
+  <script src="/assets/site/home.js?v=22" defer></script>
   <script src="/assets/site/experience.js?v=1" defer></script>
 </head>
 <body id="top">
@@ -88,7 +88,7 @@
     <div class="copy">
       <div class="eyebrow"><svg><use href="#bars"/></svg> Open source music player</div>
       <h1 id="title">Your music.<br><em>More personal.</em></h1>
-      <p>Stream YouTube Music, play local tracks and follow every word. Invite friends to listen together on Android.</p>
+      <p>A personal Android music player for synced lyrics, offline listening and shared rooms with friends.</p>
       <div class="actions">
         {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button primary"><svg><use href="#download-icon"/></svg>Download Sonora</button>{{else}}<a class="button primary" href="#download"><svg><use href="#download-icon"/></svg>Download Sonora</a>{{end}}
         <a class="button ghost" href="#features">Explore the app</a>
@@ -105,6 +105,23 @@
         <button data-view="library" aria-pressed="false">Library</button>
       </div>
     </div>
+  </section>
+  <section class="wrap quick-download" aria-labelledby="quick-download-title">
+    <div class="quick-download-copy">
+      <div class="eyebrow"><svg aria-hidden="true"><use href="#download-icon"/></svg> Ready when you are</div>
+      <h2 id="quick-download-title">Start listening <em>your way.</em></h2>
+      <p>Download the latest stable build for your device, or browse every release on GitHub.</p>
+    </div>
+    <div class="quick-download-actions">
+      {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button primary">Download latest APK</button>{{else}}<a class="button primary quick-download-link" data-device="phone" href="#download"><svg aria-hidden="true"><use href="#download-icon"/></svg><span>Download latest APK</span></a>{{end}}
+      <a class="button ghost" href="#download">Choose a device</a>
+    </div>
+    <ul class="proof-row" aria-label="Sonora compatibility and features">
+      <li><svg aria-hidden="true"><use href="#i-phone"/></svg><span>Android phone</span></li>
+      <li><svg aria-hidden="true"><use href="#i-lyrics"/></svg><span>Synced lyrics</span></li>
+      <li><svg aria-hidden="true"><use href="#download-icon"/></svg><span>Offline playback</span></li>
+      <li><svg aria-hidden="true"><use href="#i-together"/></svg><span>Shared listening</span></li>
+    </ul>
   </section>
   {{template "whispers"}}
   <section id="features" class="wrap section split tour">
@@ -148,7 +165,7 @@
       <img id="tour-screen" hidden alt="" draggable="false" decoding="async">
     </div>
     <div>
-      <div class="eyebrow">Inside Sonora</div>
+      <div class="eyebrow">Inside Sonora <span class="status-chip available">Available</span></div>
       <h2>Take a <em>tour.</em></h2>
       <div class="choices" aria-label="Explore app screens" role="group">
         <button data-screen="lyrics" aria-pressed="true"><svg aria-hidden="true"><use href="#i-lyrics"/></svg>Lyrics</button>
@@ -161,7 +178,8 @@
         <button data-screen="together" aria-pressed="false"><svg aria-hidden="true"><use href="#i-together"/></svg>Listen Together</button>
         <button data-screen="whispers" aria-pressed="false"><svg aria-hidden="true"><use href="#i-whispers"/></svg>Whispers</button>
       </div>
-      <div class="page-dots" aria-hidden="true"></div>
+      <div class="page-dots" role="status" aria-label="Tour item 1 of 9"></div>
+      <div id="tour-status" class="sr-only" aria-live="polite">Tour item 1 of 9: Lyrics</div>
       <div aria-live="polite">
         <p id="lyrics-info">Follow the word-synced lyrics as each word lights up.</p>
         <p id="integrations-info" hidden>Connect Spotify to load your playlists or show what you’re playing on Discord.</p>
@@ -230,14 +248,14 @@
   <section class="wrap section">
     <div class="features">
       <article class="together" id="listen">
-        <div class="eyebrow"><span class="dot"></span> Listen Together</div>
+        <div class="eyebrow"><span class="dot"></span> Listen Together <span class="status-chip preview">Preview</span></div>
         <h2>One queue, <em>anywhere.</em></h2>
         <p>Share the queue, chat in Whispers and react to the same beat.</p>
         <a class="button ghost" href="#whispers">Try Whispers</a>
         <a class="button primary" href="/listen-together">Join a room <svg><use href="#arrow"/></svg></a>
       </article>
       <article class="replay">
-        <h3>Your year in music</h3>
+        <h3>Your year in music <span class="status-chip available">Available</span></h3>
         <p>Replay turns your listening time and favourite songs, artists and albums into cards you can share.</p>
         <div class="recap" role="group" aria-label="Example Sonora Replay cards">
           <div class="listener" aria-live="polite" aria-atomic="true">
@@ -261,7 +279,7 @@
       <li><svg aria-hidden="true"><use href="#i-tv"/></svg><div><strong>Android TV</strong><p>Control playback with your remote.</p></div></li>
     </ul>
     <div class="integrations">
-      <h3>Connect your music apps</h3>
+      <h3>Connect your music apps <span class="status-chip available">Available</span></h3>
       <p>Bring in playlists, track your listens and share what’s playing.</p>
       <ul class="services" aria-label="Supported services">
         <li><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="7" class="cut"/><path class="ink" d="M10 8.5v7l6-3.5z"/></svg>YouTube Music</li>
@@ -276,14 +294,14 @@
   </section>
   <section id="download" class="wrap section downloads">
     <div><h2>Get <em>Sonora.</em></h2>
-      <p id="version">Choose your device</p></div>
+      <p id="version">Latest stable build · choose your device</p></div>
     <div class="packages">
       <div class="package" data-device="phone"><svg aria-hidden="true"><use href="#i-phone"/></svg><div><strong>Android phone</strong><small>Android 8.0+</small></div>
-        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
+        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">View releases</a>{{end}}</div>
       <div class="package" data-device="tv"><svg aria-hidden="true"><use href="#i-tv"/></svg><div><strong>Android TV</strong><small>Android 8.0+</small></div>
-        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
+        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">View releases</a>{{end}}</div>
       <div class="package" data-device="watch"><svg aria-hidden="true"><use href="#i-watch"/></svg><div><strong>Wear OS</strong><small>Wear OS 3+ · API 30+</small></div>
-        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
+        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">View releases</a>{{end}}</div>
     </div>
   </section>
   <section class="wrap changes" id="changelog">
@@ -292,24 +310,6 @@
       <p>Separate room and private chats, saved drafts during a session, delivery indicators and optional player previews.</p></details>
       {{if development}}{{else}}<div id="release-history"></div>
       <a href="https://github.com/susil0311/Sonora-music/releases">All releases ↗</a>{{end}}
-    </div>
-  </section>
-  <section id="support" class="wrap panel">
-    <h3>Feed our developer <small>Pay with UPI</small></h3>
-    <div class="split donation">
-    <div>
-      <p>Enjoying Sonora? Help Susil keep the music playing with an optional one-time contribution.</p>
-      <div class="actions">
-        <a class="button primary" href="upi://pay?pa=iamsusil@fam&amp;pn=Susil%20Kumar&amp;cu=INR">Pay with UPI <svg aria-hidden="true"><use href="#out"/></svg></a>
-        <button type="button" class="button ghost" id="copy-upi" hidden>Copy UPI ID</button>
-      </div>
-      <div class="recipient">Susil Kumar · <strong id="upi-id">iamsusil@fam</strong></div>
-      <div id="copy-status" role="status"></div>
-    </div>
-    <figure class="upi-card">
-      <img src="/assets/site/support.svg" width="205" height="205" loading="lazy" alt="Scan to support Susil Kumar via UPI">
-      <figcaption>Scan with your UPI app. Choose an amount and check the recipient before you pay.</figcaption>
-    </figure>
     </div>
   </section>
   <section id="faq" class="wrap section split">
@@ -332,6 +332,24 @@
       </details>
     </div>
   </section>
+  <section id="support" class="wrap panel">
+    <h3>Feed our developer <small>Pay with UPI</small></h3>
+    <div class="split donation">
+    <div>
+      <p>Enjoying Sonora? Help Susil keep the music playing with an optional one-time contribution.</p>
+      <div class="actions">
+        <a class="button primary" href="upi://pay?pa=iamsusil@fam&amp;pn=Susil%20Kumar&amp;cu=INR">Pay with UPI <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <button type="button" class="button ghost" id="copy-upi" hidden>Copy UPI ID</button>
+      </div>
+      <div class="recipient">Susil Kumar · <strong id="upi-id">iamsusil@fam</strong></div>
+      <div id="copy-status" role="status"></div>
+    </div>
+    <figure class="upi-card">
+      <img src="/assets/site/support.svg" width="205" height="205" loading="lazy" alt="Scan to support Susil Kumar via UPI">
+      <figcaption>Scan with your UPI app. Choose an amount and check the recipient before you pay.</figcaption>
+    </figure>
+    </div>
+  </section>
   {{end}}
 </main>
 <footer class="wrap">
@@ -349,7 +367,7 @@
 {{define "whispers"}}
   <section id="whispers" class="wrap whispers-show">
     <div>
-      <div class="eyebrow"><svg aria-hidden="true"><use href="#i-whispers"/></svg> Whispers</div>
+      <div class="eyebrow"><svg aria-hidden="true"><use href="#i-whispers"/></svg> Whispers <span class="status-chip preview">Preview</span></div>
       <h2>Hear it.<br><em>Share the moment.</em></h2>
       <p>Send a timestamp to the room or switch to a private conversation. Your friends stay in sync while you chat.</p>
       <small>Interactive preview · Messages stay on this page.</small>

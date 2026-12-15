@@ -206,17 +206,25 @@ function refreshPage() {
 const menu = document.querySelector('.menu-toggle');
 if (menu) {
   const links = document.querySelector('#nav-links');
+  let lastFocused = menu;
   function openMenu(open) {
     links.classList.toggle('open', open);
     menu.setAttribute('aria-expanded', open);
+    links.setAttribute('aria-hidden', String(!open));
+    if (open) {
+      lastFocused = document.activeElement;
+      links.querySelector('a,button')?.focus();
+    } else if (lastFocused && document.contains(lastFocused)) {
+      lastFocused.focus({preventScroll:true});
+    }
   }
   menu.hidden = false;
+  links.setAttribute('aria-hidden', String(matchMedia('(max-width: 1040px)').matches));
   menu.onclick = () => openMenu(!links.classList.contains('open'));
-  document.addEventListener('click', e => { if (!menu.contains(e.target) && !e.target.closest('[data-coming-soon]')) openMenu(false); });
+  document.addEventListener('click', e => { if (!menu.contains(e.target) && !links.contains(e.target) && !e.target.closest('[data-coming-soon]')) openMenu(false); });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && links.classList.contains('open')) {
       openMenu(false);
-      menu.focus();
     }
   });
 }
@@ -238,7 +246,11 @@ if (tourScreen) {
       item.setAttribute('aria-pressed', item === button);
       document.getElementById(item.dataset.screen + '-info').hidden = item !== button;
       dots.children[i].classList.toggle('active', item === button);
+      dots.children[i].setAttribute('aria-label', 'Tour item ' + (i + 1) + ' of ' + screens.length + (item === button ? ' · selected' : ''));
     });
+    const status = document.querySelector('#tour-status');
+    if (status) status.textContent = 'Tour item ' + (selected + 1) + ' of ' + screens.length + ': ' + button.textContent.trim();
+    dots.setAttribute('aria-label', 'Tour item ' + (selected + 1) + ' of ' + screens.length);
     const left = button.getBoundingClientRect().left - strip.getBoundingClientRect().left;
     strip.scrollBy({left: left + (button.offsetWidth - strip.clientWidth) / 2, behavior: conserve() ? 'auto' : 'smooth'});
     phone.closest('.tour').style.setProperty('--tone', tones[selected]);
@@ -259,7 +271,9 @@ if (tourScreen) {
     if (!conserve()) phone.animate?.([{opacity:.55,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:260});
   }
   screens.forEach((button,i) => {
-    dots.append(document.createElement('i'));
+    const dot = document.createElement('i');
+    dot.setAttribute('role', 'img');
+    dots.append(dot);
     button.onclick = () => select(i);
     button.onkeydown = e => {
       if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
@@ -496,18 +510,33 @@ function applyRelease(release, links) {
     phone: /^Sonora[-_]/i, tv: /^Sonora[-_]?TV[-_]/i, watch: /^Sonora[-_]?Wear(?:OS)?[-_.]/i
   };
   for (const link of links) {
-    const device = link.closest('.package').dataset.device;
+    const packageCard = link.closest('.package');
+    const device = packageCard?.dataset.device || link.dataset.device;
+    if (!device || !patterns[device]) continue;
     const file = release.assets.find(asset => patterns[device].test(asset.name) &&
       /\.apk$/i.test(asset.name) && !/(?:debug|unsigned|arm64|armeabi|x86|beta)/i.test(asset.name) &&
       !(device === 'phone' && /^Sonora[-_](?:TV|Wear)/i.test(asset.name)) &&
       asset.browser_download_url?.startsWith('https://github.com/susil0311/Sonora-music/releases/download/'));
-    if (!file) continue;
+    if (!file) {
+      if (packageCard) link.textContent = 'View releases';
+      else {
+        link.href = 'https://github.com/susil0311/Sonora-music/releases';
+        link.querySelector('span').textContent = 'View phone releases';
+        link.setAttribute('aria-label', 'View Sonora phone releases on GitHub');
+      }
+      return;
+    }
     link.href = file.browser_download_url;
-    link.textContent = 'Download APK';
-    if (file.size > 0) link.closest('.package').querySelector('small').append(' · ' + (file.size / 1048576).toFixed(1) + ' MB');
+    if (packageCard) {
+      link.textContent = 'Download APK';
+      if (file.size > 0) packageCard.querySelector('small').append(' · ' + (file.size / 1048576).toFixed(1) + ' MB');
+    } else {
+      link.querySelector('span').textContent = 'Download latest APK';
+      link.setAttribute('aria-label', 'Download latest Sonora APK for Android phone');
+    }
   }
 }
-const downloadLinks = document.querySelectorAll('.package a');
+const downloadLinks = document.querySelectorAll('.package a, .quick-download-link');
 if (downloadLinks.length) {
   // One request supplies the version, device links and recent release notes.
   (async () => {

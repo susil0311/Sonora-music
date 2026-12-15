@@ -3,14 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100e10">
+  <meta name="description" content="{{.}} for the Sonora website and Listen Together service.">
+  <meta name="referrer" content="no-referrer">
   <title>{{.}} · Sonora</title>
-  <link rel="stylesheet" href="/assets/site/home.css?v=15">
+  <link rel="icon" href="/assets/sonora-logo.png">
+  <link rel="stylesheet" href="/assets/site/home.css?v=23">
 </head>
-<body>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
 <header class="wrap">
   <a class="brand" href="/" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
 </header>
-<main class="wrap policy">
+<main id="main" class="wrap policy">
   <div class="eyebrow">Sonora website &amp; Listen Together</div>
   <h1>{{.}}</h1>
   {{if eq . "Privacy Policy"}}
@@ -44,6 +49,7 @@
   <h2>Questions</h2>
   <p>Visit {{if development}}<button type="button" data-coming-soon aria-live="polite">the maintainer’s GitHub profile</button>{{else}}<a href="https://github.com/susil0311">the maintainer’s GitHub profile</a>{{end}}. Please keep personal information and room codes out of public issues.</p>
 </main>
+<footer class="wrap policy-footer"><a href="/">Home</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><span>© 2026 Sonora · GPL-3.0</span></footer>
 {{if development}}<script src="/assets/site/availability.js?v=2" defer></script>{{end}}
 </body>
 </html>
