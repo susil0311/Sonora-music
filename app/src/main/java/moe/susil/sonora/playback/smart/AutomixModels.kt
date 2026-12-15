@@ -7,7 +7,7 @@ import moe.susil.sonora.data.Http
 import moe.susil.sonora.data.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import org.json.JSONArray
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,9 +21,9 @@ import java.security.MessageDigest
 
 /**
  * Automix's two ONNX models and Karaoke's stem separator, fetched once from a
- * GitHub release instead of riding in every APK.
+ * GitHub source instead of riding in every APK.
  *
- * Automix's are 31 MB between them and Karaoke's 52 MB, and most installs never
+ * Automix's are 31 MB between them and Karaoke's 26 MB, and most installs never
  * turn either on, so shipping them would make every download and every update
  * far larger for features few use. Automix's are fetched the first time Automix
  * is switched on (or at launch, if it already is) into the same `filesDir` paths
@@ -40,17 +40,11 @@ object AutomixModels {
 
     class Model(val fileName: String, val bytes: Long, val sha256: String)
 
-    /**
-     * The weights come from the latest app release, attached as
-     * `model_<file>` so they list below the APKs. Every release must attach
-     * both files under those names, or Automix cannot download them until one
-     * does (the update checker only picks up `.apk` assets, so they never
-     * confuse it). A copy is only kept if it matches the size and SHA-256
-     * below, so new weights need a new app version, not just new assets. On
-     * disk they keep the plain names.
-     */
-    private const val RELEASE_URL =
-        "https://github.com/susil0311/Sonora-music/releases/latest/download/model_"
+    // These assets are excluded from the APK. Pin their source to the verified blobs.
+    private const val ASSETS =
+        "https://raw.githubusercontent.com/susil0311/Sonora-music/94de10423a25a3ce432f21e702b02a8f59de8616/app/src/main/assets/"
+    private const val UPSTREAM = "kushagrasinghx/BitChord"
+    private const val SONORA = "susil0311/Sonora-music"
 
     val BEAT = Model(
         BeatTracker.MODEL_ASSET,
@@ -110,7 +104,7 @@ object AutomixModels {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
     @Volatile private var filesDir: File? = null
-    private var job: Job? = null
+    private val pending = linkedSetOf<Model>()
     private var failedAt = 0L
 
     /**
@@ -158,7 +152,7 @@ object AutomixModels {
      */
     fun deleteKaraoke() {
         synchronized(lock) {
-            if (job?.isActive == true) return
+            if (pending.isNotEmpty()) return
             deleteFiles(KARAOKE)
             settle()
         }
@@ -171,7 +165,7 @@ object AutomixModels {
      */
     fun delete(): Boolean {
         synchronized(lock) {
-            if (job?.isActive == true) return false
+            if (pending.isNotEmpty()) return false
             deleteFiles(EVERY)
             failedAt = 0L
             _state.value = State.Missing
@@ -207,45 +201,118 @@ object AutomixModels {
 
     private fun request(models: List<Model>, force: Boolean) {
         synchronized(lock) {
-            if (filesDir == null || job?.isActive == true) return
-            if (models.all(::isPresent)) {
+            if (filesDir == null) return
+            val missing = models.filterNot(::isPresent)
+            if (pending.isNotEmpty()) {
+                pending.addAll(missing)
+                return
+            }
+            if (missing.isEmpty()) {
                 settle()
                 return
             }
             if (!force && failedAt != 0L && SystemClock.elapsedRealtime() - failedAt < RETRY_AFTER_MS) return
-            job = scope.launch { fetchMissing(models) }
+            pending.addAll(missing)
+            _state.value = State.Downloading(0f)
+            scope.launch { fetchMissing() }
         }
     }
 
-    private fun fetchMissing(models: List<Model>) {
-        val missing = models.filterNot(::isPresent)
-        val total = missing.sumOf { it.bytes }.toFloat()
+    // Keep the active file in the set so concurrent requests only append new work.
+    private fun fetchMissing() {
         var done = 0L
-        _state.value = State.Downloading(0f)
-        try {
-            for (model in missing) {
+        var failed = false
+        while (true) {
+            val model = synchronized(lock) { pending.first() }
+            try {
                 fetch(model) { read ->
-                    _state.value = State.Downloading(((done + read) / total).coerceIn(0f, 1f))
+                    val total = synchronized(lock) { done + pending.sumOf { it.bytes } }
+                    _state.value = State.Downloading(((done + read) / total.toFloat()).coerceIn(0f, 1f))
                 }
                 done += model.bytes
+            } catch (e: Exception) {
+                Log.w(TAG, "Download failed for ${model.fileName}", e)
+                failed = true
             }
-            synchronized(lock) { failedAt = 0L }
-            settle()
-            Log.i(TAG, "Models ready: ${missing.joinToString { it.fileName }}")
-        } catch (e: Exception) {
-            Log.w(TAG, "Model download failed", e)
-            synchronized(lock) { failedAt = SystemClock.elapsedRealtime() }
-            _state.value = State.Failed
+            synchronized(lock) {
+                pending.remove(model)
+                if (pending.isEmpty()) {
+                    failedAt = if (failed) SystemClock.elapsedRealtime() else 0L
+                    if (failed) _state.value = State.Failed else settle()
+                    return
+                }
+            }
+        }
+    }
+
+    // A release may contain only APKs. Look for a compatible asset on earlier releases too.
+    private fun previousAsset(repo: String, model: Model): String? {
+        val request = Request.Builder()
+            .url("https://api.github.com/repos/$repo/releases?per_page=30")
+            .build()
+        return Http.transportClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@use null
+            val releases = JSONArray(response.body?.string() ?: return@use null)
+            for (i in 0 until releases.length()) {
+                val assets = releases.getJSONObject(i).optJSONArray("assets") ?: continue
+                for (j in 0 until assets.length()) {
+                    val asset = assets.getJSONObject(j)
+                    val name = asset.optString("name")
+                    if (name != "model_${model.fileName}" && name != model.fileName) continue
+                    if (asset.optLong("size") != model.bytes) continue
+                    val digest = asset.optString("digest")
+                    if (digest.startsWith("sha256:") && digest != "sha256:${model.sha256}") continue
+                    val url = asset.optString("browser_download_url")
+                    if (url.startsWith("https://github.com/$repo/releases/download/")) return@use url
+                }
+            }
+            null
         }
     }
 
     private fun fetch(model: Model, progress: (Long) -> Unit) {
-        val target = fileFor(model) ?: return
+        val target = fileFor(model) ?: throw IOException("Missing model directory")
         val part = File(target.parentFile, "${model.fileName}.part")
-        val url = (if (model === STEMS) "https://github.com/kushagrasinghx/BitChord/releases/latest/download/model_" else RELEASE_URL) + model.fileName
+        val sources = mutableListOf<() -> String?>()
+        if (model !== STEMS) {
+            sources.add { ASSETS + model.fileName }
+            // The upstream commit contains the same two Git blobs.
+            sources.add {
+                "https://raw.githubusercontent.com/$UPSTREAM/e0a5b6a53e6d01e7f9a4a791ac1a107978865e3d/app/src/main/assets/" + model.fileName
+            }
+        }
+        for (repo in listOf(UPSTREAM, SONORA)) {
+            sources.add { "https://github.com/$repo/releases/latest/download/model_${model.fileName}" }
+        }
+        if (model === STEMS) {
+            sources.add { previousAsset(UPSTREAM, model) }
+            sources.add { previousAsset(SONORA, model) }
+        }
+        var failure: Exception? = null
+        for (source in sources) {
+            try {
+                val url = source() ?: continue
+                downloadVerified(model, url, part, progress)
+                failure = null
+                break
+            } catch (e: Exception) {
+                part.delete()
+                failure = e
+                Log.w(TAG, "Source failed for ${model.fileName}", e)
+            }
+        }
+        failure?.let { throw it }
+        if (!part.renameTo(target)) {
+            part.delete()
+            throw IOException("Could not move ${model.fileName} into place")
+        }
+        progress(model.bytes)
+    }
+
+    private fun downloadVerified(model: Model, url: String, part: File, progress: (Long) -> Unit) {
         val request = Request.Builder().url(url).build()
         Log.i(TAG, "Fetching $url")
-        Http.client.newCall(request).execute().use { response ->
+        Http.transportClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for ${model.fileName}")
             val body = response.body ?: throw IOException("Empty body for ${model.fileName}")
             val digest = MessageDigest.getInstance("SHA-256")
@@ -274,10 +341,5 @@ object AutomixModels {
                 throw IOException("${model.fileName} failed verification ($read bytes, sha256 $hash)")
             }
         }
-        if (!part.renameTo(target)) {
-            part.delete()
-            throw IOException("Could not move ${model.fileName} into place")
-        }
-        progress(model.bytes)
     }
 }
