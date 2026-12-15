@@ -121,6 +121,10 @@ data class LyricSyllable(
  */
 enum class LyricAlignment { Start, End }
 
+/** Word timing eligibility for lyric highlighting, independent of stem separation. */
+val List<LyricLine>.canSing: Boolean
+    get() = any { it.isWordSynced || it.timingSource?.isWordSynced == true }
+
 /**
  * One synced line. [timeMs] is when it starts; a blank [text] is an
  * instrumental stretch — LRC files mark those with a bare timestamp.

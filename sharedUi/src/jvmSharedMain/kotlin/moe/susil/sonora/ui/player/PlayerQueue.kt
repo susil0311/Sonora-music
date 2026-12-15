@@ -416,7 +416,10 @@ internal fun InlineQueue(
     undoNotice: @Composable (HazeState) -> Unit = {},
     selection: QueueSelectionState? = null,
     onBulkAction: suspend (List<Song>, QueueBulkAction) -> Boolean = { _, _ -> false },
-    onRemoveSelected: suspend (List<QueueEntryIdentity>) -> Unit = {},
+    onRemoveSelected: suspend (List<QueueEntryIdentity>) -> Boolean = { false },
+    confirmedRemoval: (suspend (List<QueueEntryIdentity>) -> Boolean)? = null,
+    autoplayFailed: Boolean? = null,
+    retryAutoplay: () -> Unit = {},
     /** Null hides the sections' Add all to playlist buttons rather than leaving them inert. */
     onAddAllToPlaylist: ((List<Song>) -> Unit)? = null,
     /** Prewarmed/offscreen queue panes must not accept or finish a swipe. */
@@ -485,9 +488,10 @@ internal fun InlineQueue(
     drag.bottomReservePx = with(density) {
         (footerHeight + scrollDeckInset).roundToPx() - (footerHeight + playerDeckInset).roundToPx()
     }
-    LaunchedEffect(tracks, selectionState.active) {
+    LaunchedEffect(tracks, selectionState.active, controlsLocked) {
         selectionState.retain(allTracks)
-        if (selectionState.active) drag.held?.let { drag.end(it.key) }
+        if (controlsLocked && selectionState.active) selectionState.clear()
+        if (selectionState.active || controlsLocked) drag.held?.let { drag.end(it.key) }
     }
     val swipesEnabled = !controlsLocked && !selectionState.active && gesturesEnabled && drag.held == null
     fun addAll(rows: List<QueueTrack>) {
@@ -516,8 +520,8 @@ internal fun InlineQueue(
         if (live != null && canCommitSwipe(original, action)) {
             when (action) {
                 QueueSwipeAction.REMOVE -> {
-                    onRemove(live.timelineIndex)
-                    true
+                    if (confirmedRemoval != null) confirmedRemoval(selectedQueueEntryIdentities(listOf(live), queue))
+                    else { onRemove(live.timelineIndex); true }
                 }
                 QueueSwipeAction.QUEUE -> {
                     val moveToHead = swipeToPlayNext
@@ -628,6 +632,12 @@ internal fun InlineQueue(
         val actionable = visible && !selectionState.active
         val userSection = section == QueueSection.USER
         val actions: @Composable (Boolean) -> Unit = { animate ->
+            if (actionable && headerAutoplayEnabled && tracks.autoplay.isEmpty() && autoplayFailed == true &&
+                (section == QueueSection.AUTOPLAY || (primary && section == null))) {
+                TextButton(onClick = retryAutoplay, enabled = !controlsLocked && !presentationPending) {
+                    Text(stringResource(Res.string.retry), color = Color.White)
+                }
+            }
             QueueSectionHeadingActions(
                 select = actionable && primary && selectInHeader && rows.isNotEmpty(),
                 clear = actionable && userSection && rows.isNotEmpty(),
@@ -809,6 +819,7 @@ internal fun InlineQueue(
                     onBulkAction,
                     onRemoveSelected,
                     hazeState,
+                    controlsLocked || presentationPending,
                 )
             }
         }
