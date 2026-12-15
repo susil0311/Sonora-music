@@ -7,7 +7,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -71,15 +70,13 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -99,13 +96,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -162,25 +156,21 @@ internal fun FirstTrackTicket(
     reduceMotion: Boolean,
     intro: FirstTrackIntro,
     tearProgress: () -> Float,
+    logoModifier: Modifier,
+    dockContinue: Boolean,
     onNameChange: (String) -> Unit,
     onClaim: () -> Unit,
     onConnect: () -> Unit,
     onComplete: () -> Unit,
 ) {
-    val claimReveal = remember { BringIntoViewRequester() }
-    var emptyAttempts by remember { mutableStateOf(0) }
-    // IME Next and the main action follow the same validation path.
-    val claim: () -> Unit = {
-        if (name.isBlank()) emptyAttempts++ else onClaim()
-    }
     val flip by animateFloatAsState(
-        if (welcomed) 1f else 0f, if (reduceMotion) snap() else tween(380), label = "passTurn",
+        if (welcomed) 1f else 0f, if (reduceMotion) snap() else tween(460), label = "passTurn",
     )
     Column(Modifier.fillMaxWidth().graphicsLayer {
         val arc = 4f * flip * (1f - flip)
-        rotationY = -12f * arc
-        cameraDistance = 24.dp.toPx()
-        scaleY = 1f - 0.025f * arc
+        rotationY = if (flip < 0.5f) -180f * flip else 180f * (1f - flip)
+        cameraDistance = 48.dp.toPx()
+        scaleY = 1f - 0.045f * arc
     }) {
         Column(
             Modifier.fillMaxWidth()
@@ -191,7 +181,7 @@ internal fun FirstTrackTicket(
                 .clip(TicketShape).background(OnboardingColors.Paper).paperGrain()
                 .padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp),
         ) {
-            TicketHeader(welcomed, reduceMotion)
+            TicketHeader(welcomed, reduceMotion, logoModifier)
             Spacer(Modifier.height(16.dp))
             PassFaces(welcomed, { flip }) { second ->
                 if (second) {
@@ -200,7 +190,7 @@ internal fun FirstTrackTicket(
                         TrackTwoContent(onboardingNameToSave(name, skipName).orEmpty(), reduceMotion || !welcomed)
                     }
                 } else {
-                    TrackOneContent(name, interactive && !welcomed, reduceMotion, intro, claimReveal, emptyAttempts, onNameChange, claim)
+                    TrackOneContent(name, interactive && !welcomed, reduceMotion, intro, onNameChange, onClaim)
                 }
             }
         }
@@ -219,7 +209,7 @@ internal fun FirstTrackTicket(
                 if (showWelcome) {
                     TrackTwoStub(signedIn, connecting, live, reduceMotion, onConnect, onComplete)
                 } else {
-                    TrackOneStub(name.trim(), live, reduceMotion, claimReveal, claim, onSkip = onClaim)
+                    TrackOneStub(name.trim(), live, reduceMotion, dockContinue, onClaim)
                 }
             }
         }
@@ -251,7 +241,7 @@ private fun PassFaces(
             val turn = progress()
             val second = turn >= 0.5f
             val face = faces[if (second) 1 else 0]
-            val visibility = kotlin.math.abs(2f * turn - 1f)
+            val visibility = (kotlin.math.abs(2f * turn - 1f) * 5f).coerceAtMost(1f)
             face.placeRelativeWithLayer(0, if (alignTop) 0 else (height - face.height) / 2) {
                 alpha = visibility
                 translationX = (if (second) 1f else -1f) * (1f - visibility) * 20.dp.toPx()
@@ -261,20 +251,18 @@ private fun PassFaces(
 }
 
 @Composable
-private fun TicketHeader(welcome: Boolean, reduceMotion: Boolean) {
+private fun TicketHeader(welcome: Boolean, reduceMotion: Boolean, logoModifier: Modifier) {
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Image(painterResource(Res.drawable.ic_sonora_logo), null, Modifier.size(44.dp))
+        Image(painterResource(Res.drawable.ic_sonora_logo), null, logoModifier.size(44.dp),
+            colorFilter = ColorFilter.tint(OnboardingColors.Ink))
         Column(Modifier.weight(1f)) {
             Text(
-                buildAnnotatedString {
-                    append(stringResource(R.string.pass_wordmark))
-                    withStyle(SpanStyle(color = OnboardingColors.Cherry)) { append(".") }
-                },
-                style = OnboardingType.ui(24, FontWeight.ExtraBold, 27, (-0.5).sp),
+                stringResource(R.string.pass_wordmark),
+                style = OnboardingType.display(26, 30, italic = true),
                 color = OnboardingColors.Ink, maxLines = 1,
             )
             Text(
@@ -334,8 +322,6 @@ private fun TrackOneContent(
     interactive: Boolean,
     reduceMotion: Boolean,
     intro: FirstTrackIntro,
-    claimReveal: BringIntoViewRequester,
-    emptyAttempts: Int,
     onNameChange: (String) -> Unit,
     onClaim: () -> Unit,
 ) {
@@ -377,7 +363,7 @@ private fun TrackOneContent(
                 )
             }
         }
-        ListenerNameField(name, interactive, reduceMotion, claimReveal, emptyAttempts, onNameChange, onClaim)
+        ListenerNameField(name, interactive, reduceMotion, onNameChange, onClaim)
         DecorativeAudioWaveform()
     }
 }
@@ -387,33 +373,16 @@ private fun ListenerNameField(
     name: String,
     enabled: Boolean,
     reduceMotion: Boolean,
-    claimReveal: BringIntoViewRequester,
-    emptyAttempts: Int,
     onNameChange: (String) -> Unit,
     onClaim: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val focus = remember { FocusRequester() }
-    val ime = LocalSoftwareKeyboardController.current
-    val shake = remember { Animatable(0f) }
-    LaunchedEffect(emptyAttempts) {
-        if (emptyAttempts == 0 || !enabled || name.isNotBlank()) return@LaunchedEffect
-        focus.requestFocus()
-        ime?.show()
-        if (!reduceMotion) {
-            shake.snapTo(0f)
-            for (x in listOf(-6f, 5f, -4f, 2f, 0f)) shake.animateTo(x, tween(48))
-        }
-    }
     val reveal = remember { BringIntoViewRequester() }
     val density = LocalDensity.current
     val keyboard = WindowInsets.ime.getBottom(density)
     LaunchedEffect(focused, keyboard, enabled) {
         if (focused && enabled && keyboard > 0) {
-            // Wait for the IME resize, then reveal the action below the field where space allows.
             delay(80)
-            claimReveal.bringIntoView()
-            // On short landscape screens the field takes priority. IME Next still works.
             reveal.bringIntoView()
         }
     }
@@ -437,8 +406,6 @@ private fun ListenerNameField(
             ),
             keyboardActions = KeyboardActions(onNext = { onClaim() }, onDone = { onClaim() }),
             modifier = Modifier.fillMaxWidth().bringIntoViewRequester(reveal)
-                .focusRequester(focus)
-                .graphicsLayer { translationX = shake.value.dp.toPx() }
                 .onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = label },
             decorationBox = { field ->
@@ -561,7 +528,7 @@ private fun AccessGrantedStamp(reduceMotion: Boolean) {
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) progress.snapTo(1f)
         else if (progress.value < 1f) {
-            delay(170)
+            delay(245)
             progress.animateTo(0.76f, tween(220, easing = FastOutSlowInEasing))
             haptics.play(Haptic.Tap)
             progress.animateTo(1f, tween(100, easing = LinearOutSlowInEasing))
@@ -595,8 +562,8 @@ private fun CreatorNote(reduceMotion: Boolean) {
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) signature.snapTo(1f)
         else if (signature.value < 1f) {
-            delay(460)
-            signature.animateTo(1f, tween(650, easing = LinearOutSlowInEasing))
+            delay(520)
+            signature.animateTo(1f, tween(780, easing = FastOutSlowInEasing))
         }
     }
     val progress = remember { Animatable(if (reduceMotion) 1f else 0f) }
@@ -612,7 +579,7 @@ private fun CreatorNote(reduceMotion: Boolean) {
             alpha = progress.value
             translationY = 6.dp.toPx() * (1f - progress.value)
         },
-        verticalArrangement = Arrangement.spacedBy(11.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -624,11 +591,11 @@ private fun CreatorNote(reduceMotion: Boolean) {
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(
                 stringResource(R.string.pass_creator_note_lead),
-                style = OnboardingType.ui(13, FontWeight.Medium, 20), color = OnboardingColors.Ink,
+                style = OnboardingType.ui(13, FontWeight.Medium, 18), color = OnboardingColors.Ink,
             )
             Text(
                 stringResource(R.string.pass_creator_note_close),
-                style = OnboardingType.ui(13, FontWeight.Medium, 20), color = OnboardingColors.Ink,
+                style = OnboardingType.ui(13, FontWeight.Medium, 18), color = OnboardingColors.Ink,
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -659,19 +626,12 @@ private fun TrackOneStub(
     name: String,
     live: Boolean,
     reduceMotion: Boolean,
-    claimReveal: BringIntoViewRequester,
+    dockContinue: Boolean,
     onClaim: () -> Unit,
-    onSkip: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.fillMaxWidth().bringIntoViewRequester(claimReveal)) {
-            OnboardingPrimaryButton(
-                stringResource(R.string.pass_claim), live, reduceMotion, onClaim,
-                muted = name.isBlank(),
-            )
-        }
-        if (name.isBlank()) {
-            OnboardingSecondaryButton(stringResource(R.string.pass_skip), live, reduceMotion, onSkip)
+        if (!dockContinue) {
+            OnboardingPrimaryButton(stringResource(R.string.pass_claim), live, reduceMotion, onClaim)
         }
         Text(
             if (name.isBlank()) stringResource(R.string.pass_side_a) else stringResource(R.string.pass_preview, name),
@@ -744,18 +704,17 @@ private fun TicketPerforation(entrance: () -> Float, tearProgress: () -> Float) 
 }
 
 @Composable
-private fun OnboardingPrimaryButton(
+internal fun OnboardingPrimaryButton(
     label: String,
     enabled: Boolean,
     reduceMotion: Boolean,
     onClick: () -> Unit,
     provider: Boolean = false,
     loading: Boolean = false,
-    muted: Boolean = false,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
-    val active = (enabled && !muted) || loading
+    val active = enabled || loading
     val scale by animateFloatAsState(
         if (active && pressed) 0.98f else 1f,
         if (reduceMotion) snap() else tween(if (pressed) 90 else 140), label = "passPress",
@@ -824,21 +783,6 @@ private fun OnboardingPrimaryButton(
     }
 }
 
-@Composable
-private fun OnboardingSecondaryButton(label: String, enabled: Boolean, reduceMotion: Boolean, onClick: () -> Unit) {
-    val ink by animateColorAsState(
-        if (enabled) OnboardingColors.Cherry else OnboardingColors.DisabledText,
-        if (reduceMotion) snap() else tween(210), label = "passSecondaryInk",
-    )
-    Box(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(ButtonShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = OnboardingType.ui(14, FontWeight.SemiBold, 18), color = ink, textAlign = TextAlign.Center)
-    }
-}
-
 /** Sits outside the ticket so the header stays balanced; shown on TRACK 02 only. */
 @Composable
 internal fun OnboardingBackButton(visible: Boolean, enabled: Boolean, reduceMotion: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -859,26 +803,6 @@ internal fun OnboardingBackButton(visible: Boolean, enabled: Boolean, reduceMoti
                 Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.pass_edit_name),
                 tint = OnboardingColors.Paper, modifier = Modifier.size(20.dp),
             )
-        }
-    }
-}
-
-@Composable
-internal fun PassProgress(welcome: Boolean, reduceMotion: Boolean, modifier: Modifier = Modifier) {
-    Row(
-        modifier.clearAndSetSemantics { },
-        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        repeat(2) { index ->
-            val active = welcome == (index == 1)
-            val width by animateDpAsState(
-                if (active) 20.dp else 6.dp, if (reduceMotion) snap() else tween(250), label = "passStepWidth",
-            )
-            val color by animateColorAsState(
-                if (active) OnboardingColors.Paper else OnboardingColors.Paper.copy(alpha = 0.30f),
-                if (reduceMotion) snap() else tween(250), label = "passStepColor",
-            )
-            Spacer(Modifier.width(width).height(5.dp).background(color, CircleShape))
         }
     }
 }

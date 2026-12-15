@@ -353,6 +353,8 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.material3.SheetState
@@ -914,6 +916,7 @@ private fun SonoraApp(
     val onboardingComplete by AppSettings.onboardingComplete.collectAsStateWithLifecycle()
     // Held through the slide away as well, so the glyphs don't turn dark over
     // the mesh while it is still on its way off the screen.
+    val homeLogo = remember { mutableStateOf<Rect?>(null) }
     val onboardingShown = remember { MutableTransitionState(!onboardingComplete) }
     onboardingShown.targetState = !onboardingComplete
     val onboardingVisible = onboardingShown.currentState || onboardingShown.targetState
@@ -3989,6 +3992,9 @@ private fun SonoraApp(
                                     top = topBarHeight() - TopBarContentHeight,
                                     bottom = listPadding.calculateBottomPadding(),
                                 ),
+                                brandLogoModifier = if (onboardingVisible) Modifier.onGloballyPositioned {
+                                    homeLogo.value = it.boundsInRoot()
+                                } else Modifier,
                                 brandHeight = TopBarContentHeight,
                                 brandStyle = moe.susil.sonora.ui.onboarding.OnboardingType.display(
                                     size = 32, lineHeight = 38, italic = true,
@@ -6289,6 +6295,7 @@ private fun SonoraApp(
                         onboardingSignInAccepted = false
                         webSession = WebSessionRequest(WebSessionMode.SIGN_IN, fromOnboarding = true)
                     },
+                    homeLogoBounds = { if (selectedTab == TAB_HOME && route == null) homeLogo.value else null },
                     onFinish = AppSettings::setOnboardingComplete,
                 )
             }

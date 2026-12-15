@@ -5,7 +5,27 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import moe.susil.sonora.sharedui.resources.Res
+import moe.susil.sonora.sharedui.resources.ic_sonora_logo
+import org.jetbrains.compose.resources.painterResource as sharedPainter
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
@@ -118,6 +138,7 @@ internal fun OnboardingScreen(
     cue: OnboardingWelcomeCueController,
     onNameChosen: (String) -> Unit,
     onSignIn: () -> Unit,
+    homeLogoBounds: () -> Rect?,
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -139,6 +160,8 @@ internal fun OnboardingScreen(
     val finish by rememberUpdatedState(onFinish)
     val paperSound = remember { BoardingPaperSound() }
     val entrance = remember { Animatable(if (entrancePlayed || reduceMotion) 1f else 0f) }
+    val ticketLogo = remember { mutableStateOf<Rect?>(null) }
+    val handoff = remember { Animatable(0f) }
     val tear = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val intro = remember { FirstTrackIntro(if (entrancePlayed || reduceMotion) 1f else 0f) }
@@ -195,6 +218,7 @@ internal fun OnboardingScreen(
         if (completing && !completionDispatched) {
             if (reduceMotion) tear.snapTo(1f)
             else tear.animateTo(1f, tween(500, easing = FastOutSlowInEasing))
+            if (!reduceMotion) handoff.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
             completionDispatched = true
             finish()
         }
@@ -238,16 +262,32 @@ internal fun OnboardingScreen(
         welcomed = true
     }
 
+    // Both logos are measured in root coordinates, including system insets.
+    val surface = MaterialTheme.colorScheme.background
+    val foreground = MaterialTheme.colorScheme.onBackground
+    val origin = remember { mutableStateOf(Rect.Zero) }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin.value = it.boundsInRoot() }
+        .drawBehind {
+            // Reveal the header just before the rest of the feed.
+            val reveal = handoff.value * 3f
+            drawRect(Brush.verticalGradient(listOf(
+                surface.copy(alpha = (2f - reveal).coerceIn(0f, 1f)),
+                surface.copy(alpha = (3f - reveal).coerceIn(0f, 1f)),
+            )))
+        })
     OnboardingAuroraBackground(
         running = !reduceMotion && !completing && !signInActive && lifecycle.isAtLeast(Lifecycle.State.RESUMED),
         reduceMotion = reduceMotion,
-        modifier = modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focus.clearFocus() } },
+        modifier = modifier.fillMaxSize().graphicsLayer { alpha = 1f - handoff.value }.pointerInput(Unit) { detectTapGestures { focus.clearFocus() } },
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-            val maxScreenHeight = (maxHeight - 52.dp).coerceAtLeast(0.dp)
+            val dock = !welcomed && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            val bottom = if (dock) 72.dp else 0.dp
+            val top = if (dock && maxHeight < 220.dp) 0.dp else 52.dp
+            val maxScreenHeight = (maxHeight - top - bottom).coerceAtLeast(0.dp)
             val gutter = if (maxWidth < 360.dp) 16.dp else 24.dp
             Column(
-                Modifier.fillMaxSize().padding(top = 52.dp).verticalScroll(scrollState).heightIn(min = maxScreenHeight)
+                Modifier.fillMaxSize().padding(top = top, bottom = bottom).verticalScroll(scrollState).heightIn(min = maxScreenHeight)
                     .padding(start = gutter, end = gutter, top = 8.dp, bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(15.dp, Alignment.CenterVertically),
@@ -272,6 +312,15 @@ internal fun OnboardingScreen(
                         reduceMotion = reduceMotion,
                         intro = intro,
                         tearProgress = { tear.value },
+                        dockContinue = dock,
+                        logoModifier = Modifier.onGloballyPositioned { ticketLogo.value = it.boundsInRoot() }
+                            .graphicsLayer {
+                                val p = entrance.value
+                                alpha = if (handoff.value > 0f && homeLogoBounds()?.isEmpty == false) 0f else p
+                                scaleX = 0.65f + 0.35f * p
+                                scaleY = scaleX
+                                rotationZ = -24f * (1f - p)
+                            },
                         onNameChange = { if (!welcomed) name = limitOnboardingName(it) },
                         onClaim = { advance() },
                         onConnect = connect@{
@@ -284,11 +333,16 @@ internal fun OnboardingScreen(
                     )
                 }
             }
-            PassProgress(welcomed, reduceMotion, Modifier.align(Alignment.TopCenter).padding(top = 25.dp)
-                .graphicsLayer { alpha = 1f - tear.value })
-            IconButton(
+            if (dock) {
+                Box(Modifier.align(Alignment.BottomCenter).widthIn(max = 440.dp)
+                    .padding(horizontal = gutter, vertical = 8.dp)) {
+                    OnboardingPrimaryButton(stringResource(R.string.pass_claim), !completing, reduceMotion, ::advance)
+                }
+            }
+            if (top > 0.dp) TextButton(
                 enabled = !completing && !signInActive,
-                modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = 4.dp),
+                modifier = Modifier.align(Alignment.TopEnd).padding(end = gutter, top = 4.dp)
+                    .background(OnboardingColors.Paper.copy(alpha = 0.12f), CircleShape),
                 onClick = {
                     muted = !muted
                     if (muted) {
@@ -301,6 +355,12 @@ internal fun OnboardingScreen(
                     painterResource(if (muted) R.drawable.pass_muted else R.drawable.pass_sound),
                     stringResource(if (muted) R.string.pass_sound_off else R.string.pass_sound_on),
                     tint = OnboardingColors.Paper,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    stringResource(if (muted) R.string.pass_silent else R.string.pass_audible),
+                    color = OnboardingColors.Paper, style = OnboardingType.ui(12, lineHeight = 16),
+                    modifier = Modifier.padding(start = 6.dp),
                 )
             }
             OnboardingBackButton(
@@ -312,6 +372,25 @@ internal fun OnboardingScreen(
                     backToName()
                 },
                 modifier = Modifier.align(Alignment.TopStart).padding(start = (gutter - 8.dp).coerceAtLeast(8.dp), top = 4.dp),
+            )
+        }
+    }
+    if (completing && !reduceMotion) {
+        val from = ticketLogo.value
+        val to = homeLogoBounds()
+        if (from != null && to != null && !from.isEmpty && !to.isEmpty) {
+            val p = handoff.value
+            Image(
+                sharedPainter(Res.drawable.ic_sonora_logo), null,
+                Modifier.size(44.dp).graphicsLayer {
+                    val center = androidx.compose.ui.geometry.lerp(from.center, to.center, p)
+                    translationX = center.x - origin.value.left - size.width / 2
+                    translationY = center.y - origin.value.top - size.height / 2
+                    scaleX = (from.width + (to.width - from.width) * p) / size.width
+                    scaleY = scaleX
+                    alpha = if (p == 0f) 0f else 1f
+                },
+                colorFilter = ColorFilter.tint(lerp(OnboardingColors.Ink, foreground, p)),
             )
         }
     }

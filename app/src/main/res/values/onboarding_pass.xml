@@ -11,8 +11,8 @@
     <string name="pass_claim_subtitle">Let’s make Sonora yours.</string>
     <string name="pass_name_label">YOUR NAME · OPTIONAL</string>
     <string name="pass_name_placeholder">What should we call you?</string>
-    <string name="pass_name_help">Your name on Listen Together. Change it anytime in Settings.</string>
-    <string name="pass_claim">Claim my pass</string>
+    <string name="pass_name_help">Shown in Listen Together. Leave blank to skip.</string>
+    <string name="pass_claim">Continue</string>
     <string name="pass_side_a" translatable="false">SIDE A · THE BEGINNING</string>
     <string name="pass_edit_name">Back to your name</string>
     <string name="pass_granted">PASS READY</string>
@@ -25,9 +25,10 @@
     <string name="pass_creator_note_close">I hope you find a little piece of yourself here.</string>
     <string name="pass_creator_role">Creator of Sonora</string>
     <string name="pass_start">Start listening</string>
-    <string name="pass_optional">No account needed. Connect anytime to access your YouTube Music library.</string>
+    <string name="pass_optional">Connect for your library, playlists and personalized mixes. You can also connect later in Settings.</string>
     <string name="pass_connecting">Connecting to YouTube Music</string>
-    <string name="pass_skip">Continue without a name</string>
+    <string name="pass_audible">Sound on</string>
+    <string name="pass_silent">Sound off</string>
     <string name="pass_signature" translatable="false">— Susil ♡</string>
     <string name="pass_sound_on">Mute welcome sounds</string>
     <string name="pass_sound_off">Enable welcome sounds</string>

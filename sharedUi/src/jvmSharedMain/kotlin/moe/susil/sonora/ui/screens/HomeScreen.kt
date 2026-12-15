@@ -146,6 +146,7 @@ fun HomeScreen(
     title: String?,
     replayYear: ReplayYearBadge? = null,
     brandHeight: Dp = 52.dp,
+    brandLogoModifier: Modifier = Modifier,
     brandStyle: TextStyle = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
     brandEndInset: Dp = PAGE_GUTTER,
     signedIn: Boolean = true,
@@ -235,7 +236,7 @@ fun HomeScreen(
             if (title != null) {
                 item(key = "home-header") {
                     Column {
-                        HomeBrand(title, replayYear, brandHeight, brandEndInset, brandStyle)
+                        HomeBrand(title, replayYear, brandHeight, brandEndInset, brandStyle, brandLogoModifier)
                         if ((displayFlags and 4) == 0) {
                             HomeGreeting(greetingName = greetingName, seed = greetingSeed, hour = greetingHour)
                         }
@@ -669,7 +670,7 @@ fun CompactTrackRow(
 }
 
 @Composable
-private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, endInset: Dp, style: TextStyle) {
+private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, endInset: Dp, style: TextStyle, logoModifier: Modifier) {
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(height).padding(start = PAGE_GUTTER, end = endInset),
         contentAlignment = Alignment.CenterStart,
@@ -688,7 +689,7 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
             Image(
                 painter = painterResource(Res.drawable.ic_sonora_logo),
                 contentDescription = null,
-                modifier = Modifier.size(logoSize),
+                modifier = logoModifier.size(logoSize),
                 colorFilter = ColorFilter.tint(brandColor),
             )
             Text(
