@@ -421,7 +421,7 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
             color = label,
             maxLines = 1,
         )
@@ -739,8 +739,8 @@ private fun HomeGreeting(
     modifier: Modifier,
 ) {
     val greetingStyle = MaterialTheme.typography.headlineMedium.copy(
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
         fontFamily = family ?: MaterialTheme.typography.headlineMedium.fontFamily,
         fontWeight = if (family == null) FontWeight.Bold else FontWeight.Medium,
     )
@@ -783,7 +783,7 @@ private fun HomeGreeting(
                 maxLines = 1,
             ).size.width <= maxWidthPx
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = styledGreeting(resolvedName),
                 style = greetingStyle,
@@ -793,7 +793,7 @@ private fun HomeGreeting(
             )
             if ((LocalHomeDisplay.current and 8) == 0) Text(
                 text = line,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
             )
         }
