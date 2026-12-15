@@ -268,5 +268,13 @@
     <string name="karaoke_start">Bernyanyi: kecilkan vokal</string>
     <string name="karaoke_stop">Berhenti bernyanyi</string>
     <string name="karaoke_vocal_level">Tingkat vokal</string>
+    <string name="automix_stopped_karaoke">Automix: dijeda selama Karaoke aktif</string>
+    <string name="automix_waiting_cool">Automix: menunggu ponsel dingin</string>
+    <string name="karaoke_stem_vocals">Vokal</string>
+    <string name="karaoke_stem_drums">Drum</string>
+    <string name="karaoke_stem_bass">Bas</string>
+    <string name="karaoke_stem_other">Instrumen</string>
+    <string name="karaoke_device_too_slow">Karaoke memerlukan ponsel berperforma tinggi. Ponsel ini tidak cukup cepat untuk menjalankannya dengan lancar.</string>
+    <string name="speed_dial">Panggilan cepat</string>
 </resources>
 

@@ -268,5 +268,13 @@
     <string name="karaoke_start">לשיר יחד: הנמכת השירה</string>
     <string name="karaoke_stop">הפסקת השירה</string>
     <string name="karaoke_vocal_level">עוצמת השירה</string>
+    <string name="automix_stopped_karaoke">Automix: מושהה כל עוד הקריוקי פועל</string>
+    <string name="automix_waiting_cool">Automix: ממתין שהטלפון יתקרר</string>
+    <string name="karaoke_stem_vocals">שירה</string>
+    <string name="karaoke_stem_drums">תופים</string>
+    <string name="karaoke_stem_bass">בס</string>
+    <string name="karaoke_stem_other">כלים</string>
+    <string name="karaoke_device_too_slow">קריוקי דורש טלפון בעל ביצועים גבוהים. הטלפון הזה לא מהיר מספיק כדי להפעיל אותו בצורה חלקה.</string>
+    <string name="speed_dial">חיוג מהיר</string>
 </resources>
 

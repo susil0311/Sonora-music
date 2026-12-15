@@ -351,4 +351,12 @@
     <string name="karaoke_start">따라 부르기: 보컬 줄이기</string>
     <string name="karaoke_stop">따라 부르기 중지</string>
     <string name="karaoke_vocal_level">보컬 볼륨</string>
+    <string name="automix_stopped_karaoke">Automix: 노래방이 켜져 있는 동안 일시중지됨</string>
+    <string name="automix_waiting_cool">Automix: 휴대전화가 식기를 기다리는 중</string>
+    <string name="karaoke_stem_vocals">보컬</string>
+    <string name="karaoke_stem_drums">드럼</string>
+    <string name="karaoke_stem_bass">베이스</string>
+    <string name="karaoke_stem_other">악기</string>
+    <string name="karaoke_device_too_slow">노래방 기능은 고성능 휴대전화가 필요합니다. 이 기기는 원활하게 실행할 만큼 빠르지 않습니다.</string>
+    <string name="speed_dial">스피드 다이얼</string>
 </resources>

@@ -268,5 +268,13 @@
     <string name="karaoke_start">Петь вместе: приглушить вокал</string>
     <string name="karaoke_stop">Перестать петь</string>
     <string name="karaoke_vocal_level">Громкость вокала</string>
+    <string name="automix_stopped_karaoke">Automix: приостановлен, пока включено караоке</string>
+    <string name="automix_waiting_cool">Automix: ждёт, пока телефон остынет</string>
+    <string name="karaoke_stem_vocals">Вокал</string>
+    <string name="karaoke_stem_drums">Ударные</string>
+    <string name="karaoke_stem_bass">Бас</string>
+    <string name="karaoke_stem_other">Инструменты</string>
+    <string name="karaoke_device_too_slow">Для караоке нужен производительный телефон. Этот недостаточно быстрый, чтобы караоке работало плавно.</string>
+    <string name="speed_dial">Быстрый набор</string>
 </resources>
 

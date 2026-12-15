@@ -268,5 +268,13 @@
     <string name="karaoke_start">跟唱：調低人聲</string>
     <string name="karaoke_stop">停止跟唱</string>
     <string name="karaoke_vocal_level">人聲音量</string>
+    <string name="automix_stopped_karaoke">Automix：卡拉 OK 開啟時暫停</string>
+    <string name="automix_waiting_cool">Automix：等待手機降溫</string>
+    <string name="karaoke_stem_vocals">人聲</string>
+    <string name="karaoke_stem_drums">鼓</string>
+    <string name="karaoke_stem_bass">貝斯</string>
+    <string name="karaoke_stem_other">樂器</string>
+    <string name="karaoke_device_too_slow">卡拉 OK 需要高效能手機。這支手機速度不夠，無法流暢執行。</string>
+    <string name="speed_dial">快速撥號</string>
 </resources>
 

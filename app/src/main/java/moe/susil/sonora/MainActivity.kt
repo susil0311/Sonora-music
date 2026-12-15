@@ -153,6 +153,7 @@ import moe.susil.sonora.data.model.SearchFilter
 import moe.susil.sonora.data.model.SearchResult
 import moe.susil.sonora.data.model.ShelfItem
 import moe.susil.sonora.data.model.Song
+import moe.susil.sonora.data.model.usesDeviceLikes
 import moe.susil.sonora.data.model.isUnresolvedSpotify
 import moe.susil.sonora.data.model.openableArtists
 import moe.susil.sonora.data.model.UiState
@@ -219,6 +220,7 @@ import moe.susil.sonora.playback.QueueBuilder
 import moe.susil.sonora.playback.QueueCoordinator
 import moe.susil.sonora.playback.QueueCoordinator.asQueueEntry
 import moe.susil.sonora.playback.QueueShuffle
+import moe.susil.sonora.ui.screens.isSpeedDialSource
 import moe.susil.sonora.playback.QueueSource
 import moe.susil.sonora.playback.cast.CastController
 import moe.susil.sonora.data.model.QueueTier
@@ -334,6 +336,8 @@ import moe.susil.sonora.data.model.TopPickKind
 import moe.susil.sonora.data.model.TopPickMood
 import moe.susil.sonora.ui.screens.MoodGridPage
 import moe.susil.sonora.ui.player.NowPlayingScreen
+import moe.susil.sonora.ui.player.QueueAutoMixPill
+import moe.susil.sonora.playback.audio.bitperfect.BitPerfectOutput
 import moe.susil.sonora.ui.player.rememberMiniAutoMixArtwork
 import moe.susil.sonora.ui.player.QueueBulkAction
 import kotlinx.coroutines.CompletableDeferred
@@ -447,6 +451,16 @@ internal fun inPageOrder(shown: List<String>, page: List<String>): Boolean {
     val rest = page.iterator()
     return shown.all { key -> rest.asSequence().any { it == key } }
 }
+
+/**
+ * The tracks a release page's own menu can act on as they stand: all of them
+ * once the page has loaded its last page, none while a continuation is still
+ * to come. None makes the menu fetch the whole list itself, so Download, Play
+ * Next and Add to Queue never stop at however far the page had scrolled in
+ * (#1178).
+ */
+internal fun <T> loadedWhole(songs: List<T>, continuation: String?): List<T> =
+    if (continuation == null) songs else emptyList()
 
 
 class MainActivity : AppCompatActivity() {
@@ -1008,14 +1022,7 @@ private fun SonoraApp(
     val searchSource by viewModel.searchSource.collectAsStateWithLifecycle()
     val libraryResults by viewModel.libraryResults.collectAsStateWithLifecycle()
     val addonResults by viewModel.addonResults.collectAsStateWithLifecycle()
-    // Collected rather than read once, so addon rows in search re-dim the
-    // moment the quality setting, the connection or the watch's cap moves.
-    val addonCeiling = AppSettings.ceilingFor(
-        wifi = AppSettings.audioQualityWifi.collectAsStateWithLifecycle().value,
-        cellular = AppSettings.audioQualityCellular.collectAsStateWithLifecycle().value,
-        metered = AppSettings.meteredConnection.collectAsStateWithLifecycle().value,
-        override = AppSettings.streamCeilingOverride.collectAsStateWithLifecycle().value,
-    )
+    val addonCeiling = collectAddonCeiling()
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
     val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
     var activeJamInviteCode by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1105,12 +1112,15 @@ private fun SonoraApp(
     val likeStatusOf: (Song) -> LikeStatus = { song ->
         val uri = song.localUri
         when {
-            uri != null -> if (uri in offlineLiked) LikeStatus.LIKE else LikeStatus.INDIFFERENT
+            // Device files and downloaded non-YouTube sources use the offline liked list.
+            song.usesDeviceLikes(signedIn) ->
+                if (uri != null && uri in offlineLiked) LikeStatus.LIKE else LikeStatus.INDIFFERENT
             else -> likeStatuses[song.videoId] ?: LikeStatus.INDIFFERENT
         }
     }
     val toggleLikeOf: (Song) -> Unit = { song ->
-        if (song.localUri != null) OfflinePlaylists.toggleLike(song) else viewModel.toggleLike(song.videoId)
+        // YouTube downloads retain their account identity.
+        if (song.usesDeviceLikes(signedIn)) OfflinePlaylists.toggleLike(song) else viewModel.toggleLike(song.videoId)
     }
     // Which tracks are being held on YouTube's own upload, so the player's menu
     // offers the way back out of a revert rather than the revert again.
@@ -2783,13 +2793,14 @@ private fun SonoraApp(
     // to read the same source the page does or the bars stay the YouTube photo's
     // colour while the page beneath them has moved on.
     val appleArtVersion by AppleArtistArtRepository.updates.collectAsStateWithLifecycle()
+    val disableArtistVideo by AppSettings.disableArtistVideo.collectAsStateWithLifecycle()
     val detailApple = remember(topDetail?.browseId, topDetail?.type, appleArtVersion) {
         topDetail?.takeIf { it.type == BrowseType.ARTIST }
             ?.let { AppleArtistArtRepository.cached(it.browseId) }
     }
     val detailPalette = rememberArtworkPalette(
         imageUrl = detailApple?.heroUrl ?: topDetail?.thumbnailUrl,
-        keyColors = detailApple?.keyColors(),
+        keyColors = if (disableArtistVideo) detailApple?.stillKeyColors else detailApple?.keyColors(),
     )
 
     // One set of numbers for the cards, the page, the stories and the shared
@@ -2980,6 +2991,8 @@ private fun SonoraApp(
             hasPrevious = player.hasPrevious,
             hasNext = player.hasNext,
             repeatMode = player.repeatMode,
+            queueRepeatMode = player.queueRepeatMode,
+            queuePresentationPending = player.queuePresentationPending,
             shuffleEnabled = shuffleEnabled,
             autoplayEnabled = autoplayEnabled,
             signedIn = signedIn,
@@ -3010,6 +3023,20 @@ private fun SonoraApp(
                 // PlaybackService owns the setting and queue extension so
                 // this path and the notification use exactly one loader.
                 if (!refusedByHost()) controller?.toggleAutoplay()
+            },
+            queueAutoMixControl = { pillModifier ->
+                val autoMix by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+                val bitPerfectReady by BitPerfectOutput.ready.collectAsStateWithLifecycle()
+                QueueAutoMixPill(
+                    checked = autoMix,
+                    enabled = !bitPerfectReady,
+                    onToggle = {
+                        if (!BitPerfectOutput.ready.value) {
+                            AppSettings.setSmartFadeEnabled(!AppSettings.smartFadeEnabled.value)
+                        }
+                    },
+                    modifier = pillModifier,
+                )
             },
             onJumpTo = { index ->
                 controller?.let { c ->
@@ -4698,7 +4725,7 @@ private fun SonoraApp(
                                                 subtitle = detail.subtitle,
                                                 thumbnailUrl = detail.thumbnailUrl,
                                                 type = detail.type,
-                                                songs = releaseSongs.sortedForDetail(songSort).map { song ->
+                                                songs = loadedWhole(releaseSongs, detail.continuation).sortedForDetail(songSort).map { song ->
                                                     if (detail.type == BrowseType.ALBUM) {
                                                         song.copy(albumName = song.albumName ?: detail.title)
                                                     } else {
@@ -5443,6 +5470,13 @@ private fun SonoraApp(
                     // Keeps a sheet still "settling" after a lyrics or queue
                     // scroll from taking the next touch meant for that list.
                     // See [PlayerSheetMotion.attachWindow].
+                    val playerView = LocalView.current
+                    val keepScreenOn by AppSettings.keepScreenOn.collectAsStateWithLifecycle()
+                    DisposableEffect(playerView, keepScreenOn) {
+                        val previous = playerView.keepScreenOn
+                        playerView.keepScreenOn = keepScreenOn
+                        onDispose { playerView.keepScreenOn = previous }
+                    }
                     val sheetWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
                     // The player's window holds focus while it is up, so the volume
                     // keys reach it rather than the activity.
@@ -7389,6 +7423,20 @@ private fun LastfmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
  * JVM's 64 KB method-size limit: every remembered key and string resource read
  * there costs bytecode in that one method.
  */
+/**
+ * The stream ceiling addon rows in search are dimmed against. Collected rather
+ * than read once, so they re-dim the moment the quality setting, the connection
+ * or the watch's cap moves. Its own composable to keep [SonoraApp] under the
+ * JVM's limit on the size of one method.
+ */
+@Composable
+private fun collectAddonCeiling() = AppSettings.ceilingFor(
+    wifi = AppSettings.audioQualityWifi.collectAsStateWithLifecycle().value,
+    cellular = AppSettings.audioQualityCellular.collectAsStateWithLifecycle().value,
+    metered = AppSettings.meteredConnection.collectAsStateWithLifecycle().value,
+    override = AppSettings.streamCeilingOverride.collectAsStateWithLifecycle().value,
+)
+
 @Composable
 private fun HomeLayoutEditorHost(
     state: UiState<List<HomeShelf>>,
@@ -7402,7 +7450,10 @@ private fun HomeLayoutEditorHost(
     val topPicksTitle = stringResource(R.string.home_section_top_picks)
     val moodsTitle = stringResource(R.string.find_your_mood)
     val recentsTitle = stringResource(R.string.shelf_recents)
-    val sections = remember(state, includeTopPicks, includeMoods, topPicksTitle, moodsTitle, recentsTitle) {
+    val speedDialTitle = stringResource(R.string.speed_dial)
+    // Read here rather than passed in, to keep [SonoraApp] under its size limit.
+    val speedDial by AppSettings.homeSpeedDial.collectAsStateWithLifecycle()
+    val sections = remember(state, includeTopPicks, includeMoods, speedDial, topPicksTitle, moodsTitle, recentsTitle, speedDialTitle) {
         homeSectionsFor(
             state = state,
             topPicksTitle = topPicksTitle,
@@ -7410,6 +7461,7 @@ private fun HomeLayoutEditorHost(
             recentsTitle = recentsTitle,
             includeTopPicks = includeTopPicks,
             includeMoods = includeMoods,
+            speedDialTitle = speedDialTitle.takeIf { speedDial },
         )
     }
     BackHandler(onBack = onDismiss)
@@ -7430,12 +7482,25 @@ private fun homeSectionsFor(
     recentsTitle: String,
     includeTopPicks: Boolean,
     includeMoods: Boolean,
+    /**
+     * Speed dial's title while it is switched on, else null. Its shelf is then
+     * listed under that name, as Home shows it, rather than YouTube's.
+     */
+    speedDialTitle: String? = null,
 ): List<HomeSectionPref> = buildList {
     if (includeTopPicks) add(HomeSectionPref(HomeLayout.TOP_PICKS, topPicksTitle))
     val shelves = (state as? UiState.Success)?.data.orEmpty()
+    val speedDialShelf = speedDialTitle?.let {
+        shelves.firstOrNull { shelf -> isSpeedDialSource(shelf.title) && shelf.items.isNotEmpty() }
+    }
     shelves.forEachIndexed { index, shelf ->
         val key = HomeLayout.keyForShelf(shelf.title, YtMusicRepository.RECENT_TITLE)
-        add(HomeSectionPref(key, if (key == HomeLayout.RECENTS) recentsTitle else shelf.title))
+        val title = when {
+            key == HomeLayout.RECENTS -> recentsTitle
+            shelf === speedDialShelf -> speedDialTitle
+            else -> shelf.title
+        }
+        add(HomeSectionPref(key, title))
         if (index == 0 && includeMoods) {
             add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, moodsTitle))
         }

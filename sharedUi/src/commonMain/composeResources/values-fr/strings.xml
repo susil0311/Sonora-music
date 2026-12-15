@@ -268,5 +268,13 @@
     <string name="karaoke_start">Chanter : baisser la voix</string>
     <string name="karaoke_stop">Arrêter de chanter</string>
     <string name="karaoke_vocal_level">Niveau de la voix</string>
+    <string name="automix_stopped_karaoke">Automix : en pause tant que le karaoké est activé</string>
+    <string name="automix_waiting_cool">Automix : en attente du refroidissement du téléphone</string>
+    <string name="karaoke_stem_vocals">Voix</string>
+    <string name="karaoke_stem_drums">Batterie</string>
+    <string name="karaoke_stem_bass">Basse</string>
+    <string name="karaoke_stem_other">Instruments</string>
+    <string name="karaoke_device_too_slow">Le karaoké nécessite un téléphone performant. Celui-ci n’est pas assez rapide pour le faire tourner de façon fluide.</string>
+    <string name="speed_dial">Numérotation rapide</string>
 </resources>
 

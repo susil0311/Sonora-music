@@ -9,6 +9,8 @@ import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.stringArrayResource
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,7 +35,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.mutableIntStateOf
@@ -120,7 +121,7 @@ internal val LocalHomeDisplay = compositionLocalOf { 0 }
 private const val RECENTS_TITLE = "Recents"
 private const val RECENT_TRACKS_PER_COLUMN = 4
 
-private fun List<ShelfItem>.playingItemMatcher(song: Song?): (ShelfItem) -> Boolean {
+internal fun List<ShelfItem>.playingItemMatcher(song: Song?): (ShelfItem) -> Boolean {
     song ?: return { false }
     // The card that was played, when the shelf holds it, and only that one —
     // see [moe.susil.sonora.data.model.playingRowMatcher], which rows use.
@@ -202,6 +203,9 @@ fun HomeScreen(
     pageFailed: Boolean = false,
     retryPage: () -> Unit = {},
 ) {
+    // YouTube's Listen again drawn as Speed dial, a grid at the head of Home
+    // (see [SpeedDialShelf]); off leaves the shelf as the feed's other rows are.
+    val speedDialOn by SpeedDialSetting.enabled.collectAsState()
     val chipFeed = selectedChip != null
     var moodSeed by rememberSaveable { mutableIntStateOf(Random.nextInt()) }
     LaunchedEffect(refreshing) { if (refreshing) moodSeed = Random.nextInt() }
@@ -258,6 +262,11 @@ fun HomeScreen(
                     HomeChipRow(chips, selectedChip, onChipSelect)
                 }
             }
+            // Speed dial leads Home once the feed lands (see
+            // [withSpeedDialLeading]), so its grid holds that place meanwhile.
+            if (state is UiState.Loading && speedDialOn && !chipFeed) {
+                speedDialSkeleton()
+            }
             // Top Picks can paint before the feed lands. Once it has, every
             // row — Top Picks, moods and shelves alike — is drawn in the
             // listener's own order by [homeRows].
@@ -311,6 +320,8 @@ fun HomeScreen(
                         onItemLongPress = onItemLongPress,
                         currentSong = currentSong,
                         isPlaying = isPlaying,
+                        // A chip's feed is YouTube's page, not the listener's Home.
+                        speedDialGrid = speedDialOn && !chipFeed,
                     )
                     if (pageFailed) item(key = "page-failure") {
                             MessageState(stringResource(Res.string.hq_failed), actionLabel = stringResource(Res.string.retry), onAction = retryPage)
@@ -431,7 +442,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     onItemLongPress: ((ShelfItem) -> Unit)?,
     currentSong: Song?,
     isPlaying: Boolean,
+    speedDialGrid: Boolean,
 ) {
+    val speedDialKey = if (speedDialGrid) {
+        shelves.firstOrNull { isSpeedDialSource(it.title) && it.items.isNotEmpty() }
+            ?.let { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
+    } else {
+        null
+    }
     val natural = buildList {
         if (onTopPickClick != null) {
             add(HomeSectionPref(HomeLayout.TOP_PICKS, "Top Picks"))
@@ -451,7 +469,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     // reach the lazy list: two items with one key would crash on scroll.
     val shelfByKey = shelves.distinctBy { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
         .associateBy { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
-    layout.arrange(natural).forEach { section ->
+    layout.arrange(natural).withSpeedDialLeading(speedDialKey, layout).forEach { section ->
         when (section.key) {
             HomeLayout.TOP_PICKS -> when {
                 !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
@@ -470,9 +488,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
             else -> shelfByKey[section.key]?.let { shelf ->
                 item(key = section.key) {
                     val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
+                    if (section.key == speedDialKey) {
+                        val title = stringResource(Res.string.speed_dial)
+                        SpeedDialShelf(
+                            shelf = shelf,
+                            title = title,
+                            onItemClick = { item -> onItemClick(item, title) },
+                            onItemLongPress = onItemLongPress,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                        )
                     // Listen again and Quick picks are lists on the web player,
                     // as Recents is here: one pager for all three.
-                    if (shelf.layout == ShelfLayout.LIST ||
+                    } else if (shelf.layout == ShelfLayout.LIST ||
                         shelf.title.equals(RECENTS_TITLE, ignoreCase = true)
                     ) {
                         RecentShelf(
@@ -496,6 +524,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
             }
         }
     }
+}
+
+/**
+ * Speed dial at the head of Home, unless the listener has placed its shelf.
+ *
+ * Switched on, it is the row meant to be at hand, so it leads. A listener who
+ * has moved that shelf in the Home editor has said where they want it, and
+ * that place stands.
+ */
+private fun List<HomeSectionPref>.withSpeedDialLeading(key: String?, layout: HomeLayout): List<HomeSectionPref> {
+    if (key == null || layout.sections.any { it.key == key }) return this
+    val at = indexOfFirst { it.key == key }
+    if (at <= 0) return this
+    return toMutableList().also { it.add(0, it.removeAt(at)) }
 }
 
 /** The same four-rows-per-page treatment used by an artist's Top songs. */

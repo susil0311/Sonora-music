@@ -72,6 +72,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()
         PlayerPlatform.install(AndroidPlayerHost(this))
+        moe.susil.sonora.ui.screens.SpeedDialSetting.enabled = AppSettings.homeSpeedDial
         moe.susil.sonora.ui.AppUi.install(moe.susil.sonora.ui.AndroidAppUiHost)
         // The shared data layer (lyrics, the YouTube Music client) logs to
         // logcat on debug builds only, as the app's own DebugLog always has.
@@ -157,6 +158,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         ScrobbleRetry.install(this)
         // After AppSettings: fetches Automix's models as soon as Automix is on,
         // rather than waiting for the first song it would mix.
+        moe.susil.sonora.playback.karaoke.KaraokeDevice.install(this)
         moe.susil.sonora.playback.smart.AutomixModels.install(this)
         // Restores the addon token, so the first search after a process restart
         // doesn't have to attest the device again.

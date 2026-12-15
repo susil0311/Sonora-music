@@ -63,6 +63,7 @@ import moe.susil.sonora.data.model.ArtistRef
 import moe.susil.sonora.data.model.LikeStatus
 import moe.susil.sonora.data.model.ROW_ART_PX
 import moe.susil.sonora.data.model.Song
+import moe.susil.sonora.data.model.usesDeviceLikes
 import moe.susil.sonora.data.model.artworkAt
 import moe.susil.sonora.data.model.openableArtists
 import moe.susil.sonora.data.webdav.WebDavUploads
@@ -84,9 +85,8 @@ import java.util.Locale
  * always the fallback for "I meant to do something with this song".
  *
  * Everything that writes to the account is hidden outright when [signedIn] is
- * false rather than shown and refused. A track playing from a local file or a
- * finished download (`song.localUri != null`) carries no YouTube identity to
- * rate, fetch again or share, so it gets the offline player's rows instead:
+ * false rather than shown and refused. Device files and downloaded source tracks
+ * without a YouTube identity get the offline player's rows instead:
  * Like and Add to playlist against the device's own playlists (see
  * [moe.susil.sonora.data.OfflinePlaylists]), signed in or not.
  *
@@ -206,9 +206,8 @@ fun SongActionsMenu(
     val palette = neutralMenuPalette()
     val liked = likeStatus == LikeStatus.LIKE
     val disliked = likeStatus == LikeStatus.DISLIKE
-    // A local file or a finished download has no YouTube identity behind it to
-    // rate, save, queue into a playlist, fetch again, or share a link for.
-    val isOffline = song.localUri != null
+    // This is about the rating identity, not whether local bytes exist.
+    val isOffline = song.usesDeviceLikes(signedIn)
 
     val rows: @Composable ColumnScope.() -> Unit = {
         // Groups are drawn as they turn out to have something in them, and the
@@ -246,6 +245,19 @@ fun SongActionsMenu(
                     IosMenuQuickAction(icon = SfIcons.Share, label = stringResource(R.string.share), onClick = it)
                 }
             }
+        }
+
+        // Remove from history — only shown when opened from the History screen
+        // and the track has a feedback token. Sits at the top of the action
+        // list, directly below the quick actions and above Convert to video.
+        onRemoveFromHistory?.let {
+            if (startsGroup()) IosMenuSeparator()
+            ActionRow(
+                icon = SfIcons.History,
+                label = stringResource(R.string.remove_from_history),
+                accent = palette.accent,
+                onClick = it,
+            )
         }
 
         // Leads the list whenever it's available: which recording is playing
@@ -295,7 +307,7 @@ fun SongActionsMenu(
             }
         }
 
-        // The account's rows, or for a local file or download the offline
+        // The account's rows, or for a device-like song the offline
         // player's own pair: a heart that files the track under this device's
         // Liked playlist, and the device's playlists. [likeStatus] is that
         // playlist's answer there, not YouTube's, and neither needs an account.
@@ -357,15 +369,7 @@ fun SongActionsMenu(
                 onClick = it,
             )
         }
-        WebDavUploadRow(song, palette, isOffline, onUploadToWebDav)
-        onRemoveFromHistory?.let {
-            ActionRow(
-                icon = SfIcons.History,
-                label = stringResource(R.string.remove_from_history),
-                tint = MaterialTheme.colorScheme.error,
-                onClick = it,
-            )
-        }
+        WebDavUploadRow(song, palette, song.localUri != null, onUploadToWebDav)
 
         if (startsGroup()) IosMenuSeparator()
         // Names where each one leads under it, as a menu's "Go to" does.
