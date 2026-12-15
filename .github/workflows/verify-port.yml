@@ -1,4 +1,4 @@
-name: Verify weekly port
+name: Verify home header
 on:
   push:
     branches: [port-v111-prepare]
@@ -7,17 +7,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        tasks:
-          - ':app:assembleDevDebug :app:testDevDebugUnitTest'
-          - ':tv:compileDevDebugKotlin :wearos:compileDevDebugKotlin'
-          - ':shared:jvmTest :sharedUi:jvmTest'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 296a089cff4483a999281e4aaa9832abce4d0fd7
+          ref: 54de19d09946cf9b73e04a99fd6ea6642b305bdf
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -27,4 +20,4 @@ jobs:
         with:
           cache-read-only: false
           cache-write-only: false
-      - run: bash gradlew --continue ${{ matrix.tasks }}
+      - run: bash gradlew :app:compileDevDebugKotlin
