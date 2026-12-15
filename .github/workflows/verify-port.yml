@@ -1,4 +1,4 @@
-name: Verify home header
+name: Verify onboarding
 on:
   push:
     branches: [port-v111-prepare]
@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d0b66033153b2ce53695e5e8b363caf8478179fd
+          ref: a784b3bd8f31c8ef25c482e0302116708d3cde91
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -20,4 +20,4 @@ jobs:
         with:
           cache-read-only: false
           cache-write-only: false
-      - run: bash gradlew :app:compileDevDebugKotlin
+      - run: bash gradlew :app:testDevDebugUnitTest --tests 'moe.susil.sonora.ui.onboarding.*'
