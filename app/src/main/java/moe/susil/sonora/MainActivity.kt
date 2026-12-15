@@ -319,6 +319,7 @@ import moe.susil.sonora.ui.components.TopBarDownloadButton
 import moe.susil.sonora.ui.components.optimizedHazeEffect
 import moe.susil.sonora.ui.components.topBarContentPadding
 import moe.susil.sonora.ui.components.topBarHeight
+import moe.susil.sonora.ui.components.TopBarContentHeight
 import moe.susil.sonora.ui.components.AppLanguageDialog
 import moe.susil.sonora.ui.components.TranslationLanguageDialog
 import moe.susil.sonora.ui.components.HomeLayoutDialog
@@ -3984,7 +3985,12 @@ private fun SonoraApp(
                                 refreshing = MainViewModel.Feed.HOME in refreshing,
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
                                 pullState = homePull,
-                                contentPadding = listPadding,
+                                contentPadding = PaddingValues(
+                                    top = topBarHeight() - TopBarContentHeight,
+                                    bottom = listPadding.calculateBottomPadding(),
+                                ),
+                                brandHeight = TopBarContentHeight,
+                                brandEndInset = homeActionsInset(updateNotice != null),
                                 onLoadMore = if (selectedHomeChip != null) viewModel::loadMoreHomeChip else viewModel::loadMoreHome,
                                 loadingMore = if (selectedHomeChip != null) homeChipLoadingMore else homeLoadingMore,
                                 chips = homeChips,
@@ -4357,8 +4363,7 @@ private fun SonoraApp(
                 // the page scrolls past that header, when content starts passing
                 // under the bar and needs the cover.
                 //
-                // Home's wordmark sits up there too, lifted under the bar by
-                // HOME_TITLE_LIFT, and at rest the fade washed it out. It is held
+                // Home's wordmark shares the profile row. The fade is held
                 // off the same way, from the first pixel of scroll rather than
                 // partway through, since the wordmark is the top of its heading.
                 val artistListState = detail
@@ -7423,6 +7428,15 @@ private fun LastfmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
  * JVM's 64 KB method-size limit: every remembered key and string resource read
  * there costs bytecode in that one method.
  */
+@Composable
+private fun homeActionsInset(hasUpdate: Boolean): androidx.compose.ui.unit.Dp {
+    val downloads by DownloadSession.state.collectAsStateWithLifecycle()
+    // Profile (44 dp), page gutter and an 8 dp gap. Additional actions
+    // each occupy 44 dp plus a 10 dp gap, with 3 dp of shared pill padding.
+    val extra = (if (hasUpdate) 1 else 0) + (if (downloads.visible) 1 else 0)
+    return if (extra == 0) 68.dp else (71 + extra * 54).dp
+}
+
 /**
  * The stream ceiling addon rows in search are dimmed against. Collected rather
  * than read once, so they re-dim the moment the quality setting, the connection

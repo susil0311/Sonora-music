@@ -114,9 +114,6 @@ import moe.susil.sonora.ui.components.trackColumnWidth
 import moe.susil.sonora.ui.player.MeshGradientBackground
 import moe.susil.sonora.ui.player.MeshPalette
 
-/** How far the Home greeting and feed sit above the shared top inset. */
-private val HOME_TITLE_LIFT = 28.dp
-
 internal val LocalHomeDisplay = compositionLocalOf { 0 }
 private const val RECENTS_TITLE = "Recents"
 private const val RECENT_TRACKS_PER_COLUMN = 4
@@ -147,6 +144,8 @@ fun HomeScreen(
     /** The app name for the Home wordmark, or null to omit the header — the desktop's pages carry no heading. */
     title: String?,
     replayYear: ReplayYearBadge? = null,
+    brandHeight: Dp = 52.dp,
+    brandEndInset: Dp = PAGE_GUTTER,
     signedIn: Boolean = true,
     onSignIn: (() -> Unit)? = null,
     /**
@@ -229,19 +228,12 @@ fun HomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = if (title != null) {
-                PaddingValues(
-                    top = (contentPadding.calculateTopPadding() - HOME_TITLE_LIFT).coerceAtLeast(0.dp),
-                    bottom = contentPadding.calculateBottomPadding(),
-                )
-            } else {
-                contentPadding
-            },
+            contentPadding = contentPadding,
         ) {
             if (title != null) {
                 item(key = "home-header") {
                     Column {
-                        HomeBrand(title, replayYear)
+                        HomeBrand(title, replayYear, brandHeight, brandEndInset)
                         if ((displayFlags and 4) == 0) {
                             HomeGreeting(greetingName = greetingName, seed = greetingSeed, hour = greetingHour)
                         }
@@ -675,30 +667,41 @@ fun CompactTrackRow(
 }
 
 @Composable
-private fun HomeBrand(title: String, replayYear: ReplayYearBadge?) {
-    val style = MaterialTheme.typography.headlineLarge
-    val logoSize = with(LocalDensity.current) { (style.fontSize * 1.15f).toDp() }
-    Row(
-        modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, endInset: Dp) {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(height).padding(start = PAGE_GUTTER, end = endInset),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Image(
-            painter = painterResource(Res.drawable.ic_sonora_logo),
-            contentDescription = null,
-            modifier = Modifier.size(logoSize),
-        )
-        Text(
-            text = title,
-            style = style,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        if (replayYear != null) {
-            ReplayYearButton(replayYear, height = logoSize * 0.68f)
+        // Keep the logo, title and Replay together beside the profile actions.
+        val widthRatio = if (replayYear == null) 5f else 8.5f
+        val style = MaterialTheme.typography.headlineLarge
+        val size = with(LocalDensity.current) {
+            style.fontSize.toDp().coerceAtMost(minOf(height * 0.65f, maxWidth / widthRatio))
+        }
+        val logoSize = size * 1.15f
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(size * 0.3f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                painter = painterResource(Res.drawable.ic_sonora_logo),
+                contentDescription = null,
+                modifier = Modifier.size(logoSize),
+            )
+            Text(
+                text = title,
+                style = with(LocalDensity.current) {
+                    style.copy(fontSize = size.toSp(), lineHeight = (size * 1.2f).toSp())
+                },
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (replayYear != null) {
+                ReplayYearButton(replayYear, height = logoSize * 0.68f)
+            }
         }
     }
 }
