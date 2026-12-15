@@ -3990,6 +3990,9 @@ private fun SonoraApp(
                                     bottom = listPadding.calculateBottomPadding(),
                                 ),
                                 brandHeight = TopBarContentHeight,
+                                brandStyle = moe.susil.sonora.ui.onboarding.OnboardingType.display(
+                                    size = 32, lineHeight = 38, italic = true,
+                                ),
                                 brandEndInset = homeActionsInset(updateNotice != null),
                                 onLoadMore = if (selectedHomeChip != null) viewModel::loadMoreHomeChip else viewModel::loadMoreHome,
                                 loadingMore = if (selectedHomeChip != null) homeChipLoadingMore else homeLoadingMore,

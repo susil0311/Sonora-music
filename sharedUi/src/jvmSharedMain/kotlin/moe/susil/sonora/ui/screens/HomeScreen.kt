@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.selected
@@ -145,6 +146,7 @@ fun HomeScreen(
     title: String?,
     replayYear: ReplayYearBadge? = null,
     brandHeight: Dp = 52.dp,
+    brandStyle: TextStyle = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
     brandEndInset: Dp = PAGE_GUTTER,
     signedIn: Boolean = true,
     onSignIn: (() -> Unit)? = null,
@@ -233,7 +235,7 @@ fun HomeScreen(
             if (title != null) {
                 item(key = "home-header") {
                     Column {
-                        HomeBrand(title, replayYear, brandHeight, brandEndInset)
+                        HomeBrand(title, replayYear, brandHeight, brandEndInset, brandStyle)
                         if ((displayFlags and 4) == 0) {
                             HomeGreeting(greetingName = greetingName, seed = greetingSeed, hour = greetingHour)
                         }
@@ -667,14 +669,14 @@ fun CompactTrackRow(
 }
 
 @Composable
-private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, endInset: Dp) {
+private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, endInset: Dp, style: TextStyle) {
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(height).padding(start = PAGE_GUTTER, end = endInset),
         contentAlignment = Alignment.CenterStart,
     ) {
         // Keep the logo, title and Replay together beside the profile actions.
         val widthRatio = if (replayYear == null) 5f else 8.5f
-        val style = MaterialTheme.typography.headlineLarge
+        val brandColor = MaterialTheme.colorScheme.onBackground
         val size = with(LocalDensity.current) {
             style.fontSize.toDp().coerceAtMost(minOf(height * 0.65f, maxWidth / widthRatio))
         }
@@ -687,14 +689,14 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
                 painter = painterResource(Res.drawable.ic_sonora_logo),
                 contentDescription = null,
                 modifier = Modifier.size(logoSize),
+                colorFilter = ColorFilter.tint(brandColor),
             )
             Text(
                 text = title,
                 style = with(LocalDensity.current) {
                     style.copy(fontSize = size.toSp(), lineHeight = (size * 1.2f).toSp())
                 },
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = brandColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
