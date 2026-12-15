@@ -4019,6 +4019,8 @@ private fun SonoraApp(
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
+                                greetingFontFamily = moe.susil.sonora.ui.onboarding.OnboardingType.Display,
+                                animateGreeting = !reducePlayerMotion,
                                 greetingName = savedNickname.ifBlank { account?.name.orEmpty() },
                                 greetingSeed = homeGreetingSeed,
                                 greetingHour = homeGreetingHour,

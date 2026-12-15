@@ -55,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -69,7 +71,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -183,6 +189,8 @@ fun HomeScreen(
     artworkMotion: Boolean = true,
     /** Saved listener name used for the personalized Home greeting, or null/blank for fallback. */
     greetingName: String? = null,
+    greetingFontFamily: FontFamily? = null,
+    animateGreeting: Boolean = false,
     greetingSeed: Int = 0,
     greetingHour: Int = rememberSaveable { java.time.LocalTime.now().hour },
     /**
@@ -205,6 +213,13 @@ fun HomeScreen(
     pageFailed: Boolean = false,
     retryPage: () -> Unit = {},
 ) {
+    // Keep the fade outside the lazy item so scrolling back doesn't replay it.
+    val greetingAlpha = remember { Animatable(if (animateGreeting) 0f else 1f) }
+    LaunchedEffect(animateGreeting) {
+        if (animateGreeting) greetingAlpha.animateTo(1f, tween(320))
+        else greetingAlpha.snapTo(1f)
+    }
+
     // YouTube's Listen again drawn as Speed dial, a grid at the head of Home
     // (see [SpeedDialShelf]); off leaves the shelf as the feed's other rows are.
     val speedDialOn by SpeedDialSetting.enabled.collectAsState()
@@ -238,7 +253,13 @@ fun HomeScreen(
                     Column {
                         HomeBrand(title, replayYear, brandHeight, brandEndInset, brandStyle, brandLogoModifier)
                         if ((displayFlags and 4) == 0) {
-                            HomeGreeting(greetingName = greetingName, seed = greetingSeed, hour = greetingHour)
+                            HomeGreeting(
+                                greetingName = greetingName,
+                                seed = greetingSeed,
+                                hour = greetingHour,
+                                family = greetingFontFamily,
+                                modifier = Modifier.graphicsLayer { alpha = greetingAlpha.value },
+                            )
                         }
                     }
                 }
@@ -714,11 +735,14 @@ private fun HomeGreeting(
     greetingName: String?,
     hour: Int,
     seed: Int,
+    family: FontFamily?,
+    modifier: Modifier,
 ) {
     val greetingStyle = MaterialTheme.typography.headlineMedium.copy(
         fontSize = 24.sp,
         lineHeight = 30.sp,
-        fontWeight = FontWeight.W700,
+        fontFamily = family ?: MaterialTheme.typography.headlineMedium.fontFamily,
+        fontWeight = if (family == null) FontWeight.Bold else FontWeight.Medium,
     )
     val greetings = stringArrayResource(
         when (hour) {
@@ -730,26 +754,38 @@ private fun HomeGreeting(
     )
     val greeting = greetings[Math.floorMod(seed, greetings.size)]
     val namedTemplate = stringResource(Res.string.greeting_named, greeting, "__NAME__\u00A0❤️")
+    fun styledGreeting(name: String?): AnnotatedString {
+        if (name == null) return AnnotatedString(greeting)
+        val start = namedTemplate.indexOf("__NAME__")
+        val text = namedTemplate.replace("__NAME__", name)
+        if (family == null || start < 0) return AnnotatedString(text)
+        return AnnotatedString.Builder(text).apply {
+            addStyle(
+                SpanStyle(fontWeight = FontWeight.SemiBold, fontStyle = FontStyle.Italic),
+                start, start + name.length,
+            )
+        }.toAnnotatedString()
+    }
     val lines = stringArrayResource(Res.array.home_quotes)
     val line = lines[Math.floorMod(seed * 7 + 3, lines.size)]
     val textMeasurer = rememberTextMeasurer()
 
     BoxWithConstraints(
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
             .padding(top = 8.dp, bottom = 18.dp),
     ) {
         val maxWidthPx = constraints.maxWidth
         val resolvedName = resolveHomeGreetingName(greetingName) { full ->
             textMeasurer.measure(
-                text = AnnotatedString(namedTemplate.replace("__NAME__", full)),
+                text = styledGreeting(full),
                 style = greetingStyle,
                 maxLines = 1,
             ).size.width <= maxWidthPx
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = if (resolvedName == null) greeting else namedTemplate.replace("__NAME__", resolvedName),
+                text = styledGreeting(resolvedName),
                 style = greetingStyle,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
@@ -758,7 +794,7 @@ private fun HomeGreeting(
             if ((LocalHomeDisplay.current and 8) == 0) Text(
                 text = line,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
             )
         }
     }
