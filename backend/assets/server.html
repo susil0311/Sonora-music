@@ -16,8 +16,8 @@
   <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
   <link rel="icon" href="/assets/sonora-logo.png">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=21">
-  <script src="/assets/site/home.js?v=20" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=22">
+  <script src="/assets/site/home.js?v=21" defer></script>
   <script src="/assets/site/experience.js?v=1" defer></script>
 </head>
 <body id="top">
@@ -145,7 +145,7 @@
         <div class="mini-row mine">Already saved it　✓</div>
         <a class="mini-row" href="#whispers">Try a message　 ↗</a>
       </div>
-      <button id="zoom-screen" hidden aria-label="Enlarge screenshot"><img alt="" id="tour-screen" decoding="async"></button>
+      <img id="tour-screen" hidden alt="" draggable="false" decoding="async">
     </div>
     <div>
       <div class="eyebrow">Inside Sonora</div>
@@ -175,7 +175,6 @@
       </div>
     </div>
   </section>
-  <dialog id="lightbox" aria-label="App screenshot"><button aria-label="Close screenshot" autofocus>×</button><img alt=""></dialog>
   <section class="wrap panel" id="preview">
     <h3>Feel every word. <small>Listen to a preview and watch the lyrics come alive.</small></h3>
     <div class="split sampler">

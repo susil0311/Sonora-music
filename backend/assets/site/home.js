@@ -224,13 +224,11 @@ if (menu) {
 const tourScreen = document.querySelector('#tour-screen');
 if (tourScreen) {
   const phone = document.querySelector('.tour-phone');
-  const zoom = document.querySelector('#zoom-screen');
   const previews = phone.querySelectorAll('video');
   const screens = [...document.querySelectorAll('[data-screen]')];
   const strip = screens[0].parentElement;
   const tones = ['#265f76','#9b3a33','#235b74','#b95821','#676153','#4f5060','#735677','#405177','#91334f'];
   const dots = document.querySelector('.page-dots');
-  const lightbox = document.querySelector('#lightbox');
   let selected = 0;
   function select(index) {
     selected = (index + screens.length) % screens.length;
@@ -244,17 +242,17 @@ if (tourScreen) {
     const left = button.getBoundingClientRect().left - strip.getBoundingClientRect().left;
     strip.scrollBy({left: left + (button.offsetWidth - strip.clientWidth) / 2, behavior: conserve() ? 'auto' : 'smooth'});
     phone.closest('.tour').style.setProperty('--tone', tones[selected]);
-    zoom.hidden = false;
+    tourScreen.hidden = false;
     previews.forEach(video => {
       video.hidden = video.dataset.demo !== screen;
-      if (!video.hidden) zoom.hidden = true;
+      if (!video.hidden) tourScreen.hidden = true;
       refreshVideo(video);
     });
     phone.querySelectorAll('[data-preview]').forEach(preview => {
       preview.hidden = preview.dataset.preview !== screen;
-      if (!preview.hidden) zoom.hidden = true;
+      if (!preview.hidden) tourScreen.hidden = true;
     });
-    if (!zoom.hidden) {
+    if (!tourScreen.hidden) {
       tourScreen.src = '/assets/site/screen-' + screen + '.webp';
       tourScreen.alt = 'Sonora ' + button.textContent.trim();
     }
@@ -271,9 +269,8 @@ if (tourScreen) {
     };
   });
   dots.firstElementChild.classList.add('active');
-  let start, swiped = false;
+  let start;
   phone.addEventListener('pointerdown', e => {
-    swiped = false;
     if (e.isPrimary && !e.target.closest('.sound')) start = [e.clientX,e.clientY];
   });
   phone.addEventListener('pointercancel', () => { start = null; });
@@ -282,19 +279,15 @@ if (tourScreen) {
     const dx = e.clientX - start[0], dy = e.clientY - start[1];
     start = null;
     if (Math.abs(dx) > Math.max(36, Math.abs(dy)*1.4)) {
-      swiped = true;
       select(selected + (dx < 0 ? 1 : -1));
     }
   });
-  tourScreen.draggable = false;
-  zoom.onclick = e => {
-    if (e.detail && swiped) return;
-    const image = lightbox.querySelector('img');
-    image.src = tourScreen.src;
-    image.alt = tourScreen.alt;
-    lightbox.showModal();
-  };
-  lightbox.onclick = () => lightbox.close();
+  // Keep native menus on interactive controls and suppress image actions only on screenshots.
+  for (const event of ['contextmenu', 'dragstart']) {
+    phone.addEventListener(event, e => {
+      if (!tourScreen.hidden) e.preventDefault();
+    });
+  }
 }
 
 if (audio) {
