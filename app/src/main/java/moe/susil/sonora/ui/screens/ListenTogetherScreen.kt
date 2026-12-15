@@ -449,9 +449,11 @@ fun ListenTogetherScreen(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = contentPadding.calculateBottomPadding())
             .verticalScroll(rememberScrollState())
-            .padding(top = contentPadding.calculateTopPadding(), bottom = 12.dp),
+            .padding(
+                top = contentPadding.calculateTopPadding(),
+                bottom = contentPadding.calculateBottomPadding() + 12.dp,
+            ),
     ) {
         SettingsPageTitle(stringResource(R.string.listen_together))
 

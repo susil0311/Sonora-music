@@ -10,7 +10,7 @@
     <string name="pass_claim_headline_accent">personal.</string>
     <string name="pass_claim_subtitle">Let’s make Sonora yours.</string>
     <string name="pass_name_label">YOUR NAME · OPTIONAL</string>
-    <string name="pass_name_placeholder">What should we call you?</string>
+    <string name="pass_name_placeholder">Your name</string>
     <string name="pass_name_help">Shown in Listen Together. Leave blank to skip.</string>
     <string name="pass_claim">Continue</string>
     <string name="pass_side_a" translatable="false">SIDE A · THE BEGINNING</string>
