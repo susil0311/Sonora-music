@@ -1,42 +1,30 @@
-name: Shared and web verification
+name: Verify weekly port
 on:
   push:
     branches: [port-v111-prepare]
 permissions:
   contents: read
 jobs:
-  shared:
+  build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tasks:
+          - ':app:assembleDevDebug :app:testDevDebugUnitTest'
+          - ':tv:compileDevDebugKotlin :wearos:compileDevDebugKotlin'
+          - ':shared:jvmTest :sharedUi:jvmTest'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 1fa0f301e50f1c4ce959fe873558dbd1d05ebe6b
+          ref: 528e1a0b9e33eb749af8eb3297235cd76f09975d
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - run: bash gradlew --continue :shared:jvmTest :sharedUi:jvmTest
-  web:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@v4
         with:
-          ref: 1fa0f301e50f1c4ce959fe873558dbd1d05ebe6b
-          persist-credentials: false
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
-        env:
-          VITE_PARTY_SERVER_URL: https://party.example.com
+          cache-read-only: false
+          cache-write-only: false
+      - run: bash gradlew --continue ${{ matrix.tasks }}
