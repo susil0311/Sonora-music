@@ -21,14 +21,8 @@ class OnboardingNameTest {
     }
 
     @Test
-    fun skippingDoesNotCommitAPrefilledOrEditedNickname() {
-        assertNull(onboardingNameToSave("Existing name", skipped = true))
-        assertNull(onboardingNameToSave("  ", skipped = true))
-        assertEquals("சுசில்", onboardingNameToSave("  சுசில்  ", skipped = false))
-    }
-
-    @Test
     fun rejectsBlankNames() {
+        assertNull(normalizeOnboardingName("\u00a0\u2003"))
         assertNull(normalizeOnboardingName(""))
         assertNull(normalizeOnboardingName(" \t\n "))
     }

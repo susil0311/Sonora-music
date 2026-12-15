@@ -79,9 +79,6 @@ private val NameGrapheme = Regex("\\X")
 
 internal fun normalizeOnboardingName(name: String): String? = name.trim().takeIf { it.isNotEmpty() }
 
-internal fun onboardingNameToSave(name: String, skipped: Boolean): String? =
-    if (skipped) null else normalizeOnboardingName(name)
-
 internal fun limitOnboardingName(name: String): String {
     val last = NameGrapheme.findAll(name).take(NAME_LIMIT)
         .takeWhile { it.range.last < ListenTogether.MAX_NICKNAME_LENGTH }
@@ -143,7 +140,6 @@ internal fun OnboardingScreen(
     modifier: Modifier = Modifier,
 ) {
     var muted by rememberSaveable { mutableStateOf(false) }
-    var skipped by rememberSaveable { mutableStateOf(false) }
     var welcomed by rememberSaveable { mutableStateOf(false) }
     var connectRequested by rememberSaveable { mutableStateOf(false) }
     var completing by rememberSaveable { mutableStateOf(false) }
@@ -197,6 +193,11 @@ internal fun OnboardingScreen(
 
     fun completePass() {
         if (completing) return
+        val chosenName = normalizeOnboardingName(name) ?: run {
+            welcomed = false
+            connectRequested = false
+            return
+        }
         val environment = readWelcomeCueEnvironment(context, false, false)
         val tearAudible = shouldPlayOnboardingWelcomeCue(environment.copy(
             otherMusicActive = environment.otherMusicActive && !cue.isPlaying,
@@ -206,7 +207,7 @@ internal fun OnboardingScreen(
             if (!muted && tearAudible) paperSound.play()
             haptics.play(Haptic.Tap)
         }
-        onboardingNameToSave(name, skipped)?.let(onNameChosen)
+        onNameChosen(chosenName)
         completing = true
     }
 
@@ -253,8 +254,7 @@ internal fun OnboardingScreen(
     }
 
     fun advance() {
-        if (welcomed || completing) return
-        skipped = normalizeOnboardingName(name) == null
+        if (welcomed || completing || name.isBlank()) return
         startCue()
         haptics.play(Haptic.Tap)
         focus.clearFocus()
@@ -305,7 +305,6 @@ internal fun OnboardingScreen(
                     FirstTrackTicket(
                         welcomed = welcomed,
                         name = name,
-                        skipName = welcomed && skipped,
                         signedIn = signedIn,
                         connecting = connectRequested || signInActive,
                         interactive = !completing,
@@ -336,7 +335,7 @@ internal fun OnboardingScreen(
             if (dock) {
                 Box(Modifier.align(Alignment.BottomCenter).widthIn(max = 440.dp)
                     .padding(horizontal = gutter, vertical = 8.dp)) {
-                    OnboardingPrimaryButton(stringResource(R.string.pass_claim), !completing, reduceMotion, ::advance)
+                    OnboardingPrimaryButton(stringResource(R.string.pass_claim), !completing && name.isNotBlank(), reduceMotion, ::advance)
                 }
             }
             if (top > 0.dp) TextButton(

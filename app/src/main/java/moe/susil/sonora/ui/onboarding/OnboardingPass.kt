@@ -149,7 +149,6 @@ internal class FirstTrackIntro(initial: Float) {
 internal fun FirstTrackTicket(
     welcomed: Boolean,
     name: String,
-    skipName: Boolean,
     signedIn: Boolean,
     connecting: Boolean,
     interactive: Boolean,
@@ -187,7 +186,7 @@ internal fun FirstTrackTicket(
                 if (second) {
                     // Keep the measurement copy silent. Start its effects only on entry.
                     key(welcomed) {
-                        TrackTwoContent(onboardingNameToSave(name, skipName).orEmpty(), reduceMotion || !welcomed)
+                        TrackTwoContent(name.trim(), reduceMotion || !welcomed)
                     }
                 } else {
                     TrackOneContent(name, interactive && !welcomed, reduceMotion, intro, onNameChange, onClaim)
@@ -631,7 +630,7 @@ private fun TrackOneStub(
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!dockContinue) {
-            OnboardingPrimaryButton(stringResource(R.string.pass_claim), live, reduceMotion, onClaim)
+            OnboardingPrimaryButton(stringResource(R.string.pass_claim), live && name.isNotBlank(), reduceMotion, onClaim)
         }
         Text(
             if (name.isBlank()) stringResource(R.string.pass_side_a) else stringResource(R.string.pass_preview, name),
