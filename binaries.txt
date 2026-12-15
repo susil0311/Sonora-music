@@ -1,0 +1,6 @@
+ec279bdb5907f66a0a32fcaf0e5246e4f8fe554d app/libs/onnxruntime-android-1.28.0-automix.aar
+efa9b095da01d299310bdcae293e24e657fe6da9 app/src/main/res/font/vazirmatn_bold.ttf
+380bd15866f3364d7c34af1cbd3c15a2e209dfee app/src/main/res/font/vazirmatn_extrabold.ttf
+1e08dd54d90a4879451ef0f80fe0d8068fb7462f app/src/main/res/font/vazirmatn_medium.ttf
+64e4a8189557a17b63fd7a77794207483e592972 app/src/main/res/font/vazirmatn_regular.ttf
+6b3842aca6055c8258404b1758133b81c961a13f app/src/main/res/font/vazirmatn_semibold.ttf

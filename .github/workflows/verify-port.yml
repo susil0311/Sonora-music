@@ -1,0 +1,68 @@
+name: Verify BitChord port
+on:
+  push:
+    branches: [port-v111-prepare]
+permissions:
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.stage.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: stage
+        name: Assemble verified source tree on the staging branch
+        run: |
+          set -euo pipefail
+          base=9a43f07cfcbf652ef7c230f9ce6417d93810cd0f
+          source=e0a5b6a53e6d01e7f9a4a791ac1a107978865e3d
+          cp week.patch binaries.txt "$RUNNER_TEMP/"
+          git switch --detach "$base"
+          git apply --index "$RUNNER_TEMP/week.patch"
+          while read -r expected file; do
+            mkdir -p "$(dirname "$file")"
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/kushagrasinghx/BitChord/$source/$file" -o "$file"
+            test "$(git hash-object "$file")" = "$expected"
+            git add -f -- "$file"
+          done < "$RUNNER_TEMP/binaries.txt"
+          test "$(git write-tree)" = 99b41e2cb5d500291c7a854213b5a62ecf963ccf
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Port BitChord v1.11 updates for Dec 8–15 to Sonora' -m "Adapted from https://github.com/kushagrasinghx/BitChord/compare/4f57b0ce5d6f2a07af43dae40c488bcc2057d332...$source by BitChord contributors. Retain Sonora identity, library, player gestures and Whispers."
+          git push origin HEAD:refs/heads/port-v111-week
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  android:
+    needs: stage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.stage.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - run: bash gradlew --continue :app:compileDevDebugKotlin :tv:compileDevDebugKotlin :wearos:compileDevDebugKotlin :app:testDevDebugUnitTest
+  backend:
+    needs: stage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.stage.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: go test -race ./...
+        working-directory: backend
