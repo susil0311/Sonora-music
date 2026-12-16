@@ -191,6 +191,8 @@ fun HomeScreen(
     greetingName: String? = null,
     greetingFontFamily: FontFamily? = null,
     animateGreeting: Boolean = false,
+    dailyPick: Song? = null,
+    playPick: ((Song) -> Unit)? = null,
     greetingSeed: Int = 0,
     greetingHour: Int = rememberSaveable { java.time.LocalTime.now().hour },
     /**
@@ -276,6 +278,37 @@ fun HomeScreen(
             if (onChipSelect != null && chips.isNotEmpty()) {
                 item(key = "home-chips") {
                     HomeChipRow(chips, selectedChip, onChipSelect)
+                }
+            }
+            if (!chipFeed && dailyPick != null && playPick != null) {
+                item(key = "passport-daily") {
+                    val scheme = MaterialTheme.colorScheme
+                    val tone = when (greetingHour) {
+                        in 5..11 -> scheme.tertiary
+                        in 12..17 -> scheme.primary
+                        else -> scheme.secondary
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
+                            .graphicsLayer { alpha = greetingAlpha.value }
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                listOf(tone.copy(alpha = .16f), scheme.surfaceVariant.copy(alpha = .32f))))
+                            .clickable { playPick(dailyPick) }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        AsyncImage(dailyPick.thumbnailUrl, null, Modifier.size(54.dp).clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Crop)
+                        Column(Modifier.weight(1f)) {
+                            Text(if (greetingHour in 6..18) "From your Replay" else "After Dark · From your Replay",
+                                style = MaterialTheme.typography.labelMedium, color = tone)
+                            Text(dailyPick.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(dailyPick.artist, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("▶", color = tone)
+                    }
                 }
             }
             // Speed dial leads Home once the feed lands (see

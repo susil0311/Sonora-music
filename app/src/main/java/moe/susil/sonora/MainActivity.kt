@@ -1056,6 +1056,20 @@ private fun SonoraApp(
     val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
+    val passportPrefs = remember(activeAccountId, activeProfileId) {
+        val key = android.net.Uri.encode("${activeAccountId ?: "guest"}:${activeProfileId.orEmpty()}")
+        context.getSharedPreferences("passport_$key", android.content.Context.MODE_PRIVATE)
+    }
+    var showPassport by remember(passportPrefs) { mutableStateOf(false) }
+    var lyricScale by remember(passportPrefs) { mutableStateOf(passportPrefs.getFloat("lyricScale", 1f)) }
+    var lyricCenter by remember(passportPrefs) { mutableStateOf(passportPrefs.getBoolean("lyricCenter", false)) }
+    LaunchedEffect(partyState.code, partyState.connection, passportPrefs) {
+        if (partyState.connection == ListenTogether.Connection.LIVE) {
+            partyState.code?.let { code ->
+                ListenTogether.activePartyServerBase()?.let { server -> passportPrefs.rememberRoom(code, server) }
+            }
+        }
+    }
     val historyState by viewModel.history.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val lyricsSource by viewModel.lyricsSource.collectAsStateWithLifecycle()
@@ -1766,6 +1780,7 @@ private fun SonoraApp(
         source: QueueSource,
         boundedContext: Boolean = false,
         continuationToken: String? = null,
+        startAtMs: Long = 0L,
     ) {
         // A Spotify page lists songs it has not found on YouTube Music yet (or
         // never will); those can't be queued, so play the rest in their order.
@@ -1818,6 +1833,7 @@ private fun SonoraApp(
                         contextSource = source,
                     )
                     c.playSongs(result.timeline, result.startIndex)
+                    if (startAtMs > 0 && c.currentMediaItem?.mediaId == songs[index].videoId) c.seekTo(startAtMs)
                 }
             }
             // Start playback in the mini-player; the user opens the full view by tapping it.
@@ -2916,6 +2932,9 @@ private fun SonoraApp(
         NowPlayingScreen(
             song = displayedSong,
             playedBy = playedBy,
+            roomReactions = if (!reducePlayerMotion && partyState.canMessage) ({
+                partyState.whispers?.let { moe.susil.sonora.ui.screens.ArtworkReactions(it) }
+            }) else null,
             roomAction = if (partyState.whispers != null) ({
                 moe.susil.sonora.ui.screens.WhispersEntry(partyState, player = true)
             }) else null,
@@ -3495,6 +3514,8 @@ private fun SonoraApp(
                                     customPlaylistIds = customPlaylistIds.takeIf { isPlaylists },
                                     searching = isPlaylists && playlistSearching,
                                     playlistScope = playlistOrderScope,
+                                    onSetPins = AppSettings::setPinnedPlaylists,
+                                    pinLimit = AppSettings.MAX_PINNED_PLAYLISTS,
                                 )
                             }
                         } else if (pageRoute == AppRoute.Moods) {
@@ -4021,6 +4042,14 @@ private fun SonoraApp(
                                 artworkMotion = artworkMotion,
                                 greetingFontFamily = moe.susil.sonora.ui.onboarding.OnboardingType.Display,
                                 animateGreeting = !reducePlayerMotion,
+                                dailyPick = remember(replayYear, hideRecents, hideHomeVideos, homeGreetingHour) {
+                                    if (hideRecents) null else replayYear?.data?.summary?.songs
+                                        ?.filterNot { hideHomeVideos && it.song.isVideo }?.take(20)
+                                        ?.takeIf { it.isNotEmpty() }?.let { picks ->
+                                            picks[(java.time.LocalDate.now().dayOfYear + homeGreetingHour / 6) % picks.size].song
+                                        }
+                                },
+                                playPick = { track -> play(listOf(track), 0) },
                                 greetingName = savedNickname.ifBlank { account?.name.orEmpty() },
                                 greetingSeed = homeGreetingSeed,
                                 greetingHour = homeGreetingHour,
@@ -4307,16 +4336,19 @@ private fun SonoraApp(
                                 onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                 replay = {
-                                    LibraryReplayEntry(
-                                        cards = replayCards,
-                                        loading = replay.loading,
-                                        holder = account?.name.orEmpty(),
-                                        memberSince = replay.memberSince,
-                                        onOpenReplay = { page ->
-                                            replayLandingPage = page
-                                            navigator.push(AppRoute.Replay)
-                                        },
-                                    )
+                                    androidx.compose.foundation.layout.Column {
+                                        PassportLink { showPassport = true }
+                                        LibraryReplayEntry(
+                                            cards = replayCards,
+                                            loading = replay.loading,
+                                            holder = account?.name.orEmpty(),
+                                            memberSince = replay.memberSince,
+                                            onOpenReplay = { page ->
+                                                replayLandingPage = page
+                                                navigator.push(AppRoute.Replay)
+                                            },
+                                        )
+                                    }
                                 },
                                 onSignIn = { webSession = WebSessionRequest(WebSessionMode.SIGN_IN) },
                                 onRetry = viewModel::loadLibrary,
@@ -5295,6 +5327,17 @@ private fun SonoraApp(
                 // looked up as the menu opens — see `needsLinks` above.
                 resolvingLinks = if (fromPlayer && !fromQueue) linksLoading else needsLinks && menuLinksLoading,
                 showSleepTimer = fromPlayer && !fromQueue,
+                onSaveMoment = if (fromPlayer && !fromQueue && player.song?.videoId == song.videoId) ({
+                    player.song?.takeIf { it.videoId == song.videoId }?.let {
+                        passportPrefs.saveMoment(it, player.position.positionMs)
+                        Toast.makeText(context, "Saved in Library · Sonora Passport", Toast.LENGTH_SHORT).show()
+                    }
+                    songActions = null
+                }) else null,
+                onPassport = {
+                    songActions = null
+                    showPassport = true
+                },
                 // Offered for every playing track with a YouTube upload
                 // behind it, not only for one an upgrade visibly swapped:
                 // a source ranked above YouTube can be playing its own
@@ -5557,7 +5600,11 @@ private fun SonoraApp(
                                 if (reduceDynamicBlur) Modifier else Modifier.hazeSource(playerMenuHaze),
                             ),
                         ) {
-                            CompositionLocalProvider(LocalPlayerDock provides activeDock) {
+                            CompositionLocalProvider(
+                                LocalPlayerDock provides activeDock,
+                                moe.susil.sonora.ui.player.LocalLyricScale provides lyricScale,
+                                moe.susil.sonora.ui.player.LocalLyricCenter provides lyricCenter,
+                            ) {
                                 nowPlaying(playerSong)
                             }
                         }
@@ -6269,6 +6316,48 @@ private fun SonoraApp(
                 initialDescription = initialDescription,
                 onDismiss = { playlistDescriptionEdit = null },
                 onSave = { text, onDone -> viewModel.updatePlaylistDescription(id, text, onDone) },
+            )
+        }
+
+        if (showPassport) {
+            val blend = remember(partyState.queue.items) {
+                val groups = partyState.queue.items.groupBy { it.addedByName }.values
+                (0 until (groups.maxOfOrNull { it.size } ?: 0)).flatMap { i ->
+                    groups.mapNotNull { group -> group.getOrNull(i)?.let { Song(it.videoId, it.title, it.artist, it.thumbnailUrl) } }
+                }.distinctBy { it.videoId }
+            }
+            ListeningPassport(
+                prefs = passportPrefs,
+                name = savedNickname.ifBlank { account?.name.orEmpty() },
+                current = player.song, position = { player.position.positionMs },
+                roomSongs = blend, inRoom = partyState.inParty,
+                onPlay = { songs, index, at ->
+                    if (partyState.inParty && at > 0) {
+                        Toast.makeText(context, "Leave the room to replay a private timestamp", Toast.LENGTH_SHORT).show()
+                    } else {
+                        showPassport = false
+                        if (songs.size == 1 && player.song?.videoId == songs.first().videoId && !partyState.inParty) {
+                            controller?.let { it.seekTo(at); it.play() }
+                        } else {
+                            playFrom(songs, index, QueueSource("Sonora Passport", PlaybackSourceType.QUEUE), startAtMs = at)
+                        }
+                    }
+                },
+                onQueue = { addSongsToQueue(it); showPassport = false },
+                onJoin = { code, server ->
+                    showPassport = false
+                    dismissPlayer()
+                    activeJamInviteCode = code
+                    activeJamInviteServer = server
+                    if (!signedIn) navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
+                },
+                scale = lyricScale, center = lyricCenter,
+                onLyrics = { scale, center ->
+                    lyricScale = scale
+                    lyricCenter = center
+                    passportPrefs.edit().putFloat("lyricScale", scale).putBoolean("lyricCenter", center).apply()
+                },
+                close = { showPassport = false },
             )
         }
 

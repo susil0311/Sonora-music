@@ -752,6 +752,7 @@ object ListenTogether {
                             // A real network switch is worth one recheck, unless
                             // it would be skipped as idle anyway (#788).
                             val snapshot = _state.value
+                            if (snapshot.inParty && snapshot.connection != Connection.LIVE) networkReturned.trySend(Unit)
                             if (!shouldSkipIdleProbe(
                                     screenActive = isScreenActive,
                                     connectionLive = snapshot.connection == Connection.LIVE,
@@ -1360,6 +1361,10 @@ object ListenTogether {
         }
     }
 
+    // Only wake a loop currently in backoff. An unbuffered signal cannot
+    // accidentally skip a future retry after a healthy connection.
+    private val networkReturned = kotlinx.coroutines.channels.Channel<Unit>(0)
+
     private fun connect() {
         socketJob?.cancel()
         socketJob = scope.launch { runSocketLoop() }
@@ -1442,8 +1447,9 @@ object ListenTogether {
             // Jittered, or every client that lost the socket in the same outage
             // retries at the same instants and a recovering server is hit by the
             // whole crowd at once.
-            delay(backoffMs / 2 + Random.nextLong(backoffMs + 1))
-            backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
+            val pause = backoffMs / 2 + Random.nextLong(backoffMs + 1)
+            val online = kotlinx.coroutines.withTimeoutOrNull(pause) { networkReturned.receive() }
+            backoffMs = if (online != null) 1_000L else (backoffMs * 2).coerceAtMost(30_000L)
         }
     }
 

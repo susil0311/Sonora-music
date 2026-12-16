@@ -989,6 +989,7 @@ fun NowPlayingScreen(
     onLiveCanvasChanged: (Boolean) -> Unit = {},
     roomAction: (@Composable () -> Unit)? = null,
     roomLyricAction: (@Composable (String) -> Unit)? = null,
+    roomReactions: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -4110,6 +4111,11 @@ fun NowPlayingScreen(
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
+                            if (roomReactions != null && !videoMode && !queueOpen && !lyricsOpen) {
+                                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp)) {
+                                    roomReactions()
+                                }
+                            }
                             // Measured stats stay on the sleeve's bottom centre. They
                             // fade away with Spotify's lower control deck rather than
                             // following the compact credits to the bottom edge.

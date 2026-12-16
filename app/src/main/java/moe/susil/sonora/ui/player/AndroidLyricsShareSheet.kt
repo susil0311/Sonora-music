@@ -159,6 +159,7 @@ internal fun AndroidLyricsShareSheet(
 
     var image by remember(request) { mutableStateOf<Bitmap?>(null) }
     var painter by remember(request) { mutableStateOf<LyricsCardPainter?>(null) }
+    var retryRender by remember(request) { mutableStateOf(0) }
     var failed by remember(request) { mutableStateOf(false) }
     var saved by remember(request) { mutableStateOf(false) }
     var saving by remember(request) { mutableStateOf(false) }
@@ -187,7 +188,8 @@ internal fun AndroidLyricsShareSheet(
     val isVideo = asVideo && videoPossible
     var renderReady by remember(request, config, clip, appDarkTheme) { mutableStateOf(false) }
 
-    LaunchedEffect(request, config, clip, appDarkTheme) {
+    LaunchedEffect(request, config, clip, appDarkTheme, retryRender) {
+        renderReady = false
         failed = false
         saved = false
         try {
@@ -439,6 +441,7 @@ internal fun AndroidLyricsShareSheet(
             )
 
             if (failed) {
+                androidx.compose.material3.TextButton(onClick = { retryRender++ }) { Text("Retry preview") }
                 Text(
                     text = stringResource(R.string.couldnt_draw_picture),
                     style = MaterialTheme.typography.bodyMedium,
@@ -1112,7 +1115,11 @@ private fun CardPreview(
     LaunchedEffect(painter, timeline) {
         val start = withFrameNanos { it }
         val length = (timeline.durationMs + PREVIEW_REST_MS).coerceAtLeast(1L) * 1_000_000L
-        while (true) withFrameNanos { elapsedNanos = (it - start) % length }
+        // Rasterize only at preview cadence, even on 120 Hz displays.
+        while (true) withFrameNanos {
+            val next = (it - start) % length
+            if (next < elapsedNanos || next - elapsedNanos >= 32_000_000L) elapsedNanos = next
+        }
     }
     val previewBitmap = remember(painter) {
         Bitmap.createBitmap(painter.width, painter.height, Bitmap.Config.ARGB_8888)

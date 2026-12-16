@@ -452,7 +452,10 @@ fun LibraryGridPage(
     viewType: LibraryViewType = LibraryViewType.GRID,
     customPlaylistIds: List<String>? = null,
     playlistScope: String? = null,
+    onSetPins: ((List<String>) -> Unit)? = null,
+    pinLimit: Int = 5,
 ) {
+    var draftPins by remember(shelf.title, playlistScope, searching) { mutableStateOf<List<String>?>(null) }
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val librarySort by AppUi.host.librarySort.collectAsStateWithLifecycle()
     val playlists = shelf.title == PLAYLISTS
@@ -470,6 +473,20 @@ fun LibraryGridPage(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val grid = libraryGrid(maxWidth - PAGE_GUTTER * 2)
         Column {
+            val manage = playlists && onSetPins != null && !searching && ordered.isNotEmpty()
+            if (manage) {
+                Row(Modifier.fillMaxWidth().padding(top = contentPadding.calculateTopPadding())
+                    .padding(horizontal = PAGE_GUTTER), verticalAlignment = Alignment.CenterVertically) {
+                    val pins = draftPins
+                    if (pins == null) {
+                        androidx.compose.material3.TextButton(onClick = { draftPins = pinnedPlaylists }) { Text("Manage pins") }
+                    } else {
+                        Text("Pinned ${pins.size}/$pinLimit", Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(onClick = { draftPins = null }) { Text("Cancel") }
+                        androidx.compose.material3.TextButton(onClick = { onSetPins?.invoke(pins); draftPins = null }) { Text("Save") }
+                    }
+                }
+            }
             if (searching) {
                 LibraryFilterField(
                     query = query,
@@ -482,7 +499,7 @@ fun LibraryGridPage(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(if (gridView) grid.columns else 1),
                 state = gridState,
-                contentPadding = if (searching) PaddingValues(bottom = contentPadding.calculateBottomPadding()) else contentPadding,
+                contentPadding = if (searching || manage) PaddingValues(bottom = contentPadding.calculateBottomPadding()) else contentPadding,
                 horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
                 verticalArrangement = Arrangement.spacedBy(if (gridView) 20.dp else 0.dp),
                 modifier = if (gridView) Modifier.padding(horizontal = PAGE_GUTTER) else Modifier,
@@ -528,13 +545,30 @@ fun LibraryGridPage(
                 }
                 items(visible.size, key = { cardKeys[it] }) { index ->
                     val item = visible[index]
-                    LibraryGridEntry(
-                        item = item,
-                        gridView = gridView,
-                        isPinned = item.browseId?.let(pinnedPlaylists::contains) == true,
-                        onClick = { onItemClick(item) },
-                        onLongPress = { onItemLongPress(item) },
-                    )
+                    val id = item.browseId
+                    val pins = draftPins
+                    fun toggle() {
+                        if (pins == null || id == null) return
+                        draftPins = when {
+                            id in pins -> pins - id
+                            pins.size < pinLimit -> pins + id
+                            else -> pins
+                        }
+                    }
+                    Box {
+                        LibraryGridEntry(
+                            item = item,
+                            gridView = gridView,
+                            isPinned = id != null && id in (pins ?: pinnedPlaylists),
+                            onClick = { if (pins != null) toggle() else onItemClick(item) },
+                            onLongPress = { if (pins != null) toggle() else onItemLongPress(item) },
+                        )
+                        if (pins != null && id != null) androidx.compose.material3.Checkbox(
+                            checked = id in pins, onCheckedChange = { toggle() },
+                            enabled = id in pins || pins.size < pinLimit,
+                            modifier = Modifier.align(Alignment.TopEnd).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)),
+                        )
+                    }
                 }
             }
         }

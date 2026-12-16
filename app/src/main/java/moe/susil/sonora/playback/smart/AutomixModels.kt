@@ -296,7 +296,7 @@ object AutomixModels {
                 failure = null
                 break
             } catch (e: Exception) {
-                part.delete()
+                if (part.length() >= model.bytes) part.delete()
                 failure = e
                 Log.w(TAG, "Source failed for ${model.fileName}", e)
             }
@@ -310,15 +310,40 @@ object AutomixModels {
     }
 
     private fun downloadVerified(model: Model, url: String, part: File, progress: (Long) -> Unit) {
-        val request = Request.Builder().url(url).build()
+        val offset = part.length().takeIf { it in 1L until model.bytes } ?: 0L
+        val request = Request.Builder().url(url).header("Accept-Encoding", "identity").apply {
+            if (offset > 0) header("Range", "bytes=$offset-")
+        }.build()
         Log.i(TAG, "Fetching $url")
         Http.transportClient.newCall(request).execute().use { response ->
+            if (response.code == 416 && offset > 0 && part.delete()) {
+                response.close()
+                return downloadVerified(model, url, part, progress)
+            }
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for ${model.fileName}")
             val body = response.body ?: throw IOException("Empty body for ${model.fileName}")
+            val length = body.contentLength()
+            val expected = model.bytes - if (response.code == 206) offset else 0L
+            if (length >= 0 && length != expected) throw IOException("Unexpected model size $length")
             val digest = MessageDigest.getInstance("SHA-256")
-            var read = 0L
+            val resume = response.code == 206
+            if (resume && response.header("Content-Range") != "bytes $offset-${model.bytes - 1}/${model.bytes}") {
+                throw IOException("Unexpected model range")
+            }
+            var read = if (resume) offset else 0L
+            if (read > 0) {
+                part.inputStream().use { previous ->
+                    val chunk = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = previous.read(chunk)
+                        if (n < 0) break
+                        digest.update(chunk, 0, n)
+                    }
+                }
+                progress(read)
+            }
             body.byteStream().use { input ->
-                part.outputStream().use { output ->
+                java.io.FileOutputStream(part, resume).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     var lastReport = 0L
                     while (true) {
@@ -336,6 +361,7 @@ object AutomixModels {
                 }
             }
             val hash = digest.digest().joinToString("") { "%02x".format(it) }
+            if (read < model.bytes) throw IOException("Interrupted transfer at $read bytes")
             if (read != model.bytes || hash != model.sha256) {
                 part.delete()
                 throw IOException("${model.fileName} failed verification ($read bytes, sha256 $hash)")

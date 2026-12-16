@@ -200,10 +200,29 @@ internal fun ChatGlyph(color: Color) {
 }
 
 @Composable
-private fun ReactionFlight(room: WhisperRoom, faces: List<String>, accent: Color) {
+internal fun ArtworkReactions(room: WhisperRoom) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("whispers", 0) }
+    var enabled by remember(prefs) { mutableStateOf(prefs.getBoolean("reactions", true)) }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
+            if (key == "reactions") enabled = p.getBoolean("reactions", true)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    if (enabled && !rememberMixtapeReduceMotion()) {
+        ReactionFlight(room, emptyList(), MaterialTheme.colorScheme.primary, artwork = true)
+    }
+}
+
+@Composable
+private fun ReactionFlight(room: WhisperRoom, faces: List<String>, accent: Color, artwork: Boolean = false) {
     val visible = remember(room) { mutableStateListOf<Whisper>() }
-    LaunchedEffect(room) {
+    LaunchedEffect(room, artwork) {
         room.events.collect { event ->
+            if (event.by in room.muted.value || visible.any { it.id == event.id }) return@collect
+            if (artwork && (event.target.isNotBlank() || event.text !in reactions)) return@collect
             if (event.kind == "reaction" && (event.target.isBlank() || event.by in event.reactions)) {
                 if (visible.size == 3) visible.removeAt(0)
                 visible.add(event)
@@ -222,14 +241,15 @@ private fun ReactionFlight(room: WhisperRoom, faces: List<String>, accent: Color
             // briefly occupy the last slot so their reaction has a source too.
             val origin = if (slot >= 0) slot else faces.lastIndex.coerceAtLeast(0)
             Box(Modifier.offset(x = (origin * 18).dp).size(28.dp), contentAlignment = Alignment.Center) {
-                if (slot < 0) Box(Modifier.graphicsLayer {
+                if (!artwork && slot < 0) Box(Modifier.graphicsLayer {
                     alpha = ((1f - progress.value) * 4f).coerceAtMost(1f)
                 }) { Portrait(item.name, item.avatarUrl, accent, 28.dp) }
                 repeat(if (item.burst) 3 else 1) { n ->
                     Text(item.text, fontSize = 21.sp, maxLines = 1, modifier = Modifier.graphicsLayer {
                         val t = progress.value
                         val spread = if (item.burst) n - 1 else 0
-                        translationY = (t * 95f - sin(t * 3.14159f) * 12f).dp.toPx()
+                        translationY = if (artwork) (-115f * t).dp.toPx()
+                            else (t * 95f - sin(t * 3.14159f) * 12f).dp.toPx()
                         translationX = (t * (24f + spread * 20f) + sin(t * 6f) * 6f).dp.toPx()
                         alpha = minOf(t * 12f, (1f - t) * 3f, 1f)
                         scaleX = .55f + .55f * sin(t * 3.14159f)

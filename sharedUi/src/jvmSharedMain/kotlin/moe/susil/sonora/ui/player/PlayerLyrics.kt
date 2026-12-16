@@ -192,6 +192,9 @@ private fun usesArabicScript(text: String): Boolean = text.any { ch ->
         code in 0xFE70..0xFEFF
 }
 
+val LocalLyricScale = androidx.compose.runtime.compositionLocalOf { 1f }
+val LocalLyricCenter = androidx.compose.runtime.compositionLocalOf { false }
+
 /** Whether this text should align to the right end of its box. */
 private fun alignsRight(text: String, alignEnd: Boolean, laneLocked: Boolean): Boolean =
     if (laneLocked) alignEnd else isRtl(text)
@@ -206,7 +209,7 @@ private fun voiceStyle(
     val rtl = isRtl(text)
     val right = if (laneLocked) alignEnd else rtl
     return base.copy(
-        textAlign = if (right) TextAlign.Right else TextAlign.Left,
+        textAlign = if (!laneLocked && base.textAlign == TextAlign.Center) TextAlign.Center else if (right) TextAlign.Right else TextAlign.Left,
         textDirection = if (rtl) androidx.compose.ui.text.style.TextDirection.Rtl else androidx.compose.ui.text.style.TextDirection.Ltr,
     )
 }
@@ -1828,6 +1831,8 @@ internal fun LyricsPanel(
     hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
+    val lyricScale = LocalLyricScale.current
+    val centerSoloLines = LocalLyricCenter.current
     val panelPlaying = isPlaying && active
     val clock = rememberLyricClock(trackKey, playhead, isPlaying, active)
     val subReveal = rememberSubLyricsReveal(subLines, trackKey)
@@ -2297,7 +2302,7 @@ internal fun LyricsPanel(
             } else {
                 val alignEnd = duet && line.alignment == LyricAlignment.End
                 val compactTamil = picking && line.text.any { it in '\u0B80'..'\u0BFF' }
-                val style = if (isSynced) {
+                val baseStyle = if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
                         fontSize = if (compactTamil) 28.sp else 34.sp,
                         lineHeight = if (compactTamil) 37.sp else 41.sp,
@@ -2312,6 +2317,11 @@ internal fun LyricsPanel(
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
                 }
+                val style = baseStyle.copy(
+                    fontSize = baseStyle.fontSize * lyricScale,
+                    lineHeight = baseStyle.lineHeight * lyricScale,
+                    textAlign = if (centerSoloLines && !duet) TextAlign.Center else baseStyle.textAlign,
+                )
                 // The stack sits fractionally back and the playing line comes
                 // forward to meet you, rather than the playing line swelling
                 // past the others — a smaller move, and one that doesn't push
