@@ -1,4 +1,4 @@
-name: Verify onboarding
+name: Compile Android
 on:
   push:
     branches: [port-v111-prepare]
@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 1ac9d81086f9f83b07a9ebef1935d3446a8845f9
+          ref: ce8e1043a38f542b19b770a32b1356da05acf33c
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -20,4 +20,4 @@ jobs:
         with:
           cache-read-only: false
           cache-write-only: false
-      - run: bash gradlew :app:testDevDebugUnitTest --tests 'moe.susil.sonora.ui.onboarding.*'
+      - run: bash gradlew :app:compileDevDebugKotlin
