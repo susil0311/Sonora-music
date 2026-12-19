@@ -142,8 +142,6 @@ fun SongActionsMenu(
      */
     onRemoveFromHistory: (() -> Unit)? = null,
     showSleepTimer: Boolean = false,
-    onSaveMoment: (() -> Unit)? = null,
-    onPassport: (() -> Unit)? = null,
     /**
      * Sends the playing track back to YouTube's own upload, and keeps it there.
      * Offered for any player item that has one behind it — a substituted copy
@@ -399,8 +397,6 @@ fun SongActionsMenu(
                 description = song.artist.takeIf { it.isNotBlank() },
             ) { onOpenArtist(creditedArtists) }
         }
-        onSaveMoment?.let { ActionRow(SfIcons.History, "Save this moment", accent = palette.accent, onClick = it) }
-        onPassport?.let { ActionRow(SfIcons.MusicNote, "Sonora Passport", accent = palette.accent, onClick = it) }
         ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) {
             showingSongInfo = true
         }
