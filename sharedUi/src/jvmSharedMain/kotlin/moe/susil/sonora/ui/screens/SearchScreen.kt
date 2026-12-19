@@ -1,6 +1,5 @@
 package moe.susil.sonora.ui.screens
 
-import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
 import moe.susil.sonora.data.model.toSong
@@ -1047,11 +1046,11 @@ internal fun BrowseRow(
                 .size(52.dp)
                 .clip(
                     if (item.type == BrowseType.ARTIST) CircleShape
-                    else RoundedCornerShape(MidnightTokens.thumbnailRadius),
+                    else RoundedCornerShape(8.dp),
                 )
                 .thumbnailBorder(
                     if (item.type == BrowseType.ARTIST) CircleShape
-                    else RoundedCornerShape(MidnightTokens.thumbnailRadius),
+                    else RoundedCornerShape(8.dp),
                 )
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )

@@ -1,6 +1,5 @@
 package moe.susil.sonora.ui.player
 
-import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.sharedui.resources.*
 
 import androidx.compose.animation.Crossfade
@@ -109,9 +108,7 @@ private const val LANDSCAPE_PANE_FADE_OUT_MS = 140
 internal enum class PlayerPane { Main, Lyrics, Queue }
 
 /** The landscape sleeve's corner radius, at rest. */
-internal val LANDSCAPE_ART_CORNER = MidnightTokens.artworkRadius
-/** Original corner on the lyrics and queue panes. */
-internal val LANDSCAPE_PANEL_ART_CORNER = 10.dp
+internal val LANDSCAPE_ART_CORNER = 10.dp
 
 /** The landscape sleeve's shape at rest, for a caller with no docking to do. */
 private val LandscapeArtShape = RoundedCornerShape(LANDSCAPE_ART_CORNER)

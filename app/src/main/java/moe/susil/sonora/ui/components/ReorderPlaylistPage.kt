@@ -1,6 +1,5 @@
 package moe.susil.sonora.ui.components
 
-import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -499,8 +498,8 @@ private fun ReorderRow(
             contentDescription = null,
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                .clip(RoundedCornerShape(7.dp))
+                .thumbnailBorder(RoundedCornerShape(7.dp))
                 .background(palette.elevated),
         )
         Spacer(Modifier.width(12.dp))

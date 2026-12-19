@@ -1,6 +1,5 @@
 package moe.susil.sonora.ui.screens
 
-import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.components.trackArtSize
 import moe.susil.sonora.ui.components.contextClick
 import moe.susil.sonora.ui.AppUi
@@ -665,8 +664,8 @@ fun CompactTrackRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                    .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                    .clip(RoundedCornerShape(7.dp))
+                    .thumbnailBorder(RoundedCornerShape(7.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -1128,8 +1127,8 @@ fun VideoShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
-                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
-                .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius))
+                .clip(RoundedCornerShape(12.dp))
+                .thumbnailBorder(RoundedCornerShape(12.dp))
                 .background(placeholderColor),
         ) {
             AsyncImage(
@@ -1188,7 +1187,7 @@ internal fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+                .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
@@ -1240,7 +1239,7 @@ private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(MidnightTokens.artworkRadius)),
+            .clip(RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
     ) {
         MeshGradientBackground(
@@ -1282,7 +1281,7 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(MidnightTokens.artworkRadius)),
+                        .clip(RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     MeshGradientBackground(
@@ -1324,8 +1323,8 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
-                        .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius))
+                        .clip(RoundedCornerShape(12.dp))
+                        .thumbnailBorder(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(

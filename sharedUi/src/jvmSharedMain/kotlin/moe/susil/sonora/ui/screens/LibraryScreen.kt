@@ -524,7 +524,7 @@ fun LibraryGridPage(
                             ) {
                                 Box(
                                     modifier = Modifier.size(52.dp)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(MidnightTokens.thumbnailRadius)),
+                                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(SonoraIcons.Plus, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

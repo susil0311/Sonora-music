@@ -1,6 +1,5 @@
 package moe.susil.sonora.ui.player
 
-import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
@@ -2463,12 +2462,11 @@ fun NowPlayingScreen(
             // radius that comes out right once it has been scaled.
             val landscapeArtShape: () -> Shape = {
                 val t = dockT()
-                val radius = lerp(LANDSCAPE_ART_CORNER, LANDSCAPE_PANEL_ART_CORNER, p().coerceIn(0f, 1f))
                 if (dock == null || t >= 1f) {
-                    dockFrame.cornerShape(radius)
+                    dockFrame.cornerShape(LANDSCAPE_ART_CORNER)
                 } else {
                     val scale = landscapeDockPose()?.scale?.takeIf { it > 0f } ?: 1f
-                    dockFrame.cornerShape(lerp(dock.miniArtCorner(), radius, dockGrowth(t)) / scale)
+                    dockFrame.cornerShape(lerp(dock.miniArtCorner(), LANDSCAPE_ART_CORNER, dockGrowth(t)) / scale)
                 }
             }
 
@@ -3745,10 +3743,7 @@ fun NowPlayingScreen(
                         // it docks.
                         fun sleeveShown(): Float = bannerShown() * dockT()
                         fun sleeveCorner(): Dp {
-                            // Keep the expanded sleeve's radius, but return to
-                            // the original compact thumbnail in lyrics/queue.
-                            val radius = lerp(MidnightTokens.artworkRadius, 8.dp, p().coerceIn(0f, 1f))
-                            val corner = radius * (1f - sleeveShown())
+                            val corner = 8.dp * (1f - sleeveShown())
                             val t = dockT()
                             return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, dockGrowth(t))
                         }
