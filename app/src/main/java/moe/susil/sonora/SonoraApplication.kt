@@ -1,6 +1,8 @@
 package moe.susil.sonora
 
 import android.app.Application
+import android.app.ActivityManager
+import android.content.Context
 import androidx.annotation.OptIn
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -294,6 +296,10 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
      * Naming a directory alongside it keeps that cache somewhere identifiable
      * rather than in the process's temp dir.
      */
+    private val lowRamDevice: Boolean by lazy {
+        (getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+    }
+
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             // Covers on the WebDAV server need the credential or every one
@@ -316,7 +322,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
             }
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizePercent(context, 0.20)
+                    .maxSizePercent(context, if (lowRamDevice) 0.10 else 0.20)
                     .build()
             }
             .diskCache {
@@ -327,7 +333,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
             }
             // Covers arriving with a hard cut read as the list flickering as
             // it scrolls; a short fade reads as them developing.
-            .crossfade(200)
+            .crossfade(if (lowRamDevice) 0 else 200)
             .allowHardware(!emulatedGpu)
             .build()
 
