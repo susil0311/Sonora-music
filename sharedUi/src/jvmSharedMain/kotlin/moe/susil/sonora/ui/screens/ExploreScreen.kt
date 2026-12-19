@@ -110,6 +110,11 @@ fun ExploreScreen(
                         val rows = state.data.flatMap(MoodGenreSection::items)
                             .distinctBy { it.browseId to it.params }
                             .chunked(columns)
+                        if (rows.isEmpty()) {
+                            item(key = "explore:empty") {
+                                MessageState(stringResource(Res.string.explore_no_categories), actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+                            }
+                        }
                         items(rows, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }) { row ->
                             MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
                         }
