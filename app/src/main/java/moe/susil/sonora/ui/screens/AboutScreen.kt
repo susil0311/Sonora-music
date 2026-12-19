@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import android.content.ClipboardManager
 import android.content.ClipData
 import android.os.Build
@@ -134,7 +135,6 @@ import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.icons.SfIcons
 import moe.susil.sonora.ui.onboarding.OnboardingType
-import moe.susil.sonora.ui.theme.AccentRed
 
 private const val GITHUB_URL = "https://github.com/susil0311/Sonora-music"
 private const val ISSUES_URL = "https://github.com/susil0311/Sonora-music/issues"
@@ -206,7 +206,7 @@ fun AboutScreen(
         Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET).padding(top = 8.dp),
             shape = GroupShape,
-            color = colors.surfaceVariant,
+            color = colors.surfaceContainerLow,
             border = BorderStroke(1.dp, colors.outlineVariant),
         ) {
             SettingsRow(
@@ -221,9 +221,7 @@ fun AboutScreen(
                 title = stringResource(R.string.about_feed_developer),
                 subtitle = stringResource(R.string.about_feed_developer_subtitle),
                 titleMaxLines = Int.MAX_VALUE,
-                modifier = Modifier.background(
-                    Brush.horizontalGradient(listOf(AccentRed.copy(alpha = 0.06f), colors.surfaceVariant)),
-                ),
+                modifier = Modifier.background(colors.secondaryContainer.copy(alpha = 0.25f)),
                 trailing = {
                     Icon(
                         imageVector = SfIcons.ChevronRight,
@@ -323,14 +321,12 @@ private fun AboutHero() {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET),
-        shape = RoundedCornerShape(24.dp),
-        color = colors.surface,
+        shape = RoundedCornerShape(MidnightTokens.cardRadius),
+        color = colors.surfaceContainerLow,
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
         BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth().background(
-                Brush.verticalGradient(listOf(AccentRed.copy(alpha = 0.10f), colors.surface)),
-            ).padding(horizontal = 16.dp, vertical = 13.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
             val stacked = maxWidth < 272.dp || LocalDensity.current.fontScale > 1.3f
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -363,7 +359,7 @@ private fun AboutLogo() {
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = Modifier.size(88.dp).clip(CircleShape)
-            .background(colors.surfaceVariant).sonoraGlow(alpha = 0.28f),
+            .background(colors.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.matchParentSize()) {
@@ -388,7 +384,6 @@ private fun AboutIdentity(modifier: Modifier = Modifier, centered: Boolean = fal
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val haptics = rememberHaptics()
-    val reduceMotion = rememberMixtapeReduceMotion()
     val textAlign = if (centered) TextAlign.Center else TextAlign.Start
     Column(
         modifier = modifier,
@@ -410,7 +405,8 @@ private fun AboutIdentity(modifier: Modifier = Modifier, centered: Boolean = fal
         Row(
             modifier = Modifier
                 .padding(top = 3.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                .background(colors.surfaceContainerHigh)
                 .clickable(
                     role = Role.Button,
                     onClickLabel = stringResource(R.string.about_version_copy_action),
@@ -434,7 +430,7 @@ private fun AboutIdentity(modifier: Modifier = Modifier, centered: Boolean = fal
                     clipboard?.setPrimaryClip(ClipData.newPlainText("Sonora version", summary))
                     Toast.makeText(context, R.string.about_version_copied, Toast.LENGTH_SHORT).show()
                 }
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
@@ -1016,7 +1012,7 @@ private fun DeveloperProfileContent(
                                 Toast.makeText(context, R.string.couldnt_open_link, Toast.LENGTH_SHORT).show()
                             }
                         },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(MidnightTokens.artworkRadius),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = colors.panel,
                             contentColor = colors.ink,

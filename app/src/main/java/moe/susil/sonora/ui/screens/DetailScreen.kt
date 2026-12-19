@@ -253,7 +253,7 @@ private val RELEASE_ACTION_GAP = 14.dp
 
 /** Past this the Play pill stops growing, so a tablet doesn't get a bar. */
 private val RELEASE_ACTIONS_MAX_WIDTH = 420.dp
-private val PILL_SHAPE = RoundedCornerShape(12.dp)
+private val PILL_SHAPE = RoundedCornerShape(MidnightTokens.fieldRadius)
 
 /**
  * Where the search field sits once it is open — directly under the header,
@@ -1787,7 +1787,7 @@ private fun ArtistHeader(
         }
         if (!logoShown) Text(
             text = page.title,
-            style = MaterialTheme.typography.displayLarge,
+            style = MaterialTheme.typography.displayLarge.copy(lineHeight = 43.sp),
             color = palette.onBackground,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -2352,10 +2352,11 @@ private fun AboutSection(
 ) {
     var expanded by remember(text) { mutableStateOf(false) }
     var clipped by remember(text) { mutableStateOf(false) }
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineSmall,
             color = palette.onBackground,
             modifier = Modifier.padding(
                 start = horizontalPadding,
@@ -2374,7 +2375,7 @@ private fun AboutSection(
             onTextLayout = { result -> if (!expanded) clipped = result.hasVisualOverflow },
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize()
+                .then(if (reduced) Modifier else Modifier.animateContentSize())
                 .padding(horizontal = horizontalPadding)
                 .let { m -> if (clipped || expanded) m.clickable { expanded = !expanded } else m },
         )

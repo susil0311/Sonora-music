@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.onboarding
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -114,10 +115,10 @@ import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.icons.SonoraIcons
 import org.jetbrains.compose.resources.painterResource
 
-private val TicketShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-private val StubShape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
-private val FieldShape = RoundedCornerShape(14.dp)
-private val ButtonShape = RoundedCornerShape(16.dp)
+private val TicketShape = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius)
+private val StubShape = RoundedCornerShape(bottomStart = MidnightTokens.sheetRadius, bottomEnd = MidnightTokens.sheetRadius)
+private val FieldShape = RoundedCornerShape(MidnightTokens.fieldRadius)
+private val ButtonShape = RoundedCornerShape(MidnightTokens.artworkRadius)
 
 /**
  * Entrance progress for the first-open choreography. Owned by the screen, so it plays once and is
@@ -721,7 +722,7 @@ internal fun OnboardingPrimaryButton(
     val fillSpec = if (reduceMotion) snap<Color>() else tween<Color>(210)
     // Subtle tonal gradient (top-left lighter, bottom-right deeper); flat when disabled or pressed.
     val fillTop by animateColorAsState(
-        when { !active -> OnboardingColors.DisabledFill; pressed -> Color(0xFF7F2238); else -> Color(0xFFA1324D) },
+        when { !active -> OnboardingColors.DisabledFill; pressed -> Color(0xFF544034); else -> Color(0xFF79563F) },
         fillSpec, label = "passFillTop",
     )
     val fillMid by animateColorAsState(
@@ -729,7 +730,7 @@ internal fun OnboardingPrimaryButton(
         fillSpec, label = "passFillMid",
     )
     val fillEnd by animateColorAsState(
-        when { !active -> OnboardingColors.DisabledFill; pressed -> Color(0xFF681A2E); else -> Color(0xFF822039) },
+        when { !active -> OnboardingColors.DisabledFill; pressed -> Color(0xFF3F3028); else -> Color(0xFF594130) },
         fillSpec, label = "passFillEnd",
     )
     val ink by animateColorAsState(

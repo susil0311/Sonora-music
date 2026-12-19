@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -9,7 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -43,10 +43,10 @@ internal fun PartySheetFrame(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = lerp(containerColor, accent, .07f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        shape = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius),
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = 600.dp).padding(horizontal = 22.dp)) {
-            ProvideTextStyle(MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) { title() }
+            ProvideTextStyle(MaterialTheme.typography.headlineMedium) { title() }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.weight(1f, fill = false)) { text() }
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.End) {
@@ -64,7 +64,7 @@ internal fun PartyCover(track: PartyTrack?, modifier: Modifier) {
     var loading by remember(url) { mutableStateOf(url != null) }
     val pulse = if (loading && !rememberMixtapeReduceMotion()) rememberInfiniteTransition(label = "cover")
         .animateFloat(.06f, .18f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "loading") else null
-    Box(modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = pulse?.value ?: .1f)),
+    Box(modifier.clip(RoundedCornerShape(MidnightTokens.artworkRadius)).background(Color.White.copy(alpha = pulse?.value ?: .1f)),
         contentAlignment = Alignment.Center) {
         Icon(SfIcons.MusicNote, null, tint = Color.White)
         if (url != null) key(url) {
@@ -81,13 +81,13 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
     val reduced = rememberMixtapeReduceMotion()
     val lightEffects by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val social = state.whispers?.social?.collectAsStateWithLifecycle()?.value
-    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(26.dp))
-        .background(lerp(Color.Black, accent, .45f))) {
-        if (!lightEffects) song?.thumbnailUrl?.let { url ->
-            AsyncImage(url, null, Modifier.matchParentSize().blur(28.dp), contentScale = ContentScale.Crop, alpha = .4f)
-        }
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
-            Color.Black.copy(alpha = .32f), Color.Black.copy(alpha = .8f)))).padding(18.dp)) {
+    // Use the already extracted palette, not a second image decode and a live blur.
+    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val ground = Color(0xFF17171A)
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(shape)
+        .background(Brush.verticalGradient(listOf(lerp(ground, accent, .18f), ground)))
+        .border(1.dp, Color.White.copy(alpha = .12f), shape)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy((-9).dp)) {
                     state.members.take(4).forEach { ListenerFace(it, social, lerp(accent, Color.White, .5f), 34.dp, reduced) }
@@ -96,7 +96,7 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                 Row(Modifier.widthIn(max = 150.dp).background(Color.Black.copy(alpha = .38f), CircleShape)
                     .padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     val pulse = if (synced && state.playback.isPlaying && song != null && !reduced && !lightEffects)
-                        rememberInfiniteTransition(label = "room sync").animateFloat(
+                        rememberInfiniteTransition(label = "party sync").animateFloat(
                             0f, 1f, infiniteRepeatable(tween(1550, easing = LinearEasing)), label = "sync ring")
                     else null
                     Canvas(Modifier.size(16.dp)) {
@@ -113,17 +113,17 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                 androidx.compose.animation.Crossfade(targetState = song, animationSpec = tween(if (reduced) 0 else 320),
                     label = "Party artwork") { cover -> PartyCover(cover, Modifier.size(94.dp)) }
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                    Text(title, style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5F3EF),
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (song != null) {
-                        Text(song.artist, color = Color.White.copy(alpha = .8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = .82f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(position, color = Color.White.copy(alpha = .72f), fontSize = 12.sp)
                     }
                 }
             }
             if (progress != null) LinearProgressIndicator(progress = { progress },
                 modifier = Modifier.fillMaxWidth().padding(top = 18.dp).height(4.dp),
-                color = Color.White, trackColor = Color.White.copy(alpha = .22f))
+                color = Color(0xFFF5F3EF), trackColor = Color.White.copy(alpha = .22f))
         }
     }
 }
@@ -135,7 +135,7 @@ internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, ope
     var queue by remember(state.code) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         listOf("Invite", "Whispers", "Queue").forEachIndexed { i, label ->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(MidnightTokens.artworkRadius))
                 .background(lerp(colors.surfaceContainer, accent, .13f))
                 .clickable(role = Role.Button) {
                     when (i) {

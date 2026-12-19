@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.screens
 
+import androidx.compose.animation.core.snap
+import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.icons.SfIcons
 import android.content.Intent
 import android.text.format.DateFormat
@@ -586,7 +588,7 @@ private fun ServerHealthRow(
 private const val INVITE_SHEET_DELAY_MS = 1_000L
 
 /** The six cells of [PartyCodeField], and the Join button under them. */
-internal val CODE_CELL_SHAPE = RoundedCornerShape(12.dp)
+internal val CODE_CELL_SHAPE = RoundedCornerShape(MidnightTokens.fieldRadius)
 
 /**
  * The party code, entered as six cells rather than one box.
@@ -611,6 +613,7 @@ internal fun PartyCodeField(
     onSubmit: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val reduced = rememberMixtapeReduceMotion()
     // Rebuilt on every change so the selection is pinned back to the end. The
     // field spans the whole row and shows nothing, so without this a tap
     // anywhere along it would drop the caret into the middle of the code and
@@ -630,6 +633,7 @@ internal fun PartyCodeField(
                     // something being wrong with it.
                     active = focused && index == code.length.coerceAtMost(ListenTogether.CODE_LENGTH - 1),
                     enabled = enabled,
+                    reduced = reduced,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -664,6 +668,7 @@ private fun CodeCell(
     char: Char?,
     active: Boolean,
     enabled: Boolean,
+    reduced: Boolean,
     modifier: Modifier = Modifier,
 ) {
     // Animated because the ring moves cell to cell as the code is typed, and a
@@ -680,15 +685,16 @@ private fun CodeCell(
             active -> MaterialTheme.colorScheme.primary
             else -> MaterialTheme.colorScheme.outline
         },
+        animationSpec = if (reduced) snap() else tween(160),
         label = "party code cell ring",
     )
     Box(
         modifier = modifier
             .height(52.dp)
-            // surfaceVariant, because these now live in a sheet whose container
+            // A raised surface, because these now live in a sheet whose container
             // is the page background: a cell painted in that colour is a cell
             // nobody can see.
-            .background(MaterialTheme.colorScheme.surfaceVariant, CODE_CELL_SHAPE)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CODE_CELL_SHAPE)
             .border(1.5.dp, ring, CODE_CELL_SHAPE),
         contentAlignment = Alignment.Center,
     ) {
@@ -705,8 +711,8 @@ private fun CodeCell(
         } else if (active) {
             // A caret, and only in the empty cell being typed into — once there
             // is a character to show, the character already answers "where am I".
-            val blink = rememberInfiniteTransition(label = "party code caret")
-            val alpha by blink.animateFloat(
+            val blink = if (reduced) null else rememberInfiniteTransition(label = "party code caret")
+            val alpha = blink?.animateFloat(
                 initialValue = 1f,
                 targetValue = 0f,
                 animationSpec = infiniteRepeatable(
@@ -719,7 +725,7 @@ private fun CodeCell(
                 Modifier
                     .size(width = 2.dp, height = 22.dp)
                     .background(
-                        MaterialTheme.colorScheme.primary.copy(alpha = alpha),
+                        MaterialTheme.colorScheme.primary.copy(alpha = alpha?.value ?: 1f),
                         RoundedCornerShape(1.dp),
                     ),
             )
@@ -743,12 +749,12 @@ private fun InAParty(
     }
 
     Row(Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 8.dp)
-        .clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+        .clip(RoundedCornerShape(MidnightTokens.cardRadius)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
         .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.listen_together_code), style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(state.code.orEmpty(), style = MaterialTheme.typography.titleLarge,
+            Text(state.code.orEmpty(), style = MaterialTheme.typography.headlineMedium,
                 letterSpacing = 3.sp, color = MaterialTheme.colorScheme.onSurface)
         }
         androidx.compose.material3.IconButton(onClick = onCopy) {
@@ -895,20 +901,20 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 60.dp)
             .padding(horizontal = ROW_INSET, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(32.dp)
+                .size(40.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surface),
             contentAlignment = Alignment.Center,
         ) {
             val avatarUrl = member.avatarUrl
             if (avatarUrl != null) {
-                ListenTogetherAvatar(avatarUrl, 32.dp)
+                ListenTogetherAvatar(avatarUrl, 40.dp)
             } else {
                 Text(
                     text = member.displayName.take(1).uppercase(),
@@ -922,7 +928,7 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = member.displayName,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

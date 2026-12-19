@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.graphics.lerp
 import moe.susil.sonora.ui.icons.SfIcons
@@ -39,8 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -145,7 +144,6 @@ internal fun GlowingAvatar(
                     scaleY = scaleX
                     alpha = intensity?.value ?: .4f
                 }
-                .then(if (lightEffects) Modifier else Modifier.blur(28.dp, BlurredEdgeTreatment.Unbounded))
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
@@ -210,10 +208,7 @@ internal fun PartyLanding(
         Spacer(Modifier.height(20.dp))
         Text(
             text = stringResource(R.string.listen_together_landing_title),
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 30.sp,
-            ),
+            style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
         )
@@ -228,7 +223,7 @@ internal fun PartyLanding(
         Button(
             onClick = onCreate,
             enabled = enabled,
-            shape = RoundedCornerShape(percent = 50),
+            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -257,7 +252,7 @@ internal fun PartyLanding(
 private fun SheetHeader(title: String, subtitle: String? = null) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+        style = MaterialTheme.typography.headlineMedium,
         color = MaterialTheme.colorScheme.onBackground,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth(),
@@ -377,7 +372,7 @@ internal fun CreatePartySheet(
         Button(
             onClick = onCreate,
             enabled = enabled && !busy,
-            shape = RoundedCornerShape(percent = 50),
+            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -457,7 +452,7 @@ internal fun JoinPartySheet(
         Button(
             onClick = onSubmit,
             enabled = enabled && !busy && code.length == ListenTogether.CODE_LENGTH,
-            shape = RoundedCornerShape(percent = 50),
+            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -617,7 +612,7 @@ internal fun JoinConfirmSheet(
         Button(
             onClick = onJoin,
             enabled = !busy && !preview.isFull,
-            shape = RoundedCornerShape(percent = 50),
+            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -679,7 +674,7 @@ internal fun InviteSheet(
     ) {
         SheetHeader(title = stringResource(R.string.listen_together_invite_title))
         Spacer(Modifier.height(16.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(MidnightTokens.cardRadius))
             .background(Brush.linearGradient(listOf(lerp(Color.Black, accent, .45f), Color(0xFF18151B))))
             .padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -718,7 +713,7 @@ internal fun InviteSheet(
         Spacer(Modifier.height(14.dp))
         Button(
             onClick = onShareLink,
-            shape = RoundedCornerShape(percent = 50),
+            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(20.dp))
