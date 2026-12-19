@@ -657,7 +657,7 @@ private const val GLASS_FLAT_ALPHA = 0.72f
 @Composable
 internal fun TransportRow(
     isPlaying: Boolean,
-    /** While the stream resolves and buffers, the play glyph would be a lie. */
+    /** Keep the normal glyph visible but inert while playback resolves or switches. */
     isLoading: Boolean,
     /**
      * Lit whenever back has something to do — a track to step to, or enough
@@ -708,10 +708,11 @@ internal fun TransportRow(
             // Same footprint as the play/pause target — a smaller box here
             // would shunt everything below it on every load.
             Box(Modifier.size(playTouch).background(MidnightTransportSurface, CircleShape), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    color = MidnightTransportInk,
-                    strokeWidth = 3.dp,
-                    modifier = Modifier.size(if (compact) 30.dp else 38.dp),
+                Icon(
+                    painter = painterResource(if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play),
+                    contentDescription = null,
+                    tint = MidnightTransportInk,
+                    modifier = Modifier.size(playSize),
                 )
             }
         } else {
