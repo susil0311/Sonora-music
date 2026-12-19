@@ -244,11 +244,11 @@ fun SettingsScreen(
     if (showLyricsStyle && lyricsStyle != null) {
         AlertDialog(
             onDismissRequest = { showLyricsStyle = false },
-            title = { Text("Lyrics appearance") },
+            title = { Text(stringResource(R.string.lyrics_appearance_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Text size", style = MaterialTheme.typography.labelLarge)
-                    listOf(.85f to "Small", 1f to "Default", 1.15f to "Large").forEach { (size, label) ->
+                    Text(stringResource(R.string.lyrics_appearance_size), style = MaterialTheme.typography.labelLarge)
+                    listOf(.85f to R.string.lyrics_appearance_small, 1f to R.string.lyrics_appearance_default, 1.15f to R.string.lyrics_appearance_large).forEach { (size, label) ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onLyricsStyleChange(size, lyricsStyle.second) }.padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -257,17 +257,17 @@ fun SettingsScreen(
                                 selected = lyricsStyle.first == size,
                                 onClick = { onLyricsStyleChange(size, lyricsStyle.second) },
                             )
-                            Text(label)
+                            Text(stringResource(label))
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Center solo lyrics", Modifier.weight(1f))
+                        Text(stringResource(R.string.lyrics_appearance_center), Modifier.weight(1f))
                         IosSwitch(checked = lyricsStyle.second, onCheckedChange = { onLyricsStyleChange(lyricsStyle.first, it) })
                     }
-                    Text("These settings preserve the original layout of duet lyrics.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.lyrics_appearance_duet_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            confirmButton = { TextButton(onClick = { showLyricsStyle = false }) { Text("Done") } },
+            confirmButton = { TextButton(onClick = { showLyricsStyle = false }) { Text(stringResource(R.string.done)) } },
         )
     }
     val context = LocalContext.current
@@ -1627,15 +1627,17 @@ fun SettingsScreen(
                         onClick = { AppSettings.setSmoothLyricsScrolling(!smoothLyricsScrolling) },
                     )
                 }
-                if (lyricsStyle != null) row("Lyrics appearance", "lyrics", "size", "font", "alignment") {
+                val lyricsAppearanceTitle = stringResource(R.string.lyrics_appearance_title)
+                if (lyricsStyle != null) row(lyricsAppearanceTitle, "lyrics", "size", "font", "alignment") {
+                    val sizeSummary = stringResource(when {
+                        lyricsStyle.first < 1f -> R.string.lyrics_appearance_small_summary
+                        lyricsStyle.first > 1f -> R.string.lyrics_appearance_large_summary
+                        else -> R.string.lyrics_appearance_default_summary
+                    })
                     SettingsRow(
                         icon = SfIcons.Notes,
-                        title = "Lyrics appearance",
-                        subtitle = when {
-                            lyricsStyle.first < 1f -> "Small text"
-                            lyricsStyle.first > 1f -> "Large text"
-                            else -> "Default text size"
-                        } + if (lyricsStyle.second) " · Centered" else "",
+                        title = lyricsAppearanceTitle,
+                        subtitle = if (lyricsStyle.second) stringResource(R.string.lyrics_appearance_centered_summary, sizeSummary) else sizeSummary,
                         trailing = { Chevron() },
                         onClick = { showLyricsStyle = true },
                     )
