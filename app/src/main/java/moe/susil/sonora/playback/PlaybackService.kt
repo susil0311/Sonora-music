@@ -6819,7 +6819,7 @@ class PlaybackService : MediaLibraryService() {
         // log from a scope that knows nothing, which is most of what a resolve
         // has to say about itself.
         // Start the normal YouTube resolve first. Both jobs remain concurrent,
-        // so a genuinely quicker addon still wins; a cached YouTube URL must
+        // so a ready addon wins (including a tie); a cached YouTube URL must
         // never wait on the configured addon search timeout.
         val fallback = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
             runCatching { StreamResolver.resolve(videoId) }
@@ -6916,7 +6916,7 @@ class PlaybackService : MediaLibraryService() {
         // that figure is the answer to "better than what?" the second look
         // measures candidates against, and it isn't known until the client
         // walk has picked a format. Keep even a just-completed addon answer:
-        // a simultaneous YouTube win should not force the same search again.
+        // a YouTube win should not force the same search again.
         val pending = QualityUpgrade.settledForLess(
             mediaId = videoId,
             target = target,

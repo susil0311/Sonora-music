@@ -18,8 +18,8 @@ class FastStartRaceTest {
         assertEquals("lossless", addon.await())
     }
 
-    @Test fun alreadyReadyYouTubeWinsTie() = runBlocking {
-        assertNull(chooseFastStartSubstitute(
+    @Test fun alreadyReadyAddonWinsTie() = runBlocking {
+        assertEquals("addon", chooseFastStartSubstitute(
             CompletableDeferred(Result.success("youtube")),
             CompletableDeferred<String?>("addon"),
         ))
