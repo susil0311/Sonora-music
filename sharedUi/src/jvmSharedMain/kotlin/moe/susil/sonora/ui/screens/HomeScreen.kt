@@ -216,6 +216,7 @@ fun HomeScreen(
     retryPage: () -> Unit = {},
     heading: String? = null,
     openPassport: (() -> Unit)? = null,
+    personal: (@Composable () -> Unit)? = null,
 ) {
     // Keep the fade outside the lazy item so scrolling back doesn't replay it.
     val greetingAlpha = remember { Animatable(if (animateGreeting) 0f else 1f) }
@@ -322,6 +323,7 @@ fun HomeScreen(
                     }
                 }
             }
+            if (!chipFeed && personal != null) item(key = "personal") { personal() }
             // Speed dial leads Home once the feed lands (see
             // [withSpeedDialLeading]), so its grid holds that place meanwhile.
             if (state is UiState.Loading && speedDialOn && !chipFeed) {
@@ -1129,6 +1131,7 @@ internal fun Shelf(
                 } else {
                     ShelfCard(
                         item = item,
+                        shelfOrigin = "home/" + shelf.title,
                         modifier = Modifier.width(if ((LocalHomeDisplay.current and 2) != 0) SHELF_CARD_WIDTH * 0.82f else SHELF_CARD_WIDTH),
                         onClick = { onItemClick(item) },
                         onLongPress = onItemLongPress?.let { { it(item) } },
@@ -1309,10 +1312,13 @@ internal fun ShelfCard(
     isPinned: Boolean = false,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
+    shelfOrigin: String = "grid",
 ) {
+    val origin = LocalCoverOrigin.current
+    val source = shelfOrigin + "/" + item.browseId
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(onClick = { origin?.value = source; onClick() }, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
         when (item.browseId) {
@@ -1364,8 +1370,9 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .thumbnailBorder(RoundedCornerShape(12.dp))
+                        .browseArtwork(item.browseId.takeIf { origin?.value == source })
+                        .clip(RoundedCornerShape(18.dp))
+                        .thumbnailBorder(RoundedCornerShape(18.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(

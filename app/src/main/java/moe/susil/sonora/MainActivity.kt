@@ -1060,6 +1060,9 @@ private fun SonoraApp(
         val key = android.net.Uri.encode("${activeAccountId ?: "guest"}:${activeProfileId.orEmpty()}")
         context.getSharedPreferences("passport_$key", android.content.Context.MODE_PRIVATE)
     }
+    var hiddenShortcuts by remember(passportPrefs) {
+        mutableStateOf(passportPrefs.getStringSet("hiddenShortcuts", emptySet()).orEmpty().toSet())
+    }
     var showPassport by remember(passportPrefs) { mutableStateOf(false) }
     var lyricScale by remember(passportPrefs) { mutableStateOf(passportPrefs.getFloat("lyricScale", 1f)) }
     var lyricCenter by remember(passportPrefs) { mutableStateOf(passportPrefs.getBoolean("lyricCenter", false)) }
@@ -3351,6 +3354,7 @@ private fun SonoraApp(
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 BrowseDesign(player.song?.thumbnailUrl) {
+                moe.susil.sonora.ui.screens.BrowseArtworkHost(reducePlayerMotion) {
                 AnimatedContent(
                     // Whatever is on top of the back stack — see [AppNavigator].
                     targetState = when {
@@ -4048,6 +4052,18 @@ private fun SonoraApp(
                                 onLoadMore = if (selectedHomeChip != null) viewModel::loadMoreHomeChip else viewModel::loadMoreHome,
                                 loadingMore = if (selectedHomeChip != null) homeChipLoadingMore else homeLoadingMore,
                                 heading = homeLabel,
+                                personal = {
+                                    androidx.compose.foundation.layout.Column {
+                                    if (partyState.inParty) RoomBanner(partyState.members.size) {
+                                        navigator.push(AppRoute.ListenTogether)
+                                    }
+                                    if (!hideRecents) {
+                                    PersonalShelf(passportPrefs, hideHomeVideos, false, play) { id, name ->
+                                        viewModel.openDetail(id, name, "Artist", null, BrowseType.ARTIST)
+                                    }
+                                    }
+                                    }
+                                },
                                 openPassport = { showPassport = true },
                                 chips = if (selectedHomeChip == null) emptyList() else homeChips,
                                 selectedChip = selectedHomeChip,
@@ -4132,6 +4148,7 @@ private fun SonoraApp(
                                 )
                             } ?: ExploreScreen(
                                 discovery = {
+                                    androidx.compose.foundation.layout.Column {
                                     val categories = if (hideHomeChips) emptyList() else homeChips
                                     BrowseRail(listOf(radioLabel) + categories.map { it.title }) { index ->
                                         if (index == 0) selectedTab = TAB_RADIO
@@ -4140,6 +4157,13 @@ private fun SonoraApp(
                                             selectedTab = TAB_HOME
                                             scope.launch { homeListState.scrollToItem(0) }
                                         }
+                                    }
+                                    if (!hideTopPicks && !hideRecents) ArtistSpotlight(topPicks.orEmpty()) { id, name ->
+                                        viewModel.openDetail(id, name, "Artist", null, BrowseType.ARTIST)
+                                    }
+                                    if (!hideRecents) PersonalShelf(passportPrefs, hideHomeVideos, true, play) { id, name ->
+                                        viewModel.openDetail(id, name, "Artist", null, BrowseType.ARTIST)
+                                    }
                                     }
                                 },
                                 state = exploreState,
@@ -4153,8 +4177,13 @@ private fun SonoraApp(
                             )
                             TAB_SEARCH -> SearchScreen(
                                 browse = {
-                                    BrowseRail(listOf("Tamil", "Hindi", "Telugu", "English", "Malayalam", "Kannada")) { index ->
-                                        viewModel.onQueryChange(listOf("Tamil", "Hindi", "Telugu", "English", "Malayalam", "Kannada")[index] + " music")
+                                    val languages = remember(searchHistory) {
+                                        listOf("Tamil", "Hindi", "Telugu", "English", "Malayalam", "Kannada").sortedByDescending { language ->
+                                            searchHistory.count { it.title.contains(language, ignoreCase = true) }
+                                        }
+                                    }
+                                    SearchDiscovery(searchLabel, languages) { term ->
+                                        viewModel.onQueryChange(term)
                                         viewModel.submitSearch()
                                     }
                                 },
@@ -4400,6 +4429,11 @@ private fun SonoraApp(
                                 pullState = libraryPull,
                                 contentPadding = listPadding,
                                 links = libraryLinks(signedIn),
+                                hiddenLinks = hiddenShortcuts,
+                                onHiddenLinks = { ids ->
+                                    hiddenShortcuts = ids
+                                    passportPrefs.edit().putStringSet("hiddenShortcuts", ids).apply()
+                                },
                                 customPlaylistIds = customPlaylistIds,
                                 deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
                             )
@@ -4414,6 +4448,7 @@ private fun SonoraApp(
                     // the background, or this page on its way out: each frame of
                     // them redraws the page under the glass, for nobody.
                     val barsMotion = artworkMotion && transition.targetState == EnterExitState.Visible
+                    moe.susil.sonora.ui.screens.ArtworkDestination(this) {
                     CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
                         if (destination is AppDestination.Tab) {
                             pageContent()
@@ -4426,6 +4461,8 @@ private fun SonoraApp(
 
                 }
 
+                }
+                }
                 // The top-bar footprint is transparent on every page so the
                 // shared app-level gradient is continuous; its controls float
                 // as separate circles in both the glass and blur materials.
@@ -6378,6 +6415,7 @@ private fun SonoraApp(
             }
             ListeningPassport(
                 prefs = passportPrefs,
+                reduceMotion = reducePlayerMotion,
                 name = savedNickname.ifBlank { account?.name.orEmpty() },
                 current = player.song, position = { player.position.positionMs },
                 roomSongs = blend, inRoom = partyState.inParty,

@@ -171,3 +171,126 @@ internal fun FolderMenu(scope: String, tracks: List<moe.susil.sonora.data.model.
             else TextButton(onClick = { original = ""; draft = ""; ids = emptySet(); edit = true }) { Text("New folder") }
         }, dismissButton = { TextButton(onClick = { dialog = false }) { Text("Cancel") } })
 }
+
+@Composable
+internal fun PersonalShelf(
+    account: Any,
+    hideVideos: Boolean,
+    explore: Boolean,
+    play: (List<moe.susil.sonora.data.model.Song>, Int) -> Unit,
+    artist: (String, String) -> Unit,
+) {
+    val picks by produceState<List<moe.susil.sonora.data.model.Song>>(emptyList(), account, hideVideos, explore) {
+        value = emptyList()
+        try {
+            val recent = moe.susil.sonora.data.stats.ListeningStats.summary(moe.susil.sonora.data.stats.ReplayPeriod.THIS_MONTH).songs
+            val songs = if (explore) {
+                val played = recent.map { it.song.videoId }.toSet()
+                moe.susil.sonora.data.stats.ListeningStats.summary(moe.susil.sonora.data.stats.ReplayPeriod.ALL_TIME)
+                    .songs.filterNot { it.song.videoId in played }
+            } else recent.sortedByDescending { it.plays }
+            value = songs.map { it.song }.filterNot { hideVideos && it.isVideo }
+                .distinctBy { it.artist.ifBlank { it.videoId } }.take(12)
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            value = emptyList()
+        }
+    }
+    if (picks.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(if (explore) "Rediscover" else "On repeat", Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineMedium)
+            TextButton(onClick = { play(picks,0) }) { Text("Play all") }
+        }
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            itemsIndexed(picks) { index, song ->
+                Column(Modifier.width(148.dp)) {
+                    coil3.compose.AsyncImage(song.thumbnailUrl, "Play " + song.title,
+                        Modifier.size(148.dp).clip(RoundedCornerShape(20.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant).clickable { play(picks,index) },
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    Text(song.title, Modifier.fillMaxWidth().clickable { play(picks,index) }.padding(top = 8.dp),
+                        style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    val id = song.artistId
+                    Text(song.artist, Modifier.fillMaxWidth().clickable(enabled = !id.isNullOrBlank()) {
+                        if (id != null) artist(id,song.artist)
+                    }.padding(vertical = 5.dp), maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RoomBanner(count: Int, open: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+        .clip(RoundedCornerShape(18.dp)).background(colors.primaryContainer)
+        .clickable(onClick = open).padding(16.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Listen Together", style = MaterialTheme.typography.titleMedium)
+            Text(if (count == 1) "1 listener" else "$count listeners", style = MaterialTheme.typography.bodyMedium)
+        }
+        Text("Open room ↗", color = colors.onPrimaryContainer)
+    }
+}
+
+@Composable
+internal fun ArtistSpotlight(picks: List<moe.susil.sonora.data.model.TopPick>, open: (String, String) -> Unit) {
+    val artists = remember(picks) {
+        picks.filter { !it.artistBrowseId.isNullOrBlank() && !it.artistName.isNullOrBlank() &&
+            it.images.isNotEmpty() && it.kind == moe.susil.sonora.data.model.TopPickKind.FEATURED_ARTIST }
+            .distinctBy { it.artistBrowseId }
+    }
+    if (artists.isEmpty()) return
+    Text("Artist spotlight", Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        style = MaterialTheme.typography.headlineMedium)
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        itemsIndexed(artists) { _, pick ->
+            Box(Modifier.width(286.dp).height(176.dp).clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { open(pick.artistBrowseId.orEmpty(),pick.artistName.orEmpty()) }) {
+                coil3.compose.AsyncImage(pick.images.first(), null, Modifier.matchParentSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(.8f)))))
+                Text(pick.artistName.orEmpty(), Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(16.dp),
+                    color = Color.White, style = MaterialTheme.typography.headlineMedium, maxLines = 2)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SearchDiscovery(title: String, languages: List<String>, submit: (String) -> Unit) {
+    var group by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    val groups = listOf("Language", "Mood", "Decade", "Genre")
+    val options = when (group) {
+        1 -> listOf("Focus", "Chill", "Party", "Romance", "Workout", "Sleep")
+        2 -> listOf("2020s", "2010s", "2000s", "1990s", "1980s", "1970s")
+        3 -> listOf("Indie", "Film scores", "Pop", "Classical", "Hip-hop", "Jazz", "Rock")
+        else -> languages
+    }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    Column {
+        Text(title, Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.displayLarge)
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(groups) { i, label ->
+                FilterChip(selected = group == i, onClick = { group = i }, label = { Text(label) })
+            }
+        }
+        key(group) {
+            BrowseRail(options) { i ->
+                focus.clearFocus()
+                submit(options[i] + " music")
+            }
+        }
+    }
+}

@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -112,6 +113,7 @@ private enum class Page(val label: String) {
 @Composable
 internal fun ListeningPassport(
     prefs: SharedPreferences,
+    reduceMotion: Boolean,
     name: String,
     current: Song?,
     position: () -> Long,
@@ -159,6 +161,7 @@ internal fun ListeningPassport(
     var newest by remember { mutableStateOf(true) }
     var days by remember { mutableIntStateOf(30) }
     var remove by remember { mutableStateOf<PassportEntry?>(null) }
+    var shareStats by remember { mutableStateOf<ReplaySummary?>(null) }
     var reveal by remember { mutableStateOf<PassportEntry?>(null) }
     var editNote by remember { mutableStateOf<PassportEntry?>(null) }
     var capsuleDraft by remember { mutableStateOf("") }
@@ -327,6 +330,7 @@ internal fun ListeningPassport(
                                 }
                                 context.startActivity(android.content.Intent.createChooser(send, "Share listening stats"))
                             }) { Text("Share listening stats") }
+                            if (!stats.isEmpty) OutlinedButton(onClick = { shareStats = stats }) { Text("Create a listening card") }
                             val levels = listOf(10, 50, 100, 500, 1000, 5000)
                             val stamps = levels.filter { it <= stats.totalPlays }
                             if (stamps.isNotEmpty()) {
@@ -436,12 +440,29 @@ internal fun ListeningPassport(
             }
         }
     }
+    shareStats?.let { summary ->
+        ModalBottomSheet(onDismissRequest = { shareStats = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            moe.susil.sonora.ui.replay.ReplayShareSheet(summary = summary, holder = name,
+                memberSince = null, page = null, onDismiss = { shareStats = null })
+        }
+    }
     reveal?.let { row ->
+        val progress = remember(row.key) { androidx.compose.animation.core.Animatable(if (reduceMotion) 1f else 0f) }
+        LaunchedEffect(row.key, reduceMotion) {
+            if (reduceMotion) progress.snapTo(1f)
+            else progress.animateTo(1f, androidx.compose.animation.core.tween(420))
+        }
         AlertDialog(onDismissRequest = { reveal = null },
             title = { Text("Your time capsule") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     AsyncImage(row.song.thumbnailUrl, null, Modifier.fillMaxWidth().aspectRatio(1f)
+                        .graphicsLayer {
+                            rotationY = (1f - progress.value) * 76f
+                            cameraDistance = 14f * density
+                            alpha = progress.value
+                        }
                         .clip(RoundedCornerShape(22.dp)), contentScale = ContentScale.Crop)
                     Text(row.song.title, style = MaterialTheme.typography.headlineMedium)
                     Text(row.song.artist)

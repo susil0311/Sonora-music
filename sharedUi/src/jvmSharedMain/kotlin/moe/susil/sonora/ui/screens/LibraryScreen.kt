@@ -137,9 +137,38 @@ fun LibraryScreen(
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
     customPlaylistIds: List<String>? = null,
+    hiddenLinks: Set<String> = emptySet(),
+    onHiddenLinks: ((Set<String>) -> Unit)? = null,
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val visibleLinks = links.filterNot { it.item.browseId in hiddenLinks }
+    if (editing && onHiddenLinks != null) {
+        var draft by remember(hiddenLinks) { mutableStateOf(hiddenLinks) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text("Library shortcuts") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(links.size) { i ->
+                        val link = links[i].item
+                        val id = link.browseId
+                        if (id != null) Row(
+                            Modifier.fillMaxWidth().clickable { draft = if (id in draft) draft - id else draft + id }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.Checkbox(id !in draft, null)
+                            Text(link.title, Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { onHiddenLinks(draft); editing = false }) { Text("Save") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { editing = false }) { Text("Cancel") } },
+        )
+    }
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -153,16 +182,19 @@ fun LibraryScreen(
         ) {
             if (showTitle) {
                 item {
+                    Row(Modifier.fillMaxWidth().padding(end = PAGE_GUTTER), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = stringResource(Res.string.library),
                         style = MaterialTheme.typography.displayLarge,
                         color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                        modifier = Modifier.weight(1f).padding(start = PAGE_GUTTER, top = 8.dp, bottom = 8.dp),
                     )
+                    if (onHiddenLinks != null) androidx.compose.material3.TextButton(onClick = { editing = true }) { Text("Edit") }
+                    }
                 }
             }
-            if (links.isNotEmpty()) {
-                item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
+            if (visibleLinks.isNotEmpty()) {
+                item(key = "links") { LibraryLinkList(links = visibleLinks, onClick = onShelfItemClick) }
             }
             item(key = "replay") { replay() }
             if (deviceItems.isNotEmpty()) {
@@ -415,6 +447,7 @@ internal fun LibraryGridShelf(
                     item = item,
                     onClick = { onItemClick(item) },
                     onLongPress = { onItemLongPress(item) },
+                    shelfOrigin = "library/" + shelf.title,
                     isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
                 )
             }

@@ -1082,6 +1082,7 @@ private fun ReleaseHeader(
             Box(
                 Modifier
                     .fillMaxWidth()
+                    .browseArtwork(page.browseId)
                     // Laid out shorter than it draws, so the title rides up into
                     // the dissolve rather than starting under a band of page
                     // colour where the sleeve has already gone.
@@ -1141,6 +1142,7 @@ private fun ReleaseHeader(
         } else Box(
             Modifier
                 .size(sleeveSize)
+                .browseArtwork(page.browseId)
                 .shadow(SLEEVE_SHADOW, SLEEVE_SHAPE)
                 .clip(SLEEVE_SHAPE)
                 .background(palette.elevated)
