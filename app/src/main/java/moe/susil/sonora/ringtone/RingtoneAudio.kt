@@ -200,6 +200,7 @@ internal object RingtoneAudio {
         selection: RingtoneSelection,
         quality: RingtoneQuality,
         destination: File,
+        softFades: Boolean = false,
         onProgress: (Float?) -> Unit,
     ) = withContext(Dispatchers.Main.immediate) {
         val range = RingtoneSelection.clamp(selection.startMs, selection.endMs, input.durationMs)
@@ -207,7 +208,7 @@ internal object RingtoneAudio {
             .setRemoveVideo(true)
             // An active audio processor also forces encoding instead of an AAC
             // passthrough; the selected bitrate must be applied even to AAC input.
-            .setEffects(Effects(listOf(EdgeFadeAudioProcessor(range.durationMs, 35L, 80L)), emptyList()))
+            .setEffects(Effects(listOf(EdgeFadeAudioProcessor(range.durationMs, if (softFades) 500L else 35L, if (softFades) 800L else 80L)), emptyList()))
             .build()
         val composition = Composition.Builder(listOf(EditedMediaItemSequence.Builder(listOf(item)).build())).build()
         var progressJob: kotlinx.coroutines.Job? = null

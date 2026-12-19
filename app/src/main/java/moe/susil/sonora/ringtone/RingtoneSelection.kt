@@ -8,6 +8,7 @@ internal enum class RingtoneQuality(val source: DownloadQuality, val bitrateKbps
     STANDARD(DownloadQuality.STANDARD, 128),
     HIGH(DownloadQuality.HIGH, 192),
     BEST(DownloadQuality.LOSSLESS, 256),
+    ULTRA(DownloadQuality.LOSSLESS, 320),
 }
 
 internal data class RingtoneSelection(val startMs: Long, val endMs: Long) {
@@ -29,6 +30,16 @@ internal data class RingtoneSelection(val startMs: Long, val endMs: Long) {
 
         fun fromSeconds(range: ClosedFloatingPointRange<Float>, durationMs: Long): RingtoneSelection =
             clamp((range.start * 1000).roundToLong(), (range.endInclusive * 1000).roundToLong(), durationMs)
+
+        /** Parse custom seconds (up to millisecond precision), without silently shortening them. */
+        fun customLengthMs(text: String, durationMs: Long): Long? {
+            if (durationMs <= 0) return null
+            val normalized = text.trim().replace(',', '.')
+            if (!normalized.matches(Regex("[0-9]{1,9}(\\.[0-9]{1,3})?"))) return null
+            val seconds = normalized.toDoubleOrNull() ?: return null
+            val length = (seconds * 1000).roundToLong()
+            return length.takeIf { it in minOf(1000L, durationMs)..durationMs }
+        }
 
         /** Keep the chosen start unless the preset would run beyond the recording. */
         fun preset(startMs: Long, lengthMs: Long, durationMs: Long): RingtoneSelection {

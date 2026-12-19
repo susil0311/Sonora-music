@@ -786,6 +786,7 @@ private fun SonoraApp(
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var ringtoneTarget by remember { mutableStateOf<Song?>(null) }
+    var ringtoneStartPosition by remember { mutableStateOf<Long?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
      * Whether the track menu that is up was opened from the player.
@@ -5223,6 +5224,7 @@ private fun SonoraApp(
                 onStartRadio = { startRadio(song); songActions = null },
                 onSetRingtone = {
                     songActions = null
+                    ringtoneStartPosition = player.position.positionMs.takeIf { player.song?.videoId == song.videoId }
                     ringtoneTarget = song
                 },
                 // Stays open: the row it replaces itself with is the
@@ -5813,7 +5815,10 @@ private fun SonoraApp(
         }
 
         ringtoneTarget?.let { target ->
-            moe.susil.sonora.ringtone.RingtoneDialog(target) { ringtoneTarget = null }
+            moe.susil.sonora.ringtone.RingtoneDialog(target, initialPositionMs = ringtoneStartPosition) {
+                ringtoneTarget = null
+                ringtoneStartPosition = null
+            }
         }
 
         // ---- Pick which credited artist to open ----

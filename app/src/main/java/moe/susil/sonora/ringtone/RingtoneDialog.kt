@@ -10,6 +10,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,10 +31,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,13 +52,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -69,10 +73,12 @@ import androidx.media3.exoplayer.ExoPlayer
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import moe.susil.sonora.R
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.ui.icons.SfIcons
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.rememberArtworkPalette
 import java.io.File
 import java.util.Locale
 import java.util.UUID
@@ -80,13 +86,20 @@ import kotlin.math.abs
 
 private enum class Work { PREPARING, EXPORTING, APPLYING }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RingtoneDialog(song: Song, onDismiss: () -> Unit) {
+internal fun RingtoneDialog(song: Song, initialPositionMs: Long? = null, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
+    val artworkPalette = rememberArtworkPalette(song.thumbnailUrl)
     val directory = remember(song.videoId) { File(appContext.cacheDir, "ringtone-${UUID.randomUUID()}") }
-    var quality by remember(song.videoId) { mutableStateOf(RingtoneQuality.HIGH) }
+    val preferences = remember(appContext) { appContext.getSharedPreferences("ringtone_studio", android.content.Context.MODE_PRIVATE) }
+    var quality by remember(song.videoId) {
+        mutableStateOf(RingtoneQuality.entries.firstOrNull {
+            it.name == preferences.getString("quality", null)
+        } ?: RingtoneQuality.HIGH)
+    }
     var prepared by remember(song.videoId) { mutableStateOf<PreparedRingtone?>(null) }
     var selection by remember(song.videoId) { mutableStateOf<RingtoneSelection?>(null) }
     var work by remember { mutableStateOf<Work?>(null) }
@@ -94,6 +107,9 @@ internal fun RingtoneDialog(song: Song, onDismiss: () -> Unit) {
     var error by remember { mutableStateOf<Int?>(null) }
     var saved by remember { mutableStateOf<Uri?>(null) }
     var applied by remember { mutableStateOf(false) }
+    var applyAfterSave by remember { mutableStateOf(true) }
+    var softFades by remember { mutableStateOf(false) }
+    var customEditing by remember { mutableStateOf(false) }
 
     DisposableEffect(directory) {
         onDispose { directory.deleteRecursively() }
@@ -114,7 +130,7 @@ internal fun RingtoneDialog(song: Song, onDismiss: () -> Unit) {
                     }
                 }
                 prepared = input
-                selection = RingtoneSelection.initial(input.durationMs)
+                selection = RingtoneSelection.preset(initialPositionMs ?: 0L, RingtoneSelection.MAX_PRESET_MS, input.durationMs)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -148,7 +164,7 @@ internal fun RingtoneDialog(song: Song, onDismiss: () -> Unit) {
         }
     }
 
-    fun create() {
+    fun create(shouldApply: Boolean) {
         val input = prepared ?: return
         val range = selection ?: return
         val chosen = quality
@@ -160,7 +176,7 @@ internal fun RingtoneDialog(song: Song, onDismiss: () -> Unit) {
             val output = File(directory, "clip-${UUID.randomUUID()}.m4a")
             var uri: Uri? = null
             try {
-                RingtoneAudio.export(appContext, input, range, chosen, output) { progress = it }
+                RingtoneAudio.export(appContext, input, range, chosen, output, softFades = softFades) { progress = it }
                 progress = null
                 uri = RingtoneAudio.save(appContext, song, output)
                 saved = uri
@@ -175,83 +191,98 @@ internal fun RingtoneDialog(song: Song, onDismiss: () -> Unit) {
             }
             // When already authorised, the original explicit action is enough.
             // Otherwise the saved clip stays intact while the user grants access.
-            uri?.let { if (Settings.System.canWrite(context)) apply(it) }
+            uri?.let { if (shouldApply && Settings.System.canWrite(context)) apply(it) }
         }
     }
 
     val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) create() else error = R.string.ringtone_storage_required
+        if (granted) create(applyAfterSave) else error = R.string.ringtone_storage_required
     }
     val settingsPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         saved?.let { apply(it) }
     }
 
-    Dialog(
+    fun requestCreate(shouldApply: Boolean) {
+        applyAfterSave = shouldApply
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        else create(shouldApply)
+    }
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        // The player can provide its own content color. Painting a dark background
-        // alone does not reset it, so establish the dialog's surface/ink pair here.
-        Surface(
-            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(0.92f),
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
-            color = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 840.dp).padding(horizontal = 20.dp)) {
             Column(
-                modifier = Modifier.fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(stringResource(R.string.ringtone_set), style = MaterialTheme.typography.titleLarge)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.ringtone_studio_title), style = MaterialTheme.typography.headlineSmall)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(MidnightTokens.fieldRadius))
+                        .background(artworkPalette.elevated).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     AsyncImage(
                         model = song.thumbnailUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp))
+                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                     )
                     Column(Modifier.weight(1f)) {
-                        Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Text(song.title, style = MaterialTheme.typography.titleMedium, color = artworkPalette.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = artworkPalette.onBackgroundVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
                 if (saved == null) {
                     Text(stringResource(R.string.ringtone_quality), style = MaterialTheme.typography.titleSmall)
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(MidnightTokens.fieldRadius))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
-                    ) {
-                        RingtoneQuality.entries.forEachIndexed { index, option ->
-                            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp), thickness = 0.5.dp)
-                            val choose: () -> Unit = {
-                                if (quality != option && work == null) {
-                                    prepared?.temporaryFile?.delete()
-                                    prepared = null
-                                    selection = null
-                                    quality = option
-                                    error = null
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        RingtoneQuality.entries.toList().chunked(2).forEach { options ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                options.forEach { option ->
+                                    val choose: () -> Unit = {
+                                        if (quality != option && work == null) {
+                                            // Retain the already prepared audio when only the AAC target changes.
+                                            if (quality.source != option.source) {
+                                                prepared?.temporaryFile?.delete()
+                                                prepared = null
+                                                selection = null
+                                                customEditing = false
+                                            }
+                                            quality = option
+                                            preferences.edit().putString("quality", option.name).apply()
+                                            error = null
+                                        }
+                                    }
+                                    Row(
+                                        Modifier.weight(1f).clip(RoundedCornerShape(MidnightTokens.fieldRadius))
+                                            .background(if (quality == option) MaterialTheme.colorScheme.secondaryContainer
+                                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                            .selectable(
+                                                selected = quality == option, enabled = work == null,
+                                                role = Role.RadioButton, onClick = choose,
+                                            ).padding(horizontal = 10.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            val ink = if (quality == option) MaterialTheme.colorScheme.onSecondaryContainer
+                                                else MaterialTheme.colorScheme.onSurface
+                                            Text(stringResource(option.labelRes), style = MaterialTheme.typography.titleSmall, color = ink)
+                                            Text(stringResource(R.string.ringtone_bitrate_short, option.bitrateKbps),
+                                                style = MaterialTheme.typography.bodySmall, color = ink)
+                                        }
+                                    }
                                 }
-                            }
-                            Row(
-                                Modifier.fillMaxWidth().selectable(
-                                    selected = quality == option, enabled = work == null,
-                                    role = Role.RadioButton, onClick = choose,
-                                ).padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(stringResource(option.labelRes), style = MaterialTheme.typography.bodyLarge)
-                                    Text(stringResource(R.string.ringtone_bitrate, option.bitrateKbps),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                RadioButton(selected = quality == option, onClick = null, enabled = work == null)
                             }
                         }
                     }
@@ -261,17 +292,33 @@ internal fun RingtoneDialog(song: Song, onDismiss: () -> Unit) {
                     val input = prepared
                     val range = selection
                     if (input != null && range != null) {
-                        RingtoneTrimmer(input, range, enabled = work == null) { selection = it }
+                        RingtoneTrimmer(
+                            input, range, enabled = work == null, initialPositionMs = initialPositionMs,
+                            softFades = softFades, onSoftFades = { softFades = it },
+                            onCustomEditing = { customEditing = it },
+                        ) { selection = it }
+                        Text(
+                            stringResource(R.string.ringtone_estimated_size,
+                                (range.durationMs * quality.bitrateKbps / 8000L).coerceAtLeast(1L)),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 } else {
                     Text(
                         stringResource(if (applied) R.string.ringtone_applied else R.string.ringtone_saved),
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    if (!applied) Text(stringResource(R.string.ringtone_permission_hint),
+                    if (!applied && applyAfterSave && !Settings.System.canWrite(context)) Text(stringResource(R.string.ringtone_permission_hint),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
+            }
+            HorizontalDivider()
+            Column(
+                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 work?.let { active ->
                     Text(stringResource(when (active) {
                         Work.PREPARING -> R.string.ringtone_preparing
@@ -292,6 +339,7 @@ internal fun RingtoneDialog(song: Song, onDismiss: () -> Unit) {
                         onClick = {
                             val uri = saved
                             if (uri != null) {
+                                applyAfterSave = true
                                 if (Settings.System.canWrite(context)) apply(uri)
                                 else {
                                     error = null
@@ -308,15 +356,16 @@ internal fun RingtoneDialog(song: Song, onDismiss: () -> Unit) {
                     prepared == null -> Button(
                         onClick = ::prepare, enabled = work == null, modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.ringtone_prepare)) }
-                    else -> Button(
-                        enabled = work == null, modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-                                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-                            ) storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                            else create()
-                        },
-                    ) { Text(stringResource(R.string.ringtone_set)) }
+                    else -> {
+                        Button(
+                            enabled = work == null && !customEditing, modifier = Modifier.fillMaxWidth(),
+                            onClick = { requestCreate(true) },
+                        ) { Text(stringResource(R.string.ringtone_set)) }
+                        OutlinedButton(
+                            enabled = work == null && !customEditing, modifier = Modifier.fillMaxWidth(),
+                            onClick = { requestCreate(false) },
+                        ) { Text(stringResource(R.string.ringtone_save_only)) }
+                    }
                 }
                 if (!applied) TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text(stringResource(if (saved != null) R.string.done else R.string.cancel))
@@ -329,7 +378,8 @@ internal fun RingtoneDialog(song: Song, onDismiss: () -> Unit) {
 private val RingtoneQuality.labelRes: Int get() = when (this) {
     RingtoneQuality.STANDARD -> R.string.ringtone_standard
     RingtoneQuality.HIGH -> R.string.ringtone_high
-    RingtoneQuality.BEST -> R.string.ringtone_best
+    RingtoneQuality.BEST -> R.string.ringtone_best_short
+    RingtoneQuality.ULTRA -> R.string.ringtone_ultra
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -339,9 +389,14 @@ private fun RingtoneTrimmer(
     input: PreparedRingtone,
     selection: RingtoneSelection,
     enabled: Boolean,
+    initialPositionMs: Long?,
+    softFades: Boolean,
+    onSoftFades: (Boolean) -> Unit,
+    onCustomEditing: (Boolean) -> Unit,
     onChange: (RingtoneSelection) -> Unit,
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val player = remember(input.uri) {
         ExoPlayer.Builder(context.applicationContext).build().apply {
@@ -353,6 +408,13 @@ private fun RingtoneTrimmer(
     }
     var previewing by remember(player) { mutableStateOf(false) }
     var previewError by remember(player) { mutableStateOf(false) }
+    var previewMs by remember(player) { mutableStateOf(0L) }
+    var loop by remember(player) { mutableStateOf(false) }
+    var customOpen by remember(input.uri) { mutableStateOf(false) }
+    var customText by remember(input.uri) { mutableStateOf("") }
+    var zoomWindow by remember(input.uri) { mutableStateOf<RingtoneSelection?>(null) }
+    val customLength = RingtoneSelection.customLengthMs(customText, input.durationMs)
+    val waveform = rememberRingtoneWaveform(input)
     DisposableEffect(player, lifecycle) {
         val listener = object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -382,19 +444,58 @@ private fun RingtoneTrimmer(
         }
     }
     LaunchedEffect(enabled) { if (!enabled) player.pause() }
+    LaunchedEffect(loop) { player.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF }
+    LaunchedEffect(previewing, selection, softFades) {
+        while (previewing) {
+            previewMs = player.currentPosition.coerceIn(0L, selection.durationMs)
+            val fadeIn = minOf(if (softFades) 500L else 35L, selection.durationMs / 3)
+            val fadeOut = minOf(if (softFades) 800L else 80L, selection.durationMs / 3)
+            player.volume = minOf(
+                if (fadeIn > 0) previewMs.toFloat() / fadeIn else 1f,
+                if (fadeOut > 0) (selection.durationMs - previewMs).toFloat() / fadeOut else 1f,
+                1f,
+            ).coerceIn(0f, 1f)
+            delay(40)
+        }
+        player.volume = 1f
+    }
+    fun closeCustom() {
+        customOpen = false
+        onCustomEditing(false)
+    }
 
     fun change(range: RingtoneSelection) {
         player.pause()
         previewError = false
+        previewMs = 0L
         onChange(range)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.ringtone_trim), style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.ringtone_trim), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            TextButton(enabled = enabled && input.durationMs > 1000, onClick = {
+                zoomWindow = if (zoomWindow != null) null else RingtoneSelection(
+                    (selection.startMs - 10_000).coerceAtLeast(0L),
+                    (selection.endMs + 10_000).coerceAtMost(input.durationMs),
+                )
+            }) {
+                Text(stringResource(if (zoomWindow == null) R.string.ringtone_zoom else R.string.ringtone_full_track))
+            }
+        }
+        val window = zoomWindow ?: RingtoneSelection(0L, input.durationMs)
+        RingtoneWaveformView(waveform, input.durationMs, window, selection, if (previewing) selection.startMs + previewMs else null)
         RangeSlider(
             value = (selection.startMs / 1000f)..(selection.endMs / 1000f),
-            onValueChange = { change(RingtoneSelection.fromSeconds(it, input.durationMs)) },
-            valueRange = 0f..(input.durationMs / 1000f),
+            onValueChange = {
+                closeCustom()
+                val relative = RingtoneSelection.fromSeconds(
+                    (it.start - window.startMs / 1000f)..(it.endInclusive - window.startMs / 1000f),
+                    window.durationMs,
+                )
+                change(RingtoneSelection(window.startMs + relative.startMs, window.startMs + relative.endMs))
+            },
+            valueRange = (window.startMs / 1000f)..(window.endMs / 1000f),
             enabled = enabled && input.durationMs > 1000L,
             colors = SliderDefaults.colors(
                 inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
@@ -426,20 +527,88 @@ private fun RingtoneTrimmer(
         ) {
             listOf(15, 20, 30).filter { input.durationMs >= it * 1000L }.forEach { seconds ->
                 FilterChip(
-                    selected = selection.durationMs == seconds * 1000L,
-                    onClick = { change(RingtoneSelection.preset(selection.startMs, seconds * 1000L, input.durationMs)) },
+                    selected = !customOpen && selection.durationMs == seconds * 1000L,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        closeCustom()
+                        zoomWindow = null
+                        change(RingtoneSelection.preset(selection.startMs, seconds * 1000L, input.durationMs))
+                    },
                     label = { Text(stringResource(R.string.ringtone_seconds, seconds)) },
                     enabled = enabled,
                 )
             }
+            FilterChip(
+                selected = customOpen || listOf(15L, 20L, 30L).none { selection.durationMs == it * 1000L },
+                onClick = {
+                    if (customOpen) closeCustom()
+                    else {
+                        player.pause()
+                        customText = String.format(Locale.ROOT, "%.3f", selection.durationMs / 1000.0).trimEnd('0').trimEnd('.')
+                        customOpen = true
+                        onCustomEditing(true)
+                    }
+                },
+                label = { Text(stringResource(R.string.ringtone_custom)) },
+                enabled = enabled,
+            )
+        }
+        if (customOpen) {
+            OutlinedTextField(
+                value = customText,
+                onValueChange = { customText = it.take(14) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.ringtone_custom_seconds)) },
+                supportingText = {
+                    Text(stringResource(R.string.ringtone_custom_hint, time(input.durationMs)))
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                isError = customText.isNotEmpty() && customLength == null,
+                enabled = enabled,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { closeCustom() }) { Text(stringResource(R.string.cancel)) }
+                Button(
+                    enabled = enabled && customLength != null,
+                    onClick = {
+                        customLength?.let {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            zoomWindow = null
+                            change(RingtoneSelection.preset(selection.startMs, it, input.durationMs))
+                            closeCustom()
+                        }
+                    },
+                ) { Text(stringResource(R.string.ringtone_use_duration)) }
+            }
+        }
+        if (initialPositionMs != null) {
+            TextButton(enabled = enabled, onClick = {
+                closeCustom()
+                zoomWindow = null
+                change(RingtoneSelection.preset(initialPositionMs, selection.durationMs, input.durationMs))
+            }) { Text(stringResource(R.string.ringtone_current_position)) }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.ringtone_soft_fades), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.ringtone_soft_fades_hint), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = softFades, enabled = enabled, onCheckedChange = onSoftFades)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.ringtone_loop), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Switch(checked = loop, enabled = enabled, onCheckedChange = { loop = it })
         }
         OutlinedButton(
-            enabled = enabled,
+            enabled = enabled && !customOpen,
             modifier = Modifier.fillMaxWidth(),
             onClick = {
                 if (previewing) player.pause()
                 else {
                     previewError = false
+                    previewMs = 0L
                     player.setMediaItem(RingtoneAudio.mediaItem(input, selection))
                     player.prepare()
                     player.play()
@@ -450,6 +619,11 @@ private fun RingtoneTrimmer(
             Text(stringResource(if (previewing) R.string.ringtone_stop_preview else R.string.ringtone_preview),
                 modifier = if (previewing) Modifier else Modifier.padding(start = 8.dp))
         }
+        if (previewing) Text(
+            stringResource(R.string.ringtone_preview_position, time(previewMs), time(selection.durationMs)),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
         if (previewError) Text(stringResource(R.string.ringtone_preview_failed),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
@@ -457,5 +631,7 @@ private fun RingtoneTrimmer(
 
 private fun time(ms: Long): String {
     val seconds = ms / 1000L
-    return String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
+    val base = String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
+    val fraction = ms % 1000L
+    return if (fraction == 0L) base else base + String.format(Locale.ROOT, ".%03d", fraction).trimEnd('0')
 }

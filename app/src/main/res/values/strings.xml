@@ -1925,7 +1925,7 @@
     <string name="ringtone_high">High</string>
     <string name="ringtone_best">Best available source</string>
     <string name="ringtone_bitrate">Target %1$d kbps AAC</string>
-    <string name="ringtone_quality_hint">Best available prefers lossless source audio, if accessible. All clips are saved as compatible AAC ringtones. This does not change playback or download quality.</string>
+    <string name="ringtone_quality_hint">Best and Ultra prefer the best accessible source, including lossless. AAC bitrate is a target, not an upgrade to the original audio. Your playback and download quality stay unchanged.</string>
     <string name="ringtone_prepare">Prepare audio</string>
     <string name="ringtone_preparing">Preparing audio…</string>
     <string name="ringtone_trim">Choose a section</string>

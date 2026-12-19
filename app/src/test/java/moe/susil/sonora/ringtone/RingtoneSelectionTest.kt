@@ -27,10 +27,24 @@ class RingtoneSelectionTest {
         assertEquals(RingtoneSelection(12_345, 27_678), RingtoneSelection.fromSeconds(12.345f..27.678f, 90_000))
     }
 
+    @Test fun customDurationValidatesAgainstActualRecording() {
+        assertEquals(45_000L, RingtoneSelection.customLengthMs("45", 180_000) ?: -1L)
+        assertEquals(12_500L, RingtoneSelection.customLengthMs("12.5", 180_000) ?: -1L)
+        assertEquals(12_345L, RingtoneSelection.customLengthMs("12,345", 180_000) ?: -1L)
+        assertEquals(500L, RingtoneSelection.customLengthMs("0.5", 500) ?: -1L)
+        assertEquals(null, RingtoneSelection.customLengthMs("0.5", 180_000))
+        assertEquals(null, RingtoneSelection.customLengthMs("181", 180_000))
+        assertEquals(null, RingtoneSelection.customLengthMs("NaN", 180_000))
+        assertEquals(null, RingtoneSelection.customLengthMs("", 180_000))
+        assertEquals(RingtoneSelection(135_000, 180_000), RingtoneSelection.preset(160_000, 45_000, 180_000))
+    }
+
     @Test fun qualityControlsBothSourceRequestAndIndependentAacEncoding() {
-        assertEquals(listOf(128, 192, 256), RingtoneQuality.entries.map { it.bitrateKbps })
+        assertEquals(listOf(128, 192, 256, 320), RingtoneQuality.entries.map { it.bitrateKbps })
         assertEquals(DownloadQuality.STANDARD, RingtoneQuality.STANDARD.source)
         assertEquals(DownloadQuality.HIGH, RingtoneQuality.HIGH.source)
         assertTrue(RingtoneQuality.BEST.source.keepsLossless)
+        assertTrue(RingtoneQuality.ULTRA.source.keepsLossless)
+        assertEquals(320, RingtoneQuality.ULTRA.bitrateKbps)
     }
 }
