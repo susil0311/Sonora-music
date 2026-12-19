@@ -96,7 +96,6 @@ jobs:
         --tests 'moe.susil.sonora.ui.player.LyricsCanvasModelsTest'
         --tests 'moe.susil.sonora.playback.CacheCoverageTest'
         --tests 'moe.susil.sonora.playback.ShortLivedCacheTest'
-        --tests 'moe.susil.sonora.ui.rooms.RoomAmbienceTest'
 
     - name: Discovery station regression tests
       run: ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest'

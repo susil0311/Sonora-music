@@ -214,7 +214,6 @@ fun HomeScreen(
     displayFlags: Int = 0,
     pageFailed: Boolean = false,
     retryPage: () -> Unit = {},
-    roomsEntry: (@Composable () -> Unit)? = null,
 ) {
     // Keep the fade outside the lazy item so scrolling back doesn't replay it.
     val greetingAlpha = remember { Animatable(if (animateGreeting) 0f else 1f) }
@@ -275,9 +274,6 @@ fun HomeScreen(
                         motion = LocalArtworkMotion.current && !listState.isScrollInProgress,
                     )
                 }
-            }
-            if (!chipFeed && roomsEntry != null) {
-                item(key = "sonora-rooms") { roomsEntry() }
             }
             if (onChipSelect != null && chips.isNotEmpty()) {
                 item(key = "home-chips") {

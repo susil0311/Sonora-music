@@ -1920,33 +1920,4 @@
     <string name="lyrics_appearance_default_summary">Default text size</string>
     <string name="lyrics_appearance_large_summary">Large text</string>
     <string name="lyrics_appearance_centered_summary">%1$s · Centered</string>
-
-    <string name="sonora_rooms">Sonora Rooms</string>
-    <string name="rooms_home_subtitle">A space for every mood</string>
-    <string name="room_rain">Rainy Window</string>
-    <string name="room_rain_desc">Soft rain against the window. Slow down with a mellow mix.</string>
-    <string name="room_rain_sound">Soft rain</string>
-    <string name="room_focus">Deep Focus</string>
-    <string name="room_focus_desc">A quiet space to settle into your own rhythm.</string>
-    <string name="room_focus_sound">Soft pink noise</string>
-    <string name="room_ocean">Ocean Escape</string>
-    <string name="room_ocean_desc">Let the tide roll in with gentle, peaceful music.</string>
-    <string name="room_ocean_sound">Ocean-like waves</string>
-    <string name="room_fire">Fireside</string>
-    <string name="room_fire_desc">Warm evening tones and a crackling ambience.</string>
-    <string name="room_fire_sound">Soft fire crackle</string>
-    <string name="rooms_ambience">Ambient sound</string>
-    <string name="rooms_volume">Ambient volume</string>
-    <string name="rooms_percent">%1$d%%</string>
-    <string name="rooms_exclusive">Ambient sound is unavailable with exclusive audio output.</string>
-    <string name="rooms_party">Ambient sound is unavailable in Listen Together.</string>
-    <string name="rooms_audio_failed">Could not play the ambient sound. Toggle it to retry.</string>
-    <string name="rooms_audio_active">Ambient sound is playing with your music.</string>
-    <string name="rooms_muted">Ambient sound is muted.</string>
-    <string name="rooms_waiting">Ambient sound will resume when music plays in this room.</string>
-    <string name="rooms_audio_hint">Optional offline sound, mixed quietly with your music while this room is open.</string>
-    <string name="rooms_music">Music</string>
-    <string name="rooms_nothing_playing">Nothing is playing yet.</string>
-    <string name="rooms_start_mix">Play room mix</string>
-    <string name="rooms_mix_hint">Start a recommended mix for this room. Your current queue stays unchanged until you choose this.</string>
 </resources>
