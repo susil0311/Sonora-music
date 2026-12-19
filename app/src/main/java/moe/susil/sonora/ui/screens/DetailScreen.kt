@@ -1321,6 +1321,7 @@ private fun ReleaseHeader(
 private fun PlaylistDescriptionBlock(description: String, palette: ArtworkPalette) {
     var expanded by rememberSaveable(description) { mutableStateOf(false) }
     var clipped by remember(description) { mutableStateOf(false) }
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Spacer(Modifier.height(12.dp))
     Column(
         modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth().padding(horizontal = HEADER_GUTTER),
@@ -1332,7 +1333,7 @@ private fun PlaylistDescriptionBlock(description: String, palette: ArtworkPalett
             maxLines = if (expanded) Int.MAX_VALUE else 3,
             overflow = TextOverflow.Ellipsis,
             onTextLayout = { if (!expanded) clipped = it.hasVisualOverflow },
-            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            modifier = Modifier.fillMaxWidth().then(if (reduced) Modifier else Modifier.animateContentSize()),
         )
         if (clipped || expanded) {
             TextButton(onClick = { expanded = !expanded }) {
