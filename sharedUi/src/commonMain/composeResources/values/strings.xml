@@ -381,5 +381,9 @@
     <string name="speed_dial">Speed dial</string>
     <string name="search_no_matches">No results found. Try another search or filter.</string>
     <string name="explore_no_categories">No categories available right now.</string>
+    <string name="library_manage_pins">Manage pins</string>
+    <string name="library_pin_count">Pinned %1$d/%2$d</string>
+    <string name="library_save_pins">Save</string>
+    <string name="library_playlist_no_matches">No playlists match your search.</string>
 </resources>
 
