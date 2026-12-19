@@ -696,7 +696,7 @@ class PartySync(
             // real time, and the party's playhead has moved on by exactly that
             // much. Taken beforehand, every track change would start this device
             // a little behind and then be hauled forward by a correcting seek.
-            val startAt = ListenTogether.partyPositionMs() ?: party.playback.positionMs
+            val startAt = ListenTogether.partyPositionMs() ?: latest.playback.positionMs
             exo.setMediaItems(items, startIndex, startAt)
             exo.prepare()
             // Not started here even when the party is playing: the resume may be
@@ -710,8 +710,8 @@ class PartySync(
             // begin at a position nobody has checked. The track is loaded and on
             // screen either way; the pong is moments out, and the [reconcile]
             // below starts it the instant the clock lands.
-            if (party.playback.isPlaying &&
-                party.clockSynced &&
+            if (latest.playback.isPlaying &&
+                latest.clockSynced &&
                 ListenTogether.msUntilStart() <= 0L
             ) {
                 exo.play()
