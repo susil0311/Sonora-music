@@ -310,7 +310,8 @@ internal fun LandscapeArtwork(
     shadowFraction: () -> Float = { 1f },
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
-    val casts = artLoaded || canvasRendered
+    val hasStill = artLoaded || art.hasVisibleCover
+    val casts = hasStill || canvasRendered
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
@@ -334,7 +335,7 @@ internal fun LandscapeArtwork(
                 .background(Color.Black.copy(alpha = 0.18f)),
             contentAlignment = Alignment.Center,
         ) {
-            if (!artLoaded && !canvasRendered) {
+            if (!hasStill && !canvasRendered) {
                 Icon(
                     imageVector = SonoraIcons.MusicNote,
                     contentDescription = null,

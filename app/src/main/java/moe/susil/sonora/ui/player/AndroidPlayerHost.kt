@@ -2,6 +2,7 @@ package moe.susil.sonora.ui.player
 
 import moe.susil.sonora.wear.WearBridge
 import moe.susil.sonora.connect.LanConnect
+import android.app.ActivityManager
 import android.content.Context
 import android.database.ContentObserver
 import android.media.AudioManager
@@ -60,6 +61,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     private val app = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val main = Handler(Looper.getMainLooper())
+
+    override val allowArtworkCrossfade: Boolean =
+        (app.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice != true
 
     override val autoMixVisualState get() = AutoMixVisualFeed.state
 

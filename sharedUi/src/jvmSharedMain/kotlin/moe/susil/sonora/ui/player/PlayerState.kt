@@ -20,11 +20,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImagePainter
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
+import coil3.request.crossfade
+import coil3.size.Scale
+import coil3.size.Precision
 import moe.susil.sonora.data.canvas.CanvasArtwork
 import moe.susil.sonora.data.canvas.CanvasSource
 import moe.susil.sonora.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
@@ -33,6 +37,7 @@ import moe.susil.sonora.data.model.artworkAt
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -103,6 +108,10 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
  */
 internal fun playerCoverRequest(context: PlatformContext, artworkUrl: String?): ImageRequest.Builder =
     ImageRequest.Builder(context).data(artworkUrl).size(ART_PX)
+        .scale(Scale.FILL).precision(Precision.INEXACT)
+        // The player animates actual decoded layers, including memory-cache
+        // hits. Never let the loader start a second arrival animation.
+        .crossfade(false)
         .memoryCacheKeyExtra(PLAYER_ART_MEMORY_CACHE_KEY_EXTRA, ART_PX.toString())
 
 /**
@@ -117,11 +126,21 @@ internal class PlayerArtwork(
     private val context: PlatformContext,
     /** The last track's cover, drawn in this one's place until it loads — see [lastCover]. */
     private val holdOver: MemoryCache.Key? = null,
+    holdOverFrame: DecodedAutoMixCover? = null,
 ) {
+    /** Keep the pixels themselves, not just a key which Coil may evict. */
+    var previousFrame by mutableStateOf(holdOverFrame.takeIf { url != null })
+        private set
+
+    /** One animation owner above portrait, landscape and the collapsed sleeve. */
+    val reveal = Animatable(if (previousFrame != null) 0f else 1f)
+
+    private val hadHoldOverFrame = holdOverFrame != null
+    private var holdOverExpired = url == null
     /**
      * Whether the cover is on screen. Keyed on the artwork rather than on the
-     * track, because that is what it actually describes and because only Coil
-     * can set it back to true.
+     * track, because that is what it actually describes. A successful decode
+     * (or an already displayed AutoMix promotion) latches it true.
      */
     var loaded by mutableStateOf(false)
         private set
@@ -148,14 +167,40 @@ internal class PlayerArtwork(
 
     /** This cover's memory-cache entry, once it has been drawn. */
     private var shown: MemoryCache.Key? = null
-    private var decodedCover: DecodedAutoMixCover? = null
+    var decodedCover by mutableStateOf<DecodedAutoMixCover?>(null)
+        private set
     private var decodedDuringMix: Long? = null
 
     fun decodedCoverBefore(generation: Long): DecodedAutoMixCover? =
         decodedCover?.takeIf { decodedDuringMix != generation }
 
     fun noteDisplayedCover(cover: DecodedAutoMixCover) {
-        shown = cover.cacheKey
+        // AutoMix has already revealed this cover on the audio timeline.
+        // Promote its actual pixels with no ordinary arrival fade.
+        noteDecodedCover(cover, cover.cacheKey, duringMix = null)
+        releaseHoldOver()
+    }
+
+    internal fun noteDecodedCover(cover: DecodedAutoMixCover?, cacheKey: MemoryCache.Key?, duringMix: Long?) {
+        loaded = true
+        failed = false
+        shown = cacheKey
+        decodedCover = cover
+        decodedDuringMix = duringMix
+    }
+
+    val hasVisibleCover: Boolean get() = loaded || previousFrame != null
+
+    /**
+     * During rapid skips keep the dominant visible frame, not an incoming
+     * picture that has barely appeared yet. No chain of old bitmaps is kept.
+     */
+    val frameForNext: DecodedAutoMixCover?
+        get() = previousFrame?.takeIf { !loaded || reveal.value < 0.5f } ?: decodedCover
+
+    internal fun releaseHoldOver() {
+        previousFrame = null
+        holdOverExpired = true
     }
 
     /**
@@ -168,7 +213,12 @@ internal class PlayerArtwork(
      * for as long as the decode took. That is longest for local files: a
      * MediaStore album-art URI has no disk cache to come from.
      */
-    val lastCover: MemoryCache.Key? get() = shown ?: holdOver
+    val lastCover: MemoryCache.Key?
+        get() {
+            val frame = frameForNext
+            return if (frame != null) frame.cacheKey
+            else if (loaded) shown else holdOver.takeUnless { holdOverExpired }
+        }
 
     /**
      * The one request for this cover, built once.
@@ -189,7 +239,8 @@ internal class PlayerArtwork(
         val attempt = attempt
         playerCoverRequest(context, url)
             // Not part of the cache key, so the AutoMix prepared cover still shares it.
-            .placeholderMemoryCacheKey(holdOver)
+            // Do not show a cache placeholder on top of retained pixels.
+            .placeholderMemoryCacheKey(holdOver.takeIf { url != null && !hadHoldOverFrame && !holdOverExpired })
             // What makes a retry a new request as far as Coil's model comparison
             // is concerned. Only from the second go onwards, so the ordinary
             // request keeps the memory-cache identity of the AutoMix prepared cover
@@ -200,18 +251,20 @@ internal class PlayerArtwork(
 
     /** Fed from each painter drawing [request]. */
     fun onState(state: AsyncImagePainter.State) {
-        loaded = state is AsyncImagePainter.State.Success
+        // Once a decode has landed, remounting a painter for the same
+        // artwork (e.g. opening the queue) must not reset the cover.
         // Only the failure is latched, and only upwards: the retry that clears
         // it is [failed]'s own effect, and clearing it from a Loading state here
         // would cancel that effect's wait every time the painter passed back
         // through Loading.
         if (state is AsyncImagePainter.State.Success) {
-            failed = false
-            shown = state.result.memoryCacheKey
-            decodedCover = state.result.decodedAutoMixCover()
-            decodedDuringMix = PlayerPlatform.host.autoMixVisualState?.value?.takeIf { it.mixActive }?.generation
+            noteDecodedCover(
+                state.result.decodedAutoMixCover(),
+                state.result.memoryCacheKey,
+                PlayerPlatform.host.autoMixVisualState?.value?.takeIf { it.mixActive }?.generation,
+            )
         }
-        if (state is AsyncImagePainter.State.Error) failed = true
+        if (state is AsyncImagePainter.State.Error && !loaded) failed = true
     }
 
     internal fun retry() {
@@ -221,22 +274,61 @@ internal class PlayerArtwork(
 }
 
 @Composable
-internal fun rememberPlayerArtwork(remoteArt: String?): PlayerArtwork {
+internal fun rememberPlayerArtwork(remoteArt: String?, reduceMotion: Boolean): PlayerArtwork {
     val context = LocalPlatformContext.current
-    val artUrl = remoteArt?.artworkAt(ART_PX)
+    val artUrl = remoteArt?.takeIf { it.isNotBlank() }?.artworkAt(ART_PX)
     val last = remember { arrayOfNulls<PlayerArtwork>(1) }
-    val art = remember(artUrl) {
-        PlayerArtwork(artUrl, context, last[0]?.lastCover).also { last[0] = it }
+    val art = remember(context, artUrl) {
+        PlayerArtwork(
+            artUrl, context, last[0]?.lastCover, last[0]?.frameForNext,
+        ).also { last[0] = it }
     }
     LaunchedEffect(artUrl, art.failed) {
         // A track with no artwork at all fails immediately and would fail
         // identically three more times: there is no request to make, so there is
         // nothing a second go could do differently.
-        if (artUrl == null || !art.failed || art.attempt >= ART_RETRIES) return@LaunchedEffect
+        if (!art.failed) return@LaunchedEffect
+        if (artUrl == null || art.attempt >= ART_RETRIES) {
+            // Missing art should not leave somebody else's cover on screen.
+            art.releaseHoldOver()
+            return@LaunchedEffect
+        }
         delay(ART_RETRY_DELAY_MS)
         art.retry()
     }
+    LaunchedEffect(art, art.loaded, art.previousFrame != null, reduceMotion) {
+        if (!art.loaded || art.previousFrame == null) return@LaunchedEffect
+        if (reduceMotion) art.reveal.snapTo(1f)
+        else art.reveal.animateTo(1f, tween(durationMillis = 250, easing = FastOutSlowInEasing))
+        art.releaseHoldOver()
+    }
     return art
+}
+
+/**
+ * A cancellable, one-cover read-ahead using the same full-size cache key as
+ * the actual sleeve. Delay while the current stream is starting; skip on
+ * metered or low-memory devices rather than compete with audio resolution.
+ */
+@Composable
+internal fun PrefetchNextPlayerArtwork(currentUrl: String?, next: Song?, enabled: Boolean) {
+    val context = LocalPlatformContext.current
+    val metered by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
+    val nextUrl = remember(next?.thumbnailUrl) {
+        next?.thumbnailUrl?.takeIf { it.isNotBlank() }?.artworkAt(ART_PX)
+    }
+    LaunchedEffect(context, currentUrl, nextUrl, enabled, metered) {
+        if (!enabled || metered == true || nextUrl == null || nextUrl == currentUrl) return@LaunchedEffect
+        delay(500L)
+        try {
+            SingletonImageLoader.get(context).execute(playerCoverRequest(context, nextUrl).build())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Speculative art must not fail playback or the screen. The
+            // foreground request retains its ordinary retry policy.
+        }
+    }
 }
 
 /**

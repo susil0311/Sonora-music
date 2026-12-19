@@ -1643,25 +1643,31 @@ fun NowPlayingScreen(
     // third of the screen.
     //
     // Keyed on the artwork rather than on the track, because that is what it
-    // actually describes and because only Coil can set it back to true. Two
-    // tracks off one album share a cover, so skipping between them leaves the
-    // request below byte-identical: the painter keeps the Success it already
-    // had and never re-emits, so the `onState` that is the sole writer here
-    // never fires again. Keyed on the cover there is nothing to reset: the
-    // bitmap really is still loaded, so the state stays true.
-    val art = rememberPlayerArtwork(remoteArt)
+    // actually describes. Consecutive tracks sharing art keep the same
+    // decoded frame and don't replay the fade.
+    val allowArtworkCrossfade = PlayerPlatform.host.allowArtworkCrossfade
+    val art = rememberPlayerArtwork(remoteArt, reduceMotion || !allowArtworkCrossfade)
+    PrefetchNextPlayerArtwork(
+        currentUrl = art.url,
+        next = songInfoNeighbour(queue, queueIndex, next = true, available = hasNext && !queuePresentationPending),
+        enabled = allowArtworkCrossfade && isPlaying && !isLoading && !mixing && !videoMode &&
+            !audioVersionSwitching && (art.loaded || art.url == null),
+    )
     val autoMixCover = rememberAutoMixCover(coverEntry, art, artworkGate)
     val autoMixFrames = autoMixCover.framesFor(coverEntry, artworkGate)
     val heroIncomingStill = autoMixFrames?.incoming.takeIf {
         heroMode && pair?.liveOutgoing == true && !pair.liveIncoming
     }
     fun coverLoaded() = autoMixFrames != null || art.loaded
+    // Loading the next cover must not turn off the outgoing sleeve's shadow
+    // or put a note icon under it. Canvas visibility still uses coverLoaded.
+    fun coverVisible() = autoMixFrames != null || art.hasVisibleCover
     // Sticky, unlike [PlayerArtwork.loaded]: the banner is the shape of the player rather
     // than a property of the track in it. Waiting on each new cover would
     // collapse the banner into a card and blow it back out on every skip —
     // twice the length of the whole screen's worth of movement for a change the
     // artwork itself already announces. The frame stays; the cover arrives in
-    // it, fading in as Coil fades in everywhere else.
+    // it, with the ordinary retained-cover arrival transition.
     //
     // Latched off the clip as well as the still art, for a cover that never
     // arrives at all and leaves the banner standing on the clip alone: the clip
@@ -3843,14 +3849,14 @@ fun NowPlayingScreen(
                                     // collapse, once the dissolve has all but gone. Let
                                     // go of on the way to the mini player, whose cover
                                     // sits flat in its bar.
-                                    shadowElevation = if (coverLoaded()) {
+                                    shadowElevation = if (coverVisible()) {
                                         10.dp.toPx() * (1f - 2f * shown).coerceAtLeast(0f) * dockT()
                                     } else {
                                         0f
                                     }
                                     shape = dockFrame.cornerShape(sleeveCorner())
                                     // What `.shadow` did: it clips only when it casts.
-                                    clip = coverLoaded()
+                                    clip = coverVisible()
                                 }
                                 .graphicsLayer {
                                     // Clipped a second time, as `.shadow` and then
@@ -3929,7 +3935,7 @@ fun NowPlayingScreen(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (!coverLoaded() && (!canvasRendered || gesturePair != null)) {
+                                if (!coverVisible() && (!canvasRendered || gesturePair != null)) {
                                     Icon(
                                         imageVector = SonoraIcons.MusicNote,
                                         contentDescription = null,

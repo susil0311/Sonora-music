@@ -387,13 +387,30 @@ internal fun DecodedCover(result: DecodedAutoMixCover, modifier: Modifier) {
 
 @Composable
 internal fun AutoMixPlayerCover(art: PlayerArtwork, frames: AutoMixCoverFrames?, modifier: Modifier) {
+    // An active or promoted AutoMix frame has its own reveal clock. Only the
+    // normal still-image path uses the 250ms arrival fade.
     AutoMixCover(frames, modifier, blur = true) { artworkModifier ->
-        AsyncImage(
-            model = art.request,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            onState = art::onState,
-            modifier = artworkModifier,
-        )
+        Box(artworkModifier) {
+            art.previousFrame?.let { previous ->
+                DecodedCover(previous, Modifier.fillMaxSize())
+            }
+            val incoming = Modifier.fillMaxSize().graphicsLayer {
+                alpha = if (art.previousFrame == null) 1f else art.reveal.value
+            }
+            val decoded = art.decodedCover
+            if (decoded != null) {
+                // Paint actual retained pixels, even if a painter is remounted
+                // or the image loader has evicted its memory-cache entry.
+                DecodedCover(decoded, incoming)
+            } else {
+                AsyncImage(
+                    model = art.request,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onState = art::onState,
+                    modifier = incoming,
+                )
+            }
+        }
     }
 }

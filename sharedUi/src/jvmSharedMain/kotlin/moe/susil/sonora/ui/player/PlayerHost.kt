@@ -35,6 +35,9 @@ import kotlinx.coroutines.flow.StateFlow
 interface PlayerHost {
     val settings: PlayerSettingsSource
 
+    /** Disable ordinary artwork fades and speculative cover loads on low-memory hardware. */
+    val allowArtworkCrossfade: Boolean get() = true
+
     /** Optional in-process feed; platforms without AutoMix leave it absent. */
     val autoMixVisualState: StateFlow<AutoMixVisualState?>? get() = null
 
