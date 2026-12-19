@@ -1821,7 +1821,7 @@ private fun SonoraApp(
                 // Any list too long to fit the window goes this way too, whatever
                 // page it came from: a whole library in the player is a whole
                 // library re-sent to every media controller on each queue edit.
-                val bounded = boundedContext || songs.size > BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT
+                val bounded = startAtMs == 0L && (boundedContext || songs.size > BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT)
                 if (bounded && !CastController.state.value.casting) {
                     c.playBoundedContext(songs, index, source, continuationToken)
                 } else {
@@ -1832,8 +1832,10 @@ private fun SonoraApp(
                         selectedIndex = index,
                         contextSource = source,
                     )
-                    c.playSongs(result.timeline, result.startIndex)
-                    if (startAtMs > 0 && c.currentMediaItem?.mediaId == songs[index].videoId) c.seekTo(startAtMs)
+                    val duration = songs[index].durationMillis()
+                    val start = if (duration > 0) startAtMs.coerceIn(0L, (duration - 1000L).coerceAtLeast(0L))
+                        else startAtMs.coerceAtLeast(0L)
+                    c.playSongs(result.timeline, result.startIndex, preserveOrder = false, startPositionMs = start)
                 }
             }
             // Start playback in the mini-player; the user opens the full view by tapping it.
@@ -3695,6 +3697,12 @@ private fun SonoraApp(
                                 },
                                 onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
                                 onLyricsSources = { showLyricsSources = true },
+                                lyricsStyle = lyricScale to lyricCenter,
+                                onLyricsStyleChange = { size, center ->
+                                    lyricScale = size
+                                    lyricCenter = center
+                                    passportPrefs.edit().putFloat("lyricScale", size).putBoolean("lyricCenter", center).apply()
+                                },
                                 onCustomizeHome = { showHomeLayoutEditor = true },
                                 onTranslationLanguage = { showTranslationLanguage = true },
                                 onSources = { navigator.push(AppRoute.Sources) },
@@ -6332,12 +6340,19 @@ private fun SonoraApp(
                 current = player.song, position = { player.position.positionMs },
                 roomSongs = blend, inRoom = partyState.inParty,
                 onPlay = { songs, index, at ->
-                    if (partyState.inParty && at > 0) {
+                    if (controller == null) {
+                        Toast.makeText(context, "Player is connecting. Try again in a moment.", Toast.LENGTH_SHORT).show()
+                    } else if (partyState.inParty && at > 0) {
                         Toast.makeText(context, "Leave the room to replay a private timestamp", Toast.LENGTH_SHORT).show()
                     } else {
                         showPassport = false
                         if (songs.size == 1 && player.song?.videoId == songs.first().videoId && !partyState.inParty) {
-                            controller?.let { it.seekTo(at); it.play() }
+                            controller?.let {
+                                val duration = it.duration
+                                val start = if (duration > 0) at.coerceIn(0L, (duration - 1000L).coerceAtLeast(0L)) else at.coerceAtLeast(0L)
+                                it.seekTo(start)
+                                it.play()
+                            }
                         } else {
                             playFrom(songs, index, QueueSource("Sonora Passport", PlaybackSourceType.QUEUE), startAtMs = at)
                         }

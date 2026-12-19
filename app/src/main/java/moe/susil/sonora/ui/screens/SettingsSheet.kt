@@ -235,7 +235,39 @@ fun SettingsScreen(
     onOpenSection: (SettingsCategory) -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
+    lyricsStyle: Pair<Float, Boolean>? = null,
+    onLyricsStyleChange: (Float, Boolean) -> Unit = { _, _ -> },
 ) {
+    var showLyricsStyle by remember { mutableStateOf(false) }
+    if (showLyricsStyle && lyricsStyle != null) {
+        AlertDialog(
+            onDismissRequest = { showLyricsStyle = false },
+            title = { Text("Lyrics appearance") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Text size", style = MaterialTheme.typography.labelLarge)
+                    listOf(.85f to "Small", 1f to "Default", 1.15f to "Large").forEach { (size, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onLyricsStyleChange(size, lyricsStyle.second) }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.RadioButton(
+                                selected = lyricsStyle.first == size,
+                                onClick = { onLyricsStyleChange(size, lyricsStyle.second) },
+                            )
+                            Text(label)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Center solo lyrics", Modifier.weight(1f))
+                        IosSwitch(checked = lyricsStyle.second, onCheckedChange = { onLyricsStyleChange(lyricsStyle.first, it) })
+                    }
+                    Text("These settings preserve the original layout of duet lyrics.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showLyricsStyle = false }) { Text("Done") } },
+        )
+    }
     val context = LocalContext.current
 
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
@@ -1585,6 +1617,19 @@ fun SettingsScreen(
                             )
                         },
                         onClick = { AppSettings.setSmoothLyricsScrolling(!smoothLyricsScrolling) },
+                    )
+                }
+                if (lyricsStyle != null) row("Lyrics appearance", "lyrics", "size", "font", "alignment") {
+                    SettingsRow(
+                        icon = SfIcons.Notes,
+                        title = "Lyrics appearance",
+                        subtitle = when {
+                            lyricsStyle.first < 1f -> "Small text"
+                            lyricsStyle.first > 1f -> "Large text"
+                            else -> "Default text size"
+                        } + if (lyricsStyle.second) " · Centered" else "",
+                        trailing = { Chevron() },
+                        onClick = { showLyricsStyle = true },
                     )
                 }
                 val lyricsBlurTitle = stringResource(R.string.blur_unfocused_lyrics)

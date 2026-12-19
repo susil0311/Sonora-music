@@ -37,6 +37,7 @@ internal data class PassportEntry(
     val at: Long = 0,
     val opens: Long = 0,
     val key: String = UUID.randomUUID().toString(),
+    val note: String = "",
 )
 
 private fun SharedPreferences.entries(): List<PassportEntry> {
@@ -49,8 +50,10 @@ private fun SharedPreferences.entries(): List<PassportEntry> {
             Song(id, row.optString("title"), row.optString("artist"), optional("art"),
                 durationText = optional("length"), albumId = optional("albumId"),
                 albumName = optional("album"), localUri = optional("uri"), localPath = optional("path"),
-                isVideo = row.optBoolean("video")),
+                isVideo = row.optBoolean("video"), isVideoOrigin = row.optBoolean("videoOrigin", row.optBoolean("video")),
+                artistId = optional("artistId"), downloadFormat = optional("format")),
             row.optLong("at"), row.optLong("opens"), optional("key") ?: return@mapNotNull null,
+            row.optString("note").take(280),
         )
     }
 }
@@ -61,16 +64,20 @@ private fun SharedPreferences.store(rows: List<PassportEntry>) {
         array.put(JSONObject().put("id", videoId).put("title", title).put("artist", artist)
             .put("art", thumbnailUrl).put("length", durationText).put("albumId", albumId)
             .put("album", albumName).put("uri", localUri).put("path", localPath).put("video", isVideo)
-            .put("at", entry.at).put("opens", entry.opens).put("key", entry.key))
+            .put("artistId", artistId).put("format", downloadFormat).put("videoOrigin", isVideoOrigin)
+            .put("at", entry.at).put("opens", entry.opens).put("key", entry.key).put("note", entry.note))
     }
     edit().putString("entries", array.toString()).apply()
 }
 
 internal fun SharedPreferences.saveMoment(song: Song, position: Long) {
     val at = position.coerceAtLeast(0)
-    store(listOf(PassportEntry(song, at)) + entries().filterNot {
+    val previous = entries()
+    val matching = previous.firstOrNull {
         it.opens == 0L && it.song.videoId == song.videoId && it.at / 1000 == at / 1000
-    })
+    }
+    val entry = matching?.copy(song = song, at = at) ?: PassportEntry(song, at)
+    store(listOf(entry) + previous.filterNot { it.key == entry.key })
 }
 
 internal fun SharedPreferences.rememberRoom(code: String, server: String) {
@@ -152,11 +159,25 @@ internal fun ListeningPassport(
     var newest by remember { mutableStateOf(true) }
     var days by remember { mutableIntStateOf(30) }
     var remove by remember { mutableStateOf<PassportEntry?>(null) }
+    var editNote by remember { mutableStateOf<PassportEntry?>(null) }
+    var capsuleDraft by remember { mutableStateOf("") }
+    var savedMix by remember { mutableStateOf<Pair<String, List<Song>>?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(notice) {
+        if (notice != null) { delay(3000); notice = null }
+    }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "entries") entries = prefs.entries()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     var roomHistory by remember { mutableStateOf(prefs.getBoolean("rememberRooms", false)) }
     var search by remember(page) { mutableStateOf("") }
     val colors = MaterialTheme.colorScheme
     val night = LocalTime.now().hour !in 6..18
-    val rows = remember(page, entries, past, mix, month, lifetime, downloaded, roomSongs, newest, search) {
+    val rows = remember(page, entries, past, mix, month, lifetime, downloaded, roomSongs, newest, search, today) {
         val source = when (page) {
             Page.Moments, Page.Capsule -> entries.filter { (it.opens > 0) == (page == Page.Capsule) }
                 .let { if (newest) it else it.reversed() }
@@ -178,7 +199,13 @@ internal fun ListeningPassport(
             }
             else -> emptyList()
         }
-        source.filter { search.isBlank() || it.song.title.contains(search, true) || it.song.artist.contains(search, true) }
+        source.filter {
+            search.isBlank() || if (it.opens > today.toEpochDay()) {
+                "Sealed capsule".contains(search, true) || LocalDate.ofEpochDay(it.opens).toString().contains(search)
+            } else {
+                it.song.title.contains(search, true) || it.song.artist.contains(search, true)
+            }
+        }
     }
     val playable = remember(rows, today) { rows.filter { it.opens <= today.toEpochDay() } }
     val picked = remember(playable, selected) { playable.filter { it.key in selected }.map { it.song } }
@@ -218,7 +245,15 @@ internal fun ListeningPassport(
                                 for (n in listOf(1, 7, 30, 365)) FilterChip(days == n, { days = n }, { Text("${n}d") })
                             }
                             val opens = today.plusDays(days.toLong()).toEpochDay()
-                            Button({ update(listOf(PassportEntry(current, opens = opens)) + entries); search = ""; newest = true },
+                            Text("Opens " + LocalDate.ofEpochDay(opens).format(DateTimeFormatter.ofPattern("dd MMM yyyy")),
+                                style = MaterialTheme.typography.labelMedium, color = colors.primary)
+                            OutlinedTextField(
+                                capsuleDraft, { capsuleDraft = it.take(280) }, Modifier.fillMaxWidth(),
+                                label = { Text("A note to your future self") }, maxLines = 3,
+                                supportingText = { Text("${capsuleDraft.length}/280") },
+                            )
+                            Button({ update(listOf(PassportEntry(current, opens = opens, note = capsuleDraft.trim())) + entries)
+                                capsuleDraft = ""; search = ""; newest = true; notice = "Capsule sealed" },
                                 enabled = entries.none { it.opens == opens && it.song.videoId == current.videoId }) {
                                 Text("Seal · ${current.title}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -244,10 +279,11 @@ internal fun ListeningPassport(
                                 onPlay(rows.map { it.song }, 0, 0L)
                             }, enabled = !moe.susil.sonora.playback.SleepTimer.isRunning) { Text("Play with 30 min sleep timer") }
                         }
-                        if (mix == "Blend" && roomSongs.isNotEmpty()) {
-                            val fresh = roomSongs.filter { s -> entries.none { it.opens == 0L && it.at == 0L && it.song.videoId == s.videoId } }
-                            TextButton({ update(fresh.map { PassportEntry(it) } + entries) }, enabled = fresh.isNotEmpty()) {
-                                Text(if (fresh.isEmpty()) "Saved to Moments" else "Save Blend to Moments")
+                        if (rows.isNotEmpty()) {
+                            TextButton({
+                                savedMix = "Sonora $mix" to picked.ifEmpty { rows.map { it.song } }
+                            }) {
+                                Text(if (picked.isEmpty()) "Save as playlist" else "Save selected as playlist")
                             }
                         }
                     }
@@ -324,7 +360,7 @@ internal fun ListeningPassport(
                 }
                 if (page == Page.Capsule || page == Page.Moments) item {
                     OutlinedTextField(search, { search = it; selected = emptySet() }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text("Filter by song or artist") })
+                        label = { Text(if (page == Page.Capsule) "Filter by song, artist or date" else "Filter by song or artist") })
                     TextButton({ newest = !newest }) { Text(if (newest) "Newest first ↓" else "Oldest first ↑") }
                 }
                 if (rows.isEmpty() && page != Page.Rooms && page != Page.Profile) item {
@@ -355,15 +391,30 @@ internal fun ListeningPassport(
                         .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!locked) Checkbox(row.key in selected, { selected = if (it) selected + row.key else selected - row.key })
                         else Spacer(Modifier.width(12.dp))
-                        AsyncImage(row.song.thumbnailUrl, null, Modifier.size(44.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
+                        if (locked) {
+                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(9.dp)).background(colors.primaryContainer),
+                                contentAlignment = Alignment.Center) { Text("✦", color = colors.onPrimaryContainer) }
+                        } else {
+                            AsyncImage(row.song.thumbnailUrl, null, Modifier.size(44.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
+                        }
                         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                            Text(row.song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                            Text(listOf(label, row.song.artist).filter { it.isNotBlank() }.joinToString(" · "),
+                            Text(if (locked) "Sealed capsule" else row.song.title, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                            Text(listOf(label, if (locked) "" else row.song.artist).filter { it.isNotBlank() }.joinToString(" · "),
                                 maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                            if (!locked && row.note.isNotBlank()) Text(row.note,
+                                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            if (saved && !locked) TextButton({ editNote = row }) {
+                                Text(if (row.note.isBlank()) "Add note" else "Edit note")
+                            }
                         }
                         if (saved) TextButton({ remove = row }) { Text("Remove") }
                     }
                 }
+            }
+            notice?.let {
+                Text(it, Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+                    color = colors.primary, style = MaterialTheme.typography.labelLarge)
             }
             if (playable.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -375,9 +426,40 @@ internal fun ListeningPassport(
             }
         }
     }
+    editNote?.let { row ->
+        var draft by remember(row.key) { mutableStateOf(row.note) }
+        AlertDialog(onDismissRequest = { editNote = null }, title = { Text("Your note") },
+            text = {
+                OutlinedTextField(draft, { draft = it.take(280) }, Modifier.fillMaxWidth(),
+                    label = { Text("Remember this moment") }, maxLines = 4,
+                    supportingText = { Text("${draft.length}/280") })
+            }, confirmButton = {
+                TextButton({
+                    update(entries.map { if (it.key == row.key) it.copy(note = draft.trim()) else it })
+                    editNote = null
+                }) { Text("Save") }
+            }, dismissButton = { TextButton({ editNote = null }) { Text("Cancel") } })
+    }
+    savedMix?.let { (suggested, tracks) ->
+        var title by remember(suggested, tracks) { mutableStateOf(suggested) }
+        AlertDialog(onDismissRequest = { savedMix = null }, title = { Text("Save mix") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${tracks.size} tracks · Saved to Library on this device")
+                    OutlinedTextField(title, { title = it.take(100) }, Modifier.fillMaxWidth(),
+                        label = { Text("Playlist name") }, singleLine = true)
+                }
+            }, confirmButton = {
+                TextButton(enabled = title.isNotBlank(), onClick = {
+                    moe.susil.sonora.data.spotify.LocalPlaylistStore.savePlaylist(title.trim(), tracks)
+                    savedMix = null
+                    notice = "Playlist saved to Library"
+                }) { Text("Save") }
+            }, dismissButton = { TextButton({ savedMix = null }) { Text("Cancel") } })
+    }
     remove?.let { row ->
         AlertDialog(onDismissRequest = { remove = null }, title = { Text("Remove this save?") },
-            text = { Text(row.song.title) }, confirmButton = {
+            text = { Text(if (row.opens > today.toEpochDay()) "This capsule is still sealed." else row.song.title) }, confirmButton = {
                 TextButton({ update(entries - row); remove = null }) { Text("Remove") }
             }, dismissButton = { TextButton({ remove = null }) { Text("Cancel") } })
     }

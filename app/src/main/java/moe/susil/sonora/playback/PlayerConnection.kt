@@ -1095,7 +1095,12 @@ fun mediaIdIn(uri: Uri): String? = if (uri.authority == "source") {
 suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) =
     playSongs(songs, startIndex, preserveOrder = false)
 
-internal suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int, preserveOrder: Boolean) {
+internal suspend fun MediaController.playSongs(
+    songs: List<Song>,
+    startIndex: Int,
+    preserveOrder: Boolean,
+    startPositionMs: Long = 0L,
+) {
     if (songs.isEmpty()) return
     sendCustomCommand(
         SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY),
@@ -1132,7 +1137,7 @@ internal suspend fun MediaController.playSongs(songs: List<Song>, startIndex: In
 
         mediaItems
     }
-    setMediaItems(items, queueStartIndex(startIndex, items.size, shuffled), 0L)
+    setMediaItems(items, queueStartIndex(startIndex, items.size, shuffled), startPositionMs.coerceAtLeast(0L))
     prepare()
     play()
 }

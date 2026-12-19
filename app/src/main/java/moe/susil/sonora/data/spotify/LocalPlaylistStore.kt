@@ -57,6 +57,10 @@ object LocalPlaylistStore {
                         albumId = sObj.optString("albumId", null).takeIf { !it.isNullOrBlank() && it != "null" },
                         albumName = sObj.optString("albumName", null).takeIf { !it.isNullOrBlank() && it != "null" },
                         isVideo = sObj.optBoolean("isVideo", false),
+                        isVideoOrigin = sObj.optBoolean("isVideoOrigin", sObj.optBoolean("isVideo", false)),
+                        localUri = sObj.optString("localUri", null).takeUnless { it.isNullOrBlank() || it == "null" },
+                        localPath = sObj.optString("localPath", null).takeUnless { it.isNullOrBlank() || it == "null" },
+                        downloadFormat = sObj.optString("downloadFormat", null).takeUnless { it.isNullOrBlank() || it == "null" },
                     )
                     songs.add(song)
                 }
@@ -67,7 +71,7 @@ object LocalPlaylistStore {
     }
 
     fun savePlaylist(title: String, songs: List<Song>): LocalPlaylist {
-        val id = "sp_local_" + System.currentTimeMillis()
+        val id = "sp_local_" + java.util.UUID.randomUUID()
         val playlist = LocalPlaylist(id = id, title = title, songs = songs)
         val updated = listOf(playlist) + _playlists.value.filterNot { it.id == id }
         _playlists.value = updated
@@ -157,6 +161,10 @@ object LocalPlaylistStore {
                     sObj.put("albumId", song.albumId)
                     sObj.put("albumName", song.albumName)
                     sObj.put("isVideo", song.isVideo)
+                    sObj.put("isVideoOrigin", song.isVideoOrigin)
+                    sObj.put("localUri", song.localUri)
+                    sObj.put("localPath", song.localPath)
+                    sObj.put("downloadFormat", song.downloadFormat)
                     songsArray.put(sObj)
                 }
                 pObj.put("songs", songsArray)
