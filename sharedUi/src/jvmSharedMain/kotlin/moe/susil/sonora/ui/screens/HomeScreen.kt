@@ -806,7 +806,7 @@ private fun HomeGreeting(
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
-            .padding(top = 8.dp, bottom = 18.dp),
+            .padding(top = 8.dp, bottom = 14.dp),
     ) {
         val maxWidthPx = constraints.maxWidth
         val resolvedName = resolveHomeGreetingName(greetingName) { full ->
@@ -816,7 +816,7 @@ private fun HomeGreeting(
                 maxLines = 1,
             ).size.width <= maxWidthPx
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = styledGreeting(resolvedName),
                 style = greetingStyle,
