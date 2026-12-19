@@ -1192,7 +1192,7 @@ private fun ReleaseHeader(
         Spacer(Modifier.height(20.dp))
         Text(
             text = page.title,
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.headlineMedium,
             color = palette.onBackground,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -1205,8 +1205,7 @@ private fun ReleaseHeader(
                 text = credit,
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Normal,
-                    fontSize = 16.sp,
-                    lineHeight = 22.sp,
+                    fontSize = 19.sp,
                 ),
                 color = palette.onBackgroundVariant,
                 textAlign = TextAlign.Center,
@@ -1787,7 +1786,7 @@ private fun ArtistHeader(
         }
         if (!logoShown) Text(
             text = page.title,
-            style = MaterialTheme.typography.displayLarge.copy(lineHeight = 43.sp),
+            style = MaterialTheme.typography.displayLarge,
             color = palette.onBackground,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -2356,7 +2355,7 @@ private fun AboutSection(
     Column {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleMedium,
             color = palette.onBackground,
             modifier = Modifier.padding(
                 start = horizontalPadding,

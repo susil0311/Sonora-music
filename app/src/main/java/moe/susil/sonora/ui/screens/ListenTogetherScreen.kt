@@ -754,7 +754,7 @@ private fun InAParty(
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.listen_together_code), style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(state.code.orEmpty(), style = MaterialTheme.typography.headlineMedium,
+            Text(state.code.orEmpty(), style = MaterialTheme.typography.titleLarge,
                 letterSpacing = 3.sp, color = MaterialTheme.colorScheme.onSurface)
         }
         androidx.compose.material3.IconButton(onClick = onCopy) {
@@ -928,7 +928,7 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = member.displayName,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

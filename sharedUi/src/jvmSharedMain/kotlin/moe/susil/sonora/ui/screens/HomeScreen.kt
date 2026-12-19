@@ -743,9 +743,9 @@ private fun HomeGreeting(
     modifier: Modifier,
 ) {
     val greetingStyle = MaterialTheme.typography.headlineMedium.copy(
-        fontSize = 30.sp,
-        lineHeight = 37.sp,
-        fontFamily = family ?: MaterialTheme.typography.headlineLarge.fontFamily,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        fontFamily = family ?: MaterialTheme.typography.headlineMedium.fontFamily,
         fontWeight = if (family == null) FontWeight.Bold else FontWeight.Medium,
     )
     val greetings = stringArrayResource(
@@ -807,7 +807,7 @@ private fun HomeGreeting(
 /** Home's section headings, big and bold as on Apple Music's Home. */
 @Composable
 private fun largeSectionTitleStyle(): TextStyle =
-    MaterialTheme.typography.headlineMedium.copy(fontSize = 23.sp, lineHeight = 30.sp)
+    MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp)
 
 /**
  * The heading's chevron: its stroke about the title's cap height. The glyph

@@ -2962,7 +2962,7 @@ internal fun SettingsGroup(
     if (header != null) {
         Text(
             text = header,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,

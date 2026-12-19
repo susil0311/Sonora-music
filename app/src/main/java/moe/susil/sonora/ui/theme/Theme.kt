@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import moe.susil.sonora.R
 import moe.susil.sonora.data.settings.AppFont
-import moe.susil.sonora.ui.onboarding.OnboardingType
 
 // Apple Music's signature red. No longer the primary accent, but kept for the
 // spots (Replay's rank badge) that want that specific red regardless of theme.
@@ -130,32 +129,26 @@ val SFProDisplay = FontFamily(
     Font(R.font.sf_pro_display_bold, FontWeight.W800),
 )
 
-// The display face is already bundled with Sonora's onboarding, and the
-// interface face is used there too. Reuse them rather than ship more fonts.
-private fun editorial(size: Int, height: Int) = OnboardingType.display(
-    size = size, lineHeight = height, weight = FontWeight.SemiBold,
-)
-
-private fun interfaceText(size: Int, height: Int, weight: FontWeight = FontWeight.Normal) =
-    OnboardingType.ui(size = size, lineHeight = height, weight = weight)
-
+/*
+ * Letter spacing measured off Apple Music's own screens: the spacing the
+ * bundled Display cut needs, at the weight it draws, to set a line to the
+ * width Apple sets it. Apple sets text under 20pt in SF Pro Text, which is
+ * spaced looser than Display, so the small sizes open up — about +0.25 to
+ * +0.4 at 12 to 14 — and the spacing closes as the size grows, to just under
+ * nothing for semibold titles at 18 to 24. The large titles had nothing to
+ * measure against and follow the same trend.
+ */
 private val SonoraTypography = Typography(
-    displayLarge = editorial(36, 42),
-    displayMedium = editorial(32, 38),
-    displaySmall = editorial(28, 34),
-    headlineLarge = editorial(30, 36),
-    headlineMedium = interfaceText(24, 30, FontWeight.SemiBold),
-    headlineSmall = interfaceText(20, 26, FontWeight.SemiBold),
-    titleLarge = interfaceText(20, 26, FontWeight.SemiBold),
-    titleMedium = interfaceText(15, 21, FontWeight.SemiBold),
-    titleSmall = interfaceText(13, 18, FontWeight.SemiBold),
-    bodyLarge = interfaceText(15, 22),
-    bodyMedium = interfaceText(14, 20),
-    bodySmall = interfaceText(12, 17),
-    labelLarge = interfaceText(13, 18, FontWeight.SemiBold),
-    labelMedium = interfaceText(12, 16, FontWeight.Medium),
-    labelSmall = interfaceText(11, 15, FontWeight.Medium),
-)
+    displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.5).sp),
+    headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.4).sp),
+    headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp, letterSpacing = (-0.25).sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 20.sp, letterSpacing = (-0.2).sp),
+    titleMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 16.sp, letterSpacing = 0.05.sp),
+    bodyLarge = TextStyle(fontWeight = FontWeight.W400, fontSize = 16.sp, letterSpacing = 0.2.sp),
+    bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp, letterSpacing = 0.3.sp),
+    labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp, letterSpacing = 0.25.sp),
+    labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.3.sp),
+).withFamily(SFProDisplay)
 
 /**
  * SF Pro Display as the app first shipped it, before [SFProDisplay] moved every

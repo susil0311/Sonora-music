@@ -672,7 +672,7 @@ internal fun TransportRow(
     compact: Boolean = false,
     animationsActive: Boolean = true,
 ) {
-    val playSize = if (compact) 42.dp else 50.dp
+    val playSize = if (compact) 58.dp else 74.dp
     val playTouch = if (compact) 76.dp else 92.dp
     val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -707,11 +707,11 @@ internal fun TransportRow(
         if (isLoading) {
             // Same footprint as the play/pause target — a smaller box here
             // would shunt everything below it on every load.
-            Box(Modifier.size(playTouch).background(MidnightTransportSurface, CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(playTouch), contentAlignment = Alignment.Center) {
                 Icon(
                     painter = painterResource(if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play),
                     contentDescription = null,
-                    tint = MidnightTransportInk,
+                    tint = Color.White,
                     modifier = Modifier.size(playSize),
                 )
             }
@@ -724,7 +724,6 @@ internal fun TransportRow(
                 onClick = onPlayPause,
                 haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
                 playPauseMotion = playPauseMotion,
-                primary = true,
             )
         }
         TransportGlyph(
@@ -1371,11 +1370,9 @@ private fun TransportGlyph(
     skipMotion: PlayerSkipMotion? = null,
     skipPrevious: Boolean = false,
     playPauseMotion: ExpandedPlayPauseMotion? = null,
-    primary: Boolean = false,
 ) {
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
-    val ink = if (primary) MidnightTransportInk else Color.White
     val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     // Faded rather than hidden: the row keeps its shape at the ends of a queue.
     val alpha by animateFloatAsState(
@@ -1386,19 +1383,18 @@ private fun TransportGlyph(
     Box(
         modifier = Modifier
             .size(touchSize)
-            .then(if (primary) Modifier.background(MidnightTransportSurface, CircleShape) else Modifier)
             .then(
                 if (skipMotion != null) Modifier.playerSkipPressCircle(
                     motion = skipMotion,
                     interactionSource = interactionSource,
                     enabled = enabled,
-                    tint = ink.copy(alpha = alpha),
+                    tint = Color.White.copy(alpha = alpha),
                     glyphSize = size,
                     diameter = PLAYER_PRESS_CIRCLE_DIAMETER,
                 ) else if (playPauseMotion != null) Modifier.expandedPlayPausePressCircle(
                     motion = playPauseMotion,
                     interactionSource = interactionSource,
-                    tint = ink.copy(alpha = alpha),
+                    tint = Color.White.copy(alpha = alpha),
                     glyphSize = size,
                     diameter = PLAYER_PRESS_CIRCLE_DIAMETER,
                 ) else Modifier,
@@ -1420,7 +1416,7 @@ private fun TransportGlyph(
             PlayerSkipGlyph(
                 motion = skipMotion,
                 contentDescription = contentDescription,
-                tint = ink.copy(alpha = alpha),
+                tint = Color.White.copy(alpha = alpha),
                 modifier = Modifier
                     .size(size)
                     .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
@@ -1433,14 +1429,14 @@ private fun TransportGlyph(
                 playPainter = painterResource(Res.drawable.ic_player_play),
                 pausePainter = painterResource(Res.drawable.ic_player_pause),
                 contentDescription = contentDescription,
-                tint = ink.copy(alpha = alpha),
+                tint = Color.White.copy(alpha = alpha),
                 modifier = Modifier.size(size),
             )
         } else {
             Icon(
                 painter = painterResource(icon),
                 contentDescription = contentDescription,
-                tint = ink.copy(alpha = alpha),
+                tint = Color.White.copy(alpha = alpha),
                 modifier = Modifier
                     .size(size)
                     .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
@@ -1449,11 +1445,8 @@ private fun TransportGlyph(
     }
 }
 
-/** A high-contrast play surface that stays legible over dynamic cover art. */
-private val MidnightTransportSurface = Color(0xFFF5F3EF)
-private val MidnightTransportInk = Color(0xFF101012)
-/** The skip glyphs and their unchanged 53dp touch box. */
-private val PLAYER_SKIP_ICON_SIZE = 43.dp
+/** The skip glyphs' width, and their touch box, beside the larger play button. */
+private val PLAYER_SKIP_ICON_SIZE = 53.dp
 private val PLAYER_SKIP_TOUCH_SIZE = 53.dp
 
 /** Draw-only diameter shared by expanded playback controls; hit targets stay unchanged. */

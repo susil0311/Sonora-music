@@ -1054,7 +1054,7 @@ private fun QueueSelectionHeading(
         }) { width ->
             val title = if (state.active) stringResource(Res.string.queue_selected_count, state.selected(tracks).size)
             else stringResource(Res.string.queue)
-            QueueHeadingText(retainVisibleHeading(title, visible), width, MaterialTheme.typography.headlineMedium, Color.White, reduceAnimation)
+            QueueHeadingText(retainVisibleHeading(title, visible), width, MaterialTheme.typography.titleLarge, Color.White, reduceAnimation)
         }
     }
 }
@@ -1084,8 +1084,12 @@ private fun QueueSourceHeading(
                 QueueHeadingText(
                     text = stringResource(Res.string.queue_continue_playing),
                     width = width,
-                    // The primary group has a stronger heading than the source below.
-                    style = MaterialTheme.typography.titleLarge,
+                    // The title's weight at the subtitle's size, so the two read as one block.
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = MaterialTheme.typography.bodyMedium.fontSize,
+                        lineHeight = MaterialTheme.typography.bodyMedium.lineHeight,
+                        letterSpacing = MaterialTheme.typography.bodyMedium.letterSpacing,
+                    ),
                     color = Color.White,
                     reduceAnimation = reduceAnimation,
                     maxLines = 2,

@@ -46,7 +46,7 @@ internal fun PartySheetFrame(
         shape = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius),
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = 600.dp).padding(horizontal = 22.dp)) {
-            ProvideTextStyle(MaterialTheme.typography.headlineMedium) { title() }
+            ProvideTextStyle(MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) { title() }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.weight(1f, fill = false)) { text() }
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.End) {
@@ -113,10 +113,10 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                 androidx.compose.animation.Crossfade(targetState = song, animationSpec = tween(if (reduced) 0 else 320),
                     label = "Party artwork") { cover -> PartyCover(cover, Modifier.size(94.dp)) }
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5F3EF),
+                    Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF5F3EF),
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (song != null) {
-                        Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = .82f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(song.artist, color = Color.White.copy(alpha = .82f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(position, color = Color.White.copy(alpha = .72f), fontSize = 12.sp)
                     }
                 }

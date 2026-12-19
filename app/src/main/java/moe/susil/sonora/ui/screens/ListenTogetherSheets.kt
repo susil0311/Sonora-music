@@ -208,7 +208,10 @@ internal fun PartyLanding(
         Spacer(Modifier.height(20.dp))
         Text(
             text = stringResource(R.string.listen_together_landing_title),
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 30.sp,
+            ),
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
         )
@@ -252,7 +255,7 @@ internal fun PartyLanding(
 private fun SheetHeader(title: String, subtitle: String? = null) {
     Text(
         text = title,
-        style = MaterialTheme.typography.headlineMedium,
+        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
         color = MaterialTheme.colorScheme.onBackground,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth(),
