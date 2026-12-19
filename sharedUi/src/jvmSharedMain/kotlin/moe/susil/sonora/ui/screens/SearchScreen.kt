@@ -329,6 +329,11 @@ fun SearchScreen(
                 results is UiState.Loading -> songListSkeleton(circular = filter == SearchFilter.ARTISTS)
                 results is UiState.Error -> item { MessageState(results.message) }
                 results is UiState.Success -> {
+                    if (resultRows.isEmpty()) {
+                        item(key = "search:no-matches") {
+                            MessageState(stringResource(Res.string.search_no_matches))
+                        }
+                    }
                     if (filter == SearchFilter.ALL && topResult != null) {
                         item(key = "search:top-result:${topResult.song.videoId}") {
                             SwipeToQueueBox(
