@@ -1687,15 +1687,15 @@ private fun Modifier.lyricParticles(
  * as it took to find out that it did.
  */
 @Composable
-private fun LyricsSkeleton(modifier: Modifier = Modifier) {
-    val sweep = rememberInfiniteTransition(label = "lyricsSkeleton").animateFloat(
+private fun LyricsSkeleton(modifier: Modifier = Modifier, animate: Boolean = true) {
+    val sweep = if (animate) rememberInfiniteTransition(label = "lyricsSkeleton").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             tween(SKELETON_PERIOD_MS, easing = LinearEasing),
         ),
         label = "sweep",
-    )
+    ) else null
     BoxWithConstraints(
         // No gutter of its own: the list this stands in for bleeds out to the
         // panel's full width and puts the gutter back as content padding, so
@@ -1723,7 +1723,7 @@ private fun LyricsSkeleton(modifier: Modifier = Modifier) {
                                 .drawWithCache {
                                     val full = column.toPx()
                                     val band = full * 0.45f
-                                    val startX = -band + sweep.value * (full + band * 2)
+                                    val startX = -band + (sweep?.value ?: 0f) * (full + band * 2)
                                     val brush = Brush.horizontalGradient(
                                         colors = listOf(
                                             Color.White.copy(alpha = 0.10f),
@@ -1851,7 +1851,9 @@ internal fun LyricsPanel(
     // The uppermost unfinished vocal owns the scroll anchor until its end,
     // even as later rows begin their own independent highlight animations.
     val scrollLine = activeRows.firstOrNull() ?: -1
-    val smoothScroll by PlayerSettings.smoothLyricsScrolling.collectAsStateWithLifecycle()
+    val smoothScrollEnabled by PlayerSettings.smoothLyricsScrolling.collectAsStateWithLifecycle()
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val smoothScroll = smoothScrollEnabled && !reduceAnimation
     // Where the panel is heading, which is a beat ahead of where the singing
     // is. Movement that starts on the downbeat arrives after it — the line is
     // already being sung by the time it settles, and you read it late. Started
@@ -1896,7 +1898,6 @@ internal fun LyricsPanel(
 
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val lyricsBlur by PlayerSettings.lyricsBlur.collectAsStateWithLifecycle()
-    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
     val glowing = !reduceAnimation && !reduceDynamicBlur && lyricsBlur &&
         renderEffectBlurSupported
@@ -1951,8 +1952,11 @@ internal fun LyricsPanel(
     // Animatable is sixty animations to start and stop on every handover.
     var run by remember(lines, smoothScroll) { mutableStateOf(ScrollRun(0, 0f, LYRIC_SETTLE_MS)) }
     val since = remember(lines, smoothScroll) { mutableFloatStateOf(0f) }
-    LaunchedEffect(run.id) {
-        if (run.id == 0) return@LaunchedEffect
+    LaunchedEffect(run.id, active, smoothScroll, browsing) {
+        if (run.id == 0 || !active || !smoothScroll || browsing) {
+            since.floatValue = run.spanMs
+            return@LaunchedEffect
+        }
         animate(
             initialValue = 0f,
             targetValue = run.spanMs,
@@ -2057,7 +2061,8 @@ internal fun LyricsPanel(
         // "None" is a finding, and it is only worth reporting once the lookup
         // has actually come back with it.
         if (looking) {
-            LyricsSkeleton(empty)
+            val foreground = rememberIsForeground()
+            LyricsSkeleton(empty, animate = active && !reduceAnimation && foreground)
         } else {
             Box(empty, contentAlignment = Alignment.Center) {
                 Column(
@@ -3088,7 +3093,8 @@ private fun CurrentLyricLine(
     val instrumental = current == null || current.isGap
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
-    val smoothScroll by PlayerSettings.smoothLyricsScrolling.collectAsStateWithLifecycle()
+    val smoothScrollEnabled by PlayerSettings.smoothLyricsScrolling.collectAsStateWithLifecycle()
+    val smoothScroll = smoothScrollEnabled && !reduceAnimation
 
     // Content-based RTL: drive the row's layout direction from the active lyric's
     // own text direction so alignment and sweep geometry match what Compose would
