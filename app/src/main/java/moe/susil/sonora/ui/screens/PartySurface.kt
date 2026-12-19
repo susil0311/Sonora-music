@@ -82,12 +82,12 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
     val lightEffects by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val social = state.whispers?.social?.collectAsStateWithLifecycle()?.value
     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(26.dp))
-        .background(lerp(Color.Black, accent, .45f))) {
+        .background(lerp(Color.Black, accent, .32f))) {
         if (!lightEffects) song?.thumbnailUrl?.let { url ->
             AsyncImage(url, null, Modifier.matchParentSize().blur(28.dp), contentScale = ContentScale.Crop, alpha = .4f)
         }
         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
-            Color.Black.copy(alpha = .32f), Color.Black.copy(alpha = .8f)))).padding(18.dp)) {
+            Color.Black.copy(alpha = .18f), Color.Black.copy(alpha = .85f)))).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy((-9).dp)) {
                     state.members.take(4).forEach { ListenerFace(it, social, lerp(accent, Color.White, .5f), 34.dp, reduced) }

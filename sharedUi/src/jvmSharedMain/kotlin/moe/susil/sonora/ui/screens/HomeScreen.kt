@@ -214,6 +214,8 @@ fun HomeScreen(
     displayFlags: Int = 0,
     pageFailed: Boolean = false,
     retryPage: () -> Unit = {},
+    heading: String? = null,
+    openPassport: (() -> Unit)? = null,
 ) {
     // Keep the fade outside the lazy item so scrolling back doesn't replay it.
     val greetingAlpha = remember { Animatable(if (animateGreeting) 0f else 1f) }
@@ -254,6 +256,15 @@ fun HomeScreen(
                 item(key = "home-header") {
                     Column {
                         HomeBrand(title, replayYear, brandHeight, brandEndInset, brandStyle, brandLogoModifier)
+                        if (heading != null) Row(
+                            Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.displayLarge)
+                            if (openPassport != null) androidx.compose.material3.TextButton(onClick = openPassport) {
+                                Text("Passport ↗")
+                            }
+                        }
                         if ((displayFlags and 4) == 0) {
                             HomeGreeting(
                                 greetingName = greetingName,
@@ -299,7 +310,7 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        AsyncImage(dailyPick.thumbnailUrl, null, Modifier.size(54.dp).clip(RoundedCornerShape(12.dp)),
+                        AsyncImage(dailyPick.thumbnailUrl, null, Modifier.size(68.dp).clip(RoundedCornerShape(16.dp)),
                             contentScale = ContentScale.Crop)
                         Column(Modifier.weight(1f)) {
                             Text(if (greetingHour in 6..18) "From your Replay" else "After Dark · From your Replay",

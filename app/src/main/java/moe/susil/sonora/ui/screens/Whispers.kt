@@ -736,11 +736,11 @@ private fun WhisperBubble(
         Column(Modifier.weight(1f, fill = false).widthIn(max = 300.dp),
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy((-6).dp)) {
-            Column(Modifier.clip(RoundedCornerShape(19.dp, 19.dp, if (mine) 6.dp else 19.dp, if (mine) 19.dp else 6.dp))
-                .background(if (mine) lerp(glass, accent, .30f) else glass)
+            Column(Modifier.clip(RoundedCornerShape(22.dp, 22.dp, if (mine) 8.dp else 22.dp, if (mine) 22.dp else 8.dp))
+                .background(if (mine) lerp(glass, accent, .22f) else glass)
                 .combinedClickable(onClick = { actions = !actions }, onLongClick = { actions = true },
                     onDoubleClick = { if (live) ListenTogether.whisper(room, "reaction", "❤️", entry.id) })
-                .padding(horizontal = 13.dp, vertical = 8.dp)) {
+                .padding(horizontal = 15.dp, vertical = 10.dp)) {
                 if (!mine && !grouped) Text((if (member?.isHost ?: entry.host) "♛  " else "") + entry.name,
                     color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 if (entry.target.isNotBlank()) ReplyQuote(parent, accent, Modifier.padding(vertical = 4.dp))

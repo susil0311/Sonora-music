@@ -68,6 +68,7 @@ fun ExploreScreen(
     modifier: Modifier = Modifier,
     /** The big "Explore" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
+    discovery: (@Composable () -> Unit)? = null,
 ) {
     PullToRefresh(
         refreshing = refreshing,
@@ -99,6 +100,7 @@ fun ExploreScreen(
                         )
                     }
                 }
+                if (discovery != null) item(key = "discovery") { discovery() }
                 when (state) {
                     UiState.Loading -> item { ExploreSkeletonRows(columns) }
                     is UiState.Error -> item {

@@ -159,6 +159,7 @@ internal fun ListeningPassport(
     var newest by remember { mutableStateOf(true) }
     var days by remember { mutableIntStateOf(30) }
     var remove by remember { mutableStateOf<PassportEntry?>(null) }
+    var reveal by remember { mutableStateOf<PassportEntry?>(null) }
     var editNote by remember { mutableStateOf<PassportEntry?>(null) }
     var capsuleDraft by remember { mutableStateOf("") }
     var savedMix by remember { mutableStateOf<Pair<String, List<Song>>?>(null) }
@@ -215,7 +216,7 @@ internal fun ListeningPassport(
                 .background(if (night || mix == "After Dark" && page == Page.Mixes) Color(0xff302747) else colors.primary)) {
                 cover?.let { AsyncImage(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
                 Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(.4f), Color.Black.copy(.8f)))).padding(18.dp)) {
-                    Text("SONORA   /   PASSPORT      ·      ${today.format(DateTimeFormatter.ofPattern("MMM yyyy"))}", color = Color.White, style = OnboardingType.mono(11))
+                    Text("SONORA PASSPORT   ·   ${today.format(DateTimeFormatter.ofPattern("MMM yyyy"))}", color = Color.White, style = OnboardingType.mono(11))
                     Text(name.ifBlank { "My music" }, style = OnboardingType.display(28, 35, italic = true), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     month?.let { Text("${it.minutes} min   ·   ${it.totalPlays} plays   ·   ${it.distinctArtists} artists", color = Color.White, style = MaterialTheme.typography.bodyMedium) }
                 }
@@ -319,6 +320,13 @@ internal fun ListeningPassport(
                             }
                             Text(stamp, style = OnboardingType.display(24, 30, italic = true))
                             Text("${stats.totalPlays} lifetime plays · ${stats.distinctSongs} tracks")
+                            TextButton(onClick = {
+                                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_TEXT, "My Sonora Passport · "+stats.totalPlays+" plays · "+stats.distinctSongs+" songs · "+stats.distinctArtists+" artists")
+                                }
+                                context.startActivity(android.content.Intent.createChooser(send, "Share listening stats"))
+                            }) { Text("Share listening stats") }
                             val levels = listOf(10, 50, 100, 500, 1000, 5000)
                             val stamps = levels.filter { it <= stats.totalPlays }
                             if (stamps.isNotEmpty()) {
@@ -387,7 +395,9 @@ internal fun ListeningPassport(
                     }
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                         .background(if (row.key in selected) colors.secondaryContainer else colors.surfaceVariant.copy(.32f))
-                        .clickable(enabled = !locked) { onPlay(listOf(row.song), 0, row.at) }
+                        .clickable(enabled = !locked) {
+                            if (page == Page.Capsule) reveal = row else onPlay(listOf(row.song), 0, row.at)
+                        }
                         .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!locked) Checkbox(row.key in selected, { selected = if (it) selected + row.key else selected - row.key })
                         else Spacer(Modifier.width(12.dp))
@@ -425,6 +435,21 @@ internal fun ListeningPassport(
                 }
             }
         }
+    }
+    reveal?.let { row ->
+        AlertDialog(onDismissRequest = { reveal = null },
+            title = { Text("Your time capsule") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AsyncImage(row.song.thumbnailUrl, null, Modifier.fillMaxWidth().aspectRatio(1f)
+                        .clip(RoundedCornerShape(22.dp)), contentScale = ContentScale.Crop)
+                    Text(row.song.title, style = MaterialTheme.typography.headlineMedium)
+                    Text(row.song.artist)
+                    if (row.note.isNotBlank()) Text(row.note, style = MaterialTheme.typography.bodyLarge)
+                }
+            },
+            confirmButton = { TextButton(onClick = { reveal = null; onPlay(listOf(row.song), 0, row.at) }) { Text("Play") } },
+            dismissButton = { TextButton(onClick = { reveal = null }) { Text("Close") } })
     }
     editNote?.let { row ->
         var draft by remember(row.key) { mutableStateOf(row.note) }

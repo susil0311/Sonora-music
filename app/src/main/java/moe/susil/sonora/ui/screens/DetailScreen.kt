@@ -221,7 +221,7 @@ private const val SONGS_PER_COLUMN = 4
 private const val ARTIST_ROW_MAX_ITEMS = 5
 
 /** The artist photo, very slightly taller than it is wide. */
-private const val ARTIST_PHOTO_RATIO = 0.95f
+private const val ARTIST_PHOTO_RATIO = 1.06f
 
 /** The framed sleeve on a release page, as a fraction of the page width. */
 private const val SLEEVE_FRACTION = 0.76f
@@ -229,7 +229,7 @@ private const val SLEEVE_FRACTION = 0.76f
 /** ...and of its height, so a landscape window still shows the title under it. */
 private const val SLEEVE_MAX_HEIGHT = 0.5f
 
-private val SLEEVE_SHAPE = RoundedCornerShape(12.dp)
+private val SLEEVE_SHAPE = RoundedCornerShape(22.dp)
 private val SLEEVE_SHADOW = 18.dp
 
 /**
@@ -248,11 +248,11 @@ private val FULL_BLEED_TITLE_OVERLAP = 44.dp
 
 /** Shuffle and Add to Library either side of the release page's Play pill. */
 private val RELEASE_SIDE_BUTTON = 50.dp
-private val RELEASE_ACTION_GAP = 14.dp
+private val RELEASE_ACTION_GAP = 9.dp
 
 /** Past this the Play pill stops growing, so a tablet doesn't get a bar. */
 private val RELEASE_ACTIONS_MAX_WIDTH = 420.dp
-private val PILL_SHAPE = RoundedCornerShape(12.dp)
+private val PILL_SHAPE = RoundedCornerShape(24.dp)
 
 /**
  * Where the search field sits once it is open — directly under the header,
@@ -1280,18 +1280,19 @@ private fun ReleaseHeader(
                     }
                     return@Row
                 }
-                CircleIconButton(
-                    icon = SonoraIcons.Shuffle,
-                    contentDescription = stringResource(R.string.shuffle),
-                    onClick = onShuffle,
-                    haptic = Haptic.Resume,
-                    size = RELEASE_SIDE_BUTTON,
-                )
                 ActionPill(
                     icon = SonoraIcons.Play,
                     label = stringResource(R.string.play),
                     onClick = onPlay,
                     filled = true,
+                    size = RELEASE_SIDE_BUTTON,
+                    modifier = Modifier.weight(1f),
+                )
+                ActionPill(
+                    icon = SonoraIcons.Shuffle,
+                    label = stringResource(R.string.shuffle),
+                    onClick = onShuffle,
+                    filled = false,
                     size = RELEASE_SIDE_BUTTON,
                     modifier = Modifier.weight(1f),
                 )
@@ -1936,7 +1937,7 @@ private val SOFT_FOOT_MASK = Brush.verticalGradient(
  * strength — a blur that leaves them reads as a blurred photograph, and a
  * blurred photograph next to a flat colour is still two surfaces.
  */
-private val SOFT_FOOT_BLUR = 48.dp
+private val SOFT_FOOT_BLUR = 36.dp
 
 /**
  * Shuffle • Play • Star — the artist page's action row, as Apple Music lays
@@ -2052,13 +2053,13 @@ private fun ActionPill(
                 haptics.play(Haptic.Resume)
                 onClick()
             }
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = null,
+            contentDescription = label,
             tint = content,
             modifier = Modifier.size(18.dp),
         )

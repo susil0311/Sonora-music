@@ -237,6 +237,7 @@ fun SettingsScreen(
     onOpenSection: (SettingsCategory) -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
+    profileCard: (@Composable () -> Unit)? = null,
     lyricsStyle: Pair<Float, Boolean>? = null,
     onLyricsStyleChange: (Float, Boolean) -> Unit = { _, _ -> },
 ) {
@@ -665,6 +666,7 @@ fun SettingsScreen(
             // The categories, each a page of its own — until there is a query,
             // when their rows answer here instead (below).
             if (!searching) {
+                profileCard?.invoke()
                 SettingsCategoryList(onOpen = onOpenSection)
                 if (watchAvailable) {
                     SettingsGroup {
@@ -1268,6 +1270,9 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
+            row("Browse palette", "accent", "dynamic", "classic", "midnight", "pearl", "aurora") {
+                moe.susil.sonora.BrowseChoices()
+            }
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
@@ -3057,15 +3062,15 @@ internal fun SettingsRow(
             Icon(
                 painter = iconPainter,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(ICON_SIZE),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(11.dp)).padding(7.dp),
             )
         } else if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(ICON_SIZE),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(11.dp)).padding(7.dp),
             )
         }
         Spacer(Modifier.width(ICON_GAP))
@@ -3231,8 +3236,8 @@ internal fun SliderRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(ICON_SIZE),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(11.dp)).padding(7.dp),
             )
             Spacer(Modifier.width(ICON_GAP))
             Column(Modifier.weight(1f)) {
@@ -3371,6 +3376,7 @@ private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
             SettingsRow(
                 icon = category.icon,
                 title = stringResource(category.title),
+                trailing = { Chevron() },
                 onClick = { onOpen(category) },
             )
         }

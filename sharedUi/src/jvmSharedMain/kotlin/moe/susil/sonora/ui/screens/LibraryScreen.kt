@@ -161,10 +161,10 @@ fun LibraryScreen(
                     )
                 }
             }
-            item(key = "replay") { replay() }
             if (links.isNotEmpty()) {
                 item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
             }
+            item(key = "replay") { replay() }
             if (deviceItems.isNotEmpty()) {
                 item(key = "library-on-device") {
                     val onDeviceShelf = HomeShelf(title = onDevice, items = deviceItems)
@@ -264,13 +264,13 @@ data class LibraryLink(val item: ShelfItem, val icon: ImageVector, val logo: Dra
  */
 @Composable
 private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
-    Column(Modifier.padding(top = 4.dp, bottom = 22.dp)) {
+    Column(Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(22.dp))) {
         links.forEachIndexed { index, link ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 54.dp)
+                    .heightIn(min = 58.dp)
                     .clickable { onClick(link.item) }
                     .padding(horizontal = PAGE_GUTTER),
             ) {
@@ -287,7 +287,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                     Icon(
                         imageVector = link.icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = listOf(MaterialTheme.colorScheme.primary, Color(0xFF9272EF), Color(0xFF239E9C), Color(0xFFDB7345))[index % 4],
                         modifier = Modifier.size(LINK_ICON_SIZE),
                     )
                 }
@@ -454,6 +454,7 @@ fun LibraryGridPage(
     playlistScope: String? = null,
     onSetPins: ((List<String>) -> Unit)? = null,
     pinLimit: Int = 5,
+    folderMenu: (@Composable ((Set<String>?) -> Unit) -> Unit)? = null,
 ) {
     var draftPins by remember(shelf.title, playlistScope, searching) { mutableStateOf<List<String>?>(null) }
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
@@ -464,8 +465,13 @@ fun LibraryGridPage(
     val ordered = remember(shelf, pinnedPlaylists, librarySort, customPlaylistIds) {
         shelf.inLibraryOrder(pinnedPlaylists, librarySort, customPlaylistIds).items
     }
+    var folder by remember(playlistScope, searching) { mutableStateOf<Set<String>?>(null) }
+    var columns by rememberSaveable(shelf.title) { mutableStateOf(0) }
+    val filtered = remember(ordered, folder) {
+        folder?.let { ids -> ordered.filter { it.browseId in ids } } ?: ordered
+    }
     val visible = if (playlists) {
-        rememberFilteredPlaylists(ordered, query) { "${it.title} ${it.subtitle}" }
+        rememberFilteredPlaylists(filtered, query) { "${it.title} ${it.subtitle}" }
     } else ordered
     val cardKeys = remember(visible) { shelfCardKeys(visible) }
     val canCreate = onNewPlaylist != null && query.isBlank()
@@ -479,7 +485,15 @@ fun LibraryGridPage(
                     .padding(horizontal = PAGE_GUTTER), verticalAlignment = Alignment.CenterVertically) {
                     val pins = draftPins
                     if (pins == null) {
-                        androidx.compose.material3.TextButton(onClick = { draftPins = pinnedPlaylists }) { Text("Manage pins") }
+                        androidx.compose.foundation.lazy.LazyRow {
+                            item { folderMenu?.invoke { folder = it } }
+                            item { androidx.compose.material3.TextButton(onClick = { draftPins = pinnedPlaylists }) { Text("Manage pins") } }
+                            if (gridView) item {
+                                androidx.compose.material3.TextButton(onClick = { columns = if ((if (columns == 0) grid.columns else columns) == 2) 3 else 2 }) {
+                                    Text("Columns · " + (if (columns == 0) grid.columns else columns))
+                                }
+                            }
+                        }
                     } else {
                         Text("Pinned ${pins.size}/$pinLimit", Modifier.weight(1f))
                         androidx.compose.material3.TextButton(onClick = { draftPins = null }) { Text("Cancel") }
@@ -497,7 +511,7 @@ fun LibraryGridPage(
                 )
             }
             LazyVerticalGrid(
-                columns = GridCells.Fixed(if (gridView) grid.columns else 1),
+                columns = GridCells.Fixed(if (!gridView) 1 else if (columns > 0) columns else grid.columns),
                 state = gridState,
                 contentPadding = if (searching || manage) PaddingValues(bottom = contentPadding.calculateBottomPadding()) else contentPadding,
                 horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),

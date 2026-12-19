@@ -1602,6 +1602,12 @@ private fun SonoraApp(
         )
     }
 
+    val navTabs = remember(tabs) { tabs.filterIndexed { i, _ -> i != TAB_RADIO } }
+    val navIndex = when (selectedTab) {
+        TAB_RADIO -> TAB_EXPLORE
+        TAB_LIBRARY, TAB_SEARCH -> selectedTab - 1
+        else -> selectedTab
+    }
     val scope = rememberCoroutineScope()
 
     // Copies tracks to the WebDAV server, leaving the local files alone.
@@ -3280,7 +3286,7 @@ private fun SonoraApp(
     val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() ||
         selectedMoodGenre != null || selectedTab != TAB_HOME
     val goBack: () -> Unit = {
-        if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
+        if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = if (selectedTab == TAB_RADIO) TAB_EXPLORE else TAB_HOME
     }
 
     Box(
@@ -3344,6 +3350,7 @@ private fun SonoraApp(
                 .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
+                BrowseDesign(player.song?.thumbnailUrl) {
                 AnimatedContent(
                     // Whatever is on top of the back stack — see [AppNavigator].
                     targetState = when {
@@ -3382,14 +3389,15 @@ private fun SonoraApp(
                             (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
                         val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
                             (target.isShowAll() && initial == libraryTab)
-                        if (tabSwap || libraryShowAllSwap) {
+                        if (reducePlayerMotion || libraryShowAllSwap) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(180))
+                            fadeIn(tween(if (tabSwap) 150 else 220)) togetherWith fadeOut(tween(130))
                         }
                     },
                     modifier = Modifier
                         .hazeSource(hazeState)
+                        .background(MaterialTheme.colorScheme.background)
                         .then(
                             if (glassActive) {
                                 Modifier
@@ -3517,6 +3525,7 @@ private fun SonoraApp(
                                     customPlaylistIds = customPlaylistIds.takeIf { isPlaylists },
                                     searching = isPlaylists && playlistSearching,
                                     playlistScope = playlistOrderScope,
+                                    folderMenu = { filter -> playlistOrderScope?.let { accountScope -> FolderMenu(accountScope, playlistsShelf.items, filter) } },
                                     onSetPins = AppSettings::setPinnedPlaylists,
                                     pinLimit = AppSettings.MAX_PINNED_PLAYLISTS,
                                 )
@@ -3700,6 +3709,9 @@ private fun SonoraApp(
                                 },
                                 onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
                                 onLyricsSources = { showLyricsSources = true },
+                                profileCard = {
+                                    PassportLink { showPassport = true }
+                                },
                                 lyricsStyle = lyricScale to lyricCenter,
                                 onLyricsStyleChange = { size, center ->
                                     lyricScale = size
@@ -4030,12 +4042,14 @@ private fun SonoraApp(
                                 } else Modifier,
                                 brandHeight = TopBarContentHeight,
                                 brandStyle = moe.susil.sonora.ui.onboarding.OnboardingType.display(
-                                    size = 32, lineHeight = 38, italic = true,
+                                    size = 25, lineHeight = 32, italic = true,
                                 ),
                                 brandEndInset = homeActionsInset(updateNotice != null),
                                 onLoadMore = if (selectedHomeChip != null) viewModel::loadMoreHomeChip else viewModel::loadMoreHome,
                                 loadingMore = if (selectedHomeChip != null) homeChipLoadingMore else homeLoadingMore,
-                                chips = homeChips,
+                                heading = homeLabel,
+                                openPassport = { showPassport = true },
+                                chips = if (selectedHomeChip == null) emptyList() else homeChips,
                                 selectedChip = selectedHomeChip,
                                 onChipSelect = if (hideHomeChips) null else { chip ->
                                     viewModel.selectHomeChip(chip)
@@ -4117,6 +4131,17 @@ private fun SonoraApp(
                                     contentPadding = listPadding,
                                 )
                             } ?: ExploreScreen(
+                                discovery = {
+                                    val categories = if (hideHomeChips) emptyList() else homeChips
+                                    BrowseRail(listOf(radioLabel) + categories.map { it.title }) { index ->
+                                        if (index == 0) selectedTab = TAB_RADIO
+                                        else {
+                                            viewModel.selectHomeChip(categories[index - 1])
+                                            selectedTab = TAB_HOME
+                                            scope.launch { homeListState.scrollToItem(0) }
+                                        }
+                                    }
+                                },
                                 state = exploreState,
                                 listState = exploreListState,
                                 onCategoryClick = viewModel::openMoodGenre,
@@ -4127,6 +4152,12 @@ private fun SonoraApp(
                                 contentPadding = listPadding,
                             )
                             TAB_SEARCH -> SearchScreen(
+                                browse = {
+                                    BrowseRail(listOf("Tamil", "Hindi", "Telugu", "English", "Malayalam", "Kannada")) { index ->
+                                        viewModel.onQueryChange(listOf("Tamil", "Hindi", "Telugu", "English", "Malayalam", "Kannada")[index] + " music")
+                                        viewModel.submitSearch()
+                                    }
+                                },
                                 query = query,
                                 onQueryChange = viewModel::onQueryChange,
                                 filter = filter,
@@ -4391,6 +4422,8 @@ private fun SonoraApp(
                             pageStates.SaveableStateProvider(key, pageContent)
                         }
                     }
+                }
+
                 }
 
                 // The top-bar footprint is transparent on every page so the
@@ -4877,7 +4910,8 @@ private fun SonoraApp(
                 // One tab handler, whichever bar is drawing it.
                 // A tab is a fresh start: everything pushed over the old one —
                 // routes and release pages alike — goes with it.
-                val onTabSelected: (Int) -> Unit = { index ->
+                val onTabSelected: (Int) -> Unit = { slot ->
+                    val index = if (slot >= TAB_RADIO) slot + 1 else slot
                     navigator.clear()
                     viewModel.closeMoodGenre()
                     selectedTab = index
@@ -4897,6 +4931,7 @@ private fun SonoraApp(
                 val onActiveTabTap: () -> Unit = fun() {
                     // Capture overlay state at tap time, before any navigation handler clears it.
                     if (route != null || detail != null || selectedMoodGenre != null) return
+                    if (selectedTab == TAB_RADIO) { selectedTab = TAB_EXPLORE; return }
                     if (selectedTab == TAB_SEARCH) return
                     haptics.play(Haptic.Select)
                     scrollJob?.cancel()
@@ -4919,8 +4954,8 @@ private fun SonoraApp(
                     // controls dock into the tab bar rather than riding above it,
                     // and the pair folds together on scroll. See [GlassNavBar].
                     GlassNavBar(
-                        tabs = tabs,
-                        selectedIndex = selectedTab,
+                        tabs = navTabs,
+                        selectedIndex = navIndex,
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
                         song = player.song,
@@ -4987,8 +5022,8 @@ private fun SonoraApp(
                         Spacer(Modifier.height(8.dp))
                     }
                     FloatingBottomBar(
-                        tabs = tabs,
-                        selectedIndex = selectedTab,
+                        tabs = navTabs,
+                        selectedIndex = navIndex,
                         hazeState = hazeState,
                         onTabSelected = onTabSelected,
                         onActiveTabTap = onActiveTabTap,
@@ -6620,6 +6655,7 @@ private fun SonoraApp(
                         showAccountSelector = false
                         navigator.push(AppRoute.Settings)
                     },
+                    onPassport = { showAccountSelector = false; showPassport = true },
                     onDismiss = { showAccountSelector = false },
                 )
             }
