@@ -33,6 +33,7 @@ Sonora is an independent fork of [BitChord](https://github.com/kushagrasinghx/Bi
 ### Lyrics, sharing, and listening together
 
 - **Lyrics that follow the music.** Sing along with word-synced lyrics where timing is available, or share a lyric card as an image or video.
+- **Set songs as ringtones.** Pick a section, preview it, and save it as your phone ringtone with a dedicated audio quality choice.
 - **Share playlists as images.** Export a Sonora-branded card with cover art, author and description where available, track count, and a preview of the first four tracks.
 - **Listen Together.** Start a room, invite friends with a link or code, and listen in sync. [Server documentation](backend/README.md)
 - **Listening activity.** Revisit your listening history and recap, scrobble to Last.fm or ListenBrainz, and share what’s playing through Discord Rich Presence.
@@ -51,6 +52,7 @@ Get the Android APK from a successful run on [GitHub Actions](https://github.com
 - **BitChord.** The foundation of Sonora. Credit and thanks to Kushagra Singh and everyone who contributed upstream. [Upstream repository](https://github.com/kushagrasinghx/BitChord) · [BitChord contributors](https://github.com/kushagrasinghx/BitChord/graphs/contributors)
 - **Audio extensions and USB audio.** Thanks to the UMtify project and extension authors for the Qobuz and Lossless FLAC packages, and to Mornye for its JioSaavn extension and USB audio reference. [Mornye extensions](https://github.com/mornyeapp/Mornye-Extension) · [Mornye](https://github.com/mornyeapp/Mornye)
 - **Lyrics animation and providers.** Thanks to binimum for the lyrics animation reference and to lrc.red, BiniLyrics, BetterLyrics, LyricsPlus, SimpMusic, Unison, LastWave Lyrics, Megalobiz, KuGou, LRCLIB, and Genius for their work on lyrics. [Lyrics animation reference](https://github.com/binimum/am-lyrics)
+- **Ringtone feature inspiration.** Thanks to [Echo Music](https://github.com/EchoMusicApp/Echo-Music) for the ringtone editor reference; Sonora uses its own source resolver, trimming and design.
 - **Sonora contributors.** Thank you to everyone who has helped build, test, or improve the app. [Sonora contributors](https://github.com/susil0311/Sonora-music/graphs/contributors)
 
 ## Contributing

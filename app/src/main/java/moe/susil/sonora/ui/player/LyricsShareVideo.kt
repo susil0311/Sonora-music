@@ -490,7 +490,7 @@ private suspend fun transform(
  * Gentle linear PCM fade-in/fade-out on trimmed shared clips so audio never clicks or cuts sharply.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
-private class EdgeFadeAudioProcessor(
+internal class EdgeFadeAudioProcessor(
     private val durationMs: Long,
     private val fadeInMs: Long,
     private val fadeOutMs: Long,

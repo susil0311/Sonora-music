@@ -113,6 +113,7 @@ fun SongActionsMenu(
     onRequestSong: (() -> Unit)? = null,
     onStartRadio: () -> Unit,
     onDownload: () -> Unit,
+    onSetRingtone: (() -> Unit)? = null,
     /**
      * Copies this track to the WebDAV server. Null hides the row — the caller
      * passes one only for a readable device file while a server is
@@ -362,6 +363,14 @@ fun SongActionsMenu(
             ActionRow(icon = SfIcons.GraphicEq, label = "Request in Whispers", accent = palette.accent, onClick = onRequestSong)
         }
         DownloadRow(song, palette, isOffline, onDownload)
+        onSetRingtone?.let {
+            ActionRow(
+                icon = SfIcons.MusicNote,
+                label = stringResource(R.string.ringtone_set),
+                accent = palette.accent,
+                onClick = it,
+            )
+        }
         onRemoveFromCache?.let {
             ActionRow(
                 icon = SfIcons.Trash,

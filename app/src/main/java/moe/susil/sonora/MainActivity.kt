@@ -785,6 +785,7 @@ private fun SonoraApp(
     var showSpotifyLogin by remember { mutableStateOf(false) }
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
+    var ringtoneTarget by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
      * Whether the track menu that is up was opened from the player.
@@ -5220,6 +5221,10 @@ private fun SonoraApp(
                     songActions = null
                 }) else null,
                 onStartRadio = { startRadio(song); songActions = null },
+                onSetRingtone = {
+                    songActions = null
+                    ringtoneTarget = song
+                },
                 // Stays open: the row it replaces itself with is the
                 // progress, and closing the sheet would hide the only
                 // answer to "did that work?".
@@ -5805,6 +5810,10 @@ private fun SonoraApp(
                     onDismiss = { finish(false) },
                 )
             }
+        }
+
+        ringtoneTarget?.let { target ->
+            moe.susil.sonora.ringtone.RingtoneDialog(target) { ringtoneTarget = null }
         }
 
         // ---- Pick which credited artist to open ----

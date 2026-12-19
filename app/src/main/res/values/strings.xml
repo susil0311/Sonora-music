@@ -1920,4 +1920,32 @@
     <string name="lyrics_appearance_default_summary">Default text size</string>
     <string name="lyrics_appearance_large_summary">Large text</string>
     <string name="lyrics_appearance_centered_summary">%1$s · Centered</string>
+    <!-- Ringtone editor -->
+    <string name="ringtone_set">Set as ringtone</string>
+    <string name="ringtone_quality">Ringtone quality</string>
+    <string name="ringtone_standard">Standard</string>
+    <string name="ringtone_high">High</string>
+    <string name="ringtone_best">Best available source</string>
+    <string name="ringtone_bitrate">Target %1$d kbps AAC</string>
+    <string name="ringtone_quality_hint">Best available prefers lossless source audio, if accessible. All clips are saved as compatible AAC ringtones. This does not change playback or download quality.</string>
+    <string name="ringtone_prepare">Prepare audio</string>
+    <string name="ringtone_preparing">Preparing audio…</string>
+    <string name="ringtone_trim">Choose a section</string>
+    <string name="ringtone_start">Start %1$s</string>
+    <string name="ringtone_length">Length %1$s</string>
+    <string name="ringtone_end">End %1$s</string>
+    <string name="ringtone_seconds">%1$d sec</string>
+    <string name="ringtone_preview">Preview selection</string>
+    <string name="ringtone_stop_preview">Stop preview</string>
+    <string name="ringtone_exporting">Creating ringtone…</string>
+    <string name="ringtone_applying">Applying ringtone…</string>
+    <string name="ringtone_saved">Ringtone saved</string>
+    <string name="ringtone_applied">Your new ringtone is set</string>
+    <string name="ringtone_permission_hint">Allow Sonora to modify system settings to make this your phone ringtone. The clip is already saved in Ringtones.</string>
+    <string name="ringtone_permission_required">Permission is needed to set the default ringtone. Your clip is saved.</string>
+    <string name="ringtone_storage_required">Storage permission is needed to save a ringtone on this Android version.</string>
+    <string name="ringtone_prepare_failed">Audio could not be prepared. Try another quality or check your source.</string>
+    <string name="ringtone_preview_failed">This selection could not be previewed.</string>
+    <string name="ringtone_export_failed">The ringtone could not be created. Try again or choose another quality.</string>
+    <string name="ringtone_apply_failed">The ringtone was saved, but could not be applied. Try again or choose it in system sound settings.</string>
 </resources>
