@@ -728,7 +728,7 @@
     <string name="source_matching">تطبیق منبع</string>
     <string name="upgrade_length_slack">تلرانس طول قطعه</string>
     <string name="upgrade_length_slack_subtitle">حداکثر اختلاف مدت‌زمان مجاز برای پخش جایگزین</string>
-    <string name="upgrade_length_slack_footer">تلرانس بزرگ‌تر تطبیق‌های بیشتری را می‌پذیرد؛ تلرانس کوچک‌تر سخت‌گیرانه‌تر است. پیش‌فرض ۵ ثانیه است.</string>
+    <string name="upgrade_length_slack_footer">تلرانس بزرگ‌تر تطبیق‌های بیشتری را می‌پذیرد؛ تلرانس کوچک‌تر سخت‌گیرانه‌تر است. پیش‌فرض %1$d ثانیه است.</string>
     <string name="seconds_short">%1$d ثانیه</string>
     <string name="spdc_token">توکن sp_dc</string>
     <string name="spotify_canvas_setup">راه‌اندازی اسپاتیفای</string>

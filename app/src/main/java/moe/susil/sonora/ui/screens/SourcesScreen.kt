@@ -386,7 +386,7 @@ fun SourcesScreen(
 
         SettingsGroup(
             header = stringResource(R.string.source_matching),
-            footer = stringResource(R.string.upgrade_length_slack_footer),
+            footer = stringResource(R.string.upgrade_length_slack_footer, AppSettings.DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS),
         ) {
             SliderRow(
                 icon = SfIcons.Tune,

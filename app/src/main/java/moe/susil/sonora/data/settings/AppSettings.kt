@@ -247,7 +247,7 @@ object AppSettings {
     val upgradeLengthSlackSeconds = MutableStateFlow(DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS)
 
     /** Maximum wait for optional online source lookups, never for the decoder itself. */
-    val streamSearchTimeoutSeconds = MutableStateFlow(20)
+    val streamSearchTimeoutSeconds = MutableStateFlow(DEFAULT_STREAM_SEARCH_TIMEOUT_SECONDS)
     val streamSearchTimeoutMs: Long get() = streamSearchTimeoutSeconds.value * 1_000L
 
     /**
@@ -1242,7 +1242,7 @@ object AppSettings {
             KEY_UPGRADE_LENGTH_SLACK_SECONDS,
             DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS,
         ).coerceIn(MIN_UPGRADE_LENGTH_SLACK_SECONDS, MAX_UPGRADE_LENGTH_SLACK_SECONDS)
-        streamSearchTimeoutSeconds.value = prefs.getInt(KEY_STREAM_SEARCH_TIMEOUT, 20).coerceIn(5, 30)
+        streamSearchTimeoutSeconds.value = prefs.getInt(KEY_STREAM_SEARCH_TIMEOUT, DEFAULT_STREAM_SEARCH_TIMEOUT_SECONDS).coerceIn(5, 30)
         migrateDownloadQuality()
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
@@ -2818,7 +2818,8 @@ object AppSettings {
     const val MIN_LYRICS_OFFSET_MS = -5_000
     const val MAX_LYRICS_OFFSET_MS = 5_000
 
-    const val DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS = 5
+    const val DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS = 7
+    private const val DEFAULT_STREAM_SEARCH_TIMEOUT_SECONDS = 7
     const val MIN_UPGRADE_LENGTH_SLACK_SECONDS = 0
     const val MAX_UPGRADE_LENGTH_SLACK_SECONDS = 10
 
