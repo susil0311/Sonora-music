@@ -1828,7 +1828,7 @@ object Downloads {
      * have the recording.
      *
      * The comparison with playback is no longer the right one and is worth
-     * stating plainly: `PlaybackService.SUBSTITUTE_TIMEOUT_MS` is short because
+     * stating plainly: `AppSettings.streamSearchTimeoutMs` is short because
      * a listener is staring at a paused player. Nothing is waiting here, the
      * answer becomes a permanent file, and re-fetching it later costs the whole
      * download again.

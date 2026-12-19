@@ -98,6 +98,10 @@ class QobuzExtensionTest {
                         var u = JSON.stringify({ track_id: 226409273, duration: 359, url: "https://cdn.example/track.flac", format_id: 6, mime_type: "audio/flac", sampling_rate: 44.1, bit_depth: 16 });
                         return { ok: true, status: 200, body: u, json: function() { return JSON.parse(u); } };
                       }
+                      if (url.indexOf('/qobuz/tracks/2/file-url?format_id=6') >= 0) {
+                        var cd = { url: "https://cdn.example/cd.flac", format_id: 6, mime_type: "audio/flac", sample_rate: 44.1, bit_depth: 16 };
+                        return { ok: true, status: 200, json: function() { return cd; } };
+                      }
                       return { ok: false, status: 404, body: "", json: function() { return null; } };
                     }
                   }
@@ -115,7 +119,8 @@ class QobuzExtensionTest {
                           hasSearch: typeof __hooks['searchTracks'] === 'function',
                           hasAudio: typeof __hooks['audio-source'] === 'function',
                           search: __hooks['searchTracks']('Munbe Vaa', 5),
-                          stream: __hooks['audio-source']({ title: 'Munbe Vaa', artist: 'A.R. Rahman', durationMs: 359000 })
+                          stream: __hooks['audio-source']({ title: 'Munbe Vaa', artist: 'A.R. Rahman', durationMs: 359000 }),
+                          fallback: __hooks['audio-source']({ qobuzId: '2' })
                         })
                         """.trimIndent(),
                         "test.js",
@@ -133,6 +138,10 @@ class QobuzExtensionTest {
             assertEquals(44_100, stream["sampleRate"]!!.jsonPrimitive.int)
             assertEquals(16, stream["bitDepth"]!!.jsonPrimitive.int)
             assertEquals("flac", stream["codec"]!!.jsonPrimitive.content)
+            val fallback = output["fallback"]!!.jsonObject
+            assertEquals("https://cdn.example/cd.flac", fallback["url"]!!.jsonPrimitive.content)
+            assertEquals("flac", fallback["codec"]!!.jsonPrimitive.content)
+            assertEquals(16, fallback["bitDepth"]!!.jsonPrimitive.int)
         } finally {
             Context.exit()
         }

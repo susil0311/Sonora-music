@@ -272,6 +272,7 @@ fun SettingsScreen(
     }
     val context = LocalContext.current
 
+    val streamSearchTimeout by AppSettings.streamSearchTimeoutSeconds.collectAsStateWithLifecycle()
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
@@ -623,6 +624,19 @@ fun SettingsScreen(
                         badge = stringResource(R.string.in_use).takeIf { metered == true },
                         value = cellularQuality.localizedLabel(),
                         onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
+                    )
+                }
+                val streamTimeoutTitle = stringResource(R.string.stream_search_timeout)
+                row(streamTimeoutTitle, "source", "lossless", "qobuz", "timeout") {
+                    SliderRow(
+                        icon = SfIcons.Clock,
+                        title = streamTimeoutTitle,
+                        subtitle = stringResource(R.string.stream_search_timeout_subtitle),
+                        value = "${streamSearchTimeout}s",
+                        sliderValue = streamSearchTimeout.toFloat(),
+                        onSliderValue = { AppSettings.setStreamSearchTimeoutSeconds(it.roundToInt()) },
+                        valueRange = 5f..30f,
+                        steps = 24,
                     )
                 }
                 // Sits with the quality ceilings rather than with Playback: it

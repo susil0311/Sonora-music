@@ -290,34 +290,6 @@ class ModuleSource(
         }
 
     /**
-     * What is really on the other end of [url], as far as anything says it.
-     *
-     * Three sources, and nothing invented between them. The mime type is the
-     * only one stated outright, and most modules don't send it. A quality
-     * label naming a lossless tier is worth taking at its word. Failing both,
-     * the URL's own extension — a guess, but the reliable one in the case that
-     * matters: a server that has quietly walked down its fallback chain hands
-     * back a link with `.128.mp3` in it, and reading that is the whole
-     * difference between noticing and playing it.
-     *
-     * Null when none of the three knows, which is left as null rather than
-     * guessed at — [kbpsFor] carries what is known about those instead.
-     */
-    private fun codecOf(mimeType: String?, quality: String?, url: String): String? {
-        mimeType?.substringAfterLast('/')?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { return it }
-        val qualityText = quality.orEmpty().uppercase(Locale.ROOT)
-        // Tidal's MAX endpoint identifies its Dolby Atmos HLS rendition as
-        // EAC3_JOC. Older module responses expose only "Dolby Atmos", so
-        // preserve its real codec instead of reducing the stream to unknown.
-        if ("ATMOS" in qualityText || "EAC3_JOC" in qualityText || "EC-3" in qualityText) return "eac3-joc"
-        if (qualityTier(quality.orEmpty()) == LOSSLESS) return "flac"
-        return url.substringBefore('?').substringAfterLast('.').lowercase(Locale.ROOT)
-            .takeIf { it in AUDIO_EXTENSIONS }
-    }
-
-    /**
      * The bitrate a module has committed to, from the number in its label, the
      * number in the URL, or the tier's own published meaning — the multi-source
      * module offers exactly `128kbps → LOW` and `320kbps → HIGH` in its
@@ -554,6 +526,38 @@ class ModuleSource(
 
         /** Below this, a capped connection is better served by the module's own small tier. */
         const val LOW_CEILING_KBPS = 128
+
+        /**
+         * What is really on the other end of [url], as far as anything says it.
+         *
+         * Three sources, and nothing invented between them. The mime type is the
+         * only one stated outright, and most modules don't send it. The URL's own extension — a guess, but the reliable one in the case that
+         * matters: a server that has quietly walked down its fallback chain hands
+         * back a link with `.128.mp3` in it, and reading that is the whole
+         * difference between noticing and playing it.
+         *
+         * Null when none of the three knows, which is left as null rather than
+         * guessed at — [kbpsFor] carries what is known about those instead.
+         */
+        internal fun codecOf(mimeType: String?, quality: String?, url: String): String? {
+            val mimeCodec = mimeType?.substringAfterLast('/')?.substringBefore(';')
+                ?.trim()?.lowercase(Locale.ROOT)?.removePrefix("x-")
+            // A generic HTTP response or manifest MIME does not identify its audio codec.
+            if (mimeCodec != null && (mimeCodec in AUDIO_EXTENSIONS || mimeCodec in setOf("mpeg", "mp4", "mp4a-latm", "eac3-joc", "ec3-joc", "ac3", "eac3", "webm"))) {
+                return if (mimeCodec == "mpeg") "mp3" else mimeCodec
+            }
+            val qualityText = quality.orEmpty().uppercase(Locale.ROOT)
+            // Tidal's MAX endpoint identifies its Dolby Atmos HLS rendition as
+            // EAC3_JOC. Older module responses expose only "Dolby Atmos", so
+            // preserve its real codec instead of reducing the stream to unknown.
+            if ("ATMOS" in qualityText || "EAC3_JOC" in qualityText || "EC-3" in qualityText) return "eac3-joc"
+            val extension = url.substringBefore('?').substringBefore('#').substringAfterLast('.')
+                .lowercase(Locale.ROOT).takeIf { it in AUDIO_EXTENSIONS }
+            if (extension != null) return extension
+            // A requested tier alone cannot prove the codec of an opaque URL.
+            return listOf("flac", "alac", "wav", "aiff", "mp3", "aac", "opus")
+                .firstOrNull { it.uppercase(Locale.ROOT) in qualityText }
+        }
 
         private val AUDIO_EXTENSIONS =
             setOf("flac", "alac", "wav", "aiff", "mp3", "m4a", "aac", "ogg", "opus", "webm")

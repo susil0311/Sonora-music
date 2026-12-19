@@ -1575,6 +1575,7 @@ class PlaybackService : MediaLibraryService() {
             }
             // Turning repeat-all back off can leave the current item at the end
             // of the queue, which is the same trigger as a normal transition.
+            player?.takeIf { it.isPlaying }?.let(::prefetchAround)
             loadAutoplayForCurrentTrack()
         }
 
@@ -6820,7 +6821,7 @@ class PlaybackService : MediaLibraryService() {
         // log from a scope that knows nothing, which is most of what a resolve
         // has to say about itself.
         val lookup = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
-            withTimeoutOrNull(SUBSTITUTE_TIMEOUT_MS) { SourceResolver.substituteForYouTube(target) }
+            withTimeoutOrNull(AppSettings.streamSearchTimeoutMs) { SourceResolver.substituteForYouTube(target) }
         }
         // Started now rather than after the modules have had their say, and
         // wrapped rather than thrown from: it is awaited only on the paths
@@ -7708,17 +7709,15 @@ class PlaybackService : MediaLibraryService() {
             if (preferredPrefetchRequest != null) cancelPrefetch()
             return
         }
-        val nextIndex = player.nextMediaItemIndex
-        val upcomingSongs = if (nextIndex != C.INDEX_UNSET) {
-            val end = (nextIndex + AudioCache.QUEUE_DEPTH - 1).coerceAtMost(player.mediaItemCount - 1)
-            // A video about to be converted plays under another id, so every
-            // byte warmed for it now would be wasted.
-            (nextIndex..end).map(player::getMediaItemAt)
-                .filterNot(MusicOnlyPlayback::wants)
-                .map { it.toSong() }
-        } else {
-            emptyList()
-        }
+        val upcomingSongs = upcomingPrefetchIndices(
+            current = player.currentMediaItemIndex,
+            itemCount = player.mediaItemCount,
+            depth = AudioCache.QUEUE_DEPTH,
+            repeatAll = player.repeatMode == Player.REPEAT_MODE_ALL,
+            repeatOne = player.repeatMode == Player.REPEAT_MODE_ONE,
+        ).map(player::getMediaItemAt)
+            .filterNot(MusicOnlyPlayback::wants)
+            .map { it.toSong() }
         // So whatever read-ahead writes for these can be named in the Cached
         // songs folder; its own requests carry nothing but an id.
         AudioCache.noteSongs(upcomingSongs)
@@ -8001,11 +8000,11 @@ class PlaybackService : MediaLibraryService() {
             if (crossfade?.isTransitioning() == true) spare?.currentMediaItem?.mediaId?.let(::add)
         }
         if (DirectSourceGate.onPlaying(audible)) AudioCache.cancelDirect()
-        if (!DirectSourceGate.isActive() || !exoPlayer.isPlaying) return
+        if (!DirectSourceGate.isActive() || !exoPlayer.isPlaying || exoPlayer.repeatMode == Player.REPEAT_MODE_ONE) return
         if (SystemClock.elapsedRealtime() - lastSeekAt < SEEK_SETTLE_MS) return
         val current = exoPlayer.currentMediaItem ?: return
         val nextIndex = exoPlayer.nextMediaItemIndex
-        if (nextIndex == C.INDEX_UNSET) return
+        if (nextIndex == C.INDEX_UNSET || nextIndex == exoPlayer.currentMediaItemIndex) return
         val next = exoPlayer.getMediaItemAt(nextIndex)
         if (MusicOnlyPlayback.wants(next)) return
         val duration = exoPlayer.duration
@@ -12071,18 +12070,6 @@ class PlaybackService : MediaLibraryService() {
         /** More room after a stall than at the start — see the load control. */
         const val RESUME_PLAYBACK_MS = 2_000
 
-
-        /**
-         * Cap on offering a YouTube track to a higher-ranked source.
-         *
-         * Nothing like [RESOLVE_TIMEOUT_MS], because the two are not the same
-         * kind of wait: that one bounds the only way to hear the track, this
-         * one bounds an optional upgrade over a stream YouTube will serve
-         * anyway. Generous enough for a cold module — index fetch, JS
-         * download, engine init, search, then the stream URL — and short
-         * enough that a dead server costs a pause rather than a stall.
-         */
-        const val SUBSTITUTE_TIMEOUT_MS = 20_000L
 
         /**
          * How much of a track has to be left for a mid-track quality swap to

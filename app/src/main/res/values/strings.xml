@@ -126,6 +126,8 @@
         <item quantity="other">Downloading %1$d songs</item>
     </plurals>
     <string name="source">Sources</string>
+    <string name="stream_search_timeout">Stream search timeout</string>
+    <string name="stream_search_timeout_subtitle">Maximum wait for an optional audio source search. Playback can start sooner with an available stream.</string>
     <string name="direct_source_stream">Direct Source Stream</string>
     <string name="direct_source_stream_in_party">Off while you\'re in a Listen Together party</string>
     <string name="lossless_audio">Lossless audio</string>

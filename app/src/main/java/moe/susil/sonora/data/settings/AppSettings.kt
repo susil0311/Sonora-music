@@ -246,6 +246,10 @@ object AppSettings {
     /** Allowed duration difference when replacing a playing stream with one from a source. */
     val upgradeLengthSlackSeconds = MutableStateFlow(DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS)
 
+    /** Maximum wait for optional online source lookups, never for the decoder itself. */
+    val streamSearchTimeoutSeconds = MutableStateFlow(20)
+    val streamSearchTimeoutMs: Long get() = streamSearchTimeoutSeconds.value * 1_000L
+
     /**
      * What a saved file should be, answered on its own terms.
      *
@@ -1238,6 +1242,7 @@ object AppSettings {
             KEY_UPGRADE_LENGTH_SLACK_SECONDS,
             DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS,
         ).coerceIn(MIN_UPGRADE_LENGTH_SLACK_SECONDS, MAX_UPGRADE_LENGTH_SLACK_SECONDS)
+        streamSearchTimeoutSeconds.value = prefs.getInt(KEY_STREAM_SEARCH_TIMEOUT, 20).coerceIn(5, 30)
         migrateDownloadQuality()
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
@@ -1589,6 +1594,12 @@ object AppSettings {
     fun setAudioQualityCellular(value: AudioQuality) {
         audioQualityCellular.value = value
         prefs.edit().putString(KEY_QUALITY_CELLULAR, value.name).apply()
+    }
+
+    fun setStreamSearchTimeoutSeconds(value: Int) {
+        val normalized = value.coerceIn(5, 30)
+        streamSearchTimeoutSeconds.value = normalized
+        prefs.edit().putInt(KEY_STREAM_SEARCH_TIMEOUT, normalized).apply()
     }
 
     fun setUpgradeLengthSlackSeconds(value: Int) {
@@ -2822,6 +2833,7 @@ object AppSettings {
     private const val KEY_QUALITY_LEGACY = "audio_quality"
     private const val KEY_QUALITY_WIFI = "audio_quality_wifi"
     private const val KEY_QUALITY_CELLULAR = "audio_quality_cellular"
+    private const val KEY_STREAM_SEARCH_TIMEOUT = "stream_search_timeout_seconds"
     private const val KEY_UPGRADE_LENGTH_SLACK_SECONDS = "upgrade_length_slack_seconds"
     private const val KEY_QUALITY_DOWNLOAD = "audio_quality_download"
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"

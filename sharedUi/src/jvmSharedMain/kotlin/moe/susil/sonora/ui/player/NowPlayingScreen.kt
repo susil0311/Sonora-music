@@ -1495,12 +1495,13 @@ fun NowPlayingScreen(
     // draw-phase layers.
     val swipeSettle = remember { Animatable(0f) }
     val swipeTargets = remember { Channel<Float>(Channel.CONFLATED) }
-    LaunchedEffect(swipeTargets) {
+    LaunchedEffect(swipeTargets, reduceMotion) {
         for (target in swipeTargets) {
             val newest = swipeTargets.tryReceive().getOrNull() ?: target
             launch {
                 if (newest != swipeSettle.targetValue) {
-                    swipeSettle.animateTo(newest, spring(stiffness = Spring.StiffnessMediumLow))
+                    if (reduceMotion) swipeSettle.snapTo(newest)
+                    else swipeSettle.animateTo(newest, spring(stiffness = Spring.StiffnessMediumLow))
                 }
             }
         }
@@ -1510,7 +1511,7 @@ fun NowPlayingScreen(
     // Signature Apple Music touch: the sleeve shrinks back while paused.
     val artScale by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.86f,
-        animationSpec = spring(
+        animationSpec = if (reduceMotion) snap() else spring(
             dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessLow,
         ),
@@ -1762,7 +1763,7 @@ fun NowPlayingScreen(
                 !settlingToSquare
         ) 1f else 0f,
         // Keep the ordinary sleeve at the square endpoint after promotion, too.
-        animationSpec = if (settlingToSquare) snap() else tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        animationSpec = if (reduceMotion || settlingToSquare) snap() else tween(durationMillis = 420, easing = FastOutSlowInEasing),
         label = "heroCanvas",
     )
     val spotifyChromeAlpha by animateFloatAsState(
@@ -2371,7 +2372,7 @@ fun NowPlayingScreen(
                         PlayerScrubber(
                             shown = shown,
                             durationMs = durationMs,
-                            loading = versionAligning || audioVersionSwitching,
+                            loading = isLoading || versionAligning || audioVersionSwitching,
                             mixing = mixing && !scrub.scrubbing,
                             transitionWindow = transitionWindow
                                 ?.takeIf { !scrub.scrubbing && it.end > it.start }
@@ -2411,7 +2412,7 @@ fun NowPlayingScreen(
                     scrub.scrubbing -> ARTWORK_DRAG_SHRINK_SCALE
                     else -> ARTWORK_EXPANDED_SCALE
                 },
-                animationSpec = tween(durationMillis = ARTWORK_SCALE_DURATION_MS, easing = ArtworkScaleEasing),
+                animationSpec = if (reduceMotion) snap() else tween(durationMillis = ARTWORK_SCALE_DURATION_MS, easing = ArtworkScaleEasing),
                 label = "landscapeArtworkScale",
             )
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
@@ -2649,7 +2650,7 @@ fun NowPlayingScreen(
                                 PlayerScrubber(
                                     shown = shown,
                                     durationMs = durationMs,
-                                    loading = versionAligning || audioVersionSwitching,
+                                    loading = isLoading || versionAligning || audioVersionSwitching,
                                     mixing = mixing && !scrub.scrubbing,
                                     transitionWindow = transitionWindow
                                         ?.takeIf { !scrub.scrubbing && it.end > it.start }
@@ -4719,7 +4720,7 @@ fun NowPlayingScreen(
                     PlayerScrubber(
                         shown = shown,
                         durationMs = durationMs,
-                        loading = versionSwitching,
+                        loading = isLoading || versionSwitching,
                         mixing = mixing && !scrub.scrubbing,
                         // Hidden while scrubbing: the planner is still describing
                         // where the transition *would* be, and a marker sitting under

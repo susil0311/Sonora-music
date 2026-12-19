@@ -753,10 +753,14 @@ class CrossfadeController(
             // The listener moving the playhead is something no half-finished
             // crossfade should survive. Nothing this class does registers here
             // any more: the handoff is a role swap, not a seek.
-            if (reason == Player.DISCONTINUITY_REASON_SEEK) bail()
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                missedCue = null
+                bail()
+            }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            missedCue = null
             // Something replaced the queue out from under the fade — a new
             // album, a new search result — or the user seeked, so the tail
             // still playing is a leftover of a session that no longer exists.
@@ -994,7 +998,7 @@ class CrossfadeController(
      * playing is left for the playing path to decide.
      */
     private fun refreshMarkerWhilePaused(player: ExoPlayer) {
-        if (!AppSettings.smartFadeEnabled.value) return
+        if (!AppSettings.smartFadeEnabled.value || missedCue != null) return
         val now = SystemClock.elapsedRealtime()
         // The mix popup reads the same plan, and someone looking at it is
         // waiting on the next answer rather than glancing at a marker.
@@ -1029,8 +1033,23 @@ class CrossfadeController(
 
     private var plannedTransition: Pair<String, Long>? = null
 
+    // A missed cue should play through natively, not keep rearming a silent deck.
+    private data class MissedCue(val current: MediaItem, val next: MediaItem)
+    private var missedCue: MissedCue? = null
+
     private fun planAutoTransition(player: ExoPlayer) {
         plannedTransition = null
+        missedCue?.let { missed ->
+            val nextIndex = player.nextMediaItemIndex
+            val samePair = player.currentMediaItem == missed.current &&
+                nextIndex in 0 until player.mediaItemCount &&
+                player.getMediaItemAt(nextIndex) == missed.next
+            if (samePair) {
+                AppSettings.smartTransitionWindow.value = null
+                return
+            }
+            missedCue = null
+        }
         // Not while a version swap owns the standby player — see
         // [versionSwapActive]. Nothing to clean up on the way out unlike the
         // party case below: a version swap is a between-tracks affair on the
@@ -1724,11 +1743,27 @@ class CrossfadeController(
 
         val expired = SystemClock.elapsedRealtime() > armDeadline
         val ready = into.playbackState == Player.STATE_READY
+        val nextIndex = out.nextMediaItemIndex
+        if (out.currentMediaItemIndex != outgoingItemIndex ||
+            nextIndex !in 0 until out.mediaItemCount ||
+            out.repeatMode == Player.REPEAT_MODE_ONE ||
+            out.getMediaItemAt(nextIndex) != into.currentMediaItem
+        ) return bail()
 
         // A standby that never got the incoming track ready has nothing to fade
         // up. Give up and let the queue move on plainly rather than fading into
         // silence.
-        if (expired && !ready) return bail()
+        if (shouldAbandonUnreadyMix(ready, expired, fadeEndMs - out.currentPosition, fadeMs)) {
+            val current = out.currentMediaItem
+            val next = into.currentMediaItem
+            if (current != null && next != null) {
+                missedCue = MissedCue(current, next)
+            }
+            // Release pause-at-end immediately so native queue playback can
+            // prepare its next item instead of waiting on a failed blend.
+            AppSettings.smartTransitionWindow.value = null
+            return bail()
+        }
 
         // Both sinks write seconds ahead of the speaker. The standby fills its
         // whole buffer while it waits here, so its filter has to be at the
@@ -4498,3 +4533,7 @@ internal fun closeLoopRendererLater(scope: CoroutineScope, delayMs: Long, render
         renderer.close()
     }
 }
+
+/** Never delay the native queue for a deck that missed its mix cue. */
+internal fun shouldAbandonUnreadyMix(ready: Boolean, expired: Boolean, remainingMs: Long, fadeMs: Long): Boolean =
+    !ready && (expired || remainingMs <= fadeMs)

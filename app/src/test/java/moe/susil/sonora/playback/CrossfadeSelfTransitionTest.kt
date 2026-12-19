@@ -34,4 +34,11 @@ class CrossfadeSelfTransitionTest {
         assertFalse(shouldBailOnTransition(Player.MEDIA_ITEM_TRANSITION_REASON_AUTO))
         assertFalse(shouldBailOnTransition(Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT))
     }
+    @Test
+    fun `missed cue releases unready standby but ready deck can start`() {
+        assertFalse(shouldAbandonUnreadyMix(false, false, 8_001, 8_000))
+        assertTrue(shouldAbandonUnreadyMix(false, false, 8_000, 8_000))
+        assertTrue(shouldAbandonUnreadyMix(false, true, 12_000, 8_000))
+        assertFalse(shouldAbandonUnreadyMix(true, true, 8_000, 8_000))
+    }
 }

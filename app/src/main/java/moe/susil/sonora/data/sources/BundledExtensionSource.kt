@@ -149,7 +149,11 @@ internal class BundledExtensionSource(
         ) return@withContext null
         SandboxDns(allowPrivate = false).lookup(url.host)
 
-        val codec = if (mornye) "aac" else codecOf(result, url.encodedPath)
+        val codec = if (mornye) "aac" else ModuleSource.codecOf(
+            result.optString("mimeType").takeIf { it.isNotBlank() },
+            result.optString("codec").takeIf { it.isNotBlank() },
+            url.encodedPath,
+        )
         val format = StreamFormat(
             codec = codec,
             kbps = rate ?: result.optInt("bitrateKbps").takeIf { it > 0 }
@@ -158,7 +162,9 @@ internal class BundledExtensionSource(
             sampleRateHz = normalizeSampleRateHz(result),
         )
         when (request) {
-            StreamRequest.Lossless -> if (!isLossyCapSelected() && format.isLossless != true) return@withContext null
+            StreamRequest.Lossless -> if (!isLossyCapSelected() && format.isLossless != true &&
+                !(qobuz && format.isLossless == false)
+            ) return@withContext null
             is StreamRequest.Capped -> {
                 val kbps = format.kbps ?: return@withContext null
                 if (format.isLossless == true || kbps > request.maxKbps) return@withContext null
@@ -201,17 +207,6 @@ internal class BundledExtensionSource(
         }
         val sourceLimit = config.activeQuality?.value?.toIntOrNull() ?: 320
         return listOf(320, 160, 96, 48, 12).firstOrNull { it <= minOf(requestedMax, sourceLimit) }
-    }
-
-    private fun codecOf(result: JSONObject, path: String): String? {
-        val label = result.optString("codec").ifBlank { result.optString("mimeType") }.lowercase()
-        return when {
-            "flac" in label || path.endsWith(".flac", ignoreCase = true) -> "flac"
-            "aac" in label || "mp4" in label || "m4a" in label -> "aac"
-            "opus" in label -> "opus"
-            "mpeg" in label || "mp3" in label -> "mp3"
-            else -> null
-        }
     }
 
     private fun streamHeaders(headers: JSONObject?): Map<String, String> = buildMap {

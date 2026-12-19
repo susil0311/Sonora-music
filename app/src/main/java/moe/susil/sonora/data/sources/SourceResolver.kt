@@ -217,31 +217,26 @@ object SourceResolver {
         // A row picked by hand is not up for substitution — see [MIX_PARAM].
         val picked = pickedMix != null && pinned is AddonSource
         if (!picked && request is StreamRequest.Lossless && pinned?.kind?.canServeLossless != true) {
-            for (source in rankedAbove(configId, active)) {
-                if (!source.kind.canServeLossless) continue
-                val upgraded = matchAndStream(source, target, request) ?: continue
-                // Only a genuinely lossless answer is an upgrade. A source that
-                // *can* serve lossless but settled for a transcode of this
-                // particular track has not beaten the pinned source at anything
-                // — and returning its settle-for here jumped ahead of the
-                // track's own source, which is the one the user picked and may
-                // well hold something better. It falls through to the pinned
-                // source instead, and to [bestAcross] below if that fails.
-                if (upgraded.format.isLossless != true) continue
-                TrackLog.d(TAG, "lossless upgrade: '${target.title}' served by ${source.displayName}")
-                return upgraded
+            val upgraded = bestAcross(
+                rankedAbove(configId, active).filter { it.kind.canServeLossless },
+                target, request, timeoutMs = AppSettings.streamSearchTimeoutMs,
+            ) { _, stream -> stream.format.isLossless == true }
+            if (upgraded != null) {
+                TrackLog.d(TAG, "lossless upgrade: '${target.title}' served by ${upgraded.first.displayName}")
+                return upgraded.second
             }
         }
 
         if (pinned != null) {
-            attempt(pinned) {
-                if (picked) {
-                    (pinned as AddonSource).stream(trackId, request, stereoOnly = pickedMix == MIX_STEREO)
-                } else {
-                    pinned.stream(trackId, request)
+            withTimeoutOrNull(AppSettings.streamSearchTimeoutMs) {
+                attempt(pinned) {
+                    if (picked) {
+                        (pinned as AddonSource).stream(trackId, request, stereoOnly = pickedMix == MIX_STEREO)
+                    } else {
+                        pinned.stream(trackId, request)
+                    }
                 }
-            }
-                ?.let { return it.copy(sourceConfigId = pinned.configId) }
+            }?.let { return it.copy(sourceConfigId = pinned.configId) }
         }
 
         // Last resort. A track whose own source is down is still a track the
@@ -255,7 +250,9 @@ object SourceResolver {
         val fallbacks = active.filterNot {
             it.configId == configId || (pickedMix != null && it.kind == SourceKind.YOUTUBE)
         }
-        val (fallbackSource, stream) = bestAcross(fallbacks, target, request) ?: return null
+        val (fallbackSource, stream) = bestAcross(
+            fallbacks, target, request, timeoutMs = AppSettings.streamSearchTimeoutMs,
+        ) ?: return null
         TrackLog.d(TAG, "fallback: '${target.title}' served by ${fallbackSource.displayName}")
         return stream
     }
@@ -469,6 +466,7 @@ object SourceResolver {
                 driftSec = upgradeSlackSec(),
                 lengthLater = length?.let { pending -> { pending.await() } },
                 checkFileLength = true,
+                timeoutMs = AppSettings.streamSearchTimeoutMs,
             )
         } finally {
             length?.cancel()
@@ -642,7 +640,7 @@ object SourceResolver {
             strictLength = true,
             requireSharedArtist = true,
             driftSec = upgradeSlackSec(),
-            timeoutMs = UPGRADE_LOOKUP_MS,
+            timeoutMs = AppSettings.streamSearchTimeoutMs,
         ) { candidate, stream ->
             worthSwapping(stream.format, playing).also { worth ->
                 // Named rather than skipped silently. This is the one refusal
@@ -1601,7 +1599,6 @@ object SourceResolver {
      * somewhere, and the extra rows cost one response body, not one request.
      */
     private const val MATCH_CANDIDATES = 15
-    private const val UPGRADE_LOOKUP_MS = 15_000L
 
     /**
      * How many of the matching rows are worth actually opening.

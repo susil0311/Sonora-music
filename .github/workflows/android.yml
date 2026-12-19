@@ -82,6 +82,15 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
+    - name: Audio experience regression tests
+      run: >-
+        ./gradlew :app:testProdReleaseUnitTest
+        --tests 'moe.susil.sonora.ModuleCodecResolutionTest'
+        --tests 'moe.susil.sonora.QobuzExtensionTest'
+        --tests 'moe.susil.sonora.SourcesTest.*deadline*'
+        --tests 'moe.susil.sonora.playback.UpcomingPrefetchTest'
+        --tests 'moe.susil.sonora.playback.CrossfadeSelfTransitionTest'
+
     - name: Build Signed Prod Release APKs (mobile, TV, Wear OS)
       run: ./gradlew :app:assembleProdRelease :tv:assembleProdRelease :wearos:assembleProdRelease
 

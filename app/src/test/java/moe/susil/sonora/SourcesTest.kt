@@ -1389,6 +1389,19 @@ class SourcesTest {
         assertEquals("JioSaavn", source.displayName)
     }
 
+    @Test
+    fun `patient deadline preserves available fallback and cancels slow source`() = runBlocking {
+        val slow = FakeSource("Slow FLAC", answerAfterMs = 5_000, format = StreamFormat("flac"))
+        val quick = FakeSource("Quick AAC", answerAfterMs = 5, format = StreamFormat("mp4", kbps = 320))
+        val (source, stream) = SourceResolver.bestAcross(
+            listOf(slow, quick), raceTarget(), StreamRequest.Lossless,
+            waitForAll = true, timeoutMs = 500,
+        )!!
+        assertEquals("Quick AAC", source.displayName)
+        assertEquals("mp4", stream.format.codec)
+        assertTrue(slow.cancelled)
+    }
+
     /** Nobody has it: the race ends when the last source has said so. */
     @Test
     fun `has nothing when no source holds the track`() = runBlocking {

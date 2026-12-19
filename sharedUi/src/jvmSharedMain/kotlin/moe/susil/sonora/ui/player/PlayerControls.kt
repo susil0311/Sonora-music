@@ -258,6 +258,7 @@ internal fun PlayerScrubber(
             onValueChange = onScrub,
             onValueChangeFinished = onScrubFinished,
             loading = loading,
+            reduceMotion = reduceAnimation,
             mixing = mixing,
             mixPulse = mixPulse,
             transitionWindow = transitionWindow,
@@ -397,7 +398,7 @@ internal fun PlaybackQualityLabel(
         isLoading = isLoading,
         stillRacing = song.videoId in racingLossless,
         losslessRequested = effectiveQuality == AudioQuality.LOSSLESS,
-        nerdStats = nerdStats,
+        nerdStats = nerdStats?.takeIf { it.mediaId == song.videoId },
         modifier = modifier,
     )
 }
