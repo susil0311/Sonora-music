@@ -22,6 +22,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import moe.susil.sonora.ui.icons.SonoraIcons
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,6 +79,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.GridCells
 import moe.susil.sonora.ui.components.SHELF_CARD_WIDTH
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.clickable
@@ -135,16 +139,16 @@ import kotlin.math.sin
  * card leaves composition.
  */
 
-/** Width over height: Apple's cards are a 3:4 portrait. */
-private const val TOP_PICK_RATIO = 0.75f
+/** Wide editorial cards, with the next recommendation peeking into the row. */
+private const val TOP_PICK_RATIO = 1.35f
 
 /** Share of the row a card takes, so the next one shows past it. */
-private const val TOP_PICK_FRACTION = 0.60f
+private const val TOP_PICK_FRACTION = 0.86f
 
 /** Held back on a tablet, so a card doesn't blow up into a poster. */
-private val TOP_PICK_MAX_WIDTH = 280.dp
+private val TOP_PICK_MAX_WIDTH = 410.dp
 
-private val TopPickShape = RoundedCornerShape(12.dp)
+private val TopPickShape = RoundedCornerShape(MidnightTokens.cardRadius)
 
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
@@ -294,29 +298,24 @@ private fun TopPickCard(
             .contextClick(longPress),
     ) {
         val eyebrowColor: Color
-        val branded: Boolean
         when (pick.kind) {
             TopPickKind.PERSONAL_STATION -> {
                 PersonalStationArt(Modifier.fillMaxSize())
                 eyebrowColor = Color(0xFFFFD2DA)
-                branded = true
             }
             TopPickKind.DISCOVERY_STATION -> {
                 DiscoveryStationArt(Modifier.fillMaxSize())
                 eyebrowColor = Color(0xFFCDBDFF)
-                branded = true
             }
             TopPickKind.MOOD -> {
                 val style = (pick.mood ?: TopPickMood.FEEL_GOOD).style()
                 MoodArt(pick.mood ?: TopPickMood.FEEL_GOOD, style, Modifier.fillMaxSize())
                 eyebrowColor = style.eyebrow
-                branded = true
             }
             TopPickKind.ARTIST_AND_SIMILAR -> {
                 val palette = collagePalette(pick.artistName.orEmpty())
                 ArtistCollageArt(pick.images, palette, Modifier.fillMaxSize())
                 eyebrowColor = palette.eyebrow
-                branded = true
             }
             TopPickKind.LATEST_RELEASE, TopPickKind.NEW_RELEASE_MIX -> {
                 ReleaseArt(
@@ -330,11 +329,10 @@ private fun TopPickCard(
                     },
                 )
                 eyebrowColor = PhotoEyebrow
-                branded = false
             }
             TopPickKind.FEATURED_ARTIST -> {
                 AsyncImage(
-                    model = pick.images.firstOrNull().croppedAt(HEADER_ART_PX * 3 / 4, HEADER_ART_PX).whenArtworkReady(),
+                    model = pick.images.firstOrNull().croppedAt(HEADER_ART_PX, HEADER_ART_PX * 3 / 4).whenArtworkReady(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -355,22 +353,35 @@ private fun TopPickCard(
                         ),
                 )
                 eyebrowColor = PhotoEyebrow
-                branded = false
             }
         }
-        if (branded) {
+        // A single static contrast scrim works with collage, motion and cover art.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    0f to Color(0xFF101013).copy(alpha = 0.94f),
+                    0.52f to Color(0xFF101013).copy(alpha = 0.72f),
+                    1f to Color.Transparent,
+                ),
+            ),
+        )
+        CardCaption(
+            text, eyebrowColor,
+            Modifier.align(Alignment.CenterStart).fillMaxWidth(0.68f),
+        )
+        // This is the visual affordance for the card's existing tap action.
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(14.dp).size(38.dp)
+                .clip(CircleShape).background(Color(0xFFF5F3EF)),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
-                painter = painterResource(Res.drawable.ic_logo),
+                imageVector = if (pick.kind == TopPickKind.LATEST_RELEASE && pick.browseId != null) SonoraIcons.ChevronRight else Icons.Rounded.PlayArrow,
                 contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 12.dp, end = 12.dp)
-                    .height(17.dp)
-                    .aspectRatio(1f),
+                tint = Color(0xFF101012),
+                modifier = Modifier.size(25.dp),
             )
         }
-        CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -378,8 +389,7 @@ private fun TopPickCard(
 private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier) {
     Column(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            .padding(start = 18.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
     ) {
         Text(
             text = text.eyebrow,
@@ -391,8 +401,8 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
         Text(
             text = text.title,
             style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = 17.sp,
-                lineHeight = 21.sp,
+                fontSize = 21.sp,
+                lineHeight = 25.sp,
                 fontWeight = FontWeight.SemiBold,
             ),
             color = Color.White,
@@ -433,55 +443,19 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
     // would leave the still showing through the clip's own fade, so the still
     // steps out as the clip comes in.
     var covered by remember { mutableFloatStateOf(0f) }
-    Box(modifier.background(Color.Black)) {
-        AsyncImage(
-            model = rememberBlurredBackdrop(url.croppedAt(BACKDROP_SOURCE_PX).whenArtworkReady()),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .fillMaxHeight(0.42f),
-        )
-        // Toned down toward the caption, as Apple does, so the white text reads
-        // on any cover.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.6f to Color.Black.copy(alpha = 0.08f),
-                        1f to Color.Black.copy(alpha = 0.38f),
-                    ),
-                ),
-        )
+    Box(modifier.background(Color(0xFF18181D))) {
         AsyncImage(
             model = url.croppedAt(HEADER_ART_PX).whenArtworkReady(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                // Faded out over its last stretch, so the cover runs into the
-                // blur under it instead of ending on a hard line. Offscreen so
-                // the mask cuts the cover alone; the cover never animates, so
-                // the layer is drawn once and reused while it scrolls.
-                .graphicsLayer {
-                    compositingStrategy = CompositingStrategy.Offscreen
-                    alpha = 1f - covered
-                }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        Brush.verticalGradient(0.78f to Color.Black, 1f to Color.Transparent),
-                        blendMode = BlendMode.DstIn,
-                    )
-                },
+            modifier = Modifier.align(Alignment.CenterEnd)
+                .fillMaxHeight().aspectRatio(1f)
+                .graphicsLayer { alpha = 1f - covered },
         )
         CardMotion(
             motion,
-            Modifier.fillMaxWidth().aspectRatio(1f),
-            bottomFade = 0.22f,
+            Modifier.align(Alignment.CenterEnd).fillMaxHeight().aspectRatio(1f),
+            bottomFade = 0f,
             onCover = { covered = it },
         )
     }

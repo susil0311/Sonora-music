@@ -400,6 +400,7 @@
     <string name="font_default">Default</string>
     <string name="font_legacy">Legacy</string>
     <string name="font_default_subtitle">SF Pro Display · Apple Music weights</string>
+    <string name="font_midnight_subtitle" translatable="false">Fraunces · Plus Jakarta Sans</string>
     <string name="font_legacy_subtitle">SF Pro Display · Original heavy weights</string>
     <string name="font_footer">Legacy brings back the heavier, tighter type the app used before it was matched to Apple Music.</string>
     <string name="reduce_animation">Reduce animation</string>

@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
@@ -165,9 +166,7 @@ private fun MoodGenreCard(
 }
 
 /**
- * A solid stripe down the left and the category's cover filling the rest,
- * redrawn as a duotone of the stripe's colour so every card reads as one
- * tinted sleeve rather than a photo pasted onto a swatch.
+ * An editorial mood card with tinted artwork and a dark text scrim.
  *
  * Only the artwork: the caller sizes, clips and makes it clickable, which is
  * how the TV app wraps the same sleeve in its own focus treatment.
@@ -184,7 +183,7 @@ fun MoodGenreSleeve(
             Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
-                .fillMaxWidth(1f - MOOD_STRIPE_FRACTION)
+                .fillMaxWidth()
                 .background(tone.placeholder),
         ) {
             item.thumbnailUrl?.let { artwork ->
@@ -202,7 +201,7 @@ fun MoodGenreSleeve(
         Box(
             Modifier
                 .matchParentSize()
-                .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .24f), .62f to Color.Transparent)),
+                .background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = .78f), .48f to Color.Black.copy(alpha = .46f), 1f to Color.Transparent)),
         )
         Text(
             text = item.title,
@@ -214,8 +213,9 @@ fun MoodGenreSleeve(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .align(Alignment.CenterStart)
+                .fillMaxWidth(.78f)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         )
     }
 }
@@ -270,13 +270,12 @@ private fun fallbackMoodColor(title: String): Color = when ((title.hashCode() an
 /** Gap between mood cards, in both directions. */
 private val MOOD_SPACING = 12.dp
 
-private val MOOD_CARD_SHAPE = RoundedCornerShape(18.dp)
+private val MOOD_CARD_SHAPE = RoundedCornerShape(MidnightTokens.cardRadius)
 
 /** Width over height; a two-column phone row lands at about 100dp tall. */
 const val MOOD_CARD_ASPECT = 1.72f
 
 /** How much of the card the solid stripe covers before the artwork starts. */
-private const val MOOD_STRIPE_FRACTION = .28f
 
 /**
  * The narrowest a mood card is let get before the row drops a column.

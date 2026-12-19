@@ -2,6 +2,8 @@ package moe.susil.sonora.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -17,35 +19,90 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import moe.susil.sonora.R
 import moe.susil.sonora.data.settings.AppFont
+import moe.susil.sonora.ui.onboarding.OnboardingType
 
 // Apple Music's signature red. No longer the primary accent, but kept for the
 // spots (Replay's rank badge) that want that specific red regardless of theme.
 val AccentRed = Color(0xFFFA2D48)
 
+// Midnight: neutral ink and ivory let album art supply the expressive colour.
 internal val DarkColors = darkColorScheme(
-    primary = Color.White,
-    onPrimary = Color.Black,
-    background = Color.Black,
-    onBackground = Color.White,
-    surface = Color(0xFF0D0D0F),
-    onSurface = Color.White,
-    surfaceVariant = Color(0xFF1C1C1E),
-    onSurfaceVariant = Color(0xFF8E8E93),
-    outline = Color(0xFF2C2C2E),
+    primary = Color(0xFFF5F3EF),
+    onPrimary = Color(0xFF101012),
+    primaryContainer = Color(0xFF38383F),
+    onPrimaryContainer = Color(0xFFF5F3EF),
+    inversePrimary = Color(0xFF45454D),
+    secondary = Color(0xFFDAC8B4),
+    onSecondary = Color(0xFF2D251F),
+    secondaryContainer = Color(0xFF40372F),
+    onSecondaryContainer = Color(0xFFF3E4D3),
+    tertiary = Color(0xFFBFC9C6),
+    onTertiary = Color(0xFF25322F),
+    tertiaryContainer = Color(0xFF354340),
+    onTertiaryContainer = Color(0xFFE1E9E6),
+    background = Color(0xFF0D0D0F),
+    onBackground = Color(0xFFF5F3EF),
+    surface = Color(0xFF17171A),
+    onSurface = Color(0xFFF5F3EF),
+    surfaceVariant = Color(0xFF232327),
+    onSurfaceVariant = Color(0xFFA6A6AD),
+    surfaceDim = Color(0xFF111113),
+    surfaceBright = Color(0xFF38383F),
+    surfaceContainerLowest = Color(0xFF0D0D0F),
+    surfaceContainerLow = Color(0xFF17171A),
+    surfaceContainer = Color(0xFF1C1C20),
+    surfaceContainerHigh = Color(0xFF28282D),
+    surfaceContainerHighest = Color(0xFF38383F),
+    surfaceTint = Color(0xFFF5F3EF),
+    outline = Color(0xFF55555D),
+    outlineVariant = Color(0xFF38383F),
+    inverseSurface = Color(0xFFF5F3EF),
+    inverseOnSurface = Color(0xFF202024),
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color.Black,
-    onPrimary = Color.White,
-    background = Color.White,
-    onBackground = Color.Black,
-    surface = Color(0xFFF7F7F9),
-    onSurface = Color.Black,
-    surfaceVariant = Color(0xFFF2F2F7),
-    onSurfaceVariant = Color(0xFF6E6E73),
-    outline = Color(0xFFE5E5EA),
+    primary = Color(0xFF222125),
+    onPrimary = Color(0xFFFDFBF8),
+    primaryContainer = Color(0xFFE7E2DB),
+    onPrimaryContainer = Color(0xFF222125),
+    inversePrimary = Color(0xFFE8E2D9),
+    secondary = Color(0xFF725A44),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFF0E0CD),
+    onSecondaryContainer = Color(0xFF3D3025),
+    tertiary = Color(0xFF48615A),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFD9E8E1),
+    onTertiaryContainer = Color(0xFF1B352D),
+    background = Color(0xFFF6F4F0),
+    onBackground = Color(0xFF222125),
+    surface = Color(0xFFFCFAF7),
+    onSurface = Color(0xFF222125),
+    surfaceVariant = Color(0xFFEDE9E3),
+    onSurfaceVariant = Color(0xFF625F63),
+    surfaceDim = Color(0xFFE4DFD8),
+    surfaceBright = Color(0xFFFCFAF7),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF6F4F0),
+    surfaceContainer = Color(0xFFF0ECE6),
+    surfaceContainerHigh = Color(0xFFEAE5DF),
+    surfaceContainerHighest = Color(0xFFE2DDD6),
+    surfaceTint = Color(0xFF222125),
+    outline = Color(0xFF8F8A87),
+    outlineVariant = Color(0xFFD9D3CD),
+    inverseSurface = Color(0xFF2B292B),
+    inverseOnSurface = Color(0xFFF6F4F0),
+)
+
+private val MidnightShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 /**
@@ -73,26 +130,32 @@ val SFProDisplay = FontFamily(
     Font(R.font.sf_pro_display_bold, FontWeight.W800),
 )
 
-/*
- * Letter spacing measured off Apple Music's own screens: the spacing the
- * bundled Display cut needs, at the weight it draws, to set a line to the
- * width Apple sets it. Apple sets text under 20pt in SF Pro Text, which is
- * spaced looser than Display, so the small sizes open up — about +0.25 to
- * +0.4 at 12 to 14 — and the spacing closes as the size grows, to just under
- * nothing for semibold titles at 18 to 24. The large titles had nothing to
- * measure against and follow the same trend.
- */
+// The display face is already bundled with Sonora's onboarding, and the
+// interface face is used there too. Reuse them rather than ship more fonts.
+private fun editorial(size: Int, height: Int) = OnboardingType.display(
+    size = size, lineHeight = height, weight = FontWeight.SemiBold,
+)
+
+private fun interfaceText(size: Int, height: Int, weight: FontWeight = FontWeight.Normal) =
+    OnboardingType.ui(size = size, lineHeight = height, weight = weight)
+
 private val SonoraTypography = Typography(
-    displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.5).sp),
-    headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.4).sp),
-    headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp, letterSpacing = (-0.25).sp),
-    titleLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 20.sp, letterSpacing = (-0.2).sp),
-    titleMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 16.sp, letterSpacing = 0.05.sp),
-    bodyLarge = TextStyle(fontWeight = FontWeight.W400, fontSize = 16.sp, letterSpacing = 0.2.sp),
-    bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp, letterSpacing = 0.3.sp),
-    labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp, letterSpacing = 0.25.sp),
-    labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.3.sp),
-).withFamily(SFProDisplay)
+    displayLarge = editorial(36, 42),
+    displayMedium = editorial(32, 38),
+    displaySmall = editorial(28, 34),
+    headlineLarge = editorial(30, 36),
+    headlineMedium = interfaceText(24, 30, FontWeight.SemiBold),
+    headlineSmall = interfaceText(20, 26, FontWeight.SemiBold),
+    titleLarge = interfaceText(20, 26, FontWeight.SemiBold),
+    titleMedium = interfaceText(15, 21, FontWeight.SemiBold),
+    titleSmall = interfaceText(13, 18, FontWeight.SemiBold),
+    bodyLarge = interfaceText(15, 22),
+    bodyMedium = interfaceText(14, 20),
+    bodySmall = interfaceText(12, 17),
+    labelLarge = interfaceText(13, 18, FontWeight.SemiBold),
+    labelMedium = interfaceText(12, 16, FontWeight.Medium),
+    labelSmall = interfaceText(11, 15, FontWeight.Medium),
+)
 
 /**
  * SF Pro Display as the app first shipped it, before [SFProDisplay] moved every
@@ -172,6 +235,7 @@ fun SonoraTheme(
     val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
+        shapes = MidnightShapes,
         typography = when {
             isPersian -> VazirmatnTypography
             font == AppFont.LEGACY -> LegacyTypography

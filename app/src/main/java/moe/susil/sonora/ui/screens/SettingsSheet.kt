@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.icons.SonoraIcons
 import moe.susil.sonora.ui.icons.SfIcons
 import moe.susil.sonora.wear.WatchInstaller
@@ -2570,7 +2571,7 @@ private fun AppFont.localizedLabel(): String = stringResource(
 @Composable
 private fun AppFont.description(): String = stringResource(
     when (this) {
-        AppFont.DEFAULT -> R.string.font_default_subtitle
+        AppFont.DEFAULT -> R.string.font_midnight_subtitle
         AppFont.LEGACY -> R.string.font_legacy_subtitle
     },
 )
@@ -2813,7 +2814,7 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
 
 // ---- Building blocks --------------------------------------------------------
 
-internal val GroupShape = RoundedCornerShape(14.dp)
+internal val GroupShape = RoundedCornerShape(MidnightTokens.cardRadius)
 internal val GROUP_INSET = 16.dp
 internal val ROW_INSET = 16.dp
 internal val ICON_SIZE = 22.dp
@@ -2960,8 +2961,8 @@ internal fun SettingsGroup(
 ) {
     if (header != null) {
         Text(
-            text = header.uppercase(Locale.ROOT),
-            style = MaterialTheme.typography.labelSmall,
+            text = header,
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,
@@ -2978,7 +2979,7 @@ internal fun SettingsGroup(
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
             .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         content()
     }
@@ -3001,7 +3002,7 @@ internal fun RowDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = TEXT_INSET),
         thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outline,
+        color = MaterialTheme.colorScheme.outlineVariant,
     )
 }
 
@@ -3063,7 +3064,7 @@ internal fun SettingsRow(
             .fillMaxWidth()
             .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
-            .heightIn(min = 52.dp)
+            .heightIn(min = 56.dp)
             .padding(horizontal = ROW_INSET, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3553,7 +3554,7 @@ internal fun <T> ChoiceGroup(
                         onSelect(option)
                     }
                     .alpha(if (available) 1f else 0.45f)
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 56.dp)
                     .padding(horizontal = ROW_INSET, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

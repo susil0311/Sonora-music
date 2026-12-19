@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -523,7 +524,7 @@ fun LibraryGridPage(
                             ) {
                                 Box(
                                     modifier = Modifier.size(52.dp)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)),
+                                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(MidnightTokens.thumbnailRadius)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(SonoraIcons.Plus, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -626,12 +627,12 @@ private fun LibraryFilterField(
     Row(
         modifier = modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+            .clip(RoundedCornerShape(MidnightTokens.cardRadius))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .border(
                 0.5.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                RoundedCornerShape(12.dp),
+                RoundedCornerShape(MidnightTokens.cardRadius),
             )
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
