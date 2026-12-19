@@ -293,14 +293,7 @@ object StreamResolver {
         // See [rememberUnplayable] for why this is the fix for "stuck loading".
         unplayableReason(videoId)?.let { throw PermanentlyUnplayableException(it) }
 
-        val stream = coalescedResolve(videoId)
-
-        // The container carries no bitrate field, so this is the only place the
-        // real figure is ever known.
-        NerdStats.onStreamPicked(videoId, stream.kbps)
-        stream.loudnessDb?.let { loudness[videoId] = it }
-        remember(videoId, stream)
-        return stream
+        return coalescedResolve(videoId)
     }
 
     /** Per-track loudness, read once and kept for as long as the process runs. */
@@ -416,7 +409,16 @@ object StreamResolver {
         // that gets discarded has not run a line, so cancelling it fires no
         // requests and leaves no half-finished deferred behind.
         val walk = resolverScope.async(TrackLog.about(videoId), start = CoroutineStart.LAZY) {
-            resolveUncached(videoId)
+            // A prior walk can finish between the caller's cache check and
+            // registering this one. Recheck before making another request.
+            recent[videoId]?.takeIf { MonotonicClock.nowMs() - it.at < URL_TTL_MS }?.let { return@async it.stream }
+            resolveUncached(videoId).also { stream ->
+                // Commit the URL before the shared walk completes and removes
+                // itself from inFlight, even if a prefetch waiter was cancelled.
+                NerdStats.onStreamPicked(videoId, stream.kbps)
+                stream.loudnessDb?.let { loudness[videoId] = it }
+                remember(videoId, stream)
+            }
         }
         val running = inFlight.putIfAbsent(videoId, walk)
         if (running != null) {

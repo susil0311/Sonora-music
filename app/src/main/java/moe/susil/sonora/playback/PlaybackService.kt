@@ -6940,11 +6940,11 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * Direct Source Stream's resolve: the addons first and alone, YouTube only
+     * Direct Source Stream's resolve: prefer the addons, YouTube only
      * when none of them answers in time — see [DirectSourceGate].
      *
-     * Nothing races. An addon's answer plays to the end, which is the point:
-     * one search and one stream per track, not a YouTube start followed by a
+     * An addon's answer plays to the end, which is the point:
+     * one selected media stream per track, not a YouTube start followed by a
      * swap. A YouTube start is the one case handed to [QualityUpgrade], because
      * that is the swap the addons' slowness has already made necessary.
      *
@@ -6961,7 +6961,7 @@ class PlaybackService : MediaLibraryService() {
             "Sonora",
             if (running != null) {
                 "no addon answered for '${target.title}' within " +
-                    "${DirectSourceGate.LOOKUP_TIMEOUT_MS / 1000}s; starting it on YouTube and still looking"
+                    "${DirectSourceGate.lookupTimeoutMs / 1000}s; starting it on YouTube and still looking"
             } else {
                 "no addon served '${target.title}' directly; playing it from YouTube"
             },

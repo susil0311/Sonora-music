@@ -165,6 +165,10 @@ object AudioCache {
      */
     private const val PREFETCH_DELAY_MS = 8_000L
 
+    // Resolve only the next URL early, after the current track is audible.
+    // Keep actual preloading at the longer grace period to protect its buffer.
+    private const val NEXT_URL_WARM_DELAY_MS = 2_000L
+
     /** How long to leave the player alone with an entry before trying again. */
     private const val RETRY_DELAY_MS = 5_000L
 
@@ -1445,6 +1449,19 @@ object AudioCache {
             // reverted track resolves through YouTube, which is what it warms.
             val pinnedToYouTube = OriginalVersion.isPinned(next)
             scope.launch {
+                // Warm the immediate next URL independently of the optional
+                // substitute lookup. Previously that lookup and another eight
+                // seconds of delay both sat ahead of the fallback URL.
+                val nextUrlWarm = launch(TrackLog.about(next)) {
+                    delay(NEXT_URL_WARM_DELAY_MS)
+                    if (!StreamChoice.isSubstitute(next)) {
+                        runCatching { StreamResolver.resolve(next) }
+                            .onFailure {
+                                if (it is kotlinx.coroutines.CancellationException) throw it
+                                TrackLog.d(TAG, "next URL warm-up skipped $next: ${it.message}", about = next)
+                            }
+                    }
+                }
                 // With substitution on, the *bytes* half above used to be
                 // switched off outright, and the paragraph explaining why is
                 // still correct as far as it goes: read-ahead resolving to
@@ -1470,10 +1487,24 @@ object AudioCache {
                 // track's way up is the second look — see [heldByYouTube].
                 val youTubeFilled = heldByYouTube(cacheKeyOf(Uri.parse("sonora://watch?v=$next")))
                 val warmed = if (substitutable && target != null && !pinnedToYouTube && !youTubeFilled) {
-                    runCatching { SourceResolver.prefetchSubstitute(target) }
-                        .onFailure { TrackLog.d(TAG, "warm-up substitute failed for $next: ${it.message}", about = next) }
-                        .getOrNull()
-                        ?.also { StreamChoice.remember(next, it, substituted = true) }
+                    runCatching {
+                        kotlinx.coroutines.withTimeoutOrNull(AppSettings.streamSearchTimeoutMs) {
+                            SourceResolver.prefetchSubstitute(target)
+                        }
+                    }.onFailure {
+                        if (it is kotlinx.coroutines.CancellationException) throw it
+                        TrackLog.d(TAG, "warm-up substitute failed for $next: ${it.message}", about = next)
+                    }.getOrNull()?.let { found ->
+                        coroutineContext.ensureActive()
+                        // A skip may already have selected the stream while the
+                        // optional lookup was running: never replace that pin.
+                        if (StreamChoice.of(next) == null &&
+                            !heldByYouTube(cacheKeyOf(Uri.parse("sonora://watch?v=$next")))
+                        ) {
+                            StreamChoice.remember(next, found, substituted = true)
+                            found
+                        } else null
+                    }
                 } else {
                     null
                 }
@@ -1490,12 +1521,10 @@ object AudioCache {
                 }
                 launch {
                     delay(PREFETCH_DELAY_MS)
-                    for (id in videoIds.take(QUEUE_LOOKAHEAD + 1).let { if (cacheBytes) it.drop(1) else it }) {
-                        // A track already pinned to another source has no use
-                        // for a YouTube URL: nothing will ask for one, and
-                        // minting it spends a client walk to fill a cache entry
-                        // that is never read.
-                        if (id == next && warmed != null) continue
+                    nextUrlWarm.join()
+                    for (id in videoIds.take(QUEUE_LOOKAHEAD + 1).drop(1)) {
+                        // The immediate next URL has its own earlier warm-up.
+                        if (StreamChoice.isSubstitute(id)) continue
                         runCatching { StreamResolver.resolve(id) }
                             .onFailure { TrackLog.d(TAG, "queue warm-up skipped $id: ${it.message}", about = id) }
                         delay(QUEUE_RESOLVE_STAGGER_MS)
