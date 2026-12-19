@@ -12,10 +12,13 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import moe.susil.sonora.data.model.CARD_ART_PX
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.model.artworkAt
@@ -32,6 +35,7 @@ import kotlin.math.min
 internal object PlaylistArtworkLoader {
     private const val COVER_PX = 720
     private const val BLUR_SOURCE_MAX_PX = 200
+    private val artworkPermits = Semaphore(4)
 
     private val bitmapCache = object : LruCache<String, Bitmap>(20 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
@@ -55,7 +59,7 @@ internal object PlaylistArtworkLoader {
                 }
         }
         urls.associate { (url, sizePx) ->
-            url to async(Dispatchers.IO) { loadSingle(context, url, sizePx) }
+            url to async(Dispatchers.IO) { artworkPermits.withPermit { loadSingle(context, url, sizePx) } }
         }.mapValues { (_, deferred) -> deferred.await() }
     }
 
@@ -74,7 +78,7 @@ internal object PlaylistArtworkLoader {
                     .build()
                 (SingletonImageLoader.get(context).execute(request) as? SuccessResult)
                     ?.image?.toBitmap()
-            }.getOrNull()
+            }.onFailure { if (it is CancellationException) throw it }.getOrNull()
         }
         if (decoded != null && !decoded.isRecycled) {
             bitmapCache.put(key, decoded)
@@ -94,9 +98,9 @@ internal object PlaylistArtworkLoader {
         val direct = coverUrl?.let { artworks[it] }?.takeIf { !it.isRecycled }
         if (direct != null) return direct
 
-        val uniqueTrackBitmaps = tracks.mapNotNull { track ->
+        val uniqueTrackBitmaps = tracks.asSequence().mapNotNull { track ->
             track.thumbnailUrl?.let { artworks[it] }?.takeIf { !it.isRecycled }
-        }.distinct()
+        }.distinct().take(4).toList()
         if (uniqueTrackBitmaps.isEmpty()) return null
         if (uniqueTrackBitmaps.size == 1) return uniqueTrackBitmaps.first()
 
@@ -113,10 +117,14 @@ internal object PlaylistArtworkLoader {
                 uniqueTrackBitmaps[2] to Rect(0, half, half, size),
                 uniqueTrackBitmaps[3] to Rect(half, half, size, size),
             )
+            uniqueTrackBitmaps.size == 2 -> listOf(
+                uniqueTrackBitmaps[0] to Rect(0, 0, half, size),
+                uniqueTrackBitmaps[1] to Rect(half, 0, size, size),
+            )
             else -> listOf(
                 uniqueTrackBitmaps[0] to Rect(0, 0, half, size),
                 uniqueTrackBitmaps[1] to Rect(half, 0, size, half),
-                uniqueTrackBitmaps.getOrElse(2) { uniqueTrackBitmaps[0] } to Rect(half, half, size, size),
+                uniqueTrackBitmaps[2] to Rect(half, half, size, size),
             )
         }
         for ((bmp, dst) in tiles) {
@@ -130,7 +138,8 @@ internal object PlaylistArtworkLoader {
      * for [PlaylistPosterStyle.LIQUID_GLASS], keeping foreground artwork sharp.
      */
     fun getOrCreateBlurredBackdrop(source: Bitmap, cacheKey: String): Bitmap {
-        blurredCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { return it }
+        val contentKey = "$cacheKey:${source.width}x${source.height}:${sampleSignature(source)}"
+        blurredCache.get(contentKey)?.takeIf { !it.isRecycled }?.let { return it }
         val scale = BLUR_SOURCE_MAX_PX.toFloat() / max(source.width, source.height).coerceAtLeast(1)
         val w = (source.width * scale).toInt().coerceIn(32, BLUR_SOURCE_MAX_PX)
         val h = (source.height * scale).toInt().coerceIn(32, BLUR_SOURCE_MAX_PX)
@@ -140,7 +149,7 @@ internal object PlaylistArtworkLoader {
         if (scaled !== source && scaled !== blurred && !scaled.isRecycled) {
             scaled.recycle()
         }
-        blurredCache.put(cacheKey, blurred)
+        blurredCache.put(contentKey, blurred)
         return blurred
     }
 

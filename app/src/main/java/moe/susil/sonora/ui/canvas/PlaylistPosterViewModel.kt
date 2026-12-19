@@ -187,31 +187,34 @@ class PlaylistPosterViewModel(application: Application) : AndroidViewModel(appli
         val data = currentData ?: return@withLock null
         val cfg = _config.value
         val tracks = resolveSelectedTracks(data, cfg)
+        val appDarkTheme = currentAppDarkTheme
+        val shareUrl = (_shareAvailability.value as? ShareLinkAvailability.Available)?.url
         _isExporting.value = true
         try {
             artworkJob?.join()
-            val missingUrls = data.collectArtUrls(tracks).filter { url -> artworkCache[url] == null }
-            if (missingUrls.isNotEmpty()) {
-                val extra = PlaylistArtworkLoader.loadArtworks(appContext, data.coverUrl, tracks)
-                artworkCache = artworkCache + extra
+            val candidates = (cfg.artworkCandidates(tracks) + data.tracks.take(4)).distinctBy { it.thumbnailUrl }
+            val urls = data.collectArtUrls(candidates).toSet()
+            var exportArt = artworkCache.filterKeys { it in urls }
+            if (urls.any { exportArt[it] == null }) {
+                val extra = PlaylistArtworkLoader.loadArtworks(appContext, data.coverUrl, candidates)
+                exportArt = exportArt + extra
             }
-            val coverBmp = PlaylistArtworkLoader.resolveOrBuildCover(data.coverUrl, data.tracks, artworkCache)
-            val extracted = extractArtworkColors(coverBmp, cacheKey = data.coverUrl ?: data.browseId)
+            val coverBmp = PlaylistArtworkLoader.resolveOrBuildCover(data.coverUrl, data.tracks, exportArt)
+            val extracted = withContext(Dispatchers.Default) { extractArtworkColors(coverBmp) }
             val posterPalette = buildPosterPalette(
                 extracted = extracted,
                 style = cfg.style,
                 colorMode = cfg.colorMode,
-                appDarkTheme = currentAppDarkTheme,
+                appDarkTheme = appDarkTheme,
                 customColorArgb = cfg.customColorArgb,
             )
-            val shareUrl = (_shareAvailability.value as? ShareLinkAvailability.Available)?.url
             withContext(Dispatchers.Default) {
                 PlaylistPosterRenderer.render(
                     context = appContext,
                     data = data,
                     config = cfg,
                     selectedTracks = tracks,
-                    artworks = artworkCache,
+                    artworks = exportArt,
                     palette = posterPalette,
                     shareUrl = shareUrl,
                     scale = 1f,
@@ -238,7 +241,7 @@ class PlaylistPosterViewModel(application: Application) : AndroidViewModel(appli
     }
 
     private fun scheduleArtworkLoad(data: PlaylistPosterData) {
-        val signature = "${data.browseId}|${data.coverUrl}|${data.tracks.take(12).joinToString(",") { it.videoId }}"
+        val signature = "${data.browseId}|${data.coverUrl}|${data.tracks.take(16).joinToString(",") { it.thumbnailUrl.orEmpty() }}"
         if (signature == loadedArtSignature && artworkCache.isNotEmpty()) return
         loadedArtSignature = signature
         artworkJob?.cancel()
@@ -247,7 +250,8 @@ class PlaylistPosterViewModel(application: Application) : AndroidViewModel(appli
             try {
                 val tracksForArt = data.tracks.take(16)
                 val loaded = PlaylistArtworkLoader.loadArtworks(appContext, data.coverUrl, tracksForArt)
-                artworkCache = artworkCache + loaded
+                ensureActive()
+                artworkCache = loaded
             } finally {
                 _isLoadingArtwork.value = false
             }
@@ -265,18 +269,27 @@ class PlaylistPosterViewModel(application: Application) : AndroidViewModel(appli
             try {
                 val cfg = _config.value
                 val tracks = resolveSelectedTracks(data, cfg)
-                val missing = tracks.filter { t ->
+                val candidates = cfg.artworkCandidates(tracks) + data.tracks.take(4)
+                val missing = candidates.filter { t ->
                     val u = t.thumbnailUrl
                     !u.isNullOrBlank() && u !in artworkCache
                 }
                 // Render an initial preview while the artwork job fetches the same thumbnails.
                 if (missing.isNotEmpty() && !_isLoadingArtwork.value) {
-                    val extra = PlaylistArtworkLoader.loadArtworks(appContext, null, missing.take(12))
+                    val extra = PlaylistArtworkLoader.loadArtworks(appContext, null, missing)
+                    ensureActive()
                     artworkCache = artworkCache + extra
                 }
+                // Drop artwork for old selections; the loader's bounded LRU
+                // handles any subsequent reuse.
+                val urls = data.collectArtUrls(candidates).toSet()
+                if (!_isLoadingArtwork.value) {
+                    artworkCache = artworkCache.filterKeys { it in urls }
+                }
 
-                val coverBmp = PlaylistArtworkLoader.resolveOrBuildCover(data.coverUrl, data.tracks, artworkCache)
-                val extracted = extractArtworkColors(coverBmp, cacheKey = data.coverUrl ?: data.browseId)
+                val renderArt = artworkCache
+                val coverBmp = PlaylistArtworkLoader.resolveOrBuildCover(data.coverUrl, data.tracks, renderArt)
+                val extracted = withContext(Dispatchers.Default) { extractArtworkColors(coverBmp) }
                 val posterPalette = buildPosterPalette(
                     extracted = extracted,
                     style = cfg.style,
@@ -294,7 +307,7 @@ class PlaylistPosterViewModel(application: Application) : AndroidViewModel(appli
                         data = data,
                         config = cfg,
                         selectedTracks = tracks,
-                        artworks = artworkCache,
+                        artworks = renderArt,
                         palette = posterPalette,
                         shareUrl = shareUrl,
                         scale = cfg.ratio.previewScale(),

@@ -75,6 +75,37 @@ class PlaylistPosterModelsTest {
     }
 
     @Test
+    fun shareLinksRejectMalformedOrNonPlaylistIds() {
+        val unavailable = ShareLinkAvailability.Unavailable(QrUnavailableReason.NO_LINK)
+        assertEquals(unavailable, ShareableLinkResolver.resolve("VLPLabc&foo=bar", null))
+        assertEquals(unavailable, ShareableLinkResolver.resolve("MPREb_123", null))
+        assertEquals(unavailable, ShareableLinkResolver.resolve("spotify:playlist:bad/id", null))
+    }
+
+    @Test
+    fun sharedImagesAreRetainedForReceivingApps() {
+        val day = 86_400_000L
+        val now = day * 10
+        val name = "sonora_canvas_Sonora_Mix.png"
+        assertTrue(!PlaylistPosterExportManager.isExpiredShare(name, now - 1, now))
+        assertTrue(!PlaylistPosterExportManager.isExpiredShare(name, now - day + 1, now))
+        assertTrue(PlaylistPosterExportManager.isExpiredShare(name, now - day, now))
+        assertTrue(!PlaylistPosterExportManager.isExpiredShare("other.png", now - day, now))
+    }
+
+    @Test
+    fun artworkCandidatesAreBoundedAndRespectSettings() {
+        val tracks = (0 until 1000).map(::sampleSongForArtwork)
+        val config = PlaylistPosterConfig()
+        assertEquals(tracks.take(config.ratio.maxAutoTracks), config.artworkCandidates(tracks))
+        assertEquals(tracks.take(10), config.copy(trackCountMode = PosterTrackCountMode.COUNT_10).artworkCandidates(tracks))
+        assertEquals(tracks.take(32), config.copy(trackCountMode = PosterTrackCountMode.CUSTOM).artworkCandidates(tracks))
+        assertTrue(config.copy(visibility = config.visibility.copy(showTrackThumbnails = false)).artworkCandidates(tracks).isEmpty())
+    }
+
+    private fun sampleSongForArtwork(index: Int) = sampleSong(index)
+
+    @Test
     fun remainingTrackCountCalculationIsAccurate() {
         assertEquals(94, calculateRemainingTrackCount(totalTracks = 100, displayedTracks = 6))
         assertEquals(0, calculateRemainingTrackCount(totalTracks = 4, displayedTracks = 4))
@@ -113,7 +144,7 @@ class PlaylistPosterModelsTest {
         assertTrue(normal.endsWith(".png"))
 
         val tamilOnly = sanitizedPosterFilename("இளையராஜா ஹிட்ஸ்", PosterExportFormat.JPEG, ts)
-        assertTrue(tamilOnly.startsWith("Sonora_Playlist_"))
+        assertTrue(tamilOnly.startsWith("Sonora_இளையராஜா_ஹிட்ஸ்_"))
         assertTrue(tamilOnly.endsWith(".jpg"))
     }
 }

@@ -1994,10 +1994,10 @@ internal fun LyricsPanel(
         if (scrollLine >= 0) scrollLine else focusLine
     }
     val resuming = resumeGeneration != lastHandledResume
-    val targetLine = if (resuming) resumeLine else focusLine
+    val targetLine = if (resuming && resumeLine in lines.indices) resumeLine else focusLine
     // Keep the tap's target stable while playback advances. Automatic
     // following can switch to the next line once the return scroll finishes.
-    LaunchedEffect(trackKey, targetLine, browsing, controlsOpen, active, resumeGeneration, smoothScroll) {
+    LaunchedEffect(trackKey, targetLine, browsing, controlsOpen, active, resumeGeneration, smoothScroll, isSynced, centered, lines.size) {
         if (active && isSynced && !browsing && targetLine in lines.indices) {
             // Centred, the top padding is half the viewport, and it only exists
             // a frame after the viewport does. Placing against the frame before
@@ -2052,8 +2052,8 @@ internal fun LyricsPanel(
                 }
             }
             placed = true
+            if (resuming) lastHandledResume = resumeGeneration
         }
-        if (resuming) lastHandledResume = resumeGeneration
     }
 
     if (lines.isEmpty()) {

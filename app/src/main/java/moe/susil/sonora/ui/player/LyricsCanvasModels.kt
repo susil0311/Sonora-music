@@ -107,7 +107,7 @@ object ShareableTrackLinkResolver {
      */
     fun resolve(song: Song): String? {
         val raw = song.videoId.trim()
-        if (raw.isEmpty()) return null
+        if (!raw.matches(Regex("[A-Za-z0-9_-]{11}"))) return null
         if (raw.startsWith("content://", ignoreCase = true) ||
             raw.startsWith("file://", ignoreCase = true)
         ) {

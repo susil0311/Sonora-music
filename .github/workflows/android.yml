@@ -92,6 +92,8 @@ jobs:
         --tests 'moe.susil.sonora.playback.CrossfadeSelfTransitionTest'
         --tests 'moe.susil.sonora.QueueBuilderTest'
         --tests 'moe.susil.sonora.PlaylistFilterTest'
+        --tests 'moe.susil.sonora.ui.canvas.PlaylistPosterModelsTest'
+        --tests 'moe.susil.sonora.ui.player.LyricsCanvasModelsTest'
 
     - name: Discovery station regression tests
       run: ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest'
