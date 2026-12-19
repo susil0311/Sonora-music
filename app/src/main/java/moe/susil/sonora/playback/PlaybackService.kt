@@ -1112,8 +1112,16 @@ class PlaybackService : MediaLibraryService() {
         WearBridge.createSpeaker(this, scope, localPlayer = { player }, onChanged = { publishWidgetState() })
     }
 
+    /**
+     * The Sonora desktop app on the same network as the speaker — Cast's
+     * model again, over Sonora Connect. See [moe.susil.sonora.connect.PcSpeaker].
+     */
+    private val pcSpeaker by lazy {
+        moe.susil.sonora.connect.LanConnect.createSpeaker(localPlayer = { player }, onChanged = { publishWidgetState() })
+    }
+
     /** Every remote speaker, as the one the session player reports. */
-    private val speakers by lazy { Speakers(listOf(castPlayback, watchSpeaker)) }
+    private val speakers by lazy { Speakers(listOf(castPlayback, watchSpeaker, pcSpeaker)) }
 
     /**
      * Binds playback to a Listen Together party, when there is one.
@@ -4677,11 +4685,13 @@ class PlaybackService : MediaLibraryService() {
         // Match the player UI: update both surfaces immediately, then reconcile
         // the optimistic state with YouTube in the background.
         LikeState.set(videoId, target)
+        moe.susil.sonora.connect.LanConnect.announceLike(videoId, target)
         refreshCustomLayouts()
         favoriteActionJob = scope.launch {
             YtMusicRepository.rate(videoId, target)
                 .onFailure {
                     LikeState.set(videoId, previous)
+                    moe.susil.sonora.connect.LanConnect.announceLike(videoId, previous)
                     refreshCustomLayouts()
                     TrackLog.w("Sonora", "notification favorite failed: ${it.message}", about = videoId)
                 }
@@ -9376,6 +9386,7 @@ class PlaybackService : MediaLibraryService() {
         queueUndoMutationSettled = null
         WearBridge.attachStreams(null)
         WearBridge.releaseSpeaker()
+        moe.susil.sonora.connect.LanConnect.releaseSpeaker()
         // Let go of the receiver's player but leave its session alone: a
         // service that idles out while casting is not the listener choosing to
         // stop, and the next one picks the session up where it was.

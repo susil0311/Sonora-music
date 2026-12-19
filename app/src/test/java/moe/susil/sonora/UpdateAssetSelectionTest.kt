@@ -2,6 +2,7 @@ package moe.susil.sonora
 
 import moe.susil.sonora.data.AppUpdateChecker
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -48,5 +49,38 @@ class UpdateAssetSelectionTest {
         // A dev build offered the release APK.
         assertEquals(false, AppUpdateChecker.isExpectedPackage("moe.susil.sonora", "moe.susil.sonora.dev"))
         assertEquals(false, AppUpdateChecker.isExpectedPackage(null, "moe.susil.sonora"))
+    }
+
+    private fun apk(name: String) =
+        """{"name":"$name","browser_download_url":"https://x/$name","state":"uploaded"}"""
+
+    private fun releases(vararg assetNames: List<String>) = Json.parseToJsonElement(
+        assetNames.joinToString(",", "[", "]") { names -> """{"assets":[${names.joinToString(",") { apk(it) }}]}""" },
+    ).jsonArray
+
+    @Test
+    fun `TV skips a newer release that has no TV APK`() {
+        val update = AppUpdateChecker.findTvUpdate(
+            releases(listOf("Sonora-v1.12.apk"), listOf("Sonora-v1.11.apk", "SonoraTV-v1.11.apk")),
+            listOf("arm64-v8a"),
+            "SonoraTV-",
+        )
+        assertEquals("1.11", update?.version)
+        assertEquals("SonoraTV-v1.11.apk", update?.asset?.name)
+    }
+
+    @Test
+    fun `TV version comes from the file name, not the release order`() {
+        val update = AppUpdateChecker.findTvUpdate(
+            releases(listOf("SonoraTV-v1.9.apk"), listOf("SonoraTV-v1.10.1_arm64-v8a.apk")),
+            listOf("arm64-v8a"),
+            "SonoraTV-",
+        )
+        assertEquals("1.10.1", update?.version)
+    }
+
+    @Test
+    fun `TV has nothing to offer when no release has a TV APK`() {
+        assertNull(AppUpdateChecker.findTvUpdate(releases(listOf("Sonora-v1.12.apk")), emptyList(), "SonoraTV-"))
     }
 }

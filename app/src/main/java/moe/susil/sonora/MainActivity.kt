@@ -3337,6 +3337,7 @@ private fun SonoraApp(
         // Everything a page's menu floats over, and so what [pageBackdrop]
         // takes its still of; the menus themselves are drawn outside it. On the
         // window's background, which the pages don't paint: see `paintBackdrop`.
+        Isolated {
         SonoraPageRow(
             Modifier
                 .fillMaxSize()
@@ -3614,6 +3615,8 @@ private fun SonoraApp(
                                 onCleared = { navigator.pop() },
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.Connect) {
+                            moe.susil.sonora.ui.screens.ConnectScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.WearOs) {
                             WearOsScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.About) {
@@ -3708,6 +3711,7 @@ private fun SonoraApp(
                                 onSources = { navigator.push(AppRoute.Sources) },
                                 onListenTogether = { navigator.push(AppRoute.ListenTogether) },
                                 onWearOs = { navigator.push(AppRoute.WearOs) },
+                                onConnect = { navigator.push(AppRoute.Connect) },
                                 onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
                                 onAppLanguage = { showAppLanguage = true },
                                 onEditSignatureApi = { editingSignatureApi = true },
@@ -4470,6 +4474,7 @@ private fun SonoraApp(
                         AppRoute.Sources -> stringResource(R.string.sources)
                         AppRoute.ListenTogether -> stringResource(R.string.listen_together)
                         AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
+                        AppRoute.Connect -> stringResource(R.string.connect_to_pc)
                         AppRoute.About -> stringResource(R.string.settings_about)
                         AppRoute.Support -> stringResource(R.string.about_feed_developer)
                         AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
@@ -4990,6 +4995,8 @@ private fun SonoraApp(
                     )
                 }
             }
+
+        }
 
         }
 
@@ -6937,6 +6944,21 @@ private fun SonoraApp(
                 },
                 onDismiss = { choosingSourceQuality = null },
             )
+        }
+
+        Isolated {
+            val connectPairing by moe.susil.sonora.connect.LanConnect.pairing.collectAsStateWithLifecycle()
+            connectPairing?.let { request ->
+                ConfirmationAlert(
+                    hazeState = hazeState,
+                    title = stringResource(R.string.connect_pair_title, request.name),
+                    description = request.code.chunked(3).joinToString(" ") + "\n\n" +
+                        stringResource(R.string.connect_pair_body, request.name),
+                    confirmLabel = stringResource(R.string.connect_pair_accept),
+                    onConfirm = moe.susil.sonora.connect.LanConnect::acceptPairing,
+                    onDismiss = moe.susil.sonora.connect.LanConnect::declinePairing,
+                )
+            }
         }
 
         if (confirmJioSaavn) {

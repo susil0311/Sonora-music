@@ -74,6 +74,10 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         PlayerPlatform.install(AndroidPlayerHost(this))
         moe.susil.sonora.ui.screens.SpeedDialSetting.enabled = AppSettings.homeSpeedDial
         moe.susil.sonora.ui.AppUi.install(moe.susil.sonora.ui.AndroidAppUiHost)
+        // Sonora Connect: the desktop app on the same network finds this
+        // phone while the process is up. Keys are read lazily off disk here;
+        // the server itself starts on IO.
+        moe.susil.sonora.connect.LanConnect.init(this)
         // The shared data layer (lyrics, the YouTube Music client) logs to
         // logcat on debug builds only, as the app's own DebugLog always has.
         if (BuildConfig.DEBUG) {
