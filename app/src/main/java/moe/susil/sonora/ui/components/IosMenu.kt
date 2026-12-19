@@ -9,6 +9,7 @@ import moe.susil.sonora.ui.components.backdrop.drawBackdrop
 import moe.susil.sonora.ui.components.backdrop.effects.blur
 import moe.susil.sonora.ui.components.backdrop.effects.colorControls
 import androidx.compose.animation.core.Animatable
+import moe.susil.sonora.selectionPulse
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -285,13 +286,17 @@ fun RowScope.IosMenuQuickAction(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val color = if (enabled) colors.label else colors.secondaryLabel
+    val haptics = moe.susil.sonora.ui.haptics.rememberHaptics()
     Column(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
             .clip(RoundedCornerShape(16.dp))
             .background(if (pressed) colors.pressed else Color.Transparent)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled) {
+                haptics.play(moe.susil.sonora.ui.haptics.Haptic.Tap)
+                onClick()
+            }
             .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -300,7 +305,7 @@ fun RowScope.IosMenuQuickAction(
             imageVector = icon,
             contentDescription = null,
             tint = tint ?: color,
-            modifier = Modifier.size(23.dp),
+            modifier = Modifier.size(23.dp).selectionPulse(tint != null),
         )
         Spacer(Modifier.height(6.dp))
         Text(

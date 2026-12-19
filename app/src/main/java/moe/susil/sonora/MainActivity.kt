@@ -3329,7 +3329,8 @@ private fun SonoraApp(
         // drawn over a page, then the alerts drawn over everything. Each sheet
         // and dialog further down registers its own handler as it opens, and
         // so outranks all of these while it is up.
-        BackHandler(enabled = canGoBack, onBack = goBack)
+        BackHandler(enabled = canGoBack && reducePlayerMotion, onBack = goBack)
+        val backMotion = rememberBrowseBack(canGoBack, reducePlayerMotion, goBack)
         BackHandler(enabled = onPlaylistsPage && playlistSearching && playlistOrderDraft == null) {
             playlistSearching = false
         }
@@ -3413,6 +3414,7 @@ private fun SonoraApp(
                         }
                     },
                     modifier = Modifier
+                        .then(backMotion)
                         .hazeSource(hazeState)
                         .background(MaterialTheme.colorScheme.background)
                         .then(
@@ -4652,53 +4654,65 @@ private fun SonoraApp(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 8.dp),
                             ) {
-                                when (val state = partyServerStatus) {
-                                    is ServerConnectionState.CustomFallback -> {
-                                        Icon(
-                                            Icons.Rounded.CloudOff,
-                                            contentDescription = stringResource(R.string.listen_together_top_bar_fallback, stringResource(R.string.listen_together_ping, state.latencyMs)),
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.error,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    is ServerConnectionState.CustomOnline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    is ServerConnectionState.DefaultOnline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    ServerConnectionState.Checking -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_server_checking),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    ServerConnectionState.Offline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_server_offline_dash),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.error,
-                                            maxLines = 1,
-                                        )
+                                AnimatedContent(
+                                    targetState = partyServerStatus,
+                                    contentKey = { it::class },
+                                    transitionSpec = {
+                                        if (reducePlayerMotion) EnterTransition.None togetherWith ExitTransition.None
+                                        else fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                                    },
+                                    label = "Room connection",
+                                ) { state ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        when (state) {
+                                            is ServerConnectionState.CustomFallback -> {
+                                                Icon(
+                                                    Icons.Rounded.CloudOff,
+                                                    contentDescription = stringResource(R.string.listen_together_top_bar_fallback, stringResource(R.string.listen_together_ping, state.latencyMs)),
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(
+                                                    text = stringResource(R.string.listen_together_ping, state.latencyMs),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.error,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                            is ServerConnectionState.CustomOnline -> {
+                                                Text(
+                                                    text = stringResource(R.string.listen_together_ping, state.latencyMs),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                            is ServerConnectionState.DefaultOnline -> {
+                                                Text(
+                                                    text = stringResource(R.string.listen_together_ping, state.latencyMs),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                            ServerConnectionState.Checking -> {
+                                                Text(
+                                                    text = stringResource(R.string.listen_together_server_checking),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                            ServerConnectionState.Offline -> {
+                                                Text(
+                                                    text = stringResource(R.string.listen_together_server_offline_dash),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.error,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -6455,6 +6469,7 @@ private fun SonoraApp(
                     }
                 },
                 onQueue = { addSongsToQueue(it); showPassport = false },
+                onSwipeSong = onSongSwipe,
                 onJoin = { code, server ->
                     showPassport = false
                     dismissPlayer()

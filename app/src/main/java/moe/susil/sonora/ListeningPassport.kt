@@ -128,6 +128,7 @@ internal fun ListeningPassport(
     inRoom: Boolean,
     onPlay: (List<Song>, Int, Long) -> Unit,
     onQueue: (List<Song>) -> Unit,
+    onSwipeSong: (Song) -> Unit,
     onJoin: (String, String) -> Unit,
     scale: Float,
     center: Boolean,
@@ -404,33 +405,40 @@ internal fun ListeningPassport(
                         Page.Memories -> YearMonth.parse(row.key).format(DateTimeFormatter.ofPattern("MMM yyyy"))
                         else -> ""
                     }
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                        .background(if (row.key in selected) colors.secondaryContainer else colors.surfaceVariant.copy(.32f))
-                        .clickable(enabled = !locked) {
-                            if (page == Page.Capsule) reveal = row else onPlay(listOf(row.song), 0, row.at)
-                        }
-                        .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (!locked) Checkbox(row.key in selected, { selected = if (it) selected + row.key else selected - row.key })
-                        else Spacer(Modifier.width(12.dp))
-                        if (locked) {
-                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(9.dp)).background(colors.primaryContainer),
-                                contentAlignment = Alignment.Center) { Text("✦", color = colors.onPrimaryContainer) }
-                        } else {
-                            AsyncImage(row.song.thumbnailUrl, null, Modifier.size(44.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
-                        }
-                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                            Text(if (locked) "Sealed capsule" else row.song.title, maxLines = 1,
-                                overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                            Text(listOf(label, if (locked) "" else row.song.artist).filter { it.isNotBlank() }.joinToString(" · "),
-                                maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                            if (!locked && row.note.isNotBlank()) Text(row.note,
-                                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                            if (saved && !locked) TextButton({ editNote = row }) {
-                                Text(if (row.note.isBlank()) "Add note" else "Edit note")
+                    val content: @Composable () -> Unit = {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(if (row.key in selected) colors.secondaryContainer else colors.surfaceVariant.copy(.32f))
+                            .clickable(enabled = !locked) {
+                                if (page == Page.Capsule) reveal = row else onPlay(listOf(row.song), 0, row.at)
                             }
+                            .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (!locked) Checkbox(row.key in selected, { selected = if (it) selected + row.key else selected - row.key })
+                            else Spacer(Modifier.width(12.dp))
+                            if (locked) {
+                                Box(Modifier.size(44.dp).clip(RoundedCornerShape(9.dp)).background(colors.primaryContainer),
+                                    contentAlignment = Alignment.Center) { Text("✦", color = colors.onPrimaryContainer) }
+                            } else {
+                                AsyncImage(row.song.thumbnailUrl, null, Modifier.size(44.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
+                            }
+                            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                Text(if (locked) "Sealed capsule" else row.song.title, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                                Text(listOf(label, if (locked) "" else row.song.artist).filter { it.isNotBlank() }.joinToString(" · "),
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                                if (!locked && row.note.isNotBlank()) Text(row.note,
+                                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                if (saved && !locked) TextButton({ editNote = row }) {
+                                    Text(if (row.note.isBlank()) "Add note" else "Edit note")
+                                }
+                            }
+                            if (saved) TextButton({ remove = row }) { Text("Remove") }
                         }
-                        if (saved) TextButton({ remove = row }) { Text("Remove") }
                     }
+                    if (locked || inRoom || selected.isNotEmpty()) content()
+                    else moe.susil.sonora.ui.components.SwipeToQueueBox(
+                        onSwipeToQueue = { onSwipeSong(row.song) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { content() }
                 }
             }
             notice?.let {

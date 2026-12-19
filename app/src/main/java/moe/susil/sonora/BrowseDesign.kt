@@ -1,6 +1,9 @@
 package moe.susil.sonora
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.collect
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -38,12 +41,18 @@ internal fun BrowseDesign(art: String?, content: @Composable () -> Unit) {
         else -> artwork
     }
     val raw = listOf(seed, Color(0xFFFF5364), Color(0xFF9976FF), Color(0xFF288CF5), Color(0xFF129979))[accent]
-    val main = if (dark) lerp(raw, Color.White, .20f) else lerp(raw, Color.Black, .31f)
-    val floor = when {
+    val reduced by moe.susil.sonora.data.settings.AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val haptics = moe.susil.sonora.ui.haptics.rememberHaptics()
+    val mainTarget = if (dark) lerp(raw, Color.White, .20f) else lerp(raw, Color.Black, .31f)
+    val floorTarget = when {
         style == 1 && dark -> Color.Black
         style == 2 && !dark -> Color(0xFFFFFAF5)
         else -> lerp(if (dark) Color(0xFF08080C) else Color.White, seed, if (style >= 3) .105f else .025f)
     }
+    val main by androidx.compose.animation.animateColorAsState(mainTarget,
+        androidx.compose.animation.core.tween(if (reduced) 0 else 230), label = "Accent")
+    val floor by androidx.compose.animation.animateColorAsState(floorTarget,
+        androidx.compose.animation.core.tween(if (reduced) 0 else 230), label = "Browse background")
     val panel = lerp(floor, ink, if (dark) .085f else .055f)
     val soft = lerp(floor, main, .18f)
     val scheme = base.copy(background = floor, surface = floor, onBackground = ink, onSurface = ink,
@@ -54,6 +63,7 @@ internal fun BrowseDesign(art: String?, content: @Composable () -> Unit) {
         outlineVariant = lerp(floor,ink,.12f), surfaceTint = main)
     val type = MaterialTheme.typography
     val change: (Int,Int) -> Unit = { p,c ->
+        if (style != p || accent != c) haptics.play(moe.susil.sonora.ui.haptics.Haptic.Select)
         style = p
         accent = c
         prefs.edit().putInt("style",p).putInt("accent",c).apply()
@@ -96,7 +106,7 @@ internal fun BrowseRail(labels: List<String>, covers: Map<String, String> = empt
             val tint = listOf(scheme.primary, Color(0xFF6252BB), Color(0xFF147F83), Color(0xFFB64961))[index % 4]
             Box(Modifier.width(152.dp).heightIn(min = 94.dp).clip(RoundedCornerShape(20.dp))
                 .background(Brush.linearGradient(listOf(lerp(tint,Color.Black,.2f),lerp(tint,Color.Black,.55f))))
-                .clickable { choose(index) }) {
+                .browseTap { choose(index) }) {
                 covers[label]?.let { url ->
                     coil3.compose.AsyncImage(url, null, Modifier.matchParentSize(),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -216,7 +226,7 @@ internal fun PersonalShelf(
                 Column(Modifier.width(148.dp)) {
                     coil3.compose.AsyncImage(song.thumbnailUrl, "Play " + song.title,
                         Modifier.size(148.dp).clip(RoundedCornerShape(20.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant).clickable { play(picks,index) },
+                            .background(MaterialTheme.colorScheme.surfaceVariant).browseTap { play(picks,index) },
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                     Text(song.title, Modifier.fillMaxWidth().clickable { play(picks,index) }.padding(top = 8.dp),
                         style = MaterialTheme.typography.titleMedium, maxLines = 1,
@@ -238,7 +248,7 @@ internal fun RoomBanner(count: Int, open: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
         .clip(RoundedCornerShape(18.dp)).background(colors.primaryContainer)
-        .clickable(onClick = open).padding(16.dp),
+        .browseTap(open).padding(16.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Listen Together", style = MaterialTheme.typography.titleMedium)
@@ -262,7 +272,7 @@ internal fun ArtistSpotlight(picks: List<moe.susil.sonora.data.model.TopPick>, o
         itemsIndexed(artists) { _, pick ->
             Box(Modifier.width(286.dp).height(176.dp).clip(RoundedCornerShape(24.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable { open(pick.artistBrowseId.orEmpty(),pick.artistName.orEmpty()) }) {
+                .browseTap { open(pick.artistBrowseId.orEmpty(),pick.artistName.orEmpty()) }) {
                 coil3.compose.AsyncImage(pick.images.first(), null, Modifier.matchParentSize(),
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(.8f)))))
@@ -321,7 +331,7 @@ internal fun RecentDownloads(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 pair.forEachIndexed { col, song ->
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                        .clickable { play(songs, row * 2 + col) }) {
+                        .browseTap { play(songs, row * 2 + col) }) {
                         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp))
                             .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -341,4 +351,69 @@ internal fun RecentDownloads(
             }
         }
     }
+}
+
+@Composable
+private fun Modifier.browseTap(onClick: () -> Unit): Modifier {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val down by interaction.collectIsPressedAsState()
+    val reduced by moe.susil.sonora.data.settings.AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val haptics = moe.susil.sonora.ui.haptics.rememberHaptics()
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        if (down && !reduced) .966f else 1f,
+        animationSpec = if (reduced) androidx.compose.animation.core.snap()
+            else androidx.compose.animation.core.spring(dampingRatio = .72f, stiffness = 680f),
+        label = "Browse press",
+    )
+    return graphicsLayer { scaleX = scale; scaleY = scale }
+        .clickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current) {
+            haptics.play(moe.susil.sonora.ui.haptics.Haptic.Select)
+            onClick()
+        }
+}
+
+@Composable
+internal fun rememberBrowseBack(enabled: Boolean, reduced: Boolean, navigate: () -> Unit): Modifier {
+    var progress by remember { mutableFloatStateOf(0f) }
+    var tracking by remember { mutableStateOf(false) }
+    androidx.activity.compose.PredictiveBackHandler(enabled = enabled && !reduced) { events ->
+        tracking = true
+        try {
+            events.collect { event ->
+                progress = event.progress * if (event.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT) 1f else -1f
+            }
+            navigate()
+        } finally {
+            tracking = false
+            progress = 0f
+        }
+    }
+    val amount by androidx.compose.animation.core.animateFloatAsState(progress,
+        animationSpec = if (tracking || reduced) androidx.compose.animation.core.snap()
+            else androidx.compose.animation.core.spring(stiffness = 540f), label = "Browse back")
+    return Modifier.graphicsLayer {
+        val distance = kotlin.math.abs(amount)
+        translationX = size.width * .09f * amount
+        scaleX = 1f - .055f * distance
+        scaleY = scaleX
+        clip = distance > 0f
+        shape = RoundedCornerShape((24f * distance).dp)
+    }
+}
+
+/** Acknowledge a changed selection without animating the initial bind. */
+@Composable
+internal fun Modifier.selectionPulse(active: Boolean): Modifier {
+    val reduced by moe.susil.sonora.data.settings.AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
+    var previous by remember { mutableStateOf(active) }
+    LaunchedEffect(active, reduced) {
+        val changed = previous != active
+        previous = active
+        if (changed && !reduced) {
+            scale.snapTo(if (active) 1.25f else .86f)
+            scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .58f, stiffness = 490f))
+        } else scale.snapTo(1f)
+    }
+    return graphicsLayer { scaleX = scale.value; scaleY = scale.value }
 }

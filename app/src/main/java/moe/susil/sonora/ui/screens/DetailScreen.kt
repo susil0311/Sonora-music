@@ -206,6 +206,7 @@ import moe.susil.sonora.ui.components.detailSkeleton
 import moe.susil.sonora.ui.components.topBarContentPadding
 import moe.susil.sonora.ui.components.trackColumnWidth
 import moe.susil.sonora.ui.haptics.Haptic
+import moe.susil.sonora.selectionPulse
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.icons.SonoraIcons
 import moe.susil.sonora.ui.graphics.FADE_CURVE_STOPS
@@ -2192,7 +2193,7 @@ private fun CircleIconButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(size * 0.44f),
+            modifier = Modifier.size(size * 0.44f).selectionPulse(haptic == Haptic.ToggleOff),
         )
     }
 }
