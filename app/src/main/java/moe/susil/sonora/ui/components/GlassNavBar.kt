@@ -9,7 +9,6 @@
 
 package moe.susil.sonora.ui.components
 
-import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -533,7 +532,7 @@ private val ACCESSORY_ARTIST_TRACKING = 0.35.sp
 
 /** The accessory's artwork, about Apple's 30pt at both densities, and its corner. */
 private val ACCESSORY_ART_SIZE = 30.4.dp
-private val ACCESSORY_ART_CORNER = MidnightTokens.thumbnailRadius
+private val ACCESSORY_ART_CORNER = 5.7.dp
 
 /** The expanded play glyph: its triangle about Apple's 15pt tall. */
 private val EXPANDED_GLYPH_SIZE = 29.dp

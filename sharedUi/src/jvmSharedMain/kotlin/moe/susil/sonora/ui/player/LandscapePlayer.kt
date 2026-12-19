@@ -110,6 +110,8 @@ internal enum class PlayerPane { Main, Lyrics, Queue }
 
 /** The landscape sleeve's corner radius, at rest. */
 internal val LANDSCAPE_ART_CORNER = MidnightTokens.artworkRadius
+/** Original corner on the lyrics and queue panes. */
+internal val LANDSCAPE_PANEL_ART_CORNER = 10.dp
 
 /** The landscape sleeve's shape at rest, for a caller with no docking to do. */
 private val LandscapeArtShape = RoundedCornerShape(LANDSCAPE_ART_CORNER)
