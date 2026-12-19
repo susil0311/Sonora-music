@@ -1,0 +1,76 @@
+workflows:
+  sonora-android-release:
+    name: Sonora Android Release (Mobile, TV, Wear OS)
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      java: 17
+      groups:
+        - sonora_release
+    cache:
+      cache_paths:
+        - ~/.gradle/caches
+        - ~/.gradle/wrapper
+    scripts:
+      - name: Validate configuration and prepare signing
+        script: |
+          set -eu
+          python3 - <<'PY'
+          import base64
+          import os
+          import pathlib
+          import re
+          from urllib.parse import urlsplit
+
+          required = ("LISTEN_TOGETHER_SERVER", "KEYSTORE_BASE64",
+                      "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+          missing = [key for key in required if not os.environ.get(key, "").strip()]
+          if missing:
+              raise SystemExit("Missing environment variables: " + ", ".join(missing))
+          origin = os.environ["LISTEN_TOGETHER_SERVER"].strip().rstrip("/")
+          parsed = urlsplit(origin)
+          if not re.fullmatch(r"https://[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", origin) or not parsed.hostname:
+              raise SystemExit("LISTEN_TOGETHER_SERVER must be a public HTTPS origin.")
+
+          sdk = os.environ.get("ANDROID_SDK_ROOT") or os.environ.get("ANDROID_HOME")
+          if not sdk or not pathlib.Path(sdk).is_dir():
+              raise SystemExit("Android SDK not found.")
+          def prop(value):
+              return "".join(
+                  "\\u%04x" % ord(c) if ord(c) < 32 or 127 <= ord(c) <= 65535 else
+                  "".join("\\u%04x" % int.from_bytes(c.encode("utf-16-be")[i:i+2], "big") for i in (0, 2)) if ord(c) > 65535 else
+                  "\\" + c if c in "\\ =:#!" else c
+                  for c in value
+              )
+          os.umask(0o077)
+          pathlib.Path("local.properties").write_text("sdk.dir=" + prop(sdk) + "\n", encoding="ascii")
+          key = base64.b64decode("".join(os.environ["KEYSTORE_BASE64"].split()), validate=True)
+          if not key:
+              raise SystemExit("Decoded keystore is empty.")
+          pathlib.Path("sonora-release.jks").write_bytes(key)
+          signing = {
+              "storeFile": "sonora-release.jks",
+              "storePassword": os.environ["KEYSTORE_PASSWORD"],
+              "keyAlias": os.environ["KEY_ALIAS"],
+              "keyPassword": os.environ["KEY_PASSWORD"],
+          }
+          pathlib.Path("keystore.properties").write_text(
+              "".join(k + "=" + prop(v) + "\n" for k, v in signing.items()), encoding="ascii"
+          )
+          PY
+      - name: Ensure Android SDK platforms
+        script: |
+          set -eu
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ ! -d "$SDK_ROOT/platforms/android-37" ] || [ ! -d "$SDK_ROOT/platforms/android-36" ]; then
+            sdkmanager "platforms;android-37" "platforms;android-36"
+          fi
+      - name: Build signed production APKs
+        script: |
+          set -eu
+          chmod +x gradlew
+          ./gradlew :app:assembleProdRelease :tv:assembleProdRelease :wearos:assembleProdRelease
+    artifacts:
+      - app/build/outputs/apk/prod/release/*universal*.apk
+      - tv/build/outputs/apk/prod/release/*universal*.apk
+      - wearos/build/outputs/apk/prod/release/*.apk
