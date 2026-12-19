@@ -706,6 +706,8 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
             style.fontSize.toDp().coerceAtMost(minOf(height * 0.65f, maxWidth / widthRatio))
         }
         val logoSize = size * 1.15f
+        // Scale just the wordmark so the logo and Replay badge retain their sizes.
+        val wordmarkSize = size * 0.9f
         Row(
             horizontalArrangement = Arrangement.spacedBy(size * 0.3f),
             verticalAlignment = Alignment.CenterVertically,
@@ -719,7 +721,7 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
             Text(
                 text = title,
                 style = with(LocalDensity.current) {
-                    style.copy(fontSize = size.toSp(), lineHeight = (size * 1.2f).toSp())
+                    style.copy(fontSize = wordmarkSize.toSp(), lineHeight = (wordmarkSize * 1.2f).toSp())
                 },
                 color = brandColor,
                 maxLines = 1,
@@ -742,8 +744,8 @@ private fun HomeGreeting(
     modifier: Modifier,
 ) {
     val greetingStyle = MaterialTheme.typography.headlineMedium.copy(
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
         fontFamily = family ?: MaterialTheme.typography.headlineMedium.fontFamily,
         fontWeight = if (family == null) FontWeight.Bold else FontWeight.Medium,
     )
