@@ -3513,6 +3513,16 @@ private fun SonoraApp(
                                     pinLimit = AppSettings.MAX_PINNED_PLAYLISTS,
                                 )
                             }
+                        } else if (pageRoute == AppRoute.Rooms) {
+                            moe.susil.sonora.ui.rooms.SonoraRoomsPage(
+                                contentPadding = listPadding,
+                                visible = route == AppRoute.Rooms && appForeground && !showNowPlaying,
+                                song = player.song,
+                                musicPlaying = player.isPlaying,
+                                inParty = partyState.inParty,
+                                canStartMix = controller != null,
+                                onPlayMood = playMood,
+                            )
                         } else if (pageRoute == AppRoute.Moods) {
                             MoodGridPage(
                                 gridState = moodsGridState,
@@ -4042,6 +4052,7 @@ private fun SonoraApp(
                                 onTopPickClick = openTopPick.takeUnless { hideTopPicks },
                                 onMoodClick = playMood.takeUnless { hideHomeMoods },
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
+                                roomsEntry = { moe.susil.sonora.ui.rooms.RoomsHomeEntry { navigator.push(AppRoute.Rooms) } },
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
                                 greetingFontFamily = moe.susil.sonora.ui.onboarding.OnboardingType.Display,
@@ -4461,6 +4472,7 @@ private fun SonoraApp(
                         }
                         is AppRoute.ArtistShelf -> route.shelf.title
                         AppRoute.Moods -> stringResource(R.string.find_your_mood)
+                        AppRoute.Rooms -> stringResource(R.string.sonora_rooms)
                         AppRoute.AccountScrobbling -> stringResource(R.string.account_scrobbling)
                         AppRoute.Sources -> stringResource(R.string.sources)
                         AppRoute.ListenTogether -> stringResource(R.string.listen_together)
