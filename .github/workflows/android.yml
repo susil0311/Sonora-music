@@ -5,6 +5,14 @@ on:
     branches: [main, sonora-experience]
   workflow_dispatch:
 
+# Keep only the latest development build; do not cancel production releases.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/sonora-experience' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/sonora-experience' }}
+
+permissions:
+  contents: read
+
 jobs:
   build-universal-release:
     runs-on: ubuntu-latest
@@ -36,7 +44,7 @@ jobs:
           exit 1
         fi
 
-    - name: Setup Secrets (Keystore & local.properties)
+    - name: Prepare release signing
       run: |
         set -eu
         python3 - <<'PY'
