@@ -2571,7 +2571,7 @@ private fun AppFont.localizedLabel(): String = stringResource(
 @Composable
 private fun AppFont.description(): String = stringResource(
     when (this) {
-        AppFont.DEFAULT -> R.string.font_midnight_subtitle
+        AppFont.DEFAULT -> R.string.font_default_subtitle
         AppFont.LEGACY -> R.string.font_legacy_subtitle
     },
 )
