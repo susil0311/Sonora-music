@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.player
 
+import androidx.compose.foundation.layout.heightIn
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -222,8 +224,8 @@ private fun voiceStyle(
  * it as far down as the panel does left the words ahead of the highlight hard
  * to read at a glance.
  */
-private const val UNSUNG_ALPHA = 0.45f
-private const val UNSUNG_ALPHA_STRIP = 0.55f
+private const val UNSUNG_ALPHA = 0.57f
+private const val UNSUNG_ALPHA_STRIP = 0.68f
 
 /**
  * The bloom behind the line being sung, at its very strongest.
@@ -390,7 +392,7 @@ private val GAP_ROW_SPACING = 16.dp
  * only past that does the panel let go. The last entry stands for everything
  * further out, which is most of the list.
  */
-private val LINE_FALLOFF_ALPHA = floatArrayOf(1f, 0.8f, 0.7f, 0.58f, 0.46f)
+private val LINE_FALLOFF_ALPHA = floatArrayOf(1f, 0.86f, 0.76f, 0.66f, 0.56f)
 private val LINE_FALLOFF_BLUR = arrayOf(0.dp, 1.dp, 1.dp, 1.7.dp, 2.4.dp)
 
 /**
@@ -401,7 +403,7 @@ private val LINE_FALLOFF_BLUR = arrayOf(0.dp, 1.dp, 1.dp, 1.7.dp, 2.4.dp)
  * last entry is still a floor, not zero — the bottom of the screen stays
  * readable at a glance.
  */
-private val LINE_FALLOFF_ALPHA_PHONE = floatArrayOf(1f, 0.74f, 0.6f, 0.48f, 0.4f, 0.34f)
+private val LINE_FALLOFF_ALPHA_PHONE = floatArrayOf(1f, 0.81f, 0.7f, 0.61f, 0.54f, 0.48f)
 
 /**
  * The shape of the page the lyrics are going to fill.
@@ -2308,17 +2310,17 @@ internal fun LyricsPanel(
                 val alignEnd = duet && line.alignment == LyricAlignment.End
                 val compactTamil = picking && line.text.any { it in '\u0B80'..'\u0BFF' }
                 val baseStyle = if (isSynced) {
-                    MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = if (compactTamil) 28.sp else 34.sp,
-                        lineHeight = if (compactTamil) 37.sp else 41.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                    MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = if (compactTamil) 28.sp else 32.sp,
+                        lineHeight = if (compactTamil) 37.sp else 42.sp,
+                        fontWeight = FontWeight.SemiBold,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
                 } else {
                     MaterialTheme.typography.headlineMedium.copy(
                         fontSize = if (compactTamil) 27.sp else 30.sp,
-                        lineHeight = if (compactTamil) 36.sp else 38.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = if (compactTamil) 36.sp else 40.sp,
+                        fontWeight = FontWeight.SemiBold,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
                 }
@@ -2678,13 +2680,14 @@ private fun BackToCurrentLineButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .playerBarSurface(CircleShape, hazeState)
-            .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+            .playerBarSurface(RoundedCornerShape(MidnightTokens.chromeRadius), hazeState)
+            .border(1.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(MidnightTokens.chromeRadius))
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 onClick = onClick,
             )
+            .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),

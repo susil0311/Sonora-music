@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.player
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
 import moe.susil.sonora.sharedui.resources.*
@@ -994,7 +995,7 @@ private fun QueueHeading(
     QueueHeadingLayout(modifier.fillMaxWidth(), reduceAnimation, actions = { animate ->
         QueueHeadingActions(clearAtEnd = clearAtEnd, animate = animate) { trailing(animate) }
     }) { width ->
-        QueueHeadingText(title, width, MaterialTheme.typography.titleMedium, Color.White.copy(alpha = 0.75f), reduceAnimation)
+        QueueHeadingText(title, width, MaterialTheme.typography.titleMedium, Color.White.copy(alpha = 0.88f), reduceAnimation)
     }
 }
 
@@ -1053,7 +1054,7 @@ private fun QueueSelectionHeading(
         }) { width ->
             val title = if (state.active) stringResource(Res.string.queue_selected_count, state.selected(tracks).size)
             else stringResource(Res.string.queue)
-            QueueHeadingText(retainVisibleHeading(title, visible), width, MaterialTheme.typography.titleLarge, Color.White, reduceAnimation)
+            QueueHeadingText(retainVisibleHeading(title, visible), width, MaterialTheme.typography.headlineMedium, Color.White, reduceAnimation)
         }
     }
 }
@@ -1083,12 +1084,8 @@ private fun QueueSourceHeading(
                 QueueHeadingText(
                     text = stringResource(Res.string.queue_continue_playing),
                     width = width,
-                    // The title's weight at the subtitle's size, so the two read as one block.
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = MaterialTheme.typography.bodyMedium.fontSize,
-                        lineHeight = MaterialTheme.typography.bodyMedium.lineHeight,
-                        letterSpacing = MaterialTheme.typography.bodyMedium.letterSpacing,
-                    ),
+                    // The primary group has a stronger heading than the source below.
+                    style = MaterialTheme.typography.titleLarge,
                     color = Color.White,
                     reduceAnimation = reduceAnimation,
                     maxLines = 2,
@@ -1549,8 +1546,8 @@ private fun InlineQueueRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (lifted || selectionChecked == true) Color.White.copy(alpha = 0.06f) else Color.Transparent)
+            .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
+            .background(if (lifted || selectionChecked == true) Color.White.copy(alpha = 0.13f) else Color.Transparent)
             // Disabled rather than ignored: a tap that ripples and then does
             // nothing reads as the app having missed it.
             .then(
@@ -1577,8 +1574,8 @@ private fun InlineQueueRow(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .trackArtSize(44.dp, song.isVideo)
-                .clip(RoundedCornerShape(6.dp))
-                .thumbnailBorder(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                 .background(Color.White.copy(alpha = 0.08f)),
         )
         Spacer(Modifier.width(12.dp))
@@ -1591,7 +1588,7 @@ private fun InlineQueueRow(
             Text(
                 text = song.artist,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.55f),
+                color = Color.White.copy(alpha = 0.72f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

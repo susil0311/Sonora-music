@@ -1,5 +1,9 @@
 package moe.susil.sonora.ui.player
 
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -63,8 +67,8 @@ import dev.chrisbanes.haze.HazeState
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val DrawerShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
-private val ControlShape = RoundedCornerShape(16.dp)
+private val DrawerShape = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius)
+private val ControlShape = RoundedCornerShape(MidnightTokens.artworkRadius)
 private val ScrimColor = Color.Black.copy(alpha = 0.5f)
 private val DrawerMaxWidth = 640.dp
 private const val StepMs = 100
@@ -79,11 +83,12 @@ internal fun LyricsOffsetSheet(
 ) {
     val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
+    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     var drag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(0) }
     val drawerOffset by animateFloatAsState(
         targetValue = drag,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (reduceMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow),
         label = "lyricsOffsetDrawerOffset",
     )
     val scrimAlpha = if (height > 0) {
@@ -110,8 +115,8 @@ internal fun LyricsOffsetSheet(
     ) {
         AnimatedVisibility(
             visible = shown,
-            enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
-            exit = slideOutVertically(tween(180)) { it },
+            enter = if (reduceMotion) EnterTransition.None else slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
+            exit = if (reduceMotion) ExitTransition.None else slideOutVertically(tween(180)) { it },
         ) {
             Column(
                 modifier = Modifier

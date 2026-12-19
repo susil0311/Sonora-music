@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.player
 
+import androidx.compose.animation.core.snap
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -277,7 +279,7 @@ internal fun PlayerScrubber(
             // Dodged like the bottom row's glyphs — see [SCRUBBER_LABELS_DODGED].
             val chrome = LocalPlayerChrome.current
             val dodged = chrome && SCRUBBER_LABELS_DODGED
-            val timeColor = if (dodged) brightRowInk() else chromeWhite(0.55f)
+            val timeColor = if (dodged) brightRowInk() else chromeWhite(0.72f)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -670,7 +672,7 @@ internal fun TransportRow(
     compact: Boolean = false,
     animationsActive: Boolean = true,
 ) {
-    val playSize = if (compact) 58.dp else 74.dp
+    val playSize = if (compact) 42.dp else 50.dp
     val playTouch = if (compact) 76.dp else 92.dp
     val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -705,9 +707,9 @@ internal fun TransportRow(
         if (isLoading) {
             // Same footprint as the play/pause target — a smaller box here
             // would shunt everything below it on every load.
-            Box(Modifier.size(playTouch), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(playTouch).background(MidnightTransportSurface, CircleShape), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(
-                    color = Color.White,
+                    color = MidnightTransportInk,
                     strokeWidth = 3.dp,
                     modifier = Modifier.size(if (compact) 30.dp else 38.dp),
                 )
@@ -721,6 +723,7 @@ internal fun TransportRow(
                 onClick = onPlayPause,
                 haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
                 playPauseMotion = playPauseMotion,
+                primary = true,
             )
         }
         TransportGlyph(
@@ -1367,29 +1370,34 @@ private fun TransportGlyph(
     skipMotion: PlayerSkipMotion? = null,
     skipPrevious: Boolean = false,
     playPauseMotion: ExpandedPlayPauseMotion? = null,
+    primary: Boolean = false,
 ) {
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
+    val ink = if (primary) MidnightTransportInk else Color.White
+    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     // Faded rather than hidden: the row keeps its shape at the ends of a queue.
     val alpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0.3f,
+        animationSpec = if (reduceMotion) snap() else tween(150),
         label = "transportAlpha",
     )
     Box(
         modifier = Modifier
             .size(touchSize)
+            .then(if (primary) Modifier.background(MidnightTransportSurface, CircleShape) else Modifier)
             .then(
                 if (skipMotion != null) Modifier.playerSkipPressCircle(
                     motion = skipMotion,
                     interactionSource = interactionSource,
                     enabled = enabled,
-                    tint = Color.White.copy(alpha = alpha),
+                    tint = ink.copy(alpha = alpha),
                     glyphSize = size,
                     diameter = PLAYER_PRESS_CIRCLE_DIAMETER,
                 ) else if (playPauseMotion != null) Modifier.expandedPlayPausePressCircle(
                     motion = playPauseMotion,
                     interactionSource = interactionSource,
-                    tint = Color.White.copy(alpha = alpha),
+                    tint = ink.copy(alpha = alpha),
                     glyphSize = size,
                     diameter = PLAYER_PRESS_CIRCLE_DIAMETER,
                 ) else Modifier,
@@ -1398,6 +1406,7 @@ private fun TransportGlyph(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
+                role = Role.Button,
             ) {
                 haptics.play(haptic)
                 skipMotion?.onTap()
@@ -1410,7 +1419,7 @@ private fun TransportGlyph(
             PlayerSkipGlyph(
                 motion = skipMotion,
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = alpha),
+                tint = ink.copy(alpha = alpha),
                 modifier = Modifier
                     .size(size)
                     .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
@@ -1423,14 +1432,14 @@ private fun TransportGlyph(
                 playPainter = painterResource(Res.drawable.ic_player_play),
                 pausePainter = painterResource(Res.drawable.ic_player_pause),
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = alpha),
+                tint = ink.copy(alpha = alpha),
                 modifier = Modifier.size(size),
             )
         } else {
             Icon(
                 painter = painterResource(icon),
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = alpha),
+                tint = ink.copy(alpha = alpha),
                 modifier = Modifier
                     .size(size)
                     .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
@@ -1439,8 +1448,11 @@ private fun TransportGlyph(
     }
 }
 
-/** The skip glyphs' width, and their touch box, beside the larger play button. */
-private val PLAYER_SKIP_ICON_SIZE = 53.dp
+/** A high-contrast play surface that stays legible over dynamic cover art. */
+private val MidnightTransportSurface = Color(0xFFF5F3EF)
+private val MidnightTransportInk = Color(0xFF101012)
+/** The skip glyphs and their unchanged 53dp touch box. */
+private val PLAYER_SKIP_ICON_SIZE = 43.dp
 private val PLAYER_SKIP_TOUCH_SIZE = 53.dp
 
 /** Draw-only diameter shared by expanded playback controls; hit targets stay unchanged. */
@@ -1463,7 +1475,7 @@ private val BOTTOM_ICON_SIZE = 26.dp
  * little over half strength so the artwork still colours it.
  */
 private val BOTTOM_ACTIVE_TILE_SIZE = 35.dp
-private val BOTTOM_ACTIVE_TILE_CORNER = 7.dp
+private val BOTTOM_ACTIVE_TILE_CORNER = MidnightTokens.thumbnailRadius
 private const val BOTTOM_ACTIVE_TILE_ALPHA = 0.62f
 
 /**

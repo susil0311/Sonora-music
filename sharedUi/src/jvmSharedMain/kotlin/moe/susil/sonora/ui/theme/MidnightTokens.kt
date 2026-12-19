@@ -9,4 +9,5 @@ object MidnightTokens {
     val cardRadius = 22.dp
     val chromeRadius = 20.dp
     val fieldRadius = 14.dp
+    val sheetRadius = 28.dp
 }

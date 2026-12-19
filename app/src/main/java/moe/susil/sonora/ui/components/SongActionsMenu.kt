@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.icons.BrokenHeart
 import moe.susil.sonora.ui.icons.SfIcons
 import moe.susil.sonora.ui.components.trackArtSize
@@ -999,8 +1000,8 @@ internal fun SheetTrackHeader(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .trackArtSize(52.dp, song.isVideo)
-                .clip(RoundedCornerShape(8.dp))
-                .thumbnailBorder(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Spacer(Modifier.width(14.dp))
@@ -1036,8 +1037,8 @@ internal fun SheetTrackHeader(
 internal fun SheetHeading(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 4.dp),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 6.dp),
     )
 }
