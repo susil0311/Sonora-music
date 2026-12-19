@@ -225,7 +225,7 @@ object QualityUpgrade {
         TrackLog.d(
             TAG,
             if (inFlight != null) {
-                "'${target.title}' started on the fallback; its lookup is still running"
+                "'${target.title}' started on the fallback; preserving its startup lookup result"
             } else {
                 "below request for '${target.title}'; will look again during playback"
             },

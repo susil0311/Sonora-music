@@ -198,7 +198,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -6819,36 +6818,26 @@ class PlaybackService : MediaLibraryService() {
         // [TrackLog.about]. Without it the module walk and the client walk both
         // log from a scope that knows nothing, which is most of what a resolve
         // has to say about itself.
-        val lookup = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
-            withTimeoutOrNull(AppSettings.streamSearchTimeoutMs) { SourceResolver.substituteForYouTube(target) }
-        }
-        // Started now rather than after the modules have had their say, and
-        // wrapped rather than thrown from: it is awaited only on the paths
-        // that need it, and an async that fails without ever being awaited is
-        // an unhandled exception in this service's scope.
+        // Start the normal YouTube resolve first. Both jobs remain concurrent,
+        // so a genuinely quicker addon still wins; a cached YouTube URL must
+        // never wait on the configured addon search timeout.
         val fallback = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
             runCatching { StreamResolver.resolve(videoId) }
+                .onFailure { if (it is CancellationException) throw it }
+        }
+        val lookup = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
+            try {
+                withTimeoutOrNull(AppSettings.streamSearchTimeoutMs) { SourceResolver.substituteForYouTube(target) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // An optional source failure must not abort a playable fallback.
+                TrackLog.d("Sonora", "startup source lookup failed for $videoId: ${e.message}", about = videoId)
+                null
+            }
         }
 
-        // First past the post. A null because [lookup] won is a module miss; a
-        // null because [fallback] won means YouTube has a URL and the modules
-        // are still looking — [lookup.isActive] below is what tells those
-        // apart, which is the question the old head start answered by timing
-        // out rather than by asking.
-        val quick: SourceStream? = select {
-            lookup.onAwait { it }
-            // A fallback that finished without a URL has not won anything.
-            //
-            // This clause used to yield null unconditionally, which treats "the
-            // YouTube walk is over" as "YouTube has a URL" — true only while
-            // failing was the slow outcome. It no longer is: [StreamResolver]
-            // now answers a known-unplayable track immediately, so the losing
-            // leg crosses the line first and, before this, took the track down
-            // with it while a module lookup that was about to succeed was still
-            // running. Exactly the case in the report — an age-gated track that
-            // YouTube would never serve and a catalogue that had it all along.
-            fallback.onAwait { resolved -> if (resolved.isSuccess) null else lookup.await() }
-        }
+        val quick = chooseFastStartSubstitute(fallback, lookup)
 
         // A manifest cannot be substituted here, however good it is. This
         // function runs on the loader thread, *inside* the open of a media
@@ -6926,13 +6915,12 @@ class PlaybackService : MediaLibraryService() {
         // Marked pending only here, with the fallback's own bitrate in hand:
         // that figure is the answer to "better than what?" the second look
         // measures candidates against, and it isn't known until the client
-        // walk has picked a format. A lookup still running is handed over to
-        // be waited on rather than repeated; one that already finished with
-        // nothing leaves the second look to find its own candidates.
+        // walk has picked a format. Keep even a just-completed addon answer:
+        // a simultaneous YouTube win should not force the same search again.
         val pending = QualityUpgrade.settledForLess(
             mediaId = videoId,
             target = target,
-            inFlight = lookup.takeIf { lookup.isActive },
+            inFlight = lookup.takeUnless { it.isCancelled },
             playing = NerdStats.pickedBitrateKbps(videoId)?.let { StreamFormat(kbps = it) },
         )
         if (!pending) NerdStats.onLosslessRaceEnd(videoId)

@@ -106,12 +106,10 @@ import moe.susil.sonora.data.sources.AddonSource
 import moe.susil.sonora.data.sources.SourceKind
 import moe.susil.sonora.data.sources.SourceRegistry
 import moe.susil.sonora.data.sources.SourceResolver
-import moe.susil.sonora.data.sources.TrackMatcher
 import moe.susil.sonora.playback.AudioCache
 import moe.susil.sonora.playback.BoundedContextRequests
 import moe.susil.sonora.playback.DirectSourceGate
 import moe.susil.sonora.playback.contextEntryKey
-import moe.susil.sonora.playback.StreamChoice
 import moe.susil.sonora.ui.screens.CACHE_FOLDER_BROWSE_ID
 import moe.susil.sonora.data.LocalGroup
 import moe.susil.sonora.data.LocalGroups
@@ -3090,40 +3088,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 is SearchResult.Browse -> null
             }
         } ?: return
-        // Direct Source Stream fetches nothing before it is played. Warming
-        // here would also pin JioSaavn's quick answer ahead of the addon.
-        if (DirectSourceGate.isActive()) return
+        // A search result is not a playback decision. Warm YouTube's own URL
+        // only; pinning an optional source here made a later tap wait for its
+        // media connection even when a YouTube URL was ready. The player races
+        // enabled sources on tap, and can still upgrade while audio plays.
+        if (DirectSourceGate.isActive() || SourceRegistry.parseTrackKey(song.videoId) != null) return
         viewModelScope.launch {
-            runCatching {
-                val audio = song
-                // A source-backed row resolves through its own source already
-                // and never takes the YouTube path — warming either half of
-                // this for one would be work nothing asks for.
-                if (SourceRegistry.parseTrackKey(audio.videoId) != null) return@runCatching
-                // JioSaavn first, on the same reasoning as the queue's
-                // read-ahead: it is the copy that will actually be played if it
-                // has the track, so warming YouTube's URL instead warms the one
-                // that loses. Pinned through [StreamChoice] so playback opens
-                // this very stream rather than racing for it again — see
-                // [SourceResolver.prefetchSubstitute], which requires it.
-                val warmed = SourceResolver.prefetchSubstitute(
-                    TrackMatcher.Target(
-                        title = audio.title,
-                        artist = audio.artist,
-                        durationSec = TrackMatcher.secondsOf(audio.durationText),
-                        album = audio.albumName,
-                        isExplicit = audio.isExplicit,
-                        isVideo = audio.isVideo,
-                    ),
-                )
-                if (warmed != null) {
-                    StreamChoice.remember(audio.videoId, warmed, substituted = true)
-                    return@runCatching
-                }
-                // Disabled, or hasn't got it: the tap path falls back to
-                // YouTube, so that is what is worth having ready.
-                StreamResolver.resolve(audio.videoId)
-            }
+            runCatching { StreamResolver.resolve(song.videoId) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
         }
     }
 

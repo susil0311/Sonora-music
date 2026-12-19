@@ -1378,7 +1378,8 @@ object AudioCache {
     /**
      * Gets the queue ahead of the one playing warmed up, in play order.
      *
-     * The first id gets the full treatment: its opening onto disk first, so
+     * When no optional source outranks YouTube, the first id gets the full
+     * treatment: its opening onto disk first, so
      * it can start the moment it's reached, then the rest of it, so that
      * seeking around it is a disk read from the first second it plays. Only
      * that one track — never the one playing, and never bytes for anything
@@ -1439,7 +1440,6 @@ object AudioCache {
         // race worth running at all.
         val substitutable = SourceResolver.canSubstituteForYouTube()
         job = videoIds.firstOrNull()?.let { next ->
-            val target = upcoming.firstOrNull { it.mediaId == next }?.target
             // A track the listener reverted plays from its own `#original`
             // rendition — see [OriginalVersion] — while read-ahead builds its
             // spec from an id alone and so writes under the plain key. Every
@@ -1449,9 +1449,8 @@ object AudioCache {
             // reverted track resolves through YouTube, which is what it warms.
             val pinnedToYouTube = OriginalVersion.isPinned(next)
             scope.launch {
-                // Warm the immediate next URL independently of the optional
-                // substitute lookup. Previously that lookup and another eight
-                // seconds of delay both sat ahead of the fallback URL.
+                // Warm the immediate next YouTube URL early without pinning
+                // an optional source or spending the current song's buffer.
                 val nextUrlWarm = launch(TrackLog.about(next)) {
                     delay(NEXT_URL_WARM_DELAY_MS)
                     if (!StreamChoice.isSubstitute(next)) {
@@ -1462,56 +1461,12 @@ object AudioCache {
                             }
                     }
                 }
-                // With substitution on, the *bytes* half above used to be
-                // switched off outright, and the paragraph explaining why is
-                // still correct as far as it goes: read-ahead resolving to
-                // YouTube on its own would write Opus into the entry a
-                // higher-ranked source is about to fill.
-                //
-                // What it treated as impossible was knowing the answer in
-                // advance. A quick source can be asked *here* — see
-                // [SourceResolver.prefetchSubstitute] — and once its stream is
-                // recorded in [StreamChoice], the question stops being open:
-                // every later resolve for this track, read-ahead's own included,
-                // is held to that one stream. Both writers then agree on the
-                // file and on the `#alt` key it lands under, which is exactly
-                // the condition the byte half was missing.
-                //
-                // A source that is disabled, doesn't have the track, or fails
-                // leaves nothing pinned, and this falls through to the same
-                // URL-only warm-up it did before — YouTube resolves the track at
-                // playback time as usual.
-                // Not over an entry YouTube's own bytes already fill, from an
-                // earlier play: the player reads that head straight off disk,
-                // and the pin would then stream the substitute after it. That
-                // track's way up is the second look — see [heldByYouTube].
-                val youTubeFilled = heldByYouTube(cacheKeyOf(Uri.parse("sonora://watch?v=$next")))
-                val warmed = if (substitutable && target != null && !pinnedToYouTube && !youTubeFilled) {
-                    runCatching {
-                        kotlinx.coroutines.withTimeoutOrNull(AppSettings.streamSearchTimeoutMs) {
-                            SourceResolver.prefetchSubstitute(target)
-                        }
-                    }.onFailure {
-                        if (it is kotlinx.coroutines.CancellationException) throw it
-                        TrackLog.d(TAG, "warm-up substitute failed for $next: ${it.message}", about = next)
-                    }.getOrNull()?.let { found ->
-                        coroutineContext.ensureActive()
-                        // A skip may already have selected the stream while the
-                        // optional lookup was running: never replace that pin.
-                        if (StreamChoice.of(next) == null &&
-                            !heldByYouTube(cacheKeyOf(Uri.parse("sonora://watch?v=$next")))
-                        ) {
-                            StreamChoice.remember(next, found, substituted = true)
-                            found
-                        } else null
-                    }
-                } else {
-                    null
-                }
-                // Safe to fill for the same reason in both cases: either nothing
-                // outranks YouTube and read-ahead is the only writer, or a
-                // source has been pinned and every writer now resolves to it.
-                val cacheBytes = (!substitutable || warmed != null) && !pinnedToYouTube
+                // With optional sources enabled, prefetch URLs only. Choosing
+                // a substitute here before the tap bypassed the live startup
+                // race and could leave the listener waiting on a slow CDN.
+                // The player will choose a source when this track is reached;
+                // a URL-only warm-up cannot mix audio bytes across renditions.
+                val cacheBytes = !substitutable && !pinnedToYouTube
                 if (cacheBytes) {
                     launch(TrackLog.about(next)) {
                         delay(PREFETCH_DELAY_MS)
@@ -1526,7 +1481,10 @@ object AudioCache {
                         // The immediate next URL has its own earlier warm-up.
                         if (StreamChoice.isSubstitute(id)) continue
                         runCatching { StreamResolver.resolve(id) }
-                            .onFailure { TrackLog.d(TAG, "queue warm-up skipped $id: ${it.message}", about = id) }
+                            .onFailure {
+                                if (it is kotlinx.coroutines.CancellationException) throw it
+                                TrackLog.d(TAG, "queue warm-up skipped $id: ${it.message}", about = id)
+                            }
                         delay(QUEUE_RESOLVE_STAGGER_MS)
                     }
                 }
