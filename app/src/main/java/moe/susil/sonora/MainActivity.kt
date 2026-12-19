@@ -3382,7 +3382,7 @@ private fun SonoraApp(
                             (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
                         val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
                             (target.isShowAll() && initial == libraryTab)
-                        if (tabSwap || libraryShowAllSwap) {
+                        if (reducePlayerMotion || tabSwap || libraryShowAllSwap) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
                             fadeIn(tween(180)) togetherWith fadeOut(tween(180))
@@ -4901,7 +4901,8 @@ private fun SonoraApp(
                     haptics.play(Haptic.Select)
                     scrollJob?.cancel()
                     scrollJob = scrollScope.launch {
-                        currentListState.scrollToTopEased()
+                        if (reducePlayerMotion) currentListState.scrollToItem(0)
+                        else currentListState.scrollToTopEased()
                     }
                 }
 
@@ -7395,11 +7396,11 @@ private suspend fun LazyListState.scrollToTopEased() {
 
     if (firstIndex > FAR_LIST_THRESHOLD) {
         // Far list: jump to a bounded index near the top, then animate the remainder.
-        val targetIndex = firstIndex - FAR_LIST_THRESHOLD.coerceAtMost(firstIndex)
+        val targetIndex = FAR_LIST_THRESHOLD.coerceAtMost(firstIndex)
         this.scrollToItem(targetIndex)
         kotlinx.coroutines.delay(16L) // layout settle after scrollToItem
         val remainingOffset: Float = this.firstVisibleItemScrollOffset.toFloat() +
-            visibleItems.getOrNull(0)?.size?.toFloat().orZero()
+            this.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.toFloat().orZero()
         if (remainingOffset > 0) {
             this.animateScrollBy(
                 value = -remainingOffset,
