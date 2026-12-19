@@ -80,7 +80,7 @@ internal fun AlbumSleeve(
 ) {
     val colors = sessionsColors
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val sleeve = minOf(168.dp, maxWidth / 1.47f, maxHeight)
+        val sleeve = minOf(218.dp, maxWidth / 1.47f, maxHeight)
         val reveal = sleeve * 0.43f
         val shape = RoundedCornerShape(9.dp)
         Box(
@@ -115,7 +115,7 @@ internal fun AlbumSleeve(
                     .background(colors.panel),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(SfIcons.MusicNote, null, Modifier.size(30.dp), tint = colors.mutedRose)
+                Icon(SfIcons.MusicNote, null, Modifier.size(minOf(32.dp, sleeve * 0.24f)), tint = colors.mutedRose)
                 song.artworkAt(CARD_ART_PX)?.let { artwork ->
                     AsyncImage(
                         model = artwork,
@@ -222,7 +222,7 @@ internal fun HiddenSessionsConfirmation(reduceMotion: Boolean, onDismiss: () -> 
             outline.join()
             fill.animateTo(1f, tween(160))
         }
-        val hold = 3_000L
+        val hold = 2_500L
         delay(accessibility?.calculateRecommendedTimeoutMillis(
             hold, containsIcons = true, containsText = true, containsControls = true,
         ) ?: hold)

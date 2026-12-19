@@ -24,6 +24,11 @@ import moe.susil.sonora.ui.components.IosSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import moe.susil.sonora.data.listentogether.ListenTogether
+import moe.susil.sonora.ui.components.ListenerNameEditDialog
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
@@ -76,6 +81,10 @@ fun AccountAndScrobblingScreen(
     val discordRpcEnabled by AppSettings.discordRpcEnabled.collectAsStateWithLifecycle()
     val spotifyConnected by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
     val youtubePremiumAudio by AppSettings.youtubePremiumAudio.collectAsStateWithLifecycle()
+    val nickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
+    val displayName = nickname.ifBlank { account?.name.orEmpty() }
+    var editingName by rememberSaveable { mutableStateOf(false) }
+    if (editingName) ListenerNameEditDialog(displayName) { editingName = false }
 
     Column(
         modifier = modifier
@@ -84,6 +93,19 @@ fun AccountAndScrobblingScreen(
             .padding(contentPadding),
     ) {
         SettingsPageTitle(stringResource(R.string.account_integrations))
+
+        SettingsGroup(
+            header = stringResource(R.string.polish_listener_profile),
+            footer = stringResource(R.string.polish_listener_name_help),
+            topSpacing = 0.dp,
+        ) {
+            SettingsRow(
+                icon = SfIcons.Person,
+                title = stringResource(R.string.polish_listener_name),
+                subtitle = displayName.ifBlank { stringResource(R.string.polish_guest_listener) },
+                onClick = { editingName = true },
+            )
+        }
 
         // One card: who is signed in, which profile is listening, and the way
         // out, with the explanation of profiles underneath.

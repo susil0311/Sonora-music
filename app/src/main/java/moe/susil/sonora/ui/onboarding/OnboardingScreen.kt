@@ -216,11 +216,14 @@ internal fun OnboardingScreen(
         else if (connectRequested && !signInActive) connectRequested = false
     }
     LaunchedEffect(completing, reduceMotion) {
-        if (completing && !completionDispatched) {
-            if (reduceMotion) tear.snapTo(1f)
-            else tear.animateTo(1f, tween(500, easing = FastOutSlowInEasing))
-            if (!reduceMotion) handoff.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
-            completionDispatched = true
+        if (completing) {
+            if (!completionDispatched) {
+                if (reduceMotion) tear.snapTo(1f)
+                else tear.animateTo(1f, tween(500, easing = FastOutSlowInEasing))
+                if (!reduceMotion) handoff.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
+                completionDispatched = true
+            }
+            // Restoring the final frame after rotation/process recreation must still finish.
             finish()
         }
     }
@@ -283,14 +286,14 @@ internal fun OnboardingScreen(
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
             val dock = !welcomed && WindowInsets.ime.getBottom(LocalDensity.current) > 0
             val bottom = if (dock) 72.dp else 0.dp
-            val top = if (dock && maxHeight < 220.dp) 0.dp else 52.dp
+            val top = if (dock && maxHeight < 300.dp) 0.dp else if (dock) 44.dp else 48.dp
             val maxScreenHeight = (maxHeight - top - bottom).coerceAtLeast(0.dp)
             val gutter = if (maxWidth < 360.dp) 16.dp else 24.dp
             Column(
                 Modifier.fillMaxSize().padding(top = top, bottom = bottom).verticalScroll(scrollState).heightIn(min = maxScreenHeight)
                     .padding(start = gutter, end = gutter, top = 8.dp, bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(15.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             ) {
                 Column(
                     Modifier.widthIn(max = 440.dp).fillMaxWidth().graphicsLayer {

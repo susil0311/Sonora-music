@@ -179,10 +179,10 @@ internal fun FirstTrackTicket(
                     ambientColor = Color(0x33000000), spotColor = Color(0x40000000),
                 )
                 .clip(TicketShape).background(OnboardingColors.Paper).paperGrain()
-                .padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp),
+                .padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 12.dp),
         ) {
             TicketHeader(welcomed, reduceMotion, logoModifier)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(13.dp))
             PassFaces(welcomed, { flip }) { second ->
                 if (second) {
                     // Keep the measurement copy silent. Start its effects only on entry.
@@ -202,7 +202,7 @@ internal fun FirstTrackTicket(
                 rotationZ = 5f * separation
                 alpha = 1f - separation
             }.clip(StubShape).background(OnboardingColors.Stub).paperGrain()
-                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 18.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
         ) {
             PassFaces(welcomed, { flip }, alignTop = true) { showWelcome ->
                 val live = interactive && showWelcome == welcomed
@@ -325,7 +325,7 @@ private fun TrackOneContent(
     onNameChange: (String) -> Unit,
     onClaim: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fontScale = LocalDensity.current.fontScale
             val vinyl = ((maxWidth - 184.dp * fontScale) / 0.62f).coerceIn(46.dp, 120.dp)
@@ -439,7 +439,7 @@ private fun ListenerNameField(
 
 @Composable
 private fun TrackTwoContent(name: String, reduceMotion: Boolean) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fontScale = LocalDensity.current.fontScale
             val vinyl = ((maxWidth - 180.dp * fontScale) / 0.62f).coerceIn(44.dp, 104.dp)
@@ -528,10 +528,10 @@ private fun AccessGrantedStamp(reduceMotion: Boolean) {
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) progress.snapTo(1f)
         else if (progress.value < 1f) {
-            delay(245)
-            progress.animateTo(0.76f, tween(220, easing = FastOutSlowInEasing))
-            haptics.play(Haptic.Tap)
-            progress.animateTo(1f, tween(100, easing = LinearOutSlowInEasing))
+            delay(225)
+            progress.animateTo(0.76f, tween(180, easing = FastOutSlowInEasing))
+            haptics.play(Haptic.ToggleOn)
+            progress.animateTo(1f, tween(120, easing = LinearOutSlowInEasing))
         }
     }
     Row(
@@ -542,7 +542,19 @@ private fun AccessGrantedStamp(reduceMotion: Boolean) {
             scaleY = scale
             alpha = p
             rotationZ = -10f + 5f * p
-        }.border(1.2.dp, OnboardingColors.Cherry, RoundedCornerShape(5.dp))
+        }.drawWithCache {
+            // Small breaks in the ink along the edge give the stamp a printed, not digital, finish.
+            val width = size.width
+            val height = size.height
+            onDrawWithContent {
+                drawContent()
+                repeat(18) { index ->
+                    val x = width * ((index * 37 % 97) / 97f)
+                    val y = if (index % 2 == 0) 1.1.dp.toPx() else height - 1.1.dp.toPx()
+                    drawCircle(OnboardingColors.Paper.copy(alpha = 0.48f), (0.3f + (index % 3) * 0.16f).dp.toPx(), Offset(x, y))
+                }
+            }
+        }.border(1.4.dp, OnboardingColors.Cherry, RoundedCornerShape(5.dp))
             .padding(horizontal = 11.dp, vertical = 5.5.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -659,7 +671,8 @@ private fun TrackTwoStub(
             OnboardingPrimaryButton(stringResource(R.string.pass_start), live && !connecting, reduceMotion, onComplete)
             Spacer(Modifier.height(8.dp))
             OnboardingPrimaryButton(
-                stringResource(R.string.onboarding_connect_music), live && !connecting, reduceMotion, onConnect,
+                stringResource(if (connecting) R.string.pass_connecting else R.string.onboarding_connect_music),
+                live && !connecting, reduceMotion, onConnect,
                 provider = true, loading = connecting,
             )
             Spacer(Modifier.height(3.dp))
@@ -749,7 +762,7 @@ internal fun OnboardingPrimaryButton(
     }
     val connecting = stringResource(R.string.pass_connecting)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        Modifier.fillMaxWidth().heightIn(min = if (provider) 50.dp else 56.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(ButtonShape)
             .then(

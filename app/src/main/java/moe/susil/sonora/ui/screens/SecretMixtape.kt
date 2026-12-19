@@ -1,10 +1,10 @@
 package moe.susil.sonora.ui.screens
 
 import moe.susil.sonora.ui.theme.MidnightTokens
-import android.provider.Settings
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -79,7 +79,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -118,13 +117,13 @@ import moe.susil.sonora.data.listentogether.ListenTogether
 import moe.susil.sonora.data.model.CARD_ART_PX
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.model.artworkAt
-import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.data.sources.readBounded
 import moe.susil.sonora.playback.PlayerState
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.icons.SfIcons
 import moe.susil.sonora.ui.onboarding.OnboardingType
+import moe.susil.sonora.ui.onboarding.rememberOnboardingReduceMotion
 import moe.susil.sonora.ui.theme.rememberArtworkPalette
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
@@ -444,16 +443,7 @@ internal object SecretMixtapeRepository {
 }
 
 @Composable
-internal fun rememberMixtapeReduceMotion(): Boolean {
-    val context = LocalContext.current
-    val appReduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val systemAnimationsOff = remember(context) {
-        runCatching {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        }.getOrDefault(false)
-    }
-    return appReduceAnimation || systemAnimationsOff
-}
+internal fun rememberMixtapeReduceMotion(): Boolean = rememberOnboardingReduceMotion()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -503,6 +493,8 @@ private val PlayButtonFill = Brush.linearGradient(
 @Composable
 internal fun SecretMixtapeContent(
     session: SecretMixtapeState,
+    refreshing: Boolean,
+    newCollectionAvailable: Boolean,
     onRefresh: () -> Unit,
     player: PlayerState,
     active: Boolean,
@@ -609,7 +601,7 @@ internal fun SecretMixtapeContent(
     // Size the sheet from the window, never from the selected track or playback state.
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val sheetHeight = minOf(maxHeight, 736.dp * fontScale)
+        val sheetHeight = minOf(maxHeight, 714.dp * fontScale.coerceAtMost(1.3f))
         val headingSize = if (sheetHeight < 720.dp) 25 else 29
         Column(
             Modifier.fillMaxWidth().height(sheetHeight)
@@ -701,9 +693,16 @@ internal fun SecretMixtapeContent(
                     }
                 },
                 details = {
-                    TallestSessionBlock(page, entries.size, reduceMotion) { index ->
-                        val track = mixtape.displaySong(entries[index].song)
-                        Column(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Crossfade(
+                        targetState = page,
+                        animationSpec = if (reduceMotion) snap() else tween(220),
+                        label = "Selected track",
+                    ) { index ->
+                        val entry = entries.getOrNull(index) ?: return@Crossfade
+                        val track = mixtape.displaySong(entry.song)
+                        Column(Modifier.fillMaxWidth().padding(top = 3.dp).then(
+                            if (index == page) Modifier else Modifier.clearAndSetSemantics { },
+                        ), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 sessionDisplayTitle(track.title), style = OnboardingType.ui(21, FontWeight.Bold), color = colors.ink,
                                 textAlign = TextAlign.Center,
@@ -733,37 +732,43 @@ internal fun SecretMixtapeContent(
                     }
 
                     SessionsRuledLabel(sessionText(R.string.sessions_between_us), centered = false)
-                    TallestSessionBlock(page, entries.size, reduceMotion, slide = true) { index ->
-                        val entry = entries[index]
-                        if (index == 0) {
-                            mixtape.title?.let { title ->
-                                Text(
-                                    title, style = OnboardingType.ui(13, FontWeight.SemiBold),
-                                    color = colors.ink, modifier = Modifier.padding(top = 6.dp),
-                                )
-                            }
-                            Text(
-                                mixtape.intro?.takeUnless {
-                                    it.removeSuffix(" 😉") == "My developer made me promise to keep his favourite songs a secret. He's pretty strict about that. But one song for you? I think I can risk it."
+                    Crossfade(
+                        targetState = page,
+                        animationSpec = if (reduceMotion) snap() else tween(220),
+                        label = "Selected liner note",
+                    ) { index ->
+                        val entry = entries.getOrNull(index) ?: return@Crossfade
+                        Column(if (index == page) Modifier else Modifier.clearAndSetSemantics { }) {
+                            if (index == 0) {
+                                mixtape.title?.let { title ->
+                                    Text(
+                                        title, style = OnboardingType.ui(13, FontWeight.SemiBold),
+                                        color = colors.ink, modifier = Modifier.padding(top = 6.dp),
+                                    )
                                 }
-                                    ?: stringResource(R.string.sessions_liner_intro),
-                                style = OnboardingType.ui(13, lineHeight = 19),
-                                color = colors.secondary,
-                                modifier = Modifier.padding(top = 6.dp),
-                            )
-                            mixtape.caption?.let { caption ->
-                                Text(caption, style = OnboardingType.ui(12), color = colors.mutedRose)
+                                Text(
+                                    mixtape.intro?.takeUnless {
+                                        it.removeSuffix(" 😉") == "My developer made me promise to keep his favourite songs a secret. He's pretty strict about that. But one song for you? I think I can risk it."
+                                    }
+                                        ?: stringResource(R.string.sessions_liner_intro),
+                                    style = OnboardingType.ui(13, lineHeight = 19),
+                                    color = colors.secondary,
+                                    modifier = Modifier.padding(top = 6.dp),
+                                )
+                                mixtape.caption?.let { caption ->
+                                    Text(caption, style = OnboardingType.ui(12), color = colors.mutedRose)
+                                }
                             }
+                            val note = entry.note?.takeUnless {
+                                entry.song.videoId == "_Z6wxp-WPjw" && it == "He cares more than he shows. I have got proof."
+                            } ?: mixtape.labels["sessions_note_fallback"] ?: sessionText(
+                                TrackNoteResources[entry.song.videoId] ?: R.string.sessions_note_fallback,
+                            )
+                            Text(
+                                note, style = sessionsDisplay(16, 21, italic = true), color = colors.rose,
+                                modifier = Modifier.padding(top = 7.dp, bottom = 7.dp),
+                            )
                         }
-                        val note = entry.note?.takeUnless {
-                            entry.song.videoId == "_Z6wxp-WPjw" && it == "He cares more than he shows. I have got proof."
-                        } ?: mixtape.labels["sessions_note_fallback"] ?: sessionText(
-                            TrackNoteResources[entry.song.videoId] ?: R.string.sessions_note_fallback,
-                        )
-                        Text(
-                            note, style = sessionsDisplay(16, 21, italic = true), color = colors.rose,
-                            modifier = Modifier.padding(top = 9.dp, bottom = 7.dp),
-                        )
                     }
 
                     if (unavailable || party.controlsLocked) {
@@ -778,10 +783,26 @@ internal fun SecretMixtapeContent(
                         )
                     }
 
-                    if (mixtape.refreshFailed && !mixtape.hasSavedTracks) {
-                        TextButton(onClick = onRefresh, enabled = canNavigate && !preparing) {
-                            Text(stringResource(R.string.sessions_refresh_failed), color = colors.rose)
+                    if (newCollectionAvailable || mixtape.refreshFailed) {
+                        TextButton(onClick = onRefresh, enabled = canNavigate && !preparing && !refreshing) {
+                            Text(
+                                stringResource(
+                                    when {
+                                        refreshing -> R.string.polish_mixtape_refreshing
+                                        newCollectionAvailable -> R.string.polish_mixtape_new_collection
+                                        else -> R.string.polish_mixtape_retry
+                                    },
+                                ),
+                                color = if (refreshing) colors.secondary else colors.rose,
+                            )
                         }
+                    } else if (refreshing) {
+                        Text(
+                            stringResource(R.string.polish_mixtape_refreshing),
+                            style = OnboardingType.ui(12),
+                            color = colors.secondary,
+                            modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        )
                     }
                     if (party.inParty && !party.controlsLocked && entries.size > 1) {
                         val canIncludeRest = !isCurrent && page < entries.lastIndex
@@ -887,7 +908,7 @@ private fun SessionBody(
             val gap = height - top.height - bottom.height - art.height
             layout(bounds.maxWidth, height) {
                 top.placeRelative(0, 0)
-                art.placeRelative(0, top.height + gap * 3 / 5)
+                art.placeRelative(0, top.height + gap / 2)
                 bottom.placeRelative(0, height - bottom.height)
             }
         }

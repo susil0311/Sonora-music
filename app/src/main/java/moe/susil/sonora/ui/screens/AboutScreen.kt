@@ -138,6 +138,7 @@ import moe.susil.sonora.ui.onboarding.OnboardingType
 
 private const val GITHUB_URL = "https://github.com/susil0311/Sonora-music"
 private const val ISSUES_URL = "https://github.com/susil0311/Sonora-music/issues"
+private const val RELEASES_URL = "https://github.com/susil0311/Sonora-music/releases"
 private const val LICENSE_URL = "https://github.com/susil0311/Sonora-music/blob/main/LICENSE"
 private const val TELEGRAM_URL = "https://t.me/mikey3op"
 private const val INSTAGRAM_URL = "https://www.instagram.com/susil.archive_"
@@ -169,7 +170,14 @@ fun AboutScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     val haptics = rememberHaptics()
+    fun openLink(url: String) {
+        haptics.play(Haptic.Tap)
+        runCatching { uriHandler.openUri(url) }.onFailure {
+            Toast.makeText(context, R.string.couldnt_open_link, Toast.LENGTH_SHORT).show()
+        }
+    }
     val tape by SecretMixtapeRepository.state.collectAsStateWithLifecycle()
     var showDeveloper by rememberSaveable { mutableStateOf(false) }
 
@@ -178,6 +186,13 @@ fun AboutScreen(
 
         SettingsGroup(topSpacing = 14.dp) {
             AboutUpdateRow(onShowUpdateDialog)
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.SystemUpdate,
+                title = stringResource(R.string.polish_release_notes),
+                subtitle = stringResource(R.string.polish_release_notes_subtitle),
+                onClick = { openLink(RELEASES_URL) },
+            )
         }
 
         SettingsGroup(header = stringResource(R.string.about_developer_header)) {
@@ -246,10 +261,7 @@ fun AboutScreen(
                 title = stringResource(R.string.about_source_code),
                 subtitle = stringResource(R.string.about_source_code_subtitle),
                 titleMaxLines = Int.MAX_VALUE,
-                onClick = {
-                    haptics.play(Haptic.Tap)
-                    runCatching { uriHandler.openUri(GITHUB_URL) }
-                },
+                onClick = { openLink(GITHUB_URL) },
             )
             RowDivider()
             SettingsRow(
@@ -257,10 +269,7 @@ fun AboutScreen(
                 title = stringResource(R.string.about_report_issue),
                 subtitle = stringResource(R.string.about_report_issue_subtitle),
                 titleMaxLines = Int.MAX_VALUE,
-                onClick = {
-                    haptics.play(Haptic.Tap)
-                    runCatching { uriHandler.openUri(ISSUES_URL) }
-                },
+                onClick = { openLink(ISSUES_URL) },
             )
         }
 
@@ -273,25 +282,10 @@ fun AboutScreen(
                 title = stringResource(R.string.about_license_title),
                 subtitle = stringResource(R.string.about_license_subtitle),
                 titleMaxLines = Int.MAX_VALUE,
-                onClick = {
-                    haptics.play(Haptic.Tap)
-                    runCatching { uriHandler.openUri(LICENSE_URL) }
-                },
+                onClick = { openLink(LICENSE_URL) },
             )
             RowDivider()
             AboutLibraries()
-        }
-
-        FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            FeatureChip(SfIcons.GraphicEq, stringResource(R.string.about_chip_lossless))
-            FeatureChip(SfIcons.Notes, stringResource(R.string.about_chip_lyrics))
-            FeatureChip(Icons.Rounded.Palette, stringResource(R.string.sonora_canvas_title))
-            FeatureChip(SfIcons.Groups, stringResource(R.string.about_chip_together))
-            FeatureChip(SfIcons.AutoAwesome, stringResource(R.string.about_chip_automix))
         }
 
         Box(
@@ -325,31 +319,17 @@ private fun AboutHero() {
         color = colors.surfaceContainerLow,
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(
+                    lerp(colors.surfaceContainerLow, colors.primary, 0.075f), colors.surfaceContainerLow,
+                )))
+                .padding(horizontal = 24.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val stacked = maxWidth < 272.dp || LocalDensity.current.fontScale > 1.3f
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (stacked) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        AboutLogo()
-                        AboutIdentity(centered = true)
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        AboutLogo()
-                        AboutIdentity(modifier = Modifier.weight(1f))
-                    }
-                }
-            }
+            AboutLogo()
+            AboutIdentity(centered = true)
         }
     }
 }
@@ -358,7 +338,7 @@ private fun AboutHero() {
 private fun AboutLogo() {
     val colors = MaterialTheme.colorScheme
     Box(
-        modifier = Modifier.size(88.dp).clip(CircleShape)
+        modifier = Modifier.size(102.dp).clip(CircleShape)
             .background(colors.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
@@ -374,7 +354,8 @@ private fun AboutLogo() {
         Image(
             painter = painterResource(R.drawable.ic_sonora_logo),
             contentDescription = null,
-            modifier = Modifier.size(62.dp),
+            modifier = Modifier.size(65.dp),
+            colorFilter = ColorFilter.tint(colors.onSurface),
         )
     }
 }
@@ -392,7 +373,8 @@ private fun AboutIdentity(modifier: Modifier = Modifier, centered: Boolean = fal
     ) {
         Text(
             text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineLarge,
+            style = OnboardingType.display(34, 40, italic = true),
+            color = colors.onSurface,
             textAlign = textAlign,
             modifier = Modifier.semantics { heading() },
         )
@@ -430,7 +412,7 @@ private fun AboutIdentity(modifier: Modifier = Modifier, centered: Boolean = fal
                     clipboard?.setPrimaryClip(ClipData.newPlainText("Sonora version", summary))
                     Toast.makeText(context, R.string.about_version_copied, Toast.LENGTH_SHORT).show()
                 }
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
@@ -444,29 +426,6 @@ private fun AboutIdentity(modifier: Modifier = Modifier, centered: Boolean = fal
                 contentDescription = null,
                 tint = colors.onSurfaceVariant.copy(alpha = 0.72f),
                 modifier = Modifier.size(12.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun FeatureChip(icon: ImageVector, label: String) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = CircleShape,
-        color = colors.surfaceVariant.copy(alpha = 0.52f),
-        border = BorderStroke(0.5.dp, colors.outlineVariant.copy(alpha = 0.65f)),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(13.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant,
             )
         }
     }
@@ -665,22 +624,47 @@ private fun DeveloperProfileSheet(
     val appContext = LocalContext.current.applicationContext
     val revealHaptics = rememberHaptics()
     var refresh by remember { mutableIntStateOf(0) }
-    var session by remember { mutableStateOf<SecretMixtapeState?>(null) }
+    // The bundled/last published collection is usable immediately, including offline.
+    var session by remember { mutableStateOf(SecretMixtapeRepository.state.value) }
+    var refreshing by remember { mutableStateOf(true) }
+    var pendingCollection by remember { mutableStateOf<SecretMixtapeState?>(null) }
     LaunchedEffect(appContext, refresh) {
-        // Retry only while this sheet is open. Keep the visible sleeves stable.
+        var acceptRefresh = refresh > 0
         var retryDelay = 5_000L
         do {
             var retry = false
-            SecretMixtapeRepository.preload(
-                context = appContext,
-                onCached = { if (session == null) session = it },
-                onReady = { updated ->
-                    retry = updated.refreshFailed && updated.hasSavedTracks
-                    val open = session
-                    session = if (page == DeveloperPage.Profile || open == null) updated
-                    else open.copy(refreshFailed = updated.refreshFailed)
-                },
-            )
+            refreshing = true
+            try {
+                SecretMixtapeRepository.preload(
+                    context = appContext,
+                    onCached = { cached ->
+                        if (page == DeveloperPage.Profile || acceptRefresh) {
+                            session = cached
+                            pendingCollection = null
+                        } else if (!session.hasSavedTracks) {
+                            pendingCollection = cached
+                        }
+                    },
+                    onReady = { updated ->
+                        retry = updated.refreshFailed && updated.hasSavedTracks
+                        val open = session
+                        if (page == DeveloperPage.Profile || acceptRefresh) {
+                            session = updated
+                            pendingCollection = null
+                        } else {
+                            // Do not replace a sleeve the listener is reading or playing.
+                            session = open.copy(refreshFailed = updated.refreshFailed)
+                            val latestContent = updated.copy(metadata = emptyMap(), source = "", refreshFailed = false)
+                            val openContent = open.copy(metadata = emptyMap(), source = "", refreshFailed = false)
+                            if (latestContent != openContent) pendingCollection = updated
+                            else pendingCollection = null
+                        }
+                        acceptRefresh = false
+                    },
+                )
+            } finally {
+                refreshing = false
+            }
             if (!retry) break
             delay(retryDelay)
             retryDelay = (retryDelay * 2).coerceAtMost(60_000L)
@@ -689,7 +673,10 @@ private fun DeveloperProfileSheet(
 
     // Adopt a background refresh only after leaving the open sleeves and confirmation.
     LaunchedEffect(page) {
-        if (page == DeveloperPage.Profile && session != null) session = SecretMixtapeRepository.state.value
+        if (page == DeveloperPage.Profile) {
+            session = SecretMixtapeRepository.state.value
+            pendingCollection = null
+        }
     }
 
     LaunchedEffect(envelopeOpening, reduceMotion) {
@@ -746,16 +733,18 @@ private fun DeveloperProfileSheet(
                     },
                 )
                 DeveloperPage.Mixtape -> {
-                    val ready = session
-                    if (ready == null) {
-                        Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = sessionsColors.rose)
-                        }
-                    } else SecretMixtapeContent(
-                        session = ready,
+                    SecretMixtapeContent(
+                        session = session,
+                        refreshing = refreshing,
+                        newCollectionAvailable = pendingCollection != null,
                         onRefresh = {
-                            session = null
-                            refresh++
+                            val updated = pendingCollection
+                            if (updated != null) {
+                                session = updated
+                                pendingCollection = null
+                            } else {
+                                refresh++
+                            }
                         },
                         player = player,
                         active = page == DeveloperPage.Mixtape && sheetState.targetValue == SheetValue.Expanded,
@@ -856,8 +845,8 @@ private fun DeveloperProfileContent(
     ) {
         SessionsRuledLabel(sessionText(R.string.sessions_behind_music), centered = true)
         Spacer(Modifier.height(14.dp))
-        Box(Modifier.size(width = 242.dp, height = 148.dp)) {
-            Canvas(Modifier.align(Alignment.Center).size(148.dp)) {
+        Box(Modifier.widthIn(max = 300.dp).fillMaxWidth().height(164.dp)) {
+            Canvas(Modifier.align(Alignment.Center).size(156.dp)) {
                 drawCircle(
                     colors.rose.copy(alpha = 0.5f * (1f - pulse.value)),
                     radius = (71f + 14f * pulse.value).dp.toPx(),
@@ -865,7 +854,7 @@ private fun DeveloperProfileContent(
                 )
             }
             Box(
-                modifier = Modifier.align(Alignment.Center).size(142.dp)
+                modifier = Modifier.align(Alignment.Center).size(150.dp)
                     .graphicsLayer {
                         scaleX = tapScale.value
                         scaleY = tapScale.value
@@ -898,15 +887,19 @@ private fun DeveloperProfileContent(
                         Color.Transparent, glint, Color.Transparent, Color.Transparent,
                         glint, Color.Transparent, Color.Transparent,
                     )))
-                    repeat(5) { index ->
-                        val radius = (55 + index * 3).dp.toPx()
-                        val fill = (grooves * 5f - index).coerceIn(0f, 1f)
-                        val stroke = Stroke(1.dp.toPx(), cap = StrokeCap.Round)
+                    repeat(4) { index ->
+                        drawCircle(Color(0xFF62434F).copy(alpha = 0.55f),
+                            radius = (55f + index * 3f).dp.toPx(), style = Stroke(0.65.dp.toPx()))
+                    }
+                    repeat(AVATAR_TAP_TARGET) { index ->
+                        val radius = (62f + index * 8f).dp.toPx()
+                        val fill = (grooves * AVATAR_TAP_TARGET - index).coerceIn(0f, 1f)
+                        val stroke = Stroke(1.7.dp.toPx(), cap = StrokeCap.Round)
                         drawCircle(Color(0xFF62434F), radius = radius, style = stroke)
                         drawArc(
-                            color = Color(0xFFDDA5B4).copy(alpha = 0.70f),
-                            startAngle = -105f + index * 23f,
-                            sweepAngle = fill * 316f,
+                            color = Color(0xFFDDA5B4),
+                            startAngle = -90f,
+                            sweepAngle = fill * 360f,
                             useCenter = false,
                             topLeft = center - Offset(radius, radius),
                             size = Size(radius * 2f, radius * 2f),
@@ -914,7 +907,7 @@ private fun DeveloperProfileContent(
                         )
                     }
                 }
-                DeveloperAvatar(102.dp, photo = photo, contentDescription = name)
+                DeveloperAvatar(108.dp, photo = photo, contentDescription = name)
             }
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).offset(x = 48.dp, y = (-9).dp).size(27.dp),
@@ -939,7 +932,7 @@ private fun DeveloperProfileContent(
             }
             androidx.compose.animation.AnimatedVisibility(
                 visible = unlocked,
-                modifier = Modifier.align(Alignment.CenterEnd).offset(y = (-33).dp),
+                modifier = Modifier.align(Alignment.BottomEnd),
                 enter = if (reduceMotion) EnterTransition.None else {
                     fadeIn(tween(260)) + scaleIn(spring(dampingRatio = 0.76f), initialScale = 0.75f) +
                         slideInVertically(tween(340, easing = FastOutSlowInEasing)) { it / 5 }
