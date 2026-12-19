@@ -352,7 +352,6 @@
         <item>Sing like nobody’s listening. Somebody probably is.</item>
     </string-array>
     <string name="filter_all">All</string>
-    <string name="player_lyrics_label">Lyrics</string>
     <string name="home_chip_empty">Nothing here for this one right now.</string>
     <string name="filter_playlists_hint">Filter playlists</string>
     <string name="no_playlists_in_filter">No playlists here yet</string>

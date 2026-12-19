@@ -1708,7 +1708,6 @@
     <string name="about_license_title">Licencja open source</string>
     <string name="about_libraries_title">Open source i usługi</string>
     <string name="about_libraries_subtitle">Wykorzystuje Media3, FFmpeg, Oboe, libusb, NewPipeExtractor, Beat This!, Signalsmith Stretch, LRCLIB, Musixmatch, Last.fm i ListenBrainz.</string>
-    <string name="show_player_action_labels">Pokaż etykiety Tekst i Kolejka</string>
     <string name="haptic_feedback">Sprzężenie haptyczne</string>
     <string name="haptic_feedback_subtitle">Wibruje podczas korzystania z elementów sterujących oraz gdy odtwarzanie zostaje wstrzymane, wznowione lub zmienia się utwór, na tym telefonie i połączonym zegarku.</string>
     <string name="network">Sieć</string>

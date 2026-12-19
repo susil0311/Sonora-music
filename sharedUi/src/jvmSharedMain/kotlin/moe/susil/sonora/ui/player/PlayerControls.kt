@@ -121,7 +121,6 @@ import org.jetbrains.compose.resources.vectorResource
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -807,7 +806,6 @@ internal fun PlayerActionRow(
     roomAction: (@Composable () -> Unit)? = null,
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
-    val showLabels by PlayerSettings.showPlayerActionLabels.collectAsStateWithLifecycle()
     val inParty = rememberPartyBadge().inParty
     // Just the output glyph in the middle.
     val compact = !showPartyButton && !inParty
@@ -847,14 +845,6 @@ internal fun PlayerActionRow(
                     highlighted = lyricsOpen,
                     vibrant = true,
                 )
-            }
-            if (showLabels) {
-                Box(Modifier.align(Alignment.CenterStart).offset(y = BOTTOM_ACTION_SIZE / 2 + 7.dp).width(BOTTOM_ACTION_SIZE), contentAlignment = Alignment.Center) {
-                    PlayerActionLabel(stringResource(Res.string.player_lyrics_label))
-                }
-                Box(Modifier.align(Alignment.CenterEnd).offset(y = BOTTOM_ACTION_SIZE / 2 + 7.dp).width(BOTTOM_ACTION_SIZE), contentAlignment = Alignment.Center) {
-                    PlayerActionLabel(stringResource(Res.string.queue))
-                }
             }
             OutputPartyPill(
                 onOutput = onOpenOutput,
@@ -1009,18 +999,6 @@ private fun Modifier.queueRepeatDisc(
             }
         }
     }
-}
-
-@Composable
-private fun PlayerActionLabel(text: String) {
-    Text(
-        text = text,
-        color = Color.White,
-        style = MaterialTheme.typography.labelSmall,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.clearAndSetSemantics {},
-    )
 }
 
 /** The queue's playback modes; the caller keeps this above the list viewport. */

@@ -1627,7 +1627,6 @@
     <string name="about_license_title">Lisensi sumber terbuka</string>
     <string name="about_libraries_title">Sumber terbuka &amp; layanan</string>
     <string name="about_libraries_subtitle">Didukung oleh Media3, FFmpeg, Oboe, libusb, NewPipeExtractor, Beat This!, Signalsmith Stretch, LRCLIB, Musixmatch, Last.fm, dan ListenBrainz.</string>
-    <string name="show_player_action_labels">Tampilkan label Lirik dan Antrean</string>
     <string name="haptic_feedback">Umpan balik haptik</string>
     <string name="haptic_feedback_subtitle">Bergetar pada kontrol dan saat pemutaran dijeda, dilanjutkan, atau berganti lagu, di ponsel ini dan jam tangan yang terhubung.</string>
     <string name="network">Jaringan</string>

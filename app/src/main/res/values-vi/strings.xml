@@ -1567,7 +1567,6 @@
     <string name="about_license_title">Giấy phép mã nguồn mở</string>
     <string name="about_libraries_title">Mã nguồn mở &amp; dịch vụ</string>
     <string name="about_libraries_subtitle">Sử dụng Media3, FFmpeg, Oboe, libusb, NewPipeExtractor, Beat This!, Signalsmith Stretch, LRCLIB, Musixmatch, Last.fm và ListenBrainz.</string>
-    <string name="show_player_action_labels">Hiện nhãn Lời bài hát và Hàng đợi</string>
     <string name="haptic_feedback">Phản hồi xúc giác</string>
     <string name="haptic_feedback_subtitle">Rung khi dùng các nút điều khiển và khi phát lại tạm dừng, tiếp tục hoặc chuyển bài, trên điện thoại này và đồng hồ đã ghép nối.</string>
     <string name="network">Mạng</string>

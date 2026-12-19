@@ -298,7 +298,6 @@ interface PlayerSettingsSource {
     /** Crops the full-bleed still cover to a 3:4 portrait, as a portrait animated cover is shown. */
     val portraitCoverArt: StateFlow<Boolean>
     val showTotalDuration: StateFlow<Boolean>
-    val showPlayerActionLabels: StateFlow<Boolean>
     val hideSongStatus: StateFlow<Boolean>
     /** Hides the lyrics preview strip on the main and mini player screens. */
     val hideLyricsPreview: StateFlow<Boolean>

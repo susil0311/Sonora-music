@@ -1628,7 +1628,6 @@
     <string name="about_license_title">オープンソースライセンス</string>
     <string name="about_libraries_title">オープンソースとサービス</string>
     <string name="about_libraries_subtitle">Media3、FFmpeg、Oboe、libusb、NewPipeExtractor、Beat This!、Signalsmith Stretch、LRCLIB、Musixmatch、Last.fm、ListenBrainz を使用しています。</string>
-    <string name="show_player_action_labels">「歌詞」と「キュー」のラベルを表示</string>
     <string name="haptic_feedback">触覚フィードバック</string>
     <string name="haptic_feedback_subtitle">コントロールの操作時や、再生の一時停止・再開・トラック変更時に、このスマートフォンとペアリングしたウォッチで振動します。</string>
     <string name="network">ネットワーク</string>

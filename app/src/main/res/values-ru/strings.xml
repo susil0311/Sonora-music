@@ -1700,7 +1700,6 @@
     <string name="about_license_title">Открытая лицензия</string>
     <string name="about_libraries_title">Открытый код и сервисы</string>
     <string name="about_libraries_subtitle">На базе Media3, FFmpeg, Oboe, libusb, NewPipeExtractor, Beat This!, Signalsmith Stretch, LRCLIB, Musixmatch, Last.fm и ListenBrainz.</string>
-    <string name="show_player_action_labels">Показывать подписи «Текст песни» и «Очередь»</string>
     <string name="haptic_feedback">Тактильная отдача</string>
     <string name="haptic_feedback_subtitle">Вибрация при использовании элементов управления и при паузе, возобновлении или смене трека — на этом телефоне и подключённых часах.</string>
     <string name="network">Сеть</string>

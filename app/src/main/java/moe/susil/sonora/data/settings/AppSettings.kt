@@ -762,7 +762,6 @@ object AppSettings {
 
     /** Shows the track's total duration at the end of the player scrubber. */
     val showTotalDuration = MutableStateFlow(false)
-    val showPlayerActionLabels = MutableStateFlow(false)
 
     /**
      * What the main player stands on below the artwork.
@@ -1376,7 +1375,6 @@ object AppSettings {
         portraitCoverArt.value = prefs.getBoolean(KEY_PORTRAIT_COVER_ART, false)
         fullBleedDetailArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, false)
         showTotalDuration.value = prefs.getBoolean(KEY_SHOW_TOTAL_DURATION, false)
-        showPlayerActionLabels.value = prefs.getBoolean(KEY_SHOW_PLAYER_ACTION_LABELS, false)
         // The old legacy mesh switch answers until a theme has been picked.
         playerTheme.value = runCatching {
             PlayerTheme.valueOf(prefs.getString(KEY_PLAYER_THEME, null).orEmpty())
@@ -2192,11 +2190,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SHOW_TOTAL_DURATION, value).apply()
     }
 
-    fun setShowPlayerActionLabels(value: Boolean) {
-        showPlayerActionLabels.value = value
-        prefs.edit().putBoolean(KEY_SHOW_PLAYER_ACTION_LABELS, value).apply()
-    }
-
     fun setPlayerTheme(value: PlayerTheme) {
         playerTheme.value = value
         prefs.edit().putString(KEY_PLAYER_THEME, value.name).apply()
@@ -2932,7 +2925,6 @@ object AppSettings {
     private const val KEY_PORTRAIT_COVER_ART = "portrait_cover_art"
     private const val KEY_FULL_BLEED_DETAIL_ARTWORK = "full_bleed_detail_artwork"
     private const val KEY_SHOW_TOTAL_DURATION = "show_total_duration"
-    private const val KEY_SHOW_PLAYER_ACTION_LABELS = "show_player_action_labels"
     private const val KEY_PLAYER_THEME = "player_theme"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
     private const val KEY_LAST_PLAYER_SCREEN = "last_player_screen"

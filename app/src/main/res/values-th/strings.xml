@@ -1633,7 +1633,6 @@
     <string name="about_license_title">สัญญาอนุญาตโอเพนซอร์ส</string>
     <string name="about_libraries_title">โอเพนซอร์สและบริการ</string>
     <string name="about_libraries_subtitle">ขับเคลื่อนโดย Media3, FFmpeg, Oboe, libusb, NewPipeExtractor, Beat This!, Signalsmith Stretch, LRCLIB, Musixmatch, Last.fm และ ListenBrainz</string>
-    <string name="show_player_action_labels">แสดงป้ายกำกับเนื้อเพลงและคิว</string>
     <string name="haptic_feedback">การตอบสนองแบบสั่น</string>
     <string name="haptic_feedback_subtitle">สั่นเมื่อใช้ตัวควบคุมและเมื่อการเล่นหยุดชั่วคราว เล่นต่อ หรือเปลี่ยนเพลง บนโทรศัพท์เครื่องนี้และนาฬิกาที่เชื่อมต่อ</string>
     <string name="network">เครือข่าย</string>

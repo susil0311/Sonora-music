@@ -1807,8 +1807,6 @@
     <string name="onboarding_replay_vinyl">Replay vinyl animation</string>
     <string name="open_now_playing">Open Now Playing</string>
     <string name="sources_current_stream">Current stream source</string>
-    <string name="show_player_action_labels">Show Lyrics and Queue labels</string>
-    <string name="show_player_action_labels_subtitle">Adds text below the Lyrics and Queue icons on Now Playing.</string>
     <string name="network">Network</string>
     <string name="proxy">Proxy</string>
     <string name="proxy_subtitle">Route Sonora through an HTTP, HTTPS or SOCKS5 proxy.</string>

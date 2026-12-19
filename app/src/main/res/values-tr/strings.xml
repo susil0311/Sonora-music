@@ -1613,7 +1613,6 @@
     <string name="about_license_title">Açık kaynak lisansı</string>
     <string name="about_libraries_title">Açık kaynak ve hizmetler</string>
     <string name="about_libraries_subtitle">Media3, FFmpeg, Oboe, libusb, NewPipeExtractor, Beat This!, Signalsmith Stretch, LRCLIB, Musixmatch, Last.fm ve ListenBrainz tarafından desteklenir.</string>
-    <string name="show_player_action_labels">Şarkı Sözleri ve Sıra etiketlerini göster</string>
     <string name="haptic_feedback">Dokunsal geri bildirim</string>
     <string name="haptic_feedback_subtitle">Bu telefonda ve eşleştirilmiş bir saatte, kontrollerde ve oynatma duraklatıldığında, devam ettiğinde veya parça değiştiğinde titretir.</string>
     <string name="network">Ağ</string>

@@ -1486,7 +1486,6 @@
     <string name="about_license_title">오픈소스 라이선스</string>
     <string name="about_libraries_title">오픈소스 및 서비스</string>
     <string name="about_libraries_subtitle">Media3, FFmpeg, Oboe, libusb, NewPipeExtractor, Beat This!, Signalsmith Stretch, LRCLIB, Musixmatch, Last.fm, ListenBrainz 기반으로 구동됩니다.</string>
-    <string name="show_player_action_labels">가사 및 재생 대기열 라벨 표시</string>
     <string name="haptic_feedback">햅틱 피드백</string>
     <string name="haptic_feedback_subtitle">이 휴대폰과 페어링된 시계에서 컨트롤을 사용할 때와 재생이 일시중지, 재개 또는 트랙이 바뀔 때 진동합니다.</string>
     <string name="network">네트워크</string>

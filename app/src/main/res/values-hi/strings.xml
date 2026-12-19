@@ -1656,7 +1656,6 @@
     <string name="about_license_title">ओपन-सोर्स लाइसेंस</string>
     <string name="about_libraries_title">ओपन-सोर्स और सेवाएं</string>
     <string name="about_libraries_subtitle">Media3, FFmpeg, Oboe, libusb, NewPipeExtractor, Beat This!, Signalsmith Stretch, LRCLIB, Musixmatch, Last.fm और ListenBrainz द्वारा संचालित।</string>
-    <string name="show_player_action_labels">बोल और कतार के लेबल दिखाएँ</string>
     <string name="haptic_feedback">हैप्टिक फ़ीडबैक</string>
     <string name="haptic_feedback_subtitle">नियंत्रणों पर और प्लेबैक रुकने, फिर शुरू होने या ट्रैक बदलने पर इस फ़ोन और जुड़ी घड़ी पर कंपन होता है।</string>
     <string name="network">नेटवर्क</string>

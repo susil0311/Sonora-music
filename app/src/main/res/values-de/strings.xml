@@ -1656,7 +1656,6 @@
     <string name="about_license_title">Open-Source-Lizenz</string>
     <string name="about_libraries_title">Open Source &amp; Dienste</string>
     <string name="about_libraries_subtitle">Unterstützt von Media3, FFmpeg, Oboe, libusb, NewPipeExtractor, Beat This!, Signalsmith Stretch, LRCLIB, Musixmatch, Last.fm und ListenBrainz.</string>
-    <string name="show_player_action_labels">Beschriftungen für Liedtext und Warteschlange anzeigen</string>
     <string name="haptic_feedback">Haptisches Feedback</string>
     <string name="haptic_feedback_subtitle">Vibriert bei Bedienelementen und wenn die Wiedergabe pausiert, fortgesetzt wird oder der Titel wechselt, auf diesem Telefon und einer verbundenen Uhr.</string>
     <string name="network">Netzwerk</string>

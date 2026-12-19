@@ -1600,7 +1600,6 @@
     <string name="about_license_title">Licenza open source</string>
     <string name="about_libraries_title">Open source e servizi</string>
     <string name="about_libraries_subtitle">Basato su Media3, FFmpeg, Oboe, libusb, NewPipeExtractor, Beat This!, Signalsmith Stretch, LRCLIB, Musixmatch, Last.fm e ListenBrainz.</string>
-    <string name="show_player_action_labels">Mostra le etichette Testo e Coda</string>
     <string name="haptic_feedback">Feedback aptico</string>
     <string name="haptic_feedback_subtitle">Vibra sui controlli e quando la riproduzione viene messa in pausa, ripresa o cambia brano, su questo telefono e su un orologio associato.</string>
     <string name="network">Rete</string>
