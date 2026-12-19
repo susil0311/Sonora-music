@@ -317,7 +317,23 @@ fun SearchScreen(
                     }
                 }
                 results == null -> if (history.isEmpty()) {
-                    item { MessageState(stringResource(Res.string.search_empty)) }
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            val tone = MaterialTheme.colorScheme.primary
+                            androidx.compose.foundation.Canvas(Modifier.size(84.dp)) {
+                                val center = androidx.compose.ui.geometry.Offset(size.width * .44f, size.height * .44f)
+                                drawCircle(tone.copy(.12f), size.width * .38f, center)
+                                drawCircle(tone, size.width * .28f, center,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+                                drawCircle(tone, size.width * .065f, center)
+                                drawLine(tone, androidx.compose.ui.geometry.Offset(size.width * .64f, size.height * .64f),
+                                    androidx.compose.ui.geometry.Offset(size.width * .86f, size.height * .86f),
+                                    5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                            }
+                            Text(stringResource(Res.string.search_empty), Modifier.padding(16.dp),
+                                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 } else {
                     recentSearches(
                         history = history,

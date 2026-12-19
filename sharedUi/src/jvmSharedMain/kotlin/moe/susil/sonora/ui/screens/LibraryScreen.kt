@@ -137,6 +137,7 @@ fun LibraryScreen(
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
     customPlaylistIds: List<String>? = null,
+    recentDownloads: (@Composable () -> Unit)? = null,
     hiddenLinks: Set<String> = emptySet(),
     onHiddenLinks: ((Set<String>) -> Unit)? = null,
 ) {
@@ -196,6 +197,7 @@ fun LibraryScreen(
             if (visibleLinks.isNotEmpty()) {
                 item(key = "links") { LibraryLinkList(links = visibleLinks, onClick = onShelfItemClick) }
             }
+            if (recentDownloads != null) item(key = "recent-downloads") { recentDownloads() }
             item(key = "replay") { replay() }
             if (deviceItems.isNotEmpty()) {
                 item(key = "library-on-device") {

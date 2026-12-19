@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 /** How long one highlight sweep takes to cross a placeholder. */
 private const val SHIMMER_PERIOD_MS = 1400
 
-private val BlockShape = RoundedCornerShape(6.dp)
+private val BlockShape = RoundedCornerShape(14.dp)
 private val LineShape = RoundedCornerShape(4.dp)
 
 // Ragged widths, so a run of rows reads as text rather than as a barcode.
@@ -190,7 +190,7 @@ private fun RecentsHeaderSkeleton() {
  * shelf's is — which is the whole point of a skeleton.
  */
 @Composable
-fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: Dp = 12.dp) {
+fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: Dp = 18.dp) {
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeaderSkeleton(index = index)
         LazyRow(

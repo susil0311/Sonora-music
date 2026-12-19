@@ -1171,6 +1171,19 @@ private fun SonoraApp(
     // stale counts and a missing row in three places rather than one. So it is
     // taken again whenever the record of what's on disk changes.
     val savedDownloads by Downloads.saved.collectAsStateWithLifecycle()
+    var recentFiles by remember(savedDownloads) { mutableStateOf<List<Song>?>(null) }
+    LaunchedEffect(savedDownloads, selectedTab == TAB_LIBRARY) {
+        if (selectedTab == TAB_LIBRARY && savedDownloads.isNotEmpty() && recentFiles == null) {
+            try {
+                recentFiles = Downloads.getDownloadedSongs(context)
+                    .sortedByDescending { it.localDateAddedSeconds ?: 0L }.take(4)
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Leave the existing Downloads shortcut available and retry on the next visit.
+            }
+        }
+    }
     val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
     val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectAsStateWithLifecycle()
     val webdavUrl by AppSettings.webdavUrl.collectAsStateWithLifecycle()
@@ -3714,7 +3727,7 @@ private fun SonoraApp(
                                 onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
                                 onLyricsSources = { showLyricsSources = true },
                                 profileCard = {
-                                    PassportLink { showPassport = true }
+                                    PassportLink(savedNickname.ifBlank { account?.name.orEmpty() }) { showPassport = true }
                                 },
                                 lyricsStyle = lyricScale to lyricCenter,
                                 onLyricsStyleChange = { size, center ->
@@ -4182,7 +4195,7 @@ private fun SonoraApp(
                                             searchHistory.count { it.title.contains(language, ignoreCase = true) }
                                         }
                                     }
-                                    SearchDiscovery(searchLabel, languages) { term ->
+                                    SearchDiscovery(searchLabel, languages, searchHistory) { term ->
                                         viewModel.onQueryChange(term)
                                         viewModel.submitSearch()
                                     }
@@ -4429,6 +4442,9 @@ private fun SonoraApp(
                                 pullState = libraryPull,
                                 contentPadding = listPadding,
                                 links = libraryLinks(signedIn),
+                                recentDownloads = {
+                                    RecentDownloads(recentFiles.orEmpty(), play)
+                                },
                                 hiddenLinks = hiddenShortcuts,
                                 onHiddenLinks = { ids ->
                                     hiddenShortcuts = ids

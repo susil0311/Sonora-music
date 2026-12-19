@@ -88,7 +88,7 @@ internal fun BrowseChoices() {
 }
 
 @Composable
-internal fun BrowseRail(labels: List<String>, choose: (Int) -> Unit) {
+internal fun BrowseRail(labels: List<String>, covers: Map<String, String> = emptyMap(), choose: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -96,9 +96,15 @@ internal fun BrowseRail(labels: List<String>, choose: (Int) -> Unit) {
             val tint = listOf(scheme.primary, Color(0xFF6252BB), Color(0xFF147F83), Color(0xFFB64961))[index % 4]
             Box(Modifier.width(152.dp).heightIn(min = 94.dp).clip(RoundedCornerShape(20.dp))
                 .background(Brush.linearGradient(listOf(lerp(tint,Color.Black,.2f),lerp(tint,Color.Black,.55f))))
-                .clickable { choose(index) }.padding(14.dp)) {
+                .clickable { choose(index) }) {
+                covers[label]?.let { url ->
+                    coil3.compose.AsyncImage(url, null, Modifier.matchParentSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                        listOf(tint.copy(.30f), Color.Black.copy(.86f)))))
+                }
                 Text(label, color = Color.White, style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart))
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(14.dp))
             }
         }
     }
@@ -268,7 +274,7 @@ internal fun ArtistSpotlight(picks: List<moe.susil.sonora.data.model.TopPick>, o
 }
 
 @Composable
-internal fun SearchDiscovery(title: String, languages: List<String>, submit: (String) -> Unit) {
+internal fun SearchDiscovery(title: String, languages: List<String>, history: List<moe.susil.sonora.data.model.SearchHistoryEntity>, submit: (String) -> Unit) {
     var group by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     val groups = listOf("Language", "Mood", "Decade", "Genre")
     val options = when (group) {
@@ -287,9 +293,51 @@ internal fun SearchDiscovery(title: String, languages: List<String>, submit: (St
             }
         }
         key(group) {
-            BrowseRail(options) { i ->
+            val covers = remember(options, history) {
+                options.mapNotNull { label ->
+                    history.firstOrNull { !it.artworkUrl.isNullOrBlank() &&
+                        (it.title.contains(label, true) || it.subtitle.contains(label, true)) }
+                        ?.artworkUrl?.let { label to it }
+                }.toMap()
+            }
+            BrowseRail(options, covers) { i ->
                 focus.clearFocus()
                 submit(options[i] + " music")
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RecentDownloads(
+    songs: List<moe.susil.sonora.data.model.Song>,
+    play: (List<moe.susil.sonora.data.model.Song>, Int) -> Unit,
+) {
+    if (songs.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Recently downloaded", style = MaterialTheme.typography.headlineMedium)
+        songs.chunked(2).forEachIndexed { row, pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                pair.forEachIndexed { col, song ->
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                        .clickable { play(songs, row * 2 + col) }) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            Text("♫", style = MaterialTheme.typography.displayLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            coil3.compose.AsyncImage(song.thumbnailUrl, null, Modifier.matchParentSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        }
+                        Text(song.title, Modifier.padding(top = 8.dp), maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleMedium)
+                        Text(song.artist, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }

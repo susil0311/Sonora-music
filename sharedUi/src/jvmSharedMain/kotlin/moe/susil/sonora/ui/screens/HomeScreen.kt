@@ -300,26 +300,36 @@ fun HomeScreen(
                         in 12..17 -> scheme.primary
                         else -> scheme.secondary
                     }
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
+                    Box(
+                        Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
                             .graphicsLayer { alpha = greetingAlpha.value }
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                listOf(tone.copy(alpha = .16f), scheme.surfaceVariant.copy(alpha = .32f))))
-                            .clickable { playPick(dailyPick) }
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(tone)
+                            .clickable { playPick(dailyPick) },
                     ) {
-                        AsyncImage(dailyPick.thumbnailUrl, null, Modifier.size(68.dp).clip(RoundedCornerShape(16.dp)),
+                        AsyncImage(dailyPick.thumbnailUrl, null, Modifier.matchParentSize(),
                             contentScale = ContentScale.Crop)
-                        Column(Modifier.weight(1f)) {
+                        Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(Color.Black.copy(.18f), Color.Black.copy(.32f), Color.Black.copy(.92f)))))
+                        Column(Modifier.fillMaxWidth().padding(20.dp)) {
                             Text(if (greetingHour in 6..18) "From your Replay" else "After Dark · From your Replay",
-                                style = MaterialTheme.typography.labelMedium, color = tone)
-                            Text(dailyPick.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(dailyPick.artist, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                modifier = Modifier.background(Color.Black.copy(.52f), RoundedCornerShape(50))
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                style = MaterialTheme.typography.labelMedium, color = Color.White)
+                            Spacer(Modifier.height(84.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text(dailyPick.title, style = MaterialTheme.typography.headlineLarge,
+                                        color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(dailyPick.artist, style = MaterialTheme.typography.bodyLarge,
+                                        color = Color.White.copy(.86f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Box(Modifier.size(48.dp).background(Color.White, RoundedCornerShape(50)),
+                                    contentAlignment = Alignment.Center) {
+                                    Icon(SonoraIcons.Play, null, tint = Color.Black, modifier = Modifier.size(22.dp))
+                                }
+                            }
                         }
-                        Text("▶", color = tone)
                     }
                 }
             }

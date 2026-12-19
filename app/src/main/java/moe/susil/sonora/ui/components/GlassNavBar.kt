@@ -122,6 +122,7 @@ fun GlassNavBar(
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val contentColor = glassContentColor()
+    val reduceTabMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val selectedColor = contentColor
     val unselectedColor = contentColor.copy(alpha = 0.65f)
     val haptics = rememberHaptics()
@@ -234,8 +235,8 @@ fun GlassNavBar(
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor) {
-            listOf(selectedIndex, tabs, contentColor)
+        contentKey = remember(selectedIndex, tabs, contentColor, reduceTabMotion) {
+            listOf(selectedIndex, tabs, contentColor, reduceTabMotion)
         },
         // Expanded, Search shares the tab pill; collapsed, it is the circle at
         // the end of the row.
@@ -253,11 +254,17 @@ fun GlassNavBar(
                 currentOnTabSelected(index)
             }
             val icon = @Composable {
+                val zoom by animateFloatAsState(
+                    if (isSelected) 1.10f else 1f,
+                    animationSpec = if (reduceTabMotion) androidx.compose.animation.core.snap()
+                        else androidx.compose.animation.core.spring(dampingRatio = .75f, stiffness = 520f),
+                    label = "Selected tab",
+                )
                 Icon(
                     imageVector = tab.icon,
                     contentDescription = tab.label,
                     tint = tint,
-                    modifier = Modifier.size(TAB_ICON_SIZE),
+                    modifier = Modifier.size(TAB_ICON_SIZE).graphicsLayer { scaleX = zoom; scaleY = zoom },
                 )
             }
             val title = @Composable {

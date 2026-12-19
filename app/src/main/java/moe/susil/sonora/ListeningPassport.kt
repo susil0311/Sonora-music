@@ -91,15 +91,22 @@ internal fun SharedPreferences.rememberRoom(code: String, server: String) {
 private fun Long.clock() = "${this / 60000}:" + (this / 1000 % 60).toString().padStart(2, '0')
 
 @Composable
-internal fun PassportLink(open: () -> Unit) {
+internal fun PassportLink(holder: String = "", open: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
         .clip(RoundedCornerShape(20.dp))
         .background(Brush.horizontalGradient(listOf(colors.primaryContainer, colors.surfaceVariant)))
         .clickable(onClick = open).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (holder.isNotBlank()) {
+            Box(Modifier.size(46.dp).background(colors.primary, RoundedCornerShape(50)),
+                contentAlignment = Alignment.Center) {
+                Text(holder.trim().take(1).uppercase(), color = colors.onPrimary, style = MaterialTheme.typography.titleLarge)
+            }
+            Spacer(Modifier.width(14.dp))
+        }
         Column(Modifier.weight(1f)) {
-            Text("Sonora Passport", style = OnboardingType.display(23, 28, italic = true), color = colors.onPrimaryContainer)
-            Text("Moments, memories & mixes", style = MaterialTheme.typography.bodySmall, color = colors.onPrimaryContainer)
+            Text(holder.ifBlank { "Sonora Passport" }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = OnboardingType.display(23, 28, italic = true), color = colors.onPrimaryContainer)
+            Text(if (holder.isBlank()) "Moments, memories & mixes" else "View Sonora Passport", style = MaterialTheme.typography.bodySmall, color = colors.onPrimaryContainer)
         }
         Text("↗", style = MaterialTheme.typography.headlineSmall, color = colors.onSurfaceVariant)
     }

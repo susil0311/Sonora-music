@@ -1833,6 +1833,7 @@ private fun PageBackground(
     // freeze the bottom of the video into the wrong picture.
     val softenFoot = canvas == null && !reduceDynamicBlur &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val reduceParallax by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val art = heroUrl ?: page.thumbnailUrl.artworkAt(HEADER_ART_PX)
     val artHeightPx = with(LocalDensity.current) { artHeight.toPx() }
     val artVisible by remember(listState, artHeightPx) {
@@ -1847,7 +1848,14 @@ private fun PageBackground(
                 .fillMaxWidth()
                 .height(artHeight)
                 .then(
-                    if (canvas == null) Modifier.graphicsLayer { translationY = listState.headerTop(artHeightPx) }
+                    if (canvas == null) Modifier.graphicsLayer {
+                        val top = listState.headerTop(artHeightPx)
+                        val fraction = (-top / artHeightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                        val drift = !reduceParallax && page.type == BrowseType.ARTIST
+                        translationY = if (drift) top * (.72f + .28f * fraction) else top
+                        scaleX = if (drift) 1f + .045f * fraction else 1f
+                        scaleY = scaleX
+                    }
                     else Modifier.offset { IntOffset(0, listState.headerTop(artHeightPx).roundToInt()) },
                 ),
         ) {
