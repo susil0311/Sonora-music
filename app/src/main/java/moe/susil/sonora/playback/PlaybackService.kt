@@ -1254,7 +1254,7 @@ class PlaybackService : MediaLibraryService() {
      * a song scrolls out of the live queue or the queue itself is replaced.
      * Never persisted — a fresh process means a fresh session.
      */
-    private val sessionSongHistory = mutableListOf<Song>()
+    private val sessionSongHistory = LinkedHashMap<String, Song>()
 
     private var serviceLyricsJob: Job? = null
     private var serviceLyrics: List<LyricLine>? = null
@@ -4384,7 +4384,7 @@ class PlaybackService : MediaLibraryService() {
             return
         }
         val current = exoPlayer.currentMediaItem?.toSong() ?: return
-        if (AppSettings.dontRepeatSuggestions.value) sessionSongHistory += current
+        if (AppSettings.dontRepeatSuggestions.value) sessionSongHistory[current.videoId] = current
         // In a party the server's queue is the one being topped up, and this
         // player's copy of it lags behind by however long reconcile is held off
         // — read from the copy, a batch that had already landed counted as
@@ -4419,7 +4419,7 @@ class PlaybackService : MediaLibraryService() {
                     .map { activePlayer.getMediaItemAt(it).toSong() } +
                     activeParty.queue.items.takeIf { activeParty.inParty }.orEmpty().map { it.toSong() }
                 val existing = if (AppSettings.dontRepeatSuggestions.value) {
-                    queueSongs + sessionSongHistory
+                    queueSongs + sessionSongHistory.values
                 } else {
                     queueSongs
                 }
@@ -4476,12 +4476,11 @@ class PlaybackService : MediaLibraryService() {
                         val room = MAX_QUEUED_AUTOPLAY -
                             (latestPlayer.currentMediaItemIndex + 1 until latestPlayer.mediaItemCount)
                                 .count { latestPlayer.getMediaItemAt(it).fromAutoplay }
-                        val fresh = resolved
-                            .filterNot { song -> queuedNow.any { QueueBuilder.isSameRecording(it, song) } }
-                            .take(room.coerceAtLeast(0))
+                        val queuedIndex = QueueBuilder.RecordingIndex(queuedNow)
+                        val fresh = resolved.filterNot(queuedIndex::contains).take(room.coerceAtLeast(0))
                         if (fresh.isNotEmpty()) latestPlayer.addMediaItems(fresh.map { it.toMediaItem() })
                     }
-                    if (AppSettings.dontRepeatSuggestions.value) sessionSongHistory += resolved
+                    if (AppSettings.dontRepeatSuggestions.value) resolved.forEach { sessionSongHistory[it.videoId] = it }
                     return@launch
                 }
 

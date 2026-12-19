@@ -90,6 +90,11 @@ jobs:
         --tests 'moe.susil.sonora.SourcesTest.*deadline*'
         --tests 'moe.susil.sonora.playback.UpcomingPrefetchTest'
         --tests 'moe.susil.sonora.playback.CrossfadeSelfTransitionTest'
+        --tests 'moe.susil.sonora.QueueBuilderTest'
+        --tests 'moe.susil.sonora.PlaylistFilterTest'
+
+    - name: Discovery station regression tests
+      run: ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest'
 
     - name: Build Signed Prod Release APKs (mobile, TV, Wear OS)
       run: ./gradlew :app:assembleProdRelease :tv:assembleProdRelease :wearos:assembleProdRelease

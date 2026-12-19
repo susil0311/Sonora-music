@@ -32,4 +32,14 @@ class PlaylistFilterTest {
 
     @Test
     fun accentsDoNotMatter() = assertEquals(listOf("Beyoncé mix"), find("beyonce"))
+
+    @Test
+    fun tamilAndHindiVowelMarksStayDistinct() {
+        val search = PlaylistSearchIndex(listOf("கால்", "கில்", "गीत", "गत", "Beyoncé")) { it }
+        assertEquals(listOf("கால்"), search.find("கா"))
+        assertEquals(listOf("கில்"), search.find("கி"))
+        assertEquals(listOf("गीत"), search.find("गी"))
+        assertEquals(listOf("गत"), search.find("गत"))
+        assertEquals(listOf("Beyoncé"), search.find("beyonce"))
+    }
 }

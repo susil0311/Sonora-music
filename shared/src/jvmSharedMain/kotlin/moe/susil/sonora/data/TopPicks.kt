@@ -16,6 +16,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import moe.susil.sonora.data.model.normalizedArtistName
+import moe.susil.sonora.playback.QueueBuilder
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.LocalDateTime
@@ -71,9 +72,6 @@ object TopPicks {
 
     private const val ARTIST_PREFIX = "artist:"
     private const val PICK_PREFIX = "pick:"
-
-    /** Below this, a filtered station would be over before it got going; keep it unfiltered. */
-    private const val MIN_FILTERED_QUEUE = 12
 
     /**
      * What this app knows about the listener's taste without asking YouTube:
@@ -178,7 +176,7 @@ object TopPicks {
                     )
                 },
                 artists.getOrNull(2)?.let { andSimilar(it, photos) },
-                discoveryStation(mixes, artists, history),
+                discoveryStation(mixes, artists, local.songs + history),
             ),
             preUsed = lead?.artistName?.let(::normalizedArtistName)?.let { setOf(it) }.orEmpty(),
         ).shuffled(random)
@@ -228,8 +226,10 @@ object TopPicks {
         random: Random = Random.Default,
     ): List<ArtistRef> {
         if (ranked.isEmpty() || count <= 0) return emptyList()
-        val fresh = ranked.filter { it.browseId !in recent }
-        val stale = ranked.filter { it.browseId in recent }
+        val unique = ranked.filter { it.browseId != null }
+            .distinctBy { normalizedArtistName(it.name) }
+        val fresh = unique.filter { it.browseId !in recent }
+        val stale = unique.filter { it.browseId in recent }
         val picked = weightedSample(fresh, count, random).toMutableList()
         if (picked.size < count) {
             picked += weightedSample(stale, count - picked.size, random)
@@ -298,25 +298,41 @@ object TopPicks {
         }
         val around = radios.awaitAll().flatten()
 
+        val station = assembleStation(pick, mix, around, history)
+        Log.d(TAG, "station ${pick.kind}: mix=${mix.size} radios=${seeds.size} selected=${station.size}")
+        if (station.isNotEmpty()) Result.success(station)
+        else Result.failure(IllegalStateException("${pick.kind} has no fresh tracks"))
+    }
+
+    /** A short discovery queue is still discovery; never silently add heard tracks. */
+    internal fun assembleStation(
+        pick: TopPick,
+        mix: List<Song>,
+        around: List<Song>,
+        history: List<Song>,
+        random: Random = Random.Default,
+    ): List<Song> {
         val discovery = pick.kind == TopPickKind.DISCOVERY_STATION
-        val heard = if (discovery) history.mapTo(HashSet()) { it.videoId } + pick.exclude else emptySet()
-        val seedArtist = pick.artistName?.takeIf { discovery }?.lowercase(Locale.ROOT)
-        fun keep(song: Song): Boolean =
-            song.videoId !in heard &&
-                (seedArtist == null || !song.artist.lowercase(Locale.ROOT).contains(seedArtist))
-        val core = mix.filter(::keep).shuffled().take(STATION_FROM_MIX)
-        val coreIds = core.mapTo(HashSet()) { it.videoId }
-        val extra = around.filter { keep(it) && it.videoId !in coreIds }
-            .distinctBy { it.videoId }
-            .shuffled()
-            .take(STATION_SIZE - core.size)
-        val station = (core + extra).shuffled()
-        Log.d(TAG, "station ${pick.kind}: mix=${mix.size} core=${core.size} radios=${seeds.size} extra=${extra.size}")
-        when {
-            station.size >= MIN_FILTERED_QUEUE -> Result.success(station)
-            mix.isNotEmpty() -> Result.success(mix.shuffled())
-            else -> Result.failure(IllegalStateException("${pick.kind} came back empty"))
+        val played = QueueBuilder.RecordingIndex(if (discovery) history else emptyList())
+        val excluded = if (discovery) pick.exclude.toHashSet() else emptySet()
+        val seedArtists = pick.artistName?.takeIf { discovery }?.let(QueueBuilder::artistSet).orEmpty()
+        val selected = mutableListOf<Song>()
+        fun addFrom(rows: List<Song>, maxTotal: Int) {
+            for (song in rows) {
+                if (selected.size >= maxTotal) break
+                if (song.videoId in excluded || played.contains(song)) continue
+                if (QueueBuilder.artistSet(song.artist).any { it in seedArtists }) continue
+                selected.add(song)
+                played.add(song)
+            }
         }
+
+        val shuffledMix = mix.shuffled(random)
+        addFrom(shuffledMix, STATION_FROM_MIX)
+        addFrom(around.shuffled(random), STATION_SIZE)
+        // When radio has few usable results, fill from the rest of the same mix.
+        addFrom(shuffledMix, STATION_SIZE)
+        return QueueBuilder.spreadArtists(selected.shuffled(random))
     }
 
     /** History tracks a station's extra radios are seeded from: the recent end of it. */
@@ -475,7 +491,7 @@ object TopPicks {
         history: List<Song>,
     ): TopPick? {
         mixes[Mix.DISCOVER]?.watchTarget()?.let { watch ->
-            return TopPick(kind = TopPickKind.DISCOVERY_STATION, watch = watch)
+            return TopPick(kind = TopPickKind.DISCOVERY_STATION, watch = watch, exclude = history.map { it.videoId }.distinct().take(200))
         }
         // No Discover Mix: the top artist's Mix with everything already heard
         // filtered out at play time — see [queue].
@@ -485,7 +501,7 @@ object TopPicks {
             kind = TopPickKind.DISCOVERY_STATION,
             artistName = seed.name,
             watch = radio,
-            exclude = history.take(200).map { it.videoId },
+            exclude = history.map { it.videoId }.distinct().take(200),
         )
     }
 

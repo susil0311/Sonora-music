@@ -126,4 +126,35 @@ class TopPicksTest {
         )
         assertEquals(listOf(null, "Coldplay"), kept.map { it.artistName })
     }
+
+    @Test
+    fun shortDiscoveryStationNeverReintroducesHeardSongsOrTheirVideoCuts() {
+        val artist = ArtistRef("Artist", "UC_artist")
+        val played = song("Old", artist, "old")
+        val new = song("Fresh", artist, "new")
+        val pick = TopPick(kind = TopPickKind.DISCOVERY_STATION, exclude = listOf("excluded"))
+        val result = TopPicks.assembleStation(
+            pick, listOf(played, song("Old (Official Video)", artist, "video"), song("Other", artist, "excluded")),
+            listOf(new, new.copy(videoId = "extra")), listOf(played), Random(1),
+        )
+        assertEquals(1, result.size)
+        assertEquals("Fresh", result.single().title)
+    }
+
+    @Test
+    fun discoveryReturnsEmptyRatherThanIgnoringSeedArtistExclusion() {
+        val pick = TopPick(kind = TopPickKind.DISCOVERY_STATION, artistName = "Adele")
+        val track = song("Song", ArtistRef("Adele & Other", null))
+        assertTrue(TopPicks.assembleStation(pick, listOf(track), emptyList(), emptyList()).isEmpty())
+        val distinct = song("Song", ArtistRef("Adelaide", null))
+        assertEquals(listOf(distinct), TopPicks.assembleStation(pick, listOf(distinct), emptyList(), emptyList()))
+    }
+
+    @Test
+    fun radioOnlyStationCanStartEvenWithoutCoreMix() {
+        val fresh = song("Fresh", ArtistRef("Artist", null))
+        assertEquals(listOf(fresh), TopPicks.assembleStation(
+            TopPick(kind = TopPickKind.PERSONAL_STATION), emptyList(), listOf(fresh), emptyList(),
+        ))
+    }
 }

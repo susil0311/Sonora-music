@@ -223,6 +223,8 @@ internal fun Modifier.miniPlayerGestures(
     // Playback state updates can recompose the bar while a finger is down.
     // Keep the gesture coroutine alive through those updates while still
     // dispatching to the latest controller callbacks when the drag finishes.
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val currentReduceMotion by rememberUpdatedState(reduceAnimation)
     val currentPull by rememberUpdatedState(pull)
     val currentOnNext by rememberUpdatedState(onNext)
     val currentOnPrevious by rememberUpdatedState(onPrevious)
@@ -303,6 +305,10 @@ internal fun Modifier.miniPlayerGestures(
             // Let go, the bar springs home: under the player on its way up, or
             // in full view if the pull fell short and the player went back.
             val from = lift.floatValue
+            if (currentReduceMotion) {
+                lift.floatValue = 0f
+                return@awaitEachGesture
+            }
             settle[0] = scope.launch {
                 animate(
                     initialValue = from,

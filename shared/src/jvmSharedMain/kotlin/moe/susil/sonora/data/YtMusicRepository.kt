@@ -929,6 +929,11 @@ object YtMusicRepository {
         songsPaged(browseId).ifEmpty { error("No tracks here") }
     }
 
+    /** For playlist edits: empty is valid, but a partial listing is not proof of absence. */
+    suspend fun completePlaylistSongs(browseId: String): Result<List<Song>> = call("playlist:complete:$browseId") {
+        songsPaged(browseId, requireComplete = true)
+    }
+
     /**
      * Every track behind a browse id, following continuations.
      *
@@ -941,7 +946,7 @@ object YtMusicRepository {
      * nobody is watching — the library sync, an artist's back catalogue. For
      * anything a screen is waiting on, use [browseSongs] and [moreSongs].
      */
-    private suspend fun songsPaged(browseId: String): List<Song> {
+    private suspend fun songsPaged(browseId: String, requireComplete: Boolean = false): List<Song> {
         val out = LinkedHashMap<String, Song>()
         var response = Innertube.browse(browseId)
         if (browseId.startsWith("MPREb")) {
@@ -956,10 +961,23 @@ object YtMusicRepository {
             // Library Songs auto-playlist included) is read from its own
             // shelf so a trailing "Suggested tracks" shelf never joins in.
             val shelf = InnertubeParser.parsePlaylistShelf(response)
+            if (requireComplete && shelf == null) {
+                // Some empty owned playlists have only a header rather than a shelf.
+                if (page == 1 && InnertubeParser.parseBrowseHeader(response)?.trackCount == 0 &&
+                    InnertubeParser.parsePlaylistOwned(response) == true
+                ) return emptyList()
+                error("Playlist listing could not be verified")
+            }
             (shelf?.songs ?: InnertubeParser.collectSongsDeep(response, show)).forEach { out[it.videoId] = it }
-            val token = shelf?.continuation ?: InnertubeParser.continuationToken(response)
-            if (token == null || page++ >= MAX_PAGES) break
-            response = runCatching { Innertube.browseContinuation(token) }.getOrNull() ?: break
+            val token = if (requireComplete) shelf?.continuation
+                else shelf?.continuation ?: InnertubeParser.continuationToken(response)
+            if (token == null) break
+            if (page++ >= MAX_PAGES) {
+                check(!requireComplete) { "Playlist listing is incomplete" }
+                break
+            }
+            response = if (requireComplete) Innertube.browseContinuation(token)
+                else runCatching { Innertube.browseContinuation(token) }.getOrNull() ?: break
         }
         return out.values.toList()
     }

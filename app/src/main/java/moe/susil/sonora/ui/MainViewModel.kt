@@ -1088,22 +1088,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * playlist's own page is the exception — see [addOne].
      *
      * YouTube itself has no objection to a duplicate row, so whether the track
-     * is already there is checked here, against the playlist's open page or a
-     * fresh fetch of it, and a real duplicate is never sent.
+     * is already there is checked here, against a complete fresh fetch of the playlist, and a real duplicate is never sent.
      *
      * One at a time rather than all at once: each check reads the playlist it
      * is about, and a burst of parallel edits is exactly what YouTube answers
      * with a rate limit. The duplicate check is per playlist, so a track
      * already in one of them is skipped there and still added to the rest.
      */
+    private val playlistAddMutex = Mutex()
+
     fun addToPlaylists(
         playlists: List<UserPlaylist>,
         song: Song,
         onResult: (added: Int, alreadyThere: Int, failed: Int) -> Unit = { _, _, _ -> },
     ) {
         if (!requireSignIn() || playlists.isEmpty()) return
+        val identity = listenerKey()
         viewModelScope.launch {
-            val outcomes = playlists.map { addOne(it, song) }
+            val outcomes = playlistAddMutex.withLock {
+                playlists.distinctBy { it.playlistId }.map { addOne(it, song, identity) }
+            }
             onResult(
                 outcomes.count { it == AddOutcome.ADDED },
                 outcomes.count { it == AddOutcome.ALREADY_THERE },
@@ -1121,29 +1125,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (songs.isEmpty()) return onResult(0, 0, 0)
         // Answered either way: the queue's picker waits on this to close.
         if (!requireSignIn() || playlists.isEmpty()) return onResult(0, 0, songs.size)
+        val identity = listenerKey()
         viewModelScope.launch {
             var addedCount = 0
             var alreadyThereCount = 0
             var failedCount = 0
             val uniqueSongs = songs.distinctBy { it.videoId }
-            playlists.forEach { playlist ->
-                val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
-                    ?.songs as? UiState.Success)?.data
-                val known = openSongs ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
-                val knownIds = known?.mapTo(HashSet()) { it.videoId }
-                val missing = uniqueSongs.filterNot { it.videoId in knownIds.orEmpty() }
-                alreadyThereCount += uniqueSongs.size - missing.size
-                missing.chunked(50).forEach { chunk ->
-                    YtMusicRepository.addToPlaylist(playlist.playlistId, chunk.map { it.videoId }).fold(
-                        onSuccess = { returned ->
-                            libraryStale = true
-                            addedCount += chunk.size
-                            chunk.forEach { song ->
-                                appendToOpenPlaylist(playlist.browseId, song, returned[song.videoId])
-                            }
-                        },
-                        onFailure = { failedCount += chunk.size },
-                    )
+            playlistAddMutex.withLock {
+                playlists.distinctBy { it.playlistId }.forEach { playlist ->
+                    val known = if (identity == listenerKey()) {
+                        YtMusicRepository.completePlaylistSongs(playlist.browseId).getOrNull()
+                    } else null
+                    if (known == null || identity != listenerKey()) {
+                        failedCount += uniqueSongs.size
+                        return@forEach
+                    }
+                    val knownIds = known.mapTo(HashSet()) { it.videoId }
+                    val missing = uniqueSongs.filterNot { it.videoId in knownIds }
+                    alreadyThereCount += uniqueSongs.size - missing.size
+                    missing.chunked(50).forEach chunkLoop@{ chunk ->
+                        if (identity != listenerKey()) {
+                            failedCount += chunk.size
+                            return@chunkLoop
+                        }
+                        YtMusicRepository.addToPlaylist(playlist.playlistId, chunk.map { it.videoId }).fold(
+                            onSuccess = { returned ->
+                                libraryStale = true
+                                addedCount += chunk.size
+                                chunk.forEach { song ->
+                                    appendToOpenPlaylist(playlist.browseId, song, returned[song.videoId])
+                                }
+                            },
+                            onFailure = { failedCount += chunk.size },
+                        )
+                    }
                 }
             }
             onResult(addedCount, alreadyThereCount, failedCount)
@@ -1152,12 +1167,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private enum class AddOutcome { ADDED, ALREADY_THERE, FAILED }
 
-    private suspend fun addOne(playlist: UserPlaylist, song: Song): AddOutcome {
-        val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
-            ?.songs as? UiState.Success)?.data
-        val known = openSongs
-            ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
-        if (known?.any { it.videoId == song.videoId } == true) return AddOutcome.ALREADY_THERE
+    private suspend fun addOne(playlist: UserPlaylist, song: Song, identity: String?): AddOutcome {
+        if (identity != listenerKey()) return AddOutcome.FAILED
+        val known = YtMusicRepository.completePlaylistSongs(playlist.browseId).getOrNull()
+            ?: return AddOutcome.FAILED
+        if (identity != listenerKey()) return AddOutcome.FAILED
+        if (known.any { it.videoId == song.videoId }) return AddOutcome.ALREADY_THERE
         return YtMusicRepository.addToPlaylist(playlist.playlistId, listOf(song.videoId)).fold(
             onSuccess = { added ->
                 libraryStale = true
@@ -1398,25 +1413,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun addSuggestedSong(browseId: String, song: Song, result: (Boolean) -> Unit = {}) {
         if (!requireSignIn()) return result(false)
         val playlistId = browseId.removePrefix("VL")
+        val identity = listenerKey()
         viewModelScope.launch {
-            YtMusicRepository.addToPlaylist(playlistId, listOf(song.videoId)).fold(
-                onSuccess = { added ->
-                    libraryStale = true
+            playlistAddMutex.withLock {
+                if (identity != listenerKey()) return@withLock result(false)
+                val known = YtMusicRepository.completePlaylistSongs(browseId).getOrNull()
+                if (known == null || identity != listenerKey()) return@withLock result(false)
+                if (known.any { it.videoId == song.videoId }) {
                     _detailStack.value = _detailStack.value.map { page ->
-                        if (page.browseId != browseId) {
-                            page
-                        } else {
-                            page.copy(
-                                suggestedSongs = page.suggestedSongs
-                                    .filterNot { it.videoId == song.videoId },
-                            )
-                        }
+                        if (page.browseId == browseId) page.copy(
+                            suggestedSongs = page.suggestedSongs.filterNot { it.videoId == song.videoId },
+                        ) else page
                     }
-                    appendToOpenPlaylist(browseId, song, added[song.videoId])
-                    result(true)
-                },
-                onFailure = { result(false) },
-            )
+                    return@withLock result(true)
+                }
+                YtMusicRepository.addToPlaylist(playlistId, listOf(song.videoId)).fold(
+                    onSuccess = { added ->
+                        libraryStale = true
+                        _detailStack.value = _detailStack.value.map { page ->
+                            if (page.browseId != browseId) {
+                                page
+                            } else {
+                                page.copy(
+                                    suggestedSongs = page.suggestedSongs
+                                        .filterNot { it.videoId == song.videoId },
+                                )
+                            }
+                        }
+                        appendToOpenPlaylist(browseId, song, added[song.videoId])
+                        result(true)
+                    },
+                    onFailure = { result(false) },
+                )
+            }
         }
     }
 
@@ -1863,6 +1892,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Call when the home tab becomes visible. */
     fun onHomeShown() {
+        refreshTopPicksIfStale()
         if (!homeStale) return
         homeStale = false
         // A first load already in flight will pick the new play up by itself.

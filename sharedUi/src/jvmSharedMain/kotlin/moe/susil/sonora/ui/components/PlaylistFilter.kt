@@ -5,11 +5,25 @@ import androidx.compose.runtime.remember
 import java.text.Normalizer
 import java.util.Locale
 
-private val marks = Regex("\\p{M}+")
 private val whitespace = Regex("\\s+")
 
-private fun folded(text: String): String =
-    Normalizer.normalize(text, Normalizer.Form.NFKD).replace(marks, "").lowercase(Locale.ROOT)
+private fun folded(text: String): String {
+    val normalized = Normalizer.normalize(text, Normalizer.Form.NFKD)
+    return buildString {
+        var latin = false
+        var offset = 0
+        while (offset < normalized.length) {
+            val cp = normalized.codePointAt(offset)
+            val type = Character.getType(cp)
+            val mark = type == Character.NON_SPACING_MARK.toInt() ||
+                type == Character.COMBINING_SPACING_MARK.toInt() ||
+                type == Character.ENCLOSING_MARK.toInt()
+            if (!mark) latin = Character.UnicodeScript.of(cp) == Character.UnicodeScript.LATIN
+            if (!mark || !latin) appendCodePoint(cp)
+            offset += Character.charCount(cp)
+        }
+    }.lowercase(Locale.ROOT)
+}
 
 /** One normalized copy per row for the lifetime of a nonblank search. */
 class PlaylistSearchIndex<T>(private val items: List<T>, name: (T) -> String) {

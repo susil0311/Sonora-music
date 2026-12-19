@@ -2,6 +2,7 @@ package moe.susil.sonora.playback
 
 import moe.susil.sonora.data.model.Song
 import java.util.Locale
+import java.text.Normalizer
 
 /**
  * Builds the station that plays on after a one-off song.
@@ -37,10 +38,16 @@ object QueueBuilder {
      * The subset of [candidates] worth appending after [existing]: nothing
      * already queued, nothing repeated, at most [limit] tracks.
      */
-    fun extend(existing: List<Song>, candidates: List<Song>, limit: Int, preferVideos: Boolean = false): List<Song> {
-        val taken = existing.toMutableList()
+    fun extend(
+        existing: List<Song>,
+        candidates: List<Song>,
+        limit: Int,
+        preferVideos: Boolean = false,
+        seed: Song? = existing.lastOrNull(),
+    ): List<Song> {
+        val taken = RecordingIndex(existing)
         val perArtist = mutableMapOf<String, Int>()
-        val seedArtists = existing.lastOrNull()?.artist?.let(::artistSet).orEmpty()
+        val seedArtists = seed?.let(::creditedArtists).orEmpty()
         val out = mutableListOf<Song>()
 
         // A mix pairs all but every track with its own music-video upload —
@@ -60,26 +67,62 @@ object QueueBuilder {
 
         for (candidate in ordered) {
             if (out.size >= limit) break
-            if (taken.any { isSameRecording(it, candidate) }) continue
+            if (taken.contains(candidate)) continue
 
-            val artists = artistSet(candidate.artist)
-            val key = artists.minOrNull()
-            if (key != null) {
-                val cap = if (artists.any { it in seedArtists }) {
-                    SEED_ARTIST_LIMIT
-                } else {
-                    PER_ARTIST_LIMIT
-                }
-                val played = perArtist[key] ?: 0
-                if (played >= cap) continue
-                perArtist[key] = played + 1
-            }
+            val artists = creditedArtists(candidate)
+            if (artists.any { artist ->
+                    val cap = if (artist in seedArtists) SEED_ARTIST_LIMIT else PER_ARTIST_LIMIT
+                    (perArtist[artist] ?: 0) >= cap
+                }) continue
+            artists.forEach { artist -> perArtist[artist] = (perArtist[artist] ?: 0) + 1 }
 
-            taken += candidate
+            taken.add(candidate)
             out += candidate
         }
-        return out
+        return spreadArtists(out, seed?.let(::creditedArtists).orEmpty())
     }
+
+    /**
+     * Keep relevance order where possible, moving a different artist forward
+     * only when the next song would repeat a credit. Never drop a song here.
+     */
+    fun spreadArtists(songs: List<Song>, previousArtists: Set<String> = emptySet()): List<Song> {
+        val remaining = songs.map { it to creditedArtists(it) }.toMutableList()
+        var last = previousArtists
+        return buildList {
+            while (remaining.isNotEmpty()) {
+                val next = remaining.indexOfFirst { (_, artists) -> artists.none { it in last } }
+                val (song, artists) = remaining.removeAt(next.coerceAtLeast(0))
+                add(song)
+                last = artists
+            }
+        }
+    }
+
+    /** Same matching rules as isSameRecording, without re-normalizing every old row per candidate. */
+    class RecordingIndex(songs: List<Song> = emptyList()) {
+        private val ids = HashSet<String>()
+        private val byTitle = HashMap<String, MutableList<Set<String>>>()
+
+        init { songs.forEach(::add) }
+
+        fun contains(song: Song): Boolean {
+            if (song.videoId in ids) return true
+            val title = normalisedTitle(song.title)
+            if (title.isEmpty()) return false
+            val artists = artistSet(song.artist)
+            return byTitle[title]?.any { it.isEmpty() || artists.isEmpty() || it.any(artists::contains) } == true
+        }
+
+        fun add(song: Song) {
+            ids.add(song.videoId)
+            val title = normalisedTitle(song.title)
+            if (title.isNotEmpty()) byTitle.getOrPut(title) { mutableListOf() }.add(artistSet(song.artist))
+        }
+    }
+
+    private fun creditedArtists(song: Song): Set<String> =
+        song.artists.flatMap { artistSet(it.name) }.toSet().ifEmpty { artistSet(song.artist) }
 
     /**
      * Whether two entries are the same recording. Ids differ between the audio
@@ -102,7 +145,7 @@ object QueueBuilder {
      * recording as far as a queue is concerned. Remix and cover markers are
      * deliberately left in — those really are different tracks.
      */
-    fun normalisedTitle(raw: String): String = raw.lowercase(Locale.ROOT)
+    fun normalisedTitle(raw: String): String = Normalizer.normalize(raw, Normalizer.Form.NFC).lowercase(Locale.ROOT)
         .substringBefore(" | ")
         .replace(NOISE, " ")
         .replace(PUNCTUATION, " ")
@@ -110,7 +153,7 @@ object QueueBuilder {
         .trim()
 
     /** The cast behind a credit, split out so billing order stops mattering. */
-    fun artistSet(raw: String): Set<String> = raw.lowercase(Locale.ROOT)
+    fun artistSet(raw: String): Set<String> = Normalizer.normalize(raw, Normalizer.Form.NFC).lowercase(Locale.ROOT)
         .replace(TOPIC, " ")
         .split(",", "&", "·", "•", ";", " feat", " ft.", " ft ", " x ", " with ")
         .map { it.replace(PUNCTUATION, " ").replace(SPACES, " ").trim() }
@@ -120,11 +163,11 @@ object QueueBuilder {
     private val NOISE = Regex(
         """\((?:official|lyric|lyrics|lyrical|audio|video|visuali[sz]er|full song|hd|4k)[^)]*\)""" +
             """|\(from[^)]*\)""" +
-            """|\[[^]]*]""" +
+            """|\[(?:official|lyric|lyrics|lyrical|audio|video|visuali[sz]er|full song|hd|4k)[^]]*]""" +
             """|\b(?:official (?:video|audio|music video)|lyrical video|full video|4k video)\b""",
         RegexOption.IGNORE_CASE,
     )
     private val TOPIC = Regex("""\s*-\s*topic\b""", RegexOption.IGNORE_CASE)
-    private val PUNCTUATION = Regex("""[^\p{L}\p{N}]+""")
+    private val PUNCTUATION = Regex("""[^\p{L}\p{M}\p{N}]+""")
     private val SPACES = Regex("""\s+""")
 }
