@@ -1060,16 +1060,8 @@ private fun SonoraApp(
         val key = android.net.Uri.encode("${activeAccountId ?: "guest"}:${activeProfileId.orEmpty()}")
         context.getSharedPreferences("passport_$key", android.content.Context.MODE_PRIVATE)
     }
-    var showPassport by remember(passportPrefs) { mutableStateOf(false) }
     var lyricScale by remember(passportPrefs) { mutableStateOf(passportPrefs.getFloat("lyricScale", 1f)) }
     var lyricCenter by remember(passportPrefs) { mutableStateOf(passportPrefs.getBoolean("lyricCenter", false)) }
-    LaunchedEffect(partyState.code, partyState.connection, passportPrefs) {
-        if (partyState.connection == ListenTogether.Connection.LIVE) {
-            partyState.code?.let { code ->
-                ListenTogether.activePartyServerBase()?.let { server -> passportPrefs.rememberRoom(code, server) }
-            }
-        }
-    }
     val historyState by viewModel.history.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val lyricsSource by viewModel.lyricsSource.collectAsStateWithLifecycle()
@@ -4349,7 +4341,6 @@ private fun SonoraApp(
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                 replay = {
                                     androidx.compose.foundation.layout.Column {
-                                        PassportLink { showPassport = true }
                                         LibraryReplayEntry(
                                             cards = replayCards,
                                             loading = replay.loading,
@@ -5343,17 +5334,6 @@ private fun SonoraApp(
                 // looked up as the menu opens — see `needsLinks` above.
                 resolvingLinks = if (fromPlayer && !fromQueue) linksLoading else needsLinks && menuLinksLoading,
                 showSleepTimer = fromPlayer && !fromQueue,
-                onSaveMoment = if (fromPlayer && !fromQueue && player.song?.videoId == song.videoId) ({
-                    player.song?.takeIf { it.videoId == song.videoId }?.let {
-                        passportPrefs.saveMoment(it, player.position.positionMs)
-                        Toast.makeText(context, "Saved in Library · Sonora Passport", Toast.LENGTH_SHORT).show()
-                    }
-                    songActions = null
-                }) else null,
-                onPassport = {
-                    songActions = null
-                    showPassport = true
-                },
                 // Offered for every playing track with a YouTube upload
                 // behind it, not only for one an upgrade visibly swapped:
                 // a source ranked above YouTube can be playing its own
@@ -6332,55 +6312,6 @@ private fun SonoraApp(
                 initialDescription = initialDescription,
                 onDismiss = { playlistDescriptionEdit = null },
                 onSave = { text, onDone -> viewModel.updatePlaylistDescription(id, text, onDone) },
-            )
-        }
-
-        if (showPassport) {
-            val blend = remember(partyState.queue.items) {
-                val groups = partyState.queue.items.groupBy { it.addedByName }.values
-                (0 until (groups.maxOfOrNull { it.size } ?: 0)).flatMap { i ->
-                    groups.mapNotNull { group -> group.getOrNull(i)?.let { Song(it.videoId, it.title, it.artist, it.thumbnailUrl) } }
-                }.distinctBy { it.videoId }
-            }
-            ListeningPassport(
-                prefs = passportPrefs,
-                name = savedNickname.ifBlank { account?.name.orEmpty() },
-                current = player.song, position = { player.position.positionMs },
-                roomSongs = blend, inRoom = partyState.inParty,
-                onPlay = { songs, index, at ->
-                    if (controller == null) {
-                        Toast.makeText(context, "Player is connecting. Try again in a moment.", Toast.LENGTH_SHORT).show()
-                    } else if (partyState.inParty && at > 0) {
-                        Toast.makeText(context, "Leave the room to replay a private timestamp", Toast.LENGTH_SHORT).show()
-                    } else {
-                        showPassport = false
-                        if (songs.size == 1 && player.song?.videoId == songs.first().videoId && !partyState.inParty) {
-                            controller?.let {
-                                val duration = it.duration
-                                val start = if (duration > 0) at.coerceIn(0L, (duration - 1000L).coerceAtLeast(0L)) else at.coerceAtLeast(0L)
-                                it.seekTo(start)
-                                it.play()
-                            }
-                        } else {
-                            playFrom(songs, index, QueueSource("Sonora Passport", PlaybackSourceType.QUEUE), startAtMs = at)
-                        }
-                    }
-                },
-                onQueue = { addSongsToQueue(it); showPassport = false },
-                onJoin = { code, server ->
-                    showPassport = false
-                    dismissPlayer()
-                    activeJamInviteCode = code
-                    activeJamInviteServer = server
-                    if (!signedIn) navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
-                },
-                scale = lyricScale, center = lyricCenter,
-                onLyrics = { scale, center ->
-                    lyricScale = scale
-                    lyricCenter = center
-                    passportPrefs.edit().putFloat("lyricScale", scale).putBoolean("lyricCenter", center).apply()
-                },
-                close = { showPassport = false },
             )
         }
 
