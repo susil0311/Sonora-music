@@ -859,10 +859,10 @@ private fun NowPlayingInTheParty(state: ListenTogether.State) {
     val track = state.playback.track
     var positionMs by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(state.playback, state.clockSynced, state.code) {
+    LaunchedEffect(state.playback, state.clockSynced, state.code, state.connection) {
         do {
             positionMs = ListenTogether.partyPositionMs() ?: 0L
-            if (track == null || !state.playback.isPlaying) break
+            if (track == null || !state.playback.isPlaying || !state.canSyncPlayback) break
             delay(250)
         } while (true)
     }
