@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	_ "embed"
 	"encoding/json"
@@ -13,9 +14,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"os/signal"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -41,6 +46,9 @@ var (
 	store    = party.NewPartyStore()
 	hubInst  = hub.NewHub()
 	createLimiter = newIPRateLimiter(time.Minute, config.CreateRatePerMinute, config.RateLimitMaxEntries)
+	joinLimiter = newIPRateLimiter(time.Minute, config.JoinRatePerMinute, config.RateLimitMaxEntries)
+	previewLimiter = newIPRateLimiter(time.Minute, config.PreviewRatePerMinute, config.RateLimitMaxEntries)
+	draining atomic.Bool
 	presenceTracker = presence.NewTracker(
 		time.Duration(config.PresenceIntervalSec+config.PresenceGraceSec)*time.Second,
 		config.PresenceMaxEntries,
@@ -58,6 +66,7 @@ var (
 )
 
 func main() {
+	if err := config.Validate(); err != nil { log.Fatal(err) }
 	go logPerformance()
 	go startHeartbeatTicker()
 	go startPresenceSweeper()
@@ -101,13 +110,29 @@ func main() {
 		WriteTimeout:      20 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-	if err := server.ListenAndServe(); err != nil {
-		log.Fatalf("Server stopped: %v", err)
+	// Reject new rooms while draining. Shutdown waits for HTTP requests,
+	// then explicitly closes upgraded sockets, which net/http does not own.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	done := make(chan error, 1)
+	go func() { done <- server.ListenAndServe() }()
+	select {
+	case err := <-done:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) { log.Fatalf("Server stopped: %v", err) }
+	case <-ctx.Done():
+		draining.Store(true)
+		log.Printf("Sonora is draining connections")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil { _ = server.Close() }
+		for _, code := range hubInst.ActiveCodes() { hubInst.DropParty(code) }
 	}
 }
 
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		origin := r.Header.Get("Origin")
 		if origin != "" && config.IsAllowedOrigin(origin) {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
@@ -299,12 +324,15 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		_, previewErr := fs.Stat(landingFiles, "assets/site/stan.mp3")
+		origin := requestOrigin(r)
 		_ = serverPage.Execute(w, struct {
 			Parties, Members int
 			Invalid          bool
 			HasPreview       bool
 			Listen           bool
-		}{store.Len(), store.MemberCount(), r.URL.Query().Get("invalid") == "code", previewErr == nil, listen})
+			Canonical        string
+			OGImage          string
+		}{store.Len(), store.MemberCount(), r.URL.Query().Get("invalid") == "code", previewErr == nil, listen, origin+r.URL.Path, origin+"/assets/site/screen-player.jpg"})
 		return
 	}
 	jsonResponse(w, http.StatusOK, map[string]interface{}{
@@ -320,6 +348,21 @@ func handleHealthz(w http.ResponseWriter, r *http.Request) {
 		"ok":       true,
 		"serverMs": clock.NowMs(),
 	})
+}
+
+func handleReadyz(w http.ResponseWriter, r *http.Request) {
+	ready := !draining.Load()
+	status := http.StatusOK
+	if !ready { status = http.StatusServiceUnavailable }
+	w.Header().Set("Cache-Control", "no-store")
+	jsonResponse(w, status, map[string]interface{}{"ok": ready, "parties": store.Len(), "members": store.MemberCount(), "serverMs": clock.NowMs()})
+}
+
+func acceptRoomTraffic(w http.ResponseWriter) bool {
+	if !draining.Load() { return true }
+	w.Header().Set("Retry-After", "15")
+	jsonError(w, http.StatusServiceUnavailable, "server_restarting", "Sonora is restarting. Try again shortly.")
+	return false
 }
 
 func handleApiHealth(w http.ResponseWriter, r *http.Request) {
@@ -409,8 +452,10 @@ func handleLiveBadge(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleCreateParty(w http.ResponseWriter, r *http.Request) {
+	if !acceptRoomTraffic(w) { return }
 	if !createLimiter.Allow(clientIP(r)) {
-		jsonError(w, http.StatusTooManyRequests, "create_rate_limited", "You can create up to two parties per minute. Please try again shortly.")
+		w.Header().Set("Retry-After", "60")
+		jsonError(w, http.StatusTooManyRequests, "create_rate_limited", "Room creation limit reached. Please try again shortly.")
 		return
 	}
 	var req protocol.JoinRequest
@@ -422,7 +467,7 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	maxMembers := 5
+	maxMembers := config.MaxMembers
 	if req.MaxMembers != nil { maxMembers = *req.MaxMembers }
 	p, err := store.CreateWithLimits(config.MaxParties, maxMembers)
 	if err != nil {
@@ -468,6 +513,12 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleJoinParty(w http.ResponseWriter, r *http.Request) {
+	if !acceptRoomTraffic(w) { return }
+	if !joinLimiter.Allow(clientIP(r)) {
+		w.Header().Set("Retry-After", "60")
+		jsonError(w, http.StatusTooManyRequests, "join_rate_limited", "Too many join attempts. Try again shortly.")
+		return
+	}
 	code := r.PathValue("code")
 	var req protocol.JoinRequest
 	if !decodeJSONBody(w, r, &req) {
@@ -526,9 +577,14 @@ func handleJoinParty(w http.ResponseWriter, r *http.Request) {
 // can join. What it does not disclose is what the party is playing, its queue,
 // member or user ids, or anything that would let a caller act on the party.
 //
-// Not rate-limited beyond the service-wide limits: it takes no locks it does
-// not release, allocates a short slice, and creates nothing.
+// Public previews are read-only and rate-limited separately from joins.
 func handlePreviewParty(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !previewLimiter.Allow(clientIP(r)) {
+		w.Header().Set("Retry-After", "60")
+		jsonError(w, http.StatusTooManyRequests, "preview_rate_limited", "Too many invite previews. Try again shortly.")
+		return
+	}
 	code := r.PathValue("code")
 	p, err := store.Get(code)
 	if err != nil {
@@ -664,6 +720,11 @@ type invitePageData struct {
 	CurrentSongTitle  string
 	CurrentSongArtist string
 	MemberCount       int
+	MaxMembers        int
+	HostName          string
+	IsFull            bool
+	InviteURL         string
+	StatusMessage     string
 	IsActive          bool
 }
 
@@ -679,11 +740,13 @@ func requestOrigin(r *http.Request) string {
 	}
 	if config.TrustProxy {
 		if forwardedProto := r.Header.Get("X-Forwarded-Proto"); forwardedProto != "" {
-			proto = strings.TrimSpace(strings.Split(forwardedProto, ",")[0])
+			if forwarded := strings.TrimSpace(strings.Split(forwardedProto, ",")[0]); forwarded == "https" || forwarded == "http" {
+				proto = forwarded
+			}
 		}
 	}
 	host := r.Host
-	if host == "" {
+	if parsed, err := url.Parse(proto + "://" + host); err != nil || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
 		host = "localhost"
 	}
 	return fmt.Sprintf("%s://%s", proto, host)
@@ -702,7 +765,19 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
-	if len(code) != codes.CodeLength {
+	if !previewLimiter.Allow(clientIP(r)) {
+		w.Header().Set("Retry-After", "60")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_ = inviteTemplate.Execute(w, invitePageData{StatusMessage: "Too many invite previews. Try again in a minute."})
+		return
+	}
+	if draining.Load() {
+		w.Header().Set("Retry-After", "15")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_ = inviteTemplate.Execute(w, invitePageData{StatusMessage: "Sonora is restarting. Try opening this invite again shortly."})
+		return
+	}
+	if !codes.IsValid(code) {
 		w.WriteHeader(http.StatusBadRequest)
 		_ = inviteTemplate.Execute(w, invitePageData{
 			Code:     "",
@@ -731,6 +806,9 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 		currentSongArtist = p.Playback.Track.Artist
 	}
 	memberCount := len(p.Members)
+	maxMembers := p.MaxMembers
+	hostName := ""
+	if host := p.Host(); host != nil { hostName = host.DisplayName }
 	p.Unlock()
 
 	w.WriteHeader(http.StatusOK)
@@ -740,6 +818,10 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 		CurrentSongTitle:  currentSongTitle,
 		CurrentSongArtist: currentSongArtist,
 		MemberCount:       memberCount,
+		MaxMembers:        maxMembers,
+		HostName:          hostName,
+		IsFull:            memberCount >= maxMembers,
+		InviteURL:         origin + "/invite/" + url.PathEscape(code),
 		IsActive:          true,
 	})
 }
@@ -747,6 +829,7 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 // WebSocket Handler
 
 func handleWebSocket(w http.ResponseWriter, r *http.Request) {
+	if !acceptRoomTraffic(w) { return }
 	code := r.PathValue("code")
 	token := parseSocketToken(r)
 	if token == "" {

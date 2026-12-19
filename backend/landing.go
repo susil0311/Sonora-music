@@ -6,7 +6,7 @@ import (
 	"html/template"
 	"net/http"
 	"os"
-	"regexp"
+	"net/url"
 	"strings"
 	"time"
 
@@ -36,6 +36,8 @@ func registerLanding(mux *http.ServeMux) {
 	mux.HandleFunc("GET /join", handleJoinLink)
 	mux.HandleFunc("GET /privacy", handlePolicy)
 	mux.HandleFunc("GET /terms", handlePolicy)
+	mux.HandleFunc("GET /status", handleStatusPage)
+	mux.HandleFunc("GET /readyz", handleReadyz)
 }
 
 func handlePolicy(w http.ResponseWriter, r *http.Request) {
@@ -65,7 +67,7 @@ func handleLandingAsset(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/webp")
 	case "stan.jpg", "apple-canvas.jpg", "mun-andhi.jpg", "screen-home.jpg", "screen-player.jpg", "screen-library.jpg", "screen-pipeline.jpg", "screen-integrations.jpg", "screen-together.jpg", "screen-whispers.jpg", "lyrics-55.jpg", "lyrics-56.jpg":
 		w.Header().Set("Content-Type", "image/jpeg")
-	case "experience.js", "invite-qr.js", "availability.js", "home.css", "home.js":
+	case "experience.js", "invite-qr.js", "invite.js", "availability.js", "home.css", "home.js", "site-polish.css", "theme.js", "no-script.css", "status.js":
 	default:
 		http.NotFound(w, r)
 		return
@@ -80,20 +82,42 @@ func handleLandingAsset(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
 }
 
-// Accept shared web links and Android deep links, but only redirect locally.
-var inviteCodePath = regexp.MustCompile(`(?i)(/invite/|sonora://party/)([a-z0-9]{6})([/?#[:space:]]|$)`)
-
-// Let the existing invite handler check the room and build the app link.
-func handleJoinLink(w http.ResponseWriter, r *http.Request) {
-	raw := r.URL.Query().Get("code")
-	if match := inviteCodePath.FindStringSubmatch(raw); match != nil {
-		raw = match[2]
+// Resolve only links for this service, not unrelated hosts that happen to use the same code.
+func inviteCode(raw, origin string) string {
+	raw = strings.TrimSpace(raw)
+	if strings.ContainsAny(raw, ":/") {
+		u, err := url.Parse(raw)
+		if err != nil || u.User != nil { return "" }
+		base, err := url.Parse(origin)
+		if err != nil { return "" }
+		if u.Scheme == "sonora" && u.Host == "party" {
+			if server := u.Query().Get("server"); server != "" && strings.TrimRight(server, "/") != strings.TrimRight(origin, "/") { return "" }
+			raw = strings.Trim(u.Path, "/")
+		} else {
+			if u.Scheme != base.Scheme || !strings.EqualFold(u.Host, base.Host) || !strings.HasPrefix(u.Path, "/invite/") { return "" }
+			raw = strings.Trim(strings.TrimPrefix(u.Path, "/invite/"), "/")
+		}
+		if len(raw) != codes.CodeLength { return "" }
 	}
 	code := codes.Normalise(raw)
+	if !codes.IsValid(code) { return "" }
+	return code
+}
+
+func handleJoinLink(w http.ResponseWriter, r *http.Request) {
+	code := inviteCode(r.URL.Query().Get("code"), requestOrigin(r))
 	w.Header().Set("Cache-Control", "no-store")
-	if !codes.IsValid(code) {
+	if code == "" {
 		http.Redirect(w, r, "/listen-together?invalid=code#listen", http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, "/invite/"+code, http.StatusSeeOther)
+}
+
+var statusPage = template.Must(publicTemplate("status.html").ParseFS(landingFiles, "assets/site/status.html"))
+
+func handleStatusPage(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = statusPage.Execute(w, struct { Ready bool; Parties, Members int }{!draining.Load(), store.Len(), store.MemberCount()})
 }

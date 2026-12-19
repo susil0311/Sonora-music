@@ -116,7 +116,9 @@ matching Kotlin's naming keeps `@SerialName` off every field.
 | `GET /` | Sonora landing page for browsers requesting HTML. Other clients receive JSON server status. |
 | `GET /listen-together` | Join a room with a code or invite link and view room activity. |
 | `GET /join?code=ABC123` | Redirects to the normalized invite or back to the room form for invalid codes. |
-| `GET /healthz` | Render's health check. |
+| `GET /healthz` | Liveness check from the Go process. |
+| `GET /readyz` | Readiness check, active room/member counts; returns 503 while draining. |
+| `GET /status` | Theme-aware public service status page. |
 | `GET /api/time` | `{"serverMs":…}` — a clock sample before the socket exists. |
 | `POST /api/parties` | Create a party and join it as host. Body: `userId`, `deviceId`, `displayName`, `avatarUrl?`. → `201` with `code`, `token`, `you`, `party`. Creation is capped per IP and by the service-wide party limit. |
 | `POST /api/parties/{code}/join` | Same body. `404` unknown code, `409` full, `422` no identity. The code is normalised first, so lower case, spaces, and `O`/`I`/`L` typed for `0`/`1` all work. |
@@ -287,7 +289,7 @@ service by hand — which is one screen:
 - **Runtime** Go
 - **Build Command** `go build -o server .`
 - **Start Command** `./server`
-- **Health check path** `/healthz`
+- **Health check path** `/readyz`
 - **Instances** 1
 
 Then point the app at `https://<service>.onrender.com`, by adding this to
@@ -326,7 +328,8 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 | `JAM_STATE_HEARTBEAT_MS` | `5000` | How often the truth is re-stated. |
 | `JAM_PLAY_LEAD_MS` | `350` | How far ahead a resume is scheduled. |
 | `JAM_MAX_UPCOMING_QUEUE` | `25` | Maximum upcoming tracks in shared queue. |
-| `JAM_MAX_QUEUE_LENGTH` | `26` | Hard limit on total queue length (`1 + MaxUpcomingQueue`). |
+| `JAM_MAX_QUEUE_LENGTH` | `26` | Initial queue limit when no current track is identified. |
+| `JAM_MAX_QUEUE_HISTORY` | `100` | Maximum already-played tracks retained during queue mutations. |
 | `JAM_DISCONNECT_GRACE_MS` | `45000` | How long a lost socket keeps its slot. |
 | `JAM_EMPTY_PARTY_TTL_MS` | `120000` | How long an empty party survives. |
 | `JAM_PARTY_MAX_AGE_MS` | `43200000` | Hard ceiling on a party's life. |
@@ -334,6 +337,8 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 | `JAM_FRAME_RATE_PER_SECOND` | `30` | Per-member transport limit including ping and sync. Social events have a separate 8/s budget with a burst of 12. |
 | `JAM_MAX_PARTIES` | `50` | Maximum concurrent parties. Conservative default for Render Free (250 sockets at five devices each). |
 | `JAM_CREATE_RATE_PER_MINUTE` | `2` | Maximum new parties per client IP per minute. |
+| `JAM_JOIN_RATE_PER_MINUTE` | `30` | Maximum join attempts per IP per minute. |
+| `JAM_PREVIEW_RATE_PER_MINUTE` | `120` | Maximum public room and invite previews per IP per minute. |
 | `JAM_RATE_LIMIT_MAX_ENTRIES` | `10000` | Maximum tracked client IPs before new creations are rejected, preventing the limiter itself from growing without bound. |
 | `JAM_REQUEST_MAX_BYTES` | `16384` | Maximum REST request size. |
 | `JAM_WEBSOCKET_MAX_BYTES` | `16384` | Maximum incoming WebSocket message size. |
@@ -401,3 +406,6 @@ Deploy the Go backend first, then update Android. Keep both routes on the same i
 - Chat retries use jittered backoff. Disconnecting chat leaves playback, clock sync and membership intact. Replacing playback invalidates its chat socket.
 - Each chat reader feeds an ordered 16-entry queue. Concurrent workers are limited across rooms. Busy workers shed typing and untargeted reactions, while messages wait for capacity and remain subject to existing per-member rate limits.
 - Compare minute counters `chat_opens`, `chat_shed` and `chat_backlogs` with playback queue delay and drift. A chat open includes both initial connections and retries. Each updated party member uses two sockets.
+
+
+The status page and Caddy probes now reach the real Go process. On SIGTERM the service rejects new room connections, shuts down HTTP and closes sockets. Room state remains ephemeral; a restart is not a room migration. Numeric config values are validated at startup. The website accepts invite links for the configured public origin (or raw codes), so set `JAM_PUBLIC_ORIGIN` to your actual canonical HTTPS origin.

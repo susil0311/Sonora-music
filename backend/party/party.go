@@ -232,7 +232,8 @@ func (p *PlaybackState) SetQueue(memberId *string, queue []*Track, queueIndex in
 	}
 
 	if queueIndex >= 0 && queueIndex < len(queue) {
-		pastAndCurrent := queue[:queueIndex+1]
+		first := max(0, queueIndex-config.MaxQueueHistory)
+		pastAndCurrent := queue[first:queueIndex+1]
 		endUpcoming := queueIndex + 1 + config.MaxUpcomingQueue
 		if endUpcoming > len(queue) {
 			endUpcoming = len(queue)
@@ -242,7 +243,7 @@ func (p *PlaybackState) SetQueue(memberId *string, queue []*Track, queueIndex in
 		newQ = append(newQ, pastAndCurrent...)
 		newQ = append(newQ, upcoming...)
 		p.Queue = newQ
-		p.QueueIndex = queueIndex
+		p.QueueIndex = queueIndex-first
 	} else {
 		maxLen := config.MaxQueueLength
 		if len(queue) < maxLen {
@@ -348,6 +349,12 @@ func (p *PlaybackState) AddUpcoming(memberId *string, tracks []*Track, playNext 
 		return false, "no_tracks"
 	}
 
+	// Limit history only on a queue mutation that already broadcasts a new sequence.
+	if p.QueueIndex > config.MaxQueueHistory && p.QueueIndex < len(p.Queue) {
+		drop := p.QueueIndex-config.MaxQueueHistory
+		p.Queue = append([]*Track(nil), p.Queue[drop:]...)
+		p.QueueIndex -= drop
+	}
 	if playNext && p.QueueIndex >= 0 && p.QueueIndex < len(p.Queue) {
 		insertAt := p.QueueIndex + 1
 		newQ := make([]*Track, 0, len(p.Queue)+len(toAdd))

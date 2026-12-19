@@ -1,0 +1,47 @@
+/* Shared Sonora 2.0 page components. The original tour styles remain intact. */
+header.wrap { gap: 10px; }
+header nav { gap: clamp(12px, 2.1vw, 32px); }
+header nav .nav-download { padding: 10px 16px; border-radius: 26px; background: var(--accent); color: #210f0c; font-weight: 800; }
+[data-theme=light] header nav .nav-download { color: #fff; }
+.hero { padding-block: clamp(44px, 6vw, 88px) clamp(54px, 7vw, 110px); }
+.hero .devices .rear { opacity: .55; filter: saturate(.7); }
+.hero .devices .front { z-index: 2; }
+.feature-overview { padding-block: clamp(32px, 5vw, 68px); border-top: 1px solid var(--line); }
+.section-intro { display: flex; gap: 18px; align-items: end; justify-content: space-between; margin-bottom: 24px; }
+.section-intro p { max-width: 28ch; }
+.feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.feature-grid article { min-width: 0; padding: clamp(18px, 2.4vw, 28px); border-radius: 22px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.feature-grid svg { width: 30px; height: 30px; color: var(--accent); margin-bottom: 15px; }
+.feature-grid h3 { font-size: clamp(18px, 2vw, 23px); letter-spacing: -.035em; margin-bottom: 8px; }
+.feature-grid p { font-size: 14px; line-height: 1.55; }
+.feature-grid small { display: block; color: var(--muted); margin-top: 9px; font-size: 12px; }
+.package .package-release { display:block; color:var(--muted); overflow-wrap:anywhere; }
+.package .button[aria-disabled=true] { opacity: .65; pointer-events: none; }
+.stats[data-status=stale]::after { content: "Connection interrupted · last snapshot"; flex-basis:100%; color: var(--muted); font-size: 12px; }
+.subpage-header { display:flex; align-items:center; gap:14px; justify-content:space-between; padding-block:14px; }
+.subpage-header nav { display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
+.subpage-header #theme { margin-left:auto; }
+.status-page { padding-block: clamp(28px,7vw,84px); max-width: 760px; }
+.status-page h1 { font-size:clamp(44px,8vw,76px); }
+.status-card { border:1px solid var(--line); border-radius:24px; padding:24px; background:var(--surface); }
+.status-card h2 { font-size:clamp(24px,4vw,38px); margin-bottom:12px; }
+.status-card[data-healthy=true] h2 { color: #559c79; }
+.status-card[data-healthy=false] h2 { color:var(--accent); }
+.status-metrics { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:18px; }
+.status-metrics div { background:var(--paper); border:1px solid var(--line); border-radius:16px; padding:16px; }
+.status-metrics strong { display:block; font-size:32px; }
+.status-page .button { margin-top:16px; }
+.status-page small { color:var(--muted); display:block; margin-top:16px; }
+.policy-meta { font-size:14px; color:var(--muted); margin:0 0 16px; }
+@media(max-width: 840px) {
+  .hero .devices .rear { opacity:.35; }
+  .feature-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .section-intro { align-items:start; flex-direction:column; gap:8px; }
+  .subpage-header { flex-wrap:wrap; }
+}
+@media(max-width: 400px) {
+  .feature-grid { gap:8px; }
+  .feature-grid article { padding:14px; border-radius:16px; }
+  .feature-grid p { font-size:13px; }
+}
+@media(prefers-reduced-motion: reduce) { .hero .devices .phone { transition:none!important; } }

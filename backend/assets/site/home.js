@@ -14,9 +14,9 @@ if (audio) {
     return bar;
   });
   function renderTime() {
-    const total = audio.duration || 0;
+    const total = Number.isFinite(audio.duration) ? audio.duration : 0;
     const position = audio.currentTime;
-    const remaining = Math.round(total - position);
+    const remaining = Math.max(0, Math.round(total - position));
     seek.value = position;
     time.textContent = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
     seek.setAttribute('aria-valuetext', Math.floor(position) + ' of ' + Math.round(total) + ' seconds');
@@ -41,7 +41,8 @@ if (audio) {
   audio.addEventListener('play', renderState);
   audio.addEventListener('pause', renderState);
   audio.addEventListener('timeupdate', renderTime);
-  audio.addEventListener('loadedmetadata', () => { seek.max = audio.duration; renderTime(); });
+  audio.addEventListener('loadedmetadata', () => { seek.max = Number.isFinite(audio.duration) ? audio.duration : 0; renderTime(); });
+  audio.addEventListener('error', () => { play.hidden = wave.hidden = time.hidden = true; audio.controls = true; });
   seek.addEventListener('input', () => { audio.currentTime = Number(seek.value); renderTime(); });
 }
 
@@ -181,6 +182,9 @@ const visible = new Set();
 const manual = new WeakSet();
 const startButtons = new WeakMap();
 
+function ensureVideoSource(video) {
+  if (!video.getAttribute('src') && video.dataset.src) video.src = video.dataset.src;
+}
 function refreshVideo(video) {
   const shown = visible.has(video) && !document.hidden && !video.hidden;
   const suspended = conserve() && !manual.has(video);
@@ -191,6 +195,7 @@ function refreshVideo(video) {
     video.muted = true;
     if (!shown) manual.delete(video);
   } else if (video.paused) {
+    ensureVideoSource(video);
     video.play().catch(() => {
       if (start && video.paused) start.hidden = video.hidden;
     });
@@ -378,6 +383,7 @@ for (const video of demos) {
     startButtons.set(video, start);
     start.onclick = () => {
       manual.add(video);
+      ensureVideoSource(video);
       video.play().catch(() => { start.hidden = false; });
     };
     video.addEventListener('playing', () => { start.hidden = true; });
@@ -393,6 +399,7 @@ for (const video of demos) {
     muteDemos(video);
     audio?.pause();
     video.muted = false;
+    ensureVideoSource(video);
     try {
       await video.play();
     } catch {
@@ -488,47 +495,69 @@ if (demos.length && navigator.getBattery) navigator.getBattery().then(status => 
 }).catch(() => {});
 refreshPage();
 
-// Production only. Retain the releases link when metadata or a matching build is unavailable.
-function applyRelease(release, links) {
-  if (release.draft || release.prerelease || !release.tag_name || !Array.isArray(release.assets)) return;
-  document.querySelector('#version').textContent = 'Latest stable · ' + release.tag_name;
-  const patterns = {
-    phone: /^Sonora[-_]/i, tv: /^Sonora[-_]?TV[-_]/i, watch: /^Sonora[-_]?Wear(?:OS)?[-_.]/i
-  };
+// One response provides device builds and real release notes. Never invent an APK URL.
+function stableRelease(release) {
+  return release && !release.draft && !release.prerelease && release.tag_name && Array.isArray(release.assets);
+}
+function deviceAsset(release, device) {
+  const patterns = {phone: /^Sonora[-_]/i, tv: /^Sonora[-_]?TV[-_]/i, watch: /^Sonora[-_]?Wear(?:OS)?[-_.]/i};
+  return release.assets.find(asset => patterns[device]?.test(asset.name) &&
+    /\.apk$/i.test(asset.name) && !/(?:debug|unsigned|arm64|armeabi|x86|beta)/i.test(asset.name) &&
+    !(device === 'phone' && /^Sonora[-_](?:TV|Wear)/i.test(asset.name)) &&
+    asset.browser_download_url?.startsWith('https://github.com/susil0311/Sonora-music/releases/download/'));
+}
+function applyReleases(releases, links) {
+  const version = document.querySelector('#version');
+  const hero = document.querySelector('#hero-version');
+  const available = releases.filter(stableRelease);
+  let count = 0;
   for (const link of links) {
-    const device = link.closest('.package').dataset.device;
-    const file = release.assets.find(asset => patterns[device].test(asset.name) &&
-      /\.apk$/i.test(asset.name) && !/(?:debug|unsigned|arm64|armeabi|x86|beta)/i.test(asset.name) &&
-      !(device === 'phone' && /^Sonora[-_](?:TV|Wear)/i.test(asset.name)) &&
-      asset.browser_download_url?.startsWith('https://github.com/susil0311/Sonora-music/releases/download/'));
-    if (!file) continue;
-    link.href = file.browser_download_url;
-    link.textContent = 'Download APK';
-    if (file.size > 0) link.closest('.package').querySelector('small').append(' · ' + (file.size / 1048576).toFixed(1) + ' MB');
+    const pkg = link.closest('.package');
+    const match = available.map(release => ({release, asset:deviceAsset(release,pkg.dataset.device)})).find(item => item.asset);
+    const detail = document.createElement('small');
+    detail.className = 'package-release';
+    if (match) {
+      count++;
+      link.href = match.asset.browser_download_url;
+      link.textContent = 'Download APK';
+      detail.textContent = match.release.tag_name + (match.asset.size > 0 ? ' · ' + (match.asset.size / 1048576).toFixed(1) + ' MB' : '');
+    } else {
+      link.textContent = 'View releases';
+      detail.textContent = 'No public APK found for this device';
+    }
+    pkg.querySelector('[data-platform]').after(detail);
+  }
+  version.textContent = count ? 'Choose your device · latest published APKs' :
+    available.length ? 'Stable releases · no matching public APKs' : 'Public APK downloads coming soon';
+  hero.textContent = available.length ? 'Stable · ' + available[0].tag_name : 'Android · TV · Wear OS';
+  const history = document.querySelector('#release-history');
+  for (const release of available.slice(0, 4)) {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = release.tag_name + ' · ' + (release.published_at || '').slice(0,10);
+    const note = document.createElement('p');
+    note.textContent = (release.body || 'See GitHub for this release.').replace(/^#+ +/gm,'').slice(0,900);
+    details.append(summary,note);
+    history.append(details);
+  }
+  if (!available.length) {
+    const note = document.createElement('p');
+    note.textContent = 'Release notes will appear here when the first stable version is published.';
+    history.append(note);
   }
 }
 const downloadLinks = document.querySelectorAll('.package a');
 if (downloadLinks.length) {
-  // One request supplies the version, device links and recent release notes.
   (async () => {
     try {
       const response = await fetch('https://api.github.com/repos/susil0311/Sonora-music/releases?per_page=20',
-        {credentials:'omit',referrerPolicy:'no-referrer'});
-      if (!response.ok) return;
-      const releases = (await response.json()).filter(r => !r.draft && !r.prerelease && r.tag_name);
-      if (!releases.length) return;
-      applyRelease(releases[0], downloadLinks);
-      document.querySelector('#hero-version').textContent = 'Stable · ' + releases[0].tag_name;
-      const history = document.querySelector('#release-history');
-      for (const release of releases.slice(0,4)) {
-        const details = document.createElement('details');
-        const summary = document.createElement('summary');
-        summary.textContent = release.tag_name + ' · ' + (release.published_at || '').slice(0,10);
-        const note = document.createElement('p');
-        note.textContent = (release.body || 'See GitHub for this release.').replace(/^#+ +/gm,'').slice(0,900);
-        details.append(summary,note);
-        history.append(details);
-      }
-    } catch { /* Static device links remain usable offline. */ }
+        {credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
+      if (!response.ok) throw Error('Release lookup failed');
+      const releases = await response.json();
+      if (!Array.isArray(releases)) throw Error('Invalid release data');
+      applyReleases(releases,downloadLinks);
+    } catch {
+      document.querySelector('#version').textContent = 'Could not check downloads · visit GitHub Releases';
+    }
   })();
 }

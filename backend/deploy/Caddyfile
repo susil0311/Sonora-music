@@ -13,14 +13,7 @@
 }
 
 {$DOMAIN} {
-	# Over 90% of requests are the apps' /healthz probe. Answer it here instead
-	# of proxying it: no upstream dial, no extra goroutine and buffers per probe.
-	# The apps only check for a 2xx whose body contains "ok":true.
-	handle /healthz {
-		header Content-Type application/json
-		header Cache-Control no-store
-		respond `{"ok":true}` 200
-	}
+	# Health and readiness reach the Go process rather than masking a stopped service.
 	handle {
 		reverse_proxy 127.0.0.1:8000 {
 			# The Go server rate-limits by the last (nearest-proxy) X-Forwarded-For

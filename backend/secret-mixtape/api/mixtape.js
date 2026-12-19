@@ -5,6 +5,40 @@ const READ_TIMEOUT_MS = 2500;
 const FRESH_MS = 15000;
 const STALE_MS = 5 * 60000;
 const STORAGE_KEY = 'sonora:secret_mixtape:v1';
+const HISTORY_KEY = '{' + STORAGE_KEY + '}:history';
+const HISTORY_LIMIT = 10;
+const metadataCache = new Map();
+
+// Atomically compare and publish instead of letting a stale editor overwrite
+// another administrator. Keep a bounded history in the same Redis operation.
+const PUBLISH_SCRIPT = `
+local previous = redis.call('GET', KEYS[1])
+local revision = 'empty'
+if previous then
+  local ok, decoded = pcall(cjson.decode, previous)
+  if ok and type(decoded) == 'string' then ok, decoded = pcall(cjson.decode, decoded) end
+  if not ok or type(decoded) ~= 'table' then return 'CORRUPT' end
+  revision = decoded.revision or decoded.updatedAt or 'legacy'
+end
+if revision ~= ARGV[1] then return 'CONFLICT' end
+if previous then
+  redis.call('LPUSH', KEYS[2], previous)
+  redis.call('LTRIM', KEYS[2], 0, tonumber(ARGV[3])-1)
+end
+redis.call('SET', KEYS[1], ARGV[2])
+return 'OK'
+`;
+
+function revisionOf(payload) {
+  return payload ? String(payload.revision || payload.updatedAt || 'legacy') : 'empty';
+}
+
+function queryValue(req, key) {
+  if (typeof req.query?.[key] === 'string') return req.query[key];
+  try { return new URL(req.url || '/', 'https://editor.invalid').searchParams.get(key); }
+  catch { return null; }
+}
+
 let lastGood = null;
 let readInFlight = null;
 
@@ -138,7 +172,7 @@ async function publicMixtape() {
   return read;
 }
 
-async function writeStoredMixtape(payload) {
+async function storageCommand(command, timeout = STORAGE_TIMEOUT_MS) {
   const cfg = storageConfig();
   if (!cfg) {
     throw new Error(
@@ -148,18 +182,48 @@ async function writeStoredMixtape(payload) {
 
   const res = await fetch(cfg.url, {
     method: 'POST',
-    signal: AbortSignal.timeout(STORAGE_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeout),
     headers: {
       Authorization: `Bearer ${cfg.token}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(['SET', STORAGE_KEY, JSON.stringify(payload)]),
+    body: JSON.stringify(command),
   });
   const body = await res.json().catch(() => null);
-  if (!res.ok || body?.result !== 'OK') {
-    throw new Error((body && body.error) || `Storage write failed (${res.status})`);
+  if (!res.ok || !body || body.error || !Object.hasOwn(body, 'result')) {
+    throw new Error('Storage request failed.');
   }
+  return body.result;
 }
+
+async function writeStoredMixtape(payload, expectedRevision) {
+  const result = await storageCommand(['EVAL', PUBLISH_SCRIPT, '2',
+    STORAGE_KEY, HISTORY_KEY, expectedRevision, JSON.stringify(payload), String(HISTORY_LIMIT)]);
+  if (result === 'CONFLICT') return false;
+  if (result !== 'OK') throw new Error('Storage could not publish.');
+  return true;
+}
+
+async function historyMixtape() {
+  const rows = await storageCommand(['LRANGE', HISTORY_KEY, '0', String(HISTORY_LIMIT - 1)]);
+  if (!Array.isArray(rows)) throw new Error('History unavailable.');
+  return rows.flatMap(raw => {
+    try {
+      let item = raw;
+      for (let i = 0; i < 2 && typeof item === 'string'; i++) item = JSON.parse(item);
+      return Array.isArray(item?.tracks) && item.tracks.length ? [item] : [];
+    } catch { return []; }
+  });
+}
+
+function textField(value, name, limit) {
+  if (value == null) return '';
+  if (typeof value !== 'string') throw new Error(name + ' must be plain text.');
+  const cleaned = value.trim();
+  if (cleaned.length > limit) throw new Error(name + ' must not exceed ' + limit + ' characters.');
+  return cleaned;
+}
+
 
 function extractVideoId(input) {
   if (typeof input !== 'string') return '';
@@ -214,14 +278,17 @@ function sanitizeMixtape(raw) {
   if (raw.tracks.length > 12) {
     throw new Error('A mixtape can have up to 12 tracks.');
   }
+  const seen = new Set();
   const tracks = raw.tracks.map((t, index) => {
     const videoId = extractVideoId(t && (t.videoId || t.url || t.id));
     if (!videoId) {
       throw new Error(`Track ${index + 1} has an invalid YouTube videoId or URL.`);
     }
-    const title = String((t && t.title) || '').trim();
-    const artist = String((t && t.artist) || '').trim();
-    const note = t && typeof t.note === 'string' ? t.note.trim() : '';
+    if (seen.has(videoId)) throw new Error(`Track ${index + 1} duplicates an earlier track.`);
+    seen.add(videoId);
+    const title = textField(t?.title, `Track ${index + 1} title`, 200);
+    const artist = textField(t?.artist, `Track ${index + 1} artist`, 250);
+    const note = textField(t?.note, `Track ${index + 1} note`, 500);
     const item = {
       videoId,
       title,
@@ -246,13 +313,14 @@ function sanitizeMixtape(raw) {
     throw new Error('Choose an ordered opening between 0 and 12 songs, or disable shuffle.');
   }
   return {
-    title: String(raw.title ?? '').trim(),
-    subtitle: String(raw.subtitle ?? '').trim(),
-    intro: String(raw.intro ?? '').trim(),
-    caption: String(raw.caption ?? '').trim(),
+    title: textField(raw.title, 'Intro heading', 120),
+    subtitle: textField(raw.subtitle, 'Subtitle', 180),
+    intro: textField(raw.intro, 'Intro note', 1500),
+    caption: textField(raw.caption, 'Caption', 300),
     labels,
     shuffleAfter,
     updatedAt: new Date().toISOString(),
+    revision: crypto.randomUUID(),
     tracks,
   };
 }
@@ -268,40 +336,94 @@ function authorized(req) {
   return crypto.timingSafeEqual(tokenBuf, secretBuf);
 }
 
+function sameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try { return new URL(origin).host === req.headers.host; } catch { return false; }
+}
+
+async function fetchMetadata(id) {
+  const cached = metadataCache.get(id);
+  if (cached && Date.now() - cached.at < 300000) return cached.data;
+  const url = new URL('https://www.youtube.com/oembed');
+  url.searchParams.set('url', 'https://www.youtube.com/watch?v=' + id);
+  url.searchParams.set('format', 'json');
+  const response = await fetch(url, {signal: AbortSignal.timeout(4000), redirect: 'error'});
+  if (!response.ok) throw new Error('Metadata unavailable.');
+  const metadata = await response.json();
+  const data = { videoId: id, title: String(metadata.title || '').slice(0,200),
+    channel: String(metadata.author_name || '').slice(0,250) };
+  if (metadataCache.size >= 128) metadataCache.delete(metadataCache.keys().next().value);
+  metadataCache.set(id, {data, at:Date.now()});
+  return data;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
     res.status(204).end();
     return;
   }
 
   if (req.method === 'GET') {
     res.setHeader('Cache-Control', 'no-store, max-age=0');
+    const history = queryValue(req,'history') === '1';
+    const metadata = queryValue(req,'metadata');
+    if (history || metadata !== null) {
+      if (!authorized(req) || !sameOrigin(req)) {
+        res.status(401).json({error:'Enter the admin secret to access editor tools.'});
+        return;
+      }
+      try {
+        if (history) {
+          res.status(200).json({history:await historyMixtape()});
+        } else {
+          const id = extractVideoId(metadata);
+          if (!id) { res.status(400).json({error:'Enter a valid YouTube video ID or link.'}); return; }
+          res.status(200).json(await fetchMetadata(id));
+        }
+      } catch {
+        res.status(503).json({error:history ? 'History is unavailable.' : 'YouTube metadata is unavailable. Enter the title manually.'});
+      }
+      return;
+    }
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Expose-Headers', 'X-Mixtape-Source, X-Mixtape-Revision');
     const { payload, source } = await publicMixtape();
     res.setHeader('X-Mixtape-Source', source);
     res.setHeader('X-Mixtape-Editor', process.env.ADMIN_SECRET?.trim() ? 'ready' : 'unconfigured');
+    res.setHeader('X-Mixtape-Revision', ['stored','stored-stale'].includes(source) ? revisionOf(payload) : 'empty');
     res.status(200).json(payload);
     return;
   }
 
   if (req.method === 'POST' || req.method === 'PUT') {
     res.setHeader('Cache-Control', 'no-store');
-    if (!authorized(req)) {
+    if (!authorized(req) || !sameOrigin(req)) {
       res.status(401).json({ error: 'Unauthorized. Check ADMIN_SECRET in Vercel.' });
       return;
     }
-    let cleaned;
+    let cleaned, expected;
     try {
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-      cleaned = sanitizeMixtape(body);
-      if (Buffer.byteLength(JSON.stringify(cleaned)) > 256 * 1024) {
-        throw new Error('Shorten the notes or track details before publishing.');
+      expected = body?.expectedRevision;
+      if (typeof expected !== 'string' || !expected || expected.length > 100) {
+        res.status(428).json({error:'Reload the published mix before saving. The editor needs a current revision.'});
+        return;
       }
+      cleaned = sanitizeMixtape(body);
+      if (Buffer.byteLength(JSON.stringify(cleaned)) > 256 * 1024) throw new Error('Shorten the notes or track details before publishing.');
     } catch (err) {
       res.status(400).json({ error: err.message || 'Invalid mixtape payload.' });
       return;
     }
     try {
-      await writeStoredMixtape(cleaned);
+      if (!(await writeStoredMixtape(cleaned, expected))) {
+        lastGood = null; readInFlight = null;
+        res.status(409).json({error:'The published mixtape changed. Save your draft, reload the latest version, then review and publish again.'});
+        return;
+      }
       lastGood = null;
       readInFlight = null;
       res.status(200).json({ ok: true, mixtape: cleaned });

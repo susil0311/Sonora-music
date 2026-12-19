@@ -106,3 +106,10 @@ func TestIsAllowedOrigin(t *testing.T) {
 		t.Errorf("empty origin allowed")
 	}
 }
+
+func TestValidateStartupLimits(t *testing.T) {
+	old := MaxUpcomingQueue
+	t.Cleanup(func(){MaxUpcomingQueue = old})
+	MaxUpcomingQueue = -1
+	if err := Validate(); err == nil {t.Fatal("negative queue cap should fail startup validation")}
+}

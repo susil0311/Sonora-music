@@ -2,26 +2,6 @@
   'use strict';
   const $ = selector => document.querySelector(selector);
   const root = document.documentElement;
-  const theme = $('#theme');
-  const preferred = matchMedia('(prefers-color-scheme: light)');
-  let saved;
-  try { saved = localStorage.getItem('sonora-theme'); } catch {}
-  function paint() {
-    const light = saved ? saved === 'light' : preferred.matches;
-    root.dataset.theme = light ? 'light' : 'dark';
-    theme.textContent = light ? '☾' : '☼';
-    theme.setAttribute('aria-label', light ? 'Use dark theme' : 'Use light theme');
-    $('meta[name="theme-color"]').content = light ? '#fff8f3' : '#100e10';
-  }
-  theme.hidden = false;
-  theme.onclick = () => {
-    saved = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    try { localStorage.setItem('sonora-theme', saved); } catch {}
-    paint();
-  };
-  preferred.addEventListener?.('change', paint);
-  paint();
-
   const motionOK = () => !root.classList.contains('quiet') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   if ('IntersectionObserver' in window && motionOK()) {
     const reveal = new IntersectionObserver(entries => {
@@ -101,10 +81,22 @@
   const form = $('#listen form');
   if (!form) return;
   const field = $('#room-code'), cells = $('.cells'), alert = $('#error'), state = $('#join-state');
+  const inviteOrigin = new URL(document.querySelector('link[rel=canonical]')?.href || location.href).origin;
   const parse = value => {
-    const invite = value.match(/(?:\/invite\/|sonora:\/\/party\/)([a-z0-9]{6})(?:[/?#\s]|$)/i);
-    if (!invite && /[:/]/.test(value)) return '';
-    return (invite?.[1] || value).toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/[IL]/g,'1').replace(/O/g,'0');
+    const trimmed = value.trim();
+    if (/[:/]/.test(trimmed)) {
+      try {
+        const link = new URL(trimmed);
+        if (link.protocol === 'sonora:' && link.hostname === 'party') {
+          if (link.searchParams.has('server') && new URL(link.searchParams.get('server')).origin !== inviteOrigin) return '';
+          if (!/^\/[A-Za-z0-9]{6}\/?$/.test(link.pathname)) return '';
+          return link.pathname.replace(/\//g,'').toUpperCase().replace(/[IL]/g,'1').replace(/O/g,'0');
+        }
+        if (link.origin !== inviteOrigin || !/^\/invite\/[A-Za-z0-9]{6}\/?$/.test(link.pathname)) return '';
+        return link.pathname.split('/')[2].toUpperCase().replace(/[IL]/g,'1').replace(/O/g,'0');
+      } catch { return ''; }
+    }
+    return trimmed.toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/[IL]/g,'1').replace(/O/g,'0');
   };
   function problem(message) {
     alert.textContent = message;
@@ -183,15 +175,16 @@
     if (document.hidden || busy) return;
     busy = true;
     try {
-      const response = await fetch('/',{headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(8000)});
-      if (!response.ok) return;
+      const response = await fetch('/readyz',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if (!response.ok) throw Error('Service unavailable');
       const {parties,members} = await response.json();
+      document.querySelector('.stats').dataset.status = 'current';
       if (Number.isInteger(parties) && Number.isInteger(members)) {
         const values = document.querySelectorAll('.stats b');
         values[0].textContent = parties;
         values[1].textContent = members;
       }
-    } catch { /* Retain the most recent server snapshot. */ }
+    } catch { document.querySelector('.stats').dataset.status = 'stale'; }
     finally { busy = false; }
   }
   document.addEventListener('visibilitychange',refreshStats);

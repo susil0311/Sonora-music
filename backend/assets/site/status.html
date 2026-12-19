@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#100e10">
+<meta name="description" content="Current Sonora Listen Together service availability.">
+<title>Service status · Sonora</title>
+<link rel="icon" href="/assets/sonora-logo.png">
+<link rel="stylesheet" href="/assets/site/home.css?v=23">
+<link rel="stylesheet" href="/assets/site/site-polish.css?v=1">
+<script src="/assets/site/theme.js?v=1" defer></script>
+<script src="/assets/site/status.js?v=1" defer></script>
+</head>
+<body>
+<header class="wrap subpage-header">
+<a class="brand" href="/"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
+<nav aria-label="Main"><a href="/listen-together">Listen Together</a><a href="/#download">Download</a></nav>
+<button id="theme" hidden type="button" aria-label="Use light theme">☼</button>
+</header>
+<main class="wrap status-page">
+<h1>Service <em>status.</em></h1>
+<section id="status-card" class="status-card" data-healthy="{{.Ready}}">
+<h2 id="status-title">{{if .Ready}}Listen Together is available{{else}}Sonora is restarting{{end}}</h2>
+<p id="status-description" role="status">{{if .Ready}}The room service responded. Availability can change at any time.{{else}}New room creation and joining are temporarily paused.{{end}}</p>
+<div class="status-metrics"><div><strong id="room-count">{{.Parties}}</strong>Active rooms</div><div><strong id="member-count">{{.Members}}</strong>Room members</div></div>
+<small id="status-updated">Server snapshot · refreshes automatically while visible</small>
+<button id="refresh-status" type="button" class="button ghost" hidden>Refresh status</button>
+</section>
+<p style="margin-top:20px">Rooms are temporary and held in server memory. Music streaming and external providers may have separate availability.</p>
+<a class="button primary" href="/listen-together">Listen Together</a>
+</main>
+<footer class="wrap"><a href="/">Sonora home</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a></footer>
+</body>
+</html>

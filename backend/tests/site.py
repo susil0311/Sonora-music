@@ -97,5 +97,11 @@ with sync_playwright() as playwright:
     expect(page.locator('#joinBtn')).to_be_visible()
     page.locator('#invite-qr summary').click()
     expect(page.locator('#invite-qr canvas')).to_be_visible()
+    page.goto(base + '/status')
+    expect(page.locator('#status-title')).to_contain_text('available')
+    expect(page.locator('html')).to_have_attribute('data-theme','light')
+    page.goto(base + '/privacy')
+    expect(page.locator('html')).to_have_attribute('data-theme','light')
+    expect(page.locator('#theme')).to_be_visible()
     assert not errors, errors
     browser.close()

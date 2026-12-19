@@ -551,3 +551,18 @@ func videoIds(queue []*Track) string {
 	}
 	return strings.Join(ids, ",")
 }
+
+func TestQueueHistoryIsBounded(t *testing.T) {
+	p := NewPlaybackState()
+	tracks := make([]*Track, 0, 180)
+	for i := 0; i < 180; i++ { tracks = append(tracks, &Track{VideoId: fmt.Sprintf("track%d", i)}) }
+	needle := 150
+	p.Track = tracks[needle]
+	p.SetQueue(nil, tracks, needle)
+	if p.QueueIndex > config.MaxQueueHistory || p.Queue[p.QueueIndex] != tracks[needle] {
+		t.Fatalf("History cap lost the playing track: index %d, length %d", p.QueueIndex, len(p.Queue))
+	}
+	if len(p.Queue)-p.QueueIndex-1 > config.MaxUpcomingQueue {
+		t.Fatal("Upcoming queue cap not respected")
+	}
+}

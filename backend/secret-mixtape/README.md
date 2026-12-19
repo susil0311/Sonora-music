@@ -37,3 +37,9 @@ and stale data. Publishing requires configured storage and an admin secret.
   Debug builds log only the source and count under HiddenSessions.
 
 Run `npm test` in this folder. Tests use simulated Redis and editor controls and never publish to production.
+
+## Studio publishing and history
+
+The editor has an illustrative app preview, five editing tabs, track thumbnails, keyboard/touch reorder buttons and desktop drag-and-drop. Local drafts store collection fields only, never the admin secret. Restore a draft explicitly and review the change summary before publishing. Metadata lookup uses YouTube oEmbed only after an administrator enters the secret; the returned channel is a hint, not guaranteed artist credits.
+
+Deploy the public directory and API together. The GET response includes `X-Mixtape-Revision`. Editor writes must supply `expectedRevision` in the JSON body; concurrent writes fail with HTTP 409 rather than replacing a newer revision. Redis uses an atomic EVAL to compare the revision, write the new mix and keep up to ten historical versions. Authenticated GET `?history=1` retrieves prior versions, which can be restored as an unpublished draft. Existing stored mixes without a revision are migrated on their next publish. No changes to the Android public GET contract are needed. Public GET remains cross-origin; admin requests stay same-origin and require the secret.

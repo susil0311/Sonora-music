@@ -20,14 +20,21 @@ test('editor publishes all controls and reloads through the API', async t => {
   t.after(() => { process.env = old; });
   let stored;
   t.mock.method(global, 'fetch', async (_, options) => {
-    if (options.method === 'POST') stored = JSON.parse(options.body)[2];
-    return { ok: true, json: async () => ({ result: options.method === 'POST' ? 'OK' : stored ?? null }) };
+    if (options.method === 'POST') {
+      const command = JSON.parse(options.body);
+      assert.equal(command[0], 'EVAL');
+      const current = stored ? JSON.parse(stored).revision || 'legacy' : 'empty';
+      if (command[5] !== current) return {ok:true,json:async()=>({result:'CONFLICT'})};
+      stored = command[6];
+      return {ok:true,json:async()=>({result:'OK'})};
+    }
+    return {ok:true,json:async()=>({result:stored ?? null})};
   });
   const handler = require('../api/mixtape.js');
   const context = {
     document: { getElementById: id => elements[id], querySelectorAll: () => labels, createElement: control },
     window: { addEventListener() {}, confirm: () => true },
-    AbortSignal,
+    AbortSignal, URL,
     async fetch(url, options) {
       assert.equal(url, '/api/mixtape');
       const headers = new Map();

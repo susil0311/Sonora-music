@@ -4,15 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.}} · Sonora</title>
-  <link rel="stylesheet" href="/assets/site/home.css?v=15">
+  <meta name="theme-color" content="#100e10">
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="/assets/site/home.css?v=23">
+  <link rel="stylesheet" href="/assets/site/site-polish.css?v=1">
+  <script src="/assets/site/theme.js?v=1" defer></script>
 </head>
 <body>
-<header class="wrap">
+<header class="wrap subpage-header">
   <a class="brand" href="/" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
+  <nav aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/status">Status</a></nav>
+  <button id="theme" type="button" hidden aria-label="Use light theme">☼</button>
 </header>
 <main class="wrap policy">
   <div class="eyebrow">Sonora website &amp; Listen Together</div>
   <h1>{{.}}</h1>
+  <p class="policy-meta">Website and Listen Together service information</p>
   {{if eq . "Privacy Policy"}}
   <h2>Visiting the site</h2>
   <p>Your browser requests pages, artwork and audio from this server. The hosting provider may log your IP address, request time and requested URL. Room codes and pasted invite links can appear in URLs, browser history and request logs. Share invites only with people you trust.</p>

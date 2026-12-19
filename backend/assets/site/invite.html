@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#100e10">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="/assets/sonora-logo.png">
+<meta name="robots" content="noindex,nofollow">
+<script src="/assets/site/theme.js?v=1" defer></script>
 <title>{{if .IsActive}}Listen Together{{else}}Invite unavailable{{end}} · Sonora</title>
 <style>
 @font-face{font-family:Jakarta;src:url(/assets/site/plus-jakarta.ttf);font-weight:200 800;font-display:swap}
@@ -41,12 +43,30 @@ button{min-height:44px;padding:0 16px;background:#ffffff0a;border:1px solid #fff
 button:active,.primary:active{opacity:.78}
 button.install{background:none;border:0;font-family:inherit}
 .install{display:inline-block;padding:18px 12px}
+/* Use the same persisted theme as the main landing page. */
+.invite-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.invite-actions button{font-size:13px;padding-inline:10px}
+.room-capacity{font-size:13px;margin:12px 0 0;color:#d2bfc1}
+.full-note{border:1px solid #a96360;background:#6a29273b;border-radius:14px;padding:12px;margin:14px 0;line-height:1.4}
+#theme{width:44px;min-height:44px;padding:0;flex:none;border-radius:50%;font-size:22px}
+header .brand{margin-right:auto}header .home-link{font-size:14px;font-weight:600}
+[data-theme=light]{color-scheme:light}
+[data-theme=light] body{background:radial-gradient(ellipse at 50% 0,#ffd3cb,transparent 63%),#fff8f3;color:#321c25}
+[data-theme=light] .ticket{background:linear-gradient(155deg,#fff1e9,#fff9f5 65%);border-color:#d9c7c0}
+[data-theme=light] :is(.label,em){color:#9c3126}
+[data-theme=light] :is(p,.room-capacity,header>a,.install){color:#675457}
+[data-theme=light] .stub{border-color:#cbb2aa;background:#f7e9e3}
+[data-theme=light] .stub:before,[data-theme=light] .stub:after{background:#fff8f3}
+[data-theme=light] button{border-color:#cbb2aa;background:#fff8f3;color:#321c25}
+[data-theme=light] .primary{background:#a73530;color:white}
+[data-theme=light] .full-note{background:#fff0ec;border-color:#c88e83;color:#762721}
 </style>
 </head>
 <body>
 <header>
   <a class="brand" href="/" aria-label="Sonora home"><img src="/assets/sonora-logo.png" width="36" height="36" alt="">Sonora</a>
-  <a href="/listen-together">Enter a code</a>
+  <a href="/listen-together" class="home-link">Enter a code</a>
+  <button id="theme" type="button" hidden aria-label="Use light theme" title="Change theme">☼</button>
 </header>
 <main>
   <div class="ticket">
@@ -55,6 +75,9 @@ button.install{background:none;border:0;font-family:inherit}
       {{if .IsActive}}
       <div class="label">Listen Together · {{.MemberCount}} {{if eq .MemberCount 1}}listener{{else}}listeners{{end}}</div>
       <h1>You’re <em>invited.</em></h1>
+      {{if .HostName}}<p>Hosted by <strong>{{.HostName}}</strong></p>{{end}}
+      {{if .MaxMembers}}<p class="room-capacity">{{.MemberCount}} of {{.MaxMembers}} slots filled{{if .IsFull}} · Room full{{else}} · Space available{{end}}</p>{{end}}
+      {{if .IsFull}}<p class="full-note">This room is currently full. If you are already a member, you can still reopen it in Sonora. Otherwise ask the host for a slot.</p>{{end}}
       {{if .CurrentSongTitle}}
       <div class="track">
         <div class="label">Now playing</div>
@@ -67,21 +90,23 @@ button.install{background:none;border:0;font-family:inherit}
       {{else}}
       <div class="label">Listen Together</div>
       <h1>Invite <em>unavailable.</em></h1>
-      <p>{{if .Code}}This room has closed or the code wasn’t found.{{else}}This invite code is invalid.{{end}} Ask the host for a fresh link.</p>
+      <p>{{if .StatusMessage}}{{.StatusMessage}}{{else}}{{if .Code}}This room has closed or the code wasn’t found.{{else}}This invite code is invalid.{{end}} Ask the host for a fresh link.{{end}}</p>
       {{end}}
     </div>
     <div class="stub">
       {{if .IsActive}}
       <div class="code">
-        <div><div class="label">Invite code</div><code id="inviteCode">{{.Code}}</code></div>
+        <div><div class="label">Invite code</div><code id="inviteCode" data-invite-url="{{.InviteURL}}">{{.Code}}</code></div>
         <button type="button" id="copyBtn" aria-live="polite">Copy</button>
       </div>
       <details id="invite-qr" hidden style="text-align:center;margin:14px 0">
         <summary style="cursor:pointer;padding:10px">Show invite QR code</summary>
-        <canvas width="246" height="246" style="max-width:100%;height:auto" aria-label="Scan to open this invite"></canvas>
+        <canvas width="246" height="246" style="max-width:100%;height:auto" aria-label="Scan to open this invite"></canvas><p class="qr-error" hidden>QR is unavailable for this link. Use Copy link instead.</p>
       </details>
       <script src="/assets/site/invite-qr.js" defer></script>
       <a id="joinBtn" href="{{.SafeDeepLink}}" class="primary">Open in Sonora</a>
+      <div class="invite-actions"><button id="copy-link" type="button">Copy link</button><button id="share-link" type="button" hidden>Share invite</button></div>
+      <p id="invite-status" role="status"></p>
       {{else}}
       <a href="/listen-together" class="primary">Try another code</a>
       {{end}}
@@ -89,31 +114,7 @@ button.install{background:none;border:0;font-family:inherit}
   </div>
   {{if development}}<button type="button" data-coming-soon aria-live="polite" class="install">Install Sonora</button>{{else}}<a class="install" href="https://github.com/susil0311/Sonora-music/releases">Install Sonora</a>{{end}}
 </main>
-{{if .IsActive}}
-<script>
-const button = document.getElementById('copyBtn');
-const code = document.getElementById('inviteCode');
-let reset;
-button.onclick = async () => {
-  clearTimeout(reset);
-  try {
-    await navigator.clipboard.writeText(code.textContent);
-    button.textContent = 'Copied';
-  } catch {
-    const range = document.createRange();
-    range.selectNodeContents(code);
-    const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-    let copied = false;
-    try { copied = document.execCommand('copy'); } catch {}
-    if (copied) selection.removeAllRanges();
-    button.textContent = copied ? 'Copied' : 'Select & copy';
-  }
-  reset = setTimeout(() => button.textContent = 'Copy', 2200);
-};
-</script>
-{{end}}
+{{if .IsActive}}<script src="/assets/site/invite.js?v=1" defer></script>{{end}}
 {{if development}}<script src="/assets/site/availability.js?v=2" defer></script>{{end}}
 </body>
 </html>
