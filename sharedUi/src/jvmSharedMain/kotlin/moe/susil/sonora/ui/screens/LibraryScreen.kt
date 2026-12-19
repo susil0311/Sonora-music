@@ -479,11 +479,11 @@ fun LibraryGridPage(
                     .padding(horizontal = PAGE_GUTTER), verticalAlignment = Alignment.CenterVertically) {
                     val pins = draftPins
                     if (pins == null) {
-                        androidx.compose.material3.TextButton(onClick = { draftPins = pinnedPlaylists }) { Text("Manage pins") }
+                        androidx.compose.material3.TextButton(onClick = { draftPins = pinnedPlaylists }) { Text(stringResource(Res.string.library_manage_pins)) }
                     } else {
-                        Text("Pinned ${pins.size}/$pinLimit", Modifier.weight(1f))
-                        androidx.compose.material3.TextButton(onClick = { draftPins = null }) { Text("Cancel") }
-                        androidx.compose.material3.TextButton(onClick = { onSetPins?.invoke(pins); draftPins = null }) { Text("Save") }
+                        Text(stringResource(Res.string.library_pin_count, pins.size, pinLimit), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.material3.TextButton(onClick = { draftPins = null }) { Text(stringResource(Res.string.cancel)) }
+                        androidx.compose.material3.TextButton(onClick = { onSetPins?.invoke(pins); draftPins = null }) { Text(stringResource(Res.string.library_save_pins)) }
                     }
                 }
             }
@@ -504,7 +504,7 @@ fun LibraryGridPage(
                 verticalArrangement = Arrangement.spacedBy(if (gridView) 20.dp else 0.dp),
                 modifier = if (gridView) Modifier.padding(horizontal = PAGE_GUTTER) else Modifier,
             ) {
-                if (canCreate && onNewPlaylist != null) {
+                if (canCreate && onNewPlaylist != null && draftPins == null) {
                     item(key = "leading") {
                         if (gridView) {
                             NewShelfCard(
@@ -540,7 +540,15 @@ fun LibraryGridPage(
                 }
                 if (playlists && visible.isEmpty() && (shelf.items.isNotEmpty() || !canCreate)) {
                     item(key = "no-matches", span = { GridItemSpan(maxLineSpan) }) {
-                        MessageState(stringResource(Res.string.no_playlists_in_filter))
+                        if (query.isNotBlank()) {
+                            MessageState(
+                                stringResource(Res.string.library_playlist_no_matches),
+                                actionLabel = stringResource(Res.string.clear_search),
+                                onAction = { query = "" },
+                            )
+                        } else {
+                            MessageState(stringResource(Res.string.no_playlists_in_filter))
+                        }
                     }
                 }
                 items(visible.size, key = { cardKeys[it] }) { index ->
@@ -617,7 +625,7 @@ private fun LibraryFilterField(
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     Row(
         modifier = modifier
-            .height(44.dp)
+            .height(48.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
             .border(
@@ -659,7 +667,7 @@ private fun LibraryFilterField(
         if (query.isNotEmpty()) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .clickable { onQueryChange("") },
                 contentAlignment = Alignment.Center,
