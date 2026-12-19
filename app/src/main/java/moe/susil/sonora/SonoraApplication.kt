@@ -130,11 +130,8 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         val backgroundInit = thread(name = "startup-init") {
             SourceRegistry.init(this)
             AndroidStreamHooks.initInnerTubeX(this)
-            // Its own directory: canvas clips are looping video, not audio, and
-            // belong in a cache AudioCache's own limit and eviction policy were
-            // never sized for. See CanvasCache's doc for why this one exists at
-            // all — it is the fix for canvas clips re-fetching the same few
-            // seconds of video from the network on every loop.
+            // Register only the context; the video cache opens on its first
+            // data-source request, rather than competing with startup IO.
             CanvasCache.init(this)
         }
         // Migration-safe: an old single cookie becomes the first encrypted
@@ -212,22 +209,10 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         // suspend call chain that reaches it (a track's canvas lookup) has
         // one to hand — see SpotifyToken's doc for why.
         SpotifyToken.init(this)
-        // A sideloaded update is just a new APK over the old one, so app data —
-        // including whatever the old build left in the image cache — survives
-        // it untouched. Wipe that on the first launch of a higher versionCode so
-        // a format change between builds can't serve stale bytes.
-        //
-        // The song cache is deliberately *not* wiped here any more. It is the
-        // Cached songs folder and what plays offline, and clearing it on every
-        // update is what made the whole folder disappear overnight whenever a
-        // new build was installed. A build that really does change its keys or
-        // its bytes says so through AudioCache's own cache format instead.
-        if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
-            SingletonImageLoader.get(this).let { loader ->
-                loader.memoryCache?.clear()
-                loader.diskCache?.clear()
-            }
-        }
+        // Record the installed version, but keep ordinary artwork across updates.
+        // Coil keys its cached content by request; if a future release changes
+        // the on-disk format it can explicitly migrate the image cache directory.
+        AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)
         recordInit.join()
         // Deliberately still on the main thread: init registers a lifecycle
         // observer, and Android refuses addObserver off it. The join above is

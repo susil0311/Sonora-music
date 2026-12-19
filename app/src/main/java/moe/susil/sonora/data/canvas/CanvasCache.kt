@@ -40,15 +40,21 @@ object CanvasCache {
      */
     private const val CACHE_LIMIT_BYTES = 150L * 1024 * 1024
 
-    private lateinit var cache: SimpleCache
+    private lateinit var appContext: Context
 
-    /** Opened once per process, alongside [moe.susil.sonora.playback.AudioCache.init]. */
-    fun init(context: Context) {
-        cache = SimpleCache(
-            File(context.cacheDir, "canvas"),
+    // The factory creates its data sources on the loader thread. Do not open
+    // a video cache at app startup for listeners who never play a Canvas.
+    private val cache: SimpleCache by lazy {
+        SimpleCache(
+            File(appContext.cacheDir, "canvas"),
             LeastRecentlyUsedCacheEvictor(CACHE_LIMIT_BYTES),
-            StandaloneDatabaseProvider(context),
+            StandaloneDatabaseProvider(appContext),
         )
+    }
+
+    /** Register the application context without opening the cache index. */
+    fun init(context: Context) {
+        appContext = context.applicationContext
     }
 
     /**
@@ -59,8 +65,11 @@ object CanvasCache {
      * choice [moe.susil.sonora.playback.AudioCache] makes for audio.
      */
     fun dataSourceFactory(upstream: DataSource.Factory): DataSource.Factory =
-        CacheDataSource.Factory()
-            .setCache(cache)
-            .setUpstreamDataSourceFactory(upstream)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        DataSource.Factory {
+            CacheDataSource.Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(upstream)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                .createDataSource()
+        }
 }

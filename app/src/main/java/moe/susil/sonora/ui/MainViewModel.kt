@@ -189,6 +189,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _homeRecentlyPlayedLoading = MutableStateFlow(false)
     val homeRecentlyPlayedLoading: StateFlow<Boolean> = _homeRecentlyPlayedLoading.asStateFlow()
     private val homeLoadGeneration = AtomicLong(0L)
+    private var homeInitialJob: Job? = null
+    private var homePageJob: Job? = null
+    private var homeRecentsJob: Job? = null
     private val failedHomeContinuation = MutableStateFlow<String?>(null)
     val homePageFailure = failedHomeContinuation.asStateFlow()
     private val failedChipContinuation = MutableStateFlow<String?>(null)
@@ -1908,7 +1911,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!_signedIn.value) return
         val identity = listenerKey()
         val generation = homeLoadGeneration.get()
-        viewModelScope.launch {
+        homeRecentsJob?.cancel()
+        homeRecentsJob = viewModelScope.launch {
             YtMusicRepository.homeRecentlyPlayed().onSuccess { shelf ->
                 // A full load that started meanwhile fetches Recents itself.
                 if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
@@ -2086,7 +2090,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadHome() {
         val identity = listenerKey()
         val generation = homeLoadGeneration.incrementAndGet()
+        cancelHomeRequests()
         _home.value = UiState.Loading
+        _homeChips.value = emptyList()
         homeContinuation = null
         failedHomeContinuation.value = null
         homeSeenTitles.clear()
@@ -2099,14 +2105,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // one at the tail.
         _homePendingShelves.value = 1 + YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size
         loadTopPicks(identity, rebuild = false)
-        viewModelScope.launch {
+        homeInitialJob = viewModelScope.launch {
             launch {
                 try {
                     YtMusicRepository.home()
                         .onSuccess { feed ->
                             if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
                             homeContinuation = feed.continuation
-                            if (feed.chips.isNotEmpty()) _homeChips.value = feed.chips
+                            _homeChips.value = feed.chips
                             publishHomeShelves(feed.shelves)
                         }
                         .onFailure { failure ->
@@ -2259,6 +2265,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun homeShelfRequestSettled(identity: String?, generation: Long) {
         if (!isCurrentHomeLoad(identity, generation)) return
         _homePendingShelves.value = (_homePendingShelves.value - 1).coerceAtLeast(0)
+        // A successful but empty feed should not leave skeletons spinning forever.
+        if (_homePendingShelves.value == 0 && _home.value is UiState.Loading) {
+            _home.value = UiState.Success(emptyList())
+        }
+    }
+
+    private fun cancelHomeRequests() {
+        homeInitialJob?.cancel()
+        homePageJob?.cancel()
+        homeRecentsJob?.cancel()
+        homeInitialJob = null
+        homePageJob = null
+        homeRecentsJob = null
     }
 
     private fun isCurrentHomeLoad(identity: String?, generation: Long) =
@@ -2292,12 +2311,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         YtMusicRepository.home().onSuccess { feed ->
             if (!isCurrentHomeLoad(identity, generation) || feed.shelves.isEmpty()) return@onSuccess
             generation = homeLoadGeneration.incrementAndGet()
+            cancelHomeRequests()
             homeContinuation = feed.continuation
             failedHomeContinuation.value = null
             _homeLoadingMore.value = false
             _homePendingShelves.value = 0
             _homeRecentlyPlayedLoading.value = false
-            if (feed.chips.isNotEmpty()) _homeChips.value = feed.chips
+            _homeChips.value = feed.chips
             homeSeenTitles.clear()
             val shelves = feed.shelves.withoutRepeatsOf(emptyList())
                 .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
@@ -2321,22 +2341,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val identity = listenerKey()
         val generation = homeLoadGeneration.get()
         _homeLoadingMore.value = true
-        viewModelScope.launch {
-            YtMusicRepository.moreHome(token).onSuccess { feed ->
-                if (isCurrentHomeLoad(identity, generation)) {
-                    val existing = (_home.value as? UiState.Success)?.data ?: emptyList()
-                    val added = feed.shelves.withoutRepeatsOf(existing)
-                        .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-                    // A page with nothing new signals the feed has looped back on
-                    // itself rather than run dry with a token still attached —
-                    // treat it the same as exhausted so scrolling can't spin here.
-                    homeContinuation = feed.continuation?.takeIf { it != token && added.isNotEmpty() }
-                    if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
+        homePageJob = viewModelScope.launch {
+            try {
+                YtMusicRepository.moreHome(token).onSuccess { feed ->
+                    if (isCurrentHomeLoad(identity, generation)) {
+                        val existing = (_home.value as? UiState.Success)?.data ?: emptyList()
+                        val added = feed.shelves.withoutRepeatsOf(existing)
+                            .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
+                        // A page with nothing new signals the feed has looped back on
+                        // itself rather than run dry with a token still attached —
+                        // treat it the same as exhausted so scrolling can't spin here.
+                        homeContinuation = feed.continuation?.takeIf { it != token && added.isNotEmpty() }
+                        if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
+                    }
+                }.onFailure {
+                    if (isCurrentHomeLoad(identity, generation)) failedHomeContinuation.value = token
                 }
-            }.onFailure {
-                if (isCurrentHomeLoad(identity, generation)) failedHomeContinuation.value = token
+            } finally {
+                if (isCurrentHomeLoad(identity, generation)) _homeLoadingMore.value = false
             }
-            if (isCurrentHomeLoad(identity, generation)) _homeLoadingMore.value = false
         }
     }
 

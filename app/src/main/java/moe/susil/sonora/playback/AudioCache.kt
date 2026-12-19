@@ -688,11 +688,11 @@ object AudioCache {
         val playable = songs.filter { it.localUri == null && it.videoId.isNotBlank() }
         if (playable.isEmpty()) return
         if (notedSongs.size > MAX_NOTED_SONGS) notedSongs.clear()
-        playable.forEach { notedSongs[it.videoId] = it }
-        if (!::cache.isInitialized) return
+        val changed = playable.filter { song -> notedSongs.put(song.videoId, song) != song }
+        if (!::cache.isInitialized || changed.isEmpty()) return
         scope.launch {
             val keys = cache.keys
-            playable.forEach { song ->
+            changed.forEach { song ->
                 val base = cacheKeyBaseOf(song.videoId)
                 keys.filter { it == base || it.startsWith("$base#") }.forEach { key ->
                     runCatching {
@@ -867,7 +867,7 @@ object AudioCache {
             if (bytes <= 0L) continue
             val touched = spans.maxOf { it.lastTouchTimestamp }
             val length = ContentMetadata.getContentLength(meta)
-            val complete = length > 0 && bytes >= length && cache.isCached(key, 0, length)
+            val complete = hasCompleteCacheCoverage(length, spans.map { it.position to it.length })
             byTrack.getOrPut(mediaId) { mutableListOf() } += Entry(origin, meta, bytes, touched, complete)
         }
         byTrack.map { (mediaId, entries) ->
@@ -875,8 +875,8 @@ object AudioCache {
                 entries.firstNotNullOfOrNull { it.meta.get(name, null as String?)?.takeIf(String::isNotBlank) }
             val bytes = entries.sumOf { it.bytes }
             val lastUsed = entries.maxOf { it.touched }
-            val origin = entries.maxBy { it.bytes }.origin
             val complete = entries.any { it.complete }
+            val origin = (entries.filter { it.complete }.ifEmpty { entries }).maxBy { it.bytes }.origin
             val noted = notedSongs[mediaId]
             val art = field(META_ART) ?: noted?.thumbnailUrl
                 ?: mediaId.takeIf { SourceRegistry.parseTrackKey(it) == null }
@@ -1002,6 +1002,8 @@ object AudioCache {
                 val length = runCatching { ContentMetadata.getContentLength(cache.getContentMetadata(key)) }
                     .getOrDefault(C.LENGTH_UNSET.toLong())
                 if (length <= 0 || !cache.isCached(key, 0, length)) return@mapNotNull null
+                val spans = cache.getCachedSpans(key).filter { it.isCached && it.file?.exists() == true }
+                if (!hasCompleteCacheCoverage(length, spans.map { it.position to it.length })) return@mapNotNull null
                 val (extension, mime) = containerOf(key) ?: return@mapNotNull null
                 CompleteCopy(key, length, extension, mime)
             }
@@ -2170,10 +2172,7 @@ object AudioCache {
      * read fresh every time.
      */
     private fun renditionKeysFor(videoId: String): List<String> {
-        val now = SystemClock.elapsedRealtime()
-        renditionKeys[videoId]?.let { (at, keys) ->
-            if (now - at < RENDITION_KEYS_TTL_MS) return keys
-        }
+        renditionKeys.get(videoId)?.let { return it }
         val keys = cache.keys.filter { it == videoId || it.startsWith("$videoId#") }
         // An empty answer is never remembered. The head round asks this
         // question a moment before it starts writing — to log `held=` — and
@@ -2186,14 +2185,18 @@ object AudioCache {
         // entry. Cold is the one state where the list is guaranteed to change
         // next, so cold is the one state that cannot be cached.
         if (keys.isNotEmpty()) {
-            renditionKeys[videoId] = now to keys
+            renditionKeys.put(videoId, keys)
         } else {
             renditionKeys.remove(videoId)
         }
         return keys
     }
 
-    private val renditionKeys = ConcurrentHashMap<String, Pair<Long, List<String>>>()
+    private val renditionKeys = ShortLivedCache<String, List<String>>(
+        ttlMs = RENDITION_KEYS_TTL_MS,
+        maxEntries = 128,
+        now = SystemClock::elapsedRealtime,
+    )
 
     /** The cache key [uri] itself resolves to right now — the rendition the player is using. */
     fun cacheKeyOf(uri: Uri): String = keyFactory.buildCacheKey(DataSpec(uri))

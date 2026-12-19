@@ -569,14 +569,15 @@ private fun RecentShelf(
 ) {
     Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) 12.dp else 26.dp)) {
         RecentSectionHeader(title = localizeShelfTitle(shelf.title))
-        val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
+        val columns = remember(shelf.items) { shelf.items.chunked(RECENT_TRACKS_PER_COLUMN) }
         BoxWithConstraints {
             val columnWidth = trackColumnWidth(maxWidth)
             ShelfRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(shelf.items.chunked(RECENT_TRACKS_PER_COLUMN)) { column ->
+                items(columns) { column ->
                     Column(Modifier.width(columnWidth)) {
                         column.forEach { item ->
                             RecentTrackRow(
@@ -1068,7 +1069,7 @@ internal fun Shelf(
 ) {
     Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) 12.dp else 26.dp)) {
         SectionHeader(shelf.title, shelf.subtitle, large = largeHeader)
-        val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
