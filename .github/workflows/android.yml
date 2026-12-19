@@ -2,7 +2,7 @@ name: Android Release APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, sonora-experience]
   workflow_dispatch:
 
 jobs:
@@ -10,6 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     env:
       LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER || vars.LISTEN_TOGETHER_SERVER }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       SECRET_MIXTAPE_URL: ${{ secrets.SECRET_MIXTAPE_URL || vars.SECRET_MIXTAPE_URL }}
 
     steps:
@@ -32,16 +38,38 @@ jobs:
 
     - name: Setup Secrets (Keystore & local.properties)
       run: |
-        echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" > local.properties
-        echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
+        set -eu
+        python3 - <<'PY'
+        import base64
+        import os
+        from pathlib import Path
 
-        echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > sonora-release.jks
-        {
-          echo "storeFile=sonora-release.jks"
-          echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}"
-          echo "keyAlias=${{ secrets.KEY_ALIAS }}"
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}"
-        } > keystore.properties
+        required = ("KEYSTORE_BASE64", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+        missing = [k for k in required if not os.environ.get(k, "").strip()]
+        if missing:
+            raise SystemExit("Missing signing configuration: " + ", ".join(missing))
+        def prop(value):
+            return "".join(
+                "\\u%04x" % ord(c) if ord(c) < 32 or 127 <= ord(c) <= 65535 else
+                "".join("\\u%04x" % int.from_bytes(c.encode("utf-16-be")[i:i+2], "big") for i in (0, 2)) if ord(c) > 65535 else
+                "\\" + c if c in "\\ =:#!" else c
+                for c in value
+            )
+        os.umask(0o077)
+        key = base64.b64decode("".join(os.environ["KEYSTORE_BASE64"].split()), validate=True)
+        if not key:
+            raise SystemExit("Decoded keystore is empty.")
+        Path("sonora-release.jks").write_bytes(key)
+        signing = {
+            "storeFile": "sonora-release.jks",
+            "storePassword": os.environ["KEYSTORE_PASSWORD"],
+            "keyAlias": os.environ["KEY_ALIAS"],
+            "keyPassword": os.environ["KEY_PASSWORD"],
+        }
+        Path("keystore.properties").write_text(
+            "".join(k + "=" + prop(v) + "\n" for k, v in signing.items()), encoding="ascii"
+        )
+        PY
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
