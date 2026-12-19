@@ -2171,8 +2171,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 topPicksSlotShown = stored.day
             } else if (!rebuild) {
                 _topPicks.value = null
+                topPicksSlotShown = null
             }
-            if (!rebuild && stored?.day == slot) {
+            if (!rebuild && stored != null && stored.day == slot && stored.version == TopPicks.CACHE_VERSION) {
                 _topPicksLoading.value = false
                 return@launch
             }
@@ -2197,6 +2198,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 photos = AppleArtistPhotos.snapshot(),
                                 affinity = built.affinity,
                                 recent = built.recent,
+                                version = TopPicks.CACHE_VERSION,
                             ),
                         ),
                     )
@@ -2220,39 +2222,67 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun topPicksSlot(now: LocalDateTime = LocalDateTime.now()): String =
         "${now.toLocalDate()}T%02d".format(now.hour)
 
-    private suspend fun buildTopPicks(stored: TopPicks.Stored?): TopPicks.Build? {
-        // Home's first page may already hold the account's mixes; give it a
-        // moment to land so the builder reads them off it instead of asking.
-        val shelves = withTimeoutOrNull(8_000L) { _home.first { it !is UiState.Loading } }
-            .let { (it as? UiState.Success)?.data.orEmpty() }
-        return try {
+    private suspend fun buildTopPicks(stored: TopPicks.Stored?): TopPicks.Build? = try {
+        coroutineScope {
+            // Read local listening/likes while Home's first page is coming in,
+            // so neither makes the other start from cold.
+            val taste = async { localTaste() }
+            val shelves = withTimeoutOrNull(8_000L) { _home.first { it !is UiState.Loading } }
+                .let { (it as? UiState.Success)?.data.orEmpty() }
             TopPicks.build(
                 homeShelves = shelves,
-                local = localTaste(),
-                // What the last row learned and showed: taste reinforced, and
-                // familiar names rotating behind fresher ones.
+                local = taste.await(),
                 affinity = stored?.affinity.orEmpty(),
                 recent = stored?.recent.orEmpty(),
             )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w("Sonora", "topPicks failed: ${e.message}")
-            null
         }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("Sonora", "topPicks failed: ${e.message}")
+        null
     }
 
-    /** This app's own Replay chart for the month — Top Picks' second opinion, and all it has signed out. */
-    private suspend fun localTaste(): TopPicks.LocalTaste {
-        val month = runCatching { ListeningStats.summary(ReplayPeriod.THIS_MONTH) }.getOrNull()
-            ?: return TopPicks.LocalTaste()
-        return TopPicks.LocalTaste(
-            artists = month.artists.take(10).map { ArtistRef(name = it.title, browseId = it.browseId) },
-            songs = month.songs.take(5).map { it.song },
-            genres = month.genres.take(3).map { it.title },
-            artistPlays = month.artists.mapNotNull { entry ->
+    /** Use the local chart, older favourites, recent listening and account likes. */
+    private suspend fun localTaste(): TopPicks.LocalTaste = coroutineScope {
+        val likes = async {
+            val cached = (_library.value as? UiState.Success)?.data?.likedSongs
+            val songs = cached?.takeUnless { libraryStale }
+                ?: if (_signedIn.value) withTimeoutOrNull(5_000L) {
+                    YtMusicRepository.browseSongs(YtMusicRepository.LIKED_MUSIC).getOrNull()?.songs
+                } ?: cached.orEmpty() else emptyList()
+            val ratings = likeStatuses.value
+            songs.filter { ratings[it.videoId] != LikeStatus.DISLIKE &&
+                ratings[it.videoId] != LikeStatus.INDIFFERENT }
+                .take(100)
+        }
+        // Last-played timestamps distinguish an old favourite from one heard
+        // in the last seven days (including across a calendar-week boundary).
+        suspend fun chart(period: ReplayPeriod) = try {
+            ListeningStats.summary(period)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        val month = chart(ReplayPeriod.THIS_MONTH)
+        val lifetime = chart(ReplayPeriod.ALL_TIME)
+        val cutoff = System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1_000L
+        val allKnown = (lifetime?.songs.orEmpty() + month?.songs.orEmpty()).distinctBy { it.song.videoId }
+        val rated = likeStatuses.value
+        val knownLikes = (month?.songs.orEmpty() + lifetime?.songs.orEmpty()).map { it.song }
+            .filter { rated[it.videoId] == LikeStatus.LIKE }
+        TopPicks.LocalTaste(
+            artists = month?.artists.orEmpty().take(15).map { ArtistRef(name = it.title, browseId = it.browseId) },
+            songs = month?.songs.orEmpty().take(60).map { it.song },
+            genres = (month?.genres.orEmpty() + lifetime?.genres.orEmpty()).map { it.title }.distinct().take(5),
+            artistPlays = month?.artists.orEmpty().mapNotNull { entry ->
                 entry.browseId?.let { it to entry.plays }
             }.toMap(),
+            olderSongs = allKnown.filter { it.lastPlayedMs > 0L && it.lastPlayedMs < cutoff }.take(150).map { it.song },
+            recentSongs = allKnown.filter { it.lastPlayedMs == 0L || it.lastPlayedMs >= cutoff }.map { it.song },
+            likedSongs = (likes.await() + knownLikes).distinctBy { it.videoId }.take(100),
+            dislikedIds = rated.filterValues { it == LikeStatus.DISLIKE }.keys,
         )
     }
 

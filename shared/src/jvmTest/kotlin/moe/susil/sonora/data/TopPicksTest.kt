@@ -4,6 +4,10 @@ import moe.susil.sonora.data.model.ArtistRef
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.model.TopPick
 import moe.susil.sonora.data.model.TopPickKind
+import moe.susil.sonora.data.model.TopPickTrack
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.delay
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -156,5 +160,78 @@ class TopPicksTest {
         assertEquals(listOf(fresh), TopPicks.assembleStation(
             TopPick(kind = TopPickKind.PERSONAL_STATION), emptyList(), listOf(fresh), emptyList(),
         ))
+    }
+
+    @Test
+    fun familiarMixesUseLikesAndOldPlaysButNeverRecentOrDislikedRediscovery() {
+        val artist = ArtistRef("Favourite", "UC_favourite")
+        val liked = song("Liked", artist, "aaaaaaaaaa1")
+        val old = song("Old", artist, "aaaaaaaaaa2")
+        val recent = song("Recent", artist, "aaaaaaaaaa3")
+        val disliked = song("Disliked", artist, "aaaaaaaaaa4")
+        val unknown = song("Saved but never played", artist, "aaaaaaaaaa5")
+        val oldVideo = song("Recent (Official Video)", artist, "aaaaaaaaaa6")
+        val localFile = song("Local only", artist, "aaaaaaaaaa7").copy(localUri = "file:///other.mp3")
+        val picks = TopPicks.familiarPicks(
+            TopPicks.LocalTaste(
+                likedSongs = listOf(liked, unknown, disliked),
+                songs = listOf(recent, old),
+                olderSongs = listOf(old, oldVideo, disliked, localFile),
+                recentSongs = listOf(recent),
+                dislikedIds = setOf(disliked.videoId),
+            ), emptyList(), Random(7),
+        )
+        val favourites = picks.first { it.kind == TopPickKind.FAVOURITES }.tracks.map { it.videoId }
+        val rediscover = picks.first { it.kind == TopPickKind.REDISCOVER }.tracks.map { it.videoId }
+        assertTrue(liked.videoId in favourites)
+        assertTrue(disliked.videoId !in favourites)
+        assertEquals(listOf(old.videoId), rediscover)
+    }
+
+    @Test
+    fun discoveryExcludesStoredRecordingEvenWithAnotherVideoId() {
+        val artist = ArtistRef("Favourite", "UC_favourite")
+        val old = song("Heard", artist, "aaaaaaaaaa1")
+        val fresh = song("Fresh", artist, "aaaaaaaaaa2")
+        val pick = TopPick(kind = TopPickKind.DISCOVERY_STATION, tracks = listOf(TopPickTrack.from(old)))
+        assertEquals(listOf(fresh), TopPicks.assembleStation(
+            pick, listOf(old.copy(videoId = "aaaaaaaaaa3", title = "Heard (Official Video)"), fresh),
+            emptyList(), emptyList(), Random(1),
+        ))
+    }
+
+    @Test
+    fun storedFavouriteQueueRoundTripsAndPlaysWithoutNetworkLookup() = runBlocking {
+        val track = song("Favourite", ArtistRef("Artist", "UC_artist"), "aaaaaaaaaa1")
+        val stored = TopPicks.Stored(
+            listener = "listener", day = "2026-12-19T10",
+            picks = listOf(TopPick(kind = TopPickKind.FAVOURITES, tracks = listOf(TopPickTrack.from(track)))),
+            version = TopPicks.CACHE_VERSION,
+        )
+        val decoded = checkNotNull(TopPicks.decode(TopPicks.encode(stored)))
+        assertEquals(stored, decoded)
+        assertEquals(listOf(track.videoId), TopPicks.queue(decoded.picks.single()).getOrThrow().map { it.videoId })
+    }
+
+    @Test
+    fun remoteQueueDoesNotWaitForStalledEnrichment() = runBlocking {
+        val track = song("Ready", ArtistRef("Artist", "UC_artist"), "aaaaaaaaaa1")
+        var cancelled = false
+        val result = TopPicks.fastQueues(listOf<suspend () -> List<Song>>(
+            { listOf(track) },
+            { try { awaitCancellation() } finally { cancelled = true } },
+        ))
+        assertEquals(listOf(track), result)
+        assertTrue(cancelled)
+    }
+
+    @Test
+    fun anEmptyRemoteResultDoesNotBeatAPlayableResult() = runBlocking {
+        val track = song("Ready", ArtistRef("Artist", "UC_artist"), "aaaaaaaaaa1")
+        val result = TopPicks.fastQueues(listOf<suspend () -> List<Song>>(
+            { emptyList() },
+            { delay(20); listOf(track) },
+        ))
+        assertEquals(listOf(track), result)
     }
 }

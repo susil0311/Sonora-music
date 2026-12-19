@@ -221,6 +221,10 @@
     <string name="top_pick_and_similar">%1$s &amp; Similar Artists</string>
     <string name="top_pick_named_station">%1$s’s Station</string>
     <string name="top_pick_your_station">Your Station</string>
+    <string name="top_pick_favourites">Your Favourites</string>
+    <string name="top_pick_favourites_line">Songs you keep coming back to</string>
+    <string name="top_pick_rediscover">Rediscover</string>
+    <string name="top_pick_rediscover_line">Old favourites worth another listen</string>
     <string name="top_pick_discovery_station">Discovery Station</string>
     <string name="top_pick_new_from">New from %1$s</string>
     <string name="mood_energy">Energy</string>

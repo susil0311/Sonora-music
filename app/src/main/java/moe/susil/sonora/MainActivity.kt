@@ -905,6 +905,7 @@ private fun SonoraApp(
     val searchFieldFocus = remember { FocusRequester() }
     // Invalidates an in-flight radio lookup when a later play request wins.
     var playRequestGeneration by remember { mutableIntStateOf(0) }
+    var topPickJob by remember { mutableStateOf<Job?>(null) }
     // Starting radio from the item already playing must not replace that media
     // item just to add UI metadata. This temporary label covers that seed; all
     // following radio items carry radioName in their MediaItem extras.
@@ -1987,8 +1988,10 @@ private fun SonoraApp(
      * does, and AutoPlay carries it on past its last track.
      */
     val openTopPick: (TopPick, String) -> Unit = { pick, label ->
+        topPickJob?.cancel()
         val browseId = pick.browseId
         if (pick.kind == TopPickKind.LATEST_RELEASE && browseId != null) {
+            playRequestGeneration++
             viewModel.openDetail(
                 browseId = browseId,
                 title = pick.title,
@@ -1997,8 +2000,9 @@ private fun SonoraApp(
             )
         } else if (controller != null && !refusedByHost()) {
             val request = ++playRequestGeneration
-            scope.launch {
+            topPickJob = scope.launch {
                 val songs = TopPicks.queue(pick).getOrNull().orEmpty()
+                    .filter { viewModel.likeStatusOf(it.videoId) != LikeStatus.DISLIKE }
                 if (request != playRequestGeneration) return@launch
                 val activeController = controller ?: return@launch
                 if (songs.isEmpty()) {

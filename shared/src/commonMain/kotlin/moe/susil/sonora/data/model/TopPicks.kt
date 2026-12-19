@@ -41,6 +41,12 @@ enum class TopPickKind {
 
     /** Music the listener hasn't played yet — YouTube's Discover Mix. */
     DISCOVERY_STATION,
+
+    /** A ready-to-play mix of liked and frequently played tracks. */
+    FAVOURITES,
+
+    /** Previously played favourites that are absent from recent listening. */
+    REDISCOVER,
 }
 
 /**
@@ -115,9 +121,8 @@ private const val WORKOUT = "ggMPOg1uX09LWkhnTjRGRUJh"
 /**
  * One card of the Top Picks row.
  *
- * Holds only what the card shows and what a tap needs. The queue behind a
- * station is fetched when the card is tapped, never ahead of time, so the row
- * costs nothing beyond the requests that built it.
+ * Holds what the card shows and what a tap needs. Remote station queues are
+ * fetched on tap; familiar mixes carry a bounded list of catalogue metadata.
  */
 @Serializable
 data class TopPick(
@@ -152,4 +157,36 @@ data class TopPick(
     val exclude: List<String> = emptyList(),
     /** Words that steer a mood station toward the listener's own scene, e.g. "bollywood". */
     val hints: List<String> = emptyList(),
+    /** Ready-to-play catalogue tracks, or known recordings to exclude in discovery. */
+    val tracks: List<TopPickTrack> = emptyList(),
 )
+
+/** Persist just the metadata needed for a recommendation, never a stream URL. */
+@Serializable
+data class TopPickTrack(
+    val videoId: String,
+    val title: String,
+    val artist: String,
+    val thumbnailUrl: String? = null,
+    val durationText: String? = null,
+    val artistId: String? = null,
+    val albumId: String? = null,
+    val albumName: String? = null,
+    val isVideo: Boolean = false,
+    val isExplicit: Boolean? = null,
+) {
+    fun toSong() = Song(
+        videoId = videoId, title = title, artist = artist, thumbnailUrl = thumbnailUrl,
+        durationText = durationText, artistId = artistId, albumId = albumId,
+        albumName = albumName, isVideo = isVideo, isExplicit = isExplicit,
+    )
+
+    companion object {
+        fun from(song: Song) = TopPickTrack(
+            videoId = song.videoId, title = song.title, artist = song.artist,
+            thumbnailUrl = song.thumbnailUrl, durationText = song.durationText,
+            artistId = song.artistId ?: song.artists.firstOrNull()?.browseId, albumId = song.albumId, albumName = song.albumName,
+            isVideo = song.isVideo, isExplicit = song.isExplicit,
+        )
+    }
+}

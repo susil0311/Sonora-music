@@ -73,6 +73,9 @@ object AppleArtistPhotos {
         }
     }
 
+    /** Verified portrait already available; never performs a network request. */
+    fun cachedPhoto(artistName: String): String? = known[KEY_PREFIX + artistName.matchKey()]?.takeIf { it.isNotEmpty() }
+
     /** Everything known now, misses included, for [seed] next time. */
     fun snapshot(): Map<String, String> = HashMap(known)
 
