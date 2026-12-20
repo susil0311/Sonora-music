@@ -71,6 +71,7 @@ internal fun LyricsProviderSheet(
         hazeState = hazeState,
         title = stringResource(Res.string.choose_lyrics_provider),
         onDismiss = onDismiss,
+        lyricsMotion = true,
         modifier = modifier,
     ) {
         Column(

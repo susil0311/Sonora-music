@@ -95,7 +95,6 @@ fun LyricsSidePanel(
             ) { panelModifier ->
                 LyricsTranslationMotion(
                     trigger = lyricsTranslation.transition,
-                    reduceMotion = lyricsTranslation.reduceMotion,
                     modifier = panelModifier,
                 ) { particleProgress ->
                     // Controls always open, as in the landscape player: there

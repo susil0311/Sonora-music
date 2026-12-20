@@ -1,8 +1,5 @@
 package moe.susil.sonora.ui.player
 
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.EnterTransition
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -83,12 +80,11 @@ internal fun LyricsOffsetSheet(
 ) {
     val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
-    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     var drag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(0) }
     val drawerOffset by animateFloatAsState(
         targetValue = drag,
-        animationSpec = if (reduceMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "lyricsOffsetDrawerOffset",
     )
     val scrimAlpha = if (height > 0) {
@@ -115,8 +111,8 @@ internal fun LyricsOffsetSheet(
     ) {
         AnimatedVisibility(
             visible = shown,
-            enter = if (reduceMotion) EnterTransition.None else slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
-            exit = if (reduceMotion) ExitTransition.None else slideOutVertically(tween(180)) { it },
+            enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
+            exit = slideOutVertically(tween(180)) { it },
         ) {
             Column(
                 modifier = Modifier

@@ -302,7 +302,6 @@ fun SettingsScreen(
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
-    val smoothLyricsScrolling by AppSettings.smoothLyricsScrolling.collectAsStateWithLifecycle()
     val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val disableArtistVideo by AppSettings.disableArtistVideo.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
@@ -1597,21 +1596,6 @@ fun SettingsScreen(
             // sources are third-party services being reached on the user's
             // connection — which is the part worth being able to narrow.
             if (syncedLyrics) {
-                val scrollTitle = stringResource(R.string.smooth_lyrics_scrolling)
-                row(scrollTitle, "lyrics", "scroll", "animation", "motion") {
-                    SettingsRow(
-                        icon = SfIcons.Notes,
-                        title = scrollTitle,
-                        subtitle = stringResource(R.string.smooth_lyrics_scrolling_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = smoothLyricsScrolling,
-                                onCheckedChange = AppSettings::setSmoothLyricsScrolling,
-                            )
-                        },
-                        onClick = { AppSettings.setSmoothLyricsScrolling(!smoothLyricsScrolling) },
-                    )
-                }
                 val lyricsAppearanceTitle = stringResource(R.string.lyrics_appearance_title)
                 if (lyricsStyle != null) row(lyricsAppearanceTitle, "lyrics", "size", "font", "alignment") {
                     val sizeSummary = stringResource(when {

@@ -656,7 +656,7 @@ private const val GLASS_FLAT_ALPHA = 0.72f
 @Composable
 internal fun TransportRow(
     isPlaying: Boolean,
-    /** Loading suppresses animation; the caller may permit transport during it. */
+    /** Loading shows the spinner; the caller may permit transport during it. */
     isLoading: Boolean,
     /**
      * Lit whenever back has something to do — a track to step to, or enough
@@ -672,6 +672,7 @@ internal fun TransportRow(
     animationsActive: Boolean = true,
     allowWhileLoading: Boolean = false,
 ) {
+    val showLoading = shouldShowPlaybackLoading(isLoading, isPlaying, allowWhileLoading)
     val playSize = if (compact) 58.dp else 74.dp
     val playTouch = if (compact) 76.dp else 92.dp
     val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
@@ -704,28 +705,19 @@ internal fun TransportRow(
             skipMotion = previousMotion,
             skipPrevious = true,
         )
-        if (isLoading && !allowWhileLoading) {
-            // Same footprint as the play/pause target — a smaller box here
-            // would shunt everything below it on every load.
-            Box(Modifier.size(playTouch), contentAlignment = Alignment.Center) {
-                Icon(
-                    painter = painterResource(if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(playSize),
-                )
-            }
-        } else {
-            TransportGlyph(
-                icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
-                contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                size = playSize,
-                touchSize = playTouch,
-                onClick = onPlayPause,
-                haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
-                playPauseMotion = playPauseMotion,
-            )
-        }
+        TransportGlyph(
+            icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
+            contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+            size = playSize,
+            touchSize = playTouch,
+            onClick = onPlayPause,
+            enabled = !isLoading || allowWhileLoading,
+            haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
+            playPauseMotion = playPauseMotion.takeUnless { showLoading },
+            // Same spinner and footprint as the earlier player, with the
+            // pause action still available during buffering.
+            loadingSpinnerSize = if (showLoading) (if (compact) 30.dp else 38.dp) else null,
+        )
         TransportGlyph(
             icon = Res.drawable.ic_player_next,
             contentDescription = stringResource(Res.string.widget_next),
@@ -1349,6 +1341,7 @@ private fun TransportGlyph(
     skipMotion: PlayerSkipMotion? = null,
     skipPrevious: Boolean = false,
     playPauseMotion: ExpandedPlayPauseMotion? = null,
+    loadingSpinnerSize: Dp? = null,
 ) {
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
@@ -1391,7 +1384,14 @@ private fun TransportGlyph(
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (skipMotion != null) {
+        if (loadingSpinnerSize != null) {
+            PlaybackLoadingGlyph(
+                tint = Color.White,
+                size = loadingSpinnerSize,
+                strokeWidth = 3.dp,
+                actionLabel = contentDescription.takeIf { enabled },
+            )
+        } else if (skipMotion != null) {
             PlayerSkipGlyph(
                 motion = skipMotion,
                 contentDescription = contentDescription,

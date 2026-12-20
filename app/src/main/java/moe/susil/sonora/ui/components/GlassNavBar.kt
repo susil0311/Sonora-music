@@ -65,6 +65,8 @@ import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.playback.MusicOnlyPlayback
 import moe.susil.sonora.ui.player.PlayerDock
 import moe.susil.sonora.ui.player.rememberPlayerSkipMotion
+import moe.susil.sonora.ui.player.PlaybackLoadingGlyph
+import moe.susil.sonora.ui.player.shouldShowPlaybackLoading
 import moe.susil.sonora.ui.player.PlayerPlayPauseGlyph
 import moe.susil.sonora.ui.player.rememberPlayerPlayPauseMotion
 import moe.susil.sonora.ui.player.AndroidMusicVideo
@@ -450,31 +452,33 @@ private fun GlassNowPlaying(
                     color = secondary,
                 )
             }
-            if (isLoading && !allowTransportWhileLoading) {
-                Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = null,
+            val showLoading = shouldShowPlaybackLoading(isLoading, isPlaying, allowTransportWhileLoading)
+            val transportEnabled = !isLoading || allowTransportWhileLoading
+            val actionLabel = stringResource(if (isPlaying) R.string.pause else R.string.play)
+            IconButton(
+                onClick = {
+                    haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                    if (!showLoading) playPauseMotion.onTap()
+                    onPlayPause()
+                },
+                enabled = transportEnabled,
+                modifier = Modifier.size(glyphSlot),
+            ) {
+                if (showLoading) {
+                    PlaybackLoadingGlyph(
                         tint = contentColor,
-                        modifier = Modifier.size(glyphSize),
+                        size = if (isInline) 18.dp else 20.dp,
+                        strokeWidth = 2.dp,
+                        actionLabel = actionLabel.takeIf { transportEnabled },
                     )
-                }
-            } else {
-                IconButton(
-                    onClick = {
-                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                        playPauseMotion.onTap()
-                        onPlayPause()
-                    },
-                    modifier = Modifier.size(glyphSlot),
-                ) {
+                } else {
                     PlayerPlayPauseGlyph(
                         motion = playPauseMotion,
                         play = Icons.Rounded.PlayArrow,
                         pause = Icons.Rounded.Pause,
                         playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
                         pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
-                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                        contentDescription = actionLabel,
                         tint = contentColor,
                         modifier = Modifier.size(glyphSize),
                     )

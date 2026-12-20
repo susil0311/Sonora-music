@@ -246,6 +246,7 @@ internal fun AndroidLyricsShareSheet(
         titleGap = 2.dp,
         maxHeight = (LocalConfiguration.current.screenHeightDp * DRAWER_SCREEN_SHARE).dp,
         scrollContent = false,
+        lyricsMotion = true,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().weight(1f, fill = false),

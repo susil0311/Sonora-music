@@ -29,7 +29,9 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -761,6 +763,7 @@ private fun playerDeckSlideOut() = slideOutVertically(
 private fun SlidingPlayerDeck(
     visible: Boolean,
     reveal: Animatable<Float, AnimationVector1D>,
+    reduceMotion: Boolean,
     modifier: Modifier = Modifier,
     fadeIn: () -> Boolean = { false },
     content: @Composable () -> Unit,
@@ -768,7 +771,6 @@ private fun SlidingPlayerDeck(
     var mounted by remember { mutableStateOf(visible) }
     val alpha = remember { Animatable(1f) }
 
-    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     LaunchedEffect(visible, reduceMotion) {
         if (reduceMotion) {
             alpha.snapTo(1f)
@@ -1548,11 +1550,19 @@ fun NowPlayingScreen(
     }
     // How collapsed the sleeve is, whichever surface asked for it — one 420ms
     // ease for the queue and the lyrics both.
-    val animatedCollapse = animateFloatAsState(
-        targetValue = if (lyricsOpen || queueOpen) 1f else 0f,
-        animationSpec = if (reduceMotion) snap() else tween(durationMillis = 420, easing = FastOutSlowInEasing),
-        label = "sleeveCollapse",
+    val collapseTransition = updateTransition(
+        targetState = lyricsOpen to queueOpen,
+        label = "playerPanel",
     )
+    val animatedCollapse = collapseTransition.animateFloat(
+        transitionSpec = {
+            // Opening and closing lyrics still eases the sleeve and panel,
+            // even when the unrelated player/queue motion is reduced.
+            if (reduceMotion && !initialState.first && !targetState.first) snap()
+            else tween(durationMillis = 420, easing = FastOutSlowInEasing)
+        },
+        label = "sleeveCollapse",
+    ) { (lyrics, queue) -> if (lyrics || queue) 1f else 0f }
     // A queue tap/drag already owns a 420ms progress value. Reusing it avoids
     // driving this large layout from two independent animations on every frame.
     // Lyrics retain the ordinary collapse animation; switching queue -> lyrics
@@ -2735,7 +2745,6 @@ fun NowPlayingScreen(
                         ) { panelModifier ->
                             LyricsTranslationMotion(
                                 trigger = lyricsTranslation.transition,
-                                reduceMotion = lyricsTranslation.reduceMotion,
                                 modifier = panelModifier,
                             ) { particleProgress ->
                                 // [controlsOpen] is a constant `true`: that flag
@@ -4430,7 +4439,6 @@ fun NowPlayingScreen(
                         if (lyricsPanelVisible || playerPrewarmStage >= 2) {
                                 LyricsTranslationMotion(
                                     trigger = lyricsTranslation.transition,
-                                    reduceMotion = lyricsTranslation.reduceMotion,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(top = HEADER_HEIGHT)
@@ -4638,6 +4646,7 @@ fun NowPlayingScreen(
                             (!queueOpen || (queueControlsOpen && !queueSelection.active)) &&
                             (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
                         reveal = playerDeckReveal,
+                        reduceMotion = reduceMotion && !lyricsOpen && !collapseTransition.currentState.first,
                         // Back to the main player from lyrics or the queue with the
                         // deck stood down: the sleeve is about to come back out, so
                         // the deck has to hold its full height from the first frame.

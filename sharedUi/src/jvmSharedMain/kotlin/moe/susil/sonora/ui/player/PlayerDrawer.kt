@@ -113,12 +113,15 @@ fun PlayerDrawer(
      */
     maxHeight: Dp = 560.dp,
     scrollContent: Boolean = true,
+    /** The lyrics feature always retains its reading and drawer motion. */
+    lyricsMotion: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
 
     // How far the drawer has been dragged down, in pixels. Released, it either
     // springs back or goes — see [DISMISS_DRAG_FRACTION].
-    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val appReduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val reduceMotion = appReduceMotion && !lyricsMotion
     var drag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(0) }
     val offset by animateFloatAsState(

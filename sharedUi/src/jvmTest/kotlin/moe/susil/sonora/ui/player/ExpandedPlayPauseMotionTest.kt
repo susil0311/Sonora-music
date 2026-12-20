@@ -1,11 +1,23 @@
 package moe.susil.sonora.ui.player
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Source-only regression coverage; deliberately not executed while builds are prohibited. */
 class ExpandedPlayPauseMotionTest {
+    @Test
+    fun `loading feedback follows pending playback and allows pausing`() {
+        assertTrue(shouldShowPlaybackLoading(isLoading = true, playRequested = true, transportAllowed = true))
+        assertFalse(shouldShowPlaybackLoading(isLoading = false, playRequested = true, transportAllowed = true))
+        // A second tap cancels the play request even while the source buffers.
+        assertFalse(shouldShowPlaybackLoading(isLoading = true, playRequested = false, transportAllowed = true))
+        // A scheduled party start remains busy without allowing local transport.
+        assertTrue(shouldShowPlaybackLoading(isLoading = true, playRequested = false, transportAllowed = false))
+        assertFalse(shouldShowPlaybackLoading(isLoading = false, playRequested = false, transportAllowed = false))
+    }
+
     @Test
     fun `resting symbol keeps its original scale opacity and sharpness`() {
         assertEquals(1f, expandedSymbolScale(1f), 0f)
