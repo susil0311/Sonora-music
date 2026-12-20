@@ -1,13 +1,15 @@
 package moe.susil.sonora.data.recognition
 
-import android.content.Context
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import moe.susil.sonora.data.model.SearchResult
+import moe.susil.sonora.data.model.Song
+import java.text.Normalizer
+import java.util.Locale
 
 @Serializable
 internal data class RecognitionMatch(
@@ -15,25 +17,50 @@ internal data class RecognitionMatch(
     val title: String,
     val artist: String = "",
     val artworkUrl: String? = null,
+    val detectedAt: Long = 0L,
+    val provider: String = "Shazam",
 ) {
     val searchQuery: String get() = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" ")
-    val identity: String get() = id.ifBlank { searchQuery.lowercase(java.util.Locale.ROOT) }
+    // A fallback provider may use a different ID for the same track.
+    val identity: String get() = normalizeRecognitionText(title) + " / " + normalizeRecognitionText(artist)
 }
+
+private fun JsonObject.string(key: String): String? =
+    (get(key) as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }
+
+private fun safeArtwork(url: String?): String? =
+    url?.takeIf { it.startsWith("https://", ignoreCase = true) && it.length <= 2048 }
 
 internal fun parseRecognitionMatch(body: String): RecognitionMatch? {
     val root = Json.parseToJsonElement(body) as? JsonObject ?: error("Invalid recognition response")
     val track = root["track"] as? JsonObject ?: return null
-    fun JsonObject.string(key: String): String? =
-        (get(key) as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }
     val title = track.string("title")?.take(300) ?: return null
     val images = track["images"] as? JsonObject
-    val artwork = (images?.string("coverarthq") ?: images?.string("coverart"))
-        ?.takeIf { it.startsWith("https://", ignoreCase = true) && it.length <= 2048 }
     return RecognitionMatch(
         id = track.string("key")?.take(128).orEmpty(),
         title = title,
         artist = track.string("subtitle")?.take(300).orEmpty(),
-        artworkUrl = artwork,
+        artworkUrl = safeArtwork(images?.string("coverarthq") ?: images?.string("coverart")),
+        detectedAt = System.currentTimeMillis(),
+    )
+}
+
+internal fun parseAudDMatch(body: String): RecognitionMatch? {
+    val root = Json.parseToJsonElement(body) as? JsonObject ?: error("Invalid AudD response")
+    check(root.string("status") == "success") { "AudD rejected the request" }
+    val track = root["result"] as? JsonObject ?: return null
+    val title = track.string("title")?.take(300) ?: return null
+    val spotify = track["spotify"] as? JsonObject
+    val album = spotify?.get("album") as? JsonObject
+    val images = album?.get("images") as? JsonArray
+    val artwork = (images?.firstOrNull() as? JsonObject)?.string("url")
+    return RecognitionMatch(
+        id = spotify?.string("id")?.take(128).orEmpty(),
+        title = title,
+        artist = track.string("artist")?.take(300).orEmpty(),
+        artworkUrl = safeArtwork(artwork),
+        detectedAt = System.currentTimeMillis(),
+        provider = "AudD",
     )
 }
 
@@ -43,31 +70,32 @@ internal fun recordRecognition(
     history: List<RecognitionMatch>,
     match: RecognitionMatch,
 ): List<RecognitionMatch> =
-    (listOf(match) + history.filterNot { it.identity == match.identity })
+    (listOf(match) + history.filterNot { it.identity == match.identity ||
+        (match.id.isNotBlank() && it.id == match.id && it.provider == match.provider) })
         .take(RECOGNITION_HISTORY_LIMIT)
 
-/** No recordings/signatures are stored. History is local and scoped to the listener profile. */
-internal class RecognitionHistory(context: Context, profileKey: String) {
-    // A single explicitly excluded preference file also prevents Android
-    // cloud backup/device-transfer from copying recognition history.
-    private val prefs = context.applicationContext.getSharedPreferences(
-        "sonora_recognition_history",
-        Context.MODE_PRIVATE,
-    )
-    private val key = "matches_" + android.net.Uri.encode(profileKey)
+/** Keep version words (live/remix/cover) significant; never guess a recording. */
+internal fun normalizeRecognitionText(value: String): String =
+    Normalizer.normalize(value, Normalizer.Form.NFC)
+        .lowercase(Locale.ROOT)
+        .replace(Regex("[^\\p{L}\\p{N}\\p{M}]+"), " ")
+        .trim()
 
-    fun read(): List<RecognitionMatch> =
-        runCatching {
-            Json.decodeFromString<List<RecognitionMatch>>(prefs.getString(key, "[]") ?: "[]")
-                .filter { it.title.isNotBlank() }.take(RECOGNITION_HISTORY_LIMIT)
-        }.getOrDefault(emptyList())
+internal fun isConfidentRecognitionMatch(match: RecognitionMatch, song: Song): Boolean =
+    isConfidentRecognitionMatch(match, song.title, song.artist)
 
-    fun save(match: RecognitionMatch): List<RecognitionMatch> =
-        recordRecognition(read(), match).also { history ->
-            prefs.edit().putString(key, Json.encodeToString(history)).apply()
+internal fun isConfidentRecognitionMatch(match: RecognitionMatch, title: String, artist: String): Boolean =
+    match.artist.isNotBlank() &&
+        normalizeRecognitionText(title) == normalizeRecognitionText(match.title) &&
+        normalizeRecognitionText(artist) == normalizeRecognitionText(match.artist)
+
+internal fun recognitionCandidates(rows: List<SearchResult>, match: RecognitionMatch): List<Song> =
+    rows.mapNotNull { row ->
+        when (row) {
+            is SearchResult.TopTrack -> row.song
+            is SearchResult.Track -> row.song
+            is SearchResult.Browse -> null
         }
-
-    fun clear() {
-        prefs.edit().remove(key).apply()
-    }
-}
+    }.distinctBy { it.videoId }
+        .sortedByDescending { isConfidentRecognitionMatch(match, it) }
+        .take(8)

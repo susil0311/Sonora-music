@@ -64,7 +64,7 @@ Development builds may contain unfinished features or regressions. If no public 
 ### Discover and organize
 
 - Browse, search and play YouTube Music; organize liked songs, artists and playlists.
-- **Sonora Recognition (Android):** identify music playing nearby using a short, explicitly started microphone session. Find matches in Sonora and keep a clearable, local history. Matching sends an audio fingerprint (not a recording) to Shazam’s unofficial endpoint and requires an internet connection; service availability is not guaranteed.
+- **Sonora Recognition (Android):** identify nearby music from Search, the recognition widget, Quick Settings tile or app shortcut. Matches can return early during a 12-second capture; play a confidently resolved catalogue track or choose a version. Clearable, searchable history stays on-device. Optional offline retry stores only a fingerprint (up to five, expiring after 24 hours); no microphone runs in the background. Default matching uses Shazam’s unofficial fingerprint endpoint; optional AudD fallback needs a user-supplied API token and explicit consent to send a short audio clip.
 - Personalized Home with time-of-day greetings, recommendations and listening recap shortcuts.
 - Connect your Spotify account to access playlists and Liked Songs; playback is resolved through supported audio sources, not through Spotify’s audio service.
 - Play local files, offline downloads and cached music where available.
@@ -183,7 +183,7 @@ In Sonora, open **Settings → About → Feed Our Developer**.
 
 </div>
 
-- **Song recognition:** Shazam-compatible fingerprint implementation adapted from [SimpMusic](https://github.com/maxrave-dev/SimpMusic), [Metrolist](https://github.com/MetrolistGroup/Metrolist), [Audile](https://github.com/aleksey-saenko/MusicRecognizer) and [SongRec](https://github.com/marin-m/SongRec) (GPL-3.0). Audio is processed locally; no raw recordings, location or account credentials are sent to the recognition endpoint. The provider receives the fingerprint, request timing and network address, and artwork may be loaded from its CDN.
+- **Song recognition:** Shazam-compatible fingerprint implementation adapted from [SimpMusic](https://github.com/maxrave-dev/SimpMusic), [Metrolist](https://github.com/MetrolistGroup/Metrolist), [Audile](https://github.com/aleksey-saenko/MusicRecognizer) and [SongRec](https://github.com/marin-m/SongRec) (GPL-3.0). The default provider receives a fingerprint, request timing and network address; no raw recording, real location or Sonora account credentials are sent to it. Optional AudD fallback sends a short in-memory recording only when enabled by the listener with their own token; it is never used for offline retries. Artwork may be loaded from provider CDNs.
 
 ## Privacy and disclaimer
 

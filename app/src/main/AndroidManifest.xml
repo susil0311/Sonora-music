@@ -307,6 +307,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Private trampoline: only our widget/tile/launcher shortcut may start recognition. -->
+        <activity
+            android:name=".widget.RecognitionEntryActivity"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <!--
           The launcher entries live on aliases, not on MainActivity, so the user can
           swap the home-screen icon by enabling one alias and disabling the others
@@ -798,6 +805,27 @@
             android:exported="true"
             android:icon="@drawable/ic_notification_logo"
             android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Recognition quick access opens the foreground dialog; no background microphone service. -->
+        <receiver
+            android:name=".widget.RecognitionWidget"
+            android:exported="false"
+            android:label="@string/recognition_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_recognition" />
+        </receiver>
+        <service
+            android:name=".widget.RecognitionTile"
+            android:exported="true"
+            android:label="@string/recognition_shortcut"
+            android:icon="@drawable/ic_recognition_mic"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

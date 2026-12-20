@@ -27,6 +27,7 @@
         <exclude domain="sharedpref" path="sonora_drive_backup.xml" />
         <!-- Recognition matches are private to this device and listener profile. -->
         <exclude domain="sharedpref" path="sonora_recognition_history.xml" />
+        <exclude domain="sharedpref" path="sonora_recognition_provider.xml" />
         <!-- Other devices' listening and what this one last uploaded: Drive sync's, and re-fetched from Drive. -->
         <exclude domain="file" path="listening-peers/" />
         <exclude domain="file" path="listening-synced/" />
@@ -54,6 +55,7 @@
         <exclude domain="sharedpref" path="sonora_drive_backup.xml" />
         <!-- Recognition matches are private to this device and listener profile. -->
         <exclude domain="sharedpref" path="sonora_recognition_history.xml" />
+        <exclude domain="sharedpref" path="sonora_recognition_provider.xml" />
         <!-- Other devices' listening and what this one last uploaded: Drive sync's, and re-fetched from Drive. -->
         <exclude domain="file" path="listening-peers/" />
         <exclude domain="file" path="listening-synced/" />

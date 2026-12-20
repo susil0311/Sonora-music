@@ -99,6 +99,7 @@ enum class AppIcon(val alias: String, val iconRes: Int, val labelRes: Int, val p
                     )
                 }
             }
+            moe.susil.sonora.widget.RecognitionEntrypoints.publishShortcut(context, icon)
         }
     }
 }

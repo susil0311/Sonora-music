@@ -327,6 +327,7 @@ import moe.susil.sonora.ui.components.TopBarAccountButton
 import moe.susil.sonora.ui.screens.SegmentedControl
 import moe.susil.sonora.ui.components.SearchField
 import moe.susil.sonora.ui.components.RecognitionSearchAction
+import moe.susil.sonora.ui.components.RecognitionHost
 import moe.susil.sonora.sharedui.resources.Res as SharedRes
 import moe.susil.sonora.sharedui.resources.search_hint
 import moe.susil.sonora.sharedui.resources.search_addons_hint
@@ -505,6 +506,11 @@ class MainActivity : AppCompatActivity() {
                 .putInt("greetingSeed", seed).putInt("greetingHour", hour).apply()
         }
         setContent {
+            LaunchedEffect(Unit) {
+                withContext(Dispatchers.IO) {
+                    moe.susil.sonora.widget.RecognitionEntrypoints.publishShortcut(this@MainActivity)
+                }
+            }
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
@@ -1999,6 +2005,39 @@ private fun SonoraApp(
             c.playSongs(oneOffQueue, 0, preserveOrder = false, requestedAtMs = requestedAtMs)
             // Start radio in the mini-player; the user opens the full view by tapping it.
         }
+    }
+
+    // A root-level host also serves the private widget, tile and launcher
+    // shortcut, without forcing the user to navigate to Search first.
+    Isolated {
+        val recognitionLabel = stringResource(R.string.recognition_title)
+        RecognitionHost(
+            profileKey = "${activeAccountId ?: "guest"}:${activeProfileId.orEmpty()}",
+            enabled = !onboardingVisible,
+            foreground = appForeground,
+            reduceMotion = reducePlayerMotion,
+            controller = controller,
+            onSearch = { term ->
+                dismissPlayer()
+                navigator.clear()
+                viewModel.closeMoodGenre()
+                selectedTab = TAB_SEARCH
+                searchFocusRequested = false
+                viewModel.setSearchSource(SearchSource.YOUTUBE)
+                viewModel.searchRecognizedSong(term)
+            },
+            onPlay = { song ->
+                if (controller == null) {
+                    Toast.makeText(context, R.string.recognition_player_unavailable, Toast.LENGTH_SHORT).show()
+                    false
+                } else if (refusedByHost()) {
+                    false
+                } else {
+                    playRadio(song, QueueSource(recognitionLabel, PlaybackSourceType.SEARCH))
+                    true
+                }
+            },
+        )
     }
 
     /**
@@ -4674,10 +4713,7 @@ private fun SonoraApp(
                                 ),
                                 trailingContent = if (searchSource == SearchSource.YOUTUBE) {
                                     {
-                                        RecognitionSearchAction(
-                                            profileKey = "${activeAccountId ?: "guest"}:${activeProfileId.orEmpty()}",
-                                            onSearch = viewModel::searchRecognizedSong,
-                                        )
+                                        RecognitionSearchAction()
                                     }
                                 } else null,
                             )

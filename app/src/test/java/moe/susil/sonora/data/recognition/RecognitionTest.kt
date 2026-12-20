@@ -79,4 +79,57 @@ class RecognitionTest {
             // A closed dialog stops processing rather than continuing the network lookup.
         }
     }
+    @Test
+    fun directPlayDoesNotTreatLiveOrCoverAsExactMatch() {
+        val match = RecognitionMatch(title = "Oru Naalaikkul", artist = "Yuvan Shankar Raja")
+        assertTrue(isConfidentRecognitionMatch(match, "oru naalaikkul", "Yuvan Shankar Raja"))
+        assertTrue(!isConfidentRecognitionMatch(match, "Oru Naalaikkul (Live)", "Yuvan Shankar Raja"))
+        assertTrue(!isConfidentRecognitionMatch(match, "Oru Naalaikkul", "Cover Artist"))
+        assertTrue(!isConfidentRecognitionMatch(match.copy(artist = ""), "Oru Naalaikkul", ""))
+        assertEquals("தமிழ்", normalizeRecognitionText("தமிழ்!"))
+    }
+
+    @Test
+    fun auddResponseIsParsedWithoutTreatingErrorsAsNoMatch() {
+        val match = parseAudDMatch(
+            """{"status":"success","result":{"title":"Song","artist":"Artist","spotify":{"id":"1","album":{"images":[{"url":"https://example.com/art.jpg"}]}}}}""",
+        )
+        assertEquals("AudD", match?.provider)
+        assertEquals("Song Artist", match?.searchQuery)
+        assertEquals("https://example.com/art.jpg", match?.artworkUrl)
+        assertNull(parseAudDMatch("""{"status":"success","result":null}"""))
+        try {
+            parseAudDMatch("""{"status":"error","error":{"error_code":900}}""")
+            fail("Provider errors must not be reported as no match")
+        } catch (_: IllegalStateException) {
+            // The listening UI handles an unavailable backup provider separately.
+        }
+    }
+
+    @Test
+    fun offlineFingerprintExpiresAndProfileKeysAreOpaque() {
+        val now = 200_000_000L
+        assertTrue(pendingIsFresh(now - PENDING_MAX_AGE_MS + 1, now))
+        assertTrue(!pendingIsFresh(now - PENDING_MAX_AGE_MS, now))
+        assertTrue(!pendingIsFresh(now + 1, now))
+        val scope = recognitionScope("account:profile")
+        assertEquals(64, scope.length)
+        assertTrue(!scope.contains("account"))
+        assertEquals(scope, recognitionScope("account:profile"))
+        assertTrue(scope != recognitionScope("account:other"))
+    }
+
+    @Test
+    fun auddWavContainsValidMonoPcmHeaderAndSamples() {
+        val pcm = shortArrayOf(0, 16, -16)
+        val bytes = pcmToWav(pcm, 44_100)
+        val header = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        assertEquals(50, bytes.size)
+        assertEquals("RIFF", String(bytes, 0, 4, Charsets.US_ASCII))
+        assertEquals(42, header.getInt(4))
+        assertEquals(1, header.getShort(22).toInt())
+        assertEquals(44_100, header.getInt(24))
+        assertEquals(6, header.getInt(40))
+        assertEquals(-16, header.getShort(48).toInt())
+    }
 }
