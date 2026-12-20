@@ -107,8 +107,10 @@ internal fun <Tab : Enum<Tab>> ShareEditorWorkspace(
                 settings(Modifier.weight(1f).fillMaxHeight(), true)
             }
         } else {
+            // Resolve the BoxWithConstraints height before entering ColumnScope.
+            val previewWeight = if (maxHeight < 400.dp) 0.85f else 1.1f
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                preview(Modifier.fillMaxWidth().weight(if (maxHeight < 400.dp) 0.85f else 1.1f))
+                preview(Modifier.fillMaxWidth().weight(previewWeight))
                 settings(Modifier.fillMaxWidth().weight(1f), true)
             }
         }
