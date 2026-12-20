@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_splash_orbit">
+    <target android:name="orbit_upper" android:animation="@animator/splash_orbit_upper" />
+    <target android:name="orbit_lower" android:animation="@animator/splash_orbit_lower" />
+    <target android:name="orbit_dot" android:animation="@animator/splash_orbit_dot" />
+    <target android:name="sonora_wordmark" android:animation="@animator/splash_orbit_wordmark" />
+</animated-vector>

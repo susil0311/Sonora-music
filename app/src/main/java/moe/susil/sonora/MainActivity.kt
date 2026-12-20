@@ -19,6 +19,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import moe.susil.sonora.ui.startup.SonoraSplash
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.AnimatedVisibility
@@ -470,8 +472,10 @@ internal fun <T> loadedWhole(songs: List<T>, continuation: String?): List<T> =
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        SonoraSplash.install(this, splashScreen, isRecreation = savedInstanceState != null)
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time SonoraApp first reads it.
         PlayerDeepLink.consume(intent)
