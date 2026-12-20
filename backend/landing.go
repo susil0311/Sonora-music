@@ -59,7 +59,7 @@ func handleLandingAsset(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "font/ttf")
 	case "stan.mp3":
 		w.Header().Set("Content-Type", "audio/mpeg")
-	case "support.svg":
+	case "support.svg", "sonora-mark.svg", "sonora-favicon.svg":
 		w.Header().Set("Content-Type", "image/svg+xml")
 	case "apple-canvas.mp4", "mun-andhi.mp4", "lyrics-55.mp4", "lyrics-56.mp4":
 		w.Header().Set("Content-Type", "video/mp4")

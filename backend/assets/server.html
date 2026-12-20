@@ -16,7 +16,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="referrer" content="no-referrer">
   <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
-  <link rel="icon" href="/assets/sonora-logo.png">
+  <link rel="icon" type="image/svg+xml" href="/assets/site/sonora-favicon.svg?v=orbit">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/assets/site/home.css?v=23">
   <link rel="stylesheet" href="/assets/site/site-polish.css?v=1">
@@ -51,7 +51,7 @@
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/></symbol>
 </svg>
 <header class="wrap">
-  <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="40" height="40">Sonora</a>
+  <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/site/sonora-mark.svg?v=orbit" width="40" height="40">Sonora</a>
   <nav aria-label="Main" id="nav-links"><a href="/#features">Explore</a><a href="/listen-together">Listen Together</a><a href="/#changelog">What’s new</a><a href="/#support">Support</a><a href="/#download" class="nav-download">Download</a>
     {{if development}}<button type="button" data-coming-soon aria-live="polite" class="mobile-source">GitHub</button>{{else}}<a class="mobile-source" href="https://github.com/susil0311/Sonora-music">GitHub</a>{{end}}
   </nav>
@@ -194,7 +194,7 @@
     <h3>Feel every word. <small>Listen to a preview and watch the lyrics come alive.</small></h3>
     <div class="split sampler">
     <div class="stage">
-      <div class="disc" aria-hidden="true"><div><img alt="" src="/assets/sonora-logo.png" width="48" height="48"></div></div>
+      <div class="disc" aria-hidden="true"><div><img alt="" src="/assets/sonora-logo.png?v=orbit" width="48" height="48"></div></div>
       <div class="cover"><img src="/assets/site/stan.webp" alt="The Marshall Mathers LP by Eminem" width="1536" height="1536" loading="lazy"></div>
       <div class="player" role="group" aria-label="Stan audio preview">
         {{if .HasPreview}}
@@ -256,7 +256,7 @@
         <p>Replay turns your listening time and favourite songs, artists and albums into cards you can share.</p>
         <div class="recap" role="group" aria-label="Example Sonora Replay cards">
           <div class="listener" aria-live="polite" aria-atomic="true">
-            <div>Your listening experience <img src="/assets/sonora-logo.png" alt="Sonora"></div>
+            <div>Your listening experience <img src="/assets/sonora-logo.png?v=orbit" alt="Sonora"></div>
             <div><strong>24,680</strong><span>Minutes listened</span></div>
             <div><b>SONORA LISTENER<small>6,172 plays · 2026</small></b><span>Member<br>since<b>10/26</b></span></div>
           </div>
@@ -350,7 +350,7 @@
   {{end}}
 </main>
 <footer class="wrap">
-  <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/sonora-logo.png" width="32" height="32">Sonora</a>
+  <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/site/sonora-mark.svg?v=orbit" width="32" height="32">Sonora</a>
   <a href="/#changelog">Changelog</a><a href="/#support">Support Sonora</a><a href="/#faq">FAQ</a><a href="/status">Server status</a>
   <div class="notices">
     <p>Sonora is an independent project. It is not affiliated with or endorsed by YouTube, Google or Apple. Use Sonora at your own discretion. See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Service</a>.</p>
@@ -376,7 +376,7 @@
             <span class="demo-sync">3 in sync</span>
           </div>
           <div class="demo-track">
-            <div class="demo-vinyl" aria-hidden="true"><img src="/assets/sonora-logo.png" alt="" width="22" height="22"></div>
+            <div class="demo-vinyl" aria-hidden="true"><img src="/assets/sonora-logo.png?v=orbit" alt="" width="22" height="22"></div>
             <div><strong>Munbe Vaa</strong><small>A.R. Rahman</small></div>
             <button type="button" class="demo-toggle" aria-label="Pause room preview" hidden>Ⅱ</button>
           </div>
