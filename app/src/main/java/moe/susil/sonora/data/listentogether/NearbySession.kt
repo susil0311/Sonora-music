@@ -7,6 +7,9 @@ import android.os.SystemClock
 import android.util.Base64
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.*
@@ -17,6 +20,8 @@ import java.net.*
 import java.security.interfaces.ECPublicKey
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
+import java.util.concurrent.atomic.AtomicBoolean
+import android.net.Uri
 
 internal data class NearbyEndpoint(val code: String, val name: String, val address: InetAddress, val port: Int)
 /** Manual discovery fallback accepts only numeric IPv4 addresses on this subnet. */
@@ -32,7 +37,7 @@ internal fun manualNearbyEndpoint(code: String, address: String): NearbyEndpoint
     return NearbyEndpoint(room, "Nearby host", ip, port)
 }
 
-internal data class NearbyApproval(val name: String, val code: String, val host: Boolean, val decision: CompletableDeferred<Boolean>)
+internal data class NearbyApproval(val name: String, val code: String, val host: Boolean, val decision: CompletableDeferred<Boolean>, val migration: Boolean = false)
 
 /** Separate discovery namespace; never advertises tokens or account details. */
 internal class NearbyDiscovery(context: Context) : AutoCloseable {
@@ -44,10 +49,13 @@ internal class NearbyDiscovery(context: Context) : AutoCloseable {
     private val resolved = mutableMapOf<String, NearbyEndpoint>()
     private var resolving = false
     private var closed = false
+    private val bluetooth = NearbyBluetooth(context)
+    private val _diagnostic = MutableStateFlow<String?>(null)
+    val diagnostic = _diagnostic.asStateFlow()
     private val listener = object : NsdManager.DiscoveryListener {
         override fun onDiscoveryStarted(type: String) {}
         override fun onDiscoveryStopped(type: String) {}
-        override fun onStartDiscoveryFailed(type: String, error: Int) { close() }
+        override fun onStartDiscoveryFailed(type: String, error: Int) { _diagnostic.value = "Wi-Fi discovery is unavailable. Try QR, Bluetooth or a manual address." }
         override fun onStopDiscoveryFailed(type: String, error: Int) {}
         override fun onServiceFound(service: NsdServiceInfo) {
             synchronized(this@NearbyDiscovery) {
@@ -60,7 +68,13 @@ internal class NearbyDiscovery(context: Context) : AutoCloseable {
             }
         }
     }
-    init { runCatching { manager?.discoverServices(TYPE, NsdManager.PROTOCOL_DNS_SD, listener) } }
+    fun start() {
+        runCatching { manager?.discoverServices(TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }
+            .onFailure { _diagnostic.value = "Wi-Fi discovery is unavailable. Try QR or a manual address." }
+        bluetooth.scan { room -> synchronized(this) {
+            if (!closed && resolved.size < 100) { resolved["ble:${room.code}:${room.address}"] = room; publish() }
+        } }
+    }
     @Suppress("DEPRECATION")
     private fun resolveNext() {
         if (closed || resolving || pending.isEmpty()) return
@@ -89,7 +103,7 @@ internal class NearbyDiscovery(context: Context) : AutoCloseable {
     override fun close() {
         synchronized(this) {
             if (!closed) {
-                closed = true; pending.clear(); found.clear(); resolved.clear(); publish()
+                closed = true; bluetooth.close(); pending.clear(); found.clear(); resolved.clear(); publish()
                 runCatching { manager?.stopServiceDiscovery(listener) }
             }
         }
@@ -128,19 +142,35 @@ internal class NearbySession private constructor(
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val id = ConnectCrypto.randomId()
-    private val host = endpoint == null
-    private val room = if (host) NearbyRoom(code, id, name, capacity, SystemClock::elapsedRealtime) else null
+    @Volatile private var host = endpoint == null
+    @Volatile private var room = if (host) NearbyRoom(code, id, name, capacity, SystemClock::elapsedRealtime) else null
     private val _approval = MutableStateFlow<NearbyApproval?>(null)
     val approval = _approval.asStateFlow()
     val incoming = Channel<JsonObject>(256)
     private val sockets = ConcurrentHashMap.newKeySet<Socket>()
     private val keys = ConcurrentHashMap<String, ByteArray>()
     private val permits = Semaphore(12)
+    private val sharing = AtomicBoolean(false)
+    private val audioReceiver = NearbyAudio.Receiver(context)
+    private val peerOutputs = ConcurrentHashMap<String, Channel<JsonObject>>()
+    private val controlOutputs = ConcurrentHashMap<String, Channel<JsonObject>>()
+    private val peerAddresses = ConcurrentHashMap<String, InetAddress>()
+    private val transferBusy = AtomicBoolean(false)
+    @Volatile private var transferReply: Triple<String, String, Channel<JsonObject>>? = null
+    @Volatile private var promotion: Promotion? = null
+    @Volatile private var promotionOfferToken: String? = null
+    private data class Promotion(val token: String, val listener: ServerSocket, var restored: NearbyRoom? = null,
+        var tickets: Map<String, ByteArray> = emptyMap())
+    private val transferJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val audioAcks = ConcurrentHashMap<Pair<String, String>, CompletableDeferred<Boolean>>()
+    private val audioTransferLocks = ConcurrentHashMap<String, Mutex>()
+    @Volatile private var activeAudio: NearbyAudioAsset? = null
     @Volatile private var server: ServerSocket? = null
     @Volatile private var out: Channel<JsonObject>? = null
     @Volatile private var registration: NsdManager.RegistrationListener? = null
     @Volatile private var closed = false
     private val nsd = context.getSystemService(NsdManager::class.java)
+    private val bluetooth = NearbyBluetooth(context)
     private val self: (JsonObject) -> Unit = { frame -> sendIncoming(frame) }
     private fun frame(type: String, body: JsonObjectBuilder.() -> Unit = {}) = buildJsonObject { put("type", type); body() }
     private fun JsonObject.str(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
@@ -150,11 +180,18 @@ internal class NearbySession private constructor(
     private fun sendIncoming(value: JsonObject) { if (!incoming.trySend(value).isSuccess) close() }
 
     fun start() {
+        NearbyAudio.cleanInterruptedTransfers(context)
         if (host) {
+            NearbyHostService.start(context)
             val listener = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(0)) }
+            startHosting(listener)
+        } else scope.launch { guestLoop(requireNotNull(endpoint)) }
+    }
+
+    private fun startHosting(listener: ServerSocket) {
             server = listener
             advertise(listener.localPort)
-            room!!.attach(id, name, self)
+            requireNotNull(room).attach(id, name, self)
             scope.launch {
                 while (isActive) {
                     val socket = try { listener.accept() } catch (_: Exception) { break }
@@ -167,8 +204,7 @@ internal class NearbySession private constructor(
                 }
                 if (!closed) sendIncoming(frame("nearbyEnded") { put("message", "Nearby host stopped.") })
             }
-            scope.launch { while (isActive) { delay(3_000); room?.let { local -> local.heartbeat(); local.expire(); keys.keys.removeAll { !local.contains(it) } } } }
-        } else scope.launch { guestLoop(requireNotNull(endpoint)) }
+            scope.launch { while (isActive && host && !closed) { delay(3_000); room?.let { local -> local.heartbeat(); local.expire(); keys.keys.removeAll { !local.contains(it) } } } }
     }
 
     fun manualAddresses(): List<String> {
@@ -182,27 +218,31 @@ internal class NearbySession private constructor(
     }
 
     private fun advertise(hostPort: Int) {
-        val manager = checkNotNull(nsd) { "Nearby discovery is unavailable." }
+        manualAddresses().firstOrNull()?.let { address -> bluetooth.advertise(code, address) }
+        val manager = nsd ?: return // manual/QR and Bluetooth still work if mDNS is unavailable
+
         val callback = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) { if (closed) runCatching { manager.unregisterService(this) } }
             override fun onRegistrationFailed(info: NsdServiceInfo, error: Int) {
-                sendIncoming(frame("nearbyEnded") { put("message", "Could not advertise nearby room.") })
+                sendIncoming(frame("error") { put("message", "Wi-Fi discovery failed. Use the room QR or address.") })
             }
             override fun onServiceUnregistered(info: NsdServiceInfo) {}
             override fun onUnregistrationFailed(info: NsdServiceInfo, error: Int) {}
         }
         registration = callback
-        manager.registerService(NsdServiceInfo().apply {
+        runCatching { manager.registerService(NsdServiceInfo().apply {
             serviceName = "Sonora-$code"
             serviceType = NearbyDiscovery.TYPE
             setPort(hostPort)
             setAttribute("code", code)
             setAttribute("name", name.take(40))
-        }, NsdManager.PROTOCOL_DNS_SD, callback)
+        }, NsdManager.PROTOCOL_DNS_SD, callback) }.onFailure {
+            sendIncoming(frame("error") { put("message", "Wi-Fi discovery failed. Use the room QR or address.") })
+        }
     }
 
-    private suspend fun confirm(otherName: String, digits: String): Boolean {
-        val request = NearbyApproval(otherName.take(80), digits, host, CompletableDeferred())
+    private suspend fun confirm(otherName: String, digits: String, migration: Boolean = false): Boolean {
+        val request = NearbyApproval(otherName.take(80), digits, host, CompletableDeferred(), migration)
         synchronized(this) { if (closed || _approval.value != null) return false; _approval.value = request }
         return try { withTimeoutOrNull(60_000) { request.decision.await() } == true }
         finally { synchronized(this) { if (_approval.value === request) _approval.value = null } }
@@ -235,14 +275,16 @@ internal class NearbySession private constructor(
     private suspend fun serve(socket: Socket) = coroutineScope {
         socket.tcpNoDelay = true; socket.soTimeout = 70_000
         val wire = Wire(socket)
+        val localRoom = requireNotNull(room)
         val hello = wire.read()
         require(hello.str("type") == "hello" && hello.str("room") == code && hello.str("version") == "1")
         val peer = hello.str("id")
         require(peer.matches(Regex("[a-fA-F0-9]{24}")) && peer != id)
+        if (!localRoom.canJoin(peer) || (sharing.get() && !localRoom.contains(peer))) { wire.write(frame("denied")); return@coroutineScope }
         val peerName = hello.str("name").take(80)
         val clientNonce = hello.str("nonce").bytes().also { require(it.size == ConnectCrypto.NONCE_BYTES) }
         val serverNonce = ConnectCrypto.nonce()
-        val existing = keys[peer]?.takeIf { room!!.contains(peer) }
+        val existing = keys[peer]?.takeIf { localRoom.contains(peer) }
         if ((hello["resume"] as? JsonPrimitive)?.booleanOrNull == true && existing == null) {
             wire.write(frame("denied")); return@coroutineScope
         }
@@ -270,23 +312,61 @@ internal class NearbySession private constructor(
         }
         require(wire.read().str("type") == "ready")
         val outgoing = Channel<JsonObject>(128)
+        val audioOutgoing = Channel<JsonObject>(4)
         val receive: (JsonObject) -> Unit = { if (!outgoing.trySend(it).isSuccess) socket.close() }
-        if (!room!!.attach(peer, peerName, receive)) { wire.write(frame("denied")); return@coroutineScope }
+        if (!localRoom.attach(peer, peerName, receive)) { wire.write(frame("denied")); return@coroutineScope }
         keys[peer] = key
+        peerOutputs[peer] = audioOutgoing
+        controlOutputs[peer] = outgoing
+        peerAddresses[peer] = socket.inetAddress
         socket.soTimeout = 25_000
-        val writer = launch { try { for (value in outgoing) { wire.write(value); if (value.str("type") == "bye") break } } finally { socket.close() } }
+        val writer = launch {
+            try {
+                while (isActive) {
+                    val value = select<JsonObject?> {
+                        outgoing.onReceiveCatching { it.getOrNull() }
+                        audioOutgoing.onReceiveCatching { it.getOrNull() }
+                    } ?: break
+                    wire.write(value)
+                    if (value.str("type") == "bye") break
+                }
+            } finally { socket.close() }
+        }
+        val audioJob = activeAudio?.let { asset ->
+            launch { if (runCatching { transmit(peer, audioOutgoing, asset) }.getOrDefault(false)) outgoing.send(frame("audioCommit") { put("id", asset.track.videoId) }) }
+        }
         try {
             while (isActive) {
                 val value = wire.read()
-                room.command(peer, value, receive)
+                if (value.str("type") in setOf("migrationReady", "migrationPrepared", "migrationDeclined")) {
+                    transferReply?.takeIf { it.first == peer && it.second == value.str("token") }?.third?.trySend(value)
+                    continue
+                }
+                if (value.str("type") == "audioNeed") {
+                    val asset = activeAudio
+                    if (asset != null && asset.track.videoId == value.str("id") && !audioAcks.containsKey(peer to asset.track.videoId)) {
+                        launch { if (runCatching { transmit(peer, audioOutgoing, asset) }.getOrDefault(false)) outgoing.send(frame("audioCommit") { put("id", asset.track.videoId) }) }
+                    }
+                    continue
+                }
+                if (value.str("type") == "audioReady") {
+                    audioAcks[peer to value.str("id")]?.complete((value["ok"] as? JsonPrimitive)?.booleanOrNull == true)
+                    continue
+                }
+                localRoom.command(peer, value, receive)
                 if (value.str("type") == "leave") break
             }
         } finally {
-            room.disconnect(peer, receive); outgoing.close(); writer.cancel(); socket.close()
+            audioJob?.cancel()
+            peerOutputs.remove(peer, audioOutgoing); audioOutgoing.close()
+            if (controlOutputs.remove(peer, outgoing)) peerAddresses.remove(peer)
+            audioAcks.entries.filter { it.key.first == peer }.forEach { it.value.complete(false) }
+            localRoom.disconnect(peer, receive); outgoing.close(); writer.cancel(); socket.close()
         }
     }
 
-    private suspend fun guestLoop(target: NearbyEndpoint) {
+    private suspend fun guestLoop(initial: NearbyEndpoint) {
+        var target = initial
         var pairedKey: ByteArray? = null
         var pairedHost: String? = null
         var deadline = 0L
@@ -294,6 +374,7 @@ internal class NearbySession private constructor(
             val socket = Socket()
             sockets.add(socket)
             var terminal = false
+            var redirected = false
             try {
                 require(isLocalPeer(target.address))
                 socket.connect(InetSocketAddress(target.address, target.port), 5_000)
@@ -335,15 +416,59 @@ internal class NearbySession private constructor(
                     out = outgoing
                     sendIncoming(welcome)
                     val writer = launch { try { for (value in outgoing) wire.write(value) } finally { socket.close() } }
+                    var lastAudioRequest = 0L
                     try {
                         while (isActive) {
                             val value = wire.read()
+                            when (value.str("type")) {
+                                "migrationOffer" -> {
+                                    launch { preparePromotion(value, outgoing) }
+                                    continue
+                                }
+                                "migrationState" -> { preparePromotionState(value, outgoing); continue }
+                                "migrationCancel" -> { cancelPromotion(value.str("token")); continue }
+                                "migrationCommit" -> {
+                                    val ready = promotion
+                                    if (ready != null && ready.token == value.str("token") && ready.restored != null) {
+                                        promotion = null
+                                        room = ready.restored
+                                        keys.clear(); keys.putAll(ready.tickets)
+                                        host = true
+                                        sendIncoming(frame("nearbyReconnecting"))
+                                        startHosting(ready.listener)
+                                        return@coroutineScope
+                                    }
+                                    continue
+                                }
+                                "migrationRedirect" -> {
+                                    val next = manualNearbyEndpoint(code, value.str("address"))
+                                    val ticket = runCatching { value.str("ticket").bytes() }.getOrNull()
+                                    val leader = value.str("host")
+                                    if (next != null && ticket?.size == 32 && leader.matches(Regex("[a-f0-9]{24}"))) {
+                                        target = next; pairedKey = ticket; pairedHost = leader
+                                        redirected = true; break
+                                    }
+                                    continue
+                                }
+                            }
+                            if (value.str("type") in setOf("audioStart", "audioChunk", "audioEnd", "audioCommit", "audioAbort")) {
+                                audioReceiver.handle(value)?.let { (id, ok) ->
+                                    outgoing.send(frame("audioReady") { put("id", id); put("ok", ok) })
+                                }
+                                continue
+                            }
+                            val track = (value["playback"] as? JsonObject)?.get("track") as? JsonObject
+                            val sharedId = track?.str("videoId")
+                            val at = SystemClock.elapsedRealtime()
+                            if (sharedId != null && NearbyAudio.valid(sharedId) && NearbyAudio.file(sharedId) == null && at - lastAudioRequest >= 5_000) {
+                                lastAudioRequest = at; outgoing.trySend(frame("audioNeed") { put("id", sharedId) })
+                            }
                             sendIncoming(value)
                             if (value.str("type") == "bye") { terminal = true; break }
                         }
                     } finally { out = null; outgoing.close(); writer.cancel(); socket.close() }
                 }
-                if (terminal) return
+                if (terminal || host) return
             } catch (cancel: CancellationException) { throw cancel }
             catch (failure: Exception) {
                 if (closed) return
@@ -351,8 +476,9 @@ internal class NearbySession private constructor(
                     sendIncoming(frame("nearbyEnded") { put("message", failure.message?.takeIf { terminal } ?: "Could not connect to nearby room.") })
                     return
                 }
-            } finally { sockets.remove(socket); runCatching { socket.close() } }
-            if (terminal || closed) return
+            } finally { audioReceiver.abort(); sockets.remove(socket); runCatching { socket.close() } }
+            if (terminal || closed || host) return
+            if (redirected) { deadline = 0L; sendIncoming(frame("nearbyReconnecting")); delay(300); continue }
             if (deadline == 0L) {
                 deadline = SystemClock.elapsedRealtime() + 40_000
                 sendIncoming(frame("nearbyReconnecting"))
@@ -363,6 +489,155 @@ internal class NearbySession private constructor(
             delay(1200)
         }
     }
+    private suspend fun preparePromotion(offer: JsonObject, outgoing: Channel<JsonObject>) {
+        val token = offer.str("token")
+        synchronized(this) {
+            if (token.length != 24 || host || promotion != null || promotionOfferToken != null) return
+            promotionOfferToken = token
+        }
+        try {
+            if (!confirm(offer.str("name"), "", migration = true) || promotionOfferToken != token) {
+                outgoing.trySend(frame("migrationDeclined") { put("token", token) }); return
+            }
+            NearbyHostService.start(context)
+            val listener = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(0)) }
+            promotion = Promotion(token, listener)
+            outgoing.send(frame("migrationReady") { put("token", token); put("port", listener.localPort) })
+            scope.launch { delay(60_000); cancelPromotion(token) }
+        } catch (e: Exception) {
+            cancelPromotion(token)
+            NearbyHostService.stop(context)
+            outgoing.trySend(frame("migrationDeclined") { put("token", token) })
+        } finally { if (promotionOfferToken == token) promotionOfferToken = null }
+    }
+
+    private fun preparePromotionState(value: JsonObject, outgoing: Channel<JsonObject>) {
+        val ready = promotion?.takeIf { it.token == value.str("token") } ?: return
+        try {
+            val snap = transferJson.decodeFromJsonElement(PartySnapshot.serializer(), value.getValue("party"))
+            val tickets = value.getValue("tickets").jsonObject.mapValues { it.value.jsonPrimitive.content.bytes() }
+            require(tickets.size <= 10 && tickets.values.all { it.size == 32 } &&
+                tickets.keys == snap.members.map { it.memberId }.filter { it != id }.toSet())
+            val social = transferJson.decodeFromJsonElement(PartySocial.serializer(), value.getValue("social"))
+            ready.restored = NearbyRoom(code, id, name, snap.maxMembers, SystemClock::elapsedRealtime).apply {
+                restoreTransfer(snap, value["locked"]?.jsonPrimitive?.booleanOrNull == true, social)
+            }
+            ready.tickets = tickets
+            outgoing.trySend(frame("migrationPrepared") { put("token", ready.token) })
+        } catch (_: Exception) {
+            cancelPromotion(ready.token)
+            outgoing.trySend(frame("migrationDeclined") { put("token", ready.token) })
+        }
+    }
+
+    private fun cancelPromotion(token: String) {
+        if (promotionOfferToken == token) {
+            promotionOfferToken = null
+            _approval.value?.takeIf { it.migration }?.decision?.complete(false)
+        }
+        val ready = promotion?.takeIf { it.token == token } ?: return
+        promotion = null
+        runCatching { ready.listener.close() }
+        if (!host) NearbyHostService.stop(context)
+    }
+
+    suspend fun transferHost(target: String) = withContext(Dispatchers.IO) {
+        check(host && !closed && activeAudio == null && !sharing.get() && transferBusy.compareAndSet(false, true)) {
+            "Finish local audio sharing before handing off a room."
+        }
+        val localRoom = requireNotNull(room)
+        val token = ConnectCrypto.randomId()
+        val replies = Channel<JsonObject>(4)
+        var committed = false
+        try {
+            val recipient = requireNotNull(controlOutputs[target]) { "Listener is unavailable." }
+            val address = requireNotNull(peerAddresses[target] as? Inet4Address) { "Host transfer requires IPv4." }
+            transferReply = Triple(target, token, replies)
+            recipient.send(frame("migrationOffer") { put("token", token); put("name", name) })
+            val ready = withTimeoutOrNull(50_000) { replies.receive() } ?: error("Host transfer timed out.")
+            check(ready.str("type") == "migrationReady") { "Listener declined hosting." }
+            val port = ready["port"]?.jsonPrimitive?.intOrNull ?: error("Invalid new host")
+            check(port in 1..65535)
+            val snapshot = localRoom.freezeForTransfer()
+            val tickets = snapshot.members.filter { it.memberId != target }.associate { it.memberId to (ConnectCrypto.nonce() + ConnectCrypto.nonce()) }
+            check(snapshot.members.any { it.memberId == target })
+            recipient.send(frame("migrationState") {
+                put("token", token); put("party", transferJson.encodeToJsonElement(PartySnapshot.serializer(), snapshot))
+                put("locked", localRoom.transferLocked())
+                put("social", transferJson.encodeToJsonElement(PartySocial.serializer(), localRoom.transferSocial()))
+                put("tickets", buildJsonObject { tickets.forEach { (member, key) -> put(member, key.b64()) } })
+            })
+            check(withTimeoutOrNull(8_000) { replies.receive() }?.str("type") == "migrationPrepared") { "New host could not prepare the room." }
+            recipient.send(frame("migrationCommit") { put("token", token) })
+            committed = true
+            tickets.forEach { (member, key) ->
+                controlOutputs[member]?.trySend(frame("migrationRedirect") {
+                    put("address", "${address.hostAddress}:$port"); put("host", target); put("ticket", key.b64())
+                })
+            }
+            withContext(NonCancellable) {
+                delay(750)
+                sendIncoming(frame("nearbyEnded") { put("message", "Hosting transferred to another listener.") })
+            }
+        } finally {
+            if (!committed) {
+                controlOutputs[target]?.trySend(frame("migrationCancel") { put("token", token) })
+                localRoom.cancelTransfer()
+            }
+            transferReply = null; replies.close(); transferBusy.set(false)
+        }
+    }
+
+    private suspend fun transmit(peer: String, channel: Channel<JsonObject>, asset: NearbyAudioAsset): Boolean =
+        audioTransferLocks.computeIfAbsent(peer) { Mutex() }.withLock { transmitLocked(peer, channel, asset) }
+
+    private suspend fun transmitLocked(peer: String, channel: Channel<JsonObject>, asset: NearbyAudioAsset): Boolean {
+        val id = asset.track.videoId
+        val ack = CompletableDeferred<Boolean>()
+        if (audioAcks.putIfAbsent(peer to id, ack) != null) return false
+        return try { withTimeoutOrNull(120_000) {
+            channel.send(frame("audioStart") {
+                put("id", id); put("size", asset.file.length()); put("sha256", asset.sha256)
+            })
+            asset.file.inputStream().buffered().use { input ->
+                val buffer = ByteArray(NEARBY_AUDIO_CHUNK)
+                var offset = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    channel.send(frame("audioChunk") {
+                        put("id", id); put("offset", offset); put("data", buffer.copyOf(count).b64())
+                    })
+                    offset += count
+                }
+            }
+            channel.send(frame("audioEnd") { put("id", id) })
+            ack.await()
+        } == true } finally { audioAcks.remove(peer to id, ack) }
+    }
+
+    suspend fun shareAudio(uri: Uri) = withContext(Dispatchers.IO) {
+        check(host && !closed && !transferBusy.get() && sharing.compareAndSet(false, true)) { "Only the nearby host can share audio." }
+        var prepared: NearbyAudioAsset? = null
+        try {
+            val asset = NearbyAudio.prepare(context, uri)
+            prepared = asset
+            val outputs = peerOutputs.entries.map { it.key to it.value }
+            val allReady = coroutineScope {
+                outputs.map { (peer, output) -> async { transmit(peer, output, asset) } }.awaitAll().all { it }
+            }
+            check(allReady && !closed) { "A listener did not finish receiving the audio. Try again." }
+            val previous = activeAudio
+            activeAudio = asset
+            room?.publishSharedAudio(asset.track)
+            previous?.let { NearbyAudio.remove(it.track.videoId) }
+            prepared = null
+        } finally {
+            prepared?.let { room?.audioStatus("audioAbort", it.track.videoId); NearbyAudio.remove(it.track.videoId) }
+            sharing.set(false)
+        }
+    }
+
     fun send(value: JsonObject): Boolean {
         if (closed) return false
         if (host) { room?.command(id, value, self); return true }
@@ -386,10 +661,16 @@ internal class NearbySession private constructor(
             _approval.value?.decision?.complete(false); _approval.value = null
         }
         // Abrupt network loss uses the grace period.
+        bluetooth.close()
+        promotion?.let { cancelPromotion(it.token) }
+        if (host) NearbyHostService.stop(context)
         registration?.let { runCatching { nsd?.unregisterService(it) } }
         runCatching { server?.close() }
         sockets.forEach { runCatching { it.close() } }
         scope.cancel(); incoming.close(); keys.clear()
+        audioReceiver.close()
+        activeAudio?.let { NearbyAudio.remove(it.track.videoId) }; activeAudio = null
+        audioAcks.values.forEach { it.complete(false) }; audioAcks.clear(); peerOutputs.clear(); controlOutputs.clear(); peerAddresses.clear(); audioTransferLocks.clear()
     }
     companion object {
         fun host(context: Context, name: String, capacity: Int) =

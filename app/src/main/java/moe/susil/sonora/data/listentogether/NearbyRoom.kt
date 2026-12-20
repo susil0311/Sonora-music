@@ -15,6 +15,11 @@ internal class NearbyRoom(
     private val created = now()
     private var maxMembers = capacity.coerceIn(2, 10)
     private var hostOnly = false
+    private var locked = false
+    private var frozen = false
+    private var sharedAudio: PartyTrack? = null
+    private var social = PartySocial()
+    private val rtts = mutableMapOf<String, Long>()
     private var playback = PartyPlayback(anchorMs = created)
     private var queue = PartyQueue()
     private val members = linkedMapOf(hostId to member(hostId, hostName, true))
@@ -35,22 +40,24 @@ internal class NearbyRoom(
     private fun currentPlayback() = playback.copy(effectivePositionMs = position())
     private fun snapshot() = PartySnapshot(code, created, maxMembers, hostOnly, members.values.toList(),
         currentPlayback(), queue, now())
+    private fun socialFrame() = emit("social") { put("social", json.encodeToJsonElement(PartySocial.serializer(), social)) }
+    private fun sendSocial() = broadcast(socialFrame())
     private fun sendMembers() = broadcast(emit("members") {
         put("members", json.encodeToJsonElement(ListSerializer(PartyMember.serializer()), members.values.toList()))
-        put("maxMembers", maxMembers); put("hostOnlyControl", hostOnly)
+        put("maxMembers", maxMembers); put("hostOnlyControl", hostOnly); put("nearbyLocked", locked)
     })
     private fun sendQueue() = emit("queue") { put("queue", json.encodeToJsonElement(PartyQueue.serializer(), queue)) }
     private fun sendState() = broadcast(emit("state") { put("playback", json.encodeToJsonElement(PartyPlayback.serializer(), currentPlayback())) })
     @Synchronized fun heartbeat() = sendState()
     @Synchronized fun attach(id: String, name: String, receive: (JsonObject) -> Unit): Boolean {
-        if (id !in members && members.size >= maxMembers) return false
+        if (id !in members && (locked || members.size >= maxMembers)) return false
         members[id] = members[id]?.copy(connected = true, lastSeenMs = now()) ?: member(id, name)
         peers[id] = receive
         receive(emit("welcome") {
             put("party", json.encodeToJsonElement(PartySnapshot.serializer(), snapshot()))
             put("you", json.encodeToJsonElement(PartyMember.serializer(), members.getValue(id)))
         })
-        sendMembers()
+        sendMembers(); receive(socialFrame())
         return true
     }
     @Synchronized fun disconnect(id: String, receive: (JsonObject) -> Unit) {
@@ -62,18 +69,122 @@ internal class NearbyRoom(
     @Synchronized fun expire() {
         val stale = members.values.filter { !it.isHost && !it.connected && now() - it.lastSeenMs > 45_000 }
         stale.forEach { member -> members.remove(member.memberId); budgets.remove(member.memberId); lastMessage.keys.removeAll { it.first == member.memberId } }
-        if (stale.isNotEmpty()) sendMembers()
+        if (stale.isNotEmpty()) { pruneSocial(); sendMembers(); sendSocial() }
     }
     @Synchronized fun end() {
         broadcast(emit("bye") { put("reason", "room_ended") })
         peers.clear(); members.clear()
     }
+    @Synchronized fun audioStatus(type: String, id: String) = broadcast(emit(type) { put("id", id) })
+    @Synchronized fun publishSharedAudio(track: PartyTrack) {
+        sharedAudio = track
+        audioStatus("audioCommit", track.videoId)
+        val upcoming = queue.items.drop(queue.index + 1).filterNot { NearbyAudio.isShared(it.videoId) }
+        list((listOf(track) + upcoming).take(100), 0)
+        update(host, track, 0, true, true)
+        broadcast(sendQueue()); sendState()
+    }
     @Synchronized fun contains(id: String): Boolean = id in members
+    @Synchronized fun canJoin(id: String): Boolean = id in members || (!frozen && !locked && members.size < maxMembers)
+    @Synchronized fun freezeForTransfer(): PartySnapshot {
+        frozen = true
+        val snap = snapshot()
+        return snap.copy(members = snap.members.filter { it.connected && !it.isHost })
+    }
+    @Synchronized fun cancelTransfer() { frozen = false }
+    @Synchronized fun transferLocked(): Boolean = locked
+    @Synchronized fun transferSocial(): PartySocial = social
+    @Synchronized fun restoreTransfer(snap: PartySnapshot, hostLocked: Boolean, sharedSocial: PartySocial) {
+        require(snap.code == code && snap.members.any { it.memberId == host } && snap.members.size <= 10)
+        require(snap.queue.items.size <= 100 && snap.queue.items.all(::safe) && snap.playback.track?.let(::safe) != false)
+        members.clear()
+        snap.members.forEach {
+            members[it.memberId] = it.copy(isHost = it.memberId == host, connected = it.memberId == host,
+                joinedAtMs = now(), lastSeenMs = now())
+        }
+        maxMembers = snap.maxMembers.coerceIn(members.size.coerceAtLeast(2), 10)
+        hostOnly = snap.hostOnlyControl
+        locked = hostLocked
+        queue = snap.queue
+        playback = snap.playback.copy(seq = snap.playback.seq + 1, positionMs = snap.playback.effectivePositionMs,
+            anchorMs = now(), updatedAtMs = now())
+        social = sharedSocial.copy(privateChat = false)
+    }
+    private fun leadMs(): Long = (150 + (rtts.values.maxOrNull() ?: 0) / 2).coerceIn(150, 450)
+    private fun pruneSocial() {
+        rtts.keys.retainAll(members.keys)
+        social = social.copy(presence = social.presence.filterKeys { it in members },
+            ballots = social.ballots.filterKeys { it in members },
+            votes = social.votes.mapValues { (_, voters) -> voters.filterKeys { it in members } })
+    }
+    private fun spendBudget(id: String): Boolean {
+        if (id == host) return true
+        val stamp = now()
+        val old = budgets[id]
+        val count = if (old == null || stamp - old.first >= 1000) 0 else old.second
+        if (count >= 40) return false
+        budgets[id] = (if (count == 0) stamp else requireNotNull(old).first) to (count + 1)
+        return true
+    }
+    private fun rankQueue(id: String) {
+        if (!social.democracy) return
+        val prefix = queue.items.take(queue.index + 1)
+        val sorted = queue.items.drop(queue.index + 1).sortedWith(
+            compareBy<PartyTrack> { it.fromAutoplay }.thenByDescending { social.votes[it.videoId]?.size ?: 0 })
+        val ranked = prefix + sorted
+        if (ranked != queue.items) { list(ranked, queue.index); updateQueue(id); broadcast(sendQueue()); sendState() }
+    }
+    private fun socialAction(id: String, frame: JsonObject) {
+        val value = frame.str("value").orEmpty()
+        val action = frame.str("action").orEmpty()
+        when (action) {
+            "presence" -> {
+                if (value !in setOf("listening", "buffering", "paused") || social.presence[id] == value) return
+                social = social.copy(presence = social.presence + (id to value))
+            }
+            "vote" -> {
+                if (queue.items.drop(queue.index + 1).none { it.videoId == value }) return
+                val voters = social.votes[value].orEmpty()
+                val changed = if (id in voters) voters - id else voters + (id to true)
+                social = social.copy(votes = social.votes + (value to changed))
+                rankQueue(id)
+            }
+            "ballot" -> {
+                if (frame.str("pollId") != social.pollId || value !in social.options) return
+                social = social.copy(ballots = social.ballots + (id to value))
+            }
+            "democracy" -> {
+                if (id != host) return
+                social = social.copy(democracy = value == "true")
+                rankQueue(id)
+            }
+            "pin" -> {
+                if (id != host || (value.isNotEmpty() && value !in messageOwners)) return
+                social = social.copy(pin = value)
+            }
+            "poll" -> {
+                if (id != host) return
+                if (value == "close") social = social.copy(question = "", options = emptyList(), ballots = emptyMap(), pollId = "")
+                else {
+                    val options = when (value) {
+                        "skip" -> listOf("Skip", "Keep playing")
+                        "next" -> queue.items.drop(queue.index + 1).map { it.title.ifBlank { it.videoId } }.distinct().take(4)
+                        else -> return
+                    }
+                    if (options.size < 2) return
+                    social = social.copy(question = if (value == "skip") "Skip this song?" else "What should we play next?",
+                        options = options, ballots = emptyMap(), pollId = java.util.UUID.randomUUID().toString())
+                }
+            }
+            else -> return
+        }
+        sendSocial()
+    }
     private fun update(id: String, track: PartyTrack? = playback.track, pos: Long = position(),
         playing: Boolean = playback.isPlaying, newTrack: Boolean = false) {
         val timestamp = now()
         playback = playback.copy(seq = playback.seq + 1, track = track, positionMs = pos.coerceIn(0, track?.durationMs?.coerceAtLeast(0) ?: Long.MAX_VALUE),
-            isPlaying = playing && track != null, anchorMs = timestamp + if (playing && track != null) 150 else 0,
+            isPlaying = playing && track != null, anchorMs = timestamp + if (playing && track != null) leadMs() else 0,
             updatedAtMs = timestamp, updatedBy = id, queueSeq = queue.seq, queueLength = queue.items.size, queueIndex = queue.index,
             startedBy = if (newTrack) id else playback.startedBy, startedByName = if (newTrack) members[id]?.displayName else playback.startedByName)
     }
@@ -84,7 +195,7 @@ internal class NearbyRoom(
     private fun nearest(items: List<PartyTrack>, videoId: String, around: Int): Int =
         items.indices.filter { items[it].videoId == videoId }.minByOrNull { kotlin.math.abs(it.toLong() - around) } ?: -1
     // Only transferable catalog IDs, never device paths or local content URIs.
-    private fun safe(track: PartyTrack): Boolean = track.videoId.matches(Regex("[A-Za-z0-9_-]{1,128}")) &&
+    private fun safe(track: PartyTrack): Boolean = (!NearbyAudio.isShared(track.videoId) || track.videoId == sharedAudio?.videoId) && track.videoId.matches(Regex("[A-Za-z0-9_-]{1,128}")) &&
         track.title.toByteArray().size <= 512 && track.artist.toByteArray().size <= 512 &&
         (track.thumbnailUrl?.toByteArray()?.size ?: 0) <= 2048 && (track.addedByName?.toByteArray()?.size ?: 0) <= 80 &&
         (track.thumbnailUrl?.startsWith("https://") != false) &&
@@ -102,11 +213,13 @@ internal class NearbyRoom(
         if (peers[id] !== receive) return
         fun error(message: String) = receive(emit("error") { put("message", message) })
         if (frame.str("type") == "ping") {
+            rtts[id] = (frame.num("rttMs") ?: 0).coerceIn(0, 600)
             receive(emit("pong") { put("clientMs", frame.num("clientMs") ?: 0); put("serverMs", now()) }); return
         }
+        if (frame.str("type") == "social") { if (!frozen && spendBudget(id)) socialAction(id, frame); return }
         if (frame.str("type") == "syncQueue") { receive(sendQueue()); return }
         if (frame.str("type") == "leave" && id != host) {
-            peers.remove(id); members.remove(id); budgets.remove(id); lastMessage.keys.removeAll { it.first == id }; sendMembers(); return
+            peers.remove(id); members.remove(id); budgets.remove(id); lastMessage.keys.removeAll { it.first == id }; pruneSocial(); sendMembers(); sendSocial(); return
         }
         if (frame.str("type") == "nearbyChat") {
             val input = runCatching { json.decodeFromJsonElement(Whisper.serializer(), frame.getValue("event")) }.getOrNull() ?: return
@@ -122,6 +235,9 @@ internal class NearbyRoom(
             val event = Whisper(input.id, input.kind, by = id, name = members[id]?.displayName.orEmpty(),
                 text = input.text, target = input.target, title = input.title, artist = input.artist,
                 trackId = input.trackId, burst = input.burst, host = id == host, clientId = input.id,
+                dedicatee = members.values.firstOrNull { it.displayName == input.dedicatee }?.displayName.orEmpty(),
+                playing = playback.track?.videoId.orEmpty(), song = playback.track?.title.orEmpty(),
+                position = if (playback.track != null) position() else -1,
                 sentAt = System.currentTimeMillis())
             if (input.kind in setOf("message", "request", "lyric")) {
                 if (input.id in messageOwners) return
@@ -132,16 +248,10 @@ internal class NearbyRoom(
             broadcast(emit("nearbyChat") { put("event", json.encodeToJsonElement(Whisper.serializer(), event)) })
             return
         }
-        if (frame.str("type") != "control") return
+        if (frame.str("type") != "control" || frozen) return
         val action = frame.str("action") ?: return
-        if (id != host) {
-            val stamp = now()
-            val old = budgets[id]
-            val count = if (old == null || stamp - old.first >= 1_000) 0 else old.second
-            if (count >= 40) return
-            budgets[id] = (if (count == 0) stamp else requireNotNull(old).first) to (count + 1)
-        }
-        if ((hostOnly || action in setOf("kick", "setMaxMembers", "setHostOnlyControl")) && id != host) {
+        if (!spendBudget(id)) return
+        if ((hostOnly || action in setOf("kick", "setMaxMembers", "setHostOnlyControl", "setNearbyLocked")) && id != host) {
             error("Only the host can use this control."); return
         }
         val oldQueue = queue.seq
@@ -200,16 +310,22 @@ internal class NearbyRoom(
                     sendMembers()
                 }
                 "setHostOnlyControl" -> { hostOnly = frame.flag("enabled"); sendMembers() }
+                "setNearbyLocked" -> { locked = frame.flag("enabled"); sendMembers() }
                 "kick" -> {
                     val target = frame.str("memberId") ?: return
                     if (target == host) return
                     peers.remove(target)?.invoke(emit("bye") { put("reason", "kicked") })
-                    members.remove(target); budgets.remove(target); lastMessage.keys.removeAll { it.first == target }; sendMembers()
+                    members.remove(target); budgets.remove(target); lastMessage.keys.removeAll { it.first == target }; pruneSocial(); sendMembers(); sendSocial()
                 }
                 else -> return
             }
         } catch (_: Exception) { error("Invalid or unsupported nearby room control."); return }
-        if (oldQueue != queue.seq) broadcast(sendQueue())
+        if (oldQueue != queue.seq) {
+            val upcomingIds = queue.items.drop(queue.index + 1).map { it.videoId }.toSet()
+            val pruned = social.votes.filterKeys { it in upcomingIds }
+            if (pruned != social.votes) { social = social.copy(votes = pruned); sendSocial() }
+            broadcast(sendQueue())
+        }
         if (oldPlayback != playback) sendState()
         broadcast(emit("activity") {
             put("action", action); put("by", members[id]?.displayName ?: "Listener"); put("atMs", System.currentTimeMillis()); put("detail", "")

@@ -460,7 +460,7 @@ private fun WhisperSheet(
                                         Text(keys.safetyCode, fontSize = 14.sp)
                                         Text("Compare this code with everyone outside Sonora before sharing sensitive messages. Check again when the group changes.", fontSize = 12.sp)
                                     }
-                                    social?.let { PartyOptions(room, it, state.you?.isHost == true, live) }
+                                    social?.let { PartyOptions(room, it, state.you?.isHost == true, live, state.local) }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(stringResource(R.string.chat_preview), Modifier.weight(1f))
                                         Switch(previews, onCheckedChange = {

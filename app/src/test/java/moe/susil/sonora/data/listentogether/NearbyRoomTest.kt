@@ -95,4 +95,56 @@ class NearbyRoomTest {
         assertEquals("kicked", guest.last("bye")["reason"]?.jsonPrimitive?.content)
         assertFalse(room.contains("guest"))
     }
+
+    @Test fun lockedRoomAllowsExistingReconnectionOnly() {
+        control("host", host, "setNearbyLocked") { put("enabled", true) }
+        assertFalse(room.canJoin("new"))
+        room.disconnect("guest", guest.receive)
+        assertTrue(room.canJoin("guest"))
+        assertTrue(room.attach("guest", "Guest", Client().receive))
+    }
+
+    @Test fun adaptiveLeadIsBounded() {
+        room.command("guest", buildJsonObject {
+            put("type", "ping"); put("clientMs", now); put("rttMs", 100000)
+        }, guest.receive)
+        select()
+        assertEquals(now + 450L, playback(host).anchorMs)
+    }
+
+    @Test fun plannedHandoffKeepsTrackAndQueue() {
+        select()
+        control("host", host, "setQueue") {
+            put("queue", Json.encodeToJsonElement(ListSerializer(PartyTrack.serializer()), listOf(track("video123"), track("video456"))))
+            put("queueIndex", 0)
+        }
+        val snap = room.freezeForTransfer()
+        val successor = NearbyRoom("ABCDEF", "guest", "Guest", 3) { now + 5000 }
+        successor.restoreTransfer(snap, false, PartySocial())
+        val promoted = Client()
+        assertTrue(successor.attach("guest", "Guest", promoted.receive))
+        val welcome = promoted.last("welcome")
+        val restored = Json.decodeFromJsonElement(PartySnapshot.serializer(), welcome.getValue("party"))
+        val you = Json.decodeFromJsonElement(PartyMember.serializer(), welcome.getValue("you"))
+        assertTrue(you.isHost)
+        assertEquals("video123", restored.playback.track?.videoId)
+        assertEquals(snap.queue, restored.queue)
+        assertFalse(successor.contains("host"))
+    }
+
+    @Test fun democracyRanksUpcomingWithoutInterruptingCurrentTrack() {
+        select()
+        control("host", host, "setQueue") {
+            put("queue", Json.encodeToJsonElement(ListSerializer(PartyTrack.serializer()), listOf(track("video123"), track("video456"), track("video789"))))
+            put("queueIndex", 0)
+        }
+        fun social(id: String, client: Client, action: String, value: String) = room.command(id, buildJsonObject {
+            put("type", "social"); put("action", action); put("value", value)
+        }, client.receive)
+        social("host", host, "democracy", "true")
+        social("guest", guest, "vote", "video789")
+        val updated = Json.decodeFromJsonElement(PartyQueue.serializer(), host.last("queue").getValue("queue"))
+        assertEquals(listOf("video123", "video789", "video456"), updated.items.map { it.videoId })
+        assertEquals("video123", playback(host).track?.videoId)
+    }
 }

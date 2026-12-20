@@ -1,6 +1,9 @@
 package moe.susil.sonora.playback
 
 import android.os.SystemClock
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import moe.susil.sonora.data.listentogether.NearbyAudio
 import androidx.media3.common.Player
 import moe.susil.sonora.data.DebugLog as Log
 import moe.susil.sonora.data.listentogether.ListenTogether
@@ -191,6 +194,21 @@ class PartySync(
     private var driftCooldownUntilMs = 0L
 
     private var lastPartyCode: String? = null
+    private var savedNearbySpeed: Float? = null
+    private fun clearNearbyCorrection() {
+        val speed = savedNearbySpeed ?: return
+        savedNearbySpeed = null
+        player()?.setPlaybackSpeed(speed)
+    }
+    // Small drift is corrected gradually instead of flushing the decoder with a seek.
+    private fun correctNearbyDrift(exo: Player, drift: Long): Boolean {
+        if (abs(drift) > 750L) { clearNearbyCorrection(); return false }
+        if (abs(drift) < 85L) { clearNearbyCorrection(); return true }
+        if (savedNearbySpeed == null) savedNearbySpeed = exo.playbackParameters.speed
+        val speed = (1f - drift / 20_000f).coerceIn(.975f, 1.025f)
+        if (abs(exo.playbackParameters.speed - speed) > .002f) exo.setPlaybackSpeed(speed)
+        return true
+    }
 
     fun start() {
         jobs += scope.launch {
@@ -237,6 +255,7 @@ class PartySync(
     }
 
     fun stop() {
+        clearNearbyCorrection()
         jobs.forEach(Job::cancel)
         jobs.clear()
         loadJob?.cancel()
@@ -525,6 +544,7 @@ class PartySync(
     private fun reconcile() {
         val party = ListenTogether.state.value
         if (!party.canSyncPlayback) {
+            clearNearbyCorrection()
             cancelPrivateRejoin()
             loadingVideoId = null
             focusLost = false
@@ -548,7 +568,7 @@ class PartySync(
         // this player into place and pressing play, which takes the audio back
         // off whatever the listener just started — so this device follows
         // nothing until its own user asks it to. See [focusLost].
-        if (focusLost) return
+        if (focusLost) { clearNearbyCorrection(); return }
         val target = party.playback
         val track = target.track ?: run {
             seedEmptyParty(party)
@@ -569,6 +589,7 @@ class PartySync(
         // until playback returns to something with a catalogue id.
         val currentItem = exo.currentMediaItem
         if (isDeviceFileId(currentItem?.mediaId)) {
+            clearNearbyCorrection()
             deferredPlayPending = false
             startJob?.cancel()
             val request = privateRejoin
@@ -588,6 +609,7 @@ class PartySync(
         privateRejoin = null
 
         if (exo.currentMediaItem?.mediaId != track.videoId) {
+            clearNearbyCorrection()
             load(party)
             return
         }
@@ -599,6 +621,7 @@ class PartySync(
         // queue behind it is kept — and everything below it is sound: starting
         // the player, and chasing a playhead nobody here can hear.
         if (locallyPaused) {
+            clearNearbyCorrection()
             // Nothing below here will start this device while the pause holds,
             // so a resume still waiting on the party is never going to be
             // answered — and the transport would draw that wait for as long as
@@ -608,6 +631,7 @@ class PartySync(
         }
 
         if (!target.isPlaying) {
+            clearNearbyCorrection()
             deferredPlayPending = false
             if (exo.playWhenReady) exo.pause()
             // Held where the party paused it, so that everybody resumes from the
@@ -667,6 +691,7 @@ class PartySync(
         // `currentPosition` is where it will resume rather than where it is, so
         // the party runs on and this reads as drift that is not there.
         if (exo.playbackState != Player.STATE_READY) {
+            clearNearbyCorrection()
             driftStrikes = 0
             return
         }
@@ -695,11 +720,16 @@ class PartySync(
 
             if (isPlaybackAnchorChanged && abs(drift) > ALIGN_TOLERANCE_MS) {
                 Log.i(TAG, "aligning ${drift}ms onto party control ${target.seq}")
+                clearNearbyCorrection()
                 exo.seekTo(want)
                 return
             }
         }
-        if (abs(drift) <= DRIFT_LIMIT_MS) {
+        if (party.local && correctNearbyDrift(exo, drift)) {
+            driftStrikes = 0
+            return
+        }
+        if (abs(drift) <= (if (party.local) 750L else DRIFT_LIMIT_MS)) {
             driftStrikes = 0
             return
         }
@@ -753,7 +783,8 @@ class PartySync(
             // asks [moe.susil.sonora.download.Downloads] whether each track is
             // already on disk, which is a stat per downloaded song. See
             // [MediaController.playSongs], which moves it for the same reason.
-            val items = withContext(Dispatchers.Default) { queue.map { it.toSong().toMediaItem() } }
+            val items = withContext(Dispatchers.Default) { queue.mapNotNull { it.toRoomItem() } }
+            if (items.size != queue.size) { loadingVideoId = null; return@launch }
             val latest = ListenTogether.state.value
             if (!latest.canSyncPlayback || latest.code != party.code || latest.playback.track?.videoId != track.videoId ||
                 loadingVideoId != track.videoId
@@ -1002,6 +1033,10 @@ class PartySync(
 
     // Detach sync without touching the player's current item, clock or play intent.
     private fun onLeftParty() {
+        clearNearbyCorrection()
+        if (!ListenTogether.state.value.inParty) player()?.let { exo ->
+            if (NearbyAudio.isShared(exo.currentMediaItem?.mediaId)) { exo.pause(); exo.clearMediaItems() }
+        }
         loadJob?.cancel()
         publishJob?.cancel()
         startJob?.cancel()
@@ -1031,6 +1066,7 @@ class PartySync(
         if (partyIndex < 0) return
 
         val desiredUpcoming = partyQueue.subList(partyIndex + 1, partyQueue.size).take(MAX_PARTY_UPCOMING_QUEUE)
+        if (desiredUpcoming.any { NearbyAudio.isShared(it.videoId) && NearbyAudio.file(it.videoId) == null }) return
         val desiredUpcomingIds = desiredUpcoming.map { it.videoId }
 
         val localUpcomingIds = (currentIndex + 1 until exo.mediaItemCount).map {
@@ -1042,7 +1078,7 @@ class PartySync(
             // never rewrite the timeline. Adding after the active item keeps
             // its decoder and audio renderer untouched on every device.
             if (desiredUpcomingIds.startsWith(localUpcomingIds)) {
-                exo.addMediaItems(desiredUpcoming.drop(localUpcomingIds.size).map { it.toSong().toMediaItem() })
+                exo.addMediaItems(desiredUpcoming.drop(localUpcomingIds.size).mapNotNull { it.toRoomItem() })
             } else if (localUpcomingIds.startsWith(desiredUpcomingIds)) {
                 // Likewise, trimming only the tail leaves the active source alone.
                 exo.removeMediaItems(currentIndex + 1 + desiredUpcomingIds.size, exo.mediaItemCount)
@@ -1066,7 +1102,7 @@ class PartySync(
                     exo.replaceMediaItems(
                         currentIndex + 1,
                         exo.mediaItemCount,
-                        desiredUpcoming.map { it.toSong().toMediaItem() },
+                        desiredUpcoming.mapNotNull { it.toRoomItem() },
                     )
                 }
             }
@@ -1258,4 +1294,12 @@ internal fun detectSingleMove(
         }
     }
     return null
+}
+
+/** Shared audio has an opaque room ID and an app-private verified local file on this device. */
+private fun PartyTrack.toRoomItem(): MediaItem? {
+    val item = toSong().toMediaItem()
+    if (!NearbyAudio.isShared(videoId)) return item
+    val file = NearbyAudio.file(videoId) ?: return null
+    return item.buildUpon().setUri(Uri.fromFile(file)).setCustomCacheKey(null).build()
 }

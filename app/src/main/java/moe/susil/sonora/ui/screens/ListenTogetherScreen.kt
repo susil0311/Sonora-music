@@ -548,6 +548,7 @@ fun ListenTogetherScreen(
                 onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
                 onKick = ListenTogether::kick,
             )
+            if (state.local) { NearbyInvitePanel(state, shareInvite); NearbyAudioPanel(state, scope); NearbyHandoffPanel(state, scope); NearbyDedicationPanel(state) }
             // Inside the party branch on purpose. A log of who skipped what is
             // a thing to look back over while a party is running; on the page
             // that offers to start one it is a list of somebody else's evening,
@@ -869,7 +870,14 @@ private fun InAParty(
                         },
                         onClick = { onSetHostOnlyControl(!state.hostOnlyControl) },
                     )
-                    state.whispers?.let { room ->
+                    if (state.local) {
+                        RowDivider()
+                        SettingsRow(icon = SfIcons.Lock, title = stringResource(R.string.party_nearby_lock),
+                            subtitle = stringResource(R.string.party_nearby_lock_help),
+                            trailing = { IosSwitch(checked = state.nearbyLocked, onCheckedChange = ListenTogether::lockNearbyRoom) },
+                            onClick = { ListenTogether.lockNearbyRoom(!state.nearbyLocked) })
+                    }
+                    if (!state.local) state.whispers?.let { room ->
                         val social by room.social.collectAsStateWithLifecycle()
                         social?.let { options ->
                             RowDivider()
@@ -889,9 +897,13 @@ private fun InAParty(
             }
             RowDivider()
         }
+        val presence = state.whispers?.let { room ->
+            val social by room.social.collectAsStateWithLifecycle()
+            social?.presence
+        }.orEmpty()
         state.members.forEachIndexed { index, member ->
             if (index > 0) RowDivider()
-            MemberRow(member = member, isYou = member.memberId == state.you?.memberId, canKick = state.you?.isHost == true && !member.isHost, onKick = { onKick(member.memberId) })
+            MemberRow(member = member, isYou = member.memberId == state.you?.memberId, canKick = state.you?.isHost == true && !member.isHost, onKick = { onKick(member.memberId) }, presence = if (state.local) presence[member.memberId] else null)
         }
     }
 
@@ -951,7 +963,7 @@ private fun connectionLine(state: ListenTogether.State): String = when {
 }
 
 @Composable
-private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = false, onKick: () -> Unit = {}) {
+private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = false, onKick: () -> Unit = {}, presence: String? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -995,6 +1007,13 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             // "Away" rather than "offline": the slot is still theirs, and the
             // server holds it through a grace period precisely so a tunnel or a
             // locked screen does not read to everyone else as leaving.
+            if (member.connected && presence != null) {
+                Text(stringResource(when (presence) {
+                    "buffering" -> R.string.party_nearby_buffering
+                    "paused" -> R.string.party_nearby_paused
+                    else -> R.string.party_nearby_listening
+                }), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (!member.connected) {
                 Text(
                     text = stringResource(R.string.listen_together_away),

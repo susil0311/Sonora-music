@@ -192,6 +192,7 @@ object ListenTogether {
         val whispers: WhisperRoom? = null,
         val chatConnected: Boolean = false,
         val local: Boolean = false,
+        val nearbyLocked: Boolean = false,
     ) {
         val inParty: Boolean get() = code != null
         // Membership survives a network outage. Playback authority requires a fresh welcome.
@@ -258,6 +259,20 @@ object ListenTogether {
 
     private val recap = MutableStateFlow<SessionRecap?>(null)
     val lastSession = recap.asStateFlow()
+    private val _nearbyHistory = MutableStateFlow<List<NearbyHistoryEntry>>(emptyList())
+    internal val nearbyHistory = _nearbyHistory.asStateFlow()
+    private val nearbyHistoryKey = "nearby_session_history"
+    internal fun clearNearbyHistory() {
+        _nearbyHistory.value = emptyList()
+        prefs.edit().remove(nearbyHistoryKey).apply()
+    }
+    private fun saveNearbyHistory(summary: SessionRecap?) {
+        if (summary == null) return
+        val entry = NearbyHistoryEntry(System.currentTimeMillis(), summary.elapsedMs, summary.plays, summary.people.size,
+            summary.favourite ?: summary.tracks.lastOrNull()?.title)
+        _nearbyHistory.update { (listOf(entry) + it).take(10) }
+        prefs.edit().putString(nearbyHistoryKey, json.encodeToString(kotlinx.serialization.builtins.ListSerializer(NearbyHistoryEntry.serializer()), _nearbyHistory.value)).apply()
+    }
     fun dismissRecap() { recap.value = null }
 
     private val _state = MutableStateFlow(State())
@@ -729,6 +744,10 @@ object ListenTogether {
     fun init(context: Context) {
         appContext = context.applicationContext
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        _nearbyHistory.value = runCatching {
+            json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(NearbyHistoryEntry.serializer()),
+                prefs.getString(nearbyHistoryKey, "[]").orEmpty()).take(10)
+        }.getOrDefault(emptyList())
         _nickname.value = prefs.getString(KEY_NICKNAME, null).orEmpty()
         val rawSaved = prefs.getString(KEY_SERVER, null)?.trim().orEmpty()
         val normalizedSaved = when (val res = parseAndNormalizeServerUrl(rawSaved)) {
@@ -865,6 +884,17 @@ object ListenTogether {
     internal fun selectNearby(value: Boolean) { _nearbyMode.value = value }
     private val _nearbyApproval = MutableStateFlow<NearbyApproval?>(null)
     internal val nearbyApproval = _nearbyApproval.asStateFlow()
+    internal suspend fun transferNearbyHost(memberId: String): Result<Unit> = runCatching {
+        requireNotNull(nearbySession) { "No nearby room." }.transferHost(memberId)
+    }.onFailure { if (it is CancellationException) throw it }
+
+    internal suspend fun shareNearbyAudio(uri: android.net.Uri): Result<Unit> = runCatching {
+        val local = requireNotNull(nearbySession) { "No nearby room." }
+        local.shareAudio(uri)
+    }.onFailure { if (it is CancellationException) throw it }
+    internal fun nearbyInvites(): List<String> = nearbySession?.let { local ->
+        local.manualAddresses().map { NearbyInvite.url(local.code, it) }
+    }.orEmpty()
 
     internal suspend fun createNearby(name: String, capacity: Int = 5): Result<String> =
         openNearby { NearbySession.host(appContext, name.trim().take(80), capacity) }
@@ -892,7 +922,7 @@ object ListenTogether {
                     val pings = launch {
                         while (isActive) {
                             if (nearbySession === local) local.send(buildJsonObject {
-                                put("type", "ping"); put("clientMs", clock.nowMs())
+                                put("type", "ping"); put("clientMs", clock.nowMs()); put("rttMs", _state.value.roundTripMs)
                             })
                             delay(if (_state.value.clockSynced) 5000 else 300)
                         }
@@ -1228,6 +1258,7 @@ object ListenTogether {
                 socketJob = null
                 clock.reset()
                 recap.value = _state.value.whispers?.stats?.finish()
+                saveNearbyHistory(recap.value)
                 _state.value = State()
                 if (expectedToken == null) local.leave() else local.close()
                 return@withContext
@@ -1319,9 +1350,29 @@ object ListenTogether {
         send(frame)
     }
 
+    internal fun dedicateNearby(memberId: String) {
+        val current = state.value
+        if (!current.local || !current.canMessage) return
+        val member = current.members.firstOrNull { it.memberId == memberId } ?: return
+        val track = current.playback.track ?: return
+        val event = Whisper(UUID.randomUUID().toString(), "message", text = "This song is for you.",
+            trackId = track.videoId, title = track.title, artist = track.artist, dedicatee = member.displayName)
+        nearbySession?.send(buildJsonObject { put("type", "nearbyChat"); put("event", json.encodeToJsonElement(Whisper.serializer(), event)) })
+    }
+
+    internal fun lockNearbyRoom(value: Boolean) {
+        if (state.value.local && state.value.you?.isHost == true) control("setNearbyLocked") { put("enabled", value) }
+    }
+
     fun social(room: WhisperRoom, action: String, value: String, pollId: String = "") {
         val current = state.value
         if (current.whispers !== room || !current.canMessage || room.social.value == null) return
+        if (current.local) {
+            nearbySession?.send(buildJsonObject {
+                put("type", "social"); put("action", action); put("value", value); put("pollId", pollId)
+            })
+            return
+        }
         messagingSocket()?.outgoing?.trySend(Frame.Text(buildJsonObject {
             put("type", "social")
             put("action", action)
@@ -1863,6 +1914,7 @@ object ListenTogether {
                         members = members,
                         maxMembers = maxMembers,
                         hostOnlyControl = hostOnly,
+                        nearbyLocked = frame["nearbyLocked"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: current.nearbyLocked,
                         // This frame is the only place a promotion is ever
                         // announced — the server hands the role to an arbitrary
                         // survivor when a host leaves and says so nowhere else.

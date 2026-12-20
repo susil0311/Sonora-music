@@ -16,6 +16,9 @@ data class PartySocial(
     val pollId: String = "",
 )
 
+@Serializable
+internal data class NearbyHistoryEntry(val endedAtMs: Long, val elapsedMs: Long, val plays: Int, val listeners: Int, val favourite: String?)
+
 data class SessionRecap(
     val elapsedMs: Long,
     val people: List<PartyMember>,

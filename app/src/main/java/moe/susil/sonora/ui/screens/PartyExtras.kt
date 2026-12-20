@@ -71,19 +71,21 @@ internal fun PartyBackdrop(accent: Color, ambient: Boolean, reduced: Boolean) {
 }
 
 @Composable
-internal fun PartyOptions(room: WhisperRoom, social: PartySocial, host: Boolean, live: Boolean) {
+internal fun PartyOptions(room: WhisperRoom, social: PartySocial, host: Boolean, live: Boolean, nearby: Boolean = false) {
     if (host) {
+        if (!nearby) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Allow private chat", Modifier.weight(1f))
             Switch(social.privateChat, { ListenTogether.social(room, "privateChat", it.toString()) }, enabled = live)
         }
         Text("Members can message each other. Turning this off clears private threads on connected devices.", fontSize = 12.sp)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Democratic queue", Modifier.weight(1f))
             Switch(social.democracy, { ListenTogether.social(room, "democracy", it.toString()) }, enabled = live)
         }
         Text("Upvotes reorder upcoming songs. The current song keeps playing.", fontSize = 12.sp)
-    } else {
+    } else if (!nearby) {
         Text(if (social.privateChat) "Open the Private tab to message a listener." else "Private chat is off. Only the host can enable it.")
     }
 }
