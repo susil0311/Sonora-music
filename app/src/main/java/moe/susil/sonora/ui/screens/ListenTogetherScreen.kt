@@ -44,7 +44,9 @@ import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -136,6 +138,8 @@ fun ListenTogetherScreen(
      */
     onEditServer: () -> Unit,
     modifier: Modifier = Modifier,
+    privatePlayback: Boolean = false,
+    onRejoinRoomPlayback: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -476,6 +480,41 @@ fun ListenTogetherScreen(
                 },
             )
         } else {
+            if (privatePlayback) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET),
+                    shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                ) {
+                    Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.listen_together_private_status),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            stringResource(
+                                if (state.playback.track == null) R.string.listen_together_private_empty_room
+                                else R.string.listen_together_private_status_body,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(
+                            onClick = onRejoinRoomPlayback,
+                            enabled = state.canSyncPlayback && state.playback.track != null,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+                        ) {
+                            Text(stringResource(R.string.listen_together_rejoin_playback))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
             InAParty(
                 state = state,
                 onCopy = { clipboard.setText(AnnotatedString(state.code.orEmpty())) },

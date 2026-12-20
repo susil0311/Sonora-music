@@ -125,6 +125,7 @@ class PartySync(
 
     /** Guards against re-issuing a load for a track already being loaded. */
     private var loadingVideoId: String? = null
+    private var privateRejoin: PrivateRoomRejoin? = null
 
     /**
      * The last party control this device has put itself exactly on.
@@ -193,6 +194,9 @@ class PartySync(
 
     fun start() {
         jobs += scope.launch {
+            PrivateRoomPlayback.rejoinRequests.collect { request -> rejoinPrivatePlayback(request) }
+        }
+        jobs += scope.launch {
             ListenTogether.state
                 // A new state, or leaving/joining. Not every field: this exists
                 // to react promptly to a control, and the round-trip counter
@@ -238,6 +242,36 @@ class PartySync(
         loadJob?.cancel()
         publishJob?.cancel()
         startJob?.cancel()
+        privateRejoin = null
+    }
+
+    private fun rejoinPrivatePlayback(request: PrivateRoomRejoin) {
+        val party = ListenTogether.state.value
+        val item = player()?.currentMediaItem ?: return
+        if (!party.canSyncPlayback || party.playback.track == null ||
+            !request.matches(party.code, item.mediaId, item.queueEntryId)
+        ) return
+        if (privateRejoin == request) return
+        cancelPendingPlaybackSelection()
+        publishJob?.cancel()
+        startJob?.cancel()
+        loadJob?.cancel()
+        loadingVideoId = null
+        deferredPlayPending = false
+        locallyPaused = false
+        focusLost = false
+        rejoining = false
+        reconcileQuietUntilMs = 0L
+        alignedSeq = -1L
+        privateRejoin = request
+        reconcile()
+    }
+
+    private fun cancelPrivateRejoin() {
+        if (privateRejoin == null) return
+        privateRejoin = null
+        loadJob?.cancel()
+        loadingVideoId = null
     }
 
     /**
@@ -249,6 +283,8 @@ class PartySync(
      * would put three controls on the wire for one tap.
      */
     fun onLocalIntent() {
+        // A new manual action supersedes a rejoin still building its queue.
+        cancelPrivateRejoin()
         val party = ListenTogether.state.value
         if (!party.canSyncPlayback) return
         // Nothing this device does while the host holds control is the party's
@@ -326,6 +362,7 @@ class PartySync(
         ) {
             Log.i(TAG, "another app took the audio; dropping out of the party until asked back")
             focusLost = true
+            cancelPrivateRejoin()
             deferredPlayPending = false
             startJob?.cancel()
         }
@@ -365,6 +402,15 @@ class PartySync(
         val party = ListenTogether.state.value
         if (!party.controlsLocked) return false
         val exo = player() ?: return false
+        if (isDeviceFileId(exo.currentMediaItem?.mediaId)) {
+            cancelPrivateRejoin()
+            deferredPlayPending = false
+            startJob?.cancel()
+            // Host-only controls restrict the shared session, not the file
+            // already playing privately on this device. Never seek it to a room position.
+            if (playing) exo.play() else exo.pause()
+            return true
+        }
         if (playing) {
             locallyPaused = false
             // Nothing to join while the party itself is paused. Starting here
@@ -420,6 +466,13 @@ class PartySync(
      */
     fun shouldDeferPlay(): Boolean {
         val party = ListenTogether.state.value
+        val exo = player()
+        val currentId = exo?.currentMediaItem?.mediaId
+        if (isDeviceFileId(currentId)) {
+            deferredPlayPending = false
+            startJob?.cancel()
+            return false
+        }
         if (!party.canSyncPlayback) return false
         if (!party.clockSynced) return false
         // Already going, so there is nothing to hold back: `play()` on a player
@@ -434,7 +487,8 @@ class PartySync(
         // decide, and `isPlaying` is false while a player buffers — which is
         // exactly what replacing an item makes it do. A quality upgrade landing
         // mid-track is the common one.
-        if (player()?.playWhenReady == true) return false
+        if (!shouldWaitForRoomStart(party.canSyncPlayback, party.clockSynced,
+                exo?.playWhenReady == true, currentId)) return false
         deferredPlayPending = true
         deferredPlayFallback()
         return true
@@ -471,6 +525,7 @@ class PartySync(
     private fun reconcile() {
         val party = ListenTogether.state.value
         if (!party.canSyncPlayback) {
+            cancelPrivateRejoin()
             loadingVideoId = null
             focusLost = false
             rejoining = false
@@ -512,7 +567,25 @@ class PartySync(
         // content:// URI and this device should not be yanked off the file
         // somebody deliberately chose, so the two are simply left uncoupled
         // until playback returns to something with a catalogue id.
-        if (exo.currentMediaItem?.toSong()?.isDeviceFile() == true) return
+        val currentItem = exo.currentMediaItem
+        if (isDeviceFileId(currentItem?.mediaId)) {
+            deferredPlayPending = false
+            startJob?.cancel()
+            val request = privateRejoin
+            if (request?.matches(party.code, currentItem?.mediaId, currentItem?.queueEntryId) == true) {
+                load(party)
+            } else {
+                cancelPrivateRejoin()
+                // A room load started before a private selection must not
+                // replace that file after finishing its background mapping.
+                if (loadingVideoId != null) {
+                    loadJob?.cancel()
+                    loadingVideoId = null
+                }
+            }
+            return
+        }
+        privateRejoin = null
 
         if (exo.currentMediaItem?.mediaId != track.videoId) {
             load(party)
@@ -660,7 +733,7 @@ class PartySync(
      */
     private fun load(party: ListenTogether.State) {
         val track = party.playback.track ?: return
-        if (loadingVideoId == track.videoId) return
+        if (loadingVideoId == track.videoId && loadJob?.isActive == true) return
         loadingVideoId = track.videoId
         loadJob?.cancel()
         loadJob = scope.launch {
@@ -691,6 +764,21 @@ class PartySync(
                 // again rather than believing this track is already on its way.
                 loadingVideoId = null
                 return@launch
+            }
+            val currentItem = exo.currentMediaItem
+            val request = privateRejoin
+            val hasPrivateFile = isDeviceFileId(currentItem?.mediaId)
+            val authorisedRejoin = request?.matches(latest.code, currentItem?.mediaId, currentItem?.queueEntryId) == true
+            if ((hasPrivateFile || request != null) && !authorisedRejoin) {
+                privateRejoin = null
+                loadingVideoId = null
+                return@launch
+            }
+            if (authorisedRejoin) {
+                // Never let playWhenReady from the private file force a
+                // premature start while the shared track is paused or scheduled.
+                privateRejoin = null
+                exo.pause()
             }
             // Read after the build, not before: assembling a long queue takes
             // real time, and the party's playhead has moved on by exactly that
@@ -760,7 +848,7 @@ class PartySync(
         // runs on every pause and seek, on a queue that can be hundreds long.
         val rawLocalItems = (0 until exo.mediaItemCount)
             .map { exo.getMediaItemAt(it) }
-            .filterNot { it.mediaId.startsWith("content://") || it.mediaId.startsWith("file://") }
+            .filterNot { isDeviceFileId(it.mediaId) }
 
         val rawTrackIndex = rawLocalItems.indexOfFirst { it.mediaId == track.videoId }
         val localItems = if (rawTrackIndex >= 0) {
@@ -918,6 +1006,7 @@ class PartySync(
         publishJob?.cancel()
         startJob?.cancel()
         loadingVideoId = null
+        privateRejoin = null
         queueDragDirty = false
         queueDragActive = false
         reconcileQuietUntilMs = 0L
@@ -1106,18 +1195,6 @@ class PartySync(
  * what lets two people in a party be on different sources and still be in the
  * same place in the same song.
  */
-/**
- * Whether this is a file on the device rather than a track from a catalogue.
- *
- * Asked of the *id*, not of where the bytes are coming from, and the difference
- * matters: a downloaded catalogue track also plays off disk, but it has a real
- * id, so every other device in the party can find and stream it. Only something
- * whose whole identity is a `content://` or `file://` URI is unshareable — that
- * URI names a row in this device's media store and nothing at all anywhere else.
- */
-private fun Song.isDeviceFile(): Boolean =
-    videoId.startsWith("content://") || videoId.startsWith("file://")
-
 internal fun Song.toPartyTrack(playerDurationMs: Long): PartyTrack = PartyTrack(
     videoId = videoId,
     title = title,

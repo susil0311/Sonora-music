@@ -4486,6 +4486,8 @@ class PlaybackService : MediaLibraryService() {
             return
         }
         val current = exoPlayer.currentMediaItem?.toSong() ?: return
+        // Private file playback must never seed or append a shared radio queue.
+        if (party.inParty && current.isDeviceFile()) return
         if (AppSettings.dontRepeatSuggestions.value) sessionSongHistory[current.videoId] = current
         // In a party the server's queue is the one being topped up, and this
         // player's copy of it lags behind by however long reconcile is held off
@@ -4648,6 +4650,9 @@ class PlaybackService : MediaLibraryService() {
         partyAutoplayLock.withLock {
             withContext(NonCancellable) {
                 val party = ListenTogether.state.value
+                // A previously started top-up may have waited on the mutex
+                // while the listener moved to private playback.
+                if (!party.inParty || isDeviceFileId(player?.currentMediaItem?.mediaId)) return@withContext false
                 val waiting = partyUpcomingAfter(party.queue, party.playback, currentId)
                 val waitingIds = waiting.mapTo(HashSet()) { it.videoId }
                 val room = MAX_QUEUED_AUTOPLAY - waiting.count { it.fromAutoplay }

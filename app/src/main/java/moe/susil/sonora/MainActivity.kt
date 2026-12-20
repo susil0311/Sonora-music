@@ -82,6 +82,8 @@ import androidx.compose.material.icons.rounded.Upgrade
 import moe.susil.sonora.data.listentogether.ServerConnectionState
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -219,6 +221,11 @@ import moe.susil.sonora.playback.BoundedContextRequests
 import moe.susil.sonora.playback.playbackQueueRequests
 import moe.susil.sonora.playback.cancelPendingPlaybackSelection
 import moe.susil.sonora.playback.StableSessionPlayer
+import moe.susil.sonora.playback.PrivateRoomPlayback
+import moe.susil.sonora.playback.isDeviceFile
+import moe.susil.sonora.playback.isDeviceFileId
+import moe.susil.sonora.playback.needsPrivatePlaybackConfirmation
+import moe.susil.sonora.playback.privateDeviceQueue
 import moe.susil.sonora.playback.LinkRequest
 import moe.susil.sonora.playback.MusicLink
 import moe.susil.sonora.playback.OriginalVersion
@@ -1310,6 +1317,11 @@ private fun SonoraApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+    val privateRoomPlayback = partyState.inParty && isDeviceFileId(player.song?.videoId)
+    var privatePlaybackConfirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    LaunchedEffect(partyState.code) {
+        if (privatePlaybackConfirmation?.first != partyState.code) privatePlaybackConfirmation = null
+    }
     val autoplayRequest by QueueAutoplayStatus.current.collectAsStateWithLifecycle()
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].
@@ -1329,6 +1341,7 @@ private fun SonoraApp(
     val playPauseBusy = player.isLoading || awaitingPartyStart || selectionPending
     val playPauseRequested = player.playRequested || selectionPending
     val partyPresence = when {
+        privateRoomPlayback -> "paused"
         player.isLoading -> "buffering"
         player.isPlaying -> "listening"
         else -> "paused"
@@ -1356,6 +1369,9 @@ private fun SonoraApp(
     val showQueueNotice: (String) -> Unit = { message ->
         queueNoticeId += 1
         queueNotice = QueueActionNotice(queueNoticeId, message)
+    }
+    LaunchedEffect(privateRoomPlayback) {
+        if (privateRoomPlayback) showQueueNotice(context.getString(R.string.listen_together_private_notice))
     }
     LaunchedEffect(appForeground, player.error, player.song?.videoId, player.queueIndex) {
         if (!appForeground) return@LaunchedEffect
@@ -1408,7 +1424,8 @@ private fun SonoraApp(
             // through MediaController so party/cast transport rules are retained.
             val transport = StableSessionPlayer.running?.current ?: c
             val requested = playbackRequested(transport.playWhenReady, transport.playbackState)
-            if (ListenTogether.awaitingStart.value) {
+            val playingDeviceFile = isDeviceFileId(transport.currentMediaItem?.mediaId)
+            if (ListenTogether.awaitingStart.value && !playingDeviceFile) {
                 // The party owns this scheduled start; do not send a second resume.
                 return@let
             }
@@ -1419,7 +1436,7 @@ private fun SonoraApp(
                 playRequestGeneration++
                 topPickJob?.cancel()
                 c.pause()
-            } else if (party.controlsLocked && !party.playback.isPlaying && !requested) {
+            } else if (party.controlsLocked && !party.playback.isPlaying && !requested && !playingDeviceFile) {
                 showHostOnlyNotice()
             } else if (requested) {
                 playRequestGeneration++
@@ -1810,8 +1827,21 @@ private fun SonoraApp(
         boundedContext: Boolean = false,
         continuationToken: String? = null,
         startAtMs: Long = 0L,
+        confirmedPrivate: Boolean = false,
     ) {
         val requestedAtMs = SystemClock.elapsedRealtime()
+        val chosen = allSongs.getOrNull(allIndex) ?: return
+        val room = ListenTogether.state.value
+        val currentId = StableSessionPlayer.running?.current?.currentMediaItem?.mediaId
+            ?: controller?.currentMediaItem?.mediaId
+        if (!confirmedPrivate && needsPrivatePlaybackConfirmation(room.inParty, chosen.videoId, currentId)) {
+            if (refusedByHost()) return
+            val code = room.code ?: return
+            privatePlaybackConfirmation = code to {
+                playFrom(allSongs, allIndex, source, boundedContext, continuationToken, startAtMs, confirmedPrivate = true)
+            }
+            return
+        }
         // A Spotify page lists songs it has not found on YouTube Music yet (or
         // never will); those can't be queued, so play the rest in their order.
         if (allSongs.getOrNull(allIndex)?.isUnresolvedSpotify != false) return
@@ -1824,6 +1854,24 @@ private fun SonoraApp(
             val c = controller ?: return@launch
             if (ListenTogether.state.value.inParty) {
                 val selectedSong = songs.getOrNull(index) ?: return@launch
+                if (selectedSong.isDeviceFile()) {
+                    // Keep the device-only context separate from the room's queue.
+                    // Reaching its end must not move everyone to the room's next song.
+                    val (privateSongs, privateIndex) = privateDeviceQueue(songs, index)
+                    val result = QueueCoordinator.buildContextQueue(
+                        currentTimeline = emptyList(),
+                        currentIndex = -1,
+                        newContextSongs = privateSongs,
+                        selectedIndex = privateIndex,
+                        contextSource = source,
+                    )
+                    val duration = selectedSong.durationMillis()
+                    val start = if (duration > 0) startAtMs.coerceIn(0L, (duration - 1000L).coerceAtLeast(0L))
+                        else startAtMs.coerceAtLeast(0L)
+                    c.playSongs(result.timeline, result.startIndex, preserveOrder = false,
+                        startPositionMs = start, requestedAtMs = requestedAtMs)
+                    return@launch
+                }
                 val party = ListenTogether.state.value
                 val partyQueue = party.queue.items
                 val partyIndex = partyQueueIndexOf(party.queue, party.playback, party.playback.track?.videoId)
@@ -1915,7 +1963,11 @@ private fun SonoraApp(
      * remixes of the same song. Album, artist and playlist pages keep [play],
      * where the surrounding list *is* the thing the user asked for.
      */
-    val playRadio: (Song, QueueSource) -> Unit = { song, source ->
+    val playRadio: (Song, QueueSource) -> Unit = radio@{ song, source ->
+        if (ListenTogether.state.value.inParty && song.isDeviceFile()) {
+            playFrom(listOf(song), 0, source)
+            return@radio
+        }
         val requestedAtMs = SystemClock.elapsedRealtime()
         playRequestGeneration++
         activeRadioSeed = null
@@ -3704,6 +3756,15 @@ private fun SonoraApp(
                                 },
                                 contentPadding = listPadding,
                                 onEditServer = { editingPartyServer = true },
+                                privatePlayback = privateRoomPlayback,
+                                onRejoinRoomPlayback = {
+                                    val code = ListenTogether.state.value.code
+                                    val current = StableSessionPlayer.running?.current?.currentMediaItem
+                                        ?: controller?.currentMediaItem
+                                    if (code != null && current != null && isDeviceFileId(current.mediaId)) {
+                                        PrivateRoomPlayback.requestRejoin(code, current.mediaId, current.queueEntryId)
+                                    }
+                                },
                             )
                         } else if (pageRoute == AppRoute.Equalizer) {
                             EqualizerScreen(
@@ -6519,6 +6580,24 @@ private fun SonoraApp(
         }
 
         Isolated {
+            privatePlaybackConfirmation?.let { (roomCode, action) ->
+                AlertDialog(
+                    onDismissRequest = { privatePlaybackConfirmation = null },
+                    title = { Text(stringResource(R.string.listen_together_private_title)) },
+                    text = { Text(stringResource(R.string.listen_together_private_body)) },
+                    confirmButton = {
+                        Button(onClick = {
+                            privatePlaybackConfirmation = null
+                            if (ListenTogether.state.value.code == roomCode) action()
+                        }) { Text(stringResource(R.string.listen_together_play_privately)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { privatePlaybackConfirmation = null }) {
+                            Text(stringResource(R.string.listen_together_stay_in_sync))
+                        }
+                    },
+                )
+            }
             // ---- Update available (once per launch; held until the welcome is done) ----
             if (showUpdateDialog && onboardingComplete) {
                 updateNotice?.let { update ->
