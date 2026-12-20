@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="soundprint_welcome_title">Every listener has a frequency.</string>
+    <string name="soundprint_welcome_body">Let’s find yours. Your music, your world.</string>
+    <string name="soundprint_begin">Get started</string>
+    <string name="soundprint_terms_title">Before we listen</string>
+    <string name="soundprint_terms_scope">Sonora website and Listen Together terms</string>
+    <string name="soundprint_terms_use">Use the services at your own discretion, follow applicable laws and respect the terms of the music services you use.</string>
+    <string name="soundprint_terms_rooms">Only join rooms you are invited to. Respect other listeners and their privacy; do not impersonate others or share private invites without permission.</string>
+    <string name="soundprint_terms_rights">Music, lyrics and artwork belong to their respective rights holders. Playback features do not grant permission to redistribute them.</string>
+    <string name="soundprint_terms_availability">Rooms are temporary and may close when the service restarts.</string>
+    <string name="soundprint_terms_read">Read Terms of Service</string>
+    <string name="soundprint_privacy_read">Read Privacy Policy</string>
+    <string name="soundprint_terms_checkbox">I accept the Terms of Service for the Sonora website and Listen Together.</string>
+    <string name="soundprint_terms_accept">Accept and continue</string>
+    <string name="soundprint_policy_open_failed">Could not open the policy. Please try again.</string>
+    <string name="soundprint_name_title">Make it yours.</string>
+    <string name="soundprint_name_body">Your name shapes your personalized Soundprint.</string>
+    <string name="soundprint_discover">Discover your sound</string>
+    <string name="soundprint_ready_title">Welcome, %1$s.</string>
+    <string name="soundprint_ready_body">Your Soundprint is ready. Let the music begin.</string>
+    <string name="soundprint_signature_label">Your Soundprint</string>
+    <string name="soundprint_mascot_welcome">Sonora’s welcoming music-loving mascot</string>
+    <string name="soundprint_mascot_terms">Sonora’s mascot holding a notebook</string>
+    <string name="soundprint_step">Step %1$d of %2$d</string>
+</resources>

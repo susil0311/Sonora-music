@@ -5,7 +5,12 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.graphics.drawable.Animatable
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Color
+import android.content.Context
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.AccelerateInterpolator
 import android.widget.ImageView
 import androidx.appcompat.app.AppCompatActivity
@@ -55,9 +60,24 @@ internal object SonoraSplash {
             }.getOrNull()
         }
 
+        // Draw two lightweight resonance rings inside the existing native splash window.
+        // The exit duration is unchanged and never waits for a destination or data.
+        val container = provider.view as? ViewGroup
+        val resonance = container?.let { root ->
+            runCatching {
+                ResonanceRings(activity, provider.iconView).also { rings ->
+                    root.addView(rings, ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                    ))
+                }
+            }.getOrNull()
+        }
         val fade = ObjectAnimator.ofFloat(provider.view, View.ALPHA, 1f, 0f).apply {
             duration = EXIT_DURATION_MS
             interpolator = AccelerateInterpolator(1.25f)
+            addUpdateListener { animator ->
+                resonance?.progress = animator.animatedFraction
+            }
         }
         var removed = false
         var lifecycleObserver: DefaultLifecycleObserver? = null
@@ -66,6 +86,7 @@ internal object SonoraSplash {
             if (removed) return
             removed = true
             runCatching { iconMotion?.stop() }
+            resonance?.let { container?.removeView(it) }
             lifecycleObserver?.let { activity.lifecycle.removeObserver(it) }
             provider.remove()
         }
@@ -108,3 +129,36 @@ internal fun shouldAnimateSplash(
     systemAnimatorsEnabled: Boolean,
     isRecreation: Boolean,
 ): Boolean = !reduceMotion && systemAnimatorsEnabled && !isRecreation
+
+/** Native draw-only rings; no extra splash Activity or Compose composition. */
+private class ResonanceRings(context: Context, private val icon: View) : View(context) {
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f * resources.displayMetrics.density
+    }
+    private val here = IntArray(2)
+    private val mark = IntArray(2)
+
+    var progress = 0f
+        set(value) { field = value; invalidate() }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (icon.width <= 0 || icon.height <= 0) return
+        getLocationInWindow(here)
+        icon.getLocationInWindow(mark)
+        val cx = mark[0] - here[0] + icon.width * 0.5f
+        val cy = mark[1] - here[1] + icon.height * 0.5f
+        val scale = minOf(icon.width, icon.height).toFloat()
+        for (ring in 0..1) {
+            val phase = (progress * 1.25f - ring * 0.25f).coerceIn(0f, 1f)
+            if (phase <= 0f || phase >= 1f) continue
+            paint.color = Color.argb(((1f - phase) * 100).toInt(), 240, 0, 60)
+            canvas.drawCircle(cx, cy, scale * (0.23f + phase * 0.25f), paint)
+        }
+    }
+}

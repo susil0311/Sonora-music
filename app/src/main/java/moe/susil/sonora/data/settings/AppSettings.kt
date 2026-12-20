@@ -541,6 +541,8 @@ object AppSettings {
      * had no onboarding, so they get it once too — they have no party name yet.
      */
     val onboardingComplete = MutableStateFlow(false)
+    const val ONBOARDING_TERMS_VERSION = 1
+    val acceptedOnboardingTermsVersion = MutableStateFlow(0)
 
     val onboardingWelcomeCuePlayed = MutableStateFlow(false)
 
@@ -1311,6 +1313,7 @@ object AppSettings {
         keepScreenOn.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
+        acceptedOnboardingTermsVersion.value = prefs.getInt(KEY_ONBOARDING_TERMS_VERSION, 0)
         onboardingWelcomeCuePlayed.value = prefs.getBoolean(KEY_ONBOARDING_WELCOME_CUE_PLAYED, false)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
@@ -1817,6 +1820,15 @@ object AppSettings {
         val editor = prefs.edit().putBoolean(KEY_REDUCE_ANIMATION, value)
         if (value) editor.putBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         editor.apply()
+    }
+
+    fun acceptOnboardingTerms() {
+        if (!::prefs.isInitialized) return
+        prefs.edit()
+            .putInt(KEY_ONBOARDING_TERMS_VERSION, ONBOARDING_TERMS_VERSION)
+            .putLong(KEY_ONBOARDING_TERMS_ACCEPTED_AT, System.currentTimeMillis())
+            .apply()
+        acceptedOnboardingTermsVersion.value = ONBOARDING_TERMS_VERSION
     }
 
     fun setOnboardingComplete() {
@@ -2787,6 +2799,8 @@ object AppSettings {
         KEY_LAST_VERSION_CODE,
         KEY_ONBOARDING_COMPLETE,
         KEY_ONBOARDING_WELCOME_CUE_PLAYED,
+        KEY_ONBOARDING_TERMS_VERSION,
+        KEY_ONBOARDING_TERMS_ACCEPTED_AT,
     )
 
     const val DEFAULT_RESONANCE_THRESHOLD_PERCENT = 45
@@ -2868,6 +2882,8 @@ object AppSettings {
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
+    private const val KEY_ONBOARDING_TERMS_VERSION = "onboarding_terms_version"
+    private const val KEY_ONBOARDING_TERMS_ACCEPTED_AT = "onboarding_terms_accepted_at"
     private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
     private const val KEY_ONBOARDING_WELCOME_CUE_PLAYED = "onboarding_welcome_cue_played"
     private const val KEY_HIGH_PERFORMANCE_MODE = "high_performance_mode"

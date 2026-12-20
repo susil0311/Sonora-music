@@ -1,0 +1,464 @@
+package moe.susil.sonora.ui.onboarding
+
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import moe.susil.sonora.R
+import moe.susil.sonora.data.settings.AppSettings
+import moe.susil.sonora.sharedui.resources.Res
+import moe.susil.sonora.sharedui.resources.ic_sonora_logo
+import org.jetbrains.compose.resources.painterResource as sharedPainter
+import moe.susil.sonora.ui.haptics.Haptic
+import moe.susil.sonora.ui.haptics.rememberHaptics
+import androidx.compose.foundation.selection.toggleable
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlin.random.Random
+
+private enum class SoundprintPage { WELCOME, TERMS, NAME, READY }
+
+private const val TERMS_URL = "https://sonora-music-production.up.railway.app/terms"
+private const val PRIVACY_URL = "https://sonora-music-production.up.railway.app/privacy"
+
+/** A visual identity, not a recording, audio fingerprint, or biometric identifier. */
+internal fun soundprintSamples(name: String): List<Float> {
+    val seed = name.trim().hashCode()
+    val random = Random(seed)
+    return List(49) { index ->
+        val envelope = (sin(index / 48.0 * PI).toFloat() * 0.76f + 0.24f)
+        (0.14f + random.nextFloat() * 0.86f) * envelope
+    }
+}
+
+@Composable
+internal fun SoundprintOnboarding(
+    signedIn: Boolean,
+    signInActive: Boolean,
+    signInAccepted: Boolean,
+    initialName: String,
+    reduceMotion: Boolean,
+    cue: OnboardingWelcomeCueController,
+    onNameChosen: (String) -> Unit,
+    onSignIn: () -> Unit,
+    homeLogoBounds: () -> Rect?,
+    onFinish: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    val lifecycle by owner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
+    val acceptedVersion by AppSettings.acceptedOnboardingTermsVersion.collectAsStateWithLifecycle()
+    val accepted = acceptedVersion == AppSettings.ONBOARDING_TERMS_VERSION
+    val colors = MaterialTheme.colorScheme
+    val haptics = rememberHaptics()
+    val focus = LocalFocusManager.current
+    val finish by rememberUpdatedState(onFinish)
+
+    var page by rememberSaveable { mutableStateOf(SoundprintPage.WELCOME) }
+    var name by rememberSaveable { mutableStateOf(limitOnboardingName(initialName)) }
+    var termsChecked by rememberSaveable(AppSettings.ONBOARDING_TERMS_VERSION) { mutableStateOf(accepted) }
+    var muted by rememberSaveable { mutableStateOf(false) }
+    var connecting by rememberSaveable { mutableStateOf(false) }
+    var completing by rememberSaveable { mutableStateOf(false) }
+    val chosen = normalizeOnboardingName(name)
+    val handoff = remember { Animatable(0f) }
+    var origin by remember { mutableStateOf(Rect.Zero) }
+    var logoBounds by remember { mutableStateOf<Rect?>(null) }
+
+    fun startCue() {
+        if (!muted && lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
+            cue.startOnce(
+                alreadyPlayed = { AppSettings.onboardingWelcomeCuePlayed.value },
+                onMarkPlayed = AppSettings::setOnboardingWelcomeCuePlayed,
+            )
+        }
+    }
+
+    LaunchedEffect(page, muted, owner, cue) {
+        if (page == SoundprintPage.NAME && !muted) {
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                cue.prepare(AppSettings.onboardingWelcomeCuePlayed.value)
+            }
+        }
+    }
+
+    fun back() {
+        if (completing || connecting || signInActive) return
+        focus.clearFocus()
+        haptics.play(Haptic.Tap)
+        page = when (page) {
+            SoundprintPage.WELCOME -> SoundprintPage.WELCOME
+            SoundprintPage.TERMS -> SoundprintPage.WELCOME
+            SoundprintPage.NAME -> SoundprintPage.TERMS
+            SoundprintPage.READY -> {
+                cue.stop()
+                SoundprintPage.NAME
+            }
+        }
+    }
+
+    fun complete() {
+        if (completing || chosen == null || !accepted) return
+        cue.fadeOutAndStop()
+        onNameChosen(chosen)
+        haptics.play(Haptic.Tap)
+        completing = true
+    }
+
+    LaunchedEffect(connecting, signInAccepted, signInActive) {
+        if (connecting && signInAccepted) complete()
+        else if (connecting && !signInActive) connecting = false
+    }
+    LaunchedEffect(completing, reduceMotion) {
+        if (completing) {
+            if (AppSettings.acceptedOnboardingTermsVersion.value != AppSettings.ONBOARDING_TERMS_VERSION ||
+                normalizeOnboardingName(name) == null) {
+                completing = false
+                page = if (AppSettings.acceptedOnboardingTermsVersion.value != AppSettings.ONBOARDING_TERMS_VERSION)
+                    SoundprintPage.TERMS else SoundprintPage.NAME
+                return@LaunchedEffect
+            }
+            if (reduceMotion) handoff.snapTo(1f)
+            else handoff.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+            finish()
+        }
+    }
+    // Never restore a later screen after process recreation unless terms were actually accepted.
+    LaunchedEffect(accepted, page) {
+        if (AppSettings.acceptedOnboardingTermsVersion.value != AppSettings.ONBOARDING_TERMS_VERSION &&
+            (page == SoundprintPage.NAME || page == SoundprintPage.READY)) {
+            page = SoundprintPage.TERMS
+        }
+    }
+
+    BackHandler(enabled = page != SoundprintPage.WELCOME && !signInActive, onBack = ::back)
+
+    fun next() {
+        if (completing || connecting || signInActive) return
+        when (page) {
+            SoundprintPage.WELCOME -> {
+                haptics.play(Haptic.Tap)
+                page = if (accepted) SoundprintPage.NAME else SoundprintPage.TERMS
+            }
+            SoundprintPage.TERMS -> {
+                if (!termsChecked) return
+                AppSettings.acceptOnboardingTerms()
+                if (AppSettings.acceptedOnboardingTermsVersion.value != AppSettings.ONBOARDING_TERMS_VERSION) return
+                haptics.play(Haptic.Tap)
+                page = SoundprintPage.NAME
+            }
+            SoundprintPage.NAME -> {
+                if (chosen == null || !accepted) return
+                focus.clearFocus()
+                haptics.play(Haptic.Tap)
+                startCue()
+                page = SoundprintPage.READY
+            }
+            SoundprintPage.READY -> complete()
+        }
+    }
+
+    fun openPolicy(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            .onFailure { Toast.makeText(context, R.string.soundprint_policy_open_failed, Toast.LENGTH_SHORT).show() }
+    }
+
+    val brandPainter = sharedPainter(Res.drawable.ic_sonora_logo)
+    val target = if (completing) homeLogoBounds() else null
+    Box(modifier.fillMaxSize().onGloballyPositioned { origin = it.boundsInRoot() }) {
+        Box(
+            Modifier.fillMaxSize().graphicsLayer { alpha = 1f - handoff.value }
+                .background(colors.background)
+                .drawBehind {
+                    drawRect(Brush.radialGradient(
+                        listOf(colors.primary.copy(alpha = 0.14f), Color.Transparent),
+                        center = Offset(size.width * 0.5f, size.height * 0.27f),
+                        radius = size.maxDimension * 0.68f,
+                    ))
+                }.safeDrawingPadding().imePadding(),
+        ) {
+            CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
+                Column(
+                    Modifier.align(Alignment.Center).widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (page != SoundprintPage.WELCOME) {
+                            IconButton(onClick = ::back, enabled = !completing && !connecting && !signInActive) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back))
+                            }
+                        } else Spacer(Modifier.width(48.dp))
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center) {
+                            Image(brandPainter, null,
+                                Modifier.size(28.dp).onGloballyPositioned { logoBounds = it.boundsInRoot() }
+                                    .graphicsLayer { alpha = if (completing && target?.isEmpty == false) 0f else 1f },
+                                colorFilter = ColorFilter.tint(colors.onBackground))
+                            Spacer(Modifier.width(7.dp))
+                            Text("Sonora", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(enabled = !completing && !signInActive, onClick = {
+                            muted = !muted
+                            if (muted) cue.stop() else if (page == SoundprintPage.READY) startCue()
+                        }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                            Icon(androidx.compose.ui.res.painterResource(if (muted) R.drawable.pass_muted else R.drawable.pass_sound),
+                                stringResource(if (muted) R.string.pass_sound_off else R.string.pass_sound_on), Modifier.size(19.dp))
+                        }
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { (page.ordinal + 1f) / SoundprintPage.entries.size },
+                        modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
+                    )
+                    Text(stringResource(R.string.soundprint_step, page.ordinal + 1, SoundprintPage.entries.size),
+                        Modifier.fillMaxWidth().padding(top = 8.dp),
+                        textAlign = TextAlign.End, style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant)
+
+                    AnimatedContent(
+                        targetState = page,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        transitionSpec = {
+                            if (reduceMotion) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                            else fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                        },
+                        label = "soundprint-page",
+                    ) { shown ->
+                        val scroll = rememberScrollState()
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(13.dp, if (shown == SoundprintPage.TERMS) Alignment.Top else Alignment.CenterVertically),
+                        ) {
+                            when (shown) {
+                                SoundprintPage.WELCOME -> {
+                                    Mascot(terms = false, reduceMotion = reduceMotion, modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).aspectRatio(1.17f))
+                                    Text(stringResource(R.string.soundprint_welcome_title),
+                                        style = OnboardingType.display(35, 39), textAlign = TextAlign.Center)
+                                    Text(stringResource(R.string.soundprint_welcome_body),
+                                        style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                                }
+                                SoundprintPage.TERMS -> {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(stringResource(R.string.soundprint_terms_title), style = OnboardingType.display(29, 34))
+                                            Text(stringResource(R.string.soundprint_terms_scope), color = colors.onSurfaceVariant,
+                                                style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Mascot(terms = true, reduceMotion = reduceMotion, modifier = Modifier.width(138.dp).height(120.dp))
+                                    }
+                                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = colors.surfaceVariant) {
+                                        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            listOf(R.string.soundprint_terms_use, R.string.soundprint_terms_rooms,
+                                                R.string.soundprint_terms_rights, R.string.soundprint_terms_availability).forEach {
+                                                Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                            }
+                                        }
+                                    }
+                                    Column(Modifier.fillMaxWidth()) {
+                                        TextButton(onClick = { openPolicy(TERMS_URL) }) { Text(stringResource(R.string.soundprint_terms_read)) }
+                                        TextButton(onClick = { openPolicy(PRIVACY_URL) }) { Text(stringResource(R.string.soundprint_privacy_read)) }
+                                    }
+                                    Row(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                            .background(colors.surfaceVariant)
+                                            .toggleable(value = termsChecked, role = Role.Checkbox, onValueChange = { if (page == SoundprintPage.TERMS) termsChecked = it })
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(checked = termsChecked, onCheckedChange = null)
+                                        Spacer(Modifier.width(9.dp))
+                                        Text(stringResource(R.string.soundprint_terms_checkbox), style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                                SoundprintPage.NAME -> {
+                                    Text(stringResource(R.string.soundprint_name_title), style = OnboardingType.display(34, 39), textAlign = TextAlign.Center)
+                                    Text(stringResource(R.string.soundprint_name_body), style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                                    SoundprintArt(name, Modifier.fillMaxWidth().height(180.dp))
+                                    OutlinedTextField(
+                                        value = name, onValueChange = { if (page == SoundprintPage.NAME) name = limitOnboardingName(it) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text(stringResource(R.string.pass_name_placeholder)) },
+                                        singleLine = true, shape = RoundedCornerShape(16.dp),
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                        keyboardActions = KeyboardActions(onDone = { if (page == SoundprintPage.NAME) next() }),
+                                        supportingText = { Text(stringResource(R.string.pass_name_help)) },
+                                    )
+                                }
+                                SoundprintPage.READY -> {
+                                    Text(stringResource(R.string.soundprint_ready_title, chosen.orEmpty()),
+                                        style = OnboardingType.display(34, 39), textAlign = TextAlign.Center)
+                                    Text(stringResource(R.string.soundprint_ready_body), style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surfaceVariant) {
+                                        Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            SoundprintArt(name, Modifier.fillMaxWidth().height(180.dp))
+                                            Text(chosen.orEmpty(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                            Text(stringResource(R.string.soundprint_signature_label), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                                        }
+                                    }
+                                    if (!signedIn) Text(stringResource(R.string.pass_optional), style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                                }
+                            }
+                        }
+                    }
+
+                    val actionEnabled = !completing && !connecting && !signInActive && when (page) {
+                        SoundprintPage.WELCOME -> true
+                        SoundprintPage.TERMS -> termsChecked
+                        SoundprintPage.NAME -> chosen != null && accepted
+                        SoundprintPage.READY -> chosen != null && accepted
+                    }
+                    Button(onClick = ::next, enabled = actionEnabled, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(20.dp)) {
+                        Text(stringResource(when (page) {
+                            SoundprintPage.WELCOME -> R.string.soundprint_begin
+                            SoundprintPage.TERMS -> R.string.soundprint_terms_accept
+                            SoundprintPage.NAME -> R.string.soundprint_discover
+                            SoundprintPage.READY -> R.string.pass_start
+                        }), fontWeight = FontWeight.SemiBold)
+                    }
+                    if (page == SoundprintPage.READY && !signedIn) {
+                        OutlinedButton(
+                            onClick = {
+                                if (!actionEnabled) return@OutlinedButton
+                                connecting = true
+                                cue.fadeOutAndStop()
+                                onSignIn()
+                            },
+                            enabled = actionEnabled, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 50.dp),
+                            shape = RoundedCornerShape(20.dp),
+                        ) {
+                            if (connecting || signInActive) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            else Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_onboarding_youtube_music), null, Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(if (connecting || signInActive) R.string.pass_connecting else R.string.onboarding_connect_music))
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+        }
+
+        val from = logoBounds
+        if (completing && !reduceMotion && from != null && target != null && !from.isEmpty && !target.isEmpty) {
+            Image(brandPainter, null, Modifier.size(28.dp).graphicsLayer {
+                val progress = handoff.value
+                val center = androidx.compose.ui.geometry.lerp(from.center, target.center, progress)
+                translationX = center.x - origin.left - size.width / 2
+                translationY = center.y - origin.top - size.height / 2
+                scaleX = (from.width + (target.width - from.width) * progress) / size.width
+                scaleY = scaleX
+            }, colorFilter = ColorFilter.tint(colors.onBackground))
+        }
+    }
+}
+
+@Composable
+private fun Mascot(terms: Boolean, reduceMotion: Boolean, modifier: Modifier = Modifier) {
+    val reveal = remember(terms) { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(reduceMotion, terms) {
+        if (reduceMotion) reveal.snapTo(1f)
+        else reveal.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+    }
+    val sheet = ImageBitmap.imageResource(R.drawable.sonora_soundprint_mascot)
+    val portrait = remember(sheet, terms) {
+        val width = sheet.width / 2
+        BitmapPainter(
+            image = sheet,
+            srcOffset = IntOffset(if (terms) width else 0, 0),
+            srcSize = IntSize(width, sheet.height),
+        )
+    }
+    Image(portrait, stringResource(if (terms) R.string.soundprint_mascot_terms else R.string.soundprint_mascot_welcome),
+        modifier = modifier.graphicsLayer {
+            val progress = reveal.value
+            alpha = progress
+            translationY = 12.dp.toPx() * (1f - progress)
+            scaleX = 0.98f + progress * 0.02f
+            scaleY = scaleX
+        }, contentScale = ContentScale.Fit)
+}
+
+@Composable
+private fun SoundprintArt(name: String, modifier: Modifier = Modifier) {
+    val samples = remember(name) { soundprintSamples(name.ifBlank { "Sonora" }) }
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.tertiary
+    Canvas(modifier) {
+        val middle = Offset(size.width / 2, size.height / 2)
+        val radius = size.minDimension * 0.42f
+        drawCircle(primary.copy(alpha = 0.10f), radius, center = middle, style = Stroke(1.dp.toPx()))
+        drawCircle(primary.copy(alpha = 0.15f), radius * 0.79f, center = middle, style = Stroke(1.dp.toPx()))
+        val spacing = size.width / (samples.size + 1)
+        val stroke = (spacing * 0.46f).coerceAtLeast(1.dp.toPx())
+        samples.forEachIndexed { index, level ->
+            val x = spacing * (index + 1)
+            val length = level * size.height * 0.43f
+            val color = androidx.compose.ui.graphics.lerp(primary, secondary, index.toFloat() / samples.lastIndex)
+            drawLine(color, Offset(x, middle.y - length), Offset(x, middle.y + length), stroke, StrokeCap.Round)
+        }
+    }
+}
