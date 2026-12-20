@@ -157,7 +157,7 @@ private class ResonanceRings(context: Context, private val icon: View) : View(co
         for (ring in 0..1) {
             val phase = (progress * 1.25f - ring * 0.25f).coerceIn(0f, 1f)
             if (phase <= 0f || phase >= 1f) continue
-            paint.color = Color.argb(((1f - phase) * 100).toInt(), 240, 0, 60)
+            paint.color = Color.argb(((1f - phase) * 86).toInt(), 245, 243, 239)
             canvas.drawCircle(cx, cy, scale * (0.23f + phase * 0.25f), paint)
         }
     }
