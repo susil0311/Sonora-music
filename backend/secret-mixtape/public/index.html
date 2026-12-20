@@ -10,6 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=orbit" />
   <link rel="stylesheet" href="/editor.css?v=orbit" />
   <script src="/theme.js" defer></script>
+  <script src="/mixtape-format.js" defer></script>
   <script src="/editor.js" defer></script>
   <script src="/editor-enhancements.js" defer></script>
 </head>
@@ -253,6 +254,17 @@
         <button type="button" class="secondary" id="reload">Reload published version</button>
         <p class="status" id="status" role="status"></p>
         <div class="draft-actions"><button type="button" class="secondary" id="restore-draft" hidden>Restore local draft</button><button type="button" class="ghost" id="discard-draft" hidden>Discard local draft</button></div>
+        <section class="backup-panel" aria-labelledby="backup-heading">
+          <h3 id="backup-heading">Backup &amp; restore</h3>
+          <p class="field-help">Move your current mixtape, text and settings to another deployment. Credentials are never included.</p>
+          <div class="backup-actions">
+            <button type="button" class="secondary" id="export-backup" disabled>Download backup</button>
+            <button type="button" class="secondary" id="import-backup" disabled>Upload backup</button>
+            <input type="file" id="backup-file" accept=".json,application/json" hidden />
+          </div>
+          <p class="field-help">Uploads load as an unpublished draft. Review it, then publish.</p>
+          <p id="backup-status" class="field-help" role="status"></p>
+        </section>
         <button type="button" class="secondary" id="history-button">Publication history</button>
         <div id="history-list" aria-live="polite"></div>
         <p class="field-help">Drafts stay on this browser. The admin secret is never saved in drafts.</p>

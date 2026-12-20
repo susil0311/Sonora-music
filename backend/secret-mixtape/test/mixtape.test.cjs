@@ -18,12 +18,14 @@ test('shares reads, falls back to the last good mix, and refreshes after publish
   const handler = require('../api/mixtape.js');
   let now = 1000;
   let reads = 0;
+  let metadataReads = 0;
   let offline = false;
   let stored = { title: 'Original', tracks: [{ videoId: '_Z6wxp-WPjw' }] };
   t.mock.method(Date, 'now', () => now);
   const history = [];
   t.mock.method(global, 'fetch', async (url, options) => {
     if (String(url).startsWith('https://www.youtube.com/oembed')) {
+      metadataReads++;
       return {ok:true,json:async()=>({title:'Music title',author_name:'Example channel'})};
     }
     if (options.method === 'POST') {
@@ -102,7 +104,14 @@ test('shares reads, falls back to the last good mix, and refreshes after publish
   assert.equal(previous.statusCode,200);
   assert.equal(previous.body.history[0].title,'New mix');
   assert.equal((await request('GET',null,{metadata:'https://example.com'})).statusCode,400);
-  const metadata = await request('GET',null,{metadata:'CTQvEx3ajJA'});
+  const [metadata, simultaneous] = await Promise.all([
+    request('GET',null,{metadata:'CTQvEx3ajJA'}),
+    request('GET',null,{metadata:'CTQvEx3ajJA'}),
+  ]);
+  assert.equal(metadataReads, 1);
+  assert.deepEqual(simultaneous.body, metadata.body);
+  await request('GET',null,{metadata:'CTQvEx3ajJA'});
+  assert.equal(metadataReads, 1);
   assert.equal(metadata.body.title,'Music title');
   assert.equal(metadata.body.channel,'Example channel');
 });

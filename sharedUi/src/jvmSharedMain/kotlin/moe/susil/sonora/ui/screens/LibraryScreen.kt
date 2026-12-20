@@ -228,7 +228,9 @@ fun LibraryScreen(
                         occurrences[shelf.title] = occurrence + 1
                         item(key = "library-shelf:$occurrence:${shelf.title}") {
                             if (shelf.title == PLAYLISTS) {
-                                val displayed = shelf.inLibraryOrder(pinnedPlaylists, LibrarySort.DEFAULT, customPlaylistIds)
+                                val displayed = remember(shelf, pinnedPlaylists, customPlaylistIds) {
+                                    shelf.inLibraryOrder(pinnedPlaylists, LibrarySort.DEFAULT, customPlaylistIds)
+                                }
                                 PlaylistShelf(
                                     shelf = displayed,
                                     onItemClick = onShelfItemClick,
@@ -396,7 +398,9 @@ internal fun LibraryGridShelf(
     pinnedPlaylists: List<String> = emptyList(),
 ) {
     val extraCount = (if (leadingCard != null) 1 else 0) + (if (trailingCard != null) 1 else 0)
-    val visibleItems = shelf.items.take((LIBRARY_ROW_MAX_ITEMS - extraCount).coerceAtLeast(0))
+    val visibleItems = remember(shelf.items, extraCount) {
+        shelf.items.take((LIBRARY_ROW_MAX_ITEMS - extraCount).coerceAtLeast(0))
+    }
     val cardKeys = remember(visibleItems) { shelfCardKeys(visibleItems) }
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(
@@ -433,10 +437,11 @@ internal fun LibraryGridShelf(
 internal fun shelfCardKeys(items: List<ShelfItem>): List<String> {
     val seen = HashMap<String, Int>()
     return items.map { item ->
-        val base = "card:" + (item.browseId ?: item.videoId ?: item.title)
+        val identity = item.browseId ?: item.videoId ?: item.title
+        val base = "card:${identity.length}:$identity"
         val count = (seen[base] ?: 0) + 1
         seen[base] = count
-        if (count == 1) base else "$base#$count"
+        "$base:$count"
     }
 }
 

@@ -241,4 +241,30 @@ class SecretMixtapeTest {
         assertNull(profileUrl("https://example.org/sonora", "t.me"))
         assertNull(profileUrl("https://instagram.com/music/a", "instagram.com"))
     }
+
+    @Test
+    fun `reopening reuses artwork but still fetches current remote text`() = runBlocking {
+        val endpoint = "https://warm-mixtape.example.org"
+        var reads = 0
+        var artworkReads = 0
+        val id = "abc123def45"
+        suspend fun refresh(title: String) {
+            SecretMixtapeRepository.preload(endpointUrl = endpoint, fetchRemote = {
+                reads++
+                """{"title":"$title","tracks":[{"videoId":"$id"}]}"""
+            })
+        }
+        refresh("First")
+        val snapshot = SecretMixtapeRepository.state.value
+        val cover = Song(id, "Song", "Artist", "cover")
+        SecretMixtapeRepository.loadArtwork(snapshot, { artworkReads++; cover }) { }
+        val batches = mutableListOf<Map<String, Song>>()
+        SecretMixtapeRepository.loadArtwork(snapshot, { artworkReads++; cover }) { batches += it }
+        assertEquals(1, artworkReads)
+        assertEquals(mapOf(id to cover), batches.single())
+        refresh("New text")
+        assertEquals(2, reads)
+        assertEquals("New text", SecretMixtapeRepository.state.value.title)
+        assertEquals(cover, SecretMixtapeRepository.state.value.metadata[id])
+    }
 }

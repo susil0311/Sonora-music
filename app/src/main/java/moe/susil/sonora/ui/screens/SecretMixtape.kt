@@ -331,6 +331,7 @@ internal suspend fun prepareMixtapeTrack(
 internal object SecretMixtapeRepository {
     private val preloadMutex = Mutex()
     private var loadedEndpoint: String? = null
+    private var persistedRaw: String? = null
     private val _state = MutableStateFlow(SecretMixtapeState())
     val state: StateFlow<SecretMixtapeState> = _state.asStateFlow()
 
@@ -346,6 +347,7 @@ internal object SecretMixtapeRepository {
             val url = normalizeMixtapeEndpointUrl(endpointUrl)
             if (url != loadedEndpoint) {
                 loadedEndpoint = url
+                persistedRaw = null
                 _state.value = SecretMixtapeState()
             }
             val preferences = if (url != null && context != null) withContext(Dispatchers.IO) {
@@ -358,14 +360,23 @@ internal object SecretMixtapeRepository {
             if (url == null) {
                 publish(SecretMixtapeState())
             } else {
-                val cached = withContext(Dispatchers.IO) {
-                    if (preferences?.getString("endpoint", null) == url)
-                        preferences?.getString("published_v2", null)?.let(::parseRemoteMixtapeJson)
-                    else null
-                }
-                if (cached != null) {
-                    publish(cached.copy(source = "cache"))
+                // The current process already owns a valid copy after the
+                // first opening. Don't parse preferences or downgrade a warm
+                // server snapshot to "cache" on every visit.
+                if (_state.value.hasSavedTracks) {
                     onCached(_state.value)
+                } else if (preferences != null) {
+                    val storedRaw = withContext(Dispatchers.IO) {
+                        if (preferences.getString("endpoint", null) == url)
+                            preferences.getString("published_v2", null)
+                        else null
+                    }
+                    val cached = storedRaw?.let { withContext(Dispatchers.Default) { parseRemoteMixtapeJson(it) } }
+                    if (cached != null) {
+                        persistedRaw = storedRaw
+                        publish(cached.copy(source = "cache"))
+                        onCached(_state.value)
+                    }
                 }
                 val raw = try {
                     fetchRemote(url)
@@ -379,7 +390,10 @@ internal object SecretMixtapeRepository {
                     _state.value = _state.value.copy(refreshFailed = true)
                 } else {
                     publish(valid)
-                    preferences?.edit()?.putString("endpoint", url)?.putString("published_v2", raw)?.apply()
+                    if (preferences != null && raw != persistedRaw) {
+                        preferences.edit().putString("endpoint", url).putString("published_v2", raw).apply()
+                        persistedRaw = raw
+                    }
                 }
             }
             onReady(_state.value)
@@ -391,10 +405,15 @@ internal object SecretMixtapeRepository {
         fetchSong: suspend (String) -> Song? = { YtMusicRepository.trackLinks(it).getOrNull() },
         onBatch: (Map<String, Song>) -> Unit,
     ) {
-        val missingIds = session.entries
-            .map { it.song.videoId }
-            .filter { id -> session.metadata[id]?.videoId != id }
-            .distinct()
+        val ids = session.entries.map { it.song.videoId }.distinct()
+        val cached = _state.value.let { latest ->
+            if (latest.entries == session.entries) latest.metadata else emptyMap()
+        }
+        val reused = cached.filter { (id, song) ->
+            id in ids && song.videoId == id && session.metadata[id]?.videoId != id
+        }
+        if (reused.isNotEmpty()) onBatch(reused)
+        val missingIds = ids.filter { id -> session.metadata[id]?.videoId != id && id !in reused }
         if (missingIds.isEmpty()) return
 
         for (batch in missingIds.chunked(4)) {
@@ -422,16 +441,19 @@ internal object SecretMixtapeRepository {
         }
     }
 
-    private suspend fun fetchRemoteMixtapeJson(url: String): String? = withContext(Dispatchers.IO) {
-        val client = Http.transportClient.newBuilder()
+    private val remoteClient by lazy {
+        Http.transportClient.newBuilder()
             .callTimeout(REMOTE_FETCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
+    }
+
+    private suspend fun fetchRemoteMixtapeJson(url: String): String? = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(url)
             .header("Cache-Control", "no-cache")
             .get()
             .build()
-        client.newCall(request).execute().use { response ->
+        remoteClient.newCall(request).execute().use { response ->
             // A successful HTTP response may still be Vercel's bundled example.
             val source = response.header("X-Mixtape-Source")
             if (!response.isSuccessful || (source != "stored" && source != "stored-stale")) {

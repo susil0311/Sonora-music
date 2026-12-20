@@ -4,6 +4,7 @@ import moe.susil.sonora.data.model.QueueTier
 import moe.susil.sonora.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class QueueKeyUniquenessTest {
@@ -35,5 +36,21 @@ class QueueKeyUniquenessTest {
         val tracks = splitQueue(queue, 0, showHistory = true)
         val all = listOfNotNull(tracks.nowPlaying) + tracks.history + tracks.user + tracks.context + tracks.autoplay
         assertTrue(all.map { it.key }.let { it.size == it.toSet().size })
+    }
+
+    @Test
+    fun `indexed drag rows respect section and updated timeline positions`() {
+        val now = song("now", "np", QueueTier.CONTEXT)
+        val first = song("duplicate", "one", QueueTier.USER_QUEUE)
+        val second = song("duplicate", "two", QueueTier.USER_QUEUE)
+        val context = song("context", "three", QueueTier.CONTEXT)
+        val initial = splitQueue(listOf(now, first, second, context), 0)
+        val key = initial.user.first().key
+        assertEquals(1, initial.rowFor(QueueSection.USER, key)?.timelineIndex)
+        assertNull(initial.rowFor(QueueSection.CONTEXT, key))
+        assertNull(initial.rowFor(QueueSection.USER, 0))
+        val moved = splitQueue(listOf(now, second, first, context), 0)
+        assertEquals(2, moved.rowFor(QueueSection.USER, key)?.timelineIndex)
+        assertEquals(first, moved.rowFor(QueueSection.USER, key)?.song)
     }
 }

@@ -1199,14 +1199,20 @@ private fun SonoraApp(
     // Playlists imported without (or instead of) a YouTube Music account live
     // in the app's own store, and sit on the same shelf as the downloaded ones.
     val localPlaylists by moe.susil.sonora.data.spotify.LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
-    val localPlaylistItems = localPlaylists.map { playlist ->
-        ShelfItem(
-            title = playlist.title,
-            subtitle = stringResource(R.string.local_playlist_subtitle, playlist.songs.size),
-            thumbnailUrl = playlist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
-            videoId = null,
-            browseId = playlist.browseId,
-        )
+    // These projections feed the same shelf and playlist picker across the UI.
+    // Rebuild on library/locale changes, not unrelated player or settings updates.
+    val playlistResources = context.resources
+    val playlistConfiguration = androidx.compose.ui.platform.LocalConfiguration.current
+    val localPlaylistItems = remember(localPlaylists, playlistResources, playlistConfiguration) {
+        localPlaylists.map { playlist ->
+            ShelfItem(
+                title = playlist.title,
+                subtitle = playlistResources.getString(R.string.local_playlist_subtitle, playlist.songs.size),
+                thumbnailUrl = playlist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
+                videoId = null,
+                browseId = playlist.browseId,
+            )
+        }
     }
     val playlistOrderScope = remember(signedIn, activeAccountId, activeProfileId) {
         if (signedIn) {
@@ -1235,14 +1241,16 @@ private fun SonoraApp(
     } else {
         emptyList()
     }
-    val offlinePlaylistItems = offlinePlaylists.filterNot { it.isLiked }.map { playlist ->
-        ShelfItem(
-            title = playlist.title,
-            subtitle = stringResource(R.string.local_playlist_subtitle, playlist.songs.size),
-            thumbnailUrl = playlist.songs.firstNotNullOfOrNull { it.thumbnailUrl?.takeIf(String::isNotBlank) },
-            videoId = null,
-            browseId = playlist.browseId,
-        )
+    val offlinePlaylistItems = remember(offlinePlaylists, playlistResources, playlistConfiguration) {
+        offlinePlaylists.filterNot { it.isLiked }.map { playlist ->
+            ShelfItem(
+                title = playlist.title,
+                subtitle = playlistResources.getString(R.string.local_playlist_subtitle, playlist.songs.size),
+                thumbnailUrl = playlist.songs.firstNotNullOfOrNull { it.thumbnailUrl?.takeIf(String::isNotBlank) },
+                videoId = null,
+                browseId = playlist.browseId,
+            )
+        }
     }
     val downloadedPlaylists = remember(downloadedReleases) { downloadedReleases.filter { it.playlist } }
     val accountPlaylistIds = remember(accountPlaylists) {
@@ -1251,11 +1259,14 @@ private fun SonoraApp(
     val downloadedOnlyPlaylists = remember(downloadedPlaylists, accountPlaylistIds) {
         downloadedPlaylists.filter { it.id.removePrefix("VL") !in accountPlaylistIds }
     }
-    val playlistsShelf = HomeShelf(
-        title = YtMusicRepository.PLAYLISTS_SHELF,
-        items = (accountPlaylists + localPlaylistItems + offlinePlaylistItems + libraryDeviceItems(downloadedOnlyPlaylists))
-            .distinctBy { it.browseId ?: it },
-    )
+    val downloadedPlaylistItems = libraryDeviceItems(downloadedOnlyPlaylists)
+    val playlistsShelf = remember(accountPlaylists, localPlaylistItems, offlinePlaylistItems, downloadedPlaylistItems) {
+        HomeShelf(
+            title = YtMusicRepository.PLAYLISTS_SHELF,
+            items = (accountPlaylists + localPlaylistItems + offlinePlaylistItems + downloadedPlaylistItems)
+                .distinctBy { it.browseId ?: it },
+        )
+    }
 
     fun editPlaylistOrder() {
         val ordered = playlistsShelf.inLibraryOrder(

@@ -151,3 +151,10 @@ option { color: #281522; background: #fff; }
 @media(max-width:520px){.studio-tabs{gap:3px;padding:5px;border-radius:12px}.studio-tabs button{font-size:12px;padding:8px}.track-identity{flex-wrap:wrap}.masthead-inner{gap:8px}}
 
 #preview-track-label{margin:0 0 12px;color:var(--muted)}
+
+.backup-panel{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+.backup-panel h3{font-size:16px;margin:0 0 6px}
+.backup-actions{display:grid;gap:7px;margin:12px 0 6px}
+.backup-actions button{width:100%}
+#backup-status:empty{display:none}
+#backup-status.err{color:var(--rose)}

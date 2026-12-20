@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const { sanitizeMixtape, extractVideoId } = require('../public/mixtape-format.js');
 
 const STORAGE_TIMEOUT_MS = 5000;
 const READ_TIMEOUT_MS = 2500;
@@ -8,6 +9,7 @@ const STORAGE_KEY = 'sonora:secret_mixtape:v1';
 const HISTORY_KEY = '{' + STORAGE_KEY + '}:history';
 const HISTORY_LIMIT = 10;
 const metadataCache = new Map();
+const metadataInFlight = new Map();
 
 // Atomically compare and publish instead of letting a stale editor overwrite
 // another administrator. Keep a bounded history in the same Redis operation.
@@ -77,44 +79,6 @@ const DEFAULT_MIXTAPE = {
     },
   ],
 };
-
-const labelKeys = new Set([
-  "sessions_behind_music",
-  "sessions_creator_name",
-  "sessions_creator_role",
-  "sessions_creator_avatar",
-  "sessions_creator_telegram",
-  "sessions_creator_instagram",
-  "sessions_creator_note",
-  "sessions_creator_signature",
-  "sessions_unlock_hint",
-  "sessions_unlock_curious",
-  "sessions_unlock_intermediate",
-  "sessions_unlock_found",
-  "sessions_unlock_private",
-  "sessions_open_envelope",
-  "sessions_private_collection",
-  "sessions_heading_first",
-  "sessions_heading_second",
-  "sessions_track_index",
-  "sessions_between_us",
-  "sessions_note_fallback",
-  "sessions_play_track",
-  "sessions_pause_track",
-  "sessions_resume_track",
-  "sessions_loading_track",
-  "sessions_confirmation_heading",
-  "sessions_confirmation_message",
-  "sessions_confirmation_closing",
-  "sessions_confirmation_signature",
-  "sessions_dismiss_confirmation",
-  "secret_mixtape_keep",
-  "secret_mixtape_unavailable",
-  "secret_mixtape_previous_track",
-  "secret_mixtape_next_track",
-  "secret_mixtape_host_locked",
-  "secret_mixtape_retry"
-]);
 
 function storageConfig() {
   const url = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
@@ -216,115 +180,6 @@ async function historyMixtape() {
   });
 }
 
-function textField(value, name, limit) {
-  if (value == null) return '';
-  if (typeof value !== 'string') throw new Error(name + ' must be plain text.');
-  const cleaned = value.trim();
-  if (cleaned.length > limit) throw new Error(name + ' must not exceed ' + limit + ' characters.');
-  return cleaned;
-}
-
-
-function extractVideoId(input) {
-  if (typeof input !== 'string') return '';
-  const trimmed = input.trim();
-  if (!trimmed) return '';
-  if (/^[A-Za-z0-9_-]{11}$/.test(trimmed)) return trimmed;
-  try {
-    const u = new URL(trimmed);
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
-    if (u.hostname === 'youtu.be') {
-      const seg = u.pathname.replace(/^\/+/, '').split('/')[0];
-      if (/^[A-Za-z0-9_-]{11}$/.test(seg)) return seg;
-    }
-    if (u.hostname !== 'youtube.com' && !u.hostname.endsWith('.youtube.com')) return '';
-    const v = u.pathname === '/watch' ? u.searchParams.get('v') : null;
-    if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
-    const parts = u.pathname.replace(/^\/+/, '').split('/');
-    if (parts.length >= 2 && ['shorts', 'embed', 'live'].includes(parts[0])) {
-      if (/^[A-Za-z0-9_-]{11}$/.test(parts[1])) return parts[1];
-    }
-  } catch {
-    // Fall through cleanly if input wasn't a URL.
-  }
-  return '';
-}
-
-function validateProfileLink(key, value) {
-  const hosts = {
-    sessions_creator_telegram: ['t.me'],
-    sessions_creator_instagram: ['instagram.com', 'www.instagram.com'],
-    sessions_creator_avatar: [],
-  };
-  const allowed = hosts[key];
-  if (!allowed) return;
-  let url;
-  try { url = new URL(value); } catch { throw new Error('Enter a valid HTTPS profile or portrait URL.'); }
-  if (url.protocol !== 'https:' || url.username || url.password || url.port) {
-    throw new Error('Use HTTPS without credentials or a custom port.');
-  }
-  if (allowed.length && (!allowed.includes(url.hostname) || !/^\/[A-Za-z0-9_.]+\/?$/.test(url.pathname) || url.search || url.hash)) {
-    throw new Error('Use a direct profile URL on ' + allowed[0] + ' without query parameters.');
-  }
-}
-
-function sanitizeMixtape(raw) {
-  if (!raw || typeof raw !== 'object') {
-    throw new Error('Request body must be a JSON object.');
-  }
-  if (!Array.isArray(raw.tracks) || raw.tracks.length === 0) {
-    throw new Error('At least one track is required.');
-  }
-  if (raw.tracks.length > 12) {
-    throw new Error('A mixtape can have up to 12 tracks.');
-  }
-  const seen = new Set();
-  const tracks = raw.tracks.map((t, index) => {
-    const videoId = extractVideoId(t && (t.videoId || t.url || t.id));
-    if (!videoId) {
-      throw new Error(`Track ${index + 1} has an invalid YouTube videoId or URL.`);
-    }
-    if (seen.has(videoId)) throw new Error(`Track ${index + 1} duplicates an earlier track.`);
-    seen.add(videoId);
-    const title = textField(t?.title, `Track ${index + 1} title`, 200);
-    const artist = textField(t?.artist, `Track ${index + 1} artist`, 250);
-    const note = textField(t?.note, `Track ${index + 1} note`, 500);
-    const item = {
-      videoId,
-      title,
-      artist,
-    };
-    if (note) item.note = note;
-    return item;
-  });
-
-  const labels = {};
-  for (const [key, value] of Object.entries(raw.labels ?? {})) {
-    if (!labelKeys.has(key) || typeof value !== 'string' || value.length > 500) {
-      throw new Error('Invalid label or label longer than 500 characters.');
-    }
-    if (value.trim()) {
-      validateProfileLink(key, value.trim());
-      labels[key] = value.trim();
-    }
-  }
-  const shuffleAfter = raw.shuffleAfter ?? -1;
-  if (!Number.isInteger(shuffleAfter) || shuffleAfter < -1 || shuffleAfter > 12) {
-    throw new Error('Choose an ordered opening between 0 and 12 songs, or disable shuffle.');
-  }
-  return {
-    title: textField(raw.title, 'Intro heading', 120),
-    subtitle: textField(raw.subtitle, 'Subtitle', 180),
-    intro: textField(raw.intro, 'Intro note', 1500),
-    caption: textField(raw.caption, 'Caption', 300),
-    labels,
-    shuffleAfter,
-    updatedAt: new Date().toISOString(),
-    revision: crypto.randomUUID(),
-    tracks,
-  };
-}
-
 function authorized(req) {
   const secret = (process.env.ADMIN_SECRET || '').trim();
   if (!secret) return false;
@@ -345,17 +200,26 @@ function sameOrigin(req) {
 async function fetchMetadata(id) {
   const cached = metadataCache.get(id);
   if (cached && Date.now() - cached.at < 300000) return cached.data;
-  const url = new URL('https://www.youtube.com/oembed');
-  url.searchParams.set('url', 'https://www.youtube.com/watch?v=' + id);
-  url.searchParams.set('format', 'json');
-  const response = await fetch(url, {signal: AbortSignal.timeout(4000), redirect: 'error'});
-  if (!response.ok) throw new Error('Metadata unavailable.');
-  const metadata = await response.json();
-  const data = { videoId: id, title: String(metadata.title || '').slice(0,200),
-    channel: String(metadata.author_name || '').slice(0,250) };
-  if (metadataCache.size >= 128) metadataCache.delete(metadataCache.keys().next().value);
-  metadataCache.set(id, {data, at:Date.now()});
-  return data;
+  if (metadataInFlight.has(id)) return metadataInFlight.get(id);
+  // Simultaneous requests for the same pasted track share one oEmbed lookup.
+  const pending = (async () => {
+    const url = new URL('https://www.youtube.com/oembed');
+    url.searchParams.set('url', 'https://www.youtube.com/watch?v=' + id);
+    url.searchParams.set('format', 'json');
+    const response = await fetch(url, {signal: AbortSignal.timeout(4000), redirect: 'error'});
+    if (!response.ok) throw new Error('Metadata unavailable.');
+    const metadata = await response.json();
+    const data = { videoId: id, title: String(metadata.title || '').slice(0,200),
+      channel: String(metadata.author_name || '').slice(0,250) };
+    if (metadataCache.size >= 128) metadataCache.delete(metadataCache.keys().next().value);
+    metadataCache.set(id, {data, at:Date.now()});
+    return data;
+  })();
+  metadataInFlight.set(id, pending);
+  try { return await pending; }
+  finally {
+    if (metadataInFlight.get(id) === pending) metadataInFlight.delete(id);
+  }
 }
 
 module.exports = async function handler(req, res) {
@@ -412,7 +276,7 @@ module.exports = async function handler(req, res) {
         res.status(428).json({error:'Reload the published mix before saving. The editor needs a current revision.'});
         return;
       }
-      cleaned = sanitizeMixtape(body);
+      cleaned = { ...sanitizeMixtape(body), updatedAt: new Date().toISOString(), revision: crypto.randomUUID() };
       if (Buffer.byteLength(JSON.stringify(cleaned)) > 256 * 1024) throw new Error('Shorten the notes or track details before publishing.');
     } catch (err) {
       res.status(400).json({ error: err.message || 'Invalid mixtape payload.' });

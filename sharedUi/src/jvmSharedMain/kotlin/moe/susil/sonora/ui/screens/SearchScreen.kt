@@ -211,8 +211,8 @@ fun SearchScreen(
     }
     val isCurrentRow = remember(tracks, currentSong) { playingRowMatcher(tracks, currentSong) }
     val loadMore = rememberUpdatedState(onLoadMore)
-    LaunchedEffect(listState, results, loadingMore, searchingLibrary, searchingAddons) {
-        if (results !is UiState.Success || searchingLibrary || searchingAddons) return@LaunchedEffect
+    LaunchedEffect(listState, results, loadingMore, searchingLibrary, searchingAddons, suggesting) {
+        if (results !is UiState.Success || searchingLibrary || searchingAddons || suggesting) return@LaunchedEffect
         snapshotFlow {
             val layout = listState.layoutInfo
             (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) to layout.totalItemsCount
@@ -422,12 +422,31 @@ private data class SearchSection(val title: String?, val rows: List<SearchResult
 /** The unfiltered page is useful only when its mixed result types are readable at a glance. */
 private fun searchSections(rows: List<SearchResult>, filter: SearchFilter): List<SearchSection> {
     if (filter != SearchFilter.ALL) return listOf(SearchSection(null, rows))
+    // Group once rather than walking the accumulated list for each section.
+    val songs = mutableListOf<SearchResult>()
+    val artists = mutableListOf<SearchResult>()
+    val albums = mutableListOf<SearchResult>()
+    val playlists = mutableListOf<SearchResult>()
+    val other = mutableListOf<SearchResult>()
+    for (row in rows) {
+        when (row) {
+            is SearchResult.Track -> songs.add(row)
+            is SearchResult.TopTrack -> Unit // Displayed in its own promoted card.
+            is SearchResult.Browse -> when (row.item.type) {
+                BrowseType.ARTIST -> artists.add(row)
+                BrowseType.ALBUM -> albums.add(row)
+                BrowseType.PLAYLIST -> playlists.add(row)
+                BrowseType.OTHER -> other.add(row)
+                else -> Unit
+            }
+        }
+    }
     return listOf(
-        SearchSection("Songs", rows.filterIsInstance<SearchResult.Track>()),
-        SearchSection("Artists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ARTIST }),
-        SearchSection("Albums", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ALBUM }),
-        SearchSection("Playlists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.PLAYLIST }),
-        SearchSection("More", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.OTHER }),
+        SearchSection("Songs", songs),
+        SearchSection("Artists", artists),
+        SearchSection("Albums", albums),
+        SearchSection("Playlists", playlists),
+        SearchSection("More", other),
     ).filter { it.rows.isNotEmpty() }
 }
 

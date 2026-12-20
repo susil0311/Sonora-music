@@ -571,13 +571,21 @@ private fun RecentShelf(
         RecentSectionHeader(title = localizeShelfTitle(shelf.title))
         val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
         val columns = remember(shelf.items) { shelf.items.chunked(RECENT_TRACKS_PER_COLUMN) }
+        val columnKeys = remember(shelf.items) {
+            shelfCardKeys(shelf.items).chunked(RECENT_TRACKS_PER_COLUMN).map { it.first() }
+        }
         BoxWithConstraints {
             val columnWidth = trackColumnWidth(maxWidth)
             ShelfRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(columns) { column ->
+                items(
+                    count = columns.size,
+                    key = { columnKeys[it] },
+                    contentType = { "recent-column" },
+                ) { index ->
+                    val column = columns[index]
                     Column(Modifier.width(columnWidth)) {
                         column.forEach { item ->
                             RecentTrackRow(
@@ -1072,20 +1080,27 @@ internal fun Shelf(
     Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) 12.dp else 30.dp)) {
         SectionHeader(shelf.title, shelf.subtitle, large = largeHeader)
         val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
+        val cardKeys = remember(shelf.items) { shelfCardKeys(shelf.items) }
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             leadingCard?.let { card -> item(key = "leading") { card() } }
-            items(shelf.items) { item ->
+            items(
+                count = shelf.items.size,
+                key = { cardKeys[it] },
+                contentType = { shelf.layout },
+            ) { index ->
+                val item = shelf.items[index]
+                val isCurrent = isCurrentItem(item)
                 if (shelf.layout == ShelfLayout.VIDEO) {
                     VideoShelfCard(
                         modifier = Modifier.width(if ((LocalHomeDisplay.current and 2) != 0) VIDEO_CARD_WIDTH * 0.82f else VIDEO_CARD_WIDTH),
                         item = item,
                         onClick = { onItemClick(item) },
                         onLongPress = onItemLongPress?.let { { it(item) } },
-                        isCurrent = isCurrentItem(item),
-                        isPlaying = isCurrentItem(item) && isPlaying,
+                        isCurrent = isCurrent,
+                        isPlaying = isCurrent && isPlaying,
                     )
                 } else {
                     ShelfCard(
@@ -1093,8 +1108,8 @@ internal fun Shelf(
                         modifier = Modifier.width(if ((LocalHomeDisplay.current and 2) != 0) SHELF_CARD_WIDTH * 0.82f else SHELF_CARD_WIDTH),
                         onClick = { onItemClick(item) },
                         onLongPress = onItemLongPress?.let { { it(item) } },
-                        isCurrent = isCurrentItem(item),
-                        isPlaying = isCurrentItem(item) && isPlaying,
+                        isCurrent = isCurrent,
+                        isPlaying = isCurrent && isPlaying,
                     )
                 }
             }

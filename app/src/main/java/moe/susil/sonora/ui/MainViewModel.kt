@@ -309,10 +309,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * places never disagree about what is on the device. Null while the field
      * is empty — there is nothing asked yet.
      */
-    val libraryResults: StateFlow<UiState<List<Song>>?> = combine(_librarySongs, _query) { state, query ->
+    val libraryResults: StateFlow<UiState<List<Song>>?> = combine(_librarySongs, _query, _searchSource) { state, query, source ->
         val term = query.trim()
         when {
-            term.isEmpty() -> null
+            source != SearchSource.LIBRARY || term.isEmpty() -> null
             state is UiState.Success -> UiState.Success(state.data.filter { it.matchesSearch(term) })
             else -> state
         }
@@ -2944,6 +2944,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * continuation was the reason a search sat on a spinner for seconds.
      */
     fun loadMoreSearchResults() {
+        if (_searchSource.value != SearchSource.YOUTUBE || !searchSubmitted || _suggestions.value.isNotEmpty()) return
         val session = searchSession ?: return
         val token = session.continuation ?: return
         if (_searchLoadingMore.value || token == failedSearchContinuation) return

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.Lan
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -108,20 +109,22 @@ fun libraryLinks(signedIn: Boolean): List<LibraryLink> {
 @Composable
 fun libraryDeviceItems(downloadedReleases: List<SavedCollection>): List<ShelfItem> {
     val downloadedPlaylist = stringResource(R.string.downloaded_playlist)
-    return downloadedReleases.map { release ->
-        ShelfItem(
-            title = release.title,
-            // The credit the release was downloaded with, because this is also
-            // what the page it opens bills itself by — see `headerLines`, which
-            // reads the kind and the owner back out of it. Saying "Downloaded
-            // playlist" here instead would make that header read "Downloaded
-            // playlist" over "PLAYLIST • 12 SONGS", and the shelf this card is on
-            // already says where it lives.
-            subtitle = release.subtitle.ifBlank { if (release.playlist) downloadedPlaylist else "" },
-            thumbnailUrl = release.thumbnailUrl,
-            videoId = null,
-            browseId = Downloads.pageIdFor(release.id),
-        )
+    return remember(downloadedReleases, downloadedPlaylist) {
+        downloadedReleases.map { release ->
+            ShelfItem(
+                title = release.title,
+                // The credit the release was downloaded with, because this is also
+                // what the page it opens bills itself by — see `headerLines`, which
+                // reads the kind and the owner back out of it. Saying "Downloaded
+                // playlist" here instead would make that header read "Downloaded
+                // playlist" over "PLAYLIST • 12 SONGS", and the shelf this card is on
+                // already says where it lives.
+                subtitle = release.subtitle.ifBlank { if (release.playlist) downloadedPlaylist else "" },
+                thumbnailUrl = release.thumbnailUrl,
+                videoId = null,
+                browseId = Downloads.pageIdFor(release.id),
+            )
+        }
     }
 }
 

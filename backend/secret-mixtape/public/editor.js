@@ -11,6 +11,10 @@ const editor = document.getElementById('editor');
 const publish = document.getElementById('save');
 const reload = document.getElementById('reload');
 const addTrack = document.getElementById('addTrack');
+const exportBackup = document.getElementById('export-backup');
+const importBackup = document.getElementById('import-backup');
+const backupFile = document.getElementById('backup-file');
+const backupStatus = document.getElementById('backup-status');
 const publication = document.getElementById('publication');
 const count = document.getElementById('count');
 let state = { tracks: [] };
@@ -32,6 +36,9 @@ function updateControls() {
   publish.disabled = busy || !loaded || !dirty || !canPublish;
   els.secret.disabled = busy || !loaded || !canPublish;
   reload.disabled = busy;
+  exportBackup.disabled = busy || !loaded;
+  importBackup.disabled = busy || !loaded;
+  backupFile.disabled = busy || !loaded;
   addTrack.disabled = state.tracks.length >= 12;
   count.textContent = `(${state.tracks.length}/12)`;
 }
@@ -148,28 +155,11 @@ function renderTracks() {
 }
 
 function videoIdOf(raw) {
-  const value = String(raw || '').trim();
-  if (/^[A-Za-z0-9_-]{11}$/.test(value)) return value;
-  try {
-    const url = new URL(value);
-    if (!['https:','http:'].includes(url.protocol)) return '';
-    if (url.hostname === 'youtu.be') return /^[A-Za-z0-9_-]{11}$/.test(url.pathname.split('/')[1]) ? url.pathname.split('/')[1] : '';
-    if (url.hostname !== 'youtube.com' && !url.hostname.endsWith('.youtube.com')) return '';
-    const id = url.pathname === '/watch' ? url.searchParams.get('v') :
-      /^\/(shorts|embed|live)\//.test(url.pathname) ? url.pathname.split('/')[2] : '';
-    return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? id : '';
-  } catch { return ''; }
+  return MixtapeFormat.extractVideoId(raw);
 }
 function validateDraft(draft) {
-  if (draft.tracks.length < 1 || draft.tracks.length > 12) return 'Choose 1–12 tracks.';
-  const ids = new Set();
-  for (const [i,track] of draft.tracks.entries()) {
-    const id = videoIdOf(track.videoId);
-    if (!id) return 'Track ' + (i+1) + ': enter a valid YouTube link or video ID.';
-    if (ids.has(id)) return 'Track ' + (i+1) + ' duplicates an earlier track.';
-    ids.add(id);
-  }
-  return '';
+  try { MixtapeFormat.sanitizeMixtape(draft); return ''; }
+  catch (error) { return error.message; }
 }
 function changeSummary(draft) {
   const old = publishedSnapshot || {};
@@ -308,6 +298,60 @@ async function loadMixtape() {
     updateControls();
   }
 }
+
+function setBackupStatus(message, isError = false) {
+  backupStatus.textContent = message;
+  backupStatus.className = isError ? 'field-help err' : 'field-help';
+}
+
+exportBackup.addEventListener('click', () => {
+  if (busy || !loaded) return;
+  try {
+    const data = MixtapeFormat.createBackup(snapshot());
+    const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'sonora-secret-mixtape-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(link);
+    try { link.click(); }
+    finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    setBackupStatus('Backup downloaded from the current editor.');
+  } catch (error) {
+    setBackupStatus(error.message || 'Could not create a backup.', true);
+  }
+});
+
+importBackup.addEventListener('click', () => {
+  if (busy || !loaded) return;
+  backupFile.click();
+});
+backupFile.addEventListener('change', async () => {
+  const file = backupFile.files?.[0];
+  backupFile.value = '';
+  if (!file || busy || !loaded) return;
+  busy = true;
+  updateControls();
+  setBackupStatus('Reading backup…');
+  try {
+    if (file.size > MixtapeFormat.MAX_BACKUP_BYTES) throw new Error('Backup is too large (maximum 256 KB).');
+    const draft = MixtapeFormat.parseBackup(await file.text());
+    if (dirty && !window.confirm('Replace the current unpublished changes with this backup?')) {
+      setBackupStatus('Upload cancelled. Current edits kept.');
+      return;
+    }
+    // Keep the current deployment revision. Source revisions and credentials
+    // are never imported, so publishing still uses the destination's conflict check.
+    if (!applyDraft(draft)) throw new Error('Could not load the backup.');
+    setBackupStatus('Backup loaded. Review the draft, then publish to save it on this deployment.');
+    setStatus('Imported backup · Unpublished changes.');
+  } catch (error) {
+    setBackupStatus(error.message || 'Could not import the backup.', true);
+  } finally {
+    busy = false;
+    updateControls();
+  }
+});
 
 reload.addEventListener('click', loadMixtape);
 publish.addEventListener('click', async () => {

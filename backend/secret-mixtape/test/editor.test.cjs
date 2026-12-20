@@ -11,6 +11,7 @@ test('editor publishes all controls and reloads through the API', async t => {
     value: '', children: [],
     addEventListener(event, listener) { this[event] = listener; },
     appendChild(child) { this.children.push(child); },
+    click() {}, remove() {},
   });
   const elements = Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m => [m[1], control()]));
   const labels = [...html.matchAll(/data-label="([^"]+)"/g)].map(m => ({ ...control(), dataset: { label: m[1] } }));
@@ -31,10 +32,16 @@ test('editor publishes all controls and reloads through the API', async t => {
     return {ok:true,json:async()=>({result:stored ?? null})};
   });
   const handler = require('../api/mixtape.js');
+  let exportedBlob;
+  let confirm = true;
+  class BackupURL extends URL {
+    static createObjectURL(blob) { exportedBlob = blob; return 'blob:backup'; }
+    static revokeObjectURL() {}
+  }
   const context = {
-    document: { getElementById: id => elements[id], querySelectorAll: () => labels, createElement: control },
-    window: { addEventListener() {}, confirm: () => true },
-    AbortSignal, URL,
+    document: { getElementById: id => elements[id], querySelectorAll: () => labels, createElement: control, body: control() },
+    window: { addEventListener() {}, confirm: () => confirm },
+    AbortSignal, URL: BackupURL, TextEncoder, Blob, setTimeout: fn => fn(),
     async fetch(url, options) {
       assert.equal(url, '/api/mixtape');
       const headers = new Map();
@@ -48,7 +55,9 @@ test('editor publishes all controls and reloads through the API', async t => {
       return { ok: status === 200, headers, json: async () => body };
     },
   };
-  await vm.runInNewContext(read('editor.js'), context);
+  const sandbox = vm.createContext(context);
+  vm.runInContext(read('mixtape-format.js'), sandbox);
+  await vm.runInContext(read('editor.js'), sandbox);
   assert.equal(elements.tracks.children.length, 5);
   const links = {
     sessions_creator_telegram: 'https://t.me/sonora',
@@ -72,4 +81,45 @@ test('editor publishes all controls and reloads through the API', async t => {
   for (const el of labels) assert.equal(el.value, edited(el.dataset.label));
   for (const name of fields) assert.equal(elements[name].value, 'Edited ' + name);
   assert.equal(Number(elements.shuffleAfter.value), 2);
+  // Download edited content, not source credentials or a source revision.
+  elements.title.value = 'Unsaved Tamil title · இசை';
+  elements.title.input();
+  elements.secret.value = 'test';
+  elements['export-backup'].click();
+  const backupText = await exportedBlob.text();
+  const backup = JSON.parse(backupText);
+  assert.equal(backup.format, 'sonora-secret-mixtape');
+  assert.equal(backup.version, 1);
+  assert.equal(backup.mixtape.title, 'Unsaved Tamil title · இசை');
+  assert.equal(backup.mixtape.labels.sessions_creator_name, edited('sessions_creator_name'));
+  assert.equal(backup.mixtape.tracks[0].note, 'First note');
+  assert.equal(backup.mixtape.shuffleAfter, 2);
+  assert.equal(backup.mixtape.revision, undefined);
+  assert.equal(backup.mixtape.secret, undefined);
+  assert.ok(!backupText.includes('expectedRevision'));
+  // Invalid file/cancel leave all existing inputs unchanged.
+  const openFile = async text => {
+    elements['backup-file'].files = [{size:Buffer.byteLength(text),text:async()=>text}];
+    await elements['backup-file'].change();
+  };
+  await openFile('{"broken":');
+  assert.equal(elements.title.value, backup.mixtape.title);
+  assert.match(elements['backup-status'].textContent, /not a valid JSON/);
+  confirm = false;
+  await openFile(JSON.stringify({...backup, mixtape:{...backup.mixtape,title:'Replaced'}}));
+  assert.equal(elements.title.value, backup.mixtape.title);
+  confirm = true;
+  // A legacy API payload with an unrelated source revision is loaded as a draft.
+  const before = JSON.parse(stored);
+  await openFile(JSON.stringify({...backup.mixtape,title:'Restored on new platform',revision:'foreign-revision',adminSecret:'not imported'}));
+  assert.equal(elements.secret.value, 'test');
+  assert.equal(elements.title.value, 'Restored on new platform');
+  assert.equal(JSON.parse(stored).title, before.title);
+  assert.equal(elements.save.disabled, false);
+  await elements.save.click();
+  assert.equal(elements.status.textContent, 'Published.');
+  assert.equal(JSON.parse(stored).title, 'Restored on new platform');
+  assert.notEqual(JSON.parse(stored).revision, 'foreign-revision');
+  assert.equal(JSON.parse(stored).adminSecret, undefined);
+
 });

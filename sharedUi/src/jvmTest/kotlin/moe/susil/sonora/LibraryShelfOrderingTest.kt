@@ -5,6 +5,7 @@ import moe.susil.sonora.data.model.ShelfItem
 import moe.susil.sonora.data.settings.LibrarySort
 import moe.susil.sonora.ui.screens.pinnedFirst
 import moe.susil.sonora.ui.screens.sortedForLibrary
+import moe.susil.sonora.ui.screens.shelfCardKeys
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -47,5 +48,16 @@ class LibraryShelfOrderingTest {
 
         val sorted = shelf.pinnedFirst(listOf("VL2")).sortedForLibrary(LibrarySort.TITLE_ASC)
         assertEquals(listOf(a, b, c), sorted.items)
+    }
+
+    @Test
+    fun `shelf keys keep repeated identities and literal suffixes distinct`() {
+        val a = item("VL1", "First")
+        val repeated = a.copy(title = "Repeated")
+        val suffix = item("VL1#2", "Literal suffix")
+        val keys = shelfCardKeys(listOf(a, repeated, suffix))
+        assertEquals(3, keys.toSet().size)
+        assertEquals(keys[0], shelfCardKeys(listOf(suffix, a))[1])
+        assertEquals(keys[2], shelfCardKeys(listOf(suffix, a))[0])
     }
 }

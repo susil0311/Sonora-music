@@ -263,6 +263,20 @@ internal class QueueTracks(
         QueueSection.AUTOPLAY -> autoplay
     }
 
+    private val userByKey by lazy { user.associateBy { it.key } }
+    private val contextByKey by lazy { context.associateBy { it.key } }
+    private val autoplayByKey by lazy { autoplay.associateBy { it.key } }
+
+    /** A drag only trades within its section; index once per queue snapshot. */
+    fun rowFor(section: QueueSection, key: Any): QueueTrack? {
+        val id = key as? String ?: return null
+        return when (section) {
+            QueueSection.USER -> userByKey[id]
+            QueueSection.CONTEXT -> contextByKey[id]
+            QueueSection.AUTOPLAY -> autoplayByKey[id]
+        }
+    }
+
     companion object {
         val EMPTY = QueueTracks(null, emptyList(), emptyList(), emptyList())
     }
@@ -1386,7 +1400,7 @@ private class QueueDrag(private val listState: LazyListState) {
     private var awaiting: Int? = null
 
     fun start(key: String, section: QueueSection) {
-        val track = tracks[section].firstOrNull { it.key == key } ?: return
+        val track = tracks.rowFor(section, key) ?: return
         val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return
         this.section = section
         heldSize = item.size
@@ -1411,7 +1425,8 @@ private class QueueDrag(private val listState: LazyListState) {
 
     private fun settle(deltaY: Float) {
         val key = held?.key ?: return
-        val rows = tracks[section]
+        val snapshot = tracks
+        val rows = snapshot[section]
         val info = listState.layoutInfo
         val items = info.visibleItemsInfo
         val half = heldSize / 2f
@@ -1441,8 +1456,8 @@ private class QueueDrag(private val listState: LazyListState) {
             if (dragged.index != it) return
             awaiting = null
         }
-        val target = items
-            .filter { item -> item.key != key && rows.any { it.key == item.key } }
+        val target = items.asSequence()
+            .filter { item -> item.key != key && snapshot.rowFor(section, item.key) != null }
             .minByOrNull { abs(it.offset + it.size / 2f - center) }
             ?: return
         // Half a row of overlap per swap, so a row isn't traded back and forth
@@ -1453,8 +1468,8 @@ private class QueueDrag(private val listState: LazyListState) {
         // along by a row. Waiting a few frames for the scroll to bring in the
         // next row up avoids it.
         if (target.index == listState.firstVisibleItemIndex && listState.canScrollBackward) return
-        val from = rows.firstOrNull { it.key == key }?.timelineIndex ?: return
-        val to = rows.firstOrNull { it.key == target.key }?.timelineIndex ?: return
+        val from = snapshot.rowFor(section, key)?.timelineIndex ?: return
+        val to = snapshot.rowFor(section, target.key)?.timelineIndex ?: return
         onMove(from, to)
         awaiting = target.index
     }

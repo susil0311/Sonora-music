@@ -5,6 +5,7 @@
   const previewTrack = document.querySelector('#preview-track');
   const previewTrackLabel = document.querySelector('#preview-track-label');
   let previewIndex = 0;
+  let previewOptionsKey = '';
   let suppressDraft = false;
   const restoreDraft = document.querySelector('#restore-draft');
   const discardDraft = document.querySelector('#discard-draft');
@@ -27,6 +28,9 @@
     try {
       const link = new URL(url);
       if (link.protocol !== 'https:' || link.port || link.username || link.password) return null;
+      // Changing a text field needn't construct a new copy of the same cover.
+      const existing = preview.querySelector('img.' + className);
+      if (existing?.src === link.href) return existing;
       const img = create('img','',className);
       img.src = link.href; img.alt = ''; img.referrerPolicy = 'no-referrer'; img.loading = 'lazy';
       img.onerror = () => img.remove();
@@ -41,11 +45,17 @@
     const body = create('div',null,'preview-screen');
     previewTrackLabel.hidden = !['mixtape','playback'].includes(selected);
     previewIndex = Math.max(0, Math.min(previewIndex, state.tracks.length - 1));
-    const options = state.tracks.map((track,i)=>{
-      const option=create('option',(i+1)+'. '+(track.title||videoIdOf(track.videoId)||'Untitled track'));
-      option.value=String(i); return option;
-    });
-    previewTrack.replaceChildren(...options);
+    const optionLabels = state.tracks.map((track,i)=>
+      (i+1)+'. '+(track.title||videoIdOf(track.videoId)||'Untitled track'));
+    const optionKey = JSON.stringify(optionLabels);
+    if (previewOptionsKey !== optionKey) {
+      previewOptionsKey = optionKey;
+      const options = optionLabels.map((label,i)=>{
+        const option = create('option',label);
+        option.value=String(i); return option;
+      });
+      previewTrack.replaceChildren(...options);
+    }
     previewTrack.value=String(previewIndex);
     const brand = create('div','Sonora','preview-brand');
     body.append(brand);
