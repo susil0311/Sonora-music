@@ -982,6 +982,19 @@ class PlaybackService : MediaLibraryService() {
     /** When the current track was chosen, for the time-to-first-audio log. */
     private var trackSelectedAt: Long? = null
 
+    /** Includes the UI-side queue build in addition to the existing service timing. */
+    private var selectionTiming: Pair<String, Long>? = null
+
+    private fun recordQueueSelection(mediaId: String, requestedAtMs: Long) {
+        val now = SystemClock.elapsedRealtime()
+        selectionTiming = if (requestedAtMs in 1L..now &&
+            !speakers.active && !ListenTogether.state.value.inParty
+        ) mediaId to requestedAtMs else null
+        selectionTiming?.let {
+            TrackLog.d("Sonora", "TIMING selection queue ready: ${now - it.second}ms", about = mediaId)
+        }
+    }
+
     /**
      * The last track that actually made a sound, which is how [recoverFrom]
      * tells "this never started" from "this died in the middle".
@@ -1662,6 +1675,15 @@ class PlaybackService : MediaLibraryService() {
         ) {
             val mediaId = eventTime.mediaId()
             if (mediaId != null && mediaId == player?.currentMediaItem?.mediaId) {
+                selectionTiming?.takeIf { it.first == mediaId }?.let { (_, requestedAtMs) ->
+                    selectionTiming = null
+                    val source = NerdStats.exactSourceFor(mediaId)?.let { " via $it" }.orEmpty()
+                    TrackLog.d(
+                        "Sonora",
+                        "TIMING selection to first audio: ${SystemClock.elapsedRealtime() - requestedAtMs}ms$source",
+                        about = mediaId,
+                    )
+                }
                 trackSelectedAt?.let { startedAt ->
                     trackSelectedAt = null
                     val source = NerdStats.exactSourceFor(mediaId)?.let { " via $it" }.orEmpty()
@@ -2494,6 +2516,8 @@ class PlaybackService : MediaLibraryService() {
             if (!playing) {
                 playbackQueueRequests.cancelPending()
                 BoundedContextRequests.cancelPending()
+                PlaybackStartupWarmup.cancel()
+                selectionTiming = null
             }
         },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
@@ -4048,9 +4072,12 @@ class PlaybackService : MediaLibraryService() {
         }
         val target = activeSessionPlayer ?: return false
         if (request.items.isEmpty() || request.startIndex !in request.items.indices) return false
+        // Drop the old queue's speculative work before the new loader starts.
+        cancelPrefetch()
         crossfade?.onSkipRequested()
         clearBoundedContext()
         QueueShuffle.setCanonicalContext(request.canonicalItems)
+        recordQueueSelection(request.items[request.startIndex].mediaId, request.requestedAtMs)
         startSelectedMediaItems(
             target, request,
             prepareBeforePlay = speakers.active || ListenTogether.state.value.inParty,
@@ -4069,18 +4096,29 @@ class PlaybackService : MediaLibraryService() {
         val requestToken = args.getString(EXTRA_BOUNDED_CONTEXT_SONGS) ?: return
         val request = BoundedContextRequests.take(requestToken) ?: return
         if (ListenTogether.state.value.controlsLocked) {
+            PlaybackStartupWarmup.cancel(requestToken)
             BoundedContextRequests.discard(requestToken)
             reportPartyLocked()
             return
         }
-        val result = prepareBoundedContext(request) ?: return
-        val exoPlayer = player ?: return
+        val result = prepareBoundedContext(request) ?: run {
+            PlaybackStartupWarmup.cancel(requestToken)
+            return
+        }
+        val exoPlayer = player ?: run {
+            PlaybackStartupWarmup.cancel(requestToken)
+            return
+        }
+        cancelPrefetch()
         crossfade?.onSkipRequested()
         manuallyPaused = false
+        result.mediaItems.getOrNull(result.startIndex)?.let {
+            recordQueueSelection(it.mediaId, request.requestedAtMs)
+        }
         exoPlayer.setMediaItems(result.mediaItems, result.startIndex, result.startPositionMs)
-        saveBoundedContextSnapshot(exoPlayer)
         exoPlayer.playWhenReady = true
         exoPlayer.prepare()
+        saveBoundedContextSnapshot(exoPlayer)
     }
 
     // Must run on the player/application thread. Does not set the player's queue.
@@ -4959,6 +4997,8 @@ class PlaybackService : MediaLibraryService() {
         alreadyAudible: Boolean = false,
     ) {
         val exoPlayer = player ?: return
+        PlaybackStartupWarmup.cancelUnless(mediaItem?.mediaId)
+        if (selectionTiming?.first != mediaItem?.mediaId) selectionTiming = null
         // Another song: Karaoke goes off, and [syncKaraoke] below takes the cut out.
         if (AppSettings.karaokeEnabled.value && karaokeSongId != null && mediaItem?.mediaId != karaokeSongId) {
             AppSettings.karaokeEnabled.value = false
@@ -9443,6 +9483,8 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        PlaybackStartupWarmup.cancel()
+        selectionTiming = null
         QueueAutoplayStatus.current.value = null
         runCatching { unregisterReceiver(carConnectionReceiver) }
         crossfade?.cancelAutoMixVisual()

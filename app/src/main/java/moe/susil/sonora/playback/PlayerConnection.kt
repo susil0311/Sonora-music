@@ -3,6 +3,7 @@ package moe.susil.sonora.playback
 import android.content.ComponentName
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -172,6 +173,7 @@ suspend fun MediaController.playBoundedContext(
     source: QueueSource,
     continuationToken: String?,
     shuffle: Boolean = QueueShuffle.enabled.value,
+    requestedAtMs: Long = SystemClock.elapsedRealtime(),
 ) {
     playbackQueueRequests.cancelPending()
     val token = BoundedContextRequests.put(
@@ -181,16 +183,20 @@ suspend fun MediaController.playBoundedContext(
             source = source,
             continuationToken = continuationToken,
             shuffle = shuffle,
+            requestedAtMs = requestedAtMs,
         ),
     )
+    PlaybackStartupWarmup.start(token, songs.getOrNull(startIndex))
     try {
-        sendCustomCommand(
+        val result = sendCustomCommand(
             SessionCommand(ACTION_START_BOUNDED_CONTEXT, Bundle.EMPTY),
             // Keep the existing key until the service-side command rename. The
             // value is now a process-local request token, never a Song list.
             bundleOf(EXTRA_BOUNDED_CONTEXT_SONGS to token),
         ).await()
+        if (result.resultCode != SessionResult.RESULT_SUCCESS) PlaybackStartupWarmup.cancel(token)
     } catch (error: Throwable) {
+        PlaybackStartupWarmup.cancel(token)
         BoundedContextRequests.discard(token)
         throw error
     }
@@ -1104,10 +1110,13 @@ internal suspend fun MediaController.playSongs(
     startIndex: Int,
     preserveOrder: Boolean,
     startPositionMs: Long = 0L,
+    requestedAtMs: Long = SystemClock.elapsedRealtime(),
 ) {
     if (songs.isEmpty()) return
     BoundedContextRequests.cancelPending()
     val token = playbackQueueRequests.begin()
+    PlaybackStartupWarmup.start(token, songs[startIndex.coerceIn(songs.indices)])
+    var accepted = false
     try {
         // Reserve before building on the worker so a later tap or pause wins.
         val shuffled = !preserveOrder && QueueShuffle.enabled.value
@@ -1136,14 +1145,16 @@ internal suspend fun MediaController.playSongs(
                 items, canonicalItems,
                 queueStartIndex(startIndex, items.size, shuffled),
                 startPositionMs.coerceAtLeast(0L),
+                requestedAtMs,
             )
         }
         if (!playbackQueueRequests.submit(token, request)) return
-        sendCustomCommand(
+        accepted = sendCustomCommand(
             SessionCommand(ACTION_START_PLAYBACK_QUEUE, Bundle.EMPTY),
             bundleOf(EXTRA_PLAYBACK_QUEUE_TOKEN to token),
-        ).await()
+        ).await().resultCode == SessionResult.RESULT_SUCCESS
     } finally {
+        if (!accepted) PlaybackStartupWarmup.cancel(token)
         playbackQueueRequests.discard(token)
     }
 }

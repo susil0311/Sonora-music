@@ -7,12 +7,13 @@ import moe.susil.sonora.data.Http
 import moe.susil.sonora.data.NerdStats
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -79,8 +80,16 @@ object StreamResolver {
      * afresh — for a setting that changes which stream a resolve picks.
      */
     fun forgetResolved() {
-        recent.clear()
+        synchronized(resolutionLock) {
+            resolutionRevision++
+            recent.clear()
+            fastVisionOs.clear()
+        }
     }
+
+    private val resolutionLock = Any()
+    private var resolutionRevision = 0L
+    private data class ResolutionKey(val videoId: String, val revision: Long)
 
     private const val TAG = "Sonora"
 
@@ -284,16 +293,19 @@ object StreamResolver {
     suspend fun resolveStream(videoId: String): Stream {
         init
 
-        recent[videoId]
-            ?.takeIf { MonotonicClock.nowMs() - it.at < URL_TTL_MS }
-            ?.let { return it.stream }
+        val key = synchronized(resolutionLock) {
+            recent[videoId]
+                ?.takeIf { MonotonicClock.nowMs() - it.at < URL_TTL_MS }
+                ?.let { return it.stream }
+            ResolutionKey(videoId, resolutionRevision)
+        }
 
         // A verdict, not a failure: asking again cannot change the answer, so
         // every caller after the first is told so without a request being sent.
         // See [rememberUnplayable] for why this is the fix for "stuck loading".
         unplayableReason(videoId)?.let { throw PermanentlyUnplayableException(it) }
 
-        return coalescedResolve(videoId)
+        return coalescedResolve(key)
     }
 
     /** Per-track loudness, read once and kept for as long as the process runs. */
@@ -375,6 +387,7 @@ object StreamResolver {
      */
     fun onSessionChanged() {
         InnerTubeXResolver.onSessionChanged()
+        forgetResolved()
         unplayable.clear()
         UploadedTracks.clear()
     }
@@ -382,76 +395,40 @@ object StreamResolver {
     private const val UNPLAYABLE_TTL_MS = 10 * 60 * 1000L
 
     /**
-     * One walk per videoId at a time.
-     *
-     * [AudioCache]'s read-ahead resolves the queued track before it is
-     * reached, to warm the cache; if the queue advances faster than that
-     * walk finishes, playback calls [resolve] for the same track a second
-     * time before the first walk has populated [recent]. Left alone, that is
-     * two full client walks in flight for the same track at once, each
-     * paying for the other's requests — round trips measured elsewhere in
-     * this file at ~250ms stretched past 3s under exactly this contention.
-     * A second caller for a videoId already being resolved waits on the
-     * first walk instead of starting its own.
-     *
-     * Parented to [resolverScope] rather than the caller's own coroutine, so
-     * that a caller giving up on its own timeout — see
-     * [PlaybackService][moe.susil.sonora.playback.PlaybackService] —
-     * cancels only its own wait, not the walk a second caller may still be
-     * waiting on. Being parented elsewhere is also why the walk has to be told
-     * whose it is — [TrackLog.about] — rather than inheriting it: this is the
-     * single largest producer of lines in the log, and every one of them was
-     * previously filed against whatever happened to be playing while the walk
-     * ran, which for read-ahead is the track before this one.
-     */    private suspend fun coalescedResolve(videoId: String): Stream {
-        inFlight[videoId]?.let { return it.await() }
-        // Started lazily so that losing the race below costs nothing: the walk
-        // that gets discarded has not run a line, so cancelling it fires no
-        // requests and leaves no half-finished deferred behind.
-        val walk = resolverScope.async(TrackLog.about(videoId), start = CoroutineStart.LAZY) {
-            // A prior walk can finish between the caller's cache check and
-            // registering this one. Recheck before making another request.
-            recent[videoId]?.takeIf { MonotonicClock.nowMs() - it.at < URL_TTL_MS }?.let { return@async it.stream }
-            resolveUncached(videoId).also { stream ->
-                // Commit the URL before the shared walk completes and removes
-                // itself from inFlight, even if a prefetch waiter was cancelled.
-                NerdStats.onStreamPicked(videoId, stream.kbps)
-                stream.loudnessDb?.let { loudness[videoId] = it }
-                remember(videoId, stream)
+     * One walk per track and settings revision. A cancelled caller must not
+     * destroy the work of another awaiting the same URL, but once the last
+     * caller leaves, the resolver should stop competing with the next song.
+     */
+    private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val resolvePool = SharedStreamResolve<ResolutionKey, Stream>(resolverScope)
+
+    private suspend fun coalescedResolve(key: ResolutionKey): Stream =
+        resolvePool.await(key, TrackLog.about(key.videoId)) {
+            val videoId = key.videoId
+            // A previous resolve may have finished just before registration.
+            val cached = synchronized(resolutionLock) {
+                if (key.revision == resolutionRevision) {
+                    recent[videoId]?.takeIf { MonotonicClock.nowMs() - it.at < URL_TTL_MS }?.stream
+                } else null
+            }
+            cached ?: resolveUncached(videoId).also { stream ->
+                currentCoroutineContext().ensureActive()
+                synchronized(resolutionLock) {
+                    // A speculative resolve started under an old quality or
+                    // account setting must never repopulate the new cache.
+                    if (key.revision == resolutionRevision) {
+                        NerdStats.onStreamPicked(videoId, stream.kbps)
+                        stream.loudnessDb?.let { loudness[videoId] = it }
+                        remember(videoId, stream)
+                    }
+                }
             }
         }
-        val running = inFlight.putIfAbsent(videoId, walk)
-        if (running != null) {
-            walk.cancel()
-            return running.await()
-        }
-        // Unregistered by the walk's own completion rather than by the awaiter,
-        // which is the difference between coalescing and only appearing to.
-        //
-        // This used to be `try { deferred.await() } finally { inFlight.remove }`,
-        // and the finally is the bug: the walk is parented to [resolverScope]
-        // precisely so a caller giving up does not kill it, so a caller that
-        // gives up — which is every read-ahead resolve the queue moves past, and
-        // every [PlaybackService] resolve that hits its own timeout — took the
-        // still-running walk out of the map on its way out. The next caller then
-        // found nothing in flight and started a second full walk against the
-        // same videoId, which is exactly what the logs show: two overlapping
-        // resolves for one track, 4472ms and 4620ms, 2.8s of them concurrent,
-        // each paying for the other's round trips. The doc comment above
-        // promised one walk per videoId and the finally guaranteed the opposite.
-        walk.invokeOnCompletion { inFlight.remove(videoId, walk) }
-        walk.start()
-        return walk.await()
-    }
-
-    private val inFlight = ConcurrentHashMap<String, Deferred<Stream>>()
-
-    private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private suspend fun resolveUncached(videoId: String): Stream {
         val resolveStart = MonotonicClock.nowMs()
         val stream = try {
-            timed("$videoId InnerTubeX") { innerTubeXStreamAllowingUploads(videoId) }
+            timed("$videoId InnerTubeX") { innerTubeXStreamAllowingUploads(videoId, adaptiveHedge = true) }
                 ?.let { found ->
                     // A live broadcast's adaptive URL is one window of a stream
                     // that keeps growing: it plays the few seconds that exist
@@ -466,6 +443,7 @@ object StreamResolver {
         } catch (e: CancellationException) {
             throw e
         } catch (e: LinkageError) {
+            currentCoroutineContext().ensureActive()
             // Every strategy above either runs third-party extraction code or
             // drives YouTube's player JavaScript, so any of them can turn out to
             // have been compiled against an API this OS version does not carry.
@@ -483,6 +461,7 @@ object StreamResolver {
             )
             throw IOException("Stream resolution cannot run on this device: $e", e)
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             // The one path out of here that said nothing at all. A resolve that
             // throws is handed to ExoPlayer as a load error, which retries it on
             // a backoff of its own — so the symptom is a track that sits in
@@ -525,6 +504,7 @@ object StreamResolver {
         uploaded: Boolean = false,
         escalateToUpload: Boolean = true,
         playRefusedUpload: Boolean = false,
+        adaptiveHedge: Boolean = false,
     ): Stream? {
         val skip = mutableSetOf<String>()
         // Clients asked by name in this resolve: visionOS, once it has been.
@@ -545,7 +525,7 @@ object StreamResolver {
                 // The retry an IPv4 trial makes asks the same way again.
                 val probed = when {
                     attempt == 0 && ipv4Trial == null && !uploaded ->
-                        hedgedAsk(videoId, maxKbps, skip, requireM4a, named)
+                        hedgedAsk(videoId, maxKbps, skip, requireM4a, named, adaptiveHedge)
                     attempt >= 1 && ipv4Trial == null && visionOsDue() -> {
                         named += VISIONOS
                         TrackLog.d(TAG, "$videoId: asking visionOS by name")
@@ -617,6 +597,7 @@ object StreamResolver {
         val verdict: Probe,
         /** Clients a hedged ask beside this one also got unusable links from. */
         val alsoFailed: Set<String> = emptySet(),
+        val elapsedMs: Long = Long.MAX_VALUE,
     )
 
     /**
@@ -634,6 +615,7 @@ object StreamResolver {
         anonymousOnly: Boolean = false,
         client: String? = null,
     ): Probed? {
+        val startedAt = MonotonicClock.nowMs()
         val found = try {
             InnerTubeXResolver.extract(videoId, maxKbps, skip, requireM4a, uploaded, premiumAudio(), anonymousOnly, client)
         } catch (e: CancellationException) {
@@ -646,7 +628,7 @@ object StreamResolver {
         val verdict = timed("$videoId InnerTubeX ${found.profileId} probe") {
             runInterruptible(Dispatchers.IO) { probe(found.url) }
         }
-        return Probed(found, verdict)
+        return Probed(found, verdict, elapsedMs = MonotonicClock.nowMs() - startedAt)
     }
 
     /**
@@ -674,21 +656,28 @@ object StreamResolver {
         skip: Set<String>,
         requireM4a: Boolean,
         named: MutableSet<String>,
+        adaptiveHedge: Boolean,
     ): Probed? {
         val primary = resolverScope.async(TrackLog.about(videoId)) {
             askAndProbe(videoId, maxKbps, skip, requireM4a, uploaded = false)
         }
         var hedge: Deferred<Probed?>? = null
+        // Never change the primary client or accelerate the named fallback
+        // for Premium, downloads, low-bitrate requests or known uploads.
+        val visionOs = skip.none(::isVisionOs)
+        val learn = adaptiveHedge && visionOs && !requireM4a && !premiumAudio() && maxKbps > 64
+        val hedgeDelay = if (learn && fastVisionOs.isRecent(MonotonicClock.nowMs())) {
+            FAST_HEDGE_DELAY_MS
+        } else HEDGE_DELAY_MS
         try {
-            if (withTimeoutOrNull(HEDGE_DELAY_MS) { primary.join() } != null) return primary.await()
+            if (withTimeoutOrNull(hedgeDelay) { primary.join() } != null) return primary.await()
             // visionOS by name: anonymous, past InnerTubeX's rules for which
             // tracks it may serve. Once its link has been refused for this
             // track, InnerTubeX's anonymous clients instead.
-            val visionOs = skip.none(::isVisionOs)
             if (visionOs) named += VISIONOS
             TrackLog.d(
                 TAG,
-                "$videoId: nothing playable after ${HEDGE_DELAY_MS}ms; asking " +
+                "$videoId: nothing playable after ${hedgeDelay}ms; asking " +
                     (if (visionOs) "visionOS" else "the anonymous clients") + " alongside",
             )
             hedge = resolverScope.async(TrackLog.about(videoId)) {
@@ -705,6 +694,11 @@ object StreamResolver {
                     pending.forEach { d -> d.onAwait { d to it } }
                 }
                 pending.remove(done)
+                if (learn && done === hedge) {
+                    if (result?.verdict == Probe.OK && isVisionOs(result.found.profileId)) {
+                        fastVisionOs.record(MonotonicClock.nowMs(), result.elapsedMs)
+                    } else fastVisionOs.clear()
+                }
                 if (result?.verdict == Probe.OK) {
                     val which = if (done === primary) "first ask" else "hedge"
                     TrackLog.d(TAG, "$videoId: the $which won with ${result.found.profileId}")
@@ -760,6 +754,7 @@ object StreamResolver {
         videoId: String,
         maxKbps: Int = maxKbps(),
         requireM4a: Boolean = false,
+        adaptiveHedge: Boolean = false,
     ): Stream? {
         val known = UploadedTracks.contains(videoId)
         if (known) {
@@ -768,7 +763,7 @@ object StreamResolver {
             TrackLog.w(TAG, "$videoId is marked as an upload but did not resolve as one; trying an ordinary ask")
             return innerTubeXStream(videoId, maxKbps, requireM4a, uploaded = false, escalateToUpload = false)
         }
-        return innerTubeXStream(videoId, maxKbps, requireM4a)
+        return innerTubeXStream(videoId, maxKbps, requireM4a, adaptiveHedge = adaptiveHedge)
     }
 
     /** The headers a media fetch for [url] must carry to match whoever minted it. */
@@ -784,6 +779,8 @@ object StreamResolver {
      * something, a slow client or a slow connection.
      */
     private const val HEDGE_DELAY_MS = 1_500L
+    private const val FAST_HEDGE_DELAY_MS = 1_000L
+    private val fastVisionOs = FastHedgeHint()
 
     /** Logs how long [block] took, whatever it returns — a timing probe, not a control flow change. */
     private suspend inline fun <T> timed(label: String, block: suspend () -> T): T {

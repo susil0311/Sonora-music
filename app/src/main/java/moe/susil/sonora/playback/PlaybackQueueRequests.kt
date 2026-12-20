@@ -11,6 +11,7 @@ internal class PlaybackQueueRequestStore {
         val canonicalItems: List<MediaItem>,
         val startIndex: Int,
         val positionMs: Long,
+        val requestedAtMs: Long = 0L,
     )
 
     private var latestToken: String? = null

@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.widget.Toast
@@ -1785,6 +1786,7 @@ private fun SonoraApp(
         continuationToken: String? = null,
         startAtMs: Long = 0L,
     ) {
+        val requestedAtMs = SystemClock.elapsedRealtime()
         // A Spotify page lists songs it has not found on YouTube Music yet (or
         // never will); those can't be queued, so play the rest in their order.
         if (allSongs.getOrNull(allIndex)?.isUnresolvedSpotify != false) return
@@ -1795,10 +1797,6 @@ private fun SonoraApp(
         scope.launch {
             if (refusedByHost()) return@launch
             val c = controller ?: return@launch
-            val currentTimeline = player.queue.takeIf { it.size == c.mediaItemCount }
-                ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
-            val currentIndex = c.currentMediaItemIndex
-
             if (ListenTogether.state.value.inParty) {
                 val selectedSong = songs.getOrNull(index) ?: return@launch
                 val party = ListenTogether.state.value
@@ -1826,8 +1824,13 @@ private fun SonoraApp(
                 // library re-sent to every media controller on each queue edit.
                 val bounded = startAtMs == 0L && (boundedContext || songs.size > BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT)
                 if (bounded && !CastController.state.value.casting) {
-                    c.playBoundedContext(songs, index, source, continuationToken)
+                    c.playBoundedContext(songs, index, source, continuationToken, requestedAtMs = requestedAtMs)
                 } else {
+                    // Bounded starts and party starts never use the old
+                    // timeline; avoid mapping it on the tap-to-play path.
+                    val currentTimeline = player.queue.takeIf { it.size == c.mediaItemCount }
+                        ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
+                    val currentIndex = c.currentMediaItemIndex
                     val result = QueueCoordinator.buildContextQueue(
                         currentTimeline = currentTimeline,
                         currentIndex = currentIndex,
@@ -1838,7 +1841,10 @@ private fun SonoraApp(
                     val duration = songs[index].durationMillis()
                     val start = if (duration > 0) startAtMs.coerceIn(0L, (duration - 1000L).coerceAtLeast(0L))
                         else startAtMs.coerceAtLeast(0L)
-                    c.playSongs(result.timeline, result.startIndex, preserveOrder = false, startPositionMs = start)
+                    c.playSongs(
+                        result.timeline, result.startIndex, preserveOrder = false,
+                        startPositionMs = start, requestedAtMs = requestedAtMs,
+                    )
                 }
             }
             // Start playback in the mini-player; the user opens the full view by tapping it.
@@ -1885,6 +1891,7 @@ private fun SonoraApp(
      * where the surrounding list *is* the thing the user asked for.
      */
     val playRadio: (Song, QueueSource) -> Unit = { song, source ->
+        val requestedAtMs = SystemClock.elapsedRealtime()
         playRequestGeneration++
         activeRadioSeed = null
         scope.launch {
@@ -1899,7 +1906,7 @@ private fun SonoraApp(
                 tappedSong = song,
                 source = source,
             )
-            c.playSongs(oneOffQueue, 0)
+            c.playSongs(oneOffQueue, 0, preserveOrder = false, requestedAtMs = requestedAtMs)
             // Start radio in the mini-player; the user opens the full view by tapping it.
         }
     }
