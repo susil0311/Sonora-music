@@ -156,6 +156,7 @@ import moe.susil.sonora.ui.components.PillSegmentedControl
 import moe.susil.sonora.ui.components.isGlassSupported
 import moe.susil.sonora.ui.components.languageDisplayNameRes
 import moe.susil.sonora.ui.components.MessageState
+import moe.susil.sonora.ui.components.ListenerNameEditDialog
 import moe.susil.sonora.ui.components.SearchField
 import moe.susil.sonora.ui.components.thumbnailBorder
 import moe.susil.sonora.ui.performance.resolvePerformanceRefreshRate
@@ -399,6 +400,12 @@ fun SettingsScreen(
     // Read here so the row can say "In a party · ABC123" rather than making
     // somebody open the screen to find out whether they are still in one.
     val party by ListenTogether.state.collectAsStateWithLifecycle()
+    val nickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
+    val listenerName = nickname.ifBlank { account?.name.orEmpty() }
+    var editingListenerName by rememberSaveable { mutableStateOf(false) }
+    if (section == null && editingListenerName) {
+        ListenerNameEditDialog(listenerName) { editingListenerName = false }
+    }
 
     // Filters the rows below — see [SettingsSearch]. Blank shows everything,
     // exactly as if the field weren't there.
@@ -531,10 +538,14 @@ fun SettingsScreen(
                 // What the row opens is the scrobbling screen, so the services it
                 // signs into are worth typing at this field even though none of
                 // them is named on the row itself.
-                row(accountTitle, "scrobbling", "last.fm", "listenbrainz") {
+                row(
+                    accountTitle, stringResource(R.string.youtube_music_account),
+                    stringResource(R.string.sign_in_youtube_music), "google", "login", "sign in",
+                    "scrobbling", "last.fm", "listenbrainz",
+                ) {
                     val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
                     SettingsRow(
-                        icon = SfIcons.Person,
+                        iconPainter = painterResource(R.drawable.ic_onboarding_youtube_music),
                         iconContent = avatarUrl?.let { url ->
                             {
                                 AsyncImage(
@@ -546,8 +557,11 @@ fun SettingsScreen(
                             }
                         },
                         title = accountTitle,
-                        subtitle = account?.email?.takeIf { it.isNotBlank() }
-                            ?: stringResource(if (signedIn) R.string.signed_in else R.string.not_signed_in),
+                        subtitle = stringResource(
+                            R.string.polish_youtube_status,
+                            account?.email?.takeIf { signedIn && it.isNotBlank() }
+                                ?: stringResource(if (signedIn) R.string.connected else R.string.not_signed_in),
+                        ),
                         onClick = onAccountScrobbling,
                     )
                 }
@@ -571,6 +585,22 @@ fun SettingsScreen(
                 val connectTitle = stringResource(R.string.connect_to_pc)
                 row(connectTitle, "pc", "desktop", "computer", "laptop", "devices", "connect", "transfer") {
                     ConnectSettingsRow(onClick = onConnect)
+                }
+            }
+
+            SearchableSettingsGroup(
+                search,
+                header = stringResource(R.string.polish_listener_profile),
+                footer = stringResource(R.string.polish_listener_name_help),
+            ) {
+                val listenerTitle = stringResource(R.string.polish_listener_name)
+                row(listenerTitle, stringResource(R.string.polish_edit_name), "nickname", "name", "greeting") {
+                    SettingsRow(
+                        icon = SfIcons.Person,
+                        title = listenerTitle,
+                        subtitle = listenerName.ifBlank { stringResource(R.string.polish_guest_listener) },
+                        onClick = { editingListenerName = true },
+                    )
                 }
             }
 

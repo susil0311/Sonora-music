@@ -11,7 +11,7 @@
     <string name="pass_claim_subtitle">Let’s make Sonora yours.</string>
     <string name="pass_name_label">YOUR NAME</string>
     <string name="pass_name_placeholder">Your name</string>
-    <string name="pass_name_help">Used in your Home greeting and Listen Together. Edit it anytime in your profile.</string>
+    <string name="pass_name_help">Used in your Home greeting and Listen Together. Edit it anytime in Settings.</string>
     <string name="pass_claim">Continue</string>
     <string name="pass_side_a" translatable="false">SIDE A · THE BEGINNING</string>
     <string name="pass_edit_name">Back to your name</string>

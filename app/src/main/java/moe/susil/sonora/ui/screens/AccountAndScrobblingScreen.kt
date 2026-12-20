@@ -2,7 +2,11 @@ package moe.susil.sonora.ui.screens
 
 import moe.susil.sonora.ui.icons.SfIcons
 import moe.susil.sonora.auth.clearSpotifyWebSession
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import moe.susil.sonora.sharedui.resources.Res
 import moe.susil.sonora.sharedui.resources.spotify_logo
@@ -19,21 +23,20 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import moe.susil.sonora.ui.components.IosSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import moe.susil.sonora.data.listentogether.ListenTogether
-import moe.susil.sonora.ui.components.ListenerNameEditDialog
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.susil.sonora.R
 import moe.susil.sonora.data.model.Account
@@ -81,10 +84,6 @@ fun AccountAndScrobblingScreen(
     val discordRpcEnabled by AppSettings.discordRpcEnabled.collectAsStateWithLifecycle()
     val spotifyConnected by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
     val youtubePremiumAudio by AppSettings.youtubePremiumAudio.collectAsStateWithLifecycle()
-    val nickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
-    val displayName = nickname.ifBlank { account?.name.orEmpty() }
-    var editingName by rememberSaveable { mutableStateOf(false) }
-    if (editingName) ListenerNameEditDialog(displayName) { editingName = false }
 
     Column(
         modifier = modifier
@@ -94,33 +93,20 @@ fun AccountAndScrobblingScreen(
     ) {
         SettingsPageTitle(stringResource(R.string.account_integrations))
 
+        // YouTube is the primary account. The local listener name lives in Settings.
         SettingsGroup(
-            header = stringResource(R.string.polish_listener_profile),
-            footer = stringResource(R.string.polish_listener_name_help),
-            topSpacing = 0.dp,
-        ) {
-            SettingsRow(
-                icon = SfIcons.Person,
-                title = stringResource(R.string.polish_listener_name),
-                subtitle = displayName.ifBlank { stringResource(R.string.polish_guest_listener) },
-                onClick = { editingName = true },
-            )
-        }
-
-        // One card: who is signed in, which profile is listening, and the way
-        // out, with the explanation of profiles underneath.
-        SettingsGroup(
+            header = stringResource(R.string.youtube_music_account),
             footer = if (signedIn) stringResource(R.string.account_profiles_help) else null,
-            topSpacing = 0.dp,
+            headerTopSpacing = 4.dp,
         ) {
-            AccountCard(
-                signedIn = signedIn,
-                account = account,
-                onSignIn = onSignIn,
-                onClick = onSwitchChannel,
-                grouped = true,
-            )
             if (signedIn) {
+                AccountCard(
+                    signedIn = true,
+                    account = account,
+                    onSignIn = onSignIn,
+                    onClick = onSwitchChannel,
+                    grouped = true,
+                )
                 FullWidthDivider()
                 SettingsRow(
                     icon = SfIcons.SwitchAccount,
@@ -145,6 +131,8 @@ fun AccountAndScrobblingScreen(
                 )
                 FullWidthDivider()
                 DestructiveRow(label = stringResource(R.string.sign_out), onClick = onSignOut)
+            } else {
+                YouTubeMusicSignInCard(onSignIn = onSignIn)
             }
         }
 
@@ -437,4 +425,40 @@ fun AccountAndScrobblingScreen(
 @Composable
 private fun FullWidthDivider() {
     HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+}
+
+/** The signed-out state has a clear, full-width action instead of an anonymous account row. */
+@Composable
+private fun YouTubeMusicSignInCard(onSignIn: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.polish_youtube_signin_help),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+        )
+        Button(
+            onClick = onSignIn,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            shape = MaterialTheme.shapes.large,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colors.onBackground,
+                contentColor = colors.background,
+            ),
+        ) {
+            Icon(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_onboarding_youtube_music),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.sign_in_youtube_music),
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
 }

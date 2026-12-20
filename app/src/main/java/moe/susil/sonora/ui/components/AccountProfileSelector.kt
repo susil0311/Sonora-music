@@ -23,7 +23,6 @@ import androidx.compose.material.icons.rounded.Check
 import moe.susil.sonora.ui.icons.SfIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,9 +50,6 @@ import moe.susil.sonora.R
 import moe.susil.sonora.auth.GoogleAccountSession
 import moe.susil.sonora.auth.YouTubeProfile
 import moe.susil.sonora.data.settings.AppSettings
-import moe.susil.sonora.data.listentogether.ListenTogether
-import moe.susil.sonora.ui.onboarding.limitOnboardingName
-import moe.susil.sonora.ui.onboarding.normalizeOnboardingName
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,11 +76,7 @@ fun AccountProfileSelector(
 ) {
     var managing by rememberSaveable { mutableStateOf(false) }
     var pendingRemoval by rememberSaveable { mutableStateOf<String?>(null) }
-    var editingName by rememberSaveable { mutableStateOf(false) }
     val haptics = rememberHaptics()
-    val nickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
-    val activeAccount = accounts.firstOrNull { it.accountId == activeAccountId }
-    val displayName = nickname.ifBlank { activeAccount?.name.orEmpty() }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val shape = MaterialTheme.shapes.extraLarge
     val surface = MaterialTheme.colorScheme.surface
@@ -147,32 +139,11 @@ fun AccountProfileSelector(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            stringResource(if (managing) R.string.manage_accounts else R.string.polish_listener_profile),
+                            stringResource(if (managing) R.string.manage_accounts else R.string.polish_youtube_accounts),
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.weight(1f),
                         )
                         if (managing) TextButton(onClick = { managing = false }) { Text(stringResource(R.string.done)) }
-                    }
-                }
-                if (!managing) item {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)
-                            .clip(MaterialTheme.shapes.large)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                    ) {
-                        Text(stringResource(R.string.polish_listener_name), style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(displayName.ifBlank { stringResource(R.string.polish_guest_listener) },
-                                style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            TextButton(onClick = { editingName = true }) {
-                                Text(stringResource(R.string.polish_edit_name))
-                            }
-                        }
-                        Text(stringResource(R.string.polish_listener_name_help), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 accounts.forEach { account ->
@@ -198,7 +169,13 @@ fun AccountProfileSelector(
                     }
                 }
                 if (!managing) {
-                    item { SelectorAction(SfIcons.Add, stringResource(R.string.add_account), onClick = onAddAccount) }
+                    item {
+                        SelectorAction(
+                            SfIcons.Add,
+                            stringResource(if (accounts.isEmpty()) R.string.sign_in_youtube_music else R.string.add_account),
+                            onClick = onAddAccount,
+                        )
+                    }
                     if (accounts.isNotEmpty()) item {
                         SelectorAction(SfIcons.Settings, stringResource(R.string.manage_accounts)) { managing = true }
                     }
@@ -224,37 +201,6 @@ fun AccountProfileSelector(
             },
         )
     }
-    if (editingName) ListenerNameEditDialog(displayName) { editingName = false }
-}
-
-@Composable
-internal fun ListenerNameEditDialog(initialName: String, onDismiss: () -> Unit) {
-    var nameDraft by rememberSaveable(initialName) { mutableStateOf(limitOnboardingName(initialName)) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.polish_edit_name)) },
-        text = {
-            OutlinedTextField(
-                value = nameDraft,
-                onValueChange = { nameDraft = limitOnboardingName(it) },
-                singleLine = true,
-                label = { Text(stringResource(R.string.polish_listener_name)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = {
-            TextButton(
-                enabled = normalizeOnboardingName(nameDraft) != null,
-                onClick = {
-                    normalizeOnboardingName(nameDraft)?.let { ListenTogether.setNickname(it) }
-                    onDismiss()
-                },
-            ) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        },
-    )
 }
 
 @Composable private fun ProfileRow(profile: YouTubeProfile, selected: Boolean, managing: Boolean,
