@@ -442,9 +442,6 @@ object InnerTubeXResolver {
     fun onSessionChanged() {
         excluded.clear()
         minted.clear()
-        // Another account, or none: what the last one's signed-in asks met says nothing of it.
-        signedInFailures = 0
-        signedInPausedUntil = 0L
         // A new cookie or visitor means a new player config and PoToken binding.
         if (prefs != null) warm(0)
         _sessionGeneration.update { it + 1 }
