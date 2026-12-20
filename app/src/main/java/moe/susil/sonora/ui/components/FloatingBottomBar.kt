@@ -1,6 +1,5 @@
 package moe.susil.sonora.ui.components
 
-import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -185,7 +184,7 @@ fun FloatingBottomBar(
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
 ) {
-    val pillShape = RoundedCornerShape(MidnightTokens.chromeRadius)
+    val pillShape = RoundedCornerShape(percent = 50)
     val container = MaterialTheme.colorScheme.surface
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
