@@ -646,7 +646,6 @@ object StreamResolver {
         val verdict = timed("$videoId InnerTubeX ${found.profileId} probe") {
             runInterruptible(Dispatchers.IO) { probe(found.url) }
         }
-        InnerTubeXResolver.onProbed(found.profileId, playable = verdict == Probe.OK)
         return Probed(found, verdict)
     }
 
@@ -662,8 +661,8 @@ object StreamResolver {
      *
      * The second ask is visionOS by name, or InnerTubeX's anonymous clients
      * once visionOS has been refused, so the account is never seen asking for
-     * the same track twice at once. The first ask may be on the account:
-     * signed in, it starts with WEB_REMIX.
+     * the same track twice at once. The first ask follows InnerTubeX's normal
+     * order and may use the account for Premium or login-required content.
      *
      * @return the playable link if either ask found one; otherwise the first
      *   ask's failure (or the second's, if the first found nothing), with the

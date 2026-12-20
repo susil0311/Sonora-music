@@ -7758,6 +7758,15 @@ class PlaybackService : MediaLibraryService() {
      * tracks is more than it does anything with, but it decides that, not this.
      */
     private fun prefetchAround(player: ExoPlayer) {
+        // A newly selected track can spend seconds resolving before the first
+        // audio buffer is ready. Do not launch the next track's speculative
+        // URL walk (or disk fetch) in that interval: it competes with the one
+        // request the listener is waiting for. onIsPlayingChanged starts
+        // read-ahead as soon as this track actually becomes audible.
+        if (!player.isPlaying) {
+            cancelPrefetch()
+            return
+        }
         // Direct Source Stream reads ahead from its own window instead — see
         // [driveDirectWindow]. Anything the ordinary read-ahead had running
         // for the old queue is dropped with it.
