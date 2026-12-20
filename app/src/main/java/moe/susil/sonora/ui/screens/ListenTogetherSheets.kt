@@ -192,7 +192,9 @@ internal fun GlowingAvatar(
 @Composable
 internal fun PartyLanding(
     avatarUrl: String?,
+    signedIn: Boolean,
     enabled: Boolean,
+    onSignIn: () -> Unit,
     onCreate: () -> Unit,
     onJoin: () -> Unit,
     modifier: Modifier = Modifier,
@@ -207,7 +209,10 @@ internal fun PartyLanding(
         GlowingAvatar(url = avatarUrl)
         Spacer(Modifier.height(20.dp))
         Text(
-            text = stringResource(R.string.listen_together_landing_title),
+            text = stringResource(
+                if (signedIn) R.string.listen_together_landing_title
+                else R.string.listen_together_signed_out_title,
+            ),
             style = MaterialTheme.typography.headlineMedium.copy(
                 fontWeight = FontWeight.Bold,
                 fontSize = 30.sp,
@@ -217,35 +222,43 @@ internal fun PartyLanding(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = stringResource(R.string.listen_together_landing_subtitle),
+            text = stringResource(
+                if (signedIn) R.string.listen_together_landing_subtitle
+                else R.string.listen_together_signed_out_subtitle,
+            ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(28.dp))
         Button(
-            onClick = onCreate,
+            onClick = if (signedIn) onCreate else onSignIn,
             enabled = enabled,
             shape = RoundedCornerShape(MidnightTokens.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
-                text = stringResource(R.string.listen_together_create_action),
+                text = stringResource(
+                    if (signedIn) R.string.listen_together_create_action
+                    else R.string.sign_in_youtube_music,
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
         }
-        Spacer(Modifier.height(6.dp))
-        TextButton(
-            onClick = onJoin,
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.listen_together_join_existing),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (signedIn) {
+            Spacer(Modifier.height(6.dp))
+            TextButton(
+                onClick = onJoin,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.listen_together_join_existing),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

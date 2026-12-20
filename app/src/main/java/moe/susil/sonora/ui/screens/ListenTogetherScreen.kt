@@ -147,12 +147,12 @@ fun ListenTogetherScreen(
     val activity by ListenTogether.activity.collectAsStateWithLifecycle()
 
     var codeInput by remember(inviteCode) { mutableStateOf(inviteCode.orEmpty()) }
-    var busy by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<String?>(null) }
+    var busy by remember(signedIn) { mutableStateOf(false) }
+    var failure by remember(signedIn) { mutableStateOf<String?>(null) }
     var nickname by remember { mutableStateOf(ListenTogether.nickname()) }
     var maxMembers by remember { mutableIntStateOf(5) }
-    var pendingServerSwitchInvite by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var sheet by remember { mutableStateOf<PartySheet?>(null) }
+    var pendingServerSwitchInvite by remember(signedIn) { mutableStateOf<Pair<String, String>?>(null) }
+    var sheet by remember(signedIn) { mutableStateOf<PartySheet?>(null) }
 
     // Hoisted so a sheet can be *animated* away rather than dropped out of the
     // composition, which is the only way one sheet can hand over to another:
@@ -229,9 +229,9 @@ fun ListenTogetherScreen(
     // A membership outlives the process; the socket does not. Opening it when
     // the screen is looked at — rather than on every cold start — is what keeps
     // a feature nobody is currently using off the radio.
-    LaunchedEffect(Unit) { ListenTogether.ensureConnected() }
-    DisposableEffect(Unit) {
-        ListenTogether.setScreenActive(true)
+    LaunchedEffect(signedIn) { if (signedIn) ListenTogether.ensureConnected() }
+    DisposableEffect(signedIn) {
+        ListenTogether.setScreenActive(signedIn)
         onDispose {
             ListenTogether.setScreenActive(false)
         }
@@ -264,7 +264,7 @@ fun ListenTogetherScreen(
         onInviteHandled()
     }
 
-    pendingServerSwitchInvite?.let { (codeToJoin, serverToSet) ->
+    pendingServerSwitchInvite?.takeIf { signedIn }?.let { (codeToJoin, serverToSet) ->
         val isSwitchToOfficial = serverToSet == ListenTogether.defaultServer
         PartySheetFrame(
             onDismissRequest = {
@@ -331,7 +331,7 @@ fun ListenTogetherScreen(
         )
     }
 
-    sheet?.let { open ->
+    sheet?.takeIf { signedIn }?.let { open ->
         ModalBottomSheet(
             onDismissRequest = {
                 sheet = null
@@ -459,21 +459,12 @@ fun ListenTogetherScreen(
     ) {
         SettingsPageTitle(stringResource(R.string.listen_together))
 
-        if (!signedIn) {
-            SettingsGroup(footer = stringResource(R.string.listen_together_sign_in_footer), topSpacing = 0.dp) {
-                SettingsRow(
-                    icon = SfIcons.Login,
-                    title = stringResource(R.string.sign_in),
-                    subtitle = stringResource(R.string.not_signed_in),
-                    onClick = onSignIn,
-                )
-            }
-        }
-
-        if (!state.inParty) {
+        if (!signedIn || !state.inParty) {
             PartyLanding(
-                avatarUrl = ListenTogether.myAvatarUrl(),
-                enabled = !busy,
+                avatarUrl = if (signedIn) ListenTogether.myAvatarUrl() else null,
+                signedIn = signedIn,
+                enabled = !signedIn || !busy,
+                onSignIn = onSignIn,
                 // The last attempt's message does not belong on the next one.
                 onCreate = {
                     failure = null
@@ -505,7 +496,7 @@ fun ListenTogetherScreen(
         // of this page, and every failure it can produce is already shown
         // inside it — printing the same line down here as well means printing
         // it where it cannot be read.
-        if (sheet == null) {
+        if (signedIn && sheet == null) {
             (failure ?: state.error)?.let { message ->
                 Text(
                     text = message,
@@ -516,7 +507,7 @@ fun ListenTogetherScreen(
             }
         }
 
-        if (!state.inParty) {
+        if (signedIn && !state.inParty) {
             ServerHealthRow(serverStatus, onRecheck = { ListenTogether.refreshServerHealth(showChecking = true) })
             SettingsGroup(footer = stringResource(R.string.listen_together_server_settings_hint)) {
                 SettingsRow(

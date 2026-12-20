@@ -3676,8 +3676,10 @@ private fun SonoraApp(
                                     activeJamInviteServer = null
                                 },
                                 onSignIn = {
-                                    navigator.clear()
-                                    webSession = WebSessionRequest(WebSessionMode.SIGN_IN)
+                                    webSession = WebSessionRequest(
+                                        WebSessionMode.SIGN_IN,
+                                        fromListenTogether = true,
+                                    )
                                 },
                                 contentPadding = listPadding,
                                 onEditServer = { editingPartyServer = true },
@@ -6411,7 +6413,7 @@ private fun SonoraApp(
                 capturedSession = null
                 if (accepted) {
                     webSession = null
-                    if (mode == WebSessionMode.SIGN_IN) {
+                    if (mode == WebSessionMode.SIGN_IN && !request.fromListenTogether) {
                         navigator.clear()
                         if (onboardingVisible) onboardingSignInAccepted = true
                         else selectedTab = TAB_LIBRARY
@@ -7643,4 +7645,8 @@ private fun homeSectionsFor(
     }
 }.distinctBy { it.key }
 
-private class WebSessionRequest(val mode: WebSessionMode, val fromOnboarding: Boolean = false)
+private class WebSessionRequest(
+    val mode: WebSessionMode,
+    val fromOnboarding: Boolean = false,
+    val fromListenTogether: Boolean = false,
+)
