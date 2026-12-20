@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -190,6 +191,7 @@ object ListenTogether {
         val error: String? = null,
         val whispers: WhisperRoom? = null,
         val chatConnected: Boolean = false,
+        val local: Boolean = false,
     ) {
         val inParty: Boolean get() = code != null
         // Membership survives a network outage. Playback authority requires a fresh welcome.
@@ -416,7 +418,13 @@ object ListenTogether {
 
     /** The invite URL for a code, pointing at whichever server holds the party. */
     fun inviteLink(code: String): String =
-        JamInviteLink.url(code, activePartyServerBase() ?: defaultServer)
+        if (state.value.local) buildString {
+            append("Sonora nearby room $code — connect to the same Wi-Fi or hotspot and open Listen Together > Nearby.")
+            nearbySession?.manualAddresses()?.takeIf { it.isNotEmpty() }?.let {
+                append("\nIf discovery is unavailable, join by address: "); append(it.joinToString())
+            }
+        }
+        else JamInviteLink.url(code, activePartyServerBase() ?: defaultServer)
 
     /** Whether idle operations are currently falling back to the default server. */
     val isUsingDefaultFallback: Boolean
@@ -596,6 +604,7 @@ object ListenTogether {
     }
 
     fun refreshServerHealth(showChecking: Boolean = false) {
+        if (_state.value.local) return
         val now = clock.nowMs()
         if (!showChecking && now - lastHealthProbeMs < HEALTH_MIN_GAP_MS) return
         lastHealthProbeMs = now
@@ -843,15 +852,92 @@ object ListenTogether {
      * Opens the socket for a membership that was restored from storage.
      */
     fun ensureConnected() {
+        if (_state.value.local) return
         if (_state.value.code == null || token == null) return
         if (socketJob?.isActive == true) return
         connect()
     }
 
+    // ------------------------------------------------------------ nearby --
+    @Volatile private var nearbySession: NearbySession? = null
+    private val _nearbyMode = MutableStateFlow(false)
+    internal val nearbyMode = _nearbyMode.asStateFlow()
+    internal fun selectNearby(value: Boolean) { _nearbyMode.value = value }
+    private val _nearbyApproval = MutableStateFlow<NearbyApproval?>(null)
+    internal val nearbyApproval = _nearbyApproval.asStateFlow()
+
+    internal suspend fun createNearby(name: String, capacity: Int = 5): Result<String> =
+        openNearby { NearbySession.host(appContext, name.trim().take(80), capacity) }
+
+    internal suspend fun joinNearby(endpoint: NearbyEndpoint, name: String): Result<String> =
+        openNearby { NearbySession.guest(appContext, endpoint, name.trim().take(80)) }
+
+    private suspend fun openNearby(factory: () -> NearbySession): Result<String> = switchMutex.withLock {
+        if (_state.value.inParty) return@withLock Result.failure(IllegalStateException("Leave your current room first."))
+        withContext(Dispatchers.IO) {
+            val local = try { factory() } catch (failure: Exception) { return@withContext Result.failure(failure) }
+            val held = UUID.randomUUID().toString() // In-memory generation guard, never persisted or sent.
+            try {
+                clock.reset()
+                _activity.value = emptyList()
+                recap.value = null
+                token = held
+                activePartyServerBase = null
+                nearbySession = local
+                _nearbyMode.value = true
+                _state.value = State(code = local.code, local = true, connection = Connection.CONNECTING)
+                local.start()
+                socketJob = scope.launch {
+                    val approvals = launch { local.approval.collect { if (nearbySession === local) _nearbyApproval.value = it } }
+                    val pings = launch {
+                        while (isActive) {
+                            if (nearbySession === local) local.send(buildJsonObject {
+                                put("type", "ping"); put("clientMs", clock.nowMs())
+                            })
+                            delay(if (_state.value.clockSynced) 5000 else 300)
+                        }
+                    }
+                    try {
+                        for (frame in local.incoming) {
+                            if (nearbySession !== local || token != held) break
+                            when (frame["type"]?.jsonPrimitive?.content) {
+                                "nearbyReconnecting" -> {
+                                    clock.reset()
+                                    _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false, chatConnected = false) }
+                                }
+                                "nearbyEnded" -> {
+                                    val message = frame["message"]?.jsonPrimitive?.content.orEmpty()
+                                    scope.launch {
+                                        leaveMembership(held)
+                                        _state.update { if (!it.inParty) it.copy(error = message) else it }
+                                    }
+                                    break
+                                }
+                                else -> onFrame(frame, held)
+                            }
+                        }
+                    } finally {
+                        approvals.cancel(); pings.cancel()
+                        if (nearbySession === local && token == held) scope.launch { leaveMembership(held) }
+                    }
+                }
+                Result.success(local.code)
+            } catch (cancel: CancellationException) {
+                local.close(); nearbySession = null; token = null; _state.value = State()
+                throw cancel
+            } catch (failure: Exception) {
+                local.close(); nearbySession = null; token = null
+                _state.value = State(error = failure.message ?: "Could not start nearby room.")
+                Result.failure(failure)
+            }
+        }
+    }
+
     // ------------------------------------------------------------ joining --
 
     suspend fun createParty(nickname: String = nickname(), maxMembers: Int = 5): Result<String> = switchMutex.withLock {
-        createOnSelectedServer(effectiveIdleServerBase(), nickname, maxMembers)
+        if (_state.value.local) Result.failure(IllegalStateException("Leave your nearby room first."))
+        else createOnSelectedServer(effectiveIdleServerBase(), nickname, maxMembers)
     }
 
     private suspend fun createOnSelectedServer(primary: String, nickname: String, maxMembers: Int): Result<String> {
@@ -932,6 +1018,7 @@ object ListenTogether {
      * that are intentionally not part of this API.
      */
     suspend fun joinParty(code: String, nickname: String = nickname()): Result<String> = switchMutex.withLock {
+        if (_state.value.local) return@withLock Result.failure(IllegalStateException("Leave your nearby room first."))
         val targetServer = resolveHttpBase(effectiveIdleServerBase())
         runCatching {
             doJoinOnServer(targetServer, code, nickname)
@@ -1014,6 +1101,7 @@ object ListenTogether {
         nickname: String = nickname(),
     ): SwitchPartyResult = switchMutex.withLock {
         withContext(Dispatchers.IO) {
+            if (_state.value.local) return@withContext SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), "Leave your nearby room first.")
             val normTarget = when (val res = parseAndNormalizeServerUrl(targetCustomServer)) {
                 is ServerUrlValidationResult.Valid -> res.normalizedUrl
                 is ServerUrlValidationResult.Invalid -> return@withContext if (_state.value.inParty) {
@@ -1131,6 +1219,19 @@ object ListenTogether {
         if (expectedToken != null && token != expectedToken) return@withLock
 
         withContext(Dispatchers.IO) {
+            val local = nearbySession
+            if (local != null) {
+                nearbySession = null
+                _nearbyApproval.value = null
+                token = null
+                socketJob?.cancel()
+                socketJob = null
+                clock.reset()
+                recap.value = _state.value.whispers?.stats?.finish()
+                _state.value = State()
+                if (expectedToken == null) local.leave() else local.close()
+                return@withContext
+            }
             val code = _state.value.code
             val held = token
             val currentServer = activePartyServerBase ?: resolveHttpBase(effectiveIdleServerBase())
@@ -1243,6 +1344,14 @@ object ListenTogether {
     ): Boolean {
         val snapshot = _state.value
         if (!snapshot.canMessage || snapshot.whispers !== room) return false
+        if (snapshot.local) {
+            if (kind !in setOf("message", "reaction", "typing", "delete", "request", "lyric")) return false
+            val event = Whisper(UUID.randomUUID().toString(), kind, text = text, target = target,
+                trackId = trackId, title = title, artist = artist, burst = burst)
+            return nearbySession?.send(buildJsonObject {
+                put("type", "nearbyChat"); put("event", json.encodeToJsonElement(Whisper.serializer(), event))
+            }) == true
+        }
         val socket = messagingSocket() ?: return false
         if (kind == "direct" && (recipient.isBlank() || room.social.value?.privateChat != true)) return false
         val tracked = room.acknowledgements && kind in setOf("message", "lyric", "request", "direct")
@@ -1274,6 +1383,7 @@ object ListenTogether {
 
     private fun send(frame: JsonObject) {
         if (!_state.value.canSyncPlayback) return
+        nearbySession?.let { it.send(frame); return }
         val live = session ?: return
         scope.launch {
             runCatching { live.send(Frame.Text(frame.toString())) }
@@ -1612,7 +1722,12 @@ object ListenTogether {
                 val you = frame["you"]?.let {
                     runCatching { json.decodeFromJsonElement(PartyMember.serializer(), it) }.getOrNull()
                 }
-                val chat = if ("chatKey" in frame && frame["cipher"]?.jsonPrimitive?.content == "hpke1" && you != null) {
+                val chat = if (_state.value.local && you != null) {
+                    runCatching {
+                        (_state.value.whispers ?: WhisperRoom().apply { crypto = WhisperCrypto(party.code, you.memberId) })
+                            .apply { stats.observe(party.playback, party.members) }
+                    }.getOrNull()
+                } else if ("chatKey" in frame && frame["cipher"]?.jsonPrimitive?.content == "hpke1" && you != null) {
                     runCatching {
                         val existing = _state.value.takeIf { it.code == party.code && it.you?.memberId == you.memberId }?.whispers
                         (existing ?: WhisperRoom().apply { crypto = WhisperCrypto(party.code, you.memberId) }).apply {
@@ -1624,6 +1739,7 @@ object ListenTogether {
                 } else null
                 _state.update { it.copy(
                     whispers = chat,
+                    chatConnected = if (it.local) chat != null else it.chatConnected,
                     code = party.code,
                     you = you ?: it.you,
                     members = party.members,
@@ -1639,6 +1755,12 @@ object ListenTogether {
                 ) }
             }
 
+            "nearbyChat" -> {
+                val snapshot = _state.value
+                if (!snapshot.local) return
+                val event = frame["event"]?.let { runCatching { json.decodeFromJsonElement(Whisper.serializer(), it) }.getOrNull() } ?: return
+                snapshot.whispers?.receive(event, snapshot.you?.memberId)
+            }
             "reactions" -> {
                 val snapshot = _state.value
                 val room = snapshot.whispers ?: return
@@ -1786,7 +1908,7 @@ object ListenTogether {
                 // A removal is the one kind worth remembering: the code goes on
                 // this device's own shut-out list before the state carrying it
                 // is torn down. See [recentKicks].
-                if (frame["reason"]?.jsonPrimitive?.content == "kicked") {
+                if (!_state.value.local && frame["reason"]?.jsonPrimitive?.content == "kicked") {
                     _state.value.code?.let(::recordKick)
                 }
                 scope.launch { leaveMembership(held) }

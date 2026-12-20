@@ -2,7 +2,7 @@ name: Android Release APK
 
 on:
   push:
-    branches: [main, sonora-experience]
+    branches: [main, sonora-experience, lan-listen-together]
   workflow_dispatch:
 
 # Keep only the latest development build; do not cancel production releases.
@@ -96,6 +96,7 @@ jobs:
         --tests 'moe.susil.sonora.ui.player.LyricsCanvasModelsTest'
         --tests 'moe.susil.sonora.playback.CacheCoverageTest'
         --tests 'moe.susil.sonora.playback.ShortLivedCacheTest'
+        --tests 'moe.susil.sonora.data.listentogether.NearbyRoomTest'
 
     - name: Discovery station regression tests
       run: ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest'

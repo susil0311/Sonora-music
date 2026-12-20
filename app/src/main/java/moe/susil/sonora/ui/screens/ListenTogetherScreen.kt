@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -150,6 +151,7 @@ fun ListenTogetherScreen(
     val serverStatus by ListenTogether.serverStatus.collectAsStateWithLifecycle()
     val activity by ListenTogether.activity.collectAsStateWithLifecycle()
 
+    val nearby by ListenTogether.nearbyMode.collectAsStateWithLifecycle()
     var codeInput by remember(inviteCode) { mutableStateOf(inviteCode.orEmpty()) }
     var busy by remember(signedIn) { mutableStateOf(false) }
     var failure by remember(signedIn) { mutableStateOf<String?>(null) }
@@ -192,7 +194,7 @@ fun ListenTogetherScreen(
     /** The system chooser, with the link and the spoken-aloud code together. */
     val shareInvite: () -> Unit = {
         state.code?.let { partyCode ->
-            val message = inviteLinkFor(partyCode) +
+            val message = if (state.local) inviteLinkFor(partyCode) else inviteLinkFor(partyCode) +
                 System.lineSeparator() + System.lineSeparator() +
                 context.getString(R.string.listen_together_share_text, partyCode)
             context.startActivity(
@@ -233,9 +235,9 @@ fun ListenTogetherScreen(
     // A membership outlives the process; the socket does not. Opening it when
     // the screen is looked at — rather than on every cold start — is what keeps
     // a feature nobody is currently using off the radio.
-    LaunchedEffect(signedIn) { if (signedIn) ListenTogether.ensureConnected() }
-    DisposableEffect(signedIn) {
-        ListenTogether.setScreenActive(signedIn)
+    LaunchedEffect(signedIn, nearby) { if (signedIn && !nearby) ListenTogether.ensureConnected() }
+    DisposableEffect(signedIn, nearby, state.local) {
+        ListenTogether.setScreenActive(signedIn && !nearby && !state.local)
         onDispose {
             ListenTogether.setScreenActive(false)
         }
@@ -245,7 +247,13 @@ fun ListenTogetherScreen(
     // the populated code while the sign-in page is open.
     LaunchedEffect(inviteCode, inviteServer, signedIn) {
         val code = inviteCode ?: return@LaunchedEffect
+        if (state.local) {
+            failure = context.getString(R.string.party_nearby_leave_first)
+            onInviteHandled()
+            return@LaunchedEffect
+        }
         if (!signedIn || busy) return@LaunchedEffect
+        ListenTogether.selectNearby(false)
 
         val activeServer = (ListenTogether.activePartyServerBase() ?: ListenTogether.effectiveIdleServerBase()).trim().trimEnd('/')
         val targetServer = inviteServer?.trim()?.trimEnd('/') ?: ListenTogether.defaultServer
@@ -462,8 +470,24 @@ fun ListenTogetherScreen(
             ),
     ) {
         SettingsPageTitle(stringResource(R.string.listen_together))
+        NearbyApprovalDialog()
+        if (!state.inParty) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!nearby) Button(onClick = { ListenTogether.selectNearby(false) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.party_online)) }
+                else OutlinedButton(onClick = { ListenTogether.selectNearby(false); failure = null }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.party_online)) }
+                if (nearby) Button(onClick = { ListenTogether.selectNearby(true) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.party_nearby)) }
+                else OutlinedButton(onClick = { ListenTogether.selectNearby(true); failure = null }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.party_nearby)) }
+            }
+        }
+        if (state.local) {
+            Text(stringResource(R.string.party_nearby_active), style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = GROUP_INSET, vertical = 8.dp))
+        }
 
-        if (!signedIn || !state.inParty) {
+        if (!state.inParty && nearby) {
+            NearbyPartyLanding(scope)
+        } else if (!state.inParty || (!signedIn && !state.local)) {
             PartyLanding(
                 avatarUrl = if (signedIn) ListenTogether.myAvatarUrl() else null,
                 signedIn = signedIn,
@@ -518,7 +542,7 @@ fun ListenTogetherScreen(
             InAParty(
                 state = state,
                 onCopy = { clipboard.setText(AnnotatedString(state.code.orEmpty())) },
-                onShare = { sheet = PartySheet.Invite },
+                onShare = { if (state.local) shareInvite() else sheet = PartySheet.Invite },
                 onLeave = { scope.launch { ListenTogether.leaveParty() } },
                 onSetCapacity = ListenTogether::setMaxMembers,
                 onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
@@ -535,7 +559,7 @@ fun ListenTogetherScreen(
         // of this page, and every failure it can produce is already shown
         // inside it — printing the same line down here as well means printing
         // it where it cannot be read.
-        if (signedIn && sheet == null) {
+        if ((signedIn || nearby || state.local) && sheet == null) {
             (failure ?: state.error)?.let { message ->
                 Text(
                     text = message,
@@ -546,7 +570,7 @@ fun ListenTogetherScreen(
             }
         }
 
-        if (signedIn && !state.inParty) {
+        if (signedIn && !state.inParty && !nearby) {
             ServerHealthRow(serverStatus, onRecheck = { ListenTogether.refreshServerHealth(showChecking = true) })
             SettingsGroup(footer = stringResource(R.string.listen_together_server_settings_hint)) {
                 SettingsRow(

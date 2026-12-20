@@ -908,6 +908,7 @@ private fun SonoraApp(
     }
     val autoplay by AppSettings.autoplay.collectAsStateWithLifecycle()
     val partyState by ListenTogether.state.collectAsStateWithLifecycle()
+    val nearbyPartyMode by ListenTogether.nearbyMode.collectAsStateWithLifecycle()
     val savedNickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
     // The same answer the playback service acts on, rather than a second one
     // derived here — see [autoplayEnabledFor]. Drawing the local preference in
@@ -4677,7 +4678,7 @@ private fun SonoraApp(
                         // This is intentionally scoped to Listen together: the
                         // round-trip time is meaningful while coordinating a
                         // party, but would be noise in the rest of the app.
-                        if (route == AppRoute.ListenTogether && !partyState.inParty) {
+                        if (route == AppRoute.ListenTogether && !partyState.inParty && !nearbyPartyMode) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 8.dp),
