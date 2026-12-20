@@ -48,23 +48,26 @@ internal fun recordRecognition(
 
 /** No recordings/signatures are stored. History is local and scoped to the listener profile. */
 internal class RecognitionHistory(context: Context, profileKey: String) {
+    // A single explicitly excluded preference file also prevents Android
+    // cloud backup/device-transfer from copying recognition history.
     private val prefs = context.applicationContext.getSharedPreferences(
-        "recognition_" + android.net.Uri.encode(profileKey),
+        "sonora_recognition_history",
         Context.MODE_PRIVATE,
     )
+    private val key = "matches_" + android.net.Uri.encode(profileKey)
 
     fun read(): List<RecognitionMatch> =
         runCatching {
-            Json.decodeFromString<List<RecognitionMatch>>(prefs.getString("matches", "[]") ?: "[]")
+            Json.decodeFromString<List<RecognitionMatch>>(prefs.getString(key, "[]") ?: "[]")
                 .filter { it.title.isNotBlank() }.take(RECOGNITION_HISTORY_LIMIT)
         }.getOrDefault(emptyList())
 
     fun save(match: RecognitionMatch): List<RecognitionMatch> =
         recordRecognition(read(), match).also { history ->
-            prefs.edit().putString("matches", Json.encodeToString(history)).apply()
+            prefs.edit().putString(key, Json.encodeToString(history)).apply()
         }
 
     fun clear() {
-        prefs.edit().remove("matches").apply()
+        prefs.edit().remove(key).apply()
     }
 }
