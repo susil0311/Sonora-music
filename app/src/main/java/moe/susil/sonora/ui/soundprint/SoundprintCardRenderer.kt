@@ -13,7 +13,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.susil.sonora.R
-import moe.susil.sonora.ui.onboarding.soundprintSamples
+import moe.susil.sonora.ui.replay.localizedChip
 import java.text.NumberFormat
 
 internal const val SOUNDPRINT_CARD_WIDTH = 1080
@@ -55,7 +55,7 @@ internal suspend fun renderSoundprintCard(
         val stats = model.stats
         val waveCenter = if (stats == null) 740f else 647f
         val waveHeight = if (stats == null) 465f else 350f
-        drawWaveform(canvas, soundprintSamples(model.waveformSeed), waveCenter, waveHeight, paper, secondary)
+        drawWaveform(canvas, model.waveform, waveCenter, waveHeight, paper, secondary)
 
         if (stats != null) {
             val locale = context.resources.configuration.locales[0]
@@ -63,19 +63,24 @@ internal suspend fun renderSoundprintCard(
             paint.color = border
             paint.strokeWidth = 2f
             canvas.drawLine(105f, 866f, 975f, 866f, paint)
-            val artist = stats.topArtist
-            if (artist != null) {
-                canvas.textBlock(context.getString(R.string.top_artist), 105f, 897f, 870, 35f, secondary)
-                canvas.textBlock(artist, 105f, 945f, 870, 59f, paper, bold = true, maxLines = 1)
+            val highlights = listOfNotNull(
+                stats.topArtist?.let { context.getString(R.string.top_artist) to it },
+                stats.topGenre?.let { context.getString(R.string.top_genre) to it },
+            )
+            highlights.forEachIndexed { index, (label, value) ->
+                val x = if (highlights.size == 1) 105f else 105f + index * 450f
+                val width = if (highlights.size == 1) 870 else 420
+                canvas.textBlock(label, x, 897f, width, 33f, secondary)
+                canvas.textBlock(value, x, 942f, width, 47f, paper, bold = true, maxLines = 2)
             }
-            val valueTop = if (artist == null) 948f else 1051f
+            val valueTop = if (highlights.isEmpty()) 948f else 1061f
             val minutes = if (stats.hasPartialMinute) context.getString(R.string.soundprint_card_under_minute)
                 else numbers.format(stats.minutesListened)
             canvas.textBlock(minutes, 100f, valueTop, 430, 65f, paper, bold = true)
             canvas.textBlock(context.getString(R.string.soundprint_card_minutes), 100f, valueTop + 76f, 430, 33f, secondary)
             canvas.textBlock(numbers.format(stats.totalPlays), 550f, valueTop, 430, 65f, paper, bold = true)
             canvas.textBlock(context.getString(R.string.soundprint_card_plays), 550f, valueTop + 76f, 430, 33f, secondary)
-            canvas.textBlock(context.getString(R.string.soundprint_card_replay_source), 100f, 1219f, 880, 30f, secondary)
+            canvas.textBlock(context.getString(R.string.soundprint_card_period_source, stats.period.localizedChip(context)), 100f, 1219f, 880, 30f, secondary)
         }
         bitmap
     } catch (error: Exception) {

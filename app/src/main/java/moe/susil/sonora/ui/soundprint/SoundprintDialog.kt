@@ -17,11 +17,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,14 +53,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import moe.susil.sonora.R
+import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.data.stats.ListeningStats
 import moe.susil.sonora.data.stats.ReplayPeriod
 import moe.susil.sonora.data.stats.ReplaySummary
 import moe.susil.sonora.ui.components.IosSwitch
 import moe.susil.sonora.ui.replay.cacheForSharing
+import moe.susil.sonora.ui.replay.localizedChip
 import moe.susil.sonora.ui.replay.saveToGallery
 import moe.susil.sonora.ui.replay.sendIntent
 
@@ -69,16 +75,21 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val guest = stringResource(R.string.polish_guest_listener)
     var includeStats by rememberSaveable { mutableStateOf(true) }
-    var summary by remember { mutableStateOf<ReplaySummary?>(null) }
-    var statsLoading by remember { mutableStateOf(true) }
-    var statsFailed by remember { mutableStateOf(false) }
-    var statsRetry by remember { mutableIntStateOf(0) }
+    val includeGenres by AppSettings.replayGenres.collectAsStateWithLifecycle()
+    var period by rememberSaveable { mutableStateOf(ReplayPeriod.ALL_TIME) }
+    var periodMenuOpen by remember { mutableStateOf(false) }
+    var statsRetry by remember(period) { mutableIntStateOf(0) }
+    // A new period or retry starts empty immediately, before the launched effect runs.
+    // This prevents a previous period's poster from being exported under a new selection.
+    var summary by remember(period, statsRetry) { mutableStateOf<ReplaySummary?>(null) }
+    var statsLoading by remember(period, statsRetry) { mutableStateOf(true) }
+    var statsFailed by remember(period, statsRetry) { mutableStateOf(false) }
 
-    LaunchedEffect(statsRetry) {
+    LaunchedEffect(period, statsRetry) {
         statsLoading = true
         statsFailed = false
         try {
-            summary = ListeningStats.summary(ReplayPeriod.ALL_TIME)
+            summary = ListeningStats.summary(period)
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -89,8 +100,8 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit) {
         }
     }
 
-    val model = remember(nickname, guest, summary, includeStats) {
-        soundprintCardModel(nickname, guest, summary, includeStats)
+    val model = remember(nickname, guest, summary, includeStats, includeGenres) {
+        soundprintCardModel(nickname, guest, summary, includeStats, includeGenres)
     }
     val statsAvailable = summary?.let { it.totalMs > 0 || it.totalPlays > 0 } == true
     // A changed model gets a fresh state immediately, so Share can never send a
@@ -101,6 +112,7 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit) {
     var actionBusy by remember { mutableStateOf(false) }
     var actionFailed by remember(model) { mutableStateOf(false) }
     var saved by remember(model) { mutableStateOf(false) }
+    val canExport = poster != null && (!includeStats || !statsLoading) && !actionBusy
     LaunchedEffect(model, renderRetry, context) {
         poster = null
         renderFailed = false
@@ -139,6 +151,35 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit) {
                         Icon(Icons.Rounded.Close, stringResource(R.string.close))
                     }
                 }
+                Box(Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { periodMenuOpen = true },
+                        enabled = includeStats && !actionBusy,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.soundprint_card_period),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(period.localizedChip(context), fontWeight = FontWeight.SemiBold)
+                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                    }
+                    DropdownMenu(
+                        expanded = periodMenuOpen,
+                        onDismissRequest = { periodMenuOpen = false },
+                    ) {
+                        ReplayPeriod.entries.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option.localizedChip(context)) },
+                                onClick = {
+                                    periodMenuOpen = false
+                                    period = option
+                                },
+                            )
+                        }
+                    }
+                }
                 Box(
                     Modifier.align(Alignment.CenterHorizontally).widthIn(max = 320.dp).fillMaxWidth().aspectRatio(4f / 5f)
                         .clip(RoundedCornerShape(18.dp)),
@@ -161,36 +202,45 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit) {
                         CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
                     }
                 }
-                when {
-                    statsFailed -> Row(
-                        Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(stringResource(R.string.soundprint_card_stats_unavailable),
+                Row(
+                    Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.soundprint_card_include_stats),
+                            style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            stringResource(
+                                if (includeStats) R.string.soundprint_card_stats_help
+                                else R.string.soundprint_card_private_help,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { statsRetry++ }, enabled = !actionBusy) {
-                            Text(stringResource(R.string.retry))
-                        }
+                            color = colors.onSurfaceVariant,
+                        )
                     }
-                    statsLoading -> Text(
-                        stringResource(R.string.soundprint_card_stats_loading),
-                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
-                    )
-                    !statsAvailable -> Text(
-                        stringResource(R.string.soundprint_card_no_stats),
-                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
-                    )
-                    else -> Row(
-                        Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.soundprint_card_include_stats),
-                                style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                            Text(stringResource(R.string.soundprint_card_stats_help),
-                                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    IosSwitch(checked = includeStats, onCheckedChange = { includeStats = it }, enabled = !actionBusy)
+                }
+                if (includeStats) {
+                    when {
+                        statsFailed -> Row(
+                            Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(stringResource(R.string.soundprint_card_stats_unavailable),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { statsRetry++ }, enabled = !actionBusy) {
+                                Text(stringResource(R.string.retry))
+                            }
                         }
-                        IosSwitch(checked = includeStats, onCheckedChange = { includeStats = it }, enabled = !actionBusy)
+                        statsLoading -> Text(
+                            stringResource(R.string.soundprint_card_stats_loading),
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                        )
+                        !statsAvailable -> Text(
+                            stringResource(R.string.soundprint_card_no_stats),
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                        )
+                        else -> Unit
                     }
                 }
                 if (nickname.isBlank()) Text(
@@ -203,10 +253,10 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit) {
                 )
 
                 Button(
-                    enabled = poster != null && !actionBusy,
+                    enabled = canExport,
                     onClick = {
                         val image = poster ?: return@Button
-                        if (model != soundprintCardModel(nickname, guest, summary, includeStats)) return@Button
+                        if (model != soundprintCardModel(nickname, guest, summary, includeStats, includeGenres)) return@Button
                         actionBusy = true
                         actionFailed = false
                         scope.launch {
@@ -233,10 +283,10 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit) {
                     Text(stringResource(R.string.soundprint_card_share), modifier = Modifier.padding(start = 8.dp))
                 }
                 OutlinedButton(
-                    enabled = poster != null && !actionBusy && !saved,
+                    enabled = canExport && !saved,
                     onClick = {
                         val image = poster ?: return@OutlinedButton
-                        if (model != soundprintCardModel(nickname, guest, summary, includeStats)) return@OutlinedButton
+                        if (model != soundprintCardModel(nickname, guest, summary, includeStats, includeGenres)) return@OutlinedButton
                         actionBusy = true
                         actionFailed = false
                         scope.launch {
