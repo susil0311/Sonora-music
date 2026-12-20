@@ -27,4 +27,22 @@
     <string name="soundprint_terms_section_rooms">Shared rooms</string>
     <string name="soundprint_terms_section_rights">Music and artwork</string>
     <string name="soundprint_terms_section_availability">Availability</string>
+    <string name="soundprint_card_profile_help">Your listener name is used in Home greetings and Listen Together, separate from your Google account.</string>
+    <string name="soundprint_card_settings_subtitle">View and share your musical identity</string>
+    <string name="soundprint_card_onboarding_hint">Find and share your Soundprint anytime in Settings.</string>
+    <string name="soundprint_card_preview">Preview of your Soundprint card</string>
+    <string name="soundprint_card_include_stats">Include listening stats</string>
+    <string name="soundprint_card_stats_help">Your top artist and all-time Replay totals, including synced devices.</string>
+    <string name="soundprint_card_stats_loading">Reading your Replay history…</string>
+    <string name="soundprint_card_stats_unavailable">Listening stats are unavailable. You can still share your waveform.</string>
+    <string name="soundprint_card_no_stats">Listen to music to add your Replay stats to this card.</string>
+    <string name="soundprint_card_guest_help">Set your listener name in Settings to personalize this card.</string>
+    <string name="soundprint_card_under_minute">&lt;1</string>
+    <string name="soundprint_card_minutes">Minutes listened</string>
+    <string name="soundprint_card_plays">Plays</string>
+    <string name="soundprint_card_replay_source">All-time Replay</string>
+    <string name="soundprint_card_share">Share Soundprint</string>
+    <string name="soundprint_card_save">Save image</string>
+    <string name="soundprint_card_saved">Saved to gallery</string>
+    <string name="soundprint_card_action_failed">Could not share or save this image. Please try again.</string>
 </resources>

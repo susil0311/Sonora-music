@@ -6,11 +6,15 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 internal const val ONBOARDING_WELCOME_CUE_ASSET = "onboarding_welcome_cue.mp3"
 internal const val WELCOME_CUE_TARGET_VOLUME = 0.28f
@@ -104,6 +108,11 @@ internal class OnboardingWelcomeCueController(
     private var fadingOut = false
     private var volume = 0f
 
+    // Emitted only after MediaPlayer.start succeeds. A visual accent can
+    // follow the real audio start without waiting for audio preparation.
+    private val _startedAt = MutableStateFlow<Long?>(null)
+    val startedAt: StateFlow<Long?> = _startedAt.asStateFlow()
+
     val isPlaying: Boolean
         get() = runCatching { activePlayer?.isPlaying == true }.getOrDefault(false)
 
@@ -172,6 +181,7 @@ internal class OnboardingWelcomeCueController(
         }
         triggered = true
         volume = firstLevel
+        _startedAt.value = SystemClock.elapsedRealtime()
         onMarkPlayed()
         playJob = scope.launch {
             val stepDelay = WELCOME_CUE_FADE_IN_MILLIS / WELCOME_CUE_FADE_STEPS
@@ -220,6 +230,7 @@ internal class OnboardingWelcomeCueController(
         startWhenPrepared = null
         fadingOut = false
         volume = 0f
+        _startedAt.value = null
         runCatching { player.release() }
     }
 }

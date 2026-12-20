@@ -157,6 +157,7 @@ import moe.susil.sonora.ui.components.isGlassSupported
 import moe.susil.sonora.ui.components.languageDisplayNameRes
 import moe.susil.sonora.ui.components.MessageState
 import moe.susil.sonora.ui.components.ListenerNameEditDialog
+import moe.susil.sonora.ui.soundprint.SoundprintDialog
 import moe.susil.sonora.ui.components.SearchField
 import moe.susil.sonora.ui.components.thumbnailBorder
 import moe.susil.sonora.ui.performance.resolvePerformanceRefreshRate
@@ -403,8 +404,12 @@ fun SettingsScreen(
     val nickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
     val listenerName = nickname.ifBlank { account?.name.orEmpty() }
     var editingListenerName by rememberSaveable { mutableStateOf(false) }
+    var showingSoundprint by rememberSaveable { mutableStateOf(false) }
     if (section == null && editingListenerName) {
         ListenerNameEditDialog(listenerName) { editingListenerName = false }
+    }
+    if (section == null && showingSoundprint) {
+        SoundprintDialog(nickname = nickname, onDismiss = { showingSoundprint = false })
     }
 
     // Filters the rows below — see [SettingsSearch]. Blank shows everything,
@@ -591,7 +596,7 @@ fun SettingsScreen(
             SearchableSettingsGroup(
                 search,
                 header = stringResource(R.string.polish_listener_profile),
-                footer = stringResource(R.string.polish_listener_name_help),
+                footer = stringResource(R.string.soundprint_card_profile_help),
             ) {
                 val listenerTitle = stringResource(R.string.polish_listener_name)
                 row(listenerTitle, stringResource(R.string.polish_edit_name), "nickname", "name", "greeting") {
@@ -600,6 +605,16 @@ fun SettingsScreen(
                         title = listenerTitle,
                         subtitle = listenerName.ifBlank { stringResource(R.string.polish_guest_listener) },
                         onClick = { editingListenerName = true },
+                    )
+                }
+                val soundprintTitle = stringResource(R.string.soundprint_signature_label)
+                val soundprintSubtitle = stringResource(R.string.soundprint_card_settings_subtitle)
+                row(soundprintTitle, soundprintSubtitle, "waveform", "share", "identity", "listening stats") {
+                    SettingsRow(
+                        icon = SfIcons.GraphicEq,
+                        title = soundprintTitle,
+                        subtitle = soundprintSubtitle,
+                        onClick = { showingSoundprint = true },
                     )
                 }
             }

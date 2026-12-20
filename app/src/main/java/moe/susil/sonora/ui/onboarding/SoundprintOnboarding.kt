@@ -2,6 +2,7 @@ package moe.susil.sonora.ui.onboarding
 
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -145,6 +146,8 @@ internal fun SoundprintOnboarding(
     val handoff = remember { Animatable(0f) }
     var origin by remember { mutableStateOf(Rect.Zero) }
     var logoBounds by remember { mutableStateOf<Rect?>(null) }
+    var handoffStart by remember { mutableStateOf<Rect?>(null) }
+    val cueStartedAt by cue.startedAt.collectAsStateWithLifecycle()
 
     fun startCue() {
         if (!muted && lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -181,6 +184,8 @@ internal fun SoundprintOnboarding(
     fun complete() {
         if (completing || chosen == null || !accepted) return
         cue.fadeOutAndStop()
+        // Freeze the source before the welcome content begins moving.
+        handoffStart = logoBounds
         onNameChosen(chosen)
         haptics.play(Haptic.Tap)
         completing = true
@@ -200,7 +205,7 @@ internal fun SoundprintOnboarding(
                 return@LaunchedEffect
             }
             if (reduceMotion) handoff.snapTo(1f)
-            else handoff.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+            else handoff.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
             finish()
         }
     }
@@ -248,7 +253,11 @@ internal fun SoundprintOnboarding(
     val target = if (completing) homeLogoBounds() else null
     Box(modifier.fillMaxSize().onGloballyPositioned { origin = it.boundsInRoot() }) {
         Box(
-            Modifier.fillMaxSize().graphicsLayer { alpha = 1f - handoff.value }
+            Modifier.fillMaxSize().graphicsLayer {
+                val progress = handoff.value
+                alpha = 1f - progress
+                translationY = if (reduceMotion) 0f else -6.dp.toPx() * progress
+            }
                 .background(colors.background)
                 .safeDrawingPadding().imePadding(),
         ) {
@@ -321,6 +330,7 @@ internal fun SoundprintOnboarding(
                                 name = chosen.orEmpty(),
                                 signedIn = signedIn,
                                 reduceMotion = reduceMotion,
+                                cueStartedAt = if (muted) null else cueStartedAt,
                             )
                         }
                     }
@@ -397,7 +407,7 @@ internal fun SoundprintOnboarding(
             }
         }
 
-        val from = logoBounds
+        val from = handoffStart ?: logoBounds
         if (completing && !reduceMotion && from != null && target != null && !from.isEmpty && !target.isEmpty) {
             Image(brandPainter, null, Modifier.size(28.dp).graphicsLayer {
                 val progress = handoff.value
@@ -406,6 +416,8 @@ internal fun SoundprintOnboarding(
                 translationY = center.y - origin.top - size.height / 2
                 scaleX = (from.width + (target.width - from.width) * progress) / size.width
                 scaleY = scaleX
+                // Reveal Home's own mark instead of leaving two marks stacked.
+                alpha = 1f - ((progress - 0.72f) / 0.28f).coerceIn(0f, 1f)
             }, colorFilter = ColorFilter.tint(colors.onBackground))
         }
     }
@@ -497,9 +509,21 @@ private fun NameEditorial(
 
 /** The same deterministic waveform settles into the final card; no extra step or wait. */
 @Composable
-private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolean) {
+private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolean, cueStartedAt: Long?) {
     val colors = MaterialTheme.colorScheme
     val reveal = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val audioAccent = remember { Animatable(1f) }
+    LaunchedEffect(cueStartedAt, reduceMotion) {
+        val freshStart = cueStartedAt != null &&
+            SystemClock.elapsedRealtime() - cueStartedAt in 0L..850L
+        if (reduceMotion || !freshStart) {
+            audioAccent.snapTo(1f)
+        } else {
+            audioAccent.snapTo(0.96f)
+            audioAccent.animateTo(1.045f, tween(170, easing = FastOutSlowInEasing))
+            audioAccent.animateTo(1f, tween(230, easing = FastOutSlowInEasing))
+        }
+    }
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) reveal.snapTo(1f)
         else reveal.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
@@ -534,7 +558,8 @@ private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolea
                     name,
                     Modifier.fillMaxWidth().height(180.dp).graphicsLayer {
                         val progress = if (reduceMotion) 1f else reveal.value
-                        scaleY = 0.86f + 0.14f * progress
+                        val accent = if (reduceMotion) 1f else audioAccent.value
+                        scaleY = (0.86f + 0.14f * progress) * accent
                     },
                     reduceMotion = reduceMotion,
                 )
@@ -544,6 +569,8 @@ private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolea
                     style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             }
         }
+        Text(stringResource(R.string.soundprint_card_onboarding_hint),
+            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
         if (!signedIn) Text(stringResource(R.string.pass_optional), style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
     }
