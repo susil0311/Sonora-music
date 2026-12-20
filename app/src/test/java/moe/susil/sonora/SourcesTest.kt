@@ -668,6 +668,29 @@ class SourcesTest {
     }
 
     @Test
+    fun `YouTube-only playback does not search disabled alternate sources`() {
+        val youtube = SourceConfig(kind = SourceKind.YOUTUBE)
+        val jio = SourceConfig(kind = SourceKind.JIOSAAVN, enabled = false)
+        val addon = SourceConfig(kind = SourceKind.ADDON, baseUrl = "https://addon.example", enabled = false)
+        val configs = listOf(
+            addon, jio,
+            SourceConfig(kind = SourceKind.MORNYE_JIOSAAVN, enabled = false),
+            SourceConfig(kind = SourceKind.QOBUZ_EXTENSION, enabled = false),
+            SourceConfig(kind = SourceKind.LOSSLESS_FLAC_EXTENSION, enabled = false),
+            youtube,
+        )
+        fun hasAlternative(configs: List<SourceConfig>): Boolean =
+            SourceResolver.hasSourceAboveYouTube(
+                SourceRegistry.enabledConfigs(configs).sortedBy { it.kind.rank }.map { it.kind },
+            )
+
+        assertFalse(hasAlternative(configs))
+        assertFalse(hasAlternative(listOf(youtube)))
+        assertTrue(hasAlternative(listOf(addon, jio.copy(enabled = true), youtube)))
+        assertTrue(hasAlternative(listOf(addon.copy(enabled = true), jio, youtube)))
+    }
+
+    @Test
     fun `JioSaavn upgrades a parameterized 96kbps CDN URL without losing its query`() {
         val url = "https://aac.saavncdn.com/871/song_96.mp4?Expires=123&Signature=abc"
 

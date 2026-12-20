@@ -6,6 +6,7 @@ import moe.susil.sonora.data.YtMusicRepository
 import moe.susil.sonora.data.innertube.StreamResolver
 import moe.susil.sonora.data.listentogether.ListenTogether
 import moe.susil.sonora.data.settings.AppSettings
+import moe.susil.sonora.data.sources.SourceRegistry
 import moe.susil.sonora.data.sources.SourceResolver
 import moe.susil.sonora.data.sources.SourceStream
 import moe.susil.sonora.data.sources.StreamFormat
@@ -17,6 +18,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -131,8 +134,8 @@ object DirectSourceGate {
     suspend fun awaitOpen(mediaId: String) {
         if (bypass.get() == true || !isActive() || open.value.admits(mediaId)) return
         TrackLog.d(TAG, "holding $mediaId until it is within ${WINDOW_MS / 1000}s of playing", about = mediaId)
-        combine(open, AppSettings.directSourceStream, ListenTogether.state) { state, on, party ->
-            !on || party.inParty || state.admits(mediaId)
+        combine(open, AppSettings.directSourceStream, ListenTogether.state, SourceRegistry.configs) { state, _, _, _ ->
+            !isActive() || state.admits(mediaId)
         }
             .first { it }
         TrackLog.d(TAG, "released $mediaId", about = mediaId)
@@ -205,6 +208,7 @@ object DirectSourceGate {
      * and the caller falls back to YouTube and says so with [startedOnYouTube].
      */
     suspend fun lookup(videoId: String, target: TrackMatcher.Target): SourceStream? {
+        if (!isActive()) return null
         val fresh = Lookup(
             work = scope.async(TrackLog.about(videoId), start = CoroutineStart.LAZY) {
                 SourceResolver.directStream(target, lengthOf = { youTubeLength(videoId) })
@@ -238,8 +242,28 @@ object DirectSourceGate {
         val lookup = running ?: fresh
         val waited = android.os.SystemClock.elapsedRealtime() - lookup.startedAtMs
         // A completed result is usable even if a caller arrives right at the deadline.
-        if (lookup.work.isCompleted) return lookup.work.await()
-        return withTimeoutOrNull(directRemainingWaitMs(lookup.budgetMs, waited)) { lookup.work.await() }
+        if (!isActive()) return null
+        if (lookup.work.isCompleted) return lookup.work.await().takeIf { isActive() }
+        return withTimeoutOrNull(directRemainingWaitMs(lookup.budgetMs, waited)) {
+            coroutineScope {
+                // Source settings can change while the lookup is in flight.
+                // Releasing the caller must not require the old addon server
+                // to answer or consume the rest of the configured timeout.
+                val disabled = async(start = CoroutineStart.UNDISPATCHED) {
+                    combine(AppSettings.directSourceStream, ListenTogether.state, SourceRegistry.configs) { _, _, _ ->
+                        !isActive()
+                    }.first { it }
+                }
+                try {
+                    select<SourceStream?> {
+                        disabled.onAwait { null }
+                        lookup.work.onAwait { stream -> stream.takeIf { isActive() } }
+                    }
+                } finally {
+                    disabled.cancel()
+                }
+            }
+        }
     }
 
     /**
@@ -283,7 +307,8 @@ object DirectSourceGate {
     private const val LENGTH_TIMEOUT_MS = 5_000L
 
     /** The lookup for [videoId] if it is still going, past the point anyone waits for it. */
-    fun stillLooking(videoId: String): Deferred<SourceStream?>? = lookups[videoId]?.work
+    fun stillLooking(videoId: String): Deferred<SourceStream?>? =
+        lookups[videoId]?.work?.takeIf { isActive() }
 
     /**
      * [videoId] is about to play from YouTube because the addons did not

@@ -1896,6 +1896,22 @@ class PlaybackService : MediaLibraryService() {
                 }
         }
 
+        // When the last alternative is switched off, resume normal YouTube
+        // read-ahead rather than leaving the queue in Direct Source Stream mode.
+        scope.launch {
+            SourceRegistry.configs
+                .map { SourceResolver.canSubstituteForYouTube() }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { canSubstitute ->
+                    if (!canSubstitute) {
+                        cancelStaleUpgradeJob()
+                        cancelPrefetch()
+                        player?.let(::prefetchAround)
+                    }
+                }
+        }
+
         val streamResolver = ResolvingDataSource.Resolver { dataSpec ->
             // Which track everything below is for, said once, because none of
             // it would otherwise know: this runs on ExoPlayer's loader thread
@@ -2057,7 +2073,14 @@ class PlaybackService : MediaLibraryService() {
             // the end of the cached bytes. Deciding afresh each time is how
             // the middle of an MP4 ended up appended to a WebM. See
             // [StreamChoice].
-            StreamChoice.of(videoId)?.let { serving ->
+            val canSubstitute = SourceResolver.canSubstituteForYouTube()
+            // A new YouTube-only cache entry must never inherit a previously
+            // pinned addon URL. A continuation of an existing #alt entry can
+            // still finish with its original stream, avoiding mixed audio bytes.
+            val cacheKey = dataSpec.key ?: AudioCache.cacheKeyOf(dataSpec.uri)
+            val plainYouTubeEntry = cacheKey == videoId || cacheKey == "$videoId#watch"
+            val staleSubstitute = !canSubstitute && plainYouTubeEntry && StreamChoice.isSubstitute(videoId)
+            StreamChoice.of(videoId)?.takeUnless { staleSubstitute }?.let { serving ->
                 // What the stream claims to be, restated on every open rather
                 // than only on the one that chose it.
                 //
@@ -2116,7 +2139,7 @@ class PlaybackService : MediaLibraryService() {
             // [raceYouTubeOrModule]. Only worth the extra lookup when
             // something actually outranks YouTube; otherwise this is the
             // plain resolve every build before this one made.
-            if (!SourceResolver.canSubstituteForYouTube()) {
+            if (!canSubstitute) {
                 val streamUrl = try {
                     runBlocking(about) {
                         withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
@@ -2134,8 +2157,13 @@ class PlaybackService : MediaLibraryService() {
                 // source enabled from Settings mid-track flips the branch
                 // above under a half-filled cache entry, and the entry would
                 // then be finished by a different file.
+                if (staleSubstitute) NerdStats.clearDeclared(videoId)
                 NerdStats.recordSource(videoId, "YouTube")
-                StreamChoice.remember(videoId, SourceStream(streamUrl, headers = headers), substituted = false)
+                // Do not overwrite an alternate pin still needed by a loader
+                // finishing the old, separately keyed rendition.
+                if (!staleSubstitute) {
+                    StreamChoice.remember(videoId, SourceStream(streamUrl, headers = headers), substituted = false)
+                }
                 return@Resolver dataSpec.buildUpon()
                     .setUri(Uri.parse(streamUrl))
                     .setHttpRequestHeaders(headers)
@@ -6845,7 +6873,7 @@ class PlaybackService : MediaLibraryService() {
         // that loses is handed to [QualityUpgrade] rather than dropped, and
         // handing over the search that just cost three attempts would only
         // schedule a fourth.
-        if (StreamChoice.substitutesRefused(videoId)) {
+        if (!SourceResolver.canSubstituteForYouTube() || StreamChoice.substitutesRefused(videoId)) {
             return Resolved.YouTube(StreamResolver.resolve(videoId))
         }
         if (DirectSourceGate.isActive()) return resolveDirect(videoId, target)
@@ -6875,6 +6903,11 @@ class PlaybackService : MediaLibraryService() {
         }
 
         val quick = chooseFastStartSubstitute(fallback, lookup)
+        if (!SourceResolver.canSubstituteForYouTube()) {
+            lookup.cancel()
+            NerdStats.onLosslessRaceEnd(videoId)
+            return Resolved.YouTube(fallback.await().getOrThrow())
+        }
 
         // A manifest cannot be substituted here, however good it is. This
         // function runs on the loader thread, *inside* the open of a media

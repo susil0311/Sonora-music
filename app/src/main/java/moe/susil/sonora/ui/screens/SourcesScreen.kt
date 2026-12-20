@@ -136,6 +136,7 @@ fun SourcesScreen(
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
+    val streamSearchTimeout by AppSettings.streamSearchTimeoutSeconds.collectAsStateWithLifecycle()
     val upgradeLengthSlackSeconds by AppSettings.upgradeLengthSlackSeconds.collectAsStateWithLifecycle()
     val webdavUrl by AppSettings.webdavUrl.collectAsStateWithLifecycle()
     val webdavUsername by AppSettings.webdavUsername.collectAsStateWithLifecycle()
@@ -324,6 +325,19 @@ fun SourcesScreen(
             RowDivider()
             AddSourceRow(
                 onClick = { onEditSource(SourceConfig(kind = SourceKind.ADDON)) },
+            )
+        }
+
+        SettingsGroup {
+            SliderRow(
+                icon = SfIcons.Clock,
+                title = stringResource(R.string.stream_search_timeout),
+                subtitle = stringResource(R.string.stream_search_timeout_subtitle),
+                value = stringResource(R.string.seconds_short, streamSearchTimeout),
+                sliderValue = streamSearchTimeout.toFloat(),
+                onSliderValue = { AppSettings.setStreamSearchTimeoutSeconds(it.roundToInt()) },
+                valueRange = 5f..30f,
+                steps = 24,
             )
         }
 

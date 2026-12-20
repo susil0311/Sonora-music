@@ -1024,10 +1024,11 @@ object SourceResolver {
      * [AudioCache][moe.susil.sonora.playback.AudioCache] decide how to treat
      * a YouTube id before anyone has asked a source for it.
      */
-    fun canSubstituteForYouTube(): Boolean {
-        val active = SourceRegistry.activeForPlayback()
-        return active.indexOfFirst { it.kind == SourceKind.YOUTUBE } > 0
-    }
+    fun canSubstituteForYouTube(): Boolean =
+        hasSourceAboveYouTube(SourceRegistry.activeForPlayback().map { it.kind })
+
+    internal fun hasSourceAboveYouTube(rankedKinds: List<SourceKind>): Boolean =
+        rankedKinds.indexOf(SourceKind.YOUTUBE) > 0
 
     /**
      * The sources ranked above [configId], in order.

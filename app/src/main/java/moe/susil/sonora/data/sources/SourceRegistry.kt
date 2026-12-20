@@ -387,15 +387,18 @@ object SourceRegistry {
      * in force — the same test as [activeForPlayback], asked of a stream that
      * was found earlier, under whatever ceiling applied then.
      *
-     * Null or unknown is a yes: a stream that names no source is YouTube's own,
-     * and YouTube is permitted on every rung.
+     * A stream naming no source is YouTube's own. A named source must still
+     * be enabled and complete: an answer found before a source was disabled
+     * or removed must not cause a new quality upgrade.
      */
     fun permitsForPlayback(
         configId: String?,
         ceiling: AudioQuality = AppSettings.effectiveAudioQuality,
     ): Boolean {
-        val kind = configId?.let { config(it)?.kind } ?: return true
-        return ceiling.permits(kind)
+        if (configId == null) return true
+        val config = config(configId) ?: return false
+        return config.enabled && config.isComplete && !config.awaitsLosslessOutput &&
+            ceiling.permits(config.kind)
     }
 
     fun instance(configId: String): MusicSource? = instances[configId]

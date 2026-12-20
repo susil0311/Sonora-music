@@ -516,8 +516,9 @@ object AudioCache {
      * plain entry would hand back a YouTube Opus copy in place of the better
      * one a source would resolve, and `#alt` against `#alt-noatmos` is the
      * Atmos setting itself. With nothing ranked above YouTube, the plain key
-     * would only ever resolve the same YouTube stream, so a kept YouTube or
-     * JioSaavn copy under `#alt` is taken online too. Measured: East Side Flow
+     * would only ever resolve the same YouTube stream, so a kept YouTube
+     * copy under `#alt` is taken online too. Disabled alternate sources,
+     * including JioSaavn, must not be chosen for new online playback. Measured: East Side Flow
      * cached under `#alt` while a source was ranked first, the source then
      * dropped — every online play re-resolved through InnerTubeX and wrote a
      * second, byte-identical 3.8 MB itag 251 file under the plain key, while
@@ -532,19 +533,12 @@ object AudioCache {
             .filter { it != preferred }
         if (isOffline()) return siblings.firstOrNull(::isComplete)
         if (preferred != videoId) return null
-        return siblings.firstOrNull { key -> isComplete(key) && isKeptOrigin(key) }
+        return siblings.firstOrNull { key -> isComplete(key) && isYouTubeOrigin(key) }
     }
 
-    /**
-     * Whether [key]'s bytes came from YouTube or JioSaavn — see [Origin]. An
-     * addon's file can sit under `#alt` too, as an Atmos or lossless rendition
-     * kept from an earlier play, and is not taken here: with nothing ranked
-     * above YouTube any more, the addon that served it is no longer one the
-     * listener has asked to hear.
-     */
-    private fun isKeptOrigin(key: String): Boolean = runCatching {
-        val origin = cache.getContentMetadata(key).get(META_ORIGIN, null as String?)
-        origin == Origin.YOUTUBE.name || origin == Origin.JIOSAAVN.name
+    /** Only a complete YouTube copy may replace the plain entry online. */
+    private fun isYouTubeOrigin(key: String): Boolean = runCatching {
+        cache.getContentMetadata(key).get(META_ORIGIN, null as String?) == Origin.YOUTUBE.name
     }.getOrDefault(false)
 
     /**
@@ -1453,7 +1447,7 @@ object AudioCache {
                 // an optional source or spending the current song's buffer.
                 val nextUrlWarm = launch(TrackLog.about(next)) {
                     delay(NEXT_URL_WARM_DELAY_MS)
-                    if (!StreamChoice.isSubstitute(next)) {
+                    if (!substitutable || !StreamChoice.isSubstitute(next)) {
                         runCatching { StreamResolver.resolve(next) }
                             .onFailure {
                                 if (it is kotlinx.coroutines.CancellationException) throw it
@@ -1479,7 +1473,7 @@ object AudioCache {
                     nextUrlWarm.join()
                     for (id in videoIds.take(QUEUE_LOOKAHEAD + 1).drop(1)) {
                         // The immediate next URL has its own earlier warm-up.
-                        if (StreamChoice.isSubstitute(id)) continue
+                        if (substitutable && StreamChoice.isSubstitute(id)) continue
                         runCatching { StreamResolver.resolve(id) }
                             .onFailure {
                                 if (it is kotlinx.coroutines.CancellationException) throw it
