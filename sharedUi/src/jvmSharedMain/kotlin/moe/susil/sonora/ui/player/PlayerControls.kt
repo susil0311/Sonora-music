@@ -656,7 +656,7 @@ private const val GLASS_FLAT_ALPHA = 0.72f
 @Composable
 internal fun TransportRow(
     isPlaying: Boolean,
-    /** Keep the normal glyph visible but inert while playback resolves or switches. */
+    /** Loading suppresses animation; the caller may permit transport during it. */
     isLoading: Boolean,
     /**
      * Lit whenever back has something to do — a track to step to, or enough
@@ -670,6 +670,7 @@ internal fun TransportRow(
     onNext: () -> Unit,
     compact: Boolean = false,
     animationsActive: Boolean = true,
+    allowWhileLoading: Boolean = false,
 ) {
     val playSize = if (compact) 58.dp else 74.dp
     val playTouch = if (compact) 76.dp else 92.dp
@@ -703,7 +704,7 @@ internal fun TransportRow(
             skipMotion = previousMotion,
             skipPrevious = true,
         )
-        if (isLoading) {
+        if (isLoading && !allowWhileLoading) {
             // Same footprint as the play/pause target — a smaller box here
             // would shunt everything below it on every load.
             Box(Modifier.size(playTouch), contentAlignment = Alignment.Center) {

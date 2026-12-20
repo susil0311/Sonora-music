@@ -225,6 +225,8 @@ private val BOUNDED_CONTINUATION_RETRIES_MS = longArrayOf(2_000L, 5_000L, 15_000
 /** Session command used by album/playlist playback to install a bounded context. */
 const val ACTION_START_BOUNDED_CONTEXT = "moe.susil.sonora.action.START_BOUNDED_CONTEXT"
 const val ACTION_CLEAR_BOUNDED_CONTEXT = "moe.susil.sonora.action.CLEAR_BOUNDED_CONTEXT"
+internal const val ACTION_START_PLAYBACK_QUEUE = "moe.susil.sonora.action.START_PLAYBACK_QUEUE"
+internal const val EXTRA_PLAYBACK_QUEUE_TOKEN = "sonora.playback.queue.token"
 const val EXTRA_BOUNDED_CONTEXT_SONGS = "sonora.boundedContext.songs"
 const val EXTRA_BOUNDED_CONTEXT_START_INDEX = "sonora.boundedContext.startIndex"
 const val EXTRA_BOUNDED_CONTEXT_SOURCE_TITLE = "sonora.boundedContext.sourceTitle"
@@ -1134,6 +1136,7 @@ class PlaybackService : MediaLibraryService() {
     /** Commands exposed as the secondary buttons on the media notification. */
     private val boundedContextCommand = SessionCommand(ACTION_START_BOUNDED_CONTEXT, Bundle.EMPTY)
     private val clearBoundedContextCommand = SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY)
+    private val startPlaybackQueueCommand = SessionCommand(ACTION_START_PLAYBACK_QUEUE, Bundle.EMPTY)
     private val favoriteCommand = SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY)
     private val autoplayCommand = SessionCommand(ACTION_TOGGLE_AUTOPLAY, Bundle.EMPTY)
     private val shuffleCommand = SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY)
@@ -2458,7 +2461,13 @@ class PlaybackService : MediaLibraryService() {
             trackSelectedAt = SystemClock.elapsedRealtime()
         },
         onQueueUndoRouteChanged = { queueUndoRouteRevision++; invalidateQueueUndo() },
-        onManualPlaybackState = { playing -> manuallyPaused = !playing },
+        onManualPlaybackState = { playing ->
+            manuallyPaused = !playing
+            if (!playing) {
+                playbackQueueRequests.cancelPending()
+                BoundedContextRequests.cancelPending()
+            }
+        },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
         cast = speakers,
@@ -2974,6 +2983,12 @@ class PlaybackService : MediaLibraryService() {
 
         val sourceSong = currentItem.toSong()
         val targetSong = targetMediaItem.toSong()
+        // Queue replacements can reuse an index (especially a search/radio tap).
+        // A standby built for that old row must never take over the new selection.
+        fun stillOnSelectedEntry(): Boolean = player === activePlayer &&
+            activePlayer.currentMediaItemIndex == currentIndex &&
+            activePlayer.currentMediaItem?.mediaId == currentItem.mediaId &&
+            activePlayer.currentMediaItem?.queueEntryId == currentItem.queueEntryId
         // YouTube's own map for an officially paired cut, which needs nothing
         // fetched or measured — so it is used whether or not smart alignment
         // is on, and the measurement is skipped.
@@ -3022,10 +3037,7 @@ class PlaybackService : MediaLibraryService() {
                     )
                 }
 
-                if (player !== activePlayer ||
-                    activePlayer.currentMediaItemIndex != currentIndex ||
-                    activePlayer.currentMediaItem?.mediaId != sourceSong.videoId
-                ) {
+                if (!stillOnSelectedEntry()) {
                     swappingMediaId = null
                     return@launch
                 }
@@ -3053,7 +3065,6 @@ class PlaybackService : MediaLibraryService() {
                 val newItems = (0 until activePlayer.mediaItemCount).map { i ->
                     if (i == currentIndex) targetMediaItem else activePlayer.getMediaItemAt(i)
                 }
-                val wasPlaying = activePlayer.playWhenReady
                 val alignedStartPos = alignedPosition(activePlayer.currentPosition)
 
             // Reset and configure standby player
@@ -3076,9 +3087,7 @@ class PlaybackService : MediaLibraryService() {
             val timeoutAt = SystemClock.elapsedRealtime() + 7_000L
             var isReady = false
             while (isActive && SystemClock.elapsedRealtime() < timeoutAt) {
-                if (player !== activePlayer ||
-                    activePlayer.currentMediaItemIndex != currentIndex
-                ) {
+                if (!stillOnSelectedEntry()) {
                     // Active player moved to another track or was changed
                     standbyPlayer.stop()
                     standbyPlayer.clearMediaItems()
@@ -3104,9 +3113,10 @@ class PlaybackService : MediaLibraryService() {
                 standbyPlayer.volume = 1f
                 swappingMediaId = null
                 val pos = alignedPosition(activePlayer.currentPosition)
+                val resume = activePlayer.playWhenReady
                 activePlayer.replaceMediaItem(currentIndex, targetMediaItem)
                 activePlayer.seekTo(currentIndex, pos)
-                if (wasPlaying) activePlayer.play()
+                if (resume) activePlayer.play()
                 onSwapCommitted?.invoke()
                 onTrackBecameCurrent(
                     targetMediaItem,
@@ -3121,7 +3131,7 @@ class PlaybackService : MediaLibraryService() {
             // Sync playback position with exact live position right before starting playback on standby
             standbyPlayer.seekTo(currentIndex, alignedPosition(activePlayer.currentPosition))
 
-            val willPlay = wasPlaying && activePlayer.playWhenReady
+            val willPlay = activePlayer.playWhenReady
             if (willPlay) {
                 // Start it right away rather than waiting the seek out first:
                 // the outgoing player keeps running through every one of these
@@ -3168,7 +3178,7 @@ class PlaybackService : MediaLibraryService() {
                     val elapsed = SystemClock.elapsedRealtime() - fadeStart
                     val progress = (elapsed.toFloat() / swapCrossfadeMs).coerceIn(0f, 1f)
 
-                    if (player !== activePlayer || activePlayer.currentMediaItemIndex != currentIndex) {
+                    if (!stillOnSelectedEntry()) {
                         standbyPlayer.stop()
                         standbyPlayer.clearMediaItems()
                         standbyPlayer.volume = 1f
@@ -3196,7 +3206,8 @@ class PlaybackService : MediaLibraryService() {
                     delay(16)
                 }
 
-                // Adopt incoming player cleanly
+                // Adopt incoming player cleanly only while the original row is still current.
+                if (!isActive || !stillOnSelectedEntry()) return@launch
                 adoptPlayerForVersionSwap(outgoing = activePlayer, incoming = standbyPlayer)
                 onSwapCommitted?.invoke()
             } finally {
@@ -4000,6 +4011,25 @@ class PlaybackService : MediaLibraryService() {
         QueueShuffle.replaceChanged(exoPlayer, from, exoPlayer.mediaItemCount, users + context + autoplay)
     }
 
+    /** Apply the phone's selected queue on the same service looper as the live player. */
+    private fun startPlaybackQueue(token: String?): Boolean {
+        val request = playbackQueueRequests.take(token) ?: return false
+        if (ListenTogether.state.value.controlsLocked) {
+            reportPartyLocked()
+            return false
+        }
+        val target = activeSessionPlayer ?: return false
+        if (request.items.isEmpty() || request.startIndex !in request.items.indices) return false
+        crossfade?.onSkipRequested()
+        clearBoundedContext()
+        QueueShuffle.setCanonicalContext(request.canonicalItems)
+        startSelectedMediaItems(
+            target, request,
+            prepareBeforePlay = speakers.active || ListenTogether.state.value.inParty,
+        )
+        return true
+    }
+
     /**
      * Installs the first bounded window for an album/playlist request.  The
      * complete list stays in [boundedContextRegistry]; only the bounded plan is
@@ -4010,13 +4040,19 @@ class PlaybackService : MediaLibraryService() {
     private fun startBoundedContext(args: Bundle) {
         val requestToken = args.getString(EXTRA_BOUNDED_CONTEXT_SONGS) ?: return
         val request = BoundedContextRequests.take(requestToken) ?: return
+        if (ListenTogether.state.value.controlsLocked) {
+            BoundedContextRequests.discard(requestToken)
+            reportPartyLocked()
+            return
+        }
         val result = prepareBoundedContext(request) ?: return
         val exoPlayer = player ?: return
-        crossfade?.cancelAutoMixVisual()
+        crossfade?.onSkipRequested()
+        manuallyPaused = false
         exoPlayer.setMediaItems(result.mediaItems, result.startIndex, result.startPositionMs)
         saveBoundedContextSnapshot(exoPlayer)
+        exoPlayer.playWhenReady = true
         exoPlayer.prepare()
-        exoPlayer.play()
     }
 
     // Must run on the player/application thread. Does not set the player's queue.
@@ -10357,6 +10393,7 @@ class PlaybackService : MediaLibraryService() {
                 .add(queueRemoveEntriesUndoCommand)
                 .add(queueClearUndoCommand)
                 .add(queueUndoCommand)
+                .apply { if (controller.packageName == packageName) add(startPlaybackQueueCommand) }
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
@@ -10410,6 +10447,15 @@ class PlaybackService : MediaLibraryService() {
                             )
                         }
                     }
+                }
+                ACTION_START_PLAYBACK_QUEUE -> {
+                    if (controller.packageName != packageName) {
+                        return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+                    }
+                    val started = startPlaybackQueue(args.getString(EXTRA_PLAYBACK_QUEUE_TOKEN))
+                    return Futures.immediateFuture(SessionResult(
+                        if (started) SessionResult.RESULT_SUCCESS else SessionError.ERROR_INVALID_STATE,
+                    ))
                 }
                 ACTION_START_BOUNDED_CONTEXT -> startBoundedContext(args)
                 ACTION_CLEAR_BOUNDED_CONTEXT -> clearBoundedContext()

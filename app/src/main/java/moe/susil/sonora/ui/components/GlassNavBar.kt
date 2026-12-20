@@ -116,6 +116,7 @@ fun GlassNavBar(
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
+    allowTransportWhileLoading: Boolean = true,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
@@ -159,6 +160,7 @@ fun GlassNavBar(
                     isInline = true,
                     isPlaying = isPlaying,
                     isLoading = isLoading,
+                    allowTransportWhileLoading = allowTransportWhileLoading,
                     animationsActive = animationsActive,
                     contentColor = contentColor,
                     onPlayPause = onPlayPause,
@@ -181,6 +183,7 @@ fun GlassNavBar(
                     isInline = false,
                     isPlaying = isPlaying,
                     isLoading = isLoading,
+                    allowTransportWhileLoading = allowTransportWhileLoading,
                     animationsActive = animationsActive,
                     contentColor = contentColor,
                     onPlayPause = onPlayPause,
@@ -303,6 +306,7 @@ private fun GlassNowPlaying(
     isInline: Boolean,
     isPlaying: Boolean,
     isLoading: Boolean,
+    allowTransportWhileLoading: Boolean,
     animationsActive: Boolean,
     contentColor: Color,
     onPlayPause: () -> Unit,
@@ -446,7 +450,7 @@ private fun GlassNowPlaying(
                     color = secondary,
                 )
             }
-            if (isLoading) {
+            if (isLoading && !allowTransportWhileLoading) {
                 Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

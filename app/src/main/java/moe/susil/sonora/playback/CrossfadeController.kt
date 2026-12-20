@@ -913,6 +913,9 @@ class CrossfadeController(
      */
     fun onSkipRequested() {
         cancelAutoMixVisual()
+        // A hold can be installed while idle, before the fade has armed.
+        // It belongs to the departing track, never to a newly tapped song.
+        releaseHold()
         if (phase != Phase.IDLE) bail()
     }
 

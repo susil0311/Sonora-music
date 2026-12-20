@@ -62,6 +62,7 @@ class StableSessionDispatchTest {
         override fun seekToPreviousMediaItem() { calls += "seekToPreviousMediaItem"; super.seekToPreviousMediaItem() }
         override fun seekTo(positionMs: Long) { calls += "seekTo(pos)"; super.seekTo(positionMs) }
         override fun seekTo(mediaItemIndex: Int, positionMs: Long) { calls += "seekTo(index)"; super.seekTo(mediaItemIndex, positionMs) }
+        override fun prepare() { calls += "prepare"; super.prepare() }
         override fun play() { calls += "play"; super.play() }
         override fun pause() { calls += "pause"; super.pause() }
         override fun setMediaItems(mediaItems: List<MediaItem>, resetPosition: Boolean) {
@@ -100,6 +101,30 @@ class StableSessionDispatchTest {
             ),
             recorder.calls,
         )
+    }
+
+    @Test
+    fun selectingLocalQueueLatchesPlayBeforePreparation() {
+        val queue = onMain { Queue(Looper.getMainLooper()) }
+        val recorder = onMain { Recorder(queue) }
+        val selected = List(2) { MediaItem.Builder().setMediaId("selected$it").build() }
+        val request = PlaybackQueueRequestStore.Request(selected, selected, 1, 0L)
+        onMain { startSelectedMediaItems(recorder, request, prepareBeforePlay = false) }
+        assertEquals(listOf("setMediaItems(index)", "play", "prepare"), recorder.calls)
+        assertEquals(1, queue.index)
+        assertEquals("selected1", onMain { queue.currentMediaItem?.mediaId })
+    }
+
+    @Test
+    fun selectingRemoteQueuePreservesPrepareThenPlayOrder() {
+        val recorder = onMain { Recorder(Queue(Looper.getMainLooper())) }
+        val selected = List(1) { MediaItem.Builder().setMediaId("remote").build() }
+        onMain {
+            startSelectedMediaItems(recorder,
+                PlaybackQueueRequestStore.Request(selected, selected, 0, 0L),
+                prepareBeforePlay = true)
+        }
+        assertEquals(listOf("setMediaItems(index)", "prepare", "play"), recorder.calls)
     }
 
     @Test

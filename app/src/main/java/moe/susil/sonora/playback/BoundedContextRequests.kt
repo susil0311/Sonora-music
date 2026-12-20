@@ -183,6 +183,13 @@ object BoundedContextRequests {
         }
     }
 
+    /** Cancel only an unconsumed selection, not the currently service-owned context. */
+    @Synchronized
+    fun cancelPending() {
+        val token = pending?.token ?: return
+        discard(token)
+    }
+
     /** Clears process-local state; useful when the service abandons a request. */
     @Synchronized
     fun clear() {

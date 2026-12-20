@@ -105,6 +105,8 @@ data class PlayerState(
     /** Repeat mode for the queue view, after the session's AutoPlay edit reaches its mirror. */
     val queueRepeatMode: Int = Player.REPEAT_MODE_OFF,
     val queuePresentationPending: Boolean = false,
+    /** Transport intent, distinct from audible playback during buffering. */
+    val playRequested: Boolean = false,
 )
 
 internal fun resolveQueueRepeatMode(previous: Int, controller: Int, confirmed: Int?, timelineMatches: Boolean): Int {
@@ -171,6 +173,7 @@ suspend fun MediaController.playBoundedContext(
     continuationToken: String?,
     shuffle: Boolean = QueueShuffle.enabled.value,
 ) {
+    playbackQueueRequests.cancelPending()
     val token = BoundedContextRequests.put(
         BoundedContextRequests.Request(
             songs = songs,
@@ -513,6 +516,7 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
             state = state.copy(
                 song = currentSongSnapshot,
                 isPlaying = playing,
+                playRequested = playbackRequested(player.playWhenReady, player.playbackState),
                 durationMs = player.duration.coerceAtLeast(0L),
                 error = player.playerError?.let { error ->
                     val uri = item?.localConfiguration?.uri
@@ -1102,44 +1106,46 @@ internal suspend fun MediaController.playSongs(
     startPositionMs: Long = 0L,
 ) {
     if (songs.isEmpty()) return
-    sendCustomCommand(
-        SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY),
-        Bundle.EMPTY,
-    ).await()
-    // A queue started while shuffle is on goes in shuffled rather than being
-    // played out of order — see [QueueShuffle]. The track the user picked still
-    // leads, so it ends up at the top instead of at [startIndex].
-    val shuffled = !preserveOrder && QueueShuffle.enabled.value
-    val items = withContext(Dispatchers.Default) {
-        val songsWithIds = songs.map { song ->
-            if (song.queueEntryId == null) song.copy(queueEntryId = java.util.UUID.randomUUID().toString()) else song
+    BoundedContextRequests.cancelPending()
+    val token = playbackQueueRequests.begin()
+    try {
+        // Reserve before building on the worker so a later tap or pause wins.
+        val shuffled = !preserveOrder && QueueShuffle.enabled.value
+        val request = withContext(Dispatchers.Default) {
+            val songsWithIds = songs.map { song ->
+                if (song.queueEntryId == null) song.copy(queueEntryId = java.util.UUID.randomUUID().toString()) else song
+            }
+            val contextEntries = songsWithIds.filter { it.queueTier == QueueTier.CONTEXT }
+            val canonicalIndexMap = contextEntries.mapIndexed { idx, s -> s.queueEntryId!! to idx }.toMap()
+            val queue = if (shuffled) {
+                QueueShuffle.startingOrder(songsWithIds, startIndex.coerceIn(songsWithIds.indices))
+            } else {
+                songsWithIds
+            }
+            val items = queue.map { song ->
+                val item = song.toMediaItem()
+                val cIndex = if (song.queueTier == QueueTier.CONTEXT) {
+                    canonicalIndexMap[song.queueEntryId]
+                } else null
+                if (cIndex != null) QueueShuffle.withQueueMetadata(item, newCanonicalIndex = cIndex) else item
+            }
+            val canonicalItems = contextEntries.mapIndexed { idx, s ->
+                QueueShuffle.withQueueMetadata(s.toMediaItem(), newCanonicalIndex = idx)
+            }
+            PlaybackQueueRequestStore.Request(
+                items, canonicalItems,
+                queueStartIndex(startIndex, items.size, shuffled),
+                startPositionMs.coerceAtLeast(0L),
+            )
         }
-        val contextEntries = songsWithIds.filter { it.queueTier == QueueTier.CONTEXT }
-        val canonicalIndexMap = contextEntries.mapIndexed { idx, s -> s.queueEntryId!! to idx }.toMap()
-
-        val queue = if (shuffled) {
-            QueueShuffle.startingOrder(songsWithIds, startIndex.coerceIn(songsWithIds.indices))
-        } else {
-            songsWithIds
-        }
-        val mediaItems = queue.map { song ->
-            val item = song.toMediaItem()
-            val cIndex = if (song.queueTier == QueueTier.CONTEXT) {
-                canonicalIndexMap[song.queueEntryId]
-            } else null
-            if (cIndex != null) QueueShuffle.withQueueMetadata(item, newCanonicalIndex = cIndex) else item
-        }
-
-        val canonicalMediaItems = contextEntries.mapIndexed { idx, s ->
-            QueueShuffle.withQueueMetadata(s.toMediaItem(), newCanonicalIndex = idx)
-        }
-        QueueShuffle.setCanonicalContext(canonicalMediaItems)
-
-        mediaItems
+        if (!playbackQueueRequests.submit(token, request)) return
+        sendCustomCommand(
+            SessionCommand(ACTION_START_PLAYBACK_QUEUE, Bundle.EMPTY),
+            bundleOf(EXTRA_PLAYBACK_QUEUE_TOKEN to token),
+        ).await()
+    } finally {
+        playbackQueueRequests.discard(token)
     }
-    setMediaItems(items, queueStartIndex(startIndex, items.size, shuffled), startPositionMs.coerceAtLeast(0L))
-    prepare()
-    play()
 }
 
 /**

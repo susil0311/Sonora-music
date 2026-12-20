@@ -999,6 +999,8 @@ fun NowPlayingScreen(
     roomLyricAction: (@Composable (String) -> Unit)? = null,
     roomReactions: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
+    playRequested: Boolean = isPlaying,
+    allowTransportWhileLoading: Boolean = false,
 ) {
     val density = LocalDensity.current
     val haptics = rememberHaptics()
@@ -2397,8 +2399,9 @@ fun NowPlayingScreen(
                     },
                     transport = {
                         TransportRow(
-                            isPlaying = isPlaying,
+                            isPlaying = playRequested,
                             isLoading = isLoading || audioVersionSwitching,
+                            allowWhileLoading = allowTransportWhileLoading,
                             previousEnabled = !controlsLocked && (hasPrevious || pastRestartPoint),
                             nextEnabled = !controlsLocked && hasNext,
                             onPrevious = onPrevious,
@@ -2675,8 +2678,9 @@ fun NowPlayingScreen(
                             },
                             transport = {
                                 TransportRow(
-                                    isPlaying = isPlaying,
+                                    isPlaying = playRequested,
                                     isLoading = isLoading || audioVersionSwitching,
+                                    allowWhileLoading = allowTransportWhileLoading,
                                     previousEnabled = !controlsLocked &&
                                         (hasPrevious || pastRestartPoint),
                                     nextEnabled = !controlsLocked && hasNext,
@@ -4749,8 +4753,9 @@ fun NowPlayingScreen(
 
                     val transport: @Composable () -> Unit = {
                         TransportRow(
-                            isPlaying = isPlaying,
+                            isPlaying = playRequested,
                             isLoading = isLoading || audioVersionSwitching,
+                            allowWhileLoading = allowTransportWhileLoading,
                             previousEnabled = !controlsLocked &&
                                 (hasPrevious || pastRestartPoint),
                             nextEnabled = !controlsLocked && hasNext,

@@ -240,6 +240,7 @@ import moe.susil.sonora.playback.fromAutoplay
 import moe.susil.sonora.playback.hasYouTubeOriginal
 import moe.susil.sonora.playback.loadAutoplayTracks
 import moe.susil.sonora.playback.playSongs
+import moe.susil.sonora.playback.playbackRequested
 import moe.susil.sonora.playback.BoundedQueuePlanner
 import moe.susil.sonora.playback.playBoundedContext
 import moe.susil.sonora.playback.contextEntryKey
@@ -1389,11 +1390,18 @@ private fun SonoraApp(
     val togglePlayPause: () -> Unit = {
         controller?.let { c ->
             val party = ListenTogether.state.value
-            if (party.controlsLocked && !party.playback.isPlaying && !c.isPlaying) {
+            val requested = playbackRequested(c.playWhenReady, c.playbackState)
+            if (ListenTogether.awaitingStart.value) {
+                // The party owns this scheduled start; do not send a second resume.
+                return@let
+            }
+            if (party.controlsLocked && !party.playback.isPlaying && !requested) {
                 showHostOnlyNotice()
-            } else if (c.isPlaying) {
+            } else if (requested) {
                 c.pause()
             } else {
+                if (c.playbackState == Player.STATE_IDLE) c.prepare()
+                if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
                 c.play()
             }
         }
@@ -1964,6 +1972,9 @@ private fun SonoraApp(
                         activeController.removeMediaItems(oldTail, activeController.mediaItemCount)
                     }
                     if (currentIndex > 0) activeController.removeMediaItems(0, currentIndex)
+                    if (activeController.playbackState == Player.STATE_IDLE) activeController.prepare()
+                    if (activeController.playbackState == Player.STATE_ENDED) activeController.seekToDefaultPosition()
+                    activeController.play()
                     activeRadioSeed = song.videoId to song.title
                 } else {
                     activeRadioSeed = null
@@ -2952,6 +2963,8 @@ private fun SonoraApp(
             onLiveCanvasChanged = { playerLiveCanvas = it },
             isPlaying = player.isPlaying,
             isLoading = playPauseBusy,
+            playRequested = player.playRequested,
+            allowTransportWhileLoading = !awaitingPartyStart,
             position = player.position,
             durationMs = player.durationMs,
             audioVersionSwitching = switchingAudioVersion,
@@ -4922,8 +4935,9 @@ private fun SonoraApp(
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
                         song = player.song,
-                        isPlaying = player.isPlaying,
+                        isPlaying = player.playRequested,
                         isLoading = playPauseBusy,
+                        allowTransportWhileLoading = !awaitingPartyStart,
                         animationsActive = !showNowPlaying,
                         onPlayPause = {
                             togglePlayPause()
@@ -4961,8 +4975,9 @@ private fun SonoraApp(
                     player.song?.let { song ->
                         MiniPlayer(
                             song = song,
-                            isPlaying = player.isPlaying,
+                            isPlaying = player.playRequested,
                             isLoading = playPauseBusy,
+                            allowTransportWhileLoading = !awaitingPartyStart,
                             animationsActive = !showNowPlaying,
                             hazeState = hazeState,
                             onPlayPause = {
