@@ -326,6 +326,7 @@ import moe.susil.sonora.ui.components.QueueActionNoticeHost
 import moe.susil.sonora.ui.components.TopBarAccountButton
 import moe.susil.sonora.ui.screens.SegmentedControl
 import moe.susil.sonora.ui.components.SearchField
+import moe.susil.sonora.ui.components.RecognitionSearchAction
 import moe.susil.sonora.sharedui.resources.Res as SharedRes
 import moe.susil.sonora.sharedui.resources.search_hint
 import moe.susil.sonora.sharedui.resources.search_addons_hint
@@ -4671,6 +4672,14 @@ private fun SonoraApp(
                                         SharedRes.string.search_hint
                                     },
                                 ),
+                                trailingContent = if (searchSource == SearchSource.YOUTUBE) {
+                                    {
+                                        RecognitionSearchAction(
+                                            profileKey = "${activeAccountId ?: "guest"}:${activeProfileId.orEmpty()}",
+                                            onSearch = viewModel::searchRecognizedSong,
+                                        )
+                                    }
+                                } else null,
                             )
                         }
                     } else null,

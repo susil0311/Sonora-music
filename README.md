@@ -64,6 +64,7 @@ Development builds may contain unfinished features or regressions. If no public 
 ### Discover and organize
 
 - Browse, search and play YouTube Music; organize liked songs, artists and playlists.
+- **Sonora Recognition (Android):** identify music playing nearby using a short, explicitly started microphone session. Find matches in Sonora and keep a clearable, local history. Matching sends an audio fingerprint (not a recording) to Shazam’s unofficial endpoint and requires an internet connection; service availability is not guaranteed.
 - Personalized Home with time-of-day greetings, recommendations and listening recap shortcuts.
 - Connect your Spotify account to access playlists and Liked Songs; playback is resolved through supported audio sources, not through Spotify’s audio service.
 - Play local files, offline downloads and cached music where available.
@@ -181,6 +182,8 @@ In Sonora, open **Settings → About → Feed Our Developer**.
 <sub>Maintained by <a href="https://github.com/susil0311">Susil Kumar</a>.</sub>
 
 </div>
+
+- **Song recognition:** Shazam-compatible fingerprint implementation adapted from [SimpMusic](https://github.com/maxrave-dev/SimpMusic), [Metrolist](https://github.com/MetrolistGroup/Metrolist), [Audile](https://github.com/aleksey-saenko/MusicRecognizer) and [SongRec](https://github.com/marin-m/SongRec) (GPL-3.0). Audio is processed locally; no raw recordings, location or account credentials are sent to the recognition endpoint. The provider receives the fingerprint, request timing and network address, and artwork may be loaded from its CDN.
 
 ## Privacy and disclaimer
 

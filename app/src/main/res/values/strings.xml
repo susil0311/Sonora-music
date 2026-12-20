@@ -1925,4 +1925,23 @@
     <string name="ringtone_preview_failed">This selection could not be previewed.</string>
     <string name="ringtone_export_failed">The ringtone could not be created. Try again or choose another quality.</string>
     <string name="ringtone_apply_failed">The ringtone was saved, but could not be applied. Try again or choose it in system sound settings.</string>
+    <!-- Sonora Recognition -->
+    <string name="recognition_title">Sonora Recognition</string>
+    <string name="recognition_intro">Find the song playing around you. Bring your phone closer to the music.</string>
+    <string name="recognition_listening">Listening for up to 12 seconds…</string>
+    <string name="recognition_identifying">Finding a match…</string>
+    <string name="recognition_found">We found your song.</string>
+    <string name="recognition_no_match">No match this time. Try again closer to the music.</string>
+    <string name="recognition_failed">Recognition is unavailable right now. Check your connection and try again.</string>
+    <string name="recognition_rate_limited">The recognition service is busy. Please try again in a little while.</string>
+    <string name="recognition_permission_denied">Microphone access is needed to identify nearby music. You can allow it in app settings.</string>
+    <string name="recognition_start">Listen now</string>
+    <string name="recognition_retry">Listen again</string>
+    <string name="recognition_find">Find in Sonora</string>
+    <string name="recognition_open_settings">Open app settings</string>
+    <string name="recognition_privacy">Only an audio fingerprint is sent to Shazam for matching. Recordings are not saved; match history stays on this device.</string>
+    <string name="recognition_history">Recent matches</string>
+    <string name="recognition_clear">Clear history</string>
+    <string name="recognition_cancel">Cancel</string>
+    <string name="recognition_close">Close</string>
 </resources>

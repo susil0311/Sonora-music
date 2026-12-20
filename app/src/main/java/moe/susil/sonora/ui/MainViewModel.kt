@@ -2678,6 +2678,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Recognition always opens song matches rather than retaining an artist/album filter. */
+    fun searchRecognizedSong(term: String) {
+        if (term.isBlank() || _searchSource.value != SearchSource.YOUTUBE) return
+        _filter.value = SearchFilter.SONGS
+        searchFor(term)
+    }
+
     fun removeSearch(id: String) = SearchHistory.remove(id)
 
     fun clearSearchHistory() = SearchHistory.clear()
