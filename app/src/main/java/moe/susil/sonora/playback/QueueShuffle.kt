@@ -206,15 +206,26 @@ object QueueShuffle {
                 withQueueMetadata(s.toMediaItem(), newEntryId = entryId, newCanonicalIndex = idx)
             })
         }
-        val rest = songs.filterIndexed { i, _ -> i != startIndex }
-        val userQueue = rest.filter { it.queueTier == QueueTier.USER_QUEUE }
-        val context = rest.filter { it.queueTier == QueueTier.CONTEXT }
+        return planStartingIndices(songs, startIndex).map(songs::get)
+    }
+
+    /** Pure planning; a cancelled worker must never replace the live queue's provenance. */
+    internal fun planStartingIndices(songs: List<Song>, startIndex: Int): List<Int> {
+        require(startIndex in songs.indices)
+        val rest = songs.indices.filter { it != startIndex }
+        val userQueue = rest.filter { songs[it].queueTier == QueueTier.USER_QUEUE }
+        val context = rest.filter { songs[it].queueTier == QueueTier.CONTEXT }
         val shuffledContext = if (context.size > 1) {
-            val s = context.shuffled()
-            if (s == context) s.drop(1) + s.first() else s
+            val shuffled = context.shuffled()
+            if (shuffled == context) shuffled.drop(1) + shuffled.first() else shuffled
         } else context
-        val autoplay = rest.filter { it.queueTier == QueueTier.AUTOPLAY }.shuffled()
-        return listOf(songs[startIndex]) + userQueue + shuffledContext + autoplay
+        val autoplay = rest.filter { songs[it].queueTier == QueueTier.AUTOPLAY }.shuffled()
+        return listOf(startIndex) + userQueue + shuffledContext + autoplay
+    }
+
+    /** Called only after the service accepts a queue start; empty order means no shuffle. */
+    internal fun commitStartingOrder(order: List<String>) {
+        original = order
     }
 
     /**

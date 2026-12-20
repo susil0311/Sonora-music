@@ -1121,33 +1121,41 @@ internal suspend fun MediaController.playSongs(
         // Reserve before building on the worker so a later tap or pause wins.
         val shuffled = !preserveOrder && QueueShuffle.enabled.value
         val request = withContext(Dispatchers.Default) {
+            if (!playbackQueueRequests.isCurrent(token)) return@withContext null
             val songsWithIds = songs.map { song ->
                 if (song.queueEntryId == null) song.copy(queueEntryId = java.util.UUID.randomUUID().toString()) else song
             }
-            val contextEntries = songsWithIds.filter { it.queueTier == QueueTier.CONTEXT }
-            val canonicalIndexMap = contextEntries.mapIndexed { idx, s -> s.queueEntryId!! to idx }.toMap()
-            val queue = if (shuffled) {
-                QueueShuffle.startingOrder(songsWithIds, startIndex.coerceIn(songsWithIds.indices))
-            } else {
-                songsWithIds
-            }
-            val items = queue.map { song ->
+            val selected = startIndex.coerceIn(songsWithIds.indices)
+            val order = if (shuffled) QueueShuffle.planStartingIndices(songsWithIds, selected)
+                else songsWithIds.indices.toList()
+            // Build each MediaItem once: download/file checks and metadata conversion
+            // used to run twice per context row (three times for a shuffled start).
+            // Index-based planning preserves duplicate song occurrences.
+            val canonicalItems = ArrayList<MediaItem>()
+            val originalItems = songsWithIds.mapIndexed { index, song ->
+                // Rapid taps should stop the old worker's disk/metadata work
+                // instead of competing with the track the listener just chose.
+                if (index % 16 == 0 && !playbackQueueRequests.isCurrent(token)) {
+                    return@withContext null
+                }
                 val item = song.toMediaItem()
-                val cIndex = if (song.queueTier == QueueTier.CONTEXT) {
-                    canonicalIndexMap[song.queueEntryId]
-                } else null
-                if (cIndex != null) QueueShuffle.withQueueMetadata(item, newCanonicalIndex = cIndex) else item
+                if (song.queueTier == QueueTier.CONTEXT) {
+                    QueueShuffle.withQueueMetadata(item, newCanonicalIndex = canonicalItems.size)
+                        .also { canonicalItems.add(it) }
+                } else item
             }
-            val canonicalItems = contextEntries.mapIndexed { idx, s ->
-                QueueShuffle.withQueueMetadata(s.toMediaItem(), newCanonicalIndex = idx)
-            }
+            val items = order.map(originalItems::get)
+            val originalOrder = if (shuffled) songsWithIds.map {
+                "${it.queueEntryId ?: it.videoId}_${it.queueTier.name}"
+            } else emptyList()
             PlaybackQueueRequestStore.Request(
                 items, canonicalItems,
-                queueStartIndex(startIndex, items.size, shuffled),
+                queueStartIndex(selected, items.size, shuffled),
                 startPositionMs.coerceAtLeast(0L),
                 requestedAtMs,
+                originalOrder,
             )
-        }
+        } ?: return
         if (!playbackQueueRequests.submit(token, request)) return
         accepted = sendCustomCommand(
             SessionCommand(ACTION_START_PLAYBACK_QUEUE, Bundle.EMPTY),

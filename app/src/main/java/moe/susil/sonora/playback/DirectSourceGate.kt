@@ -134,7 +134,16 @@ object DirectSourceGate {
     suspend fun awaitOpen(mediaId: String) {
         if (bypass.get() == true || !isActive() || open.value.admits(mediaId)) return
         TrackLog.d(TAG, "holding $mediaId until it is within ${WINDOW_MS / 1000}s of playing", about = mediaId)
-        combine(open, AppSettings.directSourceStream, ListenTogether.state, SourceRegistry.configs) { state, _, _, _ ->
+        // The active addon list is also filtered by effective quality. A change
+        // of Wi-Fi/cellular policy can switch the gate off without changing the
+        // source configs; waiting loaders must wake on that change too.
+        val ceilingChanges = combine(
+            AppSettings.audioQualityWifi,
+            AppSettings.audioQualityCellular,
+            AppSettings.meteredConnection,
+            AppSettings.streamCeilingOverride,
+        ) { _, _, _, _ -> Unit }
+        combine(open, AppSettings.directSourceStream, ListenTogether.state, SourceRegistry.configs, ceilingChanges) { state, _, _, _, _ ->
             !isActive() || state.admits(mediaId)
         }
             .first { it }

@@ -56,6 +56,8 @@ object BoundedContextRequests {
     private var version = 0L
 
     private val _snapshot = MutableStateFlow<Snapshot?>(null)
+    private val _hasPending = MutableStateFlow(false)
+    internal val hasPending = _hasPending.asStateFlow()
 
     /** Latest bounded context, including service-side continuation growth. */
     val snapshot: StateFlow<Snapshot?> = _snapshot.asStateFlow()
@@ -68,6 +70,7 @@ object BoundedContextRequests {
             handoffToken = token,
         )
         pending = Pending(token, stored)
+        _hasPending.value = true
         version += 1
         publishLocked(
             Snapshot(
@@ -86,6 +89,7 @@ object BoundedContextRequests {
         val current = pending ?: return null
         if (current.token != token) return null
         pending = null
+        _hasPending.value = false
         return current.request
     }
 
@@ -177,7 +181,10 @@ object BoundedContextRequests {
 
     @Synchronized
     fun discard(token: String) {
-        if (pending?.token == token) pending = null
+        if (pending?.token == token) {
+            pending = null
+            _hasPending.value = false
+        }
         if (active?.request?.handoffToken == token) {
             active = null
             publishLocked(null)
@@ -195,6 +202,7 @@ object BoundedContextRequests {
     @Synchronized
     fun clear() {
         pending = null
+        _hasPending.value = false
         active = null
         publishLocked(null)
     }

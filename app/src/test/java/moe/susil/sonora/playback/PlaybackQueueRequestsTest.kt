@@ -1,6 +1,8 @@
 package moe.susil.sonora.playback
 
 import androidx.media3.common.Player
+import moe.susil.sonora.data.model.QueueTier
+import moe.susil.sonora.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -53,5 +55,43 @@ class PlaybackQueueRequestsTest {
         assertFalse(playbackRequested(false, Player.STATE_READY))
         assertFalse(playbackRequested(true, Player.STATE_IDLE))
         assertFalse(playbackRequested(true, Player.STATE_ENDED))
+    }
+
+    @Test fun pendingStartIsVisibleBeforeQueueItemsExistAndClearsOnConsumption() {
+        val store = PlaybackQueueRequestStore()
+        assertFalse(store.hasPending.value)
+        val first = store.begin()
+        assertTrue(store.hasPending.value)
+        assertTrue(store.isCurrent(first))
+        val second = store.begin()
+        assertFalse(store.isCurrent(first))
+        assertTrue(store.isCurrent(second))
+        store.discard(first)
+        assertTrue(store.hasPending.value)
+        assertNull(store.take(first))
+        assertTrue(store.submit(second, request(0)))
+        assertTrue(store.hasPending.value)
+        assertEquals(0L, store.take(second)?.positionMs)
+        assertFalse(store.hasPending.value)
+    }
+
+    @Test fun cancellingWhileBuildingClearsPendingTransportImmediately() {
+        val store = PlaybackQueueRequestStore()
+        val token = store.begin()
+        store.cancelPending()
+        assertFalse(store.hasPending.value)
+        assertFalse(store.isCurrent(token))
+        assertFalse(store.submit(token, request(0)))
+    }
+
+    @Test fun shufflePlanningKeepsDuplicatesAndDoesNotChangeLiveOrder() {
+        fun song(id: String, tier: QueueTier = QueueTier.CONTEXT) =
+            Song(videoId = id, title = id, artist = "Artist", thumbnailUrl = null, queueTier = tier)
+        val same = song("same")
+        val songs = listOf(same, song("queued", QueueTier.USER_QUEUE), same, song("auto", QueueTier.AUTOPLAY))
+        val before = QueueShuffle.originalOrder
+        val order = QueueShuffle.planStartingIndices(songs, 2)
+        assertEquals(listOf(2, 1, 0, 3), order)
+        assertEquals(before, QueueShuffle.originalOrder)
     }
 }

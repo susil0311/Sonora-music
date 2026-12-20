@@ -215,6 +215,10 @@ import moe.susil.sonora.ui.screens.SpotifyCanvasAuthScreen
 import moe.susil.sonora.ui.screens.SpotifyLibraryScreen
 import moe.susil.sonora.data.spotify.SPOTIFY_PAGE_PREFIX
 import moe.susil.sonora.playback.AudioCache
+import moe.susil.sonora.playback.BoundedContextRequests
+import moe.susil.sonora.playback.playbackQueueRequests
+import moe.susil.sonora.playback.cancelPendingPlaybackSelection
+import moe.susil.sonora.playback.StableSessionPlayer
 import moe.susil.sonora.playback.LinkRequest
 import moe.susil.sonora.playback.MusicLink
 import moe.susil.sonora.playback.OriginalVersion
@@ -1319,7 +1323,11 @@ private fun SonoraApp(
     // Folded into the buffering flag every play button already answers to, since
     // to a listener the two are the same fact: it is coming, wait.
     val awaitingPartyStart by ListenTogether.awaitingStart.collectAsStateWithLifecycle()
-    val playPauseBusy = player.isLoading || awaitingPartyStart
+    val queueStartPending by playbackQueueRequests.hasPending.collectAsStateWithLifecycle()
+    val boundedStartPending by BoundedContextRequests.hasPending.collectAsStateWithLifecycle()
+    val selectionPending = queueStartPending || boundedStartPending
+    val playPauseBusy = player.isLoading || awaitingPartyStart || selectionPending
+    val playPauseRequested = player.playRequested || selectionPending
     val partyPresence = when {
         player.isLoading -> "buffering"
         player.isPlaying -> "listening"
@@ -1395,18 +1403,31 @@ private fun SonoraApp(
     val togglePlayPause: () -> Unit = {
         controller?.let { c ->
             val party = ListenTogether.state.value
-            val requested = playbackRequested(c.playWhenReady, c.playbackState)
+            // The same-process live deck can be ahead of the controller's
+            // asynchronous mirror during a queue handoff. Commands still go
+            // through MediaController so party/cast transport rules are retained.
+            val transport = StableSessionPlayer.running?.current ?: c
+            val requested = playbackRequested(transport.playWhenReady, transport.playbackState)
             if (ListenTogether.awaitingStart.value) {
                 // The party owns this scheduled start; do not send a second resume.
                 return@let
             }
-            if (party.controlsLocked && !party.playback.isPlaying && !requested) {
+            // The previously displayed item can still be paused while a new
+            // queue is being built. Cancel its local token rather than resume
+            // that old item or let the pending queue start after this tap.
+            if (cancelPendingPlaybackSelection()) {
+                playRequestGeneration++
+                topPickJob?.cancel()
+                c.pause()
+            } else if (party.controlsLocked && !party.playback.isPlaying && !requested) {
                 showHostOnlyNotice()
             } else if (requested) {
+                playRequestGeneration++
+                topPickJob?.cancel()
                 c.pause()
             } else {
-                if (c.playbackState == Player.STATE_IDLE) c.prepare()
-                if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
+                if (transport.playbackState == Player.STATE_IDLE) c.prepare()
+                if (transport.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
                 c.play()
             }
         }
@@ -2974,7 +2995,7 @@ private fun SonoraApp(
             onLiveCanvasChanged = { playerLiveCanvas = it },
             isPlaying = player.isPlaying,
             isLoading = playPauseBusy,
-            playRequested = player.playRequested,
+            playRequested = playPauseRequested,
             allowTransportWhileLoading = !awaitingPartyStart,
             position = player.position,
             durationMs = player.durationMs,
@@ -4948,7 +4969,7 @@ private fun SonoraApp(
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
                         song = player.song,
-                        isPlaying = player.playRequested,
+                        isPlaying = playPauseRequested,
                         isLoading = playPauseBusy,
                         allowTransportWhileLoading = !awaitingPartyStart,
                         animationsActive = !showNowPlaying,
@@ -4988,7 +5009,7 @@ private fun SonoraApp(
                     player.song?.let { song ->
                         MiniPlayer(
                             song = song,
-                            isPlaying = player.playRequested,
+                            isPlaying = playPauseRequested,
                             isLoading = playPauseBusy,
                             allowTransportWhileLoading = !awaitingPartyStart,
                             animationsActive = !showNowPlaying,
