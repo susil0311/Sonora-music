@@ -9,8 +9,8 @@
     <string name="soundprint_terms_rooms">Only join rooms you are invited to. Respect other listeners and their privacy; do not impersonate others, share private invites without permission or interfere with the service.</string>
     <string name="soundprint_terms_rights">Music, lyrics and artwork belong to their respective rights holders. Playback features do not grant permission to redistribute them.</string>
     <string name="soundprint_terms_availability">Rooms are temporary and may close when the service restarts. Read the Privacy Policy for details about the data used to run a room.</string>
-    <string name="soundprint_terms_read">Read Terms of Service</string>
-    <string name="soundprint_privacy_read">Read Privacy Policy</string>
+    <string name="soundprint_terms_read">Terms of Service</string>
+    <string name="soundprint_privacy_read">Privacy Policy</string>
     <string name="soundprint_terms_checkbox">I accept the Terms of Service for the Sonora website and Listen Together.</string>
     <string name="soundprint_terms_accept">Accept and continue</string>
     <string name="soundprint_policy_open_failed">Could not open the policy. Please try again.</string>

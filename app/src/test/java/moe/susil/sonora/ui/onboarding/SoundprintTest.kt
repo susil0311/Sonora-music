@@ -27,6 +27,21 @@ class SoundprintTest {
         }
     }
     @Test
+    fun waveformMorphPreservesEndpointsAndHandlesInterruptions() {
+        val from = soundprintSamples("Su")
+        val to = soundprintSamples("Susil")
+        val midway = from.indices.map { soundprintInterpolatedLevel(from[it], to[it], 0.5f) }
+        val next = soundprintSamples("Susilo")
+        from.indices.forEach { index ->
+            assertEquals(from[index], soundprintInterpolatedLevel(from[index], to[index], 0f), 0f)
+            assertEquals(to[index], soundprintInterpolatedLevel(from[index], to[index], 1f), 0f)
+            assertTrue(midway[index] in minOf(from[index], to[index])..maxOf(from[index], to[index]))
+            assertEquals(midway[index], soundprintInterpolatedLevel(midway[index], next[index], 0f), 0f)
+            assertEquals(next[index], soundprintInterpolatedLevel(midway[index], next[index], 1f), 0f)
+        }
+    }
+
+    @Test
     fun termsReviewWaitsForMeasuredEnd() {
         assertFalse(soundprintTermsEndReached(Int.MAX_VALUE, 0))
         assertFalse(soundprintTermsEndReached(300, 298))
