@@ -17,6 +17,10 @@ jobs:
   build-universal-release:
     runs-on: ubuntu-latest
     env:
+      WHISPERS_GOOGLE_APP_ID: ${{ secrets.WHISPERS_GOOGLE_APP_ID }}
+      WHISPERS_GOOGLE_API_KEY: ${{ secrets.WHISPERS_GOOGLE_API_KEY }}
+      WHISPERS_GCM_DEFAULTSENDERID: ${{ secrets.WHISPERS_GCM_DEFAULTSENDERID }}
+      WHISPERS_PROJECT_ID: ${{ secrets.WHISPERS_PROJECT_ID }}
       LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER || vars.LISTEN_TOGETHER_SERVER }}
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}

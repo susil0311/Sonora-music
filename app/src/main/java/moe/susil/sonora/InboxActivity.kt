@@ -80,7 +80,7 @@ class InboxActivity:FragmentActivity(){
         val controller=rememberMediaController()
         val player=rememberPlayerState(controller)
         val party by ListenTogether.state.collectAsState()
-        val song=player.song?.takeIf{it.videoId.matches(Regex("[A-Za-z0-9_-]{11}"))}
+        val song=player.song?.takeIf{!isDeviceFileId(it.videoId) && it.videoId.matches(Regex("[A-Za-z0-9_-]{11}"))}
         val playing=if(player.isPlaying && song!=null)(song.title+" · "+song.artist).take(110) else ""
         val data=thread.data
         val mutex=remember{kotlinx.coroutines.sync.Mutex()}
@@ -187,7 +187,7 @@ class InboxActivity:FragmentActivity(){
             }
             if(status!="")Text(status,Modifier.clickable{status=""},color=MaterialTheme.colorScheme.primary)
             if(profile){
-                Profile(me,data,native,shareNow,{shareNow=it},{display,avatar,taste->
+                Profile(me,data,native,player.queue.filter { it.videoId.matches(Regex("[A-Za-z0-9_-]{11}")) && !isDeviceFileId(it.videoId) }.take(10).flatMap { listOf(it.artist, "♫ "+it.title) }.distinct().joinToString(", ").take(220),shareNow,{shareNow=it},{display,avatar,taste->
                     action("profile","",extra=profileData(display,avatar,taste,if(shareNow)playing else ""))
                 },{
                     if(native)action("device","","")
@@ -248,7 +248,7 @@ class InboxActivity:FragmentActivity(){
                     val common=mine intersect theirs
                     val description=when(confirm){
                         "verify"->"Compare this number in person or by a trusted call. Only accept if both match.\n\n"+thread.code
-                        "taste"->if(mine.isEmpty() || theirs.isEmpty())"Both friends can share favourite artists in Profile." else
+                        "taste"->if(mine.isEmpty() || theirs.isEmpty())"Both friends can share favourite artists and songs in Profile." else
                             (common.size*100/(mine union theirs).size).toString()+"% of your combined favourites overlap.\n"+common.joinToString()
                         "block"->"Delete shared server history for both people and prevent new requests?"
                         else->"Report @"+peer+" to the server operator? This sends usernames and time only."
@@ -262,7 +262,7 @@ class InboxActivity:FragmentActivity(){
                         dismissButton={TextButton(onClick={confirm=""}){Text("Cancel")}})
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),reverseLayout=true,verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    items(thread.notes){note->
+                    items(thread.notes,key={it.identity}){note->
                         Box(Modifier.animateItem()){
                             Bubble(note,data.optLong("seen"),{reply=it},{send(it)}){track->
                                 val c=controller
@@ -308,7 +308,7 @@ class InboxActivity:FragmentActivity(){
         }
     }
 
-    @Composable private fun Profile(me:String,data:JSONObject,native:Boolean,share:Boolean,changeShare:(Boolean)->Unit,
+    @Composable private fun Profile(me:String,data:JSONObject,native:Boolean,suggestions:String,share:Boolean,changeShare:(Boolean)->Unit,
         update:(String,String,String)->Unit,toggle:()->Unit,legacy:()->Unit,message:(String)->Unit,done:()->Unit){
         var display by remember{mutableStateOf(data.optString("display"))}
         var avatar by remember{mutableStateOf(data.optString("avatar"))}
@@ -346,7 +346,8 @@ class InboxActivity:FragmentActivity(){
                 }
                 Text("Your friends and server can see your profile, favourite artists and any listening status you share.")
                 OutlinedTextField(display,{display=it.take(24)},label={Text("Display name")},singleLine=true)
-                OutlinedTextField(taste,{taste=it.take(220)},label={Text("Favourite artists, comma separated")})
+                OutlinedTextField(taste,{taste=it.take(220)},label={Text("Artists and songs, comma separated")})
+                if(suggestions.isNotBlank())TextButton(onClick={taste=suggestions}){Text("Preview favourites from queue")}
                 Button(onClick={update(display,avatar,taste)}){Text("Save profile")}
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Text("Share playback while here",Modifier.weight(1f))

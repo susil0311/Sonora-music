@@ -25,7 +25,7 @@ internal fun Context.inboxEvents(name:String)=callbackFlow<Unit> {
     awaitClose {socket.cancel()}
 }.conflate()
 
-internal data class Note(val mine:Boolean,val text:String,val at:Long,val expires:Long,val valid:Boolean)
+internal data class Note(val mine:Boolean,val text:String,val at:Long,val expires:Long,val valid:Boolean,val identity:String)
 internal data class ThreadData(val data:JSONObject=JSONObject(),val notes:List<Note> = emptyList(),val changed:Boolean=false,val code:String=""){
     val links get()=data.optJSONObject("links")?:JSONObject()
     val key get()=data.optString("key")
@@ -73,7 +73,7 @@ internal class WhisperSession(val context:Context){
             val expiry=row.optLong("Expires")
             if(expiry>0 && expiry<=System.currentTimeMillis())continue
             val clear=runCatching {cache.getOrPut(body){keys.open(me,peer,key,body)}}.getOrNull()
-            notes.add(Note(body.startsWith("1."+me+"."),clear?:"Could not verify this message",row.optLong("At"),expiry,clear!=null))
+            notes.add(Note(body.startsWith("1."+me+"."),clear?:"Could not verify this message",row.optLong("At"),expiry,clear!=null,body.takeLast(48)+"-"+i))
         }
         if(cache.size>200)cache.clear()
         return ThreadData(data,notes.reversed(),false,code)
