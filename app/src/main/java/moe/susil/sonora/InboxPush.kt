@@ -25,6 +25,8 @@ internal fun Context.inboxPost(q:JSONObject,token:String=inboxValue("token")): J
         check(conn.responseCode==200) {
             when(conn.responseCode) {
                 503 -> "Inbox disabled on this server."
+                409 -> "Conversation changed. Refresh and try again."
+                500 -> "Whispers could not reach storage. Try again shortly."
                 403 -> "Username unavailable or access denied."
                 404 -> "User or inbox unavailable."
                 429 -> "Too many requests. Try again later."

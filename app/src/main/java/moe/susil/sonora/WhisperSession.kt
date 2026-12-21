@@ -34,6 +34,8 @@ internal data class ThreadData(val data:JSONObject=JSONObject(),val notes:List<N
 internal class WhisperSession(val context:Context){
     private val keys by lazy { InboxKeys() }
     private val cache=mutableMapOf<String,String>()
+    private data class Pending(val peer:String,val text:String,val ttl:Int,val key:String,val id:String,val body:String)
+    private var pending:Pending?=null
     private fun save(id:String,value:String)=context.inboxFile(id).writeText(value)
     private fun value(id:String)=context.inboxValue(id)
     private fun request(action:String,peer:String)=JSONObject().put("action",action).put("name",value("name")).put("peer",peer)
@@ -49,22 +51,45 @@ internal class WhisperSession(val context:Context){
         }
         if(action=="send"){
             check(!current.changed && current.key.isNotEmpty() && current.key==value("peer-"+peer))
-            q.put("body",keys.seal(me,peer,current.key,text)).put("ttl",ttl)
+            val send=pending?.takeIf{it.peer==peer && it.text==text && it.ttl==ttl && it.key==current.key}
+                ?: Pending(peer,text,ttl,current.key,randomHex(),keys.seal(me,peer,current.key,text)).also {pending=it}
+            q.put("body",send.body).put("ttl",ttl).put("id",send.id).put("key",send.key)
         }
-        if(action=="sync" && peer.isNotBlank())q.put("seen",current.notes.firstOrNull{!it.mine && it.valid}?.at?:0)
+        if(peer.isEmpty())q.put("summary",true)
+        if(action=="sync" && peer.isNotBlank()){
+            q.put("seen",current.notes.firstOrNull{!it.mine && it.valid}?.at?:0)
+            if(!current.changed)q.put("revision",current.data.optString("revision"))
+        }
         if(action=="device") q.put("push",text)
         if(action=="push") q.put("topic","")
         val data=context.inboxPost(q)
+        if(action=="send")pending=null
         if(action=="register")save("name",me)
         if(action=="device")save("native",if(text.isBlank())"off" else "on")
         if(action=="push")save("alerts","")
         val key=data.optString("key")
-        if(key.isBlank())return ThreadData(data)
+        if(key.isBlank()){
+            val summaries=data.optJSONObject("conversations")
+            if(summaries!=null)for(id in summaries.keys()){
+                if(!id.matches(Regex("[a-z][a-z0-9_]{2,23}")))continue
+                val row=summaries.optJSONObject(id)?:continue
+                val envelope=row.optString("Body")
+                val contactKey=row.optString("Key")
+                if(envelope.isNotBlank() && contactKey.isNotBlank() && value("peer-"+id)==contactKey){
+                    val clear=runCatching{cache.getOrPut(envelope){keys.open(me,id,contactKey,envelope)}}.getOrNull()
+                    if(clear!=null)row.put("preview",inboxPreview(clear))
+                }
+                row.remove("Body");row.remove("Key")
+            }
+            if(cache.size>200)cache.clear()
+            return ThreadData(data)
+        }
         require(peer.matches(Regex("[a-z][a-z0-9_]{2,23}")))
         val pin="peer-"+peer
         if(value(pin).isEmpty())save(pin,key)
         val code=fingerprint(keys.id,key)
         if(value(pin)!=key)return ThreadData(data,changed=true,code=code)
+        if(data.optBoolean("unchanged") && current.key==key)return ThreadData(data,current.notes,false,code)
         val mail=data.optJSONArray("mail")?:JSONArray()
         val notes=mutableListOf<Note>()
         for(i in 0 until mail.length()){
@@ -73,7 +98,7 @@ internal class WhisperSession(val context:Context){
             val expiry=row.optLong("Expires")
             if(expiry>0 && expiry<=System.currentTimeMillis())continue
             val clear=runCatching {cache.getOrPut(body){keys.open(me,peer,key,body)}}.getOrNull()
-            notes.add(Note(body.startsWith("1."+me+"."),clear?:"Could not verify this message",row.optLong("At"),expiry,clear!=null,body.takeLast(48)+"-"+i))
+            notes.add(Note(body.startsWith("1."+me+"."),clear?:"Could not verify this message",row.optLong("At"),expiry,clear!=null,row.optString("ID").ifBlank{body.takeLast(48)+"-"+row.optLong("At")}+"-"+row.optString("From")))
         }
         if(cache.size>200)cache.clear()
         return ThreadData(data,notes.reversed(),false,code)
@@ -123,4 +148,11 @@ internal class WhisperSession(val context:Context){
         val doc=JSONObject(String(archive(context.inboxFile("archive").readBytes(),pass,true),Charsets.UTF_8)).getJSONObject("messages")
         return doc.keys().asSequence().joinToString("\n\n"){id->"@"+id+"\n"+doc.getJSONArray(id).let {a->(0 until a.length()).joinToString("\n"){a.getString(it)}}}
     }
+}
+
+internal fun inboxPreview(text:String):String=when{
+    text.startsWith("voice1|")->"Voice message"
+    text.startsWith("lyrics1|")->"Lyrics card"
+    text.startsWith("track1|")->runCatching{ "♫ "+JSONObject(text.removePrefix("track1|")).getString("title") }.getOrDefault("Music card")
+    else->text.replace('\n',' ').take(110)
 }

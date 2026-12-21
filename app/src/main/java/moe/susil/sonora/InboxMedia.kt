@@ -12,6 +12,9 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,9 +46,9 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
     return java.io.ByteArrayOutputStream().use {photo.compress(Bitmap.CompressFormat.JPEG,78,it);encode(it.toByteArray())}.also {require(it.length<48000)}
 }
 
-@Composable internal fun Portrait(name:String,avatar:String=""){
+@Composable internal fun Portrait(name:String,avatar:String="",diameter:Int=42){
     val bytes=remember(avatar){runCatching {decode(avatar)}.getOrNull()}
-    Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.Center){
+    Box(Modifier.size(diameter.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.Center){
         Text(name.take(1).uppercase(),color=MaterialTheme.colorScheme.onSecondaryContainer)
         if(avatar.isNotBlank())AsyncImage(bytes,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
     }
@@ -160,11 +163,11 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
         Song(videoId=id,title=obj.getString("title").take(200),artist=obj.optString("artist").take(150),thumbnailUrl="https://i.ytimg.com/vi/"+id+"/hqdefault.jpg")
     }.getOrNull() else null}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=if(n.mine)Arrangement.End else Arrangement.Start){
-        Surface(Modifier.widthIn(max=300.dp).pointerInput(n){
+        Surface(Modifier.widthIn(max=310.dp).pointerInput(n){
             var distance=0f
             detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={if(distance>54.dp.toPx() && n.valid)reply(excerpt)}){_,dx->distance+=dx}
-        }.clickable{menu=!menu},shape=MaterialTheme.shapes.extraLarge,color=if(n.mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant){
-            Column(Modifier.padding(horizontal=15.dp,vertical=10.dp).animateContentSize()){
+        }.clickable{menu=!menu},shape=RoundedCornerShape(topStart=20.dp,topEnd=20.dp,bottomStart=if(n.mine)20.dp else 5.dp,bottomEnd=if(n.mine)5.dp else 20.dp),color=if(n.mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh){
+            Column(Modifier.padding(horizontal=13.dp,vertical=9.dp).animateContentSize(),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 when{
                     body.startsWith("voice1|")->VoiceBubble(body)
                     body.startsWith("lyrics1|")->LyricCard(body.substringAfter('|').substringAfter('|'),body.substringAfter('|').substringBefore('|').toIntOrNull()?:0)
@@ -175,7 +178,7 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
                         TextButton(onClick={play(song)}){Text("Play in Sonora")}
                     }
                     else->{
-                        Text(body.take(5000))
+                        Text(body.take(5000),style=MaterialTheme.typography.bodyLarge)
                         val link=body.take(5000).split(" ","\n").firstOrNull{it.startsWith("https://music.youtube.com/")||it.startsWith("https://youtu.be/")||it.startsWith("sonora://party/")||it.startsWith(BuildConfig.LISTEN_TOGETHER_SERVER.trimEnd('/')+"/invite/")}
                         if(link!=null){
                             val invite=link.startsWith("sonora:") || link.startsWith(BuildConfig.LISTEN_TOGETHER_SERVER.trimEnd('/')+"/invite/")
@@ -188,7 +191,7 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
                     }
                 }
                 if(n.at>0)Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(n.at))+
-                    (if(n.mine && seen>=n.at)"  ·  Read" else "")+(if(n.expires>0)"  ·  Timed" else ""),style=MaterialTheme.typography.labelSmall)
+                    (if(n.mine)if(seen>=n.at)"  ·  Read" else "  ·  Sent" else "")+(if(n.expires>0)"  ·  Timed" else ""),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(menu && n.valid) Row(Modifier.horizontalScroll(rememberScrollState())){
                     TextButton(onClick={reply(excerpt);menu=false}){Text("Reply")}
                     for(emoji in listOf("❤️","👏","🔥","😂"))TextButton(onClick={react(emoji+" · "+excerpt);menu=false}){Text(emoji)}

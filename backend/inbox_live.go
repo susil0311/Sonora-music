@@ -31,12 +31,14 @@ func inboxLive(w http.ResponseWriter,r *http.Request){
  c:=make(chan bool,1)
  inboxSockets[name][c]=true
  socialLock.Unlock()
- defer func(){socialLock.Lock();delete(inboxSockets[name],c);socialLock.Unlock()}()
+ defer func(){socialLock.Lock();delete(inboxSockets[name],c);if len(inboxSockets[name])==0{delete(inboxSockets,name)};socialLock.Unlock()}()
  up:=websocket.Upgrader{HandshakeTimeout:5*time.Second}
  ws,e:=up.Upgrade(w,r,nil)
  if e!=nil{return}
  defer ws.Close()
  ws.SetReadLimit(128)
+ ws.SetReadDeadline(time.Now().Add(65*time.Second))
+ ws.SetPongHandler(func(string)error{return ws.SetReadDeadline(time.Now().Add(65*time.Second))})
  done:=make(chan bool)
  go func(){defer close(done);for{if _,_,e:=ws.ReadMessage();e!=nil{return}}}()
  tick:=time.NewTicker(25*time.Second)

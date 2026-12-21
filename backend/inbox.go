@@ -2,6 +2,9 @@ package main
 
 import (
  "crypto/sha256"
+ "crypto/subtle"
+ "fmt"
+ "sort"
  "encoding/hex"
  "encoding/json"
  "strings"
@@ -21,7 +24,7 @@ type socialUser struct {
  Reports map[string]int64
  Links map[string]string
 }
-type socialLetter struct { From, To, Body string; At, Expires int64 }
+type socialLetter struct { From, To, Body string; At, Expires int64; ID string `json:",omitempty"` }
 type socialData struct {
  Users map[string]*socialUser
  Mail map[string][]socialLetter
@@ -57,14 +60,15 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
  fail:=func(code int){http.Error(w,http.StatusText(code),code)}
  if file=="" && os.Getenv("SONORA_INBOX_DATABASE_URL")=="" {fail(503);return}
  if !socialLimit.Allow(clientIP(r)){fail(429);return}
- var q struct{ Action,Name,Peer,Key,Body,Topic,Display,Avatar,Listening,Taste,Push string; TTL,Seen int64 }
+ var q struct{ Action,Name,Peer,Key,Body,Topic,Display,Avatar,Listening,Taste,Push,Revision,ID string; Summary bool; TTL,Seen int64 }
  if json.NewDecoder(http.MaxBytesReader(w,r.Body,300000)).Decode(&q)!=nil || !socialName.MatchString(q.Name){fail(400);return}
  token:=r.Header.Get("X-Sonora-Inbox")
  if !socialSecret.MatchString(token){fail(401);return}
  hash:=sha256.Sum256([]byte(token))
  auth:=hex.EncodeToString(hash[:])
  socialLock.Lock()
- defer socialLock.Unlock()
+ locked:=true
+ defer func(){if locked{socialLock.Unlock()}}()
  d:=socialData{map[string]*socialUser{},map[string][]socialLetter{}}
  if q.Peer!="" && !socialName.MatchString(q.Peer){fail(400);return}
  pair:=q.Name+":"+q.Peer
@@ -79,7 +83,7 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
   u=&socialUser{Key:q.Key,Auth:auth,Links:map[string]string{}}
   d.Users[q.Name]=u
  }
- if u==nil || u.Auth!=auth {fail(403);return}
+ if u==nil || subtle.ConstantTimeCompare([]byte(u.Auth),[]byte(auth))!=1 {fail(403);return}
  peer:=d.Users[q.Peer]
  now:=time.Now().UnixMilli()
  dirty:=inboxPrune(&d,pair)
@@ -112,6 +116,8 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
   switch q.Action {
   case "typing":
    if u.Links[q.Peer]!="friend"{fail(403);return}
+   for k,v:=range inboxTyping{if v<=now{delete(inboxTyping,k)}}
+   if len(inboxTyping)>=10000 {fail(429);return}
    inboxTyping[q.Name+":"+q.Peer]=now+4500
    inboxSignal(q.Peer);w.Write([]byte("{}"));return
   case "report":
@@ -133,10 +139,15 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
   case "send":
    if u.Links[q.Peer]!="friend" || peer.Links[q.Name]!="friend"{fail(403);return}
    if len(q.Body)<300 || len(q.Body)>240000 || (q.TTL!=0 && q.TTL!=60 && q.TTL!=3600 && q.TTL!=86400) {fail(400);return}
+   if q.Key!="" && q.Key!=peer.Key {fail(409);return}
+   if q.ID!="" && !socialSecret.MatchString(q.ID){fail(400);return}
+   duplicate:=false
+   if q.ID!="" {for _,l:=range d.Mail[pair]{if l.From==q.Name && l.ID==q.ID{duplicate=true;break}}}
+   if duplicate {break}
    if !inboxBurst.Allow(clientIP(r)){fail(429);return}
    expires:=int64(0)
    if q.TTL>0{expires=now+q.TTL*1000}
-   d.Mail[pair]=append(d.Mail[pair],socialLetter{q.Name,q.Peer,q.Body,now,expires})
+   d.Mail[pair]=append(d.Mail[pair],socialLetter{From:q.Name,To:q.Peer,Body:q.Body,At:now,Expires:expires,ID:q.ID})
    inboxPrune(&d,pair);notify=peer.Topic;device=peer.Push
   }
  default:fail(400);return
@@ -150,29 +161,64 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
   if notify!="" {go socialNotify(notify)}
  }
  result:=map[string]any{"links":u.Links,"display":u.Display,"avatar":u.Avatar,"taste":u.Taste,"history":inboxRetention(),"pushReady":os.Getenv("SONORA_FCM_CREDENTIALS")!=""}
- unread:=map[string]int{}
- for id,status:=range u.Links{
-  if status!="friend"{continue}
-  p:=id+":"+q.Name;if id>q.Name{p=q.Name+":"+id}
-  if tx==nil{
-   for _,l:=range d.Mail[p]{if l.From==id && l.At>u.Read[id] && (l.Expires==0||l.Expires>now){unread[id]++}}
-  }
- }
- if tx!=nil{
-  rows,e:=inboxDB.Query("SELECT split_part(id,'/',2),count(*) FROM sonora_inbox CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN id LIKE 'm/%' THEN value ELSE '[]'::jsonb END) l WHERE (id LIKE 'm/'||$1||':%' OR id LIKE 'm/%:'||$1) AND l->>'To'=$1 AND (l->>'At')::bigint>coalesce(($2::jsonb->>(l->>'From'))::bigint,0) AND ((l->>'Expires')::bigint=0 OR (l->>'Expires')::bigint>$3) GROUP BY id",q.Name,inboxJSON(u.Read),now)
-  if e==nil{defer rows.Close();for rows.Next(){var id string;var n int;if rows.Scan(&id,&n)==nil{a,b,_:=strings.Cut(id,":");if a==q.Name{a=b};if u.Links[a]=="friend"{unread[a]=n}}}}
- }
+ // Release the read transaction before querying summaries on the pool.
+ if tx!=nil {tx.Rollback()}
+ unread, summaries, summaryErr:=inboxSummaries(q.Name,u,&d,tx!=nil,q.Summary && q.Peer=="",now)
+ if summaryErr!=nil {fail(500);return}
  result["unread"]=unread
+ if q.Summary && q.Peer==""{result["conversations"]=summaries}
  if peer!=nil && u.Links[q.Peer]=="friend" {
   result["key"]=peer.Key
   result["peerDisplay"]=peer.Display;result["peerAvatar"]=peer.Avatar
   result["seen"]=peer.Read[q.Name];result["typing"]=inboxTyping[q.Peer+":"+q.Name]>now
   result["peerTaste"]=peer.Taste
   if now-peer.Active<90000{result["listening"]=peer.Listening}
-  result["mail"]=d.Mail[pair]
+  rev:=inboxRevision(d.Mail[pair],peer.Key)
+  result["revision"]=rev
+  if q.Action=="sync" && q.Revision!="" && q.Revision==rev {result["unchanged"]=true}else{result["mail"]=d.Mail[pair]}
  }
+ // Snapshot under the lock, then let slow networks write independently.
+ payload,err:=json.Marshal(result)
+ if err!=nil{fail(500);return}
+ socialLock.Unlock();locked=false
  w.Header().Set("Content-Type","application/json")
- if err:=json.NewEncoder(w).Encode(result);err!=nil{return}
+ w.Write(payload)
 }
 
 func inboxJSON(v any) string {b,_:=json.Marshal(v);return string(b)}
+
+func inboxRevision(mail []socialLetter,key string)string{
+ h:=sha256.New()
+ fmt.Fprint(h,key,len(mail))
+ for _,l:=range mail{
+  fmt.Fprint(h,l.At,":",l.Expires,":",l.From,":",l.ID,":")
+  // The signed envelope's tail uniquely identifies content, including legacy letters.
+  start:=len(l.Body)-64;if start<0{start=0}
+  fmt.Fprint(h,l.Body[start:])
+ }
+ return hex.EncodeToString(h.Sum(nil))
+}
+type inboxSummary struct{
+ Display,Avatar,Key,Body,From string
+ At,Expires int64
+}
+func inboxSummaries(name string,u *socialUser,d *socialData,postgres,details bool,now int64)(map[string]int,map[string]inboxSummary,error){
+ unread:=map[string]int{}
+ summaries:=map[string]inboxSummary{}
+ ids:=make([]string,0,len(u.Links))
+ for id,status:=range u.Links{if status=="friend"{ids=append(ids,id)}}
+ sort.Strings(ids)
+ if postgres{return inboxSQLSummaries(name,u,ids,details,now)}
+ for _,id:=range ids{
+  pair:=id+":"+name;if id>name{pair=name+":"+id}
+  s:=inboxSummary{}
+  if p:=d.Users[id];p!=nil && details{s.Display=p.Display;s.Avatar=p.Avatar;s.Key=p.Key}
+  for _,l:=range d.Mail[pair]{
+   if l.Expires>0 && l.Expires<=now{continue}
+   if l.From==id && l.At>u.Read[id]{unread[id]++}
+   if details{s.At=l.At;s.From=l.From;s.Expires=l.Expires;s.Body="";if l.Expires==0 && len(l.Body)<=12000{s.Body=l.Body}}
+  }
+  if details{summaries[id]=s}
+ }
+ return unread,summaries,nil
+}

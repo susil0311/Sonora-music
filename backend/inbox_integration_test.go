@@ -17,9 +17,10 @@ func TestWhispersLiveAndMigration(t *testing.T) {
  file:=filepath.Join(t.TempDir(),"chat.json")
  t.Setenv("SONORA_INBOX_FILE",file)
  t.Setenv("SONORA_INBOX_DATABASE_URL","")
- call:=func(name,peer,action string) map[string]any{
+ callWith:=func(name,peer,action string,extra map[string]any) map[string]any{
   t.Helper()
-  q:=map[string]string{"name":name,"peer":peer,"action":action,"key":strings.Repeat("k",320),"body":strings.Repeat("z",500)}
+  q:=map[string]any{"name":name,"peer":peer,"action":action,"key":strings.Repeat("k",320),"body":strings.Repeat("z",500)}
+  for k,v:=range extra{q[k]=v}
   req:=httptest.NewRequest("POST","/api/inbox",strings.NewReader(inboxJSON(q)))
   req.Header.Set("X-Sonora-Inbox",strings.Repeat(name[:1],64))
   w:=httptest.NewRecorder()
@@ -28,6 +29,7 @@ func TestWhispersLiveAndMigration(t *testing.T) {
   if w.Code!=200||json.Unmarshal(w.Body.Bytes(),&data)!=nil{t.Fatalf("%s returned %d",action,w.Code)}
   return data
  }
+ call:=func(name,peer,action string)map[string]any{return callWith(name,peer,action,nil)}
  call("cedar","","register")
  call("daisy","","register")
  call("cedar","daisy","request")
@@ -44,6 +46,12 @@ func TestWhispersLiveAndMigration(t *testing.T) {
   if data["unread"].(map[string]any)["cedar"]!=n || len(data["mail"].([]any))!=int(n){t.Fatal("history or unread count mismatch")}
  }
  check(1)
+ summary:=callWith("daisy","","sync",map[string]any{"summary":true})
+ c:=summary["conversations"].(map[string]any)["cedar"].(map[string]any)
+ if c["From"]!="cedar" || c["Body"]!=strings.Repeat("z",500){t.Fatal("missing conversation summary")}
+ rev:=call("daisy","cedar","sync")["revision"].(string)
+ unchanged:=callWith("daisy","cedar","sync",map[string]any{"revision":rev})
+ if unchanged["unchanged"]!=true || unchanged["mail"]!=nil{t.Fatal("unchanged thread resent")}
  server:=httptest.NewServer(http.HandlerFunc(inboxLive))
  defer server.Close()
  header:=http.Header{}
@@ -59,7 +67,11 @@ func TestWhispersLiveAndMigration(t *testing.T) {
   if e!=nil||string(b)!="sync"{t.Fatal("missing live refresh",e)}
  }
  read()
- call("cedar","daisy","send")
+ id:=strings.Repeat("e",64)
+ callWith("cedar","daisy","send",map[string]any{"id":id})
  read()
+ callWith("cedar","daisy","send",map[string]any{"id":id})
  check(2)
+ changed:=callWith("daisy","cedar","sync",map[string]any{"revision":rev})
+ if changed["unchanged"]==true || len(changed["mail"].([]any))!=2{t.Fatal("changed history missing")}
 }

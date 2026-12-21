@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
@@ -20,6 +21,6 @@ internal fun openInbox(context: Context) {
 internal fun InboxHomeButton() {
     val context = LocalContext.current
     IconButton(onClick = { openInbox(context) }) {
-        Icon(Icons.Rounded.ChatBubbleOutline, "Whispers")
+        Icon(Icons.Rounded.ChatBubbleOutline, "Whispers",tint=MaterialTheme.colorScheme.onSurface)
     }
 }
