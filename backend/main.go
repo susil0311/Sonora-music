@@ -1058,6 +1058,9 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 		}
 
 	case protocol.FramePing:
+		if rtt, ok := frame["rttMs"].(float64); ok {
+			p.RecordRTT(member, rtt, clock.NowMs())
+		}
 		_ = sc.WriteJSON(map[string]interface{}{
 			"type":     protocol.FramePong,
 			"clientMs": frame["clientMs"],
@@ -1074,6 +1077,7 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 		observeReport(frame, p.Playback.IsPlaying)
 
 	case protocol.FrameControl:
+		p.RefreshPlaybackLead(clock.NowMs())
 		if !p.SpendControlBudget(member) {
 			_ = sc.WriteJSON(map[string]interface{}{
 				"type":    protocol.FrameError,
@@ -1487,3 +1491,4 @@ func heartbeatPass() {
 		}
 	}
 }
+

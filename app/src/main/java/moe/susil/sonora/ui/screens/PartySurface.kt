@@ -92,7 +92,7 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy((-9).dp)) {
                     state.members.take(4).forEach { ListenerFace(it, social, lerp(accent, Color.White, .5f), 34.dp, reduced) }
                 }
-                val synced = state.canSyncPlayback && state.clockSynced
+                val synced = state.canSyncPlayback && state.clockSynced && state.roundTripMs < 350L
                 Row(Modifier.widthIn(max = 150.dp).background(Color.Black.copy(alpha = .38f), CircleShape)
                     .padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     val pulse = if (synced && state.playback.isPlaying && song != null && !reduced && !lightEffects)
@@ -165,3 +165,4 @@ internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, ope
             }
         })
 }
+

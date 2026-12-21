@@ -23,7 +23,7 @@ remains an online-only feature.
 Each device resolves catalog tracks using its own sources. The host adapts the
 scheduled start lead to reported RTT (150–450 ms). Existing queue prefetch and
 clock reconciliation are reused; nearby playback also gently adjusts speed for
-small drift and seeks for larger persistent drift. Member presence reports
+small drift and seeks for larger persistent drift. The host smooths measured RTT samples and excludes disconnected listeners from the scheduled start estimate. Unknown/zero track durations no longer clamp the playhead to zero. Member presence reports
 listening, buffering or paused. A connected-device foreground service keeps
 hosting alive while the screen is off. Android background restrictions, access
 point isolation and multicast filtering can still affect discovery or hosting.
@@ -51,6 +51,14 @@ This is a planned handoff, not automatic failover following a crashed host.
 Shared local audio cannot be handed off, and listeners disconnected during the
 handoff may need to rejoin manually.
 
+## Reconnect and temporary chat history
+
+After a connection loss a paired listener has up to 65 seconds to retry while the host retains disconnected memberships for 75 seconds. Rediscovery can find the same room at a changed private address, but the original host identity and pairing key must authenticate the connection. BLE results expire after 25 seconds without an advertisement. The host refreshes its advertised address on network changes. Network isolation, multicast restrictions, permission denial, or a host crash can still prevent reconnection.
+
+Updated hosts retain the last 40 room messages in memory to recover missed messages, replies, attached reactions and deletions during a reconnect. History is scoped to the listener's existing membership and never replayed from before the listener joined. Send retries reuse the message ID and echo the existing message only to its original sender. LAN chat is not a persistent inbox; it has no offline delivery, no private messages, and history is not transferred to a successor host. Older hosts continue to use the prior unacknowledged chat protocol.
+
+Online connections use a bounded welcome/clock-reply watchdog, sequential connection-scoped playback controls, and a throttled queue resync request. Controls are not replayed after reconnect. The server may extend the configured start lead to at most 900 ms based on fresh smoothed RTT measurements from connected members (higher operator-configured values remain unchanged). The room UI shows transport mode and RTT rather than treating RTT as proof of exact playback alignment.
+
 ## Social and local history
 
 Queue voting, advisory polls, reactions, dedications and song requests use the
@@ -69,3 +77,4 @@ The existing session recap remains available.
 - Lock/unlock the phone; inspect the hosting notification and reconnect.
 - Verify private local playback never publishes file URIs.
 - Run online-room regression and Android API 26–36 two-device tests.
+

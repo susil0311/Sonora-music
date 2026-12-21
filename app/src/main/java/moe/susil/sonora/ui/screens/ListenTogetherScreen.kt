@@ -929,11 +929,12 @@ private fun InAParty(
 @Composable
 private fun NowPlayingInTheParty(state: ListenTogether.State) {
     val track = state.playback.track
-    var positionMs by remember { mutableLongStateOf(0L) }
+    var positionMs by remember(state.code, track?.videoId) { mutableLongStateOf(state.playback.effectivePositionMs) }
 
     LaunchedEffect(state.playback, state.clockSynced, state.code, state.connection) {
         do {
-            positionMs = ListenTogether.partyPositionMs() ?: 0L
+            if (track == null) positionMs = 0L
+            else ListenTogether.partyPositionMs()?.let { positionMs = it }
             if (track == null || !state.playback.isPlaying || !state.canSyncPlayback) break
             delay(250)
         } while (true)
@@ -944,7 +945,7 @@ private fun NowPlayingInTheParty(state: ListenTogether.State) {
     PartyHero(
         state = state,
         title = track?.title?.takeIf { it.isNotBlank() } ?: nothingPlaying,
-        position = elapsed(positionMs) + (track?.durationMs?.let { " / " + elapsed(it) } ?: ""),
+        position = elapsed(positionMs) + (track?.durationMs?.takeIf { it > 0 }?.let { " / " + elapsed(it) } ?: ""),
         connection = connectionLine(state),
         progress = track?.durationMs?.takeIf { it > 0 }?.let { (positionMs.toFloat() / it).coerceIn(0f, 1f) },
     )
@@ -959,7 +960,10 @@ private fun connectionLine(state: ListenTogether.State): String = when {
     // the server's last word on it rather than this device's own reckoning, and
     // saying so is more use than a spinner.
     !state.clockSynced -> stringResource(R.string.listen_together_syncing_clock)
-    else -> stringResource(R.string.listen_together_in_sync, state.roundTripMs)
+    else -> {
+        val mode = stringResource(if (state.local) R.string.party_nearby else R.string.party_online)
+        mode + " · " + state.roundTripMs + " ms RTT"
+    }
 }
 
 @Composable
@@ -1076,3 +1080,4 @@ private fun elapsed(ms: Long): String {
     val seconds = total % 60
     return "%d:%02d".format(minutes, seconds)
 }
+

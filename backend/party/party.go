@@ -89,6 +89,7 @@ func TrackFromWire(raw map[string]interface{}) *Track {
 
 // PlaybackState tracks playhead, playback mode, anchor timestamps, and queue sequencing.
 type PlaybackState struct {
+	adaptiveLeadMs int64 // internal estimate, never serialized
 	Track         *Track   `json:"track"`
 	Queue         []*Track `json:"-"`
 	QueueIndex    int      `json:"queueIndex"`
@@ -143,6 +144,13 @@ func (p *PlaybackState) touchQueue(memberId *string) {
 	p.UpdatedAtMs = clock.NowMs()
 }
 
+// Respect the operator's configured lead as a floor. High-latency members
+// can extend the lead slightly; an individual RTT report cannot cause an
+// arbitrarily long group-wide delay.
+func (p *PlaybackState) playLead() int64 {
+    return max(int64(config.PlayLeadMs), p.adaptiveLeadMs)
+}
+
 func (p *PlaybackState) Play(memberId *string, positionMs *int64) {
 	now := clock.NowMs()
 	startAt := p.PositionAt(now)
@@ -154,7 +162,7 @@ func (p *PlaybackState) Play(memberId *string, positionMs *int64) {
 	}
 	p.PositionMs = startAt
 	p.IsPlaying = true
-	p.AnchorMs = now + int64(config.PlayLeadMs)
+	p.AnchorMs = now + p.playLead()
 	p.touch(memberId)
 }
 
@@ -180,7 +188,7 @@ func (p *PlaybackState) Seek(memberId *string, positionMs int64) {
 	p.PositionMs = positionMs
 	lead := int64(0)
 	if p.IsPlaying {
-		lead = int64(config.PlayLeadMs)
+		lead = p.playLead()
 	}
 	p.AnchorMs = clock.NowMs() + lead
 	p.touch(memberId)
@@ -202,7 +210,7 @@ func (p *PlaybackState) SetTrack(
 	p.IsPlaying = isPlaying && track != nil
 	lead := int64(0)
 	if p.IsPlaying {
-		lead = int64(config.PlayLeadMs)
+		lead = p.playLead()
 	}
 	p.AnchorMs = clock.NowMs() + lead
 
@@ -499,6 +507,8 @@ func (p *PlaybackState) QueueToWire() map[string]interface{} {
 
 // Member represents a joined device.
 type Member struct {
+	roomRTTMs int64
+	roomRTTAtMs int64
 	whisperWindow      int64
 	whisperCount       int
 	ChatPublic         string  `json:"-"`
@@ -769,8 +779,32 @@ func spendTokens(tokens *float64, last *int64, rate, capacity float64) bool {
 	return true
 }
 
+// RecordRTT records bounded, smoothed telemetry under the room lock. Old
+// clients omit the measurement; they continue to use the configured lead.
+func (p *Party) RecordRTT(member *Member, sample float64, now int64) {
+    if sample < 1 || sample > 5000 { return }
+    ms := min(int64(sample), int64(1500))
+    if member.roomRTTAtMs > 0 && now-member.roomRTTAtMs <= 45000 {
+        ms = (member.roomRTTMs*3 + ms)/4
+    }
+    member.roomRTTMs, member.roomRTTAtMs = ms, now
+}
+
+// RefreshPlaybackLead ignores disconnected members and stale samples. The
+// room retains one authoritative anchor for all clients.
+func (p *Party) RefreshPlaybackLead(now int64) {
+    var lead int64
+    for _, member := range p.Members {
+        if member.Connected && member.roomRTTAtMs > 0 && now-member.roomRTTAtMs <= 45000 {
+            lead = max(lead, min(int64(900), member.roomRTTMs/2+180))
+        }
+    }
+    p.Playback.adaptiveLeadMs = lead
+}
+
 func (p *Party) MarkConnected(member *Member, connected bool) {
 	member.Connected = connected
+	member.roomRTTMs, member.roomRTTAtMs = 0, 0
 	member.LastSeenMs = clock.NowMs()
 	p.Touch()
 	p.refreshEmptiness()
@@ -980,3 +1014,4 @@ func randomToken(n int) string {
 	rand.Read(b)
 	return hex.EncodeToString(b)
 }
+

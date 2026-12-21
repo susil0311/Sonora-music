@@ -26,6 +26,11 @@ internal class NearbyRoom(
     private val peers = linkedMapOf<String, (JsonObject) -> Unit>()
     private val host = hostId
     private val messageOwners = linkedMapOf<String, String>()
+    // Keep only the last 40 durable messages. Per-member floors prevent a new
+    // guest from receiving chat sent before that guest joined.
+    private var chatSequence = 0L
+    private val chatFloor = mutableMapOf<String, Long>()
+    private val chatHistory = linkedMapOf<String, Pair<Long, Whisper>>()
     private val lastMessage = mutableMapOf<Pair<String, String>, Long>()
     private val budgets = mutableMapOf<String, Pair<Long, Int>>()
     private fun member(id: String, name: String, host: Boolean = false) =
@@ -36,7 +41,7 @@ internal class NearbyRoom(
     }
     private fun broadcast(frame: JsonObject) = peers.values.toList().forEach { it(frame) }
     private fun position(): Long = (playback.positionMs + if (playback.isPlaying)
-        (now() - playback.anchorMs).coerceAtLeast(0) else 0).coerceIn(0, playback.track?.durationMs?.coerceAtLeast(0) ?: Long.MAX_VALUE)
+        (now() - playback.anchorMs).coerceAtLeast(0) else 0).coerceIn(0, playback.track?.durationMs?.takeIf { it > 0 } ?: Long.MAX_VALUE)
     private fun currentPlayback() = playback.copy(effectivePositionMs = position())
     private fun snapshot() = PartySnapshot(code, created, maxMembers, hostOnly, members.values.toList(),
         currentPlayback(), queue, now())
@@ -50,12 +55,30 @@ internal class NearbyRoom(
     private fun sendState() = broadcast(emit("state") { put("playback", json.encodeToJsonElement(PartyPlayback.serializer(), currentPlayback())) })
     @Synchronized fun heartbeat() = sendState()
     @Synchronized fun attach(id: String, name: String, receive: (JsonObject) -> Unit): Boolean {
-        if (id !in members && (locked || members.size >= maxMembers)) return false
+        if (id !in members && (frozen || locked || members.size >= maxMembers)) return false
+        chatFloor.getOrPut(id) { chatSequence + 1 }
         members[id] = members[id]?.copy(connected = true, lastSeenMs = now()) ?: member(id, name)
         peers[id] = receive
         receive(emit("welcome") {
             put("party", json.encodeToJsonElement(PartySnapshot.serializer(), snapshot()))
             put("you", json.encodeToJsonElement(PartyMember.serializer(), members.getValue(id)))
+            put("nearbyHistory", 1)
+            put("nearbyLocked", locked)
+        })
+        // A reconnect restores what this membership could originally see, not
+        // conversations from before admission or from a previous room.
+        receive(emit("nearbyChatHistory") {
+            val floor = chatFloor.getValue(id)
+            var retained = chatHistory.values.filter { it.first >= floor }.map { it.second }
+            val serializer = ListSerializer(Whisper.serializer())
+            var encoded = json.encodeToJsonElement(serializer, retained)
+            // Keep enough headroom for encryption and framing even for unusual
+            // Unicode-heavy messages or long artwork URLs.
+            while (retained.isNotEmpty() && encoded.toString().toByteArray().size > 384 * 1024) {
+                retained = retained.drop(1)
+                encoded = json.encodeToJsonElement(serializer, retained)
+            }
+            put("entries", encoded)
         })
         sendMembers(); receive(socialFrame())
         return true
@@ -63,17 +86,18 @@ internal class NearbyRoom(
     @Synchronized fun disconnect(id: String, receive: (JsonObject) -> Unit) {
         if (peers[id] !== receive || id == host) return
         peers.remove(id)
+        rtts.remove(id)
         members[id]?.let { members[id] = it.copy(connected = false, lastSeenMs = now()) }
         sendMembers()
     }
     @Synchronized fun expire() {
-        val stale = members.values.filter { !it.isHost && !it.connected && now() - it.lastSeenMs > 45_000 }
-        stale.forEach { member -> members.remove(member.memberId); budgets.remove(member.memberId); lastMessage.keys.removeAll { it.first == member.memberId } }
+        val stale = members.values.filter { !it.isHost && !it.connected && now() - it.lastSeenMs > 75_000 }
+        stale.forEach { member -> members.remove(member.memberId); chatFloor.remove(member.memberId); budgets.remove(member.memberId); lastMessage.keys.removeAll { it.first == member.memberId } }
         if (stale.isNotEmpty()) { pruneSocial(); sendMembers(); sendSocial() }
     }
     @Synchronized fun end() {
         broadcast(emit("bye") { put("reason", "room_ended") })
-        peers.clear(); members.clear()
+        peers.clear(); members.clear(); chatFloor.clear(); chatHistory.clear(); messageOwners.clear()
     }
     @Synchronized fun audioStatus(type: String, id: String) = broadcast(emit(type) { put("id", id) })
     @Synchronized fun publishSharedAudio(track: PartyTrack) {
@@ -110,7 +134,7 @@ internal class NearbyRoom(
             anchorMs = now(), updatedAtMs = now())
         social = sharedSocial.copy(privateChat = false)
     }
-    private fun leadMs(): Long = (150 + (rtts.values.maxOrNull() ?: 0) / 2).coerceIn(150, 450)
+    private fun leadMs(): Long = (150 + (rtts.filterKeys { members[it]?.connected == true }.values.maxOrNull() ?: 0) / 2).coerceIn(150, 450)
     private fun pruneSocial() {
         rtts.keys.retainAll(members.keys)
         social = social.copy(presence = social.presence.filterKeys { it in members },
@@ -183,7 +207,7 @@ internal class NearbyRoom(
     private fun update(id: String, track: PartyTrack? = playback.track, pos: Long = position(),
         playing: Boolean = playback.isPlaying, newTrack: Boolean = false) {
         val timestamp = now()
-        playback = playback.copy(seq = playback.seq + 1, track = track, positionMs = pos.coerceIn(0, track?.durationMs?.coerceAtLeast(0) ?: Long.MAX_VALUE),
+        playback = playback.copy(seq = playback.seq + 1, track = track, positionMs = pos.coerceIn(0, track?.durationMs?.takeIf { it > 0 } ?: Long.MAX_VALUE),
             isPlaying = playing && track != null, anchorMs = timestamp + if (playing && track != null) leadMs() else 0,
             updatedAtMs = timestamp, updatedBy = id, queueSeq = queue.seq, queueLength = queue.items.size, queueIndex = queue.index,
             startedBy = if (newTrack) id else playback.startedBy, startedByName = if (newTrack) members[id]?.displayName else playback.startedByName)
@@ -213,38 +237,72 @@ internal class NearbyRoom(
         if (peers[id] !== receive) return
         fun error(message: String) = receive(emit("error") { put("message", message) })
         if (frame.str("type") == "ping") {
-            rtts[id] = (frame.num("rttMs") ?: 0).coerceIn(0, 600)
+            frame.num("rttMs")?.takeIf { it > 0 }?.let { raw ->
+                val sample = raw.coerceAtMost(600L)
+                rtts[id] = rtts[id]?.let { (it * 3 + sample) / 4 } ?: sample
+            }
             receive(emit("pong") { put("clientMs", frame.num("clientMs") ?: 0); put("serverMs", now()) }); return
         }
         if (frame.str("type") == "social") { if (!frozen && spendBudget(id)) socialAction(id, frame); return }
         if (frame.str("type") == "syncQueue") { receive(sendQueue()); return }
         if (frame.str("type") == "leave" && id != host) {
-            peers.remove(id); members.remove(id); budgets.remove(id); lastMessage.keys.removeAll { it.first == id }; pruneSocial(); sendMembers(); sendSocial(); return
+            peers.remove(id); members.remove(id); chatFloor.remove(id); budgets.remove(id); lastMessage.keys.removeAll { it.first == id }; pruneSocial(); sendMembers(); sendSocial(); return
         }
         if (frame.str("type") == "nearbyChat") {
             val input = runCatching { json.decodeFromJsonElement(Whisper.serializer(), frame.getValue("event")) }.getOrNull() ?: return
+            val durable = input.kind in setOf("message", "request", "lyric")
+            fun reject() { if (durable) receive(emit("nearbyChatRejected") { put("id", input.id.take(80)) }) }
             if (input.kind !in setOf("message", "reaction", "typing", "delete", "request", "lyric")) return
             if (input.id.length !in 1..80 || input.text.length > 2000 || input.target.length > 80 ||
                 input.title.length > 512 || input.artist.length > 512 ||
-                (input.trackId.isNotBlank() && !input.trackId.matches(Regex("[A-Za-z0-9_-]{1,128}")))) return
+                (input.trackId.isNotBlank() && !input.trackId.matches(Regex("[A-Za-z0-9_-]{1,128}")))) { reject(); return }
+            if (durable) {
+                val old = chatHistory[input.id]?.second
+                if (old != null) {
+                    // Retries echo only to the authenticated original sender.
+                    if (old.by == id) receive(emit("nearbyChat") { put("event", json.encodeToJsonElement(Whisper.serializer(), old)) })
+                    else reject()
+                    return
+                }
+                if (input.id in messageOwners) { reject(); return }
+            }
+            if (input.kind == "reaction" && input.text !in setOf("❤️", "🔥", "😭", "🫶", "✨", "🎶", "😂")) return
             if (input.kind == "delete" && messageOwners[input.target] != id && id != host) return
             val stamp = now()
             val rateKey = id to if (input.kind == "typing") "typing" else "chat"
-            if (stamp - (lastMessage[rateKey] ?: -1000) < 100) return
+            if (stamp - (lastMessage[rateKey] ?: -1000) < 100) { reject(); return }
             lastMessage[rateKey] = stamp
-            val event = Whisper(input.id, input.kind, by = id, name = members[id]?.displayName.orEmpty(),
-                text = input.text, target = input.target, title = input.title, artist = input.artist,
+            val sharedTrack = playback.track?.takeIf { input.trackId.isNotBlank() && it.videoId == input.trackId }
+            var event = Whisper(input.id, input.kind, by = id, name = members[id]?.displayName.orEmpty(),
+                text = input.text, target = input.target,
+                title = input.title.ifBlank { sharedTrack?.title.orEmpty() },
+                artist = input.artist.ifBlank { sharedTrack?.artist.orEmpty() },
                 trackId = input.trackId, burst = input.burst, host = id == host, clientId = input.id,
                 dedicatee = members.values.firstOrNull { it.displayName == input.dedicatee }?.displayName.orEmpty(),
                 playing = playback.track?.videoId.orEmpty(), song = playback.track?.title.orEmpty(),
-                position = if (playback.track != null) position() else -1,
+                cover = sharedTrack?.thumbnailUrl,
+                position = if (sharedTrack != null) position() else -1,
                 sentAt = System.currentTimeMillis())
-            if (input.kind in setOf("message", "request", "lyric")) {
-                if (input.id in messageOwners) return
+            if (durable) {
                 messageOwners[input.id] = id
                 if (messageOwners.size > 100) messageOwners.remove(messageOwners.keys.first())
+                chatHistory[input.id] = (++chatSequence) to event
+                if (chatHistory.size > 40) chatHistory.remove(chatHistory.keys.first())
             }
-            if (input.kind == "delete") messageOwners.remove(input.target)
+            if (input.kind == "reaction" && input.target.isNotBlank()) {
+                val old = chatHistory[input.target] ?: return
+                // No member can react to an entry from before admission.
+                if (old.first < (chatFloor[id] ?: Long.MAX_VALUE)) return
+                val next = if (old.second.reactions[id] == input.text) old.second.reactions - id
+                    else old.second.reactions + (id to input.text)
+                chatHistory[input.target] = old.first to old.second.copy(reactions = next)
+                event = event.copy(reactions = next)
+            }
+            if (input.kind == "delete") {
+                // Retain the ID as a bounded tombstone to avoid resurrecting a
+                // deleted message through a late retry.
+                chatHistory.remove(input.target)
+            }
             broadcast(emit("nearbyChat") { put("event", json.encodeToJsonElement(Whisper.serializer(), event)) })
             return
         }
@@ -315,7 +373,7 @@ internal class NearbyRoom(
                     val target = frame.str("memberId") ?: return
                     if (target == host) return
                     peers.remove(target)?.invoke(emit("bye") { put("reason", "kicked") })
-                    members.remove(target); budgets.remove(target); lastMessage.keys.removeAll { it.first == target }; pruneSocial(); sendMembers(); sendSocial()
+                    members.remove(target); chatFloor.remove(target); budgets.remove(target); lastMessage.keys.removeAll { it.first == target }; pruneSocial(); sendMembers(); sendSocial()
                 }
                 else -> return
             }
@@ -332,3 +390,4 @@ internal class NearbyRoom(
         })
     }
 }
+

@@ -49,6 +49,9 @@ internal class NearbyDiscovery(context: Context) : AutoCloseable {
     private val resolved = mutableMapOf<String, NearbyEndpoint>()
     private var resolving = false
     private var closed = false
+    private var started = false
+    private val seenBle = mutableMapOf<String, Long>()
+    private val discoveryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val bluetooth = NearbyBluetooth(context)
     private val _diagnostic = MutableStateFlow<String?>(null)
     val diagnostic = _diagnostic.asStateFlow()
@@ -68,12 +71,34 @@ internal class NearbyDiscovery(context: Context) : AutoCloseable {
             }
         }
     }
-    fun start() {
+    @Synchronized fun start() {
+        if (closed || started) return
+        started = true
         runCatching { manager?.discoverServices(TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }
             .onFailure { _diagnostic.value = "Wi-Fi discovery is unavailable. Try QR or a manual address." }
         bluetooth.scan { room -> synchronized(this) {
-            if (!closed && resolved.size < 100) { resolved["ble:${room.code}:${room.address}"] = room; publish() }
+            if (!closed) {
+                val key = "ble:" + room.code + ":" + room.address + ":" + room.port
+                if (key in resolved || resolved.size < 100) {
+                    val changed = resolved.put(key, room) != room
+                    seenBle[key] = SystemClock.elapsedRealtime()
+                    if (changed) publish()
+                }
+            }
         } }
+        discoveryScope.launch {
+            while (isActive) {
+                delay(5_000L)
+                synchronized(this@NearbyDiscovery) {
+                    if (!closed) {
+                        val now = SystemClock.elapsedRealtime()
+                        val stale = seenBle.filterValues { now - it > 25_000L }.keys
+                        stale.forEach { resolved.remove(it); seenBle.remove(it) }
+                        publish()
+                    }
+                }
+            }
+        }
     }
     @Suppress("DEPRECATION")
     private fun resolveNext() {
@@ -82,6 +107,7 @@ internal class NearbyDiscovery(context: Context) : AutoCloseable {
         if (service.serviceName !in found) { resolveNext(); return }
         resolving = true
         fun finish(info: NsdServiceInfo?) = synchronized(this) {
+            if (info == null) found.remove(service.serviceName)
             if (!closed && info != null && service.serviceName in found) {
                 val code = info.attributes["code"]?.toString(Charsets.UTF_8).orEmpty()
                 val name = info.attributes["name"]?.toString(Charsets.UTF_8).orEmpty().take(80)
@@ -99,11 +125,17 @@ internal class NearbyDiscovery(context: Context) : AutoCloseable {
             }) ?: finish(null)
         } catch (_: Exception) { finish(null) }
     }
-    private fun publish() { _rooms.value = resolved.values.distinctBy { it.code to it.address }.toList() }
+    private fun publish() {
+        // Prefer the named mDNS result over the Bluetooth fallback for the
+        // same endpoint; reject entries that are no longer on this subnet.
+        _rooms.value = resolved.entries.sortedBy { it.key.startsWith("ble:") }.map { it.value }
+            .filter { isLocalPeer(it.address) }.distinctBy { Triple(it.code, it.address, it.port) }
+            .sortedWith(compareBy<NearbyEndpoint> { it.name.lowercase() }.thenBy { it.code })
+    }
     override fun close() {
         synchronized(this) {
             if (!closed) {
-                closed = true; bluetooth.close(); pending.clear(); found.clear(); resolved.clear(); publish()
+                closed = true; discoveryScope.cancel(); bluetooth.close(); pending.clear(); found.clear(); seenBle.clear(); resolved.clear(); publish()
                 runCatching { manager?.stopServiceDiscovery(listener) }
             }
         }
@@ -168,6 +200,7 @@ internal class NearbySession private constructor(
     @Volatile private var server: ServerSocket? = null
     @Volatile private var out: Channel<JsonObject>? = null
     @Volatile private var registration: NsdManager.RegistrationListener? = null
+    @Volatile private var advertisedAddress: String? = null
     @Volatile private var closed = false
     private val nsd = context.getSystemService(NsdManager::class.java)
     private val bluetooth = NearbyBluetooth(context)
@@ -204,7 +237,25 @@ internal class NearbySession private constructor(
                 }
                 if (!closed) sendIncoming(frame("nearbyEnded") { put("message", "Nearby host stopped.") })
             }
-            scope.launch { while (isActive && host && !closed) { delay(3_000); room?.let { local -> local.heartbeat(); local.expire(); keys.keys.removeAll { !local.contains(it) } } } }
+            scope.launch {
+            while (isActive && host && !closed) {
+                delay(3_000)
+                if (closed) break
+                room?.let { local -> local.heartbeat(); local.expire(); keys.keys.removeAll { !local.contains(it) } }
+                // IP addresses can change on a Wi-Fi or hotspot handover.
+                // Keep the Bluetooth fallback current while NSD tracks the service.
+                val address = manualAddresses().firstOrNull()
+                if (address != advertisedAddress) {
+                    synchronized(this@NearbySession) {
+                        if (!closed) {
+                            bluetooth.close()
+                            advertisedAddress = address
+                            address?.let { bluetooth.advertise(code, it) }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     fun manualAddresses(): List<String> {
@@ -218,7 +269,8 @@ internal class NearbySession private constructor(
     }
 
     private fun advertise(hostPort: Int) {
-        manualAddresses().firstOrNull()?.let { address -> bluetooth.advertise(code, address) }
+        advertisedAddress = manualAddresses().firstOrNull()
+        advertisedAddress?.let { address -> bluetooth.advertise(code, address) }
         val manager = nsd ?: return // manual/QR and Bluetooth still work if mDNS is unavailable
 
         val callback = object : NsdManager.RegistrationListener {
@@ -370,6 +422,13 @@ internal class NearbySession private constructor(
         var pairedKey: ByteArray? = null
         var pairedHost: String? = null
         var deadline = 0L
+        var discovery: NearbyDiscovery? = null
+        var discoveryStarted = 0L
+        var attempts = 0
+        var lastGood = initial
+        // Discovery only suggests endpoints. The old pairing key and host ID
+        // must authenticate every resumed connection; never auto-pair a new host.
+        try {
         while (scope.isActive && !closed) {
             val socket = Socket()
             sockets.add(socket)
@@ -377,7 +436,9 @@ internal class NearbySession private constructor(
             var redirected = false
             try {
                 require(isLocalPeer(target.address))
-                socket.connect(InetSocketAddress(target.address, target.port), 5_000)
+                val connectTimeout = if (deadline == 0L) 5_000 else
+                    (deadline - SystemClock.elapsedRealtime()).coerceIn(500L, 5_000L).toInt()
+                socket.connect(InetSocketAddress(target.address, target.port), connectTimeout)
                 socket.tcpNoDelay = true; socket.soTimeout = if (pairedKey == null) 70_000 else 5_000
                 val wire = Wire(socket)
                 val nonce = ConnectCrypto.nonce()
@@ -388,12 +449,12 @@ internal class NearbySession private constructor(
                     put("nonce", nonce.b64()); put("public", pub.b64()); put("resume", pairedKey != null)
                 })
                 val hello = wire.read()
-                if (hello.str("type") != "hello") { terminal = true; error("Nearby room ended or join declined.") }
+                if (hello.str("type") != "hello") { terminal = pairedKey == null; error("Nearby room ended or join declined.") }
                 val serverId = hello.str("id").also { require(it.matches(Regex("[a-fA-F0-9]{24}"))) }
                 val serverNonce = hello.str("nonce").bytes().also { require(it.size == ConnectCrypto.NONCE_BYTES) }
                 val resume = (hello["resume"] as? JsonPrimitive)?.booleanOrNull == true
                 val key = if (pairedKey != null) {
-                    if (!resume || pairedHost != serverId) { terminal = true; error("Nearby room ended.") }
+                    if (!resume || pairedHost != serverId) error("Nearby host identity did not match.")
                     requireNotNull(pairedKey)
                 } else {
                     require(!resume)
@@ -410,6 +471,8 @@ internal class NearbySession private constructor(
                 val welcome = wire.read()
                 if (welcome.str("type") != "welcome") { terminal = true; error("Nearby join declined or room full.") }
                 pairedKey = key; pairedHost = serverId; deadline = 0L
+                lastGood = target; attempts = 0
+                discovery?.close(); discovery = null; discoveryStarted = 0L
                 socket.soTimeout = 25_000
                 coroutineScope {
                     val outgoing = Channel<JsonObject>(128)
@@ -445,7 +508,7 @@ internal class NearbySession private constructor(
                                     val ticket = runCatching { value.str("ticket").bytes() }.getOrNull()
                                     val leader = value.str("host")
                                     if (next != null && ticket?.size == 32 && leader.matches(Regex("[a-f0-9]{24}"))) {
-                                        target = next; pairedKey = ticket; pairedHost = leader
+                                        target = next; lastGood = next; pairedKey = ticket; pairedHost = leader
                                         redirected = true; break
                                     }
                                     continue
@@ -468,7 +531,11 @@ internal class NearbySession private constructor(
                         }
                     } finally { out = null; outgoing.close(); writer.cancel(); socket.close() }
                 }
-                if (terminal || host) return
+                if (terminal) {
+                    // The authenticated bye was already emitted to the client.
+                    return
+                }
+                if (host) return
             } catch (cancel: CancellationException) { throw cancel }
             catch (failure: Exception) {
                 if (closed) return
@@ -479,15 +546,26 @@ internal class NearbySession private constructor(
             } finally { audioReceiver.abort(); sockets.remove(socket); runCatching { socket.close() } }
             if (terminal || closed || host) return
             if (redirected) { deadline = 0L; sendIncoming(frame("nearbyReconnecting")); delay(300); continue }
+            val now = SystemClock.elapsedRealtime()
             if (deadline == 0L) {
-                deadline = SystemClock.elapsedRealtime() + 40_000
+                deadline = now + 65_000L
                 sendIncoming(frame("nearbyReconnecting"))
             }
-            if (SystemClock.elapsedRealtime() >= deadline) {
+            if (now >= deadline) {
                 sendIncoming(frame("nearbyEnded") { put("message", "Nearby host is no longer reachable.") }); return
             }
-            delay(1200)
+            if (discovery == null || now - discoveryStarted > 18_000L) {
+                discovery?.close()
+                discovery = NearbyDiscovery(context).also { it.start() }
+                discoveryStarted = now
+            }
+            delay((650L + attempts.coerceAtMost(4) * 300L) + kotlin.random.Random.nextLong(250))
+            val candidates = (listOf(lastGood) + discovery?.rooms?.value.orEmpty().filter { it.code == code })
+                .filter { isLocalPeer(it.address) }.distinctBy { it.address to it.port }.take(8)
+            if (candidates.isNotEmpty()) target = candidates[attempts % candidates.size]
+            attempts++
         }
+        } finally { discovery?.close() }
     }
     private suspend fun preparePromotion(offer: JsonObject, outgoing: Channel<JsonObject>) {
         val token = offer.str("token")
@@ -679,3 +757,4 @@ internal class NearbySession private constructor(
             NearbySession(endpoint.code, name, endpoint, context, 0)
     }
 }
+

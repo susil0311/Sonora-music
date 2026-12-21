@@ -213,7 +213,7 @@ object ListenTogether {
          * listener mid-party. Everything reading it has to follow.
          */
         val controlsLocked: Boolean
-            get() = canSyncPlayback && hostOnlyControl && you?.isHost != true
+            get() = inParty && hostOnlyControl && you?.isHost != true
     }
 
     /** A refusal from the server, carrying the machine-readable half. */
@@ -733,6 +733,9 @@ object ListenTogether {
     // A retry can only publish a socket on the route that created it.
     private class ChatRoute(val owner: DefaultClientWebSocketSession) {
         val outgoing = kotlinx.coroutines.channels.Channel<() -> Unit>(16)
+        // Controls are serialized on their own membership-bound FIFO. Never replay
+        // an old seek or queue mutation after reconnecting to a fresh snapshot.
+        val controls = kotlinx.coroutines.channels.Channel<String>(64)
         @Volatile var socket: DefaultClientWebSocketSession? = null
     }
 
@@ -902,6 +905,7 @@ object ListenTogether {
     internal suspend fun joinNearby(endpoint: NearbyEndpoint, name: String): Result<String> =
         openNearby { NearbySession.guest(appContext, endpoint, name.trim().take(80)) }
 
+    @Volatile private var queueRequestAt = 0L
     private suspend fun openNearby(factory: () -> NearbySession): Result<String> = switchMutex.withLock {
         if (_state.value.inParty) return@withLock Result.failure(IllegalStateException("Leave your current room first."))
         withContext(Dispatchers.IO) {
@@ -909,6 +913,7 @@ object ListenTogether {
             val held = UUID.randomUUID().toString() // In-memory generation guard, never persisted or sent.
             try {
                 clock.reset()
+                queueRequestAt = 0L
                 _activity.value = emptyList()
                 recap.value = null
                 token = held
@@ -933,7 +938,8 @@ object ListenTogether {
                             when (frame["type"]?.jsonPrimitive?.content) {
                                 "nearbyReconnecting" -> {
                                     clock.reset()
-                                    _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false, chatConnected = false) }
+                                    queueRequestAt = 0L
+                                    _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false, roundTripMs = 0, chatConnected = false) }
                                 }
                                 "nearbyEnded" -> {
                                     val message = frame["message"]?.jsonPrimitive?.content.orEmpty()
@@ -1397,11 +1403,23 @@ object ListenTogether {
         if (!snapshot.canMessage || snapshot.whispers !== room) return false
         if (snapshot.local) {
             if (kind !in setOf("message", "reaction", "typing", "delete", "request", "lyric")) return false
-            val event = Whisper(UUID.randomUUID().toString(), kind, text = text, target = target,
-                trackId = trackId, title = title, artist = artist, burst = burst)
-            return nearbySession?.send(buildJsonObject {
+            val tracked = room.acknowledgements && kind in setOf("message", "request", "lyric")
+            if (retryId.isNotEmpty() && (!tracked || retryId !in room.failed.value)) return false
+            if (tracked && retryId.isEmpty() && room.pending.value.size >= 8) return false
+            val messageId = retryId.ifEmpty { UUID.randomUUID().toString() }
+            val event = Whisper(messageId, kind, text = text, target = target,
+                trackId = trackId, title = title, artist = artist, burst = burst, clientId = messageId)
+            if (tracked) room.sending(event)
+            val sent = nearbySession?.send(buildJsonObject {
                 put("type", "nearbyChat"); put("event", json.encodeToJsonElement(Whisper.serializer(), event))
             }) == true
+            if (tracked) {
+                if (!sent) room.fail(event) else scope.launch {
+                    delay(10_000L)
+                    if (state.value.whispers === room) room.fail(event)
+                }
+            }
+            return sent || tracked
         }
         val socket = messagingSocket() ?: return false
         if (kind == "direct" && (recipient.isBlank() || room.social.value?.privateChat != true)) return false
@@ -1433,12 +1451,14 @@ object ListenTogether {
     }
 
     private fun send(frame: JsonObject) {
-        if (!_state.value.canSyncPlayback) return
-        nearbySession?.let { it.send(frame); return }
-        val live = session ?: return
-        scope.launch {
-            runCatching { live.send(Frame.Text(frame.toString())) }
-                .onFailure { Log.w(TAG, "control not sent: ${redact(it.message)}") }
+        val current = _state.value
+        if (!current.canSyncPlayback) return
+        val sent = nearbySession?.send(frame) ?: run {
+            val live = session ?: return
+            chatRoute?.takeIf { it.owner === live }?.controls?.trySend(frame.toString())?.isSuccess == true
+        }
+        if (!sent) _state.update {
+            if (it.code == current.code && it.canSyncPlayback) it.copy(error = "Connection is busy. Try again.") else it
         }
     }
 
@@ -1485,7 +1505,7 @@ object ListenTogether {
         val elapsed = (serverNow - playback.anchorMs).coerceAtLeast(0)
         val position = playback.positionMs + elapsed
         val duration = track.durationMs
-        return if (duration != null) minOf(position, duration) else position
+        return if (duration != null && duration > 0) minOf(position, duration) else position
     }
 
     /**
@@ -1547,42 +1567,69 @@ object ListenTogether {
             val code = _state.value.code ?: return
             val held = token ?: return
             val base = resolveHttpBase(activePartyServerBase ?: effectiveIdleServerBase())
-            var opened = false
+            var welcomed = false
             try {
-                _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false, chatConnected = false) }
+                queueRequestAt = 0L
+                _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false, roundTripMs = 0, chatConnected = false) }
                 http.webSocket(
                     urlString = "${wsBase()}/ws/parties/$code?compact=1&split=1&cipher=hpke1",
                     request = { header("Authorization", "Bearer $held") },
                 ) {
                     if (!currentScopeActive() || token != held) return@webSocket
-                    opened = true
                     session = this
-                    backoffMs = 1_000L
+                    val welcomeDeadline = SystemClock.elapsedRealtime() + 12_000L
+                    var lastPong = SystemClock.elapsedRealtime()
                     // Only onFrame("welcome") can make this socket LIVE.
                     val pings = launch { pingLoop() }
                     val reports = launch { reportLoop() }
                     val route = ChatRoute(this)
                     val encryptor = launch(Dispatchers.Default) { for (task in route.outgoing) task() }
+                    val controls = launch {
+                        for (message in route.controls) {
+                            if (token != held || session !== route.owner) break
+                            send(Frame.Text(message))
+                        }
+                    }
                     chatRoute = route
                     var chatJob: Job? = null
                     try {
-                        for (frame in incoming) {
-                            if (token != held || session !== this) break
+                        while (currentScopeActive() && token == held && session === this) {
+                            val now = SystemClock.elapsedRealtime()
+                            // A socket upgrade is not a successful join. Bound both
+                            // a missing welcome and a half-open connection with no
+                            // clock replies, even if unrelated frames still arrive.
+                            val remaining = if (welcomed) 35_000L - (now - lastPong) else welcomeDeadline - now
+                            if (remaining <= 0) break
+                            val frame = kotlinx.coroutines.withTimeoutOrNull(remaining) {
+                                incoming.receiveCatching().getOrNull()
+                            } ?: break
                             if (frame !is Frame.Text) continue
                             val data = decodeFrame(frame.readText()) ?: continue
-                            if (data["type"]?.jsonPrimitive?.content in setOf("social", "socialPatch", "whisper", "direct", "whisperRejected", "reactions")) continue
+                            val type = data["type"]?.jsonPrimitive?.content
+                            if (type in setOf("social", "socialPatch", "whisper", "direct", "whisperRejected", "reactions")) continue
+                            if (!welcomed && type !in setOf("welcome", "pong", "error", "bye")) continue
+                            if (type == "welcome" && welcomed) continue
                             onFrame(data, held)
-                            if (data["type"]?.jsonPrimitive?.content == "welcome" && state.value.canSyncPlayback) {
+                            if (type == "pong" && data["clientMs"]?.jsonPrimitive?.content?.toLongOrNull() != null &&
+                                data["serverMs"]?.jsonPrimitive?.content?.toLongOrNull() != null) lastPong = SystemClock.elapsedRealtime()
+                            if (type == "welcome" && state.value.canSyncPlayback) {
+                                welcomed = true
+                                lastPong = SystemClock.elapsedRealtime()
+                                backoffMs = 1_000L
                                 val key = data["chatKey"]?.jsonPrimitive?.content
                                 if (key != null && state.value.whispers != null) {
                                     chatJob = scope.launch { runChatLoop(route, code, held, key) }
                                 }
                             }
+                            if (type == "bye") break
                         }
+
                     } finally {
                         pings.cancel()
                         reports.cancel()
                         encryptor.cancel()
+                        controls.cancel()
+                        route.controls.cancel()
                         route.outgoing.cancel()
                         chatJob?.cancel()
                         route.socket = null
@@ -1596,12 +1643,12 @@ object ListenTogether {
             } finally {
                 if (token == held && currentScopeActive()) {
                     session = null
-                    _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false, chatConnected = false) }
+                    _state.update { it.copy(connection = Connection.CONNECTING, clockSynced = false, roundTripMs = 0, chatConnected = false) }
                     clock.reset()
                 }
             }
             if (!currentScopeActive() || token != held) return
-            if (!opened && confirmExpiredMembership(base, code, held)) {
+            if (!welcomed && confirmExpiredMembership(base, code, held)) {
                 leaveMembership(held)
                 return
             }
@@ -1642,6 +1689,7 @@ object ListenTogether {
         val frame = buildJsonObject {
             put("type", "ping")
             put("clientMs", sentAt)
+            if (_state.value.clockSynced) put("rttMs", _state.value.roundTripMs)
         }
         runCatching { send(Frame.Text(frame.toString())) }
     }
@@ -1763,6 +1811,7 @@ object ListenTogether {
     }
 
     private fun onFrame(frame: JsonObject, held: String) {
+        if (token != held) return
         val received = clock.nowMs()
         when (frame["type"]?.jsonPrimitive?.content) {
             "welcome" -> {
@@ -1773,12 +1822,16 @@ object ListenTogether {
                 val you = frame["you"]?.let {
                     runCatching { json.decodeFromJsonElement(PartyMember.serializer(), it) }.getOrNull()
                 }
-                val chat = if (_state.value.local && you != null) {
+                if (party.code != _state.value.code || you == null) return
+                val chat = if (_state.value.local) {
                     runCatching {
                         (_state.value.whispers ?: WhisperRoom().apply { crypto = WhisperCrypto(party.code, you.memberId) })
-                            .apply { stats.observe(party.playback, party.members) }
+                            .apply {
+                                acknowledgements = frame["nearbyHistory"]?.jsonPrimitive?.content == "1"
+                                stats.observe(party.playback, party.members)
+                            }
                     }.getOrNull()
-                } else if ("chatKey" in frame && frame["cipher"]?.jsonPrimitive?.content == "hpke1" && you != null) {
+                } else if ("chatKey" in frame && frame["cipher"]?.jsonPrimitive?.content == "hpke1") {
                     runCatching {
                         val existing = _state.value.takeIf { it.code == party.code && it.you?.memberId == you.memberId }?.whispers
                         (existing ?: WhisperRoom().apply { crypto = WhisperCrypto(party.code, you.memberId) }).apply {
@@ -1792,7 +1845,7 @@ object ListenTogether {
                     whispers = chat,
                     chatConnected = if (it.local) chat != null else it.chatConnected,
                     code = party.code,
-                    you = you ?: it.you,
+                    you = you,
                     members = party.members,
                     maxMembers = party.maxMembers,
                     hostOnlyControl = party.hostOnlyControl,
@@ -1803,7 +1856,26 @@ object ListenTogether {
                     queue = party.queue,
                     connection = Connection.LIVE,
                     error = null,
+                    nearbyLocked = if (it.local) frame["nearbyLocked"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: it.nearbyLocked else false,
                 ) }
+            }
+
+            "nearbyChatHistory" -> {
+                val snapshot = _state.value
+                if (!snapshot.local) return
+                val room = snapshot.whispers ?: return
+                val entries = frame["entries"]?.let {
+                    runCatching { json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(Whisper.serializer()), it) }.getOrNull()
+                } ?: return
+                room.restore(entries.takeLast(40), snapshot.you?.memberId, room.receivedSnapshot)
+                room.receivedSnapshot = true
+            }
+
+            "nearbyChatRejected" -> {
+                val snapshot = _state.value
+                if (!snapshot.local) return
+                val id = frame["id"]?.jsonPrimitive?.content ?: return
+                snapshot.whispers?.receive(Whisper(id, "rejected"), snapshot.you?.memberId)
             }
 
             "nearbyChat" -> {
@@ -1879,7 +1951,9 @@ object ListenTogether {
                 // means a queue frame was missed, which the heartbeat therefore
                 // heals within a few seconds rather than leaving the running
                 // order wrong until somebody happens to change it.
-                if (playback.queueSeq != _state.value.queue.seq) {
+                if (playback.queueSeq > _state.value.queue.seq &&
+                    (queueRequestAt == 0L || received - queueRequestAt >= 1_500L)) {
+                    queueRequestAt = received
                     send(buildJsonObject { put("type", "syncQueue") })
                 }
             }
@@ -1890,6 +1964,7 @@ object ListenTogether {
                 } ?: return
                 if (queue.seq < _state.value.queue.seq) return
                 _state.update { it.copy(queue = queue) }
+                if (queue.seq >= _state.value.playback.queueSeq) queueRequestAt = 0L
             }
 
             "members" -> {
@@ -2320,3 +2395,4 @@ object ListenTogether {
     private const val HEALTH_TIMEOUT_MS = 45_000L
     private const val ROOM_REQUEST_TIMEOUT_MS = 45_000L
 }
+

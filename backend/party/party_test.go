@@ -566,3 +566,23 @@ func TestQueueHistoryIsBounded(t *testing.T) {
 		t.Fatal("Upcoming queue cap not respected")
 	}
 }
+
+
+// Latency may extend the operator's configured floor, but disconnected and
+// stale devices cannot keep a room delayed.
+func TestAdaptiveRoomLead(t *testing.T) {
+    p := NewParty("ABCDEF")
+    listener := &Member{MemberId: "slow", Connected: true}
+    p.Members[listener.MemberId] = listener
+    p.RecordRTT(listener, 1500, 1000)
+    p.RefreshPlaybackLead(1000)
+    if got := p.Playback.playLead(); got != max(int64(config.PlayLeadMs), int64(900)) {
+        t.Fatalf("adaptive lead = %d", got)
+    }
+    listener.Connected = false
+    p.RefreshPlaybackLead(1100)
+    if p.Playback.playLead() != int64(config.PlayLeadMs) { t.Fatal("offline member delayed start") }
+    listener.Connected = true
+    p.RefreshPlaybackLead(47000)
+    if p.Playback.playLead() != int64(config.PlayLeadMs) { t.Fatal("stale RTT delayed start") }
+}
