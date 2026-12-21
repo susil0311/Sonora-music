@@ -30,6 +30,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.GroupAdd
+import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -199,68 +204,42 @@ internal fun PartyLanding(
     onJoin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.height(28.dp))
-        GlowingAvatar(url = avatarUrl)
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = stringResource(
-                if (signedIn) R.string.listen_together_landing_title
-                else R.string.listen_together_signed_out_title,
-            ),
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 30.sp,
-            ),
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(
-                if (signedIn) R.string.listen_together_landing_subtitle
-                else R.string.listen_together_signed_out_subtitle,
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(28.dp))
-        Button(
-            onClick = if (signedIn) onCreate else onSignIn,
-            enabled = enabled,
-            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Text(
-                text = stringResource(
-                    if (signedIn) R.string.listen_together_create_action
-                    else R.string.sign_in_youtube_music,
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-        if (signedIn) {
-            Spacer(Modifier.height(6.dp))
-            TextButton(
-                onClick = onJoin,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.listen_together_join_existing),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val shape = RoundedCornerShape(28.dp)
+        Column(Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(
+            lerp(colors.surfaceContainerHigh, colors.primary, .16f), colors.surfaceContainer)))
+            .border(1.dp, colors.outlineVariant.copy(alpha = .5f), shape).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(54.dp).background(colors.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Headphones, null, Modifier.size(27.dp), tint = colors.onPrimaryContainer)
+                }
+                Spacer(Modifier.weight(1f))
+                if (avatarUrl != null && signedIn) ListenTogetherAvatar(url = avatarUrl, size = 46.dp)
             }
+            Text("Listen from anywhere", style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+            Text("Play the same music with friends, wherever they are. Share a queue, chat and discover songs together.",
+                style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+            if (!signedIn) Text("Sign in to YouTube Music to create or join an online room.",
+                color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
+        }
+        Button(onClick = if (signedIn) onCreate else onSignIn, enabled = enabled,
+            shape = RoundedCornerShape(19.dp), modifier = Modifier.fillMaxWidth().height(56.dp)) {
+            Icon(if (signedIn) Icons.Rounded.GroupAdd else Icons.Rounded.Person, null, Modifier.size(21.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(if (signedIn) R.string.listen_together_create_action else R.string.sign_in_youtube_music),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        }
+        if (signedIn) OutlinedButton(onClick = onJoin, enabled = enabled, shape = RoundedCornerShape(19.dp),
+            modifier = Modifier.fillMaxWidth().height(54.dp)) {
+            Text("Join with a room code", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Rounded.ArrowForward, null, Modifier.size(20.dp))
         }
     }
+
 }
 
 /** The shared head of every sheet here: a title, and an optional line under it. */
@@ -767,3 +746,4 @@ internal fun InviteSheet(
 /** @see ListenTogether.myAvatarUrl */
 @Composable
 internal fun rememberMyAvatar(): String? = ListenTogether.myAvatarUrl()
+

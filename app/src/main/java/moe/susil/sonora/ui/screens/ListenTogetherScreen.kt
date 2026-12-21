@@ -14,6 +14,20 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,22 +121,7 @@ internal fun ServerUrlError.toMessageRes(): Int = when (this) {
     ServerUrlError.Malformed -> R.string.listen_together_invalid_server_url
 }
 
-/**
- * Listen together: one party, one code, up to five signed-in devices.
- *
- * A deliberately plain screen — the designed one comes later. What it is for
- * right now is the two things the feature cannot be built without: proving that
- * a code created on one phone admits another, and that both then agree, to the
- * millisecond, on where the music is. The party position under **Now playing**
- * is that second proof, and it is why this screen ticks: two devices side by
- * side should show the same number.
- *
- * There is no player binding yet. Controls sent from here move the party's
- * state and every other device sees them; nothing starts playing. That join is
- * the next piece of work and is the reason
- * [ListenTogether.partyPositionMs][moe.susil.sonora.data.listentogether.ListenTogether.partyPositionMs]
- * exists.
- */
+/** Online rooms and nearby rooms share one music-first room interface. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListenTogetherScreen(
@@ -154,6 +153,10 @@ fun ListenTogetherScreen(
     val nearby by ListenTogether.nearbyMode.collectAsStateWithLifecycle()
     var codeInput by remember(inviteCode) { mutableStateOf(inviteCode.orEmpty()) }
     var busy by remember(signedIn) { mutableStateOf(false) }
+    var nearbyBusy by remember { mutableStateOf(false) }
+    var advancedServer by remember { mutableStateOf(false) }
+    var leaveConfirm by remember(state.code) { mutableStateOf(false) }
+    var extrasOpen by remember(state.code) { mutableStateOf(false) }
     var failure by remember(signedIn) { mutableStateOf<String?>(null) }
     var nickname by remember { mutableStateOf(ListenTogether.nickname()) }
     var maxMembers by remember { mutableIntStateOf(5) }
@@ -343,7 +346,7 @@ fun ListenTogetherScreen(
         )
     }
 
-    sheet?.takeIf { signedIn }?.let { open ->
+    sheet?.takeIf { signedIn || (state.local && it == PartySheet.Invite) }?.let { open ->
         ModalBottomSheet(
             onDismissRequest = {
                 sheet = null
@@ -356,6 +359,7 @@ fun ListenTogetherScreen(
                 rememberModalBottomSheetState(skipPartiallyExpanded = true)
             } else sheetState,
             containerColor = MaterialTheme.colorScheme.background,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
             when (open) {
                 PartySheet.Create -> CreatePartySheet(
@@ -440,7 +444,10 @@ fun ListenTogetherScreen(
                     },
                 )
 
-                PartySheet.Invite -> InviteSheet(
+                PartySheet.Invite -> if (state.local) NearbyInviteSheet(state) {
+                    sheet = null
+                    shareInvite()
+                } else InviteSheet(
                     state = state,
                     link = inviteLinkFor(state.code.orEmpty()),
                     onShareLink = {
@@ -472,21 +479,14 @@ fun ListenTogetherScreen(
         SettingsPageTitle(stringResource(R.string.listen_together))
         NearbyApprovalDialog()
         if (!state.inParty) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!nearby) Button(onClick = { ListenTogether.selectNearby(false) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.party_online)) }
-                else OutlinedButton(onClick = { ListenTogether.selectNearby(false); failure = null }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.party_online)) }
-                if (nearby) Button(onClick = { ListenTogether.selectNearby(true) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.party_nearby)) }
-                else OutlinedButton(onClick = { ListenTogether.selectNearby(true); failure = null }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.party_nearby)) }
+            ListenModePicker(nearby, !busy && !nearbyBusy) { selected ->
+                ListenTogether.selectNearby(selected)
+                failure = null
+                advancedServer = false
             }
         }
-        if (state.local) {
-            Text(stringResource(R.string.party_nearby_active), style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = GROUP_INSET, vertical = 8.dp))
-        }
-
         if (!state.inParty && nearby) {
-            NearbyPartyLanding(scope)
+            NearbyPartyLanding(scope) { nearbyBusy = it }
         } else if (!state.inParty || (!signedIn && !state.local)) {
             PartyLanding(
                 avatarUrl = if (signedIn) ListenTogether.myAvatarUrl() else null,
@@ -503,6 +503,21 @@ fun ListenTogetherScreen(
                     if (signedIn) sheet = PartySheet.JoinCode else onSignIn()
                 },
             )
+        } else if (state.local && state.you == null) {
+            // The pairing dialog may be waiting on the other device. Do not
+            // render an empty room with unusable controls during that phase.
+            Surface(Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 8.dp),
+                shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    CircularProgressIndicator(Modifier.size(32.dp))
+                    Text("Connecting to nearby room", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center)
+                    Text("Keep both devices on the same network and confirm the pairing code when asked.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                    TextButton(onClick = { scope.launch { ListenTogether.leaveParty() } }) { Text("Cancel") }
+                }
+            }
         } else {
             if (privatePlayback) {
                 Surface(
@@ -541,19 +556,48 @@ fun ListenTogetherScreen(
             }
             InAParty(
                 state = state,
-                onCopy = { clipboard.setText(AnnotatedString(state.code.orEmpty())) },
-                onShare = { if (state.local) shareInvite() else sheet = PartySheet.Invite },
-                onLeave = { scope.launch { ListenTogether.leaveParty() } },
+                onCopy = {
+                    clipboard.setText(AnnotatedString(state.code.orEmpty()))
+                    Toast.makeText(context, context.getString(R.string.copy_code), Toast.LENGTH_SHORT).show()
+                },
+                onShare = { sheet = PartySheet.Invite },
                 onSetCapacity = ListenTogether::setMaxMembers,
                 onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
                 onKick = ListenTogether::kick,
             )
-            if (state.local) { NearbyInvitePanel(state, shareInvite); NearbyAudioPanel(state, scope); NearbyHandoffPanel(state, scope); NearbyDedicationPanel(state) }
-            // Inside the party branch on purpose. A log of who skipped what is
-            // a thing to look back over while a party is running; on the page
-            // that offers to start one it is a list of somebody else's evening,
-            // under a button that has not been pressed yet.
+            if (state.local) {
+                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 7.dp)) {
+                    Column {
+                        TextButton(onClick = { extrasOpen = !extrasOpen }, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+                            Text("More room options", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                            Icon(if (extrasOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
+                        }
+                        if (extrasOpen) {
+                            NearbyAudioPanel(state, scope)
+                            NearbyHandoffPanel(state, scope)
+                            NearbyDedicationPanel(state)
+                        }
+                    }
+                }
+            }
             PartyActivityList(activity)
+            OutlinedButton(onClick = { leaveConfirm = true }, modifier = Modifier.fillMaxWidth()
+                .padding(horizontal = GROUP_INSET, vertical = 12.dp).heightIn(min = 52.dp),
+                shape = RoundedCornerShape(19.dp)) {
+                Icon(SfIcons.Logout, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(9.dp))
+                Text(stringResource(R.string.listen_together_leave), color = MaterialTheme.colorScheme.error)
+            }
+            if (leaveConfirm) AlertDialog(onDismissRequest = { leaveConfirm = false },
+                title = { Text(if (state.local && state.you?.isHost == true) "End this nearby room?" else "Leave the room?") },
+                text = { Text(if (state.local && state.you?.isHost == true)
+                    "This ends the room for everyone. Use More room options to hand off hosting instead."
+                    else "You will stop listening with this room. You can join again when invited.") },
+                confirmButton = { TextButton(onClick = { leaveConfirm = false; sheet = null; scope.launch { ListenTogether.leaveParty() } }) {
+                    Text(if (state.local && state.you?.isHost == true) "End room" else "Leave", color = MaterialTheme.colorScheme.error)
+                } }, dismissButton = { TextButton(onClick = { leaveConfirm = false }) { Text("Cancel") } })
+
         }
 
         // Only when nothing is covering it. A sheet is a drawer over the bottom
@@ -561,7 +605,16 @@ fun ListenTogetherScreen(
         // inside it — printing the same line down here as well means printing
         // it where it cannot be read.
         if ((signedIn || nearby || state.local) && sheet == null) {
-            (failure ?: state.error)?.let { message ->
+            (failure ?: state.error?.let { raw ->
+                if (nearby || state.local) {
+                    when (raw) {
+                        "Nearby room ended or join declined.", "Nearby pairing cancelled.",
+                        "Nearby join declined or room full.", "Nearby host stopped.",
+                        "Nearby host is no longer reachable.", "Hosting transferred to another listener." -> raw
+                        else -> "The nearby connection was interrupted. Check your shared Wi-Fi or hotspot and try again."
+                    }
+                } else raw
+            })?.let { message ->
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
@@ -572,19 +625,70 @@ fun ListenTogetherScreen(
         }
 
         if (signedIn && !state.inParty && !nearby) {
-            ServerHealthRow(serverStatus, onRecheck = { ListenTogether.refreshServerHealth(showChecking = true) })
-            SettingsGroup(footer = stringResource(R.string.listen_together_server_settings_hint)) {
-                SettingsRow(
-                    icon = SfIcons.Dns,
-                    title = stringResource(R.string.listen_together_custom_server),
-                    subtitle = customServer.ifBlank { stringResource(R.string.listen_together_using_default) },
-                    enabled = !busy,
-                    onClick = onEditServer,
-                )
+            val statusText = when (serverStatus.health) {
+                ListenTogether.Health.ONLINE -> "Ready for online rooms"
+                ListenTogether.Health.CHECKING -> "Checking connection…"
+                ListenTogether.Health.OFFLINE -> "Online rooms unavailable"
+                ListenTogether.Health.UNKNOWN -> "Check connection"
+            }
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).background(
+                            if (serverStatus.health == ListenTogether.Health.ONLINE) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outline, CircleShape))
+                        Text(statusText, Modifier.weight(1f).padding(start = 9.dp),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { ListenTogether.refreshServerHealth(showChecking = true) },
+                            enabled = serverStatus.health != ListenTogether.Health.CHECKING) { Text("Refresh") }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+                    TextButton(onClick = { advancedServer = !advancedServer }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Advanced settings", Modifier.weight(1f))
+                        Icon(if (advancedServer) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
+                    }
+                    if (advancedServer) {
+                        ServerHealthRow(serverStatus, onRecheck = { ListenTogether.refreshServerHealth(showChecking = true) })
+                        SettingsRow(icon = SfIcons.Dns, title = stringResource(R.string.listen_together_custom_server),
+                            subtitle = if (customServer.isBlank()) "Sonora default server" else "Custom server configured",
+                            enabled = !busy, onClick = onEditServer)
+                    }
+                }
             }
         }
 
         Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun ListenModePicker(nearby: Boolean, enabled: Boolean, select: (Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 9.dp).selectableGroup()
+        .background(colors.surfaceContainer, RoundedCornerShape(23.dp)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(false, true).forEach { local ->
+            val active = nearby == local
+            val shape = RoundedCornerShape(19.dp)
+            Column(Modifier.weight(1f).clip(shape)
+                .background(if (active) lerp(colors.surfaceContainerHigh, colors.primary, .12f) else Color.Transparent)
+                .selectable(selected = active, enabled = enabled, role = Role.Tab, onClick = { select(local) })
+                .padding(horizontal = 10.dp, vertical = 11.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (local) Icons.Rounded.Wifi else Icons.Rounded.Public, null, Modifier.size(20.dp),
+                        tint = if (active) colors.primary else colors.onSurfaceVariant)
+                    Spacer(Modifier.width(7.dp))
+                    Text(stringResource(if (local) R.string.party_nearby else R.string.party_online),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface, modifier = Modifier.weight(1f))
+                    if (active) Icon(Icons.Rounded.CheckCircle, "Selected", Modifier.size(16.dp), tint = colors.primary)
+                }
+                Text(if (local) "Same Wi-Fi or hotspot" else "Friends anywhere",
+                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 2)
+            }
+        }
     }
 }
 
@@ -793,31 +897,30 @@ private fun InAParty(
     state: ListenTogether.State,
     onCopy: () -> Unit,
     onShare: () -> Unit,
-    onLeave: () -> Unit,
     onSetCapacity: (Int) -> Unit,
     onSetHostOnlyControl: (Boolean) -> Unit,
     onKick: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET)) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (state.local) "Nearby room" else "Online room",
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(if (state.you?.isHost == true) "You’re hosting" else "Listening with friends",
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Surface(onClick = onCopy, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(state.code.orEmpty(), fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Icon(SfIcons.ContentCopy, "Copy room code", Modifier.size(17.dp))
+                }
+            }
+        }
         NowPlayingInTheParty(state)
-        WhispersEntry(state, invite = onShare)
-    }
-
-    Row(Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 8.dp)
-        .clip(RoundedCornerShape(MidnightTokens.cardRadius)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-        .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.listen_together_code), style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(state.code.orEmpty(), style = MaterialTheme.typography.titleLarge,
-                letterSpacing = 3.sp, color = MaterialTheme.colorScheme.onSurface)
-        }
-        androidx.compose.material3.IconButton(onClick = onCopy) {
-            androidx.compose.material3.Icon(SfIcons.ContentCopy, stringResource(R.string.copy_code), Modifier.size(20.dp))
-        }
-        androidx.compose.material3.FilledTonalIconButton(onClick = onShare) {
-            androidx.compose.material3.Icon(SfIcons.Share, stringResource(R.string.listen_together_invite_friends),
-                Modifier.size(20.dp))
+        if (state.whispers != null) WhispersEntry(state, invite = onShare)
+        else OutlinedButton(onClick = onShare, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Text("Invite friends")
         }
     }
 
@@ -829,92 +932,86 @@ private fun InAParty(
         ),
         footer = stringResource(R.string.listen_together_members_footer, state.maxMembers),
     ) {
-        if (state.you?.isHost == true) {
-            var expanded by remember(state.code) { mutableStateOf(false) }
-            TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.listen_together_host_controls), Modifier.weight(1f))
-                Text(if (expanded) "−" else "+", style = MaterialTheme.typography.titleLarge)
-            }
-            val duration = if (rememberMixtapeReduceMotion()) 0 else 210
-            androidx.compose.animation.AnimatedVisibility(
-                visible = expanded,
-                enter = androidx.compose.animation.expandVertically(tween(duration)) + androidx.compose.animation.fadeIn(tween(duration)),
-                exit = androidx.compose.animation.shrinkVertically(tween(duration)) + androidx.compose.animation.fadeOut(tween(duration)),
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.listen_together_party_size),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.maxMembers > maxOf(2, state.members.size)) { Text("−", color = MaterialTheme.colorScheme.onSurface) }
-                        Text("${state.maxMembers}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
-                        TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.maxMembers < 10) { Text("+", color = MaterialTheme.colorScheme.onSurface) }
-                    }
-                    RowDivider()
-                    SettingsRow(
-                        icon = SfIcons.Lock,
-                        title = stringResource(R.string.listen_together_host_only),
-                        subtitle = stringResource(R.string.listen_together_host_only_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = state.hostOnlyControl,
-                                onCheckedChange = onSetHostOnlyControl,
-                            )
-                        },
-                        onClick = { onSetHostOnlyControl(!state.hostOnlyControl) },
-                    )
-                    if (state.local) {
-                        RowDivider()
-                        SettingsRow(icon = SfIcons.Lock, title = stringResource(R.string.party_nearby_lock),
-                            subtitle = stringResource(R.string.party_nearby_lock_help),
-                            trailing = { IosSwitch(checked = state.nearbyLocked, onCheckedChange = ListenTogether::lockNearbyRoom) },
-                            onClick = { ListenTogether.lockNearbyRoom(!state.nearbyLocked) })
-                    }
-                    if (!state.local) state.whispers?.let { room ->
-                        val social by room.social.collectAsStateWithLifecycle()
-                        social?.let { options ->
-                            RowDivider()
-                            val setPrivate: (Boolean) -> Unit = { allowed ->
-                                ListenTogether.social(room, "privateChat", allowed.toString())
-                            }
-                            SettingsRow(
-                                icon = SfIcons.Lock,
-                                title = "Allow private chat",
-                                subtitle = "Let listeners message each other during this session",
-                                trailing = { IosSwitch(checked = options.privateChat, onCheckedChange = setPrivate) },
-                                onClick = { setPrivate(!options.privateChat) },
-                            )
-                        }
-                    }
-                }
-            }
-            RowDivider()
-        }
         val presence = state.whispers?.let { room ->
             val social by room.social.collectAsStateWithLifecycle()
             social?.presence
         }.orEmpty()
         state.members.forEachIndexed { index, member ->
             if (index > 0) RowDivider()
-            MemberRow(member = member, isYou = member.memberId == state.you?.memberId, canKick = state.you?.isHost == true && !member.isHost, onKick = { onKick(member.memberId) }, presence = if (state.local) presence[member.memberId] else null)
+            MemberRow(member = member, isYou = member.memberId == state.you?.memberId, canKick = state.canSyncPlayback && state.you?.isHost == true && !member.isHost, onKick = { onKick(member.memberId) }, presence = presence[member.memberId])
         }
     }
 
-    SettingsGroup {
-        SettingsRow(
-            icon = SfIcons.Logout,
-            title = stringResource(R.string.listen_together_leave),
-            subtitle = stringResource(R.string.listen_together_leave_subtitle),
-            onClick = onLeave,
-        )
+    if (state.you?.isHost == true) SettingsGroup {
+        var expanded by remember(state.code) { mutableStateOf(false) }
+        TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+            Text("Room settings", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            Icon(if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
+        }
+        val duration = if (rememberMixtapeReduceMotion()) 0 else 210
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter = androidx.compose.animation.expandVertically(tween(duration)) + androidx.compose.animation.fadeIn(tween(duration)),
+            exit = androidx.compose.animation.shrinkVertically(tween(duration)) + androidx.compose.animation.fadeOut(tween(duration)),
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.listen_together_party_size),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.canSyncPlayback && state.maxMembers > maxOf(2, state.members.size)) { Text("−", color = MaterialTheme.colorScheme.onSurface) }
+                    Text("${state.maxMembers}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
+                    TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.canSyncPlayback && state.maxMembers < 10) { Text("+", color = MaterialTheme.colorScheme.onSurface) }
+                }
+                RowDivider()
+                SettingsRow(
+                    icon = SfIcons.Lock,
+                    title = stringResource(R.string.listen_together_host_only),
+                    subtitle = stringResource(R.string.listen_together_host_only_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = state.hostOnlyControl,
+                            onCheckedChange = { if (state.canSyncPlayback) onSetHostOnlyControl(it) },
+                        )
+                    },
+                    enabled = state.canSyncPlayback,
+                    onClick = { onSetHostOnlyControl(!state.hostOnlyControl) },
+                )
+                if (state.local) {
+                    RowDivider()
+                    SettingsRow(icon = SfIcons.Lock, title = stringResource(R.string.party_nearby_lock),
+                        subtitle = stringResource(R.string.party_nearby_lock_help),
+                        trailing = { IosSwitch(checked = state.nearbyLocked, onCheckedChange = { if (state.canSyncPlayback) ListenTogether.lockNearbyRoom(it) }) },
+                        enabled = state.canSyncPlayback, onClick = { ListenTogether.lockNearbyRoom(!state.nearbyLocked) })
+                }
+                if (!state.local) state.whispers?.let { room ->
+                    val social by room.social.collectAsStateWithLifecycle()
+                    social?.let { options ->
+                        RowDivider()
+                        val setPrivate: (Boolean) -> Unit = { allowed ->
+                            if (state.canMessage) ListenTogether.social(room, "privateChat", allowed.toString())
+                        }
+                        SettingsRow(
+                            icon = SfIcons.Lock,
+                            title = "Allow private chat",
+                            subtitle = "Let listeners message each other during this session",
+                            trailing = { IosSwitch(checked = options.privateChat, onCheckedChange = setPrivate) },
+                            enabled = state.canMessage,
+                            onClick = { setPrivate(!options.privateChat) },
+                        )
+                    }
+                }
+            }
+        }
     }
+
 }
 
 /**
@@ -959,11 +1056,9 @@ private fun connectionLine(state: ListenTogether.State): String = when {
     // Live, but the clock has not been measured yet — so the position above is
     // the server's last word on it rather than this device's own reckoning, and
     // saying so is more use than a spinner.
-    !state.clockSynced -> stringResource(R.string.listen_together_syncing_clock)
-    else -> {
-        val mode = stringResource(if (state.local) R.string.party_nearby else R.string.party_online)
-        mode + " · " + state.roundTripMs + " ms RTT"
-    }
+    !state.clockSynced -> "Syncing music…"
+    state.roundTripMs >= 350L -> "Slow connection"
+    else -> "Connected"
 }
 
 @Composable
@@ -1038,31 +1133,22 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
 @Composable
 private fun PartyActivityList(entries: List<PartyActivity>) {
     if (entries.isEmpty()) return
-    SettingsGroup(
-        header = stringResource(R.string.listen_together_activity),
-        footer = stringResource(R.string.listen_together_activity_footer),
-    ) {
-        val logScroll = rememberScrollState()
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(156.dp)
-                .background(MaterialTheme.colorScheme.surface)
-                .verticalScroll(logScroll)
-                .padding(horizontal = ROW_INSET, vertical = 8.dp),
-        ) {
+    var open by remember { mutableStateOf(false) }
+    SettingsGroup {
+        TextButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
+            Text("Room activity", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
+        }
+        if (open) Column(Modifier.fillMaxWidth().heightIn(max = 220.dp)
+            .verticalScroll(rememberScrollState()).padding(horizontal = ROW_INSET, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
             entries.forEach { entry ->
-                val timestamp = DateFormat.format("HH:mm:ss", entry.atMs)
-                Text(
-                    text = "[$timestamp] ${entry.by}: ${entry.detail.ifBlank { entry.action }}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(entry.by + " · " + entry.detail.ifBlank { entry.action }, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
+
 }
 
 @Composable
@@ -1080,4 +1166,5 @@ private fun elapsed(ms: Long): String {
     val seconds = total % 60
     return "%d:%02d".format(minutes, seconds)
 }
+
 

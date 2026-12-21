@@ -433,12 +433,7 @@ object ListenTogether {
 
     /** The invite URL for a code, pointing at whichever server holds the party. */
     fun inviteLink(code: String): String =
-        if (state.value.local) buildString {
-            append("Sonora nearby room $code — connect to the same Wi-Fi or hotspot and open Listen Together > Nearby.")
-            nearbySession?.manualAddresses()?.takeIf { it.isNotEmpty() }?.let {
-                append("\nIf discovery is unavailable, join by address: "); append(it.joinToString())
-            }
-        }
+        if (state.value.local) "Sonora nearby room $code — connect to the same Wi-Fi or hotspot, open Listen Together, choose Nearby and enter the room code."
         else JamInviteLink.url(code, activePartyServerBase() ?: defaultServer)
 
     /** Whether idle operations are currently falling back to the default server. */
@@ -2395,4 +2390,5 @@ object ListenTogether {
     private const val HEALTH_TIMEOUT_MS = 45_000L
     private const val ROOM_REQUEST_TIMEOUT_MS = 45_000L
 }
+
 

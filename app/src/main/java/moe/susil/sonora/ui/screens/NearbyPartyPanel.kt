@@ -3,6 +3,30 @@ package moe.susil.sonora.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.GroupAdd
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Person
+import moe.susil.sonora.data.listentogether.NearbyEndpoint
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.ui.Alignment
@@ -23,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
@@ -36,9 +61,11 @@ import moe.susil.sonora.ui.components.QrCode
 import moe.susil.sonora.data.listentogether.manualNearbyEndpoint
 import moe.susil.sonora.ui.theme.MidnightTokens
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun NearbyPartyLanding(scope: CoroutineScope) {
+internal fun NearbyPartyLanding(scope: CoroutineScope, onBusy: (Boolean) -> Unit = {}) {
     val context = LocalContext.current.applicationContext
+    val colors = MaterialTheme.colorScheme
     var generation by remember { mutableIntStateOf(0) }
     val discovery = remember(context, generation) { NearbyDiscovery(context) }
     DisposableEffect(discovery) { discovery.start(); onDispose { discovery.close() } }
@@ -51,19 +78,61 @@ internal fun NearbyPartyLanding(scope: CoroutineScope) {
     val bluetoothPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { generation++ }
     var scanError by remember { mutableStateOf<String?>(null) }
     val scanFailed = stringResource(R.string.party_nearby_scan_failed)
-
     var name by remember { mutableStateOf(ListenTogether.nickname()) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var manual by remember { mutableStateOf(false) }
-    var address by remember { mutableStateOf("") }
+    var codeOpen by remember { mutableStateOf(false) }
+    var filterCode by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
+    var invite by remember { mutableStateOf<NearbyEndpoint?>(null) }
+    var help by remember { mutableStateOf(false) }
+    var advanced by remember { mutableStateOf(false) }
+    var address by remember { mutableStateOf("") }
+    var manualCode by remember { mutableStateOf("") }
+    val visibleRooms = rooms.distinctBy { it.code to it.name }
+        .filter { filterCode.isBlank() || it.code == filterCode }
+
+    fun join(endpoint: NearbyEndpoint) {
+        if (busy || name.isBlank()) { error = "Enter your name to join."; return }
+        busy = true; onBusy(true); error = null; scanError = null
+        scope.launch {
+            try {
+                ListenTogether.setNickname(name.trim())
+                ListenTogether.joinNearby(endpoint, name.trim()).onFailure {
+                    error = "Couldn’t join the room. Make sure both devices are on the same Wi-Fi or hotspot."
+                }
+            } finally { busy = false; onBusy(false) }
+        }
+    }
+    fun createRoom() {
+        if (busy || name.isBlank() || !networkReady) return
+        busy = true; onBusy(true); error = null; scanError = null
+        scope.launch {
+            try {
+                ListenTogether.setNickname(name.trim())
+                ListenTogether.createNearby(name.trim()).onFailure {
+                    error = "Couldn’t create a nearby room. Check your connection and try again."
+                }
+            } finally { busy = false; onBusy(false) }
+        }
+    }
+    fun findCode(value: String) {
+        val normalized = value.trim().uppercase()
+        if (!normalized.matches(Regex("[A-F0-9]{6}"))) { scanError = "Enter the six-character room code."; return }
+        code = normalized; filterCode = normalized; codeOpen = false; invite = null; scanError = null
+        if (rooms.none { it.code == normalized }) generation++
+    }
     fun loadInvite(payload: String) {
-        val result = NearbyInvite.parse(payload)
-        if (result == null) { scanError = scanFailed; return }
-        code = result.code
-        address = "${result.address.hostAddress}:${result.port}"
-        manual = true; scanError = null
+        // Accept old address-bearing QR invitations as well as plain room
+        // codes and Sonora's friendly share text. Never display a raw endpoint.
+        val parsed = NearbyInvite.parse(payload)
+        if (parsed != null) {
+            invite = parsed; filterCode = ""; scanError = null; return
+        }
+        val raw = payload.trim()
+        val shared = Regex("(?i)Sonora nearby room ([A-F0-9]{6})").find(raw)?.groupValues?.get(1)
+        val candidate = shared ?: raw.takeIf { it.matches(Regex("(?i)[A-F0-9]{6}")) }
+        if (candidate != null) findCode(candidate) else scanError = scanFailed
     }
     val scan = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
         if (bitmap != null) scope.launch {
@@ -80,97 +149,154 @@ internal fun NearbyPartyLanding(scope: CoroutineScope) {
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(shape = RoundedCornerShape(MidnightTokens.cardRadius), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(36.dp))
-                Text(stringResource(R.string.party_nearby_hero), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.party_nearby_description), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(stringResource(if (networkReady) R.string.party_nearby_network_ready else R.string.party_nearby_network_missing),
-                    color = if (networkReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelMedium)
-            }
-        }
-        OutlinedTextField(value = name, onValueChange = { name = it.take(80) },
-            label = { Text(stringResource(R.string.party_nearby_name)) }, singleLine = true,
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(MidnightTokens.chromeRadius))
-        Button(onClick = {
-            busy = true; error = null
-            scope.launch {
-                try { ListenTogether.createNearby(name).onFailure { error = it.message } }
-                finally { busy = false }
-            }
-        }, enabled = !busy && name.isNotBlank(), modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(MidnightTokens.chromeRadius)) {
-            Text(stringResource(R.string.party_nearby_create))
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(R.string.party_nearby_rooms), style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = { generation++ }, enabled = !busy) { Text(stringResource(R.string.party_nearby_refresh)) }
-        }
-        if (rooms.isEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (networkReady && !rememberMixtapeReduceMotion()) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Text(stringResource(R.string.party_nearby_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        rooms.forEach { room ->
-            Surface(onClick = {
-                busy = true; error = null
-                scope.launch {
-                    try { ListenTogether.joinNearby(room, name).onFailure { error = it.message } }
-                    finally { busy = false }
+        val heroShape = RoundedCornerShape(28.dp)
+        Column(Modifier.fillMaxWidth().clip(heroShape).background(Brush.verticalGradient(listOf(
+            lerp(colors.surfaceContainerHigh, colors.primary, .16f), colors.surfaceContainer)))
+            .border(1.dp, colors.outlineVariant.copy(alpha = .5f), heroShape).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(54.dp).background(colors.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Wifi, null, Modifier.size(27.dp), tint = colors.onPrimaryContainer)
                 }
-            }, enabled = !busy && name.isNotBlank(), modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(MidnightTokens.cardRadius), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(room.name.ifBlank { stringResource(R.string.party_nearby_title) }, style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.party_nearby_room_code, room.code),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        diagnostic?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (NearbyBluetooth.permissions().isNotEmpty() && !NearbyBluetooth.allowed(context)) {
-            OutlinedButton(onClick = { bluetoothPermission.launch(NearbyBluetooth.permissions()) },
-                modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.party_nearby_enable_bluetooth)) }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                runCatching { scan.launch(null) }.onFailure { scanError = scanFailed }
-            }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.party_nearby_scan)) }
-            OutlinedButton(onClick = { loadInvite(clipboard.getText()?.text.orEmpty()) }, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.party_nearby_paste))
-            }
-        }
-        scanError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        TextButton(onClick = { manual = !manual }) { Text(stringResource(R.string.party_nearby_manual)) }
-        if (manual) {
-            OutlinedTextField(value = code, onValueChange = { code = it.uppercase().take(6) },
-                singleLine = true, label = { Text(stringResource(R.string.party_nearby_code_label)) },
-                modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = address, onValueChange = { address = it.take(40) },
-                singleLine = true, label = { Text(stringResource(R.string.party_nearby_address)) },
-                modifier = Modifier.fillMaxWidth())
-            val invalidAddress = stringResource(R.string.party_nearby_invalid_address)
-            OutlinedButton(onClick = {
-                val endpoint = manualNearbyEndpoint(code, address)
-                if (endpoint == null) error = invalidAddress
-                else {
-                    busy = true; error = null
-                    scope.launch {
-                        try { ListenTogether.joinNearby(endpoint, name).onFailure { error = it.message } }
-                        finally { busy = false }
+                Spacer(Modifier.weight(1f))
+                Surface(shape = CircleShape, color = colors.surface) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).background(if (networkReady) colors.primary else colors.error, CircleShape))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (networkReady) "Ready to connect" else "Connect to Wi-Fi",
+                            style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
                     }
                 }
-            }, enabled = !busy && name.isNotBlank() && code.length == 6 && address.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.party_nearby_manual_join)) }
+            }
+            Text("Listen nearby", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+            Text("For friends in the same place. Connect to the same Wi-Fi or phone hotspot, then create or join a room.",
+                style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+            Text("No account needed for the room. Online music may still need internet.", style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant)
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Text(stringResource(R.string.party_nearby_audio_note), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(value = name, onValueChange = { name = it.take(80); error = null },
+            leadingIcon = { Icon(Icons.Rounded.Person, null) }, label = { Text("Your name") }, singleLine = true,
+            enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(19.dp))
+        Button(onClick = { createRoom() }, enabled = !busy && networkReady && name.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(19.dp)) {
+            Icon(Icons.Rounded.GroupAdd, null, Modifier.size(21.dp))
+            Spacer(Modifier.width(9.dp))
+            Text("Create nearby room", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { codeOpen = true }, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                shape = RoundedCornerShape(17.dp)) { Icon(Icons.Rounded.Search, null, Modifier.size(19.dp)); Spacer(Modifier.width(7.dp)); Text("Room code") }
+            OutlinedButton(onClick = { runCatching { scan.launch(null) }.onFailure { scanError = scanFailed } },
+                enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(17.dp)) {
+                Icon(Icons.Rounded.QrCodeScanner, null, Modifier.size(19.dp)); Spacer(Modifier.width(7.dp)); Text("Scan QR")
+            }
+        }
+        TextButton(onClick = { loadInvite(clipboard.getText()?.text.orEmpty()) }, enabled = !busy,
+            modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Icon(Icons.Rounded.ContentPaste, null, Modifier.size(17.dp)); Spacer(Modifier.width(7.dp)); Text("Paste invite")
+        }
+        invite?.let { endpoint ->
+            Surface(shape = RoundedCornerShape(22.dp), color = colors.primaryContainer, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Invitation ready", style = MaterialTheme.typography.titleMedium, color = colors.onPrimaryContainer)
+                    Text("Room " + endpoint.code + " · Compare the pairing code with the host.",
+                        color = colors.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { join(endpoint) }, enabled = !busy && name.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Join room") }
+                        TextButton(onClick = { invite = null }) { Text("Cancel", color = colors.onPrimaryContainer) }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (filterCode.isBlank()) "Rooms near you" else "Looking for " + filterCode,
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(if (filterCode.isBlank()) "Available on this network" else "Ask the host to keep their room open",
+                    style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            }
+            IconButton(onClick = { generation++ }, enabled = !busy) { Icon(Icons.Rounded.Refresh, "Refresh nearby rooms") }
+            if (filterCode.isNotBlank()) IconButton(onClick = { filterCode = ""; code = "" }) { Icon(Icons.Rounded.Close, "Show all rooms") }
+        }
+        if (visibleRooms.isEmpty()) Surface(shape = RoundedCornerShape(22.dp), color = colors.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (networkReady && !rememberMixtapeReduceMotion()) CircularProgressIndicator(Modifier.size(23.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Rounded.Wifi, null, tint = colors.onSurfaceVariant)
+                Text(if (!networkReady) "Connect to a shared network" else if (filterCode.isBlank()) "Looking for rooms…" else "Searching for this room…",
+                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                Text("Can’t find a room? Scan the host’s QR code or open connection help.", color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+            }
+        }
+        visibleRooms.forEach { room ->
+            Surface(onClick = { join(room) }, enabled = !busy && name.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp), color = colors.surfaceContainerHigh) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(46.dp).background(colors.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                        Text(room.name.trim().take(1).uppercase().ifBlank { "♪" }, color = colors.onPrimaryContainer,
+                            style = MaterialTheme.typography.titleLarge)
+                    }
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(room.name.ifBlank { "Nearby room" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Room " + room.code, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                    Text("Join", style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Rounded.ArrowForward, null, Modifier.size(18.dp), tint = colors.primary)
+                }
+            }
+        }
+        if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Text("Preparing your room…")
+        }
+        scanError?.let { Text(it, color = colors.error) }
+        error?.let { Text(it, color = colors.error) }
+        TextButton(onClick = { help = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text("Connection help")
+        }
         NearbyHistoryPanel()
     }
+    if (codeOpen) AlertDialog(onDismissRequest = { codeOpen = false },
+        title = { Text("Join by room code") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Enter the six characters shown on your friend’s nearby room.")
+            OutlinedTextField(value = code, onValueChange = { code = it.uppercase().filter { c -> c in 'A'..'F' || c in '0'..'9' }.take(6) },
+                singleLine = true, label = { Text("Room code") }, modifier = Modifier.fillMaxWidth())
+        } },
+        confirmButton = { Button(enabled = code.length == 6, onClick = { findCode(code) }) { Text("Find room") } },
+        dismissButton = { TextButton(onClick = { codeOpen = false }) { Text("Cancel") } })
+    if (help) PartySheetFrame(onDismissRequest = { help = false; advanced = false },
+        title = { Text("Connection help") }, confirmButton = { TextButton(onClick = { help = false; advanced = false }) { Text("Done") } },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("1. Connect both devices to the same Wi-Fi or hotspot.\n2. Ask the host to keep the room open.\n3. Refresh the room list or scan their QR invitation.")
+            diagnostic?.let {
+                Text("Automatic discovery is unavailable on this network. Try scanning the host’s QR code.",
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+            if (NearbyBluetooth.permissions().isNotEmpty() && !NearbyBluetooth.allowed(context)) {
+                OutlinedButton(onClick = { bluetoothPermission.launch(NearbyBluetooth.permissions()) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Bluetooth, null); Spacer(Modifier.width(8.dp)); Text("Enable Bluetooth discovery")
+                }
+            }
+            TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Hide advanced connection" else "Advanced connection") }
+            if (advanced) {
+                Text("Use a manual address only if discovery and QR invitations fail.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = manualCode, onValueChange = { manualCode = it.uppercase().filter { c -> c in 'A'..'F' || c in '0'..'9' }.take(6) },
+                    label = { Text("Room code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = address, onValueChange = { address = it.take(40) }, label = { Text("Host address") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                val invalidAddress = stringResource(R.string.party_nearby_invalid_address)
+                Button(enabled = !busy && name.isNotBlank() && manualCode.length == 6 && address.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(), onClick = {
+                        val endpoint = manualNearbyEndpoint(manualCode, address)
+                        if (endpoint == null) scanError = invalidAddress
+                        else { help = false; advanced = false; join(endpoint) }
+                    }) { Text("Connect") }
+                scanError?.let { Text(it, color = colors.error) }
+            }
+        } })
 }
 
 @Composable
@@ -185,7 +311,12 @@ internal fun NearbyApprovalDialog() {
                     if (request.migration) Text(stringResource(R.string.party_nearby_handoff_prompt, request.name))
                     else {
                         Text(stringResource(R.string.party_nearby_pair_help, request.name))
-                        Text(request.code, style = MaterialTheme.typography.headlineLarge)
+                        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.fillMaxWidth()) {
+                            Text(request.code, Modifier.padding(20.dp), textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer, letterSpacing = 4.sp)
+                        }
                         Text(stringResource(R.string.party_nearby_pair_warning), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -197,39 +328,50 @@ internal fun NearbyApprovalDialog() {
 }
 
 @Composable
-internal fun NearbyInvitePanel(state: ListenTogether.State, send: () -> Unit) {
-    if (state.you?.isHost != true) return
+internal fun NearbyInviteSheet(state: ListenTogether.State, send: () -> Unit) {
     val clipboard = LocalClipboardManager.current
-    var open by remember(state.code) { mutableStateOf(false) }
-    val addresses = remember(open, state.code, state.connection) { ListenTogether.nearbyInvites() }
-    if (addresses.isEmpty()) return
-    var selected by remember(addresses) { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.party_nearby_show_qr))
+    val colors = MaterialTheme.colorScheme
+    val code = state.code.orEmpty()
+    val addresses by produceState(ListenTogether.nearbyInvites(), state.code, state.connection) {
+        while (true) {
+            value = ListenTogether.nearbyInvites()
+            delay(3000)
         }
     }
-    if (open) AlertDialog(
-        onDismissRequest = { open = false },
-        title = { Text(stringResource(R.string.party_nearby_show_qr)) },
-        text = {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                QrCode(content = addresses[selected], size = 180.dp)
-                Text(stringResource(R.string.party_nearby_qr_help))
-                if (addresses.size > 1) addresses.forEachIndexed { index, link ->
-                    TextButton(onClick = { selected = index }) {
-                        Text((if (index == selected) "✓ " else "") + android.net.Uri.parse(link).getQueryParameter("address").orEmpty())
+    var selected by remember(addresses) { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Invite friends nearby", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text("Connect to the same Wi-Fi or hotspot, then share this code or scan the QR.",
+            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+        Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Room code", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                Text(code, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                    letterSpacing = 4.sp)
+                TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) {
+                    Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)); Text("Copy code")
+                }
+                if (addresses.isNotEmpty()) {
+                    Surface(shape = RoundedCornerShape(18.dp), color = androidx.compose.ui.graphics.Color.White) {
+                        Box(Modifier.padding(12.dp)) { QrCode(content = addresses[selected.coerceIn(addresses.indices)], size = 172.dp) }
                     }
-                }
-                TextButton(onClick = { clipboard.setText(AnnotatedString(addresses[selected])) }) {
-                    Text(stringResource(R.string.party_nearby_copy_invite))
-                }
+                    Text("Scan in Sonora → Listen Together → Nearby", style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                    if (addresses.size > 1) TextButton(onClick = { selected = (selected + 1) % addresses.size }) {
+                        Text("Try another QR if scanning fails")
+                    }
+                } else Text("Share the room code. Your friends can find this room automatically.",
+                    color = colors.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
             }
-        },
-        confirmButton = { Button(onClick = send) { Text(stringResource(R.string.listen_together_invite_friends)) } },
-        dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) } },
-    )
+        }
+        Button(onClick = send, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(19.dp)) {
+            Icon(Icons.Rounded.Share, null); Spacer(Modifier.width(9.dp)); Text("Share invitation")
+        }
+        Text("Always compare the pairing code before accepting a new listener.", style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
 }
 
 @Composable
@@ -344,3 +486,4 @@ internal fun NearbyDedicationPanel(state: ListenTogether.State) {
             }
         } } }, confirmButton = {}, dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) } })
 }
+

@@ -113,11 +113,18 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                 androidx.compose.animation.Crossfade(targetState = song, animationSpec = tween(if (reduced) 0 else 320),
                     label = "Party artwork") { cover -> PartyCover(cover, Modifier.size(94.dp)) }
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    Text(if (song == null) "Ready to listen" else if (state.playback.isPlaying) "Now playing together" else "Room is paused",
+                        color = Color.White.copy(alpha = .76f), style = MaterialTheme.typography.labelMedium,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(5.dp))
                     Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF5F3EF),
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (song != null) {
                         Text(song.artist, color = Color.White.copy(alpha = .82f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(position, color = Color.White.copy(alpha = .72f), fontSize = 12.sp)
+                    } else {
+                        Text(if (state.you?.isHost == true) "Play a song in Sonora to begin." else "Waiting for music to start.",
+                            color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -136,7 +143,8 @@ internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, ope
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         listOf("Invite", "Whispers", "Queue").forEachIndexed { i, label ->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(MidnightTokens.artworkRadius))
-                .background(lerp(colors.surfaceContainer, accent, .13f))
+                .background(lerp(colors.surfaceContainerHigh, accent, .09f))
+                .border(1.dp, colors.outlineVariant.copy(alpha = .5f), RoundedCornerShape(MidnightTokens.artworkRadius))
                 .clickable(role = Role.Button) {
                     when (i) {
                         0 -> invite()
@@ -144,12 +152,12 @@ internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, ope
                         else -> queue = true
                     }
                 }.padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box {
+                Box(Modifier.size(38.dp).background(colors.surfaceContainerHighest, CircleShape), contentAlignment = Alignment.Center) {
                     if (i == 1) ChatGlyph(foreground)
                     else Icon(if (i == 0) SfIcons.Share else SfIcons.PlaylistPlay, null, Modifier.size(22.dp), tint = foreground)
                     if (i == 1 && unread > 0) Badge(Modifier.align(Alignment.TopEnd).offset(10.dp, (-4).dp)) { Text(unread.toString()) }
                 }
-                Text(label, Modifier.padding(top = 4.dp), color = foreground, fontSize = 12.sp, maxLines = 1)
+                Text(label, Modifier.padding(top = 4.dp), color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
     }
@@ -165,4 +173,5 @@ internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, ope
             }
         })
 }
+
 
