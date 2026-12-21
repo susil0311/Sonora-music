@@ -564,20 +564,10 @@ object SourceResolver {
      *    follows from the bullet above: once a lossy stream can win, a lossy
      *    *source* has to be allowed to offer one.
      *
-     * Where it matches [substituteForYouTube] exactly is in taking the first
-     * answer that clears the bar rather than the best of all of them — see
-     * [bestAcross]. The bar here is [worthSwapping] rather than "satisfies the
-     * request", and it is a high one: anything clearing it is lossless, or a
-     * gain of [UPGRADE_MIN_GAIN_KBPS] over what the listener is hearing. Holding
-     * such a stream back to see whether a slower source can do better trades a
-     * certain improvement now for a possible improvement later, and "later" here
-     * was measured at thirteen seconds.
-     *
-     * The cost of that choice is real and worth naming: a slow source holding a
-     * FLAC can lose to a fast one holding a 320kbps AAC, and the track then
-     * plays lossy for the rest of its length, because [QualityUpgrade][moe.susil.sonora.playback.QualityUpgrade]
-     * marks a track asked once the answer is yes. It is the same trade the live
-     * path makes, made for the same reason.
+     * The upgrade race collects the best verified recording while music is
+     * already playing. Once a top-tier immersive or hi-res answer is found,
+     * a short grace window collects near-ties without waiting for every slow
+     * source. Lower-quality answers still wait for the ordinary search budget.
      *
      * [target] must carry the runtime of the track *actually playing* — see
      * [matchAndStream]'s use of it. Swapping the audio under a listener is
@@ -599,6 +589,7 @@ object SourceResolver {
         target: TrackMatcher.Target,
         playing: StreamFormat? = null,
         servedBy: String? = null,
+        maxWaitMs: Long? = null,
     ): SourceStream? {
         if (target.title.isBlank() || target.durationSec == null || target.isVideo) return null
         val request = requestForNow()
@@ -640,9 +631,14 @@ object SourceResolver {
             strictLength = true,
             requireSharedArtist = true,
             driftSec = upgradeSlackSec(),
-            timeoutMs = AppSettings.streamSearchTimeoutMs,
+            timeoutMs = maxWaitMs?.let { minOf(it, AppSettings.streamSearchTimeoutMs) }
+                ?: AppSettings.streamSearchTimeoutMs,
+            // Once a requested top-tier rendition is found, collect near-ties
+            // for a short grace period rather than waiting on a hanging source.
+            settleAfter = { request is StreamRequest.Lossless && isStrongUpgrade(it) },
         ) { candidate, stream ->
-            worthSwapping(stream.format, playing).also { worth ->
+            (SourceRegistry.permitsForPlayback(stream.sourceConfigId) &&
+                worthSwapping(stream.format, playing)).also { worth ->
                 // Named rather than skipped silently. This is the one refusal
                 // in the upgrade path that discards a stream already found,
                 // matched and length-checked, and a silent skip reads in the log
@@ -955,6 +951,10 @@ object SourceResolver {
      * narrow enough to be codec-sensitive would be a margin that buys a seam
      * in the audio for nothing. 160 to 320 clears it; 128 to 192 does not.
      */
+    internal fun isStrongUpgrade(format: StreamFormat): Boolean =
+        format.isDolbyAtmos || (format.isLossless == true &&
+            (format.bitDepth ?: 0) >= 24 && (format.sampleRateHz ?: 0) >= 192_000)
+
     internal fun worthSwapping(candidate: StreamFormat, playing: StreamFormat?): Boolean {
         // Never away from an immersive mix. A FLAC is a better *copy* and a
         // worse *mix* once Atmos is what the listener chose, and cutting one in
@@ -1119,9 +1119,11 @@ object SourceResolver {
         checkFileLength: Boolean = false,
         refine: suspend (MusicSource, SourceStream) -> SourceStream? = { _, stream -> stream },
         timeoutMs: Long? = null,
+        settleAfter: ((StreamFormat) -> Boolean)? = null,
         accept: (MusicSource, SourceStream) -> Boolean = { _, _ -> true },
     ): Pair<MusicSource, SourceStream>? = coroutineScope {
         val until = timeoutMs?.let { System.nanoTime() + it * 1_000_000 }
+        var settledUntil: Long? = null
         val rank = sources.withIndex().associate { (index, source) -> source to index }
         val running: MutableList<Deferred<Pair<MusicSource, SourceStream?>>> = sources
             .map { source ->
@@ -1149,10 +1151,13 @@ object SourceResolver {
                         running.forEach { candidate -> candidate.onAwait { candidate } }
                     }
                 }
-                val first = if (until == null) {
+                val deadline = listOfNotNull(until, settledUntil).minOrNull()
+                // A result already completed at the deadline should not be
+                // thrown away simply because the timeout is now zero.
+                val first = running.firstOrNull { it.isCompleted } ?: if (deadline == null) {
                     awaiting()
                 } else {
-                    withTimeoutOrNull(remainingMs(until)) { awaiting() } ?: break
+                    withTimeoutOrNull(remainingMs(deadline)) { awaiting() } ?: break
                 }
                 // Anything that crossed the line while that one was being waited
                 // on is already sitting there. Folding those in costs no time at
@@ -1175,6 +1180,9 @@ object SourceResolver {
                 // patient result. Let every source finish so a fast lower tier
                 // cannot cancel a later, better rendition.
                 if (best != null && !waitForAll) break
+                if (settledUntil == null && best?.second?.format?.let { settleAfter?.invoke(it) } == true) {
+                    settledUntil = System.nanoTime() + UPGRADE_SETTLE_GRACE_MS * 1_000_000
+                }
             }
         } finally {
             running.forEach { it.cancel() }
@@ -1656,5 +1664,6 @@ object SourceResolver {
      * which lands around 160, and a lossy module tier, which is 320. Anything
      * much smaller would start firing on differences no one can hear.
      */
+    private const val UPGRADE_SETTLE_GRACE_MS = 1_600L
     private const val UPGRADE_MIN_GAIN_KBPS = 96
 }

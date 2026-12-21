@@ -12,6 +12,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import moe.susil.sonora.R
+import kotlinx.coroutines.CancellationException
 
 /**
  * WorkManager wake-up for a download queue that outlived its process. It does
@@ -42,6 +43,7 @@ class DownloadRecoveryWorker(
             )
             Result.success()
         }.getOrElse {
+            if (it is CancellationException) throw it
             android.util.Log.w("DownloadRecovery", "recovery start failed: ${it.message}", it)
             Result.retry()
         }

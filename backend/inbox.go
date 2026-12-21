@@ -15,7 +15,6 @@ import (
  "os"
  "path/filepath"
  "regexp"
- "sync"
  "time"
 )
 
@@ -37,7 +36,21 @@ type socialData struct {
 }
 var socialName = regexp.MustCompile("^[a-z][a-z0-9_]{2,23}$")
 var socialSecret = regexp.MustCompile("^[a-f0-9]{64}$")
-var socialLock sync.Mutex
+// Keep the same exclusive mutation boundary, but let HTTP requests abandon
+// the wait when their context expires instead of occupying an admission slot.
+type inboxGate chan struct{}
+func (g inboxGate) Lock(){g<-struct{}{}}
+func (g inboxGate) Unlock(){<-g}
+func (g inboxGate) LockContext(ctx context.Context)bool{
+ if ctx.Err()!=nil{return false}
+ select{
+ case g<-struct{}{}:
+  if ctx.Err()!=nil{g.Unlock();return false}
+  return true
+ case <-ctx.Done():return false
+ }
+}
+var socialLock=make(inboxGate,1)
 // Bound queued inbox work so a slow database cannot accumulate unbounded goroutines.
 var inboxAdmission=make(chan struct{},64)
 var inboxRequests,inboxFailures,inboxNanos atomic.Uint64
@@ -83,11 +96,11 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
  ctx,cancel:=context.WithTimeout(r.Context(),12*time.Second);defer cancel()
  var q struct{ Action,Name,Peer,Key,Body,Topic,Display,Avatar,Listening,Taste,Push,Revision,ID,Target,Track,After string; Summary,ThreadOnly,ShowOnline,ShowLastSeen,Muted bool; TTL,Seen int64; Limit int }
  if json.NewDecoder(http.MaxBytesReader(w,r.Body,1500000)).Decode(&q)!=nil || !socialName.MatchString(q.Name){fail(400);return}
- socialLock.Lock()
+ if q.Peer!="" && !socialName.MatchString(q.Peer){fail(400);return}
+ if !socialLock.LockContext(ctx){w.Header().Set("Retry-After","2");fail(503);return}
  locked:=true
  defer func(){if locked{socialLock.Unlock()}}()
  d:=socialData{map[string]*socialUser{},map[string][]socialLetter{}}
- if q.Peer!="" && !socialName.MatchString(q.Peer){fail(400);return}
  pair:=q.Name+":"+q.Peer
  if q.Peer<q.Name{pair=q.Peer+":"+q.Name}
  loadPair:=pair
@@ -155,7 +168,11 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
    for k,v:=range inboxTyping{if v<=now{delete(inboxTyping,k)}}
    if len(inboxTyping)>=10000 {fail(429);return}
    inboxTyping[q.Name+":"+q.Peer]=now+4500
-   inboxSignal(q.Peer);w.Write([]byte("{}"));return
+   inboxSignal(q.Peer)
+   if tx!=nil{tx.Rollback()}
+   socialLock.Unlock();locked=false
+   w.Header().Set("Content-Type","application/json")
+   w.Write([]byte("{}"));return
   case "mute":
    if u.Links[q.Peer]!="friend"{fail(403);return}
    if u.Muted==nil{u.Muted=map[string]bool{}}

@@ -26,6 +26,10 @@ internal object PlaybackStartupWarmup {
 
     @Synchronized
     fun start(token: String, song: Song?) {
+        if (song != null && !song.isUnresolvedSpotify && mediaId == song.videoId && job?.isActive == true) {
+            pendingToken = token
+            return
+        }
         cancel()
         if (song == null || song.isUnresolvedSpotify) return
         pendingToken = token

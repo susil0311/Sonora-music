@@ -12,6 +12,10 @@ import androidx.media3.datasource.TransferListener
 import moe.susil.sonora.data.innertube.PlayerClient
 import moe.susil.sonora.data.innertube.StreamResolver
 import java.io.InterruptedIOException
+import java.io.EOFException
+import java.io.IOException
+import java.net.SocketException
+import java.net.SocketTimeoutException
 
 /**
  * Fetches a stream as a run of bounded ranges instead of one open-ended read.
@@ -113,6 +117,9 @@ class ChunkedDataSource(
             .setPosition(position)
             .setLength(length)
             .build()
+        // Media3 requires close even when open fails. Mark the attempt
+        // before opening so a partially opened HTTP response is always freed.
+        chunkOpen = true
         try {
             upstream.open(spec)
         } catch (e: Exception) {
@@ -131,10 +138,10 @@ class ChunkedDataSource(
                 // one piece of evidence that retiring the client rests on.
                 report(spec, e)
             }
+            runCatching { closeChunk() }
             throw e
         }
         chunkRemaining = length
-        chunkOpen = true
     }
 
     /**
@@ -151,19 +158,30 @@ class ChunkedDataSource(
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (length == 0) return 0
         if (passthrough) return upstream.read(buffer, offset, length)
         if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
 
-        // A range that ends early is re-opened for the part that didn't
-        // arrive, which is also how the step to the next range happens. The
-        // attempt limit is what stops a server that has decided to send
-        // nothing from spinning here forever.
+        var transientRetries = 0
         repeat(MAX_EMPTY_RANGES) {
             if (chunkRemaining == 0L) {
                 closeChunk()
                 openChunk()
             }
-            val read = upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
+            val read = try {
+                upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
+            } catch (e: IOException) {
+                // Resume the same bounded range at the exact next unread byte
+                // after one transient socket failure. Never retry an HTTP
+                // refusal, cancellation, or an arbitrary decoder failure here:
+                // the existing Media3/service recovery owns those decisions.
+                if (transientRetries >= 1 || Thread.currentThread().isInterrupted ||
+                    !isRetryableRangeReadFailure(e)) throw e
+                transientRetries++
+                runCatching { closeChunk() }
+                chunkRemaining = 0L
+                return@repeat
+            }
             if (read != C.RESULT_END_OF_INPUT) {
                 position += read
                 chunkRemaining -= read
@@ -172,13 +190,15 @@ class ChunkedDataSource(
             }
             chunkRemaining = 0L
         }
-        return C.RESULT_END_OF_INPUT
+        // Returning clean EOF with bytes still expected would make a truncated
+        // connection look like the end of the song. Let Media3 retry/recover.
+        throw EOFException("Stream ended before the requested range was complete")
     }
 
     private fun closeChunk() {
         if (chunkOpen) {
-            upstream.close()
             chunkOpen = false
+            upstream.close()
         }
     }
 
@@ -187,10 +207,14 @@ class ChunkedDataSource(
     override fun getResponseHeaders(): Map<String, List<String>> = upstream.responseHeaders
 
     override fun close() {
-        closeChunk()
-        baseSpec = null
-        bytesRemaining = 0L
-        chunkRemaining = 0L
+        try {
+            closeChunk()
+        } finally {
+            baseSpec = null
+            bytesRemaining = 0L
+            chunkRemaining = 0L
+            passthrough = false
+        }
     }
 
     private companion object {
@@ -208,4 +232,23 @@ class ChunkedDataSource(
         override fun createDataSource(): DataSource =
             ChunkedDataSource(upstream.createDataSource(), chunkBytes)
     }
+}
+
+
+/** Classify wrapped transport failures without mistaking thread interruption
+ * or an HTTP status refusal for a resumable socket failure.
+ */
+@UnstableApi
+internal fun isRetryableRangeReadFailure(error: IOException): Boolean {
+    var cause: Throwable? = error
+    repeat(8) {
+        when (val current = cause) {
+            null -> return false
+            is HttpDataSource.InvalidResponseCodeException -> return false
+            is SocketTimeoutException, is SocketException, is EOFException -> return true
+            is InterruptedIOException -> return false
+            else -> cause = current.cause
+        }
+    }
+    return false
 }

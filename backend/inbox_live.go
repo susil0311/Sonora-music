@@ -30,7 +30,13 @@ func inboxLive(w http.ResponseWriter,r *http.Request){
  default:w.Header().Set("Retry-After","2");w.WriteHeader(http.StatusServiceUnavailable);return
  }
  ctx,cancel:=context.WithTimeout(r.Context(),8*time.Second)
- socialLock.Lock()
+ if !socialLock.LockContext(ctx){
+  cancel()
+  <-inboxAdmission
+  w.Header().Set("Retry-After","2")
+  w.WriteHeader(http.StatusServiceUnavailable)
+  return
+ }
  d:=socialData{map[string]*socialUser{},map[string][]socialLetter{}}
  tx,e:=inboxLoadContext(ctx,os.Getenv("SONORA_INBOX_FILE"),name,"",name+":",&d)
  if tx!=nil{tx.Rollback()};cancel()

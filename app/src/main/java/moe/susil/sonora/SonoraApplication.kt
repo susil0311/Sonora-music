@@ -49,6 +49,7 @@ import moe.susil.sonora.download.Downloads
 import moe.susil.sonora.download.PlaylistSync
 import androidx.work.Configuration
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.concurrent.thread
@@ -236,6 +237,9 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         // thread, because deleting files is not something the first frame should
         // wait for, and the age guard means nothing in flight can match.
         CoroutineScope(Dispatchers.IO).launch {
+            // Large libraries can enumerate directories and artwork files for
+            // seconds. Let the first screen and initial audio open settle first.
+            delay(5_000L)
             Downloads.reclaimOrphanedPackages(this@SonoraApplication)
             Downloads.reclaimOrphanedArtwork(this@SonoraApplication)
         }

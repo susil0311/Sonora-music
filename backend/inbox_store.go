@@ -84,7 +84,7 @@ func inboxLoadContext(ctx context.Context,file,name,peer,pair string, d *socialD
 func inboxWrite(tx *sql.Tx,id string,value any) error {
  raw,e:=json.Marshal(value)
  if e!=nil{return e}
- _,e=tx.Exec("INSERT INTO sonora_inbox(id,value) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET value=EXCLUDED.value",id,string(raw))
+ _,e=tx.Exec("INSERT INTO sonora_inbox(id,value) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET value=EXCLUDED.value WHERE sonora_inbox.value IS DISTINCT FROM EXCLUDED.value",id,string(raw))
  return e
 }
 func inboxCommit(tx *sql.Tx,file,pair string,d socialData) error {

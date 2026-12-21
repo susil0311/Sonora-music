@@ -162,8 +162,14 @@ object DownloadSession {
         }
     }
 
-    fun running(videoId: String, fraction: Float) =
-        set(videoId, DownloadProgress.Running(fraction))
+    fun running(videoId: String, fraction: Float) {
+        if (!fraction.isFinite()) return
+        // At most one update per half percent, even when the transfer's byte
+        // callback fires much faster than the UI can draw.
+        val bounded = fraction.coerceIn(0f, 1f)
+        val displayed = (bounded * 200f).toInt() / 200f
+        set(videoId, DownloadProgress.Running(displayed))
+    }
 
     fun done(videoId: String) = set(videoId, DownloadProgress.Done)
 
@@ -218,6 +224,10 @@ object DownloadSession {
         update { state ->
             val index = state.items.indexOfFirst { it.videoId == videoId }
             if (index < 0) return@update state
+            val previous = state.items[index].progress
+            if (previous == progress || (previous.settled && progress is DownloadProgress.Running)) {
+                return@update state
+            }
             val items = state.items.toMutableList().also {
                 it[index] = it[index].copy(progress = progress)
             }

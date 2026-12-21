@@ -1,6 +1,8 @@
 package moe.susil.sonora
 
 import moe.susil.sonora.playback.QualityUpgrade
+import moe.susil.sonora.data.sources.SourceResolver
+import moe.susil.sonora.data.sources.StreamFormat
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,4 +89,12 @@ class QualityUpgradeScopeTest {
         assertTrue(QualityUpgrade.hasAnsweredFor("other"))
     }
 
+    @Test
+    fun `only verified top tier formats shorten the source comparison window`() {
+        assertTrue(SourceResolver.isStrongUpgrade(StreamFormat(codec = "flac", bitDepth = 24, sampleRateHz = 192_000)))
+        assertTrue(SourceResolver.isStrongUpgrade(StreamFormat(codec = "eac3-joc")))
+        assertFalse(SourceResolver.isStrongUpgrade(StreamFormat(codec = "flac", bitDepth = 16, sampleRateHz = 44_100)))
+        assertFalse(SourceResolver.isStrongUpgrade(StreamFormat(codec = "aac", bitDepth = 24, sampleRateHz = 192_000)))
+        assertFalse(SourceResolver.isStrongUpgrade(StreamFormat(codec = "flac")))
+    }
 }
