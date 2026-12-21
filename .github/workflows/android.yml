@@ -98,6 +98,8 @@ jobs:
         --tests 'moe.susil.sonora.playback.ShortLivedCacheTest'
         --tests 'moe.susil.sonora.data.listentogether.NearbyRoomTest'
         --tests 'moe.susil.sonora.data.recognition.RecognitionTest'
+        --tests 'moe.susil.sonora.ringtone.RingtoneSelectionTest'
+        --tests 'moe.susil.sonora.ringtone.RingtoneTimelineTest'
 
     - name: Discovery station regression tests
       run: ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest'

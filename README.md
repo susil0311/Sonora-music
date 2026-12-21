@@ -87,7 +87,7 @@ Lossless playback and audio output quality depend on the recording, available so
 - **Karaoke (beta)** for compatible devices and tracks; optional models may be required.
 - Share lyric cards as images or videos.
 - **Sonora Canvas** — create Sonora-branded playlist cards with cover art, track previews, descriptions and author details when available.
-- **Ringtone Studio** — choose a preset or custom duration, trim and preview the waveform, and export or apply the clip. Choose 128, 192, 256 or 320 kbps AAC encoding targets. A higher encoding target does not improve the original recording.
+- **Ringtone Studio** — choose a preset or custom duration, trim with a lightweight full-song timeline and preview the clip, and export or apply the clip. Choose 128, 192, 256 or 320 kbps AAC encoding targets. A higher encoding target does not improve the original recording.
 
 ### Listen Together
 

@@ -10,16 +10,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -39,7 +36,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -444,10 +439,8 @@ private fun RingtoneTrimmer(
     var loop by remember(player) { mutableStateOf(false) }
     var customOpen by remember(input.uri) { mutableStateOf(false) }
     var customText by remember(input.uri) { mutableStateOf("") }
-    var zoomWindow by remember(input.uri) { mutableStateOf<RingtoneSelection?>(null) }
     var advancedOpen by remember(input.uri) { mutableStateOf(false) }
     val customLength = RingtoneSelection.customLengthMs(customText, input.durationMs)
-    val waveform = rememberRingtoneWaveform(input)
     DisposableEffect(player, lifecycle) {
         val listener = object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -505,43 +498,25 @@ private fun RingtoneTrimmer(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.ringtone_trim), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            TextButton(enabled = enabled && input.durationMs > 1000, onClick = {
-                zoomWindow = if (zoomWindow != null) null else RingtoneSelection(
-                    (selection.startMs - 10_000).coerceAtLeast(0L),
-                    (selection.endMs + 10_000).coerceAtMost(input.durationMs),
+        Text(stringResource(R.string.ringtone_trim), style = MaterialTheme.typography.titleSmall)
+        RangeSlider(
+            modifier = Modifier.fillMaxWidth(),
+            value = (selection.startMs / 1000f)..(selection.endMs / 1000f),
+            onValueChange = {
+                closeCustom()
+                change(RingtoneSelection.fromSeconds(it, input.durationMs))
+            },
+            valueRange = 0f..(input.durationMs / 1000f),
+            enabled = enabled && input.durationMs > 1000L,
+            track = {
+                RingtoneTimeline(
+                    durationMs = input.durationMs,
+                    selection = selection,
+                    playheadMs = if (previewing) selection.startMs + previewMs else null,
+                    enabled = enabled && input.durationMs > 1000L,
                 )
-            }) {
-                Text(stringResource(if (zoomWindow == null) R.string.ringtone_zoom else R.string.ringtone_full_track))
-            }
-        }
-        val window = zoomWindow ?: RingtoneSelection(0L, input.durationMs)
-        Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
-            RingtoneWaveformView(waveform, input.durationMs, window, selection,
-                if (previewing) selection.startMs + previewMs else null, Modifier.fillMaxSize())
-            RangeSlider(
-                modifier = Modifier.fillMaxWidth(),
-                value = (selection.startMs / 1000f)..(selection.endMs / 1000f),
-                onValueChange = {
-                    closeCustom()
-                    val relative = RingtoneSelection.fromSeconds(
-                        (it.start - window.startMs / 1000f)..(it.endInclusive - window.startMs / 1000f),
-                        window.durationMs,
-                    )
-                    change(RingtoneSelection(window.startMs + relative.startMs, window.startMs + relative.endMs))
-                },
-                valueRange = (window.startMs / 1000f)..(window.endMs / 1000f),
-                enabled = enabled && input.durationMs > 1000L,
-                colors = SliderDefaults.colors(
-                    activeTrackColor = Color.Transparent,
-                    inactiveTrackColor = Color.Transparent,
-                    disabledActiveTrackColor = Color.Transparent,
-                    disabledInactiveTrackColor = Color.Transparent,
-                ),
-            )
-        }
-        RingtoneWaveformStatus(waveform)
+            },
+        )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 stringResource(R.string.ringtone_start, time(selection.startMs)),
@@ -572,7 +547,6 @@ private fun RingtoneTrimmer(
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         closeCustom()
-                        zoomWindow = null
                         change(RingtoneSelection.preset(selection.startMs, seconds * 1000L, input.durationMs))
                     },
                     label = { Text(stringResource(R.string.ringtone_seconds, seconds)) },
@@ -615,7 +589,6 @@ private fun RingtoneTrimmer(
                     onClick = {
                         customLength?.let {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            zoomWindow = null
                             change(RingtoneSelection.preset(selection.startMs, it, input.durationMs))
                             closeCustom()
                         }
@@ -656,7 +629,6 @@ private fun RingtoneTrimmer(
             if (initialPositionMs != null) {
                 TextButton(enabled = enabled, onClick = {
                     closeCustom()
-                    zoomWindow = null
                     change(RingtoneSelection.preset(initialPositionMs, selection.durationMs, input.durationMs))
                 }) { Text(stringResource(R.string.ringtone_current_position)) }
             }
@@ -682,3 +654,4 @@ private fun time(ms: Long): String {
     val fraction = ms % 1000L
     return if (fraction == 0L) base else base + String.format(Locale.ROOT, ".%03d", fraction).trimEnd('0')
 }
+

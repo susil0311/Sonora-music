@@ -14,15 +14,9 @@
     <string name="ringtone_soft_fades_hint">Gentle beginning and ending</string>
     <string name="ringtone_current_position">Start from playback position</string>
     <string name="ringtone_estimated_size">Estimated size · %1$d KB</string>
-    <string name="ringtone_zoom">Zoom selection</string>
-    <string name="ringtone_full_track">Full track</string>
-    <string name="ringtone_waveform_loading">Analyzing waveform…</string>
-    <string name="ringtone_waveform_unavailable">Waveform unavailable. Trim handles still work.</string>
     <string name="ringtone_preview_position">%1$s / %2$s</string>
     <string name="ringtone_close">Close</string>
     <string name="ringtone_change_quality">Change</string>
     <string name="ringtone_more_options">More options</string>
     <string name="ringtone_hide_options">Hide options</string>
-    <string name="ringtone_waveform_progress">Analyzing waveform… %1$d%%</string>
-    <string name="ringtone_waveform_partial">Partial waveform. Trim and preview still work.</string>
 </resources>
