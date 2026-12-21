@@ -2,6 +2,14 @@ package moe.susil.sonora.ui.screens
 
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.core.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.Dp
+import kotlin.math.sin
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -74,38 +82,135 @@ internal fun PartyCover(track: PartyTrack?, modifier: Modifier) {
     }
 }
 
+/**
+ * A single artwork-derived colour for the room. No full-screen image decode,
+ * continuous blur or shader: the art stays sharp in the player card.
+ */
 @Composable
-internal fun PartyHero(state: ListenTogether.State, title: String, position: String, connection: String, progress: Float?) {
+internal fun roomArtworkAccent(state: ListenTogether.State, active: Boolean): Color {
+    val colors = MaterialTheme.colorScheme
+    val reduced = rememberMixtapeReduceMotion()
+    val art = if (active && state.playback.track != null)
+        rememberArtworkPalette(state.playback.track?.thumbnailUrl).accent else colors.primary
+    val accent by animateColorAsState(lerp(colors.primary, art, .72f),
+        animationSpec = tween(if (reduced) 0 else 600), label = "Room artwork colour")
+    return accent
+}
+
+@Composable
+internal fun roomAtmosphere(accent: Color, active: Boolean): Modifier {
+    val colors = MaterialTheme.colorScheme
+    val lightEffects by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    if (!active) return Modifier
+    // This modifier is placed outside the scrolling content; its size is the
+    // visible screen, not the height of every member row and setting.
+    return Modifier.drawWithCache {
+        val wash = Brush.verticalGradient(
+            colors = listOf(lerp(colors.background, accent, if (lightEffects) .07f else .14f),
+                colors.background),
+            endY = minOf(size.height, 560.dp.toPx()).coerceAtLeast(1f)
+        )
+        val halo = if (lightEffects) null else Brush.radialGradient(
+            colors = listOf(accent.copy(alpha = .11f), Color.Transparent),
+            center = Offset(size.width * .82f, size.height * .12f),
+            radius = (size.width * .9f).coerceAtLeast(1f)
+        )
+        onDrawBehind {
+            drawRect(colors.background)
+            drawRect(wash)
+            halo?.let { drawRect(it) }
+        }
+    }
+}
+
+/** Entry-only animation; the outgoing screen is disposed immediately, so
+ * nearby discovery, pairing dialogs and network effects never overlap. */
+@Composable
+internal fun partyArrival(identity: Any?, reduced: Boolean, distance: Dp = 9.dp,
+    scale: Boolean = false, animate: Boolean = true): Modifier {
+    val progress = remember(identity, reduced) { Animatable(if (reduced || !animate) 1f else 0f) }
+    LaunchedEffect(identity, reduced) {
+        if (reduced) progress.snapTo(1f)
+        else if (progress.value < 1f) progress.animateTo(1f,
+            tween(durationMillis = if (scale) 310 else 240, easing = FastOutSlowInEasing))
+    }
+    return Modifier.graphicsLayer {
+        val p = progress.value
+        alpha = p
+        translationY = (1f - p) * distance.toPx()
+        if (scale) {
+            scaleX = .84f + .16f * p
+            scaleY = scaleX
+        }
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    }
+}
+
+@Composable
+internal fun PartyHero(state: ListenTogether.State, title: String, position: String, connection: String, progress: Float?, accent: Color = rememberArtworkPalette(state.playback.track?.thumbnailUrl).accent) {
     val song = state.playback.track
-    val accent = rememberArtworkPalette(song?.thumbnailUrl).accent
     val reduced = rememberMixtapeReduceMotion()
     val lightEffects by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val social = state.whispers?.social?.collectAsStateWithLifecycle()?.value
     // Use the already extracted palette, not a second image decode and a live blur.
     val shape = RoundedCornerShape(MidnightTokens.cardRadius)
-    val ground = Color(0xFF17171A)
+    val ground = Color(0xFF151519)
     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(shape)
-        .background(Brush.verticalGradient(listOf(lerp(ground, accent, .18f), ground)))
-        .border(1.dp, Color.White.copy(alpha = .12f), shape)) {
+        .background(Brush.verticalGradient(listOf(lerp(ground, accent, .26f), ground)))
+        .drawWithCache {
+            val halo = if (lightEffects) null else Brush.radialGradient(
+                colors = listOf(accent.copy(alpha = .20f), Color.Transparent),
+                center = Offset(size.width * .09f, size.height * .64f),
+                radius = (size.width * .72f).coerceAtLeast(1f)
+            )
+            onDrawBehind { halo?.let { drawRect(it) } }
+        }
+        .border(1.dp, Color.White.copy(alpha = .14f), shape)) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy((-9).dp)) {
-                    state.members.take(4).forEach { ListenerFace(it, social, lerp(accent, Color.White, .5f), 34.dp, reduced) }
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy((-8).dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    val members = state.members
+                    val initialIds = remember(state.code) { members.map { it.memberId }.toSet() }
+                    members.take(3).forEach { person ->
+                        key(state.code, person.memberId) {
+                            Box(partyArrival(person.memberId, reduced, 5.dp, scale = true,
+                                animate = person.memberId !in initialIds)) {
+                                ListenerFace(person, social, lerp(accent, Color.White, .5f), 34.dp, reduced || lightEffects)
+                            }
+                        }
+                    }
+                    if (members.size > 3) {
+                        Box(Modifier.size(32.dp).background(Color(0xFF29282D), CircleShape)
+                            .border(1.dp, Color.White.copy(alpha = .18f), CircleShape),
+                            contentAlignment = Alignment.Center) {
+                            Text("+" + (members.size - 3), color = Color.White,
+                                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
                 val synced = state.canSyncPlayback && state.clockSynced && state.roundTripMs < 350L
-                Row(Modifier.widthIn(max = 150.dp).background(Color.Black.copy(alpha = .38f), CircleShape)
-                    .padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val pulse = if (synced && state.playback.isPlaying && song != null && !reduced && !lightEffects)
-                        rememberInfiniteTransition(label = "party sync").animateFloat(
-                            0f, 1f, infiniteRepeatable(tween(1550, easing = LinearEasing)), label = "sync ring")
+                val playingTogether = synced && state.playback.isPlaying && song != null
+                Row(Modifier.widthIn(max = 136.dp).background(Color.Black.copy(alpha = .38f), CircleShape)
+                    .border(1.dp, Color.White.copy(alpha = .08f), CircleShape)
+                    .padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val phase = if (playingTogether && !reduced && !lightEffects)
+                        rememberInfiniteTransition(label = "Together playback").animateFloat(
+                            0f, 6.283185f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "Wave")
                     else null
                     Canvas(Modifier.size(16.dp)) {
                         val color = if (synced) Color(0xFFA0E8C4) else Color(0xFFFFCA8A)
-                        pulse?.value?.let { t -> drawCircle(color, (3f + t * 5f).dp.toPx(), alpha = .55f * (1f - t)) }
-                        drawCircle(color, 3.dp.toPx())
+                        if (playingTogether) repeat(3) { index ->
+                            val x = (4f + 4f * index).dp.toPx()
+                            val half = (3.4f + 2.1f * sin((phase?.value ?: 0f) + index * 2f)).dp.toPx()
+                            drawLine(color, Offset(x, center.y - half), Offset(x, center.y + half),
+                                strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                        } else drawCircle(color, 3.dp.toPx())
                     }
-                    Spacer(Modifier.width(4.dp))
-                    Text(connection, fontSize = 12.sp, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(5.dp))
+                    Text(if (playingTogether) "Playing together" else connection,
+                        style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
                 }
             }
             Spacer(Modifier.height(18.dp))
@@ -113,7 +218,7 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                 androidx.compose.animation.Crossfade(targetState = song, animationSpec = tween(if (reduced) 0 else 320),
                     label = "Party artwork") { cover -> PartyCover(cover, Modifier.size(94.dp)) }
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(if (song == null) "Ready to listen" else if (state.playback.isPlaying) "Now playing together" else "Room is paused",
+                    Text(if (song == null) "Ready to listen" else if (state.playback.isPlaying) "Now playing" else "Room is paused",
                         color = Color.White.copy(alpha = .76f), style = MaterialTheme.typography.labelMedium,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(5.dp))

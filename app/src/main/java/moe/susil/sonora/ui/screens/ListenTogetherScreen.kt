@@ -73,6 +73,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -87,6 +88,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -467,10 +470,40 @@ fun ListenTogetherScreen(
         }
     }
 
+    val stage = when {
+        !state.inParty && nearby -> "nearby"
+        !state.inParty || (!signedIn && !state.local) -> "online"
+        state.you == null -> "pairing"
+        else -> "room"
+    }
+    val reduced = rememberMixtapeReduceMotion()
+    val roomAccent = roomArtworkAccent(state, stage == "room")
+    val scroll = rememberScrollState()
+    val stageKey = stage to state.code?.takeIf { stage == "room" || stage == "pairing" }
+    var previousStage by remember { mutableStateOf(stageKey) }
+    LaunchedEffect(stageKey) {
+        if (previousStage != stageKey) {
+            scroll.scrollTo(0)
+            previousStage = stageKey
+        }
+    }
+    // Vibrate on a newly established membership only; a retained room or a
+    // reconnect is not another join. The platform controls haptic feedback.
+    val haptic = LocalHapticFeedback.current
+    var joinedRoom by remember { mutableStateOf(state.code?.takeIf { state.you != null }) }
+    LaunchedEffect(state.code, state.you?.memberId, state.canSyncPlayback) {
+        if (state.code == null) joinedRoom = null
+        else if (state.you != null && state.canSyncPlayback && joinedRoom != state.code) {
+            joinedRoom = state.code
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .then(roomAtmosphere(roomAccent, stage == "room"))
+            .verticalScroll(scroll)
             .padding(
                 top = contentPadding.calculateTopPadding(),
                 bottom = contentPadding.calculateBottomPadding() + 12.dp,
@@ -485,118 +518,122 @@ fun ListenTogetherScreen(
                 advancedServer = false
             }
         }
-        if (!state.inParty && nearby) {
-            NearbyPartyLanding(scope) { nearbyBusy = it }
-        } else if (!state.inParty || (!signedIn && !state.local)) {
-            PartyLanding(
-                avatarUrl = if (signedIn) ListenTogether.myAvatarUrl() else null,
-                signedIn = signedIn,
-                enabled = !signedIn || !busy,
-                onSignIn = onSignIn,
-                // The last attempt's message does not belong on the next one.
-                onCreate = {
-                    failure = null
-                    if (signedIn) sheet = PartySheet.Create else onSignIn()
-                },
-                onJoin = {
-                    failure = null
-                    if (signedIn) sheet = PartySheet.JoinCode else onSignIn()
-                },
-            )
-        } else if (state.local && state.you == null) {
-            // The pairing dialog may be waiting on the other device. Do not
-            // render an empty room with unusable controls during that phase.
-            Surface(Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 8.dp),
-                shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    CircularProgressIndicator(Modifier.size(32.dp))
-                    Text("Connecting to nearby room", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center)
-                    Text("Keep both devices on the same network and confirm the pairing code when asked.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                    TextButton(onClick = { scope.launch { ListenTogether.leaveParty() } }) { Text("Cancel") }
+        Column(Modifier.fillMaxWidth().then(partyArrival(stageKey, reduced))) {
+            if (!state.inParty && nearby) {
+                NearbyPartyLanding(scope) { nearbyBusy = it }
+            } else if (!state.inParty || (!signedIn && !state.local)) {
+                PartyLanding(
+                    avatarUrl = if (signedIn) ListenTogether.myAvatarUrl() else null,
+                    signedIn = signedIn,
+                    enabled = !signedIn || !busy,
+                    onSignIn = onSignIn,
+                    // The last attempt's message does not belong on the next one.
+                    onCreate = {
+                        failure = null
+                        if (signedIn) sheet = PartySheet.Create else onSignIn()
+                    },
+                    onJoin = {
+                        failure = null
+                        if (signedIn) sheet = PartySheet.JoinCode else onSignIn()
+                    },
+                )
+            } else if (state.you == null) {
+                // The pairing dialog may be waiting on the other device. Do not
+                // render an empty room with unusable controls during that phase.
+                Surface(Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 8.dp),
+                    shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        CircularProgressIndicator(Modifier.size(32.dp))
+                        Text(if (state.local) "Connecting to nearby room" else "Connecting to online room", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center)
+                        Text(if (state.local) "Keep both devices on the same network and confirm the pairing code when asked." else "Getting your music and listeners ready.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                        TextButton(onClick = { scope.launch { ListenTogether.leaveParty() } }) { Text("Cancel") }
+                    }
                 }
-            }
-        } else {
-            if (privatePlayback) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET),
-                    shape = RoundedCornerShape(MidnightTokens.chromeRadius),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+            } else {
+                if (privatePlayback) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET),
+                        shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                     ) {
-                        Text(
-                            stringResource(R.string.listen_together_private_status),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            stringResource(
-                                if (state.playback.track == null) R.string.listen_together_private_empty_room
-                                else R.string.listen_together_private_status_body,
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Button(
-                            onClick = onRejoinRoomPlayback,
-                            enabled = state.canSyncPlayback && state.playback.track != null,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+                        Column(
+                            Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(stringResource(R.string.listen_together_rejoin_playback))
+                            Text(
+                                stringResource(R.string.listen_together_private_status),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                stringResource(
+                                    if (state.playback.track == null) R.string.listen_together_private_empty_room
+                                    else R.string.listen_together_private_status_body,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(
+                                onClick = onRejoinRoomPlayback,
+                                enabled = state.canSyncPlayback && state.playback.track != null,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+                            ) {
+                                Text(stringResource(R.string.listen_together_rejoin_playback))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+                InAParty(
+                    state = state,
+                    accent = roomAccent,
+                    onCopy = {
+                        clipboard.setText(AnnotatedString(state.code.orEmpty()))
+                        Toast.makeText(context, context.getString(R.string.copy_code), Toast.LENGTH_SHORT).show()
+                    },
+                    onShare = { sheet = PartySheet.Invite },
+                    onSetCapacity = ListenTogether::setMaxMembers,
+                    onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
+                    onKick = ListenTogether::kick,
+                )
+                if (state.local) {
+                    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 7.dp)) {
+                        Column {
+                            TextButton(onClick = { extrasOpen = !extrasOpen }, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+                                Text("More room options", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                Icon(if (extrasOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
+                            }
+                            if (extrasOpen) {
+                                NearbyAudioPanel(state, scope)
+                                NearbyHandoffPanel(state, scope)
+                                NearbyDedicationPanel(state)
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-            }
-            InAParty(
-                state = state,
-                onCopy = {
-                    clipboard.setText(AnnotatedString(state.code.orEmpty()))
-                    Toast.makeText(context, context.getString(R.string.copy_code), Toast.LENGTH_SHORT).show()
-                },
-                onShare = { sheet = PartySheet.Invite },
-                onSetCapacity = ListenTogether::setMaxMembers,
-                onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
-                onKick = ListenTogether::kick,
-            )
-            if (state.local) {
-                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 7.dp)) {
-                    Column {
-                        TextButton(onClick = { extrasOpen = !extrasOpen }, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
-                            Text("More room options", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                            Icon(if (extrasOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
-                        }
-                        if (extrasOpen) {
-                            NearbyAudioPanel(state, scope)
-                            NearbyHandoffPanel(state, scope)
-                            NearbyDedicationPanel(state)
-                        }
-                    }
+                PartyActivityList(activity)
+                OutlinedButton(onClick = { leaveConfirm = true }, modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = GROUP_INSET, vertical = 12.dp).heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(19.dp)) {
+                    Icon(SfIcons.Logout, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(9.dp))
+                    Text(stringResource(R.string.listen_together_leave), color = MaterialTheme.colorScheme.error)
                 }
+                if (leaveConfirm) AlertDialog(onDismissRequest = { leaveConfirm = false },
+                    title = { Text(if (state.local && state.you?.isHost == true) "End this nearby room?" else "Leave the room?") },
+                    text = { Text(if (state.local && state.you?.isHost == true)
+                        "This ends the room for everyone. Use More room options to hand off hosting instead."
+                        else "You will stop listening with this room. You can join again when invited.") },
+                    confirmButton = { TextButton(onClick = { leaveConfirm = false; sheet = null; scope.launch { ListenTogether.leaveParty() } }) {
+                        Text(if (state.local && state.you?.isHost == true) "End room" else "Leave", color = MaterialTheme.colorScheme.error)
+                    } }, dismissButton = { TextButton(onClick = { leaveConfirm = false }) { Text("Cancel") } })
+
             }
-            PartyActivityList(activity)
-            OutlinedButton(onClick = { leaveConfirm = true }, modifier = Modifier.fillMaxWidth()
-                .padding(horizontal = GROUP_INSET, vertical = 12.dp).heightIn(min = 52.dp),
-                shape = RoundedCornerShape(19.dp)) {
-                Icon(SfIcons.Logout, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(19.dp))
-                Spacer(Modifier.width(9.dp))
-                Text(stringResource(R.string.listen_together_leave), color = MaterialTheme.colorScheme.error)
-            }
-            if (leaveConfirm) AlertDialog(onDismissRequest = { leaveConfirm = false },
-                title = { Text(if (state.local && state.you?.isHost == true) "End this nearby room?" else "Leave the room?") },
-                text = { Text(if (state.local && state.you?.isHost == true)
-                    "This ends the room for everyone. Use More room options to hand off hosting instead."
-                    else "You will stop listening with this room. You can join again when invited.") },
-                confirmButton = { TextButton(onClick = { leaveConfirm = false; sheet = null; scope.launch { ListenTogether.leaveParty() } }) {
-                    Text(if (state.local && state.you?.isHost == true) "End room" else "Leave", color = MaterialTheme.colorScheme.error)
-                } }, dismissButton = { TextButton(onClick = { leaveConfirm = false }) { Text("Cancel") } })
 
         }
 
@@ -895,6 +932,7 @@ private fun CodeCell(
 @Composable
 private fun InAParty(
     state: ListenTogether.State,
+    accent: Color,
     onCopy: () -> Unit,
     onShare: () -> Unit,
     onSetCapacity: (Int) -> Unit,
@@ -917,7 +955,7 @@ private fun InAParty(
                 }
             }
         }
-        NowPlayingInTheParty(state)
+        NowPlayingInTheParty(state, accent)
         if (state.whispers != null) WhispersEntry(state, invite = onShare)
         else OutlinedButton(onClick = onShare, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Text("Invite friends")
@@ -936,9 +974,18 @@ private fun InAParty(
             val social by room.social.collectAsStateWithLifecycle()
             social?.presence
         }.orEmpty()
+        val reduced = rememberMixtapeReduceMotion()
+        val initialIds = remember(state.code) { state.members.map { it.memberId }.toSet() }
         state.members.forEachIndexed { index, member ->
-            if (index > 0) RowDivider()
-            MemberRow(member = member, isYou = member.memberId == state.you?.memberId, canKick = state.canSyncPlayback && state.you?.isHost == true && !member.isHost, onKick = { onKick(member.memberId) }, presence = presence[member.memberId])
+            key(state.code, member.memberId) {
+                if (index > 0) RowDivider()
+                Column(Modifier.fillMaxWidth().then(partyArrival(member.memberId, reduced, 6.dp,
+                    animate = member.memberId !in initialIds))) {
+                    MemberRow(member = member, isYou = member.memberId == state.you?.memberId,
+                        canKick = state.canSyncPlayback && state.you?.isHost == true && !member.isHost,
+                        onKick = { onKick(member.memberId) }, presence = presence[member.memberId])
+                }
+            }
         }
     }
 
@@ -1024,7 +1071,7 @@ private fun InAParty(
  * prove nothing.
  */
 @Composable
-private fun NowPlayingInTheParty(state: ListenTogether.State) {
+private fun NowPlayingInTheParty(state: ListenTogether.State, accent: Color) {
     val track = state.playback.track
     var positionMs by remember(state.code, track?.videoId) { mutableLongStateOf(state.playback.effectivePositionMs) }
 
@@ -1044,6 +1091,7 @@ private fun NowPlayingInTheParty(state: ListenTogether.State) {
         title = track?.title?.takeIf { it.isNotBlank() } ?: nothingPlaying,
         position = elapsed(positionMs) + (track?.durationMs?.takeIf { it > 0 }?.let { " / " + elapsed(it) } ?: ""),
         connection = connectionLine(state),
+        accent = accent,
         progress = track?.durationMs?.takeIf { it > 0 }?.let { (positionMs.toFloat() / it).coerceIn(0f, 1f) },
     )
 }

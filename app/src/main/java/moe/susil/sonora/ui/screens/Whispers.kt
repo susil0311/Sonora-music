@@ -800,7 +800,10 @@ private fun WhisperSheet(
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             reactions.forEach { symbol ->
                                 fun react(burst: Boolean) {
-                                    if (ListenTogether.whisper(room, "reaction", symbol, reply?.id.orEmpty(), burst = burst)) reply = null
+                                    if (ListenTogether.whisper(room, "reaction", symbol, reply?.id.orEmpty(), burst = burst)) {
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                        reply = null
+                                    }
                                 }
                                 Box(Modifier.size(48.dp).clip(CircleShape).combinedClickable(
                                     enabled = !reactionMode || live,
@@ -873,6 +876,11 @@ private fun WhisperBubble(
     LaunchedEffect(Unit) { if (animate) entrance.animateTo(1f, tween(180)) }
     val reduced = rememberMixtapeReduceMotion()
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    fun reactToMessage(symbol: String) {
+        if (live && ListenTogether.whisper(room, "reaction", symbol, entry.id)) {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+        }
+    }
     var drag by remember { mutableFloatStateOf(0f) }
     val offset by animateFloatAsState(drag, if (drag > 0f || reduced) tween(0) else spring(dampingRatio = .78f), label = "reply")
     Row(
@@ -922,7 +930,7 @@ private fun WhisperBubble(
                 .border(if (highlighted) 1.5.dp else .5.dp,
                     if (highlighted) accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f), shape)
                 .combinedClickable(onClick = { actions = !actions }, onLongClick = { actions = true },
-                    onDoubleClick = { if (live) ListenTogether.whisper(room, "reaction", "❤️", entry.id) })
+                    onDoubleClick = { reactToMessage("❤️") })
                 .padding(horizontal = 13.dp, vertical = 8.dp)) {
                 if (!mine && !grouped) Text((if (member?.isHost ?: entry.host) "♛  " else "") + entry.name,
                     color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -960,7 +968,7 @@ private fun WhisperBubble(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         reactions.forEach { symbol ->
                             Text(symbol, Modifier.clickable(enabled = live) {
-                                ListenTogether.whisper(room, "reaction", symbol, entry.id)
+                                reactToMessage(symbol)
                                 actions = false
                             }.padding(horizontal = 5.dp, vertical = 10.dp), fontSize = 18.sp)
                         }
@@ -990,7 +998,7 @@ private fun WhisperBubble(
                         modifier = Modifier.clip(CircleShape)
                             .background(if (selected) lerp(glass, accent, .28f) else glass)
                             .border(1.dp, if (selected) accent.copy(alpha = .6f) else MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                            .clickable(enabled = live) { ListenTogether.whisper(room, "reaction", symbol, entry.id) }
+                            .clickable(enabled = live) { reactToMessage(symbol) }
                             .padding(horizontal = 7.dp, vertical = 3.dp))
                 }
             }
@@ -1058,4 +1066,5 @@ private fun RoomPeek(room: WhisperRoom, me: String?, accent: Color, reduced: Boo
         }
     }
 }
+
 
