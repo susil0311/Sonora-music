@@ -275,7 +275,14 @@ Caddy in front for HTTPS and WebSockets. Files are in `deploy/`.
    rule besides the security list, so both have to be opened. Re-run the same
    command to deploy a new build.
 
-Check it with `curl https://<domain>/healthz`. Logs are in
+Check readiness with `curl https://<domain>/readyz`. The Oracle deployment
+workflow requires the repository variable `ORACLE_PUBLIC_ORIGIN` to contain
+the Oracle VM's actual public HTTPS origin (for example,
+`https://jam.example.com`, no API path). It validates this setting before
+connecting to the VM, then checks that same origin's `/readyz` response after
+deployment. This is separate from the Render instance and avoids reporting a
+different server as healthy. Configure the variable before the next Oracle
+workflow run. Logs are in
 `journalctl -u sonora-jam` and `journalctl -u caddy`.
 
 ## Deploying to Render
@@ -365,7 +372,7 @@ party/party_test.go   Capacity limits, queue limits, delta moves, step
 
 ### Website development mode
 
-Set `DEVELOPMENT=true` in the backend service environment and restart the service to show “Coming soon” only when visitors activate GitHub or download links on the public pages. Unset it or set `DEVELOPMENT=false` to restore the links. Room invites and app deep links remain available.
+Set `DEVELOPMENT=true` in the backend service environment and restart the service to show “Coming soon” only when visitors activate GitHub or download links on the public pages. Unset it or set `DEVELOPMENT=false` to restore the links. Online room invites and app deep links remain available. The website labels the Sonora 2.0 development highlights separately from published stable releases; nearby rooms are discovered and joined in the Android app and do not appear in public server counts. In normal mode, the download section only links published stable APKs and clearly distinguishes development builds.
 
 ### Whispers
 
@@ -409,3 +416,4 @@ Deploy the Go backend first, then update Android. Keep both routes on the same i
 
 
 The status page and Caddy probes now reach the real Go process. On SIGTERM the service rejects new room connections, shuts down HTTP and closes sockets. Room state remains ephemeral; a restart is not a room migration. Numeric config values are validated at startup. The website accepts invite links for the configured public origin (or raw codes), so set `JAM_PUBLIC_ORIGIN` to your actual canonical HTTPS origin.
+

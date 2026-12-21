@@ -80,8 +80,8 @@ import kotlin.random.Random
 
 private enum class SoundprintPage { WELCOME, TERMS, NAME, READY }
 
-private const val TERMS_URL = "https://sonora-music-production.up.railway.app/terms"
-private const val PRIVACY_URL = "https://sonora-music-production.up.railway.app/privacy"
+private const val TERMS_URL = "https://sonora-listen-together.onrender.com/terms"
+private const val PRIVACY_URL = "https://sonora-listen-together.onrender.com/privacy"
 
 /** Ignore ScrollState's initial unmeasured sentinel; tolerate one pixel of rounding. */
 internal fun soundprintTermsEndReached(maxScroll: Int, currentScroll: Int): Boolean =
@@ -774,3 +774,4 @@ private fun SoundprintArt(name: String, modifier: Modifier = Modifier, reduceMot
         }
     }
 }
+

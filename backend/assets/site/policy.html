@@ -8,7 +8,7 @@
   <meta name="referrer" content="no-referrer">
   <link rel="icon" type="image/svg+xml" href="/assets/site/sonora-favicon.svg?v=orbit">
   <link rel="stylesheet" href="/assets/site/home.css?v=23">
-  <link rel="stylesheet" href="/assets/site/site-polish.css?v=1">
+  <link rel="stylesheet" href="/assets/site/site-polish.css?v=2">
   <script src="/assets/site/theme.js?v=1" defer></script>
 </head>
 <body>
@@ -20,7 +20,7 @@
 <main class="wrap policy">
   <div class="eyebrow">Sonora website &amp; Listen Together</div>
   <h1>{{.}}</h1>
-  <p class="policy-meta">Website and Listen Together service information</p>
+  <p class="policy-meta">Website, Listen Together and optional app feature information</p>
   {{if eq . "Privacy Policy"}}
   <h2>Visiting the site</h2>
   <p>Your browser requests pages, artwork and audio from this server. The hosting provider may log your IP address, request time and requested URL. Room codes and pasted invite links can appear in URLs, browser history and request logs. Share invites only with people you trust.</p>
@@ -36,6 +36,14 @@
   <p>Compare the safety code and chat device count in Chat settings with everyone over another trusted channel, especially after membership changes. The server distributes public keys. Without verification, a substituted key may go unnoticed. Older app and server combinations may still use unencrypted chat.</p>
   <h2>Activity and diagnostics</h2>
   <p>Clients with activity reporting enabled can send a random ID, platform and open status for the live count. The Android app currently disables this reporting. Listen Together separately reports connection timing and playback drift to help diagnose sync problems.</p>
+  <h2>Song recognition</h2>
+  <p>Recognition starts only after you open the recognition action and grant microphone permission. The default matching provider receives an audio fingerprint, request timing and your network address, not the raw recording. It is an unofficial matching endpoint and operates separately from Sonora's Listen Together server. Match artwork may be loaded from the provider's content servers.</p>
+  <p>Recognition history stays on your device and can be cleared. If you choose to retry a match offline, Sonora stores only the fingerprint locally (up to five, expiring after 24 hours), and retries after the network returns. The retry worker does not access your microphone. An optional AudD fallback uses your own API token and requires explicit consent to send a short recording; it is not used for deferred retries. Recognition history is excluded from Android cloud backup and device transfer.</p>
+  <h2>Nearby listening</h2>
+  <p>Nearby rooms use peer connections over a compatible local network, not the public room server. Discovery may reveal the local endpoint and public room code to devices on that network. Verify the pairing code before admitting members. Nearby connections are encrypted, but the host can see public room messages; nearby chat is not end-to-end encrypted against the host.</p>
+  <p>Personal local playback remains private unless you explicitly choose to share an audio document with the room. Shared audio is transferred in encrypted chunks to temporary app-private storage, and room closure removes those temporary copies. Share only audio you have permission to share. Catalogue tracks may still be fetched by each device through its chosen provider.</p>
+  <h2>Soundprint, Replay and backup</h2>
+  <p>Listening statistics and your personal Soundprint are used on your device. If you choose to export a card, the selected name and optional statistics are included in the shared image. If you enable supported Google Drive backup, your backup and Replay history can be synchronized with the Google account you select. Google manages that storage under its own policies; sharing a card or enabling backup is optional.</p>
   <h2>Other services</h2>
   <p>When downloads are available, the download section requests release information from GitHub. GitHub receives your network address. Music providers and optional connected services process requests under their own policies.</p>
   <p>External sites such as GitHub apply their own privacy policies when you follow a link. See our <a href="/terms">Terms of Service</a>.</p>
@@ -55,3 +63,4 @@
 {{if development}}<script src="/assets/site/availability.js?v=2" defer></script>{{end}}
 </body>
 </html>
+

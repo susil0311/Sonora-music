@@ -661,13 +661,18 @@ func TestHomeTourAndPrivacy(t *testing.T) {
 				t.Errorf("Missing tour choice or caption for %s", key)
 			}
 		}
-		if strings.Count(body, `<details class="answer"><summary>`) != 5 ||
+		if strings.Count(body, `<details class="answer"><summary>`) != 6 ||
 			!strings.Contains(body, `href="/privacy">Privacy details`) {
-			t.Error("Expected five FAQ entries and a privacy link")
+			t.Error("Expected six FAQ entries and a privacy link")
 		}
-		for _, question := range []string{"What is Sonora?", "Is it free and ad-free?", "Does it work offline?", "Is my data private?", "How do I install or update it?"} {
+		for _, question := range []string{"What is Sonora?", "Is it free and ad-free?", "Does it work offline?", "Is my data private?", "Can I start a nearby room without signing in?", "How do I install or update it?"} {
 			if !strings.Contains(body, "<summary>"+question+"</summary>") {
 				t.Errorf("Missing FAQ question %q", question)
+			}
+		}
+		for _, feature := range []string{"Sonora Recognition", "Nearby rooms", "Soundprint &amp; Replay", "Ringtone Studio", "development highlights", "Optional offline retry"} {
+			if !strings.Contains(body, feature) {
+				t.Errorf("Missing development feature %q in mode %s", feature, mode)
 			}
 		}
 		if strings.Count(body, `class="package" data-device="`) != 3 ||
@@ -693,6 +698,13 @@ func TestLandingPolicyLinks(t *testing.T) {
 		if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "<h1>"+title+"</h1>") {
 			t.Errorf("Expected %s at %s, got HTTP %d", title, path, page.Code)
 		}
+		if path == "/privacy" {
+			for _, detail := range []string{"Song recognition", "your network address", "Nearby listening", "not end-to-end encrypted against the host", "Soundprint, Replay and backup"} {
+				if !strings.Contains(page.Body.String(), detail) {
+					t.Errorf("Missing privacy disclosure: %q", detail)
+				}
+			}
+		}
 	}
 }
 
@@ -703,7 +715,9 @@ func TestListenTogetherPage(t *testing.T) {
 	mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/listen-together?invalid=code", nil))
 	body := res.Body.String()
 	if res.Code != http.StatusOK || !strings.Contains(body, `action="/join"`) ||
-		!strings.Contains(body, "Enter a six-character room code") || strings.Contains(body, "screen-home.webp") {
+		!strings.Contains(body, "Enter a six-character room code") ||
+		!strings.Contains(body, `id="nearby-guide"`) || !strings.Contains(body, "Nearby invitations must be opened in the app") ||
+		strings.Contains(body, "screen-home.webp") {
 		t.Error("Expected a dedicated room form with validation feedback")
 	}
 }
@@ -860,3 +874,4 @@ func TestPublicPreviewRateLimit(t *testing.T) {
 	handleInviteLanding(res, req)
 	if res.Code != 429 || res.Header().Get("Retry-After") != "60" { t.Fatalf("Expected invite preview limit, got %d", res.Code) }
 }
+

@@ -8,7 +8,7 @@
 <title>Service status · Sonora</title>
 <link rel="icon" type="image/svg+xml" href="/assets/site/sonora-favicon.svg?v=orbit">
 <link rel="stylesheet" href="/assets/site/home.css?v=23">
-<link rel="stylesheet" href="/assets/site/site-polish.css?v=1">
+<link rel="stylesheet" href="/assets/site/site-polish.css?v=2">
 <script src="/assets/site/theme.js?v=1" defer></script>
 <script src="/assets/site/status.js?v=1" defer></script>
 </head>
@@ -23,13 +23,14 @@
 <section id="status-card" class="status-card" data-healthy="{{.Ready}}">
 <h2 id="status-title">{{if .Ready}}Listen Together is available{{else}}Sonora is restarting{{end}}</h2>
 <p id="status-description" role="status">{{if .Ready}}The room service responded. Availability can change at any time.{{else}}New room creation and joining are temporarily paused.{{end}}</p>
-<div class="status-metrics"><div><strong id="room-count">{{.Parties}}</strong>Active rooms</div><div><strong id="member-count">{{.Members}}</strong>Room members</div></div>
+<div class="status-metrics"><div><strong id="room-count">{{.Parties}}</strong>Online rooms</div><div><strong id="member-count">{{.Members}}</strong>Room members</div></div>
 <small id="status-updated">Server snapshot · refreshes automatically while visible</small>
 <button id="refresh-status" type="button" class="button ghost" hidden>Refresh status</button>
 </section>
-<p style="margin-top:20px">Rooms are temporary and held in server memory. Music streaming and external providers may have separate availability.</p>
+<p style="margin-top:20px">Online rooms are temporary and held in server memory; a server restart can close them. Nearby rooms run directly between compatible Android devices and are not reflected in these counts. Music streaming and recognition providers have separate availability.</p>
 <a class="button primary" href="/listen-together">Listen Together</a>
 </main>
 <footer class="wrap"><a href="/">Sonora home</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a></footer>
 </body>
 </html>
+

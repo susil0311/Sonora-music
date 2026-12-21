@@ -44,6 +44,11 @@ with sync_playwright() as playwright:
                 page.keyboard.press('Escape')
                 expect(page.locator('#nav-links')).to_be_hidden()
             if path == '/':
+                expect(page.locator('.feature-grid article')).to_have_count(9)
+                for title in ('Sonora Recognition', 'Nearby rooms', 'Soundprint & Replay', 'Ringtone Studio'):
+                    expect(page.locator('.feature-grid').get_by_role('heading', name=title, exact=True)).to_be_visible()
+                expect(page.locator('#changelog .development-highlights')).to_have_count(1)
+                expect(page.locator('.download-note')).to_contain_text('published stable APKs only')
                 expect(page.locator('html.quiet')).to_have_count(1)
                 expect(page.locator('.devices')).to_have_css('opacity', '1')
                 expect(page.locator('.tour-phone .start-demo')).to_have_count(0)
@@ -64,6 +69,8 @@ with sync_playwright() as playwright:
                 page.locator('[data-screen=whispers]').click()
                 expect(shot).to_be_hidden()
                 expect(page.locator('[data-preview=whispers]')).to_be_visible()
+            else:
+                expect(page.locator('#nearby-guide')).to_contain_text('Nearby invitations must be opened in the app')
             print('Checked', width, path)
     page.locator('#theme').click()
     expect(page.locator('html')).to_have_attribute('data-theme','light')
@@ -101,7 +108,10 @@ with sync_playwright() as playwright:
     expect(page.locator('#status-title')).to_contain_text('available')
     expect(page.locator('html')).to_have_attribute('data-theme','light')
     page.goto(base + '/privacy')
+    for detail in ('Song recognition', 'Nearby listening', 'Soundprint, Replay and backup'):
+        expect(page.get_by_role('heading', name=detail)).to_be_visible()
     expect(page.locator('html')).to_have_attribute('data-theme','light')
     expect(page.locator('#theme')).to_be_visible()
     assert not errors, errors
     browser.close()
+

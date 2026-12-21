@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#100e10">
-  <meta name="description" content="{{if .Listen}}Join a Sonora listening room using an invite code or link, and confirm in the app.{{else}}Your independent music player for Android, TV and Wear OS. Synced lyrics, local music, Audio Pipeline and Listen Together.{{end}}">
+  <meta name="description" content="{{if .Listen}}Join a Sonora listening room using an invite code or link, and confirm in the app.{{else}}Your independent music player for Android, TV and Wear OS. Discover songs with Recognition, follow synced lyrics and listen together online or nearby.{{end}}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sonora">
   <meta property="og:title" content="{{if .Listen}}Listen Together · Sonora{{else}}Sonora · Music player for Android{{end}}">
-  <meta property="og:description" content="{{if .Listen}}One shared queue, time-stamped messages and synced lyrics. Join your friends in Sonora.{{else}}Discover Sonora: listen, follow every word, and make music your own.{{end}}">
+  <meta property="og:description" content="{{if .Listen}}Join an online room in Sonora with a shared queue and synchronized playback.{{else}}Discover Sonora: recognize songs, create a personal Soundprint, follow every word and listen together.{{end}}">
   <meta property="og:image" content="{{.OGImage}}">
   <meta property="og:url" content="{{.Canonical}}">
   <link rel="canonical" href="{{.Canonical}}">
@@ -19,7 +19,7 @@
   <link rel="icon" type="image/svg+xml" href="/assets/site/sonora-favicon.svg?v=orbit">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/assets/site/home.css?v=23">
-  <link rel="stylesheet" href="/assets/site/site-polish.css?v=1">
+  <link rel="stylesheet" href="/assets/site/site-polish.css?v=2">
   <script src="/assets/site/theme.js?v=1" defer></script>
   <script src="/assets/site/home.js?v=22" defer></script>
   <script src="/assets/site/experience.js?v=2" defer></script>
@@ -41,6 +41,9 @@
   <symbol id="i-pipeline" viewBox="0 0 24 24"><path d="M3 10v4m5-10v16m5-13v10m5-12v14m4-9v4"/></symbol>
   <symbol id="i-integrations" viewBox="0 0 24 24"><path d="M9 15l6-6M6 11l-2 2a5 5 0 0 0 7 7l2-2M11 6l2-2a5 5 0 0 1 7 7l-2 2"/></symbol>
   <symbol id="i-together" viewBox="0 0 24 24"><path d="M16 21v-2a6 6 0 0 0-6-6H8a6 6 0 0 0-6 6v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a4 4 0 0 1 0 7M18 14q4 1 4 7"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></symbol>
+  <symbol id="i-nearby" viewBox="0 0 24 24"><path d="M3 8a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0m-9 4a4 4 0 0 1 6 0"/><circle cx="12" cy="20" r="1"/></symbol>
+  <symbol id="i-soundprint" viewBox="0 0 24 24"><path d="M3 10v4m3-7v10m3-13v16m3-12v8m3-10v12m3-9v6m3-4v2"/></symbol>
   <symbol id="i-whispers" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4zM7 9h10M7 13h6"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12z"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6m6 4v6"/></symbol>
@@ -66,7 +69,7 @@
     <div>
       <div class="eyebrow"><span class="dot"></span>Listen Together</div>
       <h1>One queue,<br><em>anywhere.</em></h1>
-      <p>Enter a friend’s code or paste their invite link. You’ll confirm in Sonora before joining.</p>
+      <p>Enter a friend’s online room code or invite link. You’ll confirm in Sonora before joining.</p>
     </div>
     <div>
       <label for="room-code" class="code-label">Room code or invite link</label>
@@ -83,17 +86,22 @@
         <input type="file" hidden id="qr-photo" accept="image/*">
         <small>Scanned on this device</small>
       </div>
-      <div class="stats" aria-label="Server activity"><span>Active rooms <b>{{.Parties}}</b></span><span>Room members <b>{{.Members}}</b></span></div>
+      <div class="stats" aria-label="Online server activity"><span>Online rooms <b>{{.Parties}}</b></span><span>Room members <b>{{.Members}}</b></span></div>
     </div>
   </section>
   {{template "whispers"}}
-  <div class="wrap instructions"><h2>Start a room</h2><p>Open Listen Together in Sonora, create a room and share your invite. Friends can paste the link or six-character code above, then open Sonora to confirm.</p>{{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download Sonora</button>{{else}}<a class="button ghost" href="/#download">Download Sonora</a>{{end}}</div>
+  <div class="wrap instructions"><h2>Start an online room</h2><p>Open Listen Together in Sonora, create an online room and share your invite. Friends can paste the link or six-character code above, then open Sonora to confirm.</p>{{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download Sonora</button>{{else}}<a class="button ghost" href="/#download">Download Sonora</a>{{end}}</div>
+  <section class="wrap panel" id="nearby-guide" aria-labelledby="nearby-guide-title">
+    <h3 id="nearby-guide-title">Listening nearby?</h3>
+    <p>Open <strong>Listen Together → Nearby</strong> in the Android app. Connect both devices to the same compatible Wi-Fi network or hotspot, discover a room or scan its Nearby QR invitation in Sonora, and compare the pairing code.</p>
+    <p>Nearby rooms need no public room server or Google account. Streaming a catalogue track may still need internet access. Nearby invitations must be opened in the app, not this online room form.</p>
+  </section>
   {{else}}
   <section class="hero wrap" aria-labelledby="title">
     <div class="copy">
       <div class="eyebrow"><svg><use href="#bars"/></svg> Open source music player</div>
       <h1 id="title">Your music.<br><em>More personal.</em></h1>
-      <p>Your favourite music, beautifully brought together. Play your library, follow every lyric and share a listening room with friends.</p>
+      <p>Discover the song around you, bring your library together, follow every lyric and share a listening room with friends.</p>
       <div class="actions">
         {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button primary"><svg><use href="#download-icon"/></svg>Download Sonora</button>{{else}}<a class="button primary" href="#download"><svg aria-hidden="true"><use href="#download-icon"/></svg>Get Sonora</a>{{end}}
         <a class="button ghost" href="#features">Explore the app</a>
@@ -112,14 +120,17 @@
     </div>
   </section>
   <section id="features" class="wrap feature-overview" aria-labelledby="features-title">
-    <div class="section-intro"><h2 id="features-title">Made for <em>music lovers.</em></h2><p>All the ways you listen, in one place.</p></div>
+    <div class="section-intro"><h2 id="features-title">Made for <em>music lovers.</em></h2><p>Explore Sonora 2.0 development features. Availability varies by build and device.</p></div>
     <div class="feature-grid">
-      <article><svg aria-hidden="true"><use href="#i-player"/></svg><h3>Immersive player</h3><p>Artwork, your queue and playback controls, beautifully arranged.</p></article>
-      <article><svg aria-hidden="true"><use href="#i-lyrics"/></svg><h3>Word-synced lyrics</h3><p>Follow the music word by word and share your favourite moments.</p></article>
-      <article><svg aria-hidden="true"><use href="#i-together"/></svg><h3>Listen Together</h3><p>Share a queue and talk with friends in Whispers.</p></article>
-      <article><svg aria-hidden="true"><use href="#i-sliders"/></svg><h3>Ringtone Studio</h3><p>Trim your favourite section, preview, and save an AAC ringtone.</p><small>Sonora 2.0 development feature</small></article>
-      <article><svg aria-hidden="true"><use href="#headphones"/></svg><h3>AutoMix &amp; Karaoke</h3><p>Explore smooth transitions and sing along with vocal controls.</p></article>
-      <article><svg aria-hidden="true"><use href="#i-pipeline"/></svg><h3>Audio Pipeline</h3><p>See your audio format, decoding and output details.</p></article>
+      <article><svg aria-hidden="true"><use href="#i-mic"/></svg><h3>Sonora Recognition</h3><p>Identify nearby songs, play a matched track, and revisit your recognition history. Optional offline retry matches your saved fingerprint later.</p></article>
+      <article><svg aria-hidden="true"><use href="#i-player"/></svg><h3>Immersive player</h3><p>Artwork, faster selected-song startup and playback controls, beautifully arranged.</p></article>
+      <article><svg aria-hidden="true"><use href="#i-lyrics"/></svg><h3>Word-synced lyrics</h3><p>Follow every word, translate lyrics and share your favourite lines as cards or videos.</p></article>
+      <article><svg aria-hidden="true"><use href="#i-together"/></svg><h3>Listen Together</h3><p>Share an online queue, request songs, vote and chat with friends in Whispers.</p></article>
+      <article><svg aria-hidden="true"><use href="#i-nearby"/></svg><h3>Nearby rooms</h3><p>Listen on compatible Wi-Fi or a hotspot, discover friends and pair with a code, without a public room server.</p></article>
+      <article><svg aria-hidden="true"><use href="#i-sliders"/></svg><h3>Ringtone Studio</h3><p>Trim on a simple full-song timeline, preview your chosen clip and export an AAC ringtone at up to 320 kbps.</p></article>
+      <article><svg aria-hidden="true"><use href="#i-soundprint"/></svg><h3>Soundprint &amp; Replay</h3><p>Create your personal Soundprint and share optional listening stats, from this week to all time.</p></article>
+      <article><svg aria-hidden="true"><use href="#headphones"/></svg><h3>AutoMix &amp; Karaoke</h3><p>Explore beat-matched transitions and sing along with vocal controls on supported devices.</p><small>Beta · optional models</small></article>
+      <article><svg aria-hidden="true"><use href="#i-pipeline"/></svg><h3>Audio Pipeline</h3><p>Inspect source, decoder and output details. Actual quality depends on your track, device and settings.</p></article>
     </div>
   </section>
   <section id="tour" class="wrap section split tour">
@@ -164,9 +175,10 @@
     </div>
     <div>
       <h2>Take a <em>tour.</em></h2>
+      <p class="tour-caption">App previews from earlier builds; the latest screens may differ.</p>
       <div class="choices" aria-label="Explore app screens" role="group">
         <button data-screen="lyrics" aria-pressed="true"><svg aria-hidden="true"><use href="#i-lyrics"/></svg>Lyrics</button>
-        <button data-screen="canvas" aria-pressed="false"><svg aria-hidden="true"><use href="#i-canvas"/></svg>Apple Canvas</button>
+        <button data-screen="canvas" aria-pressed="false"><svg aria-hidden="true"><use href="#i-canvas"/></svg>Animated artwork</button>
         <button data-screen="library" aria-pressed="false"><svg aria-hidden="true"><use href="#i-library"/></svg>Library</button>
         <button data-screen="home" aria-pressed="false"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</button>
         <button data-screen="player" aria-pressed="false"><svg aria-hidden="true"><use href="#i-player"/></svg>Player</button>
@@ -247,13 +259,13 @@
       <article class="together" id="listen">
         <div class="eyebrow"><span class="dot"></span> Listen Together</div>
         <h2>One queue, <em>anywhere.</em></h2>
-        <p>Share the queue, chat in Whispers and react to the same beat.</p>
+        <p>Share the queue online or start a nearby room directly from the Android app. Online rooms also support private Whispers when enabled.</p>
         <a class="button ghost" href="#whispers">Try Whispers</a>
         <a class="button primary" href="/listen-together">Join a room <svg><use href="#arrow"/></svg></a>
       </article>
       <article class="replay">
-        <h3>Your year in music</h3>
-        <p>Replay turns your listening time and favourite songs, artists and albums into cards you can share.</p>
+        <h3>Your listening, in Replay</h3>
+        <p>Explore this week, this month, this year or all time in Replay, and share cards featuring your favourite songs, artists and albums.</p>
         <div class="recap" role="group" aria-label="Example Sonora Replay cards">
           <div class="listener" aria-live="polite" aria-atomic="true">
             <div>Your listening experience <img src="/assets/sonora-logo.png?v=orbit" alt="Sonora"></div>
@@ -291,7 +303,8 @@
   </section>
   <section id="download" class="wrap section downloads">
     <div><h2>Get <em>Sonora.</em></h2>
-      <p id="version" role="status">{{if development}}Public downloads coming soon{{else}}Choose your device · checking releases…{{end}}</p></div>
+      <p id="version" role="status">{{if development}}Public downloads coming soon{{else}}Choose your device · checking releases…{{end}}</p>
+      {{if development}}<p class="download-note">Sonora 2.0 is in development. Public APK downloads are not enabled on this site yet.</p>{{else}}<p class="download-note">This section lists published stable APKs only. For testing, see <a href="https://github.com/susil0311/Sonora-music/actions/workflows/android.yml">development builds</a>; these may require GitHub sign-in and can contain unfinished features.</p>{{end}}</div>
     <div class="packages">
       <div class="package" data-device="phone"><svg aria-hidden="true"><use href="#i-phone"/></svg><div><strong>Android phone</strong><small data-platform>Android 8.0+</small></div>
         {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
@@ -303,10 +316,19 @@
   </section>
   <section class="wrap changes" id="changelog">
     <div><div class="eyebrow">Changelog</div><h2>What’s <em>new.</em></h2></div>
-    <div>{{if development}}<details open><summary>In development · Sonora 2.0</summary>
-      <p>Ringtone Studio, refreshed app screens and Listen Together refinements.</p></details>{{end}}
+    <div>{{if development}}<details open>{{else}}<details>{{end}}<summary>Sonora 2.0 · development highlights</summary>
+      <ul class="development-highlights">
+        <li><strong>Recognition:</strong> adaptive song matching, clearable history, direct playback and optional retry when back online.</li>
+        <li><strong>Nearby Listen Together:</strong> local discovery, QR pairing, encrypted connections, permitted temporary audio sharing and planned host handoff.</li>
+        <li><strong>Soundprint &amp; Replay:</strong> personal listening identity, shareable cards and multiple listening periods.</li>
+        <li><strong>Ringtone Studio:</strong> simpler thin-to-thick trim timeline, preview, custom duration and independent AAC quality.</li>
+        <li><strong>Creative tools &amp; reliability:</strong> updated sharing studios, model-download recovery and playback startup improvements.</li>
+        <li><strong>Maintainer tools:</strong> portable Hidden Sessions configuration backups.</li>
+      </ul>
+      <p>These highlights describe development builds, not a published stable release.</p>
+    </details>
       {{if development}}{{else}}<div id="release-history"></div>
-      <a href="https://github.com/susil0311/Sonora-music/releases">All releases ↗</a>{{end}}
+      <a href="https://github.com/susil0311/Sonora-music/releases">All stable releases ↗</a>{{end}}
     </div>
   </section>
   <section id="support" class="wrap panel">
@@ -331,19 +353,22 @@
     <h2>Quick <em>answers.</em></h2>
     <div>
       <details class="answer"><summary>What is Sonora?</summary>
-        <p>An Android music player that streams YouTube Music and matches its colors to your album art.</p>
+        <p>An independent music player for Android with YouTube Music, local playback, personal listening tools and shared listening rooms.</p>
       </details>
       <details class="answer"><summary>Is it free and ad-free?</summary>
         <p>Yes. Sonora is free and open source under GPL-3.0, with no ads or subscriptions.</p>
       </details>
       <details class="answer"><summary>Does it work offline?</summary>
-        <p>Yes. Play local songs or download favorites for later. Sonora manages the cache automatically.</p>
+        <p>Play local songs and available offline downloads. Nearby rooms can work without a public room server; online catalogue streaming and recognition matching may still require internet access.</p>
       </details>
       <details class="answer"><summary>Is my data private?</summary>
-        <p>Your local history stays on your device. Updated apps encrypt Whispers end to end. <a href="/privacy">Privacy details</a></p>
+        <p>Recognition history stays on your device, and optional retry queues a fingerprint, not a recording. Listening statistics may be backed up or shared if you enable those features. Online and nearby chat have different encryption properties. <a href="/privacy">Privacy details</a></p>
+      </details>
+      <details class="answer"><summary>Can I start a nearby room without signing in?</summary>
+        <p>Yes, on compatible Android builds. Choose Nearby in Listen Together, connect to the same private network or hotspot and verify the pairing code. Use the app for nearby invitations.</p>
       </details>
       <details class="answer"><summary>How do I install or update it?</summary>
-        <p>Get the latest APK <a href="#download">here</a> or from {{if development}}<button type="button" data-coming-soon aria-live="polite">GitHub Releases</button>{{else}}<a href="https://github.com/susil0311/Sonora-music/releases">GitHub Releases</a>{{end}}, then open it to install or update.</p>
+        <p>{{if development}}Public downloads are not enabled yet. Check the <a href="#download">download section</a> for availability.{{else}}Get a published APK <a href="#download">here</a> or from <a href="https://github.com/susil0311/Sonora-music/releases">GitHub Releases</a>, then open it to install or update. Use the same signing key and app variant when updating.{{end}}</p>
       </details>
     </div>
   </section>
@@ -393,3 +418,4 @@
         </div>
   </section>
 {{end}}
+

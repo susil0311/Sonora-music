@@ -45,3 +45,13 @@ header nav .nav-download { padding: 10px 16px; border-radius: 26px; background: 
   .feature-grid p { font-size:13px; }
 }
 @media(prefers-reduced-motion: reduce) { .hero .devices .phone { transition:none!important; } }
+
+
+/* Sonora 2.0 information: concise copy and a readable development changelog. */
+.tour-caption, .download-note { color:var(--muted); font-size:14px; line-height:1.55; margin-top:8px; }
+.tour-caption { margin-bottom:16px; }
+.development-highlights { list-style:disc; padding-inline-start:20px; margin-top:12px; color:var(--ink); }
+.development-highlights li { padding-block:5px; line-height:1.55; overflow-wrap:anywhere; font-size:14px; }
+#nearby-guide p + p { margin-top:12px; }
+
+@media(max-width: 360px) { .feature-grid { grid-template-columns: 1fr; } }
