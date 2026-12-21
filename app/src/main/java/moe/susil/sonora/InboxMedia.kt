@@ -149,9 +149,10 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
 
 @Composable internal fun Bubble(n:Note,seen:Long,reply:(String)->Unit,react:(String)->Unit,play:(Song)->Unit){
     val uri=LocalUriHandler.current
+    val context=LocalContext.current
     var menu by remember(n){mutableStateOf(false)}
     val body=n.text
-    val excerpt=if(body.startsWith("voice1|"))"Voice message" else body.take(90)
+    val excerpt=when {n.expires>0L->"Timed message";body.startsWith("voice1|")->"Voice message";else->body.take(90)}
     val song=remember(body){if(body.startsWith("track1|"))runCatching {
         val obj=JSONObject(body.removePrefix("track1|"))
         val id=obj.getString("id")
@@ -175,8 +176,15 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
                     }
                     else->{
                         Text(body.take(5000))
-                        val link=body.take(5000).split(" ","\n").firstOrNull{it.startsWith("https://music.youtube.com/")||it.startsWith("https://youtu.be/")||it.startsWith("sonora://party/")}
-                        if(link!=null)TextButton(onClick={runCatching{uri.openUri(link)}}){Text(if(link.startsWith("sonora:"))"Review invite" else "Open music")}
+                        val link=body.take(5000).split(" ","\n").firstOrNull{it.startsWith("https://music.youtube.com/")||it.startsWith("https://youtu.be/")||it.startsWith("sonora://party/")||it.startsWith(BuildConfig.LISTEN_TOGETHER_SERVER.trimEnd('/')+"/invite/")}
+                        if(link!=null){
+                            val invite=link.startsWith("sonora:") || link.startsWith(BuildConfig.LISTEN_TOGETHER_SERVER.trimEnd('/')+"/invite/")
+                            TextButton(onClick={runCatching{
+                                if(invite)context.startActivity(android.content.Intent(context,MainActivity::class.java)
+                                    .setAction(android.content.Intent.ACTION_VIEW).setData(Uri.parse(link)))
+                                else uri.openUri(link)
+                            }}){Text(if(invite)"Review invite" else "Open music")}
+                        }
                     }
                 }
                 if(n.at>0)Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(n.at))+

@@ -110,7 +110,7 @@ internal class WhisperSession(val context:Context){
                 check(!conversation.changed)
                 pins.put(id,value("peer-"+id))
                 val lines=JSONArray()
-                for(n in conversation.notes.asReversed())if(n.valid && n.expires==0 && n.text.length<=5000)
+                for(n in conversation.notes.asReversed())if(n.valid && n.expires==0L && n.text.length<=5000)
                     lines.put((if(n.mine)"You" else "@"+id)+" · "+n.text)
                 messages.put(id,lines)
             }
