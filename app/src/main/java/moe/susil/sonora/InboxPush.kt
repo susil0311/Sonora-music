@@ -2,11 +2,6 @@ package moe.susil.sonora
 
 import android.app.*
 import android.content.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
 import com.google.firebase.messaging.*
 import java.io.File
 import java.net.URL
@@ -15,13 +10,6 @@ import org.json.JSONObject
 
 internal fun Context.inboxFile(id:String)=File(noBackupFilesDir,"whispers-"+id)
 internal fun Context.inboxValue(id:String)=inboxFile(id).takeIf {it.exists()}?.readText().orEmpty()
-
-@Composable internal fun InboxHomeButton(){
-    val context=LocalContext.current
-    IconButton(onClick={context.startActivity(Intent(context,InboxActivity::class.java))}) {
-        Icon(Icons.Rounded.ChatBubbleOutline,"Whispers")
-    }
-}
 
 internal fun Context.inboxPost(q:JSONObject,token:String=inboxValue("token")): JSONObject {
     val conn=URL(BuildConfig.LISTEN_TOGETHER_SERVER.trimEnd('/')+"/api/inbox").openConnection() as HttpsURLConnection

@@ -609,13 +609,15 @@ fun SettingsScreen(
                 }
                 val soundprintTitle = stringResource(R.string.soundprint_signature_label)
                 val soundprintSubtitle = stringResource(R.string.soundprint_card_settings_subtitle)
-                row("Whispers", "Friends and private messages", "inbox", "friends") {
-                    SettingsRow(
-                        icon = SfIcons.GraphicEq,
-                        title = "Whispers",
-                        subtitle = "Friends and private messages",
-                        onClick = { context.startActivity(Intent(context, moe.susil.sonora.InboxActivity::class.java)) },
-                    )
+                if (moe.susil.sonora.INBOX_AVAILABLE) {
+                    row("Whispers", "Friends and private messages", "inbox", "friends") {
+                        SettingsRow(
+                            icon = SfIcons.GraphicEq,
+                            title = "Whispers",
+                            subtitle = "Friends and private messages",
+                            onClick = { moe.susil.sonora.openInbox(context) },
+                        )
+                    }
                 }
                 row(soundprintTitle, soundprintSubtitle, "waveform", "share", "identity", "listening stats") {
                     SettingsRow(
