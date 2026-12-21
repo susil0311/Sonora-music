@@ -72,6 +72,12 @@ with sync_playwright() as playwright:
             else:
                 expect(page.locator('#nearby-guide')).to_contain_text('Nearby invitations must be opened in the app')
             print('Checked', width, path)
+    page.goto(base + '/')
+    page.locator('.match-demo button').click()
+    expect(page.locator('.match-demo output')).to_contain_text('Mun Andhi')
+    page.locator('.sample-pass button').click()
+    expect(page.locator('.sample-pass output')).to_contain_text('Sample month')
+    page.goto(base + '/listen-together')
     page.locator('#theme').click()
     expect(page.locator('html')).to_have_attribute('data-theme','light')
     message = page.locator('.demo-message input')

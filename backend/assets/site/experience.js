@@ -190,3 +190,31 @@
   document.addEventListener('visibilitychange',refreshStats);
   setInterval(refreshStats,30000);
 })();
+
+(() => {
+  const demo = document.querySelector('.match-demo');
+  if (!demo) return;
+  const play = demo.querySelector('button');
+  const result = demo.querySelector('output');
+  play.hidden = false;
+  result.textContent = 'Sample only · No microphone';
+  play.onclick = () => {
+    play.disabled = true;
+    demo.classList.add('matching');
+    result.textContent = 'Matching sample…';
+    setTimeout(() => {
+      demo.classList.remove('matching');
+      result.textContent = 'Mun Andhi · Harris Jayaraj';
+      play.textContent = 'Replay demo';
+      play.disabled = false;
+    }, 1600);
+  };
+  const pass = document.querySelector('.sample-pass');
+  const toggle = pass.querySelector('button');
+  toggle.hidden = false;
+  toggle.onclick = () => {
+    const month = pass.classList.toggle('month');
+    pass.querySelector('output').textContent = month ? 'Sample month · 1,824 minutes' : 'Sample week · 426 minutes';
+    toggle.textContent = month ? 'Show week' : 'Show month';
+  };
+})();
