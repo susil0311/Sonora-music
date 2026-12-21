@@ -1,5 +1,9 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.MidnightTokens
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.material3.OutlinedButton
 
 import androidx.compose.ui.layout.ContentScale
@@ -500,12 +504,15 @@ private fun SongRowContent(
     showSourceQuality: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
     val titleColor by animateColorAsState(
         targetValue = if (isCurrent && !searchPlayingStyle) activeTint else MaterialTheme.colorScheme.onBackground,
+        animationSpec = if (reduced) snap() else tween(180),
         label = "song row title",
     )
     val activeBackground by animateColorAsState(
         targetValue = if ((isCurrent && !searchPlayingStyle) || selected) activeTint.copy(alpha = 0.14f) else Color.Transparent,
+        animationSpec = if (reduced) snap() else tween(180),
         label = "song row background",
     )
     // A Spotify track still being matched to a YouTube Music song, or one that
@@ -560,8 +567,8 @@ private fun SongRowContent(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(8.dp))
-                        .thumbnailBorder(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                        .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 if (searchPlayingStyle && isCurrent && isPlaying) {
@@ -667,9 +674,10 @@ fun RowMoreButton(
     val haptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
-        animationSpec = spring(stiffness = 900f),
+        targetValue = if (pressed && !reduced) 0.88f else 1f,
+        animationSpec = if (reduced) snap() else spring(stiffness = 900f),
         label = "rowMoreScale",
     )
     Box(
@@ -889,7 +897,10 @@ fun SignInBanner(
     }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.98f else 1f, spring(stiffness = 900f), label = "signInScale")
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val moving = motion && !reduced
+    val scale by animateFloatAsState(if (pressed && !reduced) 0.98f else 1f,
+        if (reduced) snap() else spring(stiffness = 900f), label = "signInScale")
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -898,16 +909,16 @@ fun SignInBanner(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(MidnightTokens.cardRadius))
             .clickable(interactionSource = interaction, indication = null, onClick = onSignIn),
     ) {
         // A card is a few hundred dp the reader is looking straight at, which
         // is the case the mesh lets keep moving — see its `continuous` note.
         MeshGradientBackground(
-            palette = cyclingMeshPalette(WelcomeMeshPalettes, running = motion),
+            palette = cyclingMeshPalette(WelcomeMeshPalettes, running = moving),
             modifier = Modifier.matchParentSize(),
-            continuous = true,
-            paused = !motion,
+            continuous = moving,
+            paused = !moving,
             driftMillis = 6_000,
             blurRadius = 36.dp,
             colorFadeMillis = MESH_CYCLE_MILLIS,
@@ -952,21 +963,27 @@ fun MessageState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER + 6.dp, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    Box(
+        modifier = modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 24.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        if (actionLabel != null && onAction != null) {
-            Button(onClick = onAction) { Text(actionLabel) }
+        Column(
+            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                .clip(shape).background(colors.surfaceContainerLow)
+                .border(0.75.dp, colors.outlineVariant.copy(alpha = .8f), shape)
+                .padding(horizontal = 22.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(message, style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+            if (actionLabel != null && onAction != null) {
+                Button(onClick = onAction, shape = RoundedCornerShape(MidnightTokens.chromeRadius)) {
+                    Text(actionLabel)
+                }
+            }
         }
     }
 }
@@ -1007,7 +1024,7 @@ fun PillTextField(
         modifier = modifier
             .fillMaxWidth()
             .height(40.dp)
-            .background(container, RoundedCornerShape(11.dp))
+            .background(container, RoundedCornerShape(MidnightTokens.fieldRadius))
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {

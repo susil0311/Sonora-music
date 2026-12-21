@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.haptics.rememberHaptics
+import moe.susil.sonora.ui.haptics.Haptic
 import androidx.compose.animation.core.snap
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.icons.SfIcons
@@ -88,8 +90,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -489,13 +489,13 @@ fun ListenTogetherScreen(
     }
     // Vibrate on a newly established membership only; a retained room or a
     // reconnect is not another join. The platform controls haptic feedback.
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberHaptics()
     var joinedRoom by remember { mutableStateOf(state.code?.takeIf { state.you != null }) }
     LaunchedEffect(state.code, state.you?.memberId, state.canSyncPlayback) {
         if (state.code == null) joinedRoom = null
         else if (state.you != null && state.canSyncPlayback && joinedRoom != state.code) {
             joinedRoom = state.code
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptic.play(Haptic.Select)
         }
     }
 

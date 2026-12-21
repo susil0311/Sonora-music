@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -145,7 +146,7 @@ private const val TOP_PICK_FRACTION = 0.60f
 /** Held back on a tablet, so a card doesn't blow up into a poster. */
 private val TOP_PICK_MAX_WIDTH = 280.dp
 
-private val TopPickShape = RoundedCornerShape(12.dp)
+private val TopPickShape = RoundedCornerShape(MidnightTokens.cardRadius)
 
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
@@ -429,7 +430,7 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
 }
 
 /** The line above the title on a photo card: white, let through, as on Apple Music's phone app. */
-private val PhotoEyebrow = Color.White.copy(alpha = 0.62f)
+private val PhotoEyebrow = Color.White.copy(alpha = 0.82f)
 
 /**
  * A release's card, as Apple Music draws one: the cover whole, as a square at
@@ -533,7 +534,8 @@ private fun CardMotion(
     bottomFade: Float = 0f,
     onCover: (Float) -> Unit = {},
 ) {
-    if (source == null || !LocalArtworkImages.current) return
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    if (source == null || !LocalArtworkImages.current || reduced) return
     // Looked up whether or not the clip may play yet, so the answer is to hand
     // when it may, and the row knows which cards have one to give the slot to.
     val disableSpotifyCanvas by PlayerSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()

@@ -2945,9 +2945,20 @@ private fun SonoraApp(
     // under the status bar inset, and that inset varies by device and by window,
     // so a fixed number only ever lines up on the one device it was picked on.
     // See [topBarContentPadding].
+    val chromeDensity = LocalDensity.current
+    val chromeConfig = androidx.compose.ui.platform.LocalConfiguration.current
+    val hasMiniPlayer = player.song != null
+    // The glass tab bar folds on scroll. Keep the largest persistent measured
+    // height for this layout so folding does not remeasure every page each
+    // frame. Reset on player presence, orientation, font scale or material.
+    val persistentChromeHeight = remember(glassActive, hasMiniPlayer,
+        chromeConfig.screenWidthDp, chromeConfig.screenHeightDp,
+        chromeDensity.density, chromeDensity.fontScale) { mutableIntStateOf(0) }
+    val measuredChrome = with(chromeDensity) { persistentChromeHeight.intValue.toDp() }
     val listPadding = PaddingValues(
         top = topBarContentPadding(),
-        bottom = if (player.song != null) 210.dp else 140.dp,
+        bottom = if (measuredChrome > 0.dp) measuredChrome + 18.dp
+            else if (hasMiniPlayer) 210.dp else 140.dp,
     )
 
     // What colour the page currently under the bars is. The fades either end
@@ -5022,6 +5033,7 @@ private fun SonoraApp(
                 // Drawn before the bars so their own glass reads on top of it.
                 BottomFadeScrim(
                     withMiniPlayer = player.song != null,
+                    chromeHeight = measuredChrome.takeIf { it > 0.dp },
                     // Not the wash: by the foot of the screen the page has finished
                     // easing out of it and into this, so this is what is actually
                     // under the tab bar.
@@ -5106,7 +5118,9 @@ private fun SonoraApp(
                         onBlockedControl = showHostOnlyNotice,
                         dock = activeDock,
                         pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().onSizeChanged {
+                            if (it.height > persistentChromeHeight.intValue) persistentChromeHeight.intValue = it.height
+                        },
                         onActiveTabTap = onActiveTabTap,
                         autoMixArtwork = miniArtwork,
                     )
@@ -5125,40 +5139,44 @@ private fun SonoraApp(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     QueueActionNoticeHost(queueNotice)
-                    player.song?.let { song ->
-                        MiniPlayer(
-                            song = song,
-                            isPlaying = playPauseRequested,
-                            isLoading = playPauseBusy,
-                            allowTransportWhileLoading = !awaitingPartyStart,
-                            animationsActive = !showNowPlaying,
+                    Column(Modifier.fillMaxWidth().onSizeChanged {
+                        persistentChromeHeight.intValue = it.height
+                    }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        player.song?.let { song ->
+                            MiniPlayer(
+                                song = song,
+                                isPlaying = playPauseRequested,
+                                isLoading = playPauseBusy,
+                                allowTransportWhileLoading = !awaitingPartyStart,
+                                animationsActive = !showNowPlaying,
+                                hazeState = hazeState,
+                                onPlayPause = {
+                                    togglePlayPause()
+                                },
+                                onNext = { controller?.seekToNextMediaItem() },
+                                onPrevious = { controller?.seekToPrevious() },
+                                onExpand = if (reducePlayerMotion) {
+                                    { showNowPlaying = true }
+                                } else {
+                                    playerSheetMotion::open
+                                },
+                                controlsLocked = controlsLocked,
+                                onBlockedControl = showHostOnlyNotice,
+                                dock = activeDock,
+                                pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                                modifier = Modifier.fillMaxWidth(),
+                                autoMixArtwork = miniArtwork,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        FloatingBottomBar(
+                            tabs = tabs,
+                            selectedIndex = selectedTab,
                             hazeState = hazeState,
-                            onPlayPause = {
-                                togglePlayPause()
-                            },
-                            onNext = { controller?.seekToNextMediaItem() },
-                            onPrevious = { controller?.seekToPrevious() },
-                            onExpand = if (reducePlayerMotion) {
-                                { showNowPlaying = true }
-                            } else {
-                                playerSheetMotion::open
-                            },
-                            controlsLocked = controlsLocked,
-                            onBlockedControl = showHostOnlyNotice,
-                            dock = activeDock,
-                            pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                            modifier = Modifier.fillMaxWidth(),
-                            autoMixArtwork = miniArtwork,
+                            onTabSelected = onTabSelected,
+                            onActiveTabTap = onActiveTabTap,
                         )
-                        Spacer(Modifier.height(8.dp))
                     }
-                    FloatingBottomBar(
-                        tabs = tabs,
-                        selectedIndex = selectedTab,
-                        hazeState = hazeState,
-                        onTabSelected = onTabSelected,
-                        onActiveTabTap = onActiveTabTap,
-                    )
                 }
             }
 

@@ -381,13 +381,14 @@ private fun BottomBarItem(
         label = "tabScale",
     )
     val haptics = rememberHaptics()
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val tint by animateColorAsState(
         targetValue = if (selected) {
             selectedTint ?: MaterialTheme.colorScheme.primary
         } else {
             unselectedTint ?: MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = tween(200),
+        animationSpec = if (reduced) snap() else tween(180),
         label = "tabTint",
     )
 

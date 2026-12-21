@@ -24,6 +24,15 @@ class TopPicksTest {
     )
 
     @Test
+    fun releaseCreditMustNameTheArtistRatherThanTheLandingPage() {
+        assertTrue(TopPicks.releaseCreditsMatch("K.S. Chithra", "Single • K.S. Chithra • 2026"))
+        assertTrue(!TopPicks.releaseCreditsMatch("K.S. Chithra", "Single • Teanna Bianca • 2026"))
+        assertTrue(!TopPicks.releaseCreditsMatch("Artist", "Single • Another Artist • 2026"))
+        assertTrue(TopPicks.releaseCreditsMatch("Artist", "Single • Artist & Collaborator • 2026"))
+        assertTrue(!TopPicks.releaseCreditsMatch("Artist", null))
+    }
+
+    @Test
     fun rankingBlendsHistoryLocalChartAndLearnedAffinity() {
         val ranked = TopPicks.rankArtists(
             history = listOf(

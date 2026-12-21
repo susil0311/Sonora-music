@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.animation.core.snap
 import moe.susil.sonora.ui.components.trackArtSize
 import moe.susil.sonora.ui.components.contextClick
 import moe.susil.sonora.ui.AppUi
@@ -409,16 +412,20 @@ private fun HomeChipRow(
 
 @Composable
 private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    val fill by animateColorAsState(if (selected) ink else ink.copy(alpha = CHIP_FILL_ALPHA), label = "chipFill")
-    val label by animateColorAsState(if (selected) MaterialTheme.colorScheme.surface else ink, label = "chipLabel")
+    val colors = MaterialTheme.colorScheme
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val fill by animateColorAsState(if (selected) colors.primary else colors.surfaceContainerHigh,
+        animationSpec = if (reduced) snap() else tween(180), label = "chipFill")
+    val label by animateColorAsState(if (selected) colors.onPrimary else colors.onSurface,
+        animationSpec = if (reduced) snap() else tween(180), label = "chipLabel")
     Box(
         modifier = Modifier
+            .heightIn(min = 44.dp)
             .clip(ChipShape)
             .semantics { this.selected = selected }
             .background(fill)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -430,10 +437,8 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
     }
 }
 
-private val ChipShape = RoundedCornerShape(8.dp)
+private val ChipShape = RoundedCornerShape(MidnightTokens.fieldRadius)
 private val CHIP_SPACING = 8.dp
-/** The unselected chip's fill: the page's ink, faint enough to sit on the backdrop. */
-private const val CHIP_FILL_ALPHA = 0.1f
 
 /**
  * Home's rows in the listener's order.
@@ -672,8 +677,8 @@ fun CompactTrackRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(7.dp))
-                    .thumbnailBorder(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                    .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -1144,8 +1149,8 @@ fun VideoShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
-                .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+                .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius))
                 .background(placeholderColor),
         ) {
             AsyncImage(
@@ -1204,7 +1209,7 @@ internal fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
@@ -1251,18 +1256,19 @@ internal fun NewShelfCard(
  */
 @Composable
 private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector) {
-    val palette = remember { MeshPalette(colors) }
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val palette = remember(colors) { MeshPalette(colors) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp)),
+            .clip(RoundedCornerShape(MidnightTokens.artworkRadius)),
         contentAlignment = Alignment.Center,
     ) {
         MeshGradientBackground(
             palette = palette,
             trackKey = trackKey,
-            continuous = true,
+            continuous = !reduced,
             blurRadius = 24.dp,
         )
         Icon(
@@ -1293,18 +1299,19 @@ internal fun ShelfCard(
     ) {
         when (item.browseId) {
             "local:downloads" -> {
+                val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
                 val palette = remember { MeshPalette(listOf(Color(0xFF1E3C72), Color(0xFF2A5298))) }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(RoundedCornerShape(MidnightTokens.artworkRadius)),
                     contentAlignment = Alignment.Center,
                 ) {
                     MeshGradientBackground(
                         palette = palette,
                         trackKey = "local:downloads",
-                        continuous = true,
+                        continuous = !reduced,
                         blurRadius = 24.dp,
                     )
                     Icon(
@@ -1340,8 +1347,8 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .thumbnailBorder(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+                        .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(

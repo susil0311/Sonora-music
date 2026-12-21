@@ -61,7 +61,7 @@ object TopPicks {
      */
     private const val ARTIST_POOL = 15
 
-    const val CACHE_VERSION = 2
+    const val CACHE_VERSION = 3
     private const val READY_QUEUE_SIZE = 40
     private const val KNOWN_RECORDINGS = 500
     private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")
@@ -511,7 +511,7 @@ object TopPicks {
         }
     }
 
-    private fun latestRelease(
+    private suspend fun latestRelease(
         artists: List<ArtistCard>,
         shownPicks: Set<String> = emptySet(),
         year: Int,
@@ -535,24 +535,44 @@ object TopPicks {
         val ordered = candidates.filter { it.year in earliestYear..year }.sortedWith(
             compareByDescending<Candidate> { it.year }.thenByDescending { it.single }.thenBy { it.rank },
         )
-        // The best release the last row didn't already carry; if every
-        // candidate is one it carried, the best of them still wins — a row
-        // with no lead release is worse than one repeating itself.
-        val best = ordered.firstOrNull { candidate ->
-            pickSignature(
-                TopPickKind.LATEST_RELEASE,
-                candidate.artist.name,
-                candidate.item.title,
-            ) !in shownPicks
-        } ?: ordered.firstOrNull() ?: return null
-        return TopPick(
-            kind = TopPickKind.LATEST_RELEASE,
-            title = best.item.title,
-            subtitle = best.item.subtitle,
-            artistName = best.artist.name,
-            images = listOfNotNull(best.item.thumbnailUrl),
-            browseId = best.item.browseId,
-        )
+        // An artist landing page can contain other artists' albums, videos,
+        // compilations or "featured on" shelves. Verify the actual release
+        // credit before claiming it is new from the listener's favourite.
+        val candidatesByPreference = ordered.sortedBy { candidate ->
+            if (pickSignature(TopPickKind.LATEST_RELEASE, candidate.artist.name,
+                    candidate.item.title) in shownPicks) 1 else 0
+        }.distinctBy { it.item.browseId }.take(3)
+        val verified = coroutineScope {
+            candidatesByPreference.map { candidate -> async {
+                val id = candidate.item.browseId ?: return@async null
+                val header = withTimeoutOrNull(2200L) {
+                    YtMusicRepository.releaseHeader(id).getOrNull()
+                } ?: return@async null
+                if (!releaseCreditsMatch(candidate.artist.name, header.subtitle) &&
+                    !releaseCreditsMatch(candidate.artist.name, header.playlistAuthor)) return@async null
+                val headerYear = yearOf(header.subtitle)
+                if (headerYear != 0 && headerYear !in earliestYear..year) return@async null
+                TopPick(
+                    kind = TopPickKind.LATEST_RELEASE,
+                    title = header.title,
+                    subtitle = candidate.item.subtitle,
+                    artistName = candidate.artist.name,
+                    images = listOfNotNull(header.thumbnailUrl ?: candidate.item.thumbnailUrl),
+                    browseId = id,
+                )
+            } }.awaitAll()
+        }
+        return verified.firstOrNull { it != null }
+    }
+
+    /** Match complete artist credits, not substrings of a different name. */
+    internal fun releaseCreditsMatch(artist: String, credits: String?): Boolean {
+        val expected = normalizedArtistName(artist)
+        if (expected.isBlank() || credits.isNullOrBlank()) return false
+        return credits.split('•', '·').any { part ->
+            normalizedArtistName(part) == expected ||
+                QueueBuilder.artistSet(part).any { normalizedArtistName(it) == expected }
+        }
     }
 
     private fun personalStation(mixes: Map<Mix, ShelfItem>, history: List<Song>, local: LocalTaste): TopPick? {

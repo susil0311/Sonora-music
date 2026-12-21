@@ -1,5 +1,9 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.data.settings.AppSettings
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -74,15 +78,18 @@ fun BottomFadeScrim(
      * its wash has settled into down here rather than the wash itself.
      */
     pageColor: Color = MaterialTheme.colorScheme.background,
+    chromeHeight: Dp? = null,
 ) {
     // The gesture bar sits below the tab pill and wants covering too, so it is
     // added on rather than being part of the fade's own run.
     val inset = floatingBarInsets.asPaddingValues().calculateBottomPadding()
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val height by animateDpAsState(
-        targetValue = inset + if (withMiniPlayer) FADE_HEIGHT_WITH_MINI_PLAYER else FADE_HEIGHT,
+        targetValue = chromeHeight?.let { it + 72.dp }
+            ?: (inset + if (withMiniPlayer) FADE_HEIGHT_WITH_MINI_PLAYER else FADE_HEIGHT),
         // Matches the beat the mini player takes to appear, so the floor grows
         // with it instead of snapping ahead of it.
-        animationSpec = tween(220),
+        animationSpec = if (reduced) snap() else tween(220),
         label = "bottomScrimHeight",
     )
 

@@ -794,6 +794,12 @@ object YtMusicRepository {
         else page.copy(owned = InnertubeParser.parsePlaylistOwned(response))
     }
 
+    /** Lightweight release credit check for Home; do not fetch its backing playlist. */
+    suspend fun releaseHeader(browseId: String): Result<InnertubeParser.BrowseHeader?> =
+        call("releaseHeader:$browseId") {
+            InnertubeParser.parseBrowseHeader(Innertube.browse(browseId))
+        }
+
     /**
      * Joins an album's metadata page to its authoritative track listing.
      *

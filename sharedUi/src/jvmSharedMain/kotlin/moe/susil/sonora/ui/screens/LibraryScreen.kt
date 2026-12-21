@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.haptics.rememberHaptics
+import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
@@ -261,68 +263,48 @@ fun LibraryScreen(
 data class LibraryLink(val item: ShelfItem, val icon: ImageVector, val logo: DrawableResource? = null)
 
 /**
- * The folders as a plain list — icon, name, chevron, hairlines between — the
- * way a music app's library has always opened, rather than as cards that all
- * look alike because none of them has artwork.
+ * A compact group of Library destinations, aligned with the same card
+ * treatment and row rhythm used in Settings.
  */
 @Composable
 private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
-    Column(Modifier.padding(top = 4.dp, bottom = 22.dp)) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = rememberHaptics()
+    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    Column(Modifier.padding(horizontal = PAGE_GUTTER).padding(top = 4.dp, bottom = 22.dp)
+        .clip(shape).background(colors.surfaceContainerLow)
+        .border(0.75.dp, colors.outlineVariant.copy(alpha = .75f), shape)) {
         links.forEachIndexed { index, link ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 54.dp)
-                    .clickable { onClick(link.item) }
-                    .padding(horizontal = PAGE_GUTTER),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
+                    .clickable { haptics.play(Haptic.Tap); onClick(link.item) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
-                if (link.logo != null) {
-                    // A mark, not a glyph: white on dark, black on light, with
-                    // its cut-outs left clear.
-                    Icon(
-                        painter = painterResource(link.logo),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(LINK_ICON_SIZE),
-                    )
-                } else {
-                    Icon(
-                        imageVector = link.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(LINK_ICON_SIZE),
-                    )
+                Box(Modifier.size(38.dp).background(colors.surfaceContainerHigh,
+                    RoundedCornerShape(MidnightTokens.thumbnailRadius)), contentAlignment = Alignment.Center) {
+                    if (link.logo != null) {
+                        Icon(painter = painterResource(link.logo), contentDescription = null,
+                            tint = colors.onSurface, modifier = Modifier.size(21.dp))
+                    } else {
+                        Icon(imageVector = link.icon, contentDescription = null,
+                            tint = colors.primary, modifier = Modifier.size(21.dp))
+                    }
                 }
-                Spacer(Modifier.width(LINK_ICON_GAP))
-                Text(
-                    text = link.item.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    imageVector = SonoraIcons.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f),
-                    modifier = Modifier.size(20.dp),
-                )
+                Spacer(Modifier.width(13.dp))
+                Text(link.item.title, style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f))
+                Icon(SonoraIcons.ChevronRight, contentDescription = null,
+                    tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
-            if (index < links.lastIndex) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = PAGE_GUTTER + LINK_ICON_SIZE + LINK_ICON_GAP),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outline,
-                )
-            }
+            if (index < links.lastIndex) HorizontalDivider(
+                modifier = Modifier.padding(start = 65.dp, end = 14.dp),
+                thickness = 0.5.dp, color = colors.outlineVariant,
+            )
         }
     }
 }
-
-private val LINK_ICON_SIZE = 24.dp
-private val LINK_ICON_GAP = 16.dp
 
 /**
  * The one shelf on this page that can be written to: it leads with the tile
@@ -529,7 +511,7 @@ fun LibraryGridPage(
                             ) {
                                 Box(
                                     modifier = Modifier.size(52.dp)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)),
+                                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(MidnightTokens.thumbnailRadius)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(SonoraIcons.Plus, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.haptics.rememberHaptics
+import moe.susil.sonora.ui.haptics.Haptic
 import androidx.compose.ui.res.stringResource
 import moe.susil.sonora.R
 import android.os.SystemClock
@@ -389,7 +391,7 @@ private fun WhisperSheet(
     var replay by remember(room) { mutableStateOf<Whisper?>(null) }
     var panel by remember { mutableStateOf("") }
     val online = state.members.filter { it.connected }
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptic = rememberHaptics()
     val directory by room.crypto.roster.collectAsStateWithLifecycle()
     val social by room.social.collectAsStateWithLifecycle()
     val direct by room.direct.collectAsStateWithLifecycle()
@@ -427,7 +429,7 @@ private fun WhisperSheet(
     LaunchedEffect(room) {
         room.events.collect { e ->
             if (feedback && e.by != me && e.kind in listOf("message", "request", "lyric")) {
-                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                haptic.play(Haptic.Tick)
             }
             when (e.kind) {
                 "typing" -> if (e.by != me) typing = e
@@ -801,7 +803,7 @@ private fun WhisperSheet(
                             reactions.forEach { symbol ->
                                 fun react(burst: Boolean) {
                                     if (ListenTogether.whisper(room, "reaction", symbol, reply?.id.orEmpty(), burst = burst)) {
-                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                        haptic.play(Haptic.Tick)
                                         reply = null
                                     }
                                 }
@@ -840,7 +842,7 @@ private fun WhisperSheet(
                                     if (stamp) track?.videoId.orEmpty() else "")) {
                                 draft = ""; room.saveDraft("", ""); reply = null; stamp = false
                                 extras = false; searching = false; query = ""
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                haptic.play(Haptic.Tick)
                             } else notice = Whisper("failed", "rejected")
                         }, attachment = musicAttachment)
                 }
@@ -875,10 +877,10 @@ private fun WhisperBubble(
     val entrance = remember { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(Unit) { if (animate) entrance.animateTo(1f, tween(180)) }
     val reduced = rememberMixtapeReduceMotion()
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptic = rememberHaptics()
     fun reactToMessage(symbol: String) {
         if (live && ListenTogether.whisper(room, "reaction", symbol, entry.id)) {
-            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            haptic.play(Haptic.Tick)
         }
     }
     var drag by remember { mutableFloatStateOf(0f) }
@@ -894,7 +896,7 @@ private fun WhisperBubble(
                 onDragCancel = { drag = 0f },
                 onDragEnd = {
                     if (drag >= threshold) {
-                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        haptic.play(Haptic.Tick)
                         latestReply()
                     }
                     drag = 0f

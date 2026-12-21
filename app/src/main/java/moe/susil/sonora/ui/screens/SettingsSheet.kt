@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.components.PAGE_GUTTER
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.border
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.icons.SonoraIcons
 import moe.susil.sonora.ui.icons.SfIcons
@@ -2812,7 +2815,7 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
 // ---- Building blocks --------------------------------------------------------
 
 internal val GroupShape = RoundedCornerShape(MidnightTokens.cardRadius)
-internal val GROUP_INSET = 16.dp
+internal val GROUP_INSET = PAGE_GUTTER
 internal val ROW_INSET = 16.dp
 internal val ICON_SIZE = 22.dp
 internal val ICON_GAP = 14.dp
@@ -2939,7 +2942,7 @@ internal fun SettingsPageTitle(text: String) {
         text = text,
         style = MaterialTheme.typography.displayLarge,
         color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
+        modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = 14.dp),
     )
 }
 
@@ -2959,7 +2962,8 @@ internal fun SettingsGroup(
     if (header != null) {
         Text(
             text = header,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,
@@ -2976,7 +2980,8 @@ internal fun SettingsGroup(
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
             .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .75f), GroupShape),
     ) {
         content()
     }
@@ -3059,7 +3064,7 @@ internal fun SettingsRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
             .heightIn(min = 56.dp)
             .padding(horizontal = ROW_INSET, vertical = 12.dp),
@@ -3087,6 +3092,7 @@ internal fun SettingsRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
+                    modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = titleMaxLines,
@@ -3115,9 +3121,11 @@ internal fun SettingsRow(
             if (value != null) {
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.widthIn(max = 112.dp),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.width(4.dp))
             }

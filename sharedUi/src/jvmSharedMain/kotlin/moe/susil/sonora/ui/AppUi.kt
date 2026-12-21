@@ -1,10 +1,13 @@
 package moe.susil.sonora.ui
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import moe.susil.sonora.data.canvas.CanvasArtwork
 import moe.susil.sonora.data.settings.LibrarySort
 import kotlinx.coroutines.flow.StateFlow
+
+private val DEFAULT_REDUCED_MOTION: StateFlow<Boolean> = MutableStateFlow(false)
 
 /**
  * What the shared pages — Home, Explore, Library, Search and the rows they are
@@ -14,6 +17,9 @@ import kotlinx.coroutines.flow.StateFlow
  * either way. Installed once at start, beside [moe.susil.sonora.ui.player.PlayerPlatform].
  */
 interface AppUiHost {
+    /** Keep skeletons, visual selection and other shared transitions still when requested. */
+    val reduceMotion: StateFlow<Boolean> get() = DEFAULT_REDUCED_MOTION
+
     /** A swipe on a track row plays it next rather than adding it to the end of the queue. */
     val swipeToPlayNext: StateFlow<Boolean>
 
@@ -48,6 +54,9 @@ object AppUi {
     fun install(host: AppUiHost) {
         installed = host
     }
+
+    val reduceMotion: StateFlow<Boolean>
+        get() = installed?.reduceMotion ?: DEFAULT_REDUCED_MOTION
 
     val host: AppUiHost
         get() = checkNotNull(installed) { "AppUi.install was not called" }
