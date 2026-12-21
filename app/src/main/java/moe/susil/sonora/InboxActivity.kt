@@ -9,6 +9,8 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import moe.susil.sonora.ui.theme.SonoraTheme
@@ -83,6 +85,7 @@ class InboxActivity:FragmentActivity(){
         var addFriend by remember{mutableStateOf(false)}
         var search by remember{mutableStateOf("")}
         var requests by remember{mutableStateOf(false)}
+        var unreadOnly by remember{mutableStateOf(false)}
         var status by remember{mutableStateOf("")}
         var busy by remember{mutableStateOf(false)}
         var connected by remember{mutableStateOf(false)}
@@ -261,13 +264,14 @@ class InboxActivity:FragmentActivity(){
                     OutlinedTextField(search,{search=it},Modifier.fillMaxWidth(),placeholder={Text("Search conversations")},singleLine=true,
                         leadingIcon={Icon(Icons.Rounded.Search,null)},trailingIcon={if(search.isNotEmpty())IconButton(onClick={search=""}){Icon(Icons.Rounded.Close,"Clear search")}},shape=RoundedCornerShape(24.dp))
                     Row(Modifier.padding(vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        FilterChip(selected=!requests,onClick={requests=false},label={Text("Chats")})
-                        FilterChip(selected=requests,onClick={requests=true},label={Text(if(incoming>0)"Requests · "+incoming else "Requests")})
+                        FilterChip(selected=!requests && !unreadOnly,onClick={requests=false;unreadOnly=false},label={Text("All chats")})
+                        FilterChip(selected=!requests && unreadOnly,onClick={requests=false;unreadOnly=true},label={Text("Unread")})
+                        FilterChip(selected=requests,onClick={requests=true;unreadOnly=false},label={Text(if(incoming>0)"Requests · "+incoming else "Requests")})
                     }
                     if(shared!="" && draft!="")Text("Choose a chat to share your text",style=MaterialTheme.typography.labelMedium)
                     val visible=all.filter{id->
                         val state=links.optString(id)
-                        (if(requests)state!="friend" else state=="friend") &&
+                        (if(requests)state!="friend" else state=="friend" && (!unreadOnly || counts.optInt(id)>0)) &&
                             (id.contains(search,true)||(summaries.optJSONObject(id)?.optString("Display")?:"").contains(search,true))
                     }.sortedWith(compareByDescending<String>{if(requests && links.optString(it)=="incoming")1 else 0}
                         .thenByDescending{summaries.optJSONObject(it)?.optLong("At")?:0L}.thenBy{it})
@@ -275,8 +279,8 @@ class InboxActivity:FragmentActivity(){
                         if(visible.isEmpty())item{
                             Column(Modifier.fillMaxWidth().padding(vertical=44.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
                                 Icon(if(requests)Icons.Rounded.PersonAdd else Icons.Rounded.ChatBubbleOutline,null,Modifier.size(36.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(if(search.isNotEmpty())"No matches" else if(requests)"No requests" else "Start a conversation",style=MaterialTheme.typography.titleMedium)
-                                if(!requests && search.isBlank())Button(onClick={addFriend=true}){Text("Add a friend")}
+                                Text(if(search.isNotEmpty())"No matches" else if(requests)"No requests" else if(unreadOnly)"You’re all caught up" else "Start a conversation",style=MaterialTheme.typography.titleMedium)
+                                if(!requests && !unreadOnly && search.isBlank())Button(onClick={addFriend=true}){Text("Add a friend")}
                             }
                         }
                         items(visible,key={it}){id->
@@ -298,7 +302,7 @@ class InboxActivity:FragmentActivity(){
                                     }
                                     Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(5.dp)){
                                         if(at>0L)Text(inboxListTime(at),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                        if(count>0)Badge{Text(if(count>99)"99+" else count.toString())}
+                                        if(count>0)Badge(containerColor=WhisperAccent,contentColor=Color.White){Text(if(count>99)"99+" else count.toString())}
                                     }
                                 }
                                 HorizontalDivider(Modifier.padding(start=72.dp),color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.4f))
@@ -328,6 +332,7 @@ class InboxActivity:FragmentActivity(){
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){if(status.isBlank())CircularProgressIndicator() else TextButton(onClick={refresh++}){Text("Retry")}}
             }else{
                 val available=!busy && !thread.changed
+                var showLyricPreview by remember{mutableStateOf(false)}
                 var tone by remember{mutableIntStateOf(0)}
                 var tools by remember{mutableStateOf(false)}
                 if(thread.changed)Text("Contact key changed. Verify the code together before continuing.",color=MaterialTheme.colorScheme.error)
@@ -383,20 +388,31 @@ class InboxActivity:FragmentActivity(){
                     }
                 }
                 if(tools){
-                    Surface(shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceContainer){Column(Modifier.padding(8.dp)){
-                    Row(Modifier.horizontalScroll(rememberScrollState())){
-                        TextButton(enabled=available && song!=null,onClick={song?.let{
-                            send("track1|"+JSONObject().put("id",it.videoId).put("title",it.title).put("artist",it.artist))
-                        }}){Text("Current song")}
-                        TextButton(enabled=available && party.inParty,onClick={party.code?.let{draft=ListenTogether.inviteLink(it)}}){Text("Room invite")}
-                        TextButton(onClick={tone=(tone+1)%3}){Text("Colour "+(tone+1))}
-                        TextButton(enabled=available && draft.isNotBlank(),onClick={send("lyrics1|"+tone+"|"+draft)}){Text("Send lyrics")}
+                    Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainer){Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        Text("Share in chat",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.SemiBold)
+                        IconButton(onClick={tools=false}){Icon(Icons.Rounded.Close,"Close attachments")}
                     }
-                    if(draft.isNotBlank())Text("Lyrics preview · "+draft.take(60),style=MaterialTheme.typography.bodySmall,maxLines=2)
-                Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically){
-                    TextButton(onClick={timer=when(timer){0->60;60->3600;3600->86400;else->0}}){Text(when(timer){0->"Timer off";60->"1 min";3600->"1 hour";else->"1 day"})}
-                    VoiceCapture(available,{send(it)},{status=it})
-                }
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        AttachmentTile(Modifier.weight(1f),Icons.Rounded.MusicNote,"Song",available && song!=null){
+                            song?.let{send("track1|"+JSONObject().put("id",it.videoId).put("title",it.title).put("artist",it.artist));tools=false}
+                        }
+                        AttachmentTile(Modifier.weight(1f),Icons.Rounded.Group,"Room",available && party.inParty){
+                            party.code?.let{draft=ListenTogether.inviteLink(it);tools=false}
+                        }
+                        AttachmentTile(Modifier.weight(1f),Icons.Rounded.FormatQuote,"Lyrics",available && draft.isNotBlank()){showLyricPreview=!showLyricPreview}
+                        AttachmentTile(Modifier.weight(1f),Icons.Rounded.Timer,when(timer){0->"Timer";60->"1 min";3600->"1 hr";else->"1 day"},true){timer=when(timer){0->60;60->3600;3600->86400;else->0}}
+                    }
+                    if(showLyricPreview && draft.isNotBlank()){
+                        LyricCard(draft.take(160),tone)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                            TextButton(onClick={tone=(tone+1)%3}){Text("Change colour")}
+                            Button(enabled=available,onClick={send("lyrics1|"+tone+"|"+draft);showLyricPreview=false;tools=false}){Text("Send lyrics")}
+                        }
+                    }
+                    HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+                    VoiceCapture(available,{send(it);tools=false},{status=it})
+                    if(timer>0)Text("New messages disappear after the selected time.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }}
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -410,7 +426,7 @@ class InboxActivity:FragmentActivity(){
                             scope.launch(Dispatchers.IO){runCatching{session.typing(id)}}
                         }
                     },Modifier.weight(1f),placeholder={Text(if(timer>0)"Timed message" else "Message")},maxLines=4,shape=RoundedCornerShape(24.dp))
-                    FilledIconButton(enabled=available && draft.isNotBlank(),onClick={send(if(reply=="")draft else "↪ "+reply+"\n"+draft)}){Icon(Icons.Rounded.Send,"Send message")}
+                    FilledIconButton(enabled=available && draft.isNotBlank(),onClick={send(if(reply=="")draft else "↪ "+reply+"\n"+draft)},colors=IconButtonDefaults.filledIconButtonColors(containerColor=WhisperAccent,contentColor=Color.White)){Icon(Icons.Rounded.Send,"Send message")}
                 }
             }
         }
@@ -445,44 +461,78 @@ class InboxActivity:FragmentActivity(){
         }
         val create=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){transfer(it,false)}
         val open=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){transfer(it,true)}
-        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
             if(me!=""){
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    Portrait(me,avatar)
-                    TextButton(onClick={picking=true;photo.launch("image/*")}){Text("Choose photo")}
-                    TextButton(onClick={avatar=""}){Text("Remove")}
+                WhisperPanel{
+                    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
+                        Portrait(display.ifBlank{me},avatar,88)
+                        Text(display.ifBlank{me},style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold)
+                        Text("@"+me,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            OutlinedButton(onClick={picking=true;photo.launch("image/*")}){Text("Change photo")}
+                            if(avatar.isNotEmpty())TextButton(onClick={avatar=""}){Text("Remove")}
+                        }
+                    }
+                    OutlinedTextField(display,{display=it.take(24)},modifier=Modifier.fillMaxWidth(),label={Text("Display name")},singleLine=true,shape=MaterialTheme.shapes.large)
+                    OutlinedTextField(taste,{taste=it.take(220)},modifier=Modifier.fillMaxWidth(),label={Text("Favourite artists & songs")},supportingText={Text("Separate with commas · visible to friends and server")},shape=MaterialTheme.shapes.large)
+                    if(suggestions.isNotBlank())TextButton(onClick={taste=suggestions}){Text("Preview favourites from queue")}
+                    Button(onClick={update(display,avatar,taste)},modifier=Modifier.fillMaxWidth()){Text("Save profile")}
                 }
-                Text("Your friends and server can see your profile, favourite artists and any listening status you share.")
-                OutlinedTextField(display,{display=it.take(24)},label={Text("Display name")},singleLine=true)
-                OutlinedTextField(taste,{taste=it.take(220)},label={Text("Artists and songs, comma separated")})
-                if(suggestions.isNotBlank())TextButton(onClick={taste=suggestions}){Text("Preview favourites from queue")}
-                Button(onClick={update(display,avatar,taste)}){Text("Save profile")}
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    Text("Share playback while here",Modifier.weight(1f))
-                    Switch(share,changeShare)
+                Text("Privacy & notifications",Modifier.padding(horizontal=6.dp),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+                WhisperPanel{
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        Icon(Icons.Rounded.MusicNote,null)
+                        Column(Modifier.weight(1f)){
+                            Text("Listening status",style=MaterialTheme.typography.titleSmall)
+                            Text("Expires after 90 seconds. Local tracks stay private.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(share,changeShare)
+                    }
+                    HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        Icon(Icons.Rounded.Lock,null)
+                        Column(Modifier.weight(1f)){
+                            Text("Chat lock",style=MaterialTheme.typography.titleSmall)
+                            Text("Unlock with biometrics",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(protect,{if(it)authenticate(true)else{protect=false;inboxFile("lock").delete()}})
+                    }
+                    HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        Icon(Icons.Rounded.Notifications,null)
+                        Column(Modifier.weight(1f)){
+                            Text("Push notifications",style=MaterialTheme.typography.titleSmall)
+                            Text(if(data.optBoolean("pushReady")||native)"New activity alerts" else "Unavailable on server",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked=native,onCheckedChange={toggle()},enabled=native||data.optBoolean("pushReady"))
+                    }
+                    if(inboxValue("alerts")!="")TextButton(onClick=legacy){Text("Disable old ntfy alerts")}
+                    Text("Server history limit · "+data.optInt("history")+" per conversation",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text("Status expires within 90 seconds. Device files stay private.")
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    Text("Biometric lock",Modifier.weight(1f))
-                    Switch(protect,{if(it)authenticate(true)else{protect=false;inboxFile("lock").delete()}})
-                }
-                if(inboxValue("alerts")!="")TextButton(onClick=legacy){Text("Disable old ntfy alerts")}
-                TextButton(enabled=native || data.optBoolean("pushReady"),onClick=toggle){Text(if(native)"Disable notifications" else if(data.optBoolean("pushReady"))"Enable Google push alerts" else "Push unavailable on server")}
-                Text("Server history limit · "+data.optInt("history")+" per conversation")
-                HorizontalDivider()
             }
-            Text("Encrypted backup",style=MaterialTheme.typography.titleLarge)
-            Text("Includes account access and a separate archive of recent permanent text messages. Excludes voice and timed messages. Restoring signs out the previous device and changes your keys. Older messages stay in the archive only. Keep the file and password safe.")
-            OutlinedTextField(pass,{pass=it},label={Text("Password · 12+ characters")},visualTransformation=PasswordVisualTransformation(),singleLine=true)
-            Button(enabled=!working && pass.length>=12,onClick={
-                picking=true
-                if(me=="")open.launch(arrayOf("*/*"))else create.launch("whispers.backup")
-            }){Text(if(me=="")"Restore and replace old device" else "Save backup")}
-            if(working)LinearProgressIndicator()
-            if(inboxFile("archive").exists())TextButton(enabled=pass.length>=12,onClick={
-                scope.launch{runCatching{withContext(Dispatchers.IO){session.history(pass)}}.onSuccess{history=it}.onFailure{message("Could not open archive.")}}
-            }){Text("Open restored archive")}
-            if(history!="")Text(history)
+            Text(if(me=="")"Restore your account" else "Account & backup",Modifier.padding(horizontal=6.dp),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+            WhisperPanel{
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerHighest){Icon(Icons.Rounded.Lock,null,Modifier.padding(14.dp).size(24.dp))}
+                    Column(Modifier.weight(1f)){
+                        Text("Encrypted backup",style=MaterialTheme.typography.titleMedium)
+                        Text("Keep your account access and recent permanent texts safe.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                var expanded by remember{mutableStateOf(me=="")}
+                TextButton(onClick={expanded=!expanded}){Text(if(expanded)"Hide recovery details" else "How recovery works")}
+                if(expanded)Text("Includes account access and a separate archive of recent permanent text messages. Excludes voice and timed messages. Restoring signs out the previous device and changes your keys. Older messages stay in the archive only. Keep the file and password safe.",style=MaterialTheme.typography.bodySmall)
+                OutlinedTextField(pass,{pass=it},modifier=Modifier.fillMaxWidth(),label={Text("Password · 12+ characters")},visualTransformation=PasswordVisualTransformation(),singleLine=true,shape=MaterialTheme.shapes.large)
+                Button(enabled=!working && pass.length>=12,onClick={
+                    picking=true
+                    if(me=="")open.launch(arrayOf("*/*"))else create.launch("whispers.backup")
+                },modifier=Modifier.fillMaxWidth()){Text(if(me=="")"Restore and replace old device" else "Save backup")}
+                if(working)LinearProgressIndicator(Modifier.fillMaxWidth())
+                if(inboxFile("archive").exists())TextButton(enabled=pass.length>=12,onClick={
+                    scope.launch{runCatching{withContext(Dispatchers.IO){session.history(pass)}}.onSuccess{history=it}.onFailure{message("Could not open archive.")}}
+                }){Text("Open restored archive")}
+                if(history!="")Text(history)
+            }
         }
     }
 }
@@ -493,3 +543,21 @@ private fun inboxDay(at:Long):String {
     return if(day==fmt.format(java.util.Date()))"Today" else day
 }
 private fun inboxListTime(at:Long):String=if(inboxDay(at)=="Today")java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at)) else java.text.SimpleDateFormat("d MMM",java.util.Locale.getDefault()).format(java.util.Date(at))
+
+private val WhisperAccent=Color(0xFFC8203D)
+
+@Composable private fun AttachmentTile(modifier:Modifier,icon:ImageVector,label:String,enabled:Boolean,onClick:()->Unit){
+    Column(modifier.clip(RoundedCornerShape(16.dp)).clickable(enabled=enabled,onClick=onClick).padding(vertical=5.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
+        Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerHighest){
+            Icon(icon,null,Modifier.padding(13.dp).size(22.dp),tint=if(enabled)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha=.35f))
+        }
+        Text(label,style=MaterialTheme.typography.labelSmall,color=if(enabled)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
+    }
+}
+
+@Composable private fun WhisperPanel(content:@Composable ColumnScope.()->Unit){
+    Surface(Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surfaceContainer,shape=RoundedCornerShape(24.dp)){
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
+    }
+}

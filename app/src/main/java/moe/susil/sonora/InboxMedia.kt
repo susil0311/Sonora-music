@@ -16,6 +16,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,21 +75,24 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
     var recorder by remember {mutableStateOf<MediaRecorder?>(null)}
     var file by remember {mutableStateOf<File?>(null)}
     var bars by remember {mutableStateOf(listOf<Float>())}
-    fun stop(submit:Boolean){
-        val rec=recorder?:return
+    var ticks by remember{mutableIntStateOf(0)}
+    var recorded by remember{mutableStateOf("")}
+    fun stop(keep:Boolean){
+        val rec=recorder
         recorder=null
-        val ok=runCatching{rec.stop()}.isSuccess
-        rec.release()
         val f=file
-        if(submit && ok && f!=null && f.length() in 1L..150000L){
-            send("voice1|"+bars.takeLast(40).joinToString(","){(it*100).toInt().toString()}+"|"+encode(f.readBytes()))
-        }else if(submit)fail("Recording too short or too large.")
+        file=null
+        val ok=if(rec!=null)runCatching{rec.stop()}.isSuccess else false
+        runCatching{rec?.release()}
+        if(keep && ok && f!=null && f.length() in 1L..120000L){
+            recorded="voice1|"+bars.takeLast(40).joinToString(","){(it*100).toInt().toString()}+"|"+encode(f.readBytes())
+        }else if(keep)fail("Recording too short or too large.")
         f?.delete()
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
         if(!granted)fail("Microphone access required.")
         else runCatching {
-            bars=emptyList()
+            bars=emptyList();ticks=0;recorded=""
             file=File.createTempFile("note",".m4a",context.cacheDir)
             val rec=MediaRecorder()
             recorder=rec
@@ -97,17 +105,41 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
             rec.prepare();rec.start()
         }.onFailure {stop(false);fail("Recording unavailable.")}
     }
-    DisposableEffect(Unit){onDispose {stop(false)}}
+    val owner=context as? LifecycleOwner
+    DisposableEffect(owner){
+        val obs=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP && recorder!=null)stop(false)}
+        owner?.lifecycle?.addObserver(obs)
+        onDispose {owner?.lifecycle?.removeObserver(obs);stop(false)}
+    }
     LaunchedEffect(recorder){
         val rec=recorder?:return@LaunchedEffect
-        repeat(200){delay(100);bars=(bars+runCatching {rec.maxAmplitude/32767f}.getOrDefault(0f)).takeLast(40)}
-        stop(false);fail("20 second limit reached. Record a shorter note.")
+        repeat(200){delay(100);ticks=it+1;bars=(bars+runCatching {rec.maxAmplitude/32767f}.getOrDefault(0f)).takeLast(40)}
+        stop(true)
     }
-    if(recorder==null)TextButton(enabled=enabled,onClick={permission.launch(android.Manifest.permission.RECORD_AUDIO)}){Text("Voice")}
-    else {
-        Bars(bars,1f)
-        TextButton(enabled=enabled,onClick={stop(true)}){Text("Send")}
-        TextButton(onClick={stop(false)}){Text("Cancel")}
+    when{
+        recorder!=null->Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Surface(shape=CircleShape,color=Color(0xffc8203d)){Icon(Icons.Rounded.Mic,null,Modifier.padding(8.dp).size(20.dp),tint=Color.White)}
+                Column(Modifier.weight(1f)){
+                    Text("Recording · "+(ticks/10)+"s / 20s",style=MaterialTheme.typography.labelMedium)
+                    Bars(bars,1f)
+                }
+                IconButton(onClick={stop(false)}){Icon(Icons.Rounded.Close,"Discard recording")}
+                FilledTonalIconButton(onClick={stop(true)}){Icon(Icons.Rounded.Stop,"Finish recording")}
+            }
+            LinearProgressIndicator(progress={ticks/200f},modifier=Modifier.fillMaxWidth())
+        }
+        recorded.isNotEmpty()->Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Text("Review voice note",style=MaterialTheme.typography.labelMedium)
+            VoiceBubble(recorded)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                TextButton(onClick={recorded=""}){Text("Discard")}
+                Button(enabled=enabled,onClick={send(recorded);recorded=""}){Text("Send voice note")}
+            }
+        }
+        else->OutlinedButton(enabled=enabled,onClick={permission.launch(android.Manifest.permission.RECORD_AUDIO)},modifier=Modifier.fillMaxWidth()){
+            Icon(Icons.Rounded.Mic,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text("Record voice note")
+        }
     }
 }
 
