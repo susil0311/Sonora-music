@@ -6,6 +6,7 @@ import (
  "crypto/sha256"
  "encoding/hex"
  "strings"
+ "sync"
  "encoding/json"
  "os"
  "strconv"
@@ -14,14 +15,36 @@ import (
 )
 
 var inboxDB *sql.DB
+var inboxDBMu sync.Mutex
 func inboxRetention() int {
  v,_:=strconv.Atoi(os.Getenv("SONORA_INBOX_HISTORY"))
  if v<1 || v>500 {return 100}
  return v
 }
 
+// A single shared pool, initialized by traffic or the bounded background probe.
+func inboxDatabase(ctx context.Context)(*sql.DB,error){
+ inboxDBMu.Lock()
+ defer inboxDBMu.Unlock()
+ if inboxDB!=nil{return inboxDB,nil}
+ db,e:=sql.Open("postgres",os.Getenv("SONORA_INBOX_DATABASE_URL"))
+ if e!=nil{return nil,e}
+ db.SetMaxOpenConns(8);db.SetMaxIdleConns(2);db.SetConnMaxIdleTime(5*time.Minute);db.SetConnMaxLifetime(30*time.Minute)
+ ctx,cancel:=context.WithTimeout(ctx,8*time.Second);defer cancel()
+ if _,e=db.ExecContext(ctx,"CREATE TABLE IF NOT EXISTS sonora_inbox (id text PRIMARY KEY, value jsonb NOT NULL)");e!=nil{db.Close();return nil,e}
+ if _,e=db.ExecContext(ctx,"CREATE TABLE IF NOT EXISTS sonora_inbox_attachments (thread text NOT NULL, id text NOT NULL, body text NOT NULL, PRIMARY KEY(thread,id))");e!=nil{db.Close();return nil,e}
+ if source:=os.Getenv("SONORA_INBOX_IMPORT");source!=""{
+  if e=inboxImportContext(ctx,db,source);e!=nil{db.Close();return nil,e}
+ }
+ inboxDB=db
+ return db,nil
+}
+
 // Called under socialLock. Only the two relevant users and one thread are loaded.
 func inboxLoad(file,name,peer,pair string, d *socialData)(*sql.Tx,error){
+ return inboxLoadContext(context.Background(),file,name,peer,pair,d)
+}
+func inboxLoadContext(ctx context.Context,file,name,peer,pair string, d *socialData)(*sql.Tx,error){
  url:=os.Getenv("SONORA_INBOX_DATABASE_URL")
  if url=="" {
   raw,e:=os.ReadFile(file)
@@ -29,22 +52,13 @@ func inboxLoad(file,name,peer,pair string, d *socialData)(*sql.Tx,error){
   if e!=nil{return nil,e}
   return nil,json.Unmarshal(raw,d)
  }
- if inboxDB==nil {
-  db,e:=sql.Open("postgres",url)
-  if e!=nil{return nil,e}
-  db.SetMaxOpenConns(8);db.SetMaxIdleConns(2);db.SetConnMaxIdleTime(5*time.Minute)
-  ctx,cancel:=context.WithTimeout(context.Background(),8*time.Second);defer cancel()
-  if _,e=db.ExecContext(ctx,"CREATE TABLE IF NOT EXISTS sonora_inbox (id text PRIMARY KEY, value jsonb NOT NULL)");e!=nil{db.Close();return nil,e}
-  if _,e=db.ExecContext(ctx,"CREATE TABLE IF NOT EXISTS sonora_inbox_attachments (thread text NOT NULL, id text NOT NULL, body text NOT NULL, PRIMARY KEY(thread,id))");e!=nil{db.Close();return nil,e}
-  if source:=os.Getenv("SONORA_INBOX_IMPORT");source!=""{
-   if e=inboxImport(db,source);e!=nil{db.Close();return nil,e}
-  }
-  inboxDB=db
- }
- tx,e:=inboxDB.Begin()
+ db,e:=inboxDatabase(ctx)
+ if e!=nil{return nil,e}
+ tx,e:=db.BeginTx(ctx,nil)
  if e!=nil{return nil,e}
  fail:=func(e error)(*sql.Tx,error){tx.Rollback();return nil,e}
  if _,e=tx.Exec("SET LOCAL statement_timeout = 5000");e!=nil{return fail(e)}
+ if _,e=tx.Exec("SET LOCAL lock_timeout = 3000");e!=nil{return fail(e)}
  if _,e=tx.Exec("SELECT pg_advisory_xact_lock(45120977)");e!=nil{return fail(e)}
  rows,e:=tx.Query("SELECT id,value FROM sonora_inbox WHERE id IN ($1,$2,$3)", "u/"+name,"u/"+peer,"m/"+pair)
  if e!=nil{return fail(e)}
@@ -107,7 +121,10 @@ func inboxPrune(d *socialData,pair string) bool {
 }
 
 func inboxImport(db *sql.DB,path string) error {
- tx,e:=db.Begin()
+ return inboxImportContext(context.Background(),db,path)
+}
+func inboxImportContext(ctx context.Context,db *sql.DB,path string) error {
+ tx,e:=db.BeginTx(ctx,nil)
  if e!=nil{return e}
  defer tx.Rollback()
  if _,e=tx.Exec("LOCK TABLE sonora_inbox IN EXCLUSIVE MODE");e!=nil{return e}
@@ -129,11 +146,11 @@ func inboxImport(db *sql.DB,path string) error {
  return tx.Commit()
 }
 
-func inboxSQLSummaries(name string,u *socialUser,ids []string,details bool,now int64)(map[string]int,map[string]inboxSummary,error){
+func inboxSQLSummaries(parent context.Context,name string,u *socialUser,ids []string,details bool,now int64)(map[string]int,map[string]inboxSummary,error){
  unread:=map[string]int{}
  summaries:=map[string]inboxSummary{}
  if len(ids)==0{return unread,summaries,nil}
- ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second);defer cancel()
+ ctx,cancel:=context.WithTimeout(parent,5*time.Second);defer cancel()
  // Exact primary-key lookups avoid scanning unrelated conversations.
  rows,e:=inboxDB.QueryContext(ctx,`
  SELECT f.peer,
@@ -170,12 +187,15 @@ func inboxSQLSummaries(name string,u *socialUser,ids []string,details bool,now i
 }
 
 func inboxHydrate(pair string,mail []socialLetter,postgres bool)([]socialLetter,error){
+ return inboxHydrateContext(context.Background(),pair,mail,postgres)
+}
+func inboxHydrateContext(parent context.Context,pair string,mail []socialLetter,postgres bool)([]socialLetter,error){
  out:=append([]socialLetter{},mail...)
  if !postgres{return out,nil}
  ids:=[]string{}
  for _,l:=range out{if l.Attachment!=""{ids=append(ids,l.Attachment)}}
  if len(ids)==0{return out,nil}
- ctx,cancel:=context.WithTimeout(context.Background(),8*time.Second);defer cancel()
+ ctx,cancel:=context.WithTimeout(parent,8*time.Second);defer cancel()
  rows,e:=inboxDB.QueryContext(ctx,"SELECT id,body FROM sonora_inbox_attachments WHERE thread=$1 AND id=ANY($2::text[])",pair,pq.Array(ids))
  if e!=nil{return nil,e}
  defer rows.Close()

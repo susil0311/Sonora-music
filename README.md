@@ -9,13 +9,17 @@ expressive artwork, and shared listening experiences.
 
 [![License: GPL-3.0](https://img.shields.io/github/license/susil0311/Sonora-music?style=flat-square)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square)](#download)
-[![Service status](https://img.shields.io/badge/Listen_Together-Service_status-9B5DE5?style=flat-square)](https://sonora-listen-together.onrender.com/status)
+[![Service status](https://img.shields.io/badge/Listen_Together-Service_status-9B5DE5?style=flat-square)](https://sonora-music-production.up.railway.app/status)
 
-[**Download**](#download) · [**Website**](https://sonora-listen-together.onrender.com/) · [Features](#features) · [What’s new](#sonora-20-development) · [Platforms](#platforms) · [Build from source](#build-from-source) · [Support](#support)
+[**Download**](#download) · [**Website**](https://sonora-music-production.up.railway.app/) · [Features](#features) · [What’s new](#sonora-20-development) · [Platforms](#platforms) · [Build from source](#build-from-source) · [Support](#support)
 
 </div>
 
 Sonora is an independent fork of [BitChord](https://github.com/kushagrasinghx/BitChord) by [Kushagra Singh](https://github.com/kushagrasinghx). The foundation is his work and that of the BitChord contributors. Sonora is maintained by [Susil Kumar](https://github.com/susil0311) as a personal open-source project.
+
+## Website and service operations
+
+The [Sonora website](https://sonora-music-production.up.railway.app/) includes interactive app previews, an online invite gateway and a [service status page](https://sonora-music-production.up.railway.app/status). The premium backend branch adds independent room and Whispers availability, cached database checks, a private read-only Control Center, bounded inbox work, and restart notifications. These changes are development features until deployed. See the [operator guide](backend/README.md#website-and-control-center) for Railway settings.
 
 ## A closer look
 
@@ -112,8 +116,8 @@ Lossless playback and audio output quality depend on the recording, available so
 - Explicitly share a permitted local audio file with nearby listeners (temporary encrypted transfer, up to 24 MiB or one hour); each device resolves catalogue tracks through its own sources.
 - Hand hosting off to a connected listener when supported, or review compact session summaries. Active shared local audio cannot be handed off; nearby chat is not end-to-end encrypted against the host.
 
-[Join an online room](https://sonora-listen-together.onrender.com/listen-together) ·
-[Service status](https://sonora-listen-together.onrender.com/status) ·
+[Join an online room](https://sonora-music-production.up.railway.app/listen-together) ·
+[Service status](https://sonora-music-production.up.railway.app/status) ·
 [Nearby setup and limitations](docs/nearby-listen-together.md) · [Server documentation](backend/README.md)
 
 ### Your listening identity
@@ -227,7 +231,7 @@ In Sonora, open **Settings → About → Feed Our Developer**.
 
 Sonora is an unofficial client. Google, YouTube, Spotify and the other services it connects to are operated by their respective owners. Sonora is not affiliated with or endorsed by those services or the BitChord project. Some optional features rely on connected providers, network availability and compatible devices. Recognition uses external matching, even though saved history and optional retry fingerprints are stored locally. Nearby rooms do not use the online room server. Music availability, account access and third-party features can change independently of Sonora. Respect the applicable service terms and rights of content owners.
 
-[Website and service privacy policy](https://sonora-listen-together.onrender.com/privacy) · [Terms of service](https://sonora-listen-together.onrender.com/terms) · [Service status](https://sonora-listen-together.onrender.com/status)
+[Website and service privacy policy](https://sonora-music-production.up.railway.app/privacy) · [Terms of service](https://sonora-music-production.up.railway.app/terms) · [Service status](https://sonora-music-production.up.railway.app/status)
 
 ## License
 

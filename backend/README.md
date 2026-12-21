@@ -4,8 +4,7 @@ The party server behind **Listen together**: create a six-character code, share
 it, and up to five signed-in devices listen to the same thing at the same time.
 Anyone in the party can control the music.
 
-Go + a WebSocket per device, no database, deployed as a single Render web
-service.
+Go with independent playback/chat WebSockets, temporary in-memory rooms and optional PostgreSQL-backed Whispers. Deploy as a single web service (Railway, Render or your own HTTPS host).
 
 ```bash
 go run .
@@ -417,3 +416,69 @@ Deploy the Go backend first, then update Android. Keep both routes on the same i
 
 The status page and Caddy probes now reach the real Go process. On SIGTERM the service rejects new room connections, shuts down HTTP and closes sockets. Room state remains ephemeral; a restart is not a room migration. Numeric config values are validated at startup. The website accepts invite links for the configured public origin (or raw codes), so set `JAM_PUBLIC_ORIGIN` to your actual canonical HTTPS origin.
 
+
+
+## Website and Control Center
+
+The Railway deployment serves the public site at `/`, online joining at
+`/listen-together`, and public per-service status at `/status` and
+`GET /api/site/status`. The optional authenticated Control Center at `/control`
+and `/api/control` exposes aggregate metrics, never account names, room codes,
+private conversations, authentication secrets, storage URLs or file paths.
+
+Set variables on **Sonora-music**, not the PostgreSQL service:
+
+| Variable | Purpose |
+|---|---|
+| `SONORA_INBOX_DATABASE_URL` | Railway Postgres private connection reference `${{Postgres.DATABASE_URL}}` (same project/environment). A TLS-enabled DSN with a finite connect timeout is recommended for other deployments. |
+| `SONORA_ADMIN_PASSWORD` | Unique random password of at least 32 characters; leave unset to disable both admin routes (404). Do not commit or share it. |
+| `JAM_PUBLIC_ORIGIN` | Canonical HTTPS website origin (e.g. `https://sonora-music-production.up.railway.app`). |
+| `JAM_TRUST_PROXY` | Set true only behind a proxy that replaces trusted forwarding headers; required for TLS-terminated HTTPS admin access. Never expose the Go port directly. |
+| `SONORA_ROOM_MAINTENANCE` | Optional true to refuse **new** online rooms while allowing existing membership and playback. Default false. Changing Railway variables normally creates a deployment, which may close current rooms. |
+| `DEVELOPMENT` | Keep true until public stable APK downloads are intended. |
+
+To open the dashboard after deploying this branch, visit
+`https://sonora-music-production.up.railway.app/control` over HTTPS and use
+username `admin` and the value of `SONORA_ADMIN_PASSWORD`. Browser HTTP Basic
+credentials are scoped to the origin and may last until the browser session ends;
+use a private window on shared devices. The dashboard is read-only, rate-limited
+and disabled without a sufficiently long secret. Manage Railway variables,
+deployments, backup schedules, CPU utilization and process RSS in Railway itself.
+Hidden Sessions keeps its separate authenticated editor; do not expose that editor
+or its privileged API through the public server.
+
+The public status page reports online room availability independently from inbox
+storage. The background PostgreSQL probe shares the existing connection pool,
+checks both inbox tables every 30 seconds, and caches the result; public visitors
+never trigger a database query. A file-backed inbox can only be reported
+configured, not guaranteed writable. Probe failure is not proof that music
+playback or nearby sessions are down. `/readyz` remains the process/room readiness
+probe for Railway; a Whispers database outage must not restart otherwise healthy
+rooms. Dashboard telemetry includes the last complete minute of client-reported
+RTT/drift samples and transport counters, not a guarantee of delay-free playback.
+Go memory is runtime-managed memory, not machine RAM utilization.
+
+Inbox requests and socket handshakes have a bounded shared admission queue (64 requests); live inbox sockets are limited to 512 across the process and four per account.
+Database work uses request deadlines, statement/lock timeouts and a finite
+connection lifetime; temporary failures return retry hints. Existing encrypted
+message protocol, retention and authentication are preserved. PostgreSQL still
+serializes writes using an advisory lock; one replica is supported.
+On a process restart, online playback and inbox sockets receive a service-restart
+close code and clients can reconnect to surviving services. Room membership and
+encryption epochs are still ephemeral; a full server restart **does not restore
+rooms**. Do not add multiple replicas until shared room state, authenticated
+recovery, a cross-instance WebSocket relay, and multi-device tests exist.
+Nearby/LAN rooms remain independent.
+
+The updated website streams embedded media using seekable readers and conditional
+ETags instead of copying entire videos for every request, falls back to still
+previews on media errors, uses theme-aware branding and keeps stable APK metadata
+cached only briefly in the browser. Older app screenshots remain labeled as
+previews until fresh captures are available. No production deployment or database
+migration should be inferred from this branch alone.
+
+Before deployment, review `go test -race ./...`, public site smoke tests, and
+real phone-to-phone online/LAN/Whispers reconnect tests on a staging service.
+Use a disposable database for integration tests. Rotate the admin password if
+it is ever exposed. Keep the existing `SONORA_INBOX_MONITOR_TOKEN` for API-based
+monitoring if used; dashboard credentials are independent.

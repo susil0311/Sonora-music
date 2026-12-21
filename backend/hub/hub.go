@@ -267,6 +267,24 @@ func (h *Hub) DropParty(code string) {
 	}
 }
 
+// Send the standard service-restart close code using a shared deadline. One
+// stalled peer cannot extend the shutdown deadline for every other socket.
+func (h *Hub) CloseForRestart() {
+ h.mu.RLock()
+ targets := make([]*SafeConn,0)
+ for _, room := range h.sockets {
+  for _, sc := range room { targets=append(targets,sc) }
+ }
+ h.mu.RUnlock()
+ deadline:=time.Now().Add(750*time.Millisecond)
+ payload:=websocket.FormatCloseMessage(websocket.CloseServiceRestart,"Sonora is restarting")
+ for _,sc:=range targets {
+  if chat:=sc.chat.Load();chat!=nil { _=chat.conn.WriteControl(websocket.CloseMessage,payload,deadline) }
+  _=sc.conn.WriteControl(websocket.CloseMessage,payload,deadline)
+  _=sc.Close()
+ }
+}
+
 func (h *Hub) MembersOnline(code string) []string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -280,6 +298,15 @@ func (h *Hub) MembersOnline(code string) []string {
 		members = append(members, mid)
 	}
 	return members
+}
+
+// ConnectionCount returns the number of playback transports, not member identities.
+func (h *Hub) ConnectionCount() int {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	count := 0
+	for _, room := range h.sockets { count += len(room) }
+	return count
 }
 
 func (h *Hub) ActiveCodes() []string {

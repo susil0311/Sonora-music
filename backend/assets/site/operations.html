@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Control Center · Sonora</title>
+<link rel="icon" type="image/svg+xml" href="/assets/site/sonora-favicon.svg?v=orbit">
+<link rel="stylesheet" href="/assets/site/home.css?v=23">
+<link rel="stylesheet" href="/assets/site/site-polish.css?v=3">
+<link rel="stylesheet" href="/assets/site/premium.css?v=1">
+<script src="/assets/site/theme.js?v=1" defer></script>
+<script src="/assets/site/operations.js?v=1" defer></script>
+</head>
+<body class="signature">
+<header class="wrap subpage-header">
+<a class="brand" href="/"><img alt="" src="/assets/site/sonora-mark.svg?v=orbit" width="40" height="40">Sonora</a>
+<nav aria-label="Main"><a href="/status">Public status</a><a href="/">Website</a></nav>
+<button id="theme" hidden type="button" aria-label="Use light theme">☼</button>
+</header>
+<main class="wrap service-page operations">
+<div class="service-heading"><div><h1>Control <em>center.</em></h1><p>Service health and performance · read-only</p></div><button id="ops-refresh" class="button ghost" type="button" hidden>Refresh</button></div>
+<p id="ops-stamp" class="ops-stamp" role="status">Waiting for an authenticated server snapshot.</p>
+<noscript><p>Enable JavaScript to load metrics or use the authenticated <a href="/api/control">JSON endpoint</a>.</p></noscript>
+<div class="ops-grid">
+<section class="ops-card ops-wide"><h2>Availability</h2><div class="service-list">
+<div><span>Website</span><strong data-status-key="website" data-state="checking">—</strong></div>
+<div><span>Listen Together</span><strong data-status-key="rooms" data-state="checking">—</strong></div>
+<div><span>Whispers inbox</span><strong data-status-key="whispers" data-state="checking">—</strong></div>
+</div><p class="ops-muted" id="maintenance-note">—</p></section>
+<section class="ops-card"><h2>Listening now</h2><div class="ops-numbers"><div><strong data-metric="parties">—</strong><span>Rooms</span></div><div><strong data-metric="members">—</strong><span>Members</span></div><div><strong data-metric="playbackSockets">—</strong><span>Playback sockets</span></div></div></section>
+<section class="ops-card"><h2>Whispers</h2><div class="ops-numbers"><div><strong data-metric="inboxConnections">—</strong><span>Live sockets</span></div><div><strong data-metric="inboxRequests">—</strong><span>Requests</span></div><div><strong data-metric="inboxErrors">—</strong><span>Server errors</span></div><div><strong data-metric="inboxMeanMs">—</strong><span>Mean request time</span></div></div><p class="ops-muted">Cumulative since process start.</p></section>
+<section class="ops-card"><h2>Inbox storage</h2><dl class="ops-details"><div><dt>Mode</dt><dd data-metric="storageMode">—</dd></div><div><dt>Probe</dt><dd data-metric="storageState">—</dd></div><div><dt>Connections (open / in use / idle)</dt><dd data-metric="pool">—</dd></div><div><dt>Pool waits</dt><dd data-metric="waitCount">—</dd></div><div><dt>Probe duration</dt><dd data-metric="probeMs">—</dd></div></dl><p class="ops-muted">Storage probe checks availability, not backup integrity or write durability.</p></section>
+<section class="ops-card"><h2>Runtime</h2><dl class="ops-details"><div><dt>Build</dt><dd data-metric="version">—</dd></div><div><dt>Uptime</dt><dd data-metric="uptime">—</dd></div><div><dt>Go version</dt><dd data-metric="goVersion">—</dd></div><div><dt>Go CPU capacity</dt><dd data-metric="cpuCapacity">—</dd></div><div><dt>Go heap / runtime memory</dt><dd data-metric="memory">—</dd></div><div><dt>Goroutines</dt><dd data-metric="goroutines">—</dd></div></dl><p class="ops-muted">For CPU utilization, process RSS, deployment and backup history, use Railway.</p></section>
+<section class="ops-card ops-wide"><h2>Playback &amp; chat performance</h2><p class="ops-muted" id="interval-note">Waiting for the first complete 60-second interval.</p><div class="ops-numbers"><div><strong data-metric="rtt">—</strong><span>RTT over 250 ms / samples</span></div><div><strong data-metric="drift">—</strong><span>Drift over 1.5 s / samples</span></div><div><strong data-metric="delayed">—</strong><span>Frames queued over 100 ms</span></div><div><strong data-metric="batched">—</strong><span>Frames saved by batching</span></div><div><strong data-metric="dropped">—</strong><span>Expired or dropped effects</span></div><div><strong data-metric="chatOpens">—</strong><span>Chat socket opens</span></div><div><strong data-metric="chatShed">—</strong><span>Chat effects shed</span></div><div><strong data-metric="chatBacklogs">—</strong><span>Chat backlogs</span></div><div><strong data-metric="throttled">—</strong><span>Throttled social frames</span></div></div></section>
+</div>
+<div class="service-note"><strong>Operational boundaries</strong><p>Keep one replica for online rooms. Maintenance pauses new room creation; existing rooms can continue until a restart. Change environment settings and manage backups in Railway. Manage Hidden Sessions using its separate authenticated editor. No conversations, account details or tokens are exposed here.</p></div>
+</main>
+<footer class="wrap"><a href="/status">Public status</a><a href="/privacy">Privacy Policy</a></footer>
+</body>
+</html>

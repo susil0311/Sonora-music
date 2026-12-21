@@ -70,6 +70,9 @@ func main() {
 	go logPerformance()
 	go startHeartbeatTicker()
 	go startPresenceSweeper()
+	monitorCtx, stopMonitor := context.WithCancel(context.Background())
+	defer stopMonitor()
+	go monitorStorage(monitorCtx)
 
 	mux := http.NewServeMux()
 
@@ -124,6 +127,9 @@ func main() {
 		if err != nil && !errors.Is(err, http.ErrServerClosed) { log.Fatalf("Server stopped: %v", err) }
 	case <-ctx.Done():
 		draining.Store(true)
+		stopMonitor()
+		close(inboxDrain)
+		hubInst.CloseForRestart()
 		log.Printf("Sonora is draining connections")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
@@ -456,6 +462,11 @@ func handleLiveBadge(w http.ResponseWriter, r *http.Request) {
 
 func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 	if !acceptRoomTraffic(w) { return }
+	if roomMaintenance() {
+		w.Header().Set("Retry-After", "60")
+		jsonError(w,http.StatusServiceUnavailable,"maintenance","New online rooms are temporarily paused. Existing rooms can continue.")
+		return
+	}
 	if !createLimiter.Allow(clientIP(r)) {
 		w.Header().Set("Retry-After", "60")
 		jsonError(w, http.StatusTooManyRequests, "create_rate_limited", "Room creation limit reached. Please try again shortly.")
@@ -858,6 +869,11 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Printf("WebSocket upgrade failed: %v", err)
+		return
+	}
+	if draining.Load() {
+		_ = conn.WriteControl(websocket.CloseMessage,websocket.FormatCloseMessage(websocket.CloseServiceRestart,"Sonora is restarting"),time.Now().Add(time.Second))
+		_ = conn.Close()
 		return
 	}
 	conn.SetReadLimit(config.WebSocketMaxBytes)

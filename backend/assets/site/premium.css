@@ -1,0 +1,94 @@
+/* Theme-aware Sonora identity and responsive editorial rhythm. */
+.signature { --paper:#141316; --surface:#201f23; --ink:#f9f6f3; --accent:#ff9da9; background:radial-gradient(ellipse 65% 620px at 82% 18%,#a42c4c27,transparent),var(--paper) }
+[data-theme=light] .signature { --paper:#faf7f3; --surface:#fffdfa; --ink:#201d20; --accent:#a62340; background:radial-gradient(ellipse 65% 620px at 82% 18%,#ce708a21,transparent),var(--paper) }
+.signature .brand { font-family:Fraunces,Georgia,serif; font-style:italic; font-weight:600; letter-spacing:-.045em; font-size:30px; }
+.signature .brand img { filter:brightness(0) invert(1); }
+[data-theme=light] .signature .brand img { filter:brightness(0); }
+.signature .hero h1 { font-size:clamp(58px,6.7vw,96px); line-height:1.02; }
+.signature .hero h1 em { display:inline-block; }
+.signature .hero .devices { isolation:isolate; }
+.signature .hero .devices .rear { filter:saturate(.85); }
+.signature .hero .actions .primary { box-shadow:0 9px 26px #b83c4d20; }
+.signature .feature-grid article { box-shadow:0 7px 30px #00000007; }
+.signature .feature-grid article:not(.spot) { background:linear-gradient(150deg,var(--surface),var(--paper)); }
+.signature .feature-grid .spot-1 { background:linear-gradient(130deg,#43283d,#1e202a); }
+.signature .feature-grid .spot-2 { background:linear-gradient(135deg,#eac7c9,#f7e4d9); }
+.signature .dedicated { background:var(--surface); border:1px solid var(--line); border-radius:32px; padding:clamp(22px,4.5vw,58px); }
+.signature .dedicated h1 { font-size:clamp(46px,6vw,82px); }
+.signature .dedicated .room-join-panel { border:1px solid var(--line); border-radius:24px; padding:clamp(16px,2vw,28px); background:var(--paper); min-width:0; }
+.signature .room-join-panel h2 { font-size:24px; margin-bottom:14px; }
+.signature .room-join-panel .stats { margin-inline:0; }
+.signature .room-join-panel .code-label { font-weight:650; }
+.room-service-link { display:inline-flex; align-items:center; gap:7px; font-size:13px; color:var(--muted); margin-top:14px; }
+.room-service-link strong { color:var(--ink); }
+.room-service-link[data-state=available] strong { color:#3e9b71; }
+.room-service-link[data-state=maintenance] strong,.room-service-link[data-state=unknown] strong { color:var(--accent); }
+.room-options { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-block:22px 56px; }
+.room-options article { padding:clamp(20px,3vw,32px); border:1px solid var(--line); border-radius:24px; background:var(--surface); }
+.room-options h3 { font-size:25px; margin-bottom:10px; }
+.room-options ul { padding-left:20px; font-size:14px; line-height:1.7; color:var(--muted); }
+.room-options .button { margin-top:12px; width:fit-content; }
+.signature .room-demo { --accent:#f5b9cb; background:radial-gradient(ellipse at 14% 6%,#934d6338,transparent 65%),#1d1b23; border-color:#f7c3cf24; }
+.signature .demo-top { padding-bottom:14px; border-bottom:1px solid #ffffff14; }
+.signature .demo-top > span:first-child { font-size:17px; font-weight:750; letter-spacing:-.035em; }
+.signature .demo-track { margin-top:14px; background:#ffffff09; padding:10px; border-radius:18px; }
+.signature .chat-tabs { padding:4px; background:#ffffff08; border-radius:14px; }
+.signature .chat-tabs button { flex:1; border-color:transparent; }
+.signature .chat-tabs button[aria-pressed=true] { background:#f7c6d2; color:#39202d; }
+.signature .chat-line span,.signature .direct-demo p { border:1px solid #ffffff0b; }
+.signature .room-demo .mine { background:#704960; }
+.signature .demo-tools { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+.signature .demo-tools button { padding:8px 12px; border-radius:18px; border:1px solid #ffffff24; font-size:12px; }
+.signature .demo-tools button:hover { background:#ffffff15; }
+.signature .sent-list { max-height:160px; }
+.media-still { display:block; width:100%; height:auto; border-radius:inherit; pointer-events:none; }
+.media-note { position:absolute; z-index:2; left:12px; right:12px; bottom:14px; background:#17151be8; color:#fff; text-align:center; padding:7px; font-size:11px; border-radius:12px; pointer-events:none; }
+.service-page { max-width:900px; padding-block:clamp(40px,6vw,80px); }
+.service-heading { display:flex; align-items:end; justify-content:space-between; gap:18px; margin-bottom:24px; }
+.service-heading h1 { font-size:clamp(46px,7vw,76px); margin:0 0 12px; }
+.service-heading p { font-size:15px; }
+.service-heading .button { min-height:44px; }
+.status-card { padding:clamp(20px,4vw,32px); background:var(--surface); }
+.status-card h2 { font-size:clamp(26px,4vw,36px); }
+.status-card p { max-width:none; }
+.service-list { margin-top:20px; }
+.service-list > div { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 0; border-bottom:1px solid var(--line); font-size:14px; }
+.service-list strong { font-size:12px; border:1px solid var(--line); border-radius:18px; padding:5px 10px; text-align:center; font-weight:700; text-transform:capitalize; }
+.service-list strong[data-state=available] { color:#3e9b71; }
+.service-list strong:is([data-state=maintenance],[data-state=unavailable],[data-state=restarting],[data-state=unknown]) { color:var(--accent); }
+.service-list strong:is([data-state=disabled],[data-state=checking],[data-state=configured]) { color:var(--muted); }
+.status-card .status-metrics strong { font-variant-numeric:tabular-nums; }
+.status-card small { display:block; margin-top:16px; font-size:12px; color:var(--muted); }
+.service-note { border:1px solid var(--line); border-radius:20px; padding:22px; margin-block:20px; }
+.service-note p { max-width:none; font-size:14px; margin-block:8px 12px; }
+.service-note .button { width:fit-content; min-height:44px; }
+.operations { max-width:1160px; }
+.ops-stamp { max-width:none; font-size:13px; margin-bottom:20px; }
+.ops-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.ops-card { padding:clamp(18px,3vw,28px); min-width:0; background:var(--surface); border:1px solid var(--line); border-radius:24px; }
+.ops-card h2 { font-size:23px; margin-bottom:14px; }
+.ops-wide { grid-column:1/-1; }
+.ops-numbers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr)); gap:10px; }
+.ops-numbers div { border:1px solid var(--line); background:var(--paper); border-radius:15px; padding:12px; }
+.ops-numbers strong { display:block; font-size:clamp(20px,3vw,29px); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.ops-numbers span,.ops-muted { font-size:12px; color:var(--muted); }
+.ops-muted { margin:12px 0; max-width:none; }
+.ops-details { margin:0; }
+.ops-details div { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); font-size:13px; }
+.ops-details dt { color:var(--muted); }
+.ops-details dd { margin:0; text-align:right; font-weight:650; overflow-wrap:anywhere; min-width:0; }
+@media(max-width:700px) {
+ .signature .brand { font-size:26px; }
+ .signature .hero h1 { font-size:clamp(46px,10vw,68px); }
+ .room-options,.ops-grid { grid-template-columns:1fr; }
+ .service-heading { align-items:start; flex-direction:column; }
+ .service-heading .button { align-self:start; }
+}
+@media(prefers-reduced-motion:reduce) { .signature *, .signature *::before, .signature *::after { animation-duration:.01ms!important; transition-duration:.01ms!important; scroll-behavior:auto!important; } }
+video.media-failed { display:none!important; }
+.card-example { position:relative; }
+.subpage-header .brand,.invite-page .brand { font-family:Fraunces,Georgia,serif; font-weight:600; font-style:italic; }
+.subpage-header .brand img,.invite-page .brand img { filter:brightness(0) invert(1); }
+[data-theme=light] :is(.subpage-header,.invite-page) .brand img { filter:brightness(0); }
+.signature .service-list strong[data-state=available],.signature .room-service-link[data-state=available] strong { color:#82d7af; }
+[data-theme=light] .signature .service-list strong[data-state=available],[data-theme=light] .signature .room-service-link[data-state=available] strong,[data-theme=light] .signature .status-card[data-healthy=true] h2 { color:#226d46; }

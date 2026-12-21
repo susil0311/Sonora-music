@@ -38,6 +38,8 @@ type socialData struct {
 var socialName = regexp.MustCompile("^[a-z][a-z0-9_]{2,23}$")
 var socialSecret = regexp.MustCompile("^[a-f0-9]{64}$")
 var socialLock sync.Mutex
+// Bound queued inbox work so a slow database cannot accumulate unbounded goroutines.
+var inboxAdmission=make(chan struct{},64)
 var inboxRequests,inboxFailures,inboxNanos atomic.Uint64
 var socialLimit = newIPRateLimiter(time.Minute, 90, 4096)
 var socialSignup = newIPRateLimiter(time.Hour, 10, 4096)
@@ -63,18 +65,24 @@ func socialSave(file string,d socialData) error {
 }
 func socialAPI(w http.ResponseWriter,r *http.Request) {
  w.Header().Set("Cache-Control","no-store")
+ if draining.Load(){w.Header().Set("Retry-After","15");http.Error(w,"Sonora is restarting",503);return}
  file:=os.Getenv("SONORA_INBOX_FILE")
  start:=time.Now();inboxRequests.Add(1)
  defer func(){inboxNanos.Add(uint64(time.Since(start)));if n:=inboxRequests.Load();n%100==0{log.Printf("whispers requests=%d failures=%d",n,inboxFailures.Load())}}()
  fail:=func(code int){if code>=500{inboxFailures.Add(1)};http.Error(w,http.StatusText(code),code)}
  if file=="" && os.Getenv("SONORA_INBOX_DATABASE_URL")=="" {fail(503);return}
  if !socialLimit.Allow(clientIP(r)){fail(429);return}
- var q struct{ Action,Name,Peer,Key,Body,Topic,Display,Avatar,Listening,Taste,Push,Revision,ID,Target,Track,After string; Summary,ThreadOnly,ShowOnline,ShowLastSeen,Muted bool; TTL,Seen int64; Limit int }
- if json.NewDecoder(http.MaxBytesReader(w,r.Body,1500000)).Decode(&q)!=nil || !socialName.MatchString(q.Name){fail(400);return}
  token:=r.Header.Get("X-Sonora-Inbox")
  if !socialSecret.MatchString(token){fail(401);return}
  hash:=sha256.Sum256([]byte(token))
  auth:=hex.EncodeToString(hash[:])
+ select{
+ case inboxAdmission<-struct{}{}:defer func(){<-inboxAdmission}()
+ default:w.Header().Set("Retry-After","2");fail(503);return
+ }
+ ctx,cancel:=context.WithTimeout(r.Context(),12*time.Second);defer cancel()
+ var q struct{ Action,Name,Peer,Key,Body,Topic,Display,Avatar,Listening,Taste,Push,Revision,ID,Target,Track,After string; Summary,ThreadOnly,ShowOnline,ShowLastSeen,Muted bool; TTL,Seen int64; Limit int }
+ if json.NewDecoder(http.MaxBytesReader(w,r.Body,1500000)).Decode(&q)!=nil || !socialName.MatchString(q.Name){fail(400);return}
  socialLock.Lock()
  locked:=true
  defer func(){if locked{socialLock.Unlock()}}()
@@ -84,9 +92,11 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
  if q.Peer<q.Name{pair=q.Peer+":"+q.Name}
  loadPair:=pair
  if q.Action=="typing"{loadPair=""}
- tx,err:=inboxLoad(file,q.Name,q.Peer,loadPair,&d)
+ if ctx.Err()!=nil{fail(503);return}
+ tx,err:=inboxLoadContext(ctx,file,q.Name,q.Peer,loadPair,&d)
  if tx!=nil{defer tx.Rollback()}
- if err!=nil || d.Users==nil || d.Mail==nil{fail(500);return}
+ if err!=nil {w.Header().Set("Retry-After","2");fail(503);return}
+ if d.Users==nil || d.Mail==nil{fail(500);return}
  u:=d.Users[q.Name]
  if q.Action=="register" && u==nil {
   if !socialSignup.Allow(clientIP(r)) || (tx==nil && len(d.Users)>=100) {fail(429);return}
@@ -220,7 +230,7 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
  // Release the read transaction before querying summaries on the pool.
  if tx!=nil {tx.Rollback()}
  if !q.ThreadOnly || q.Peer=="" {
-  unread, summaries, summaryErr:=inboxSummaries(q.Name,u,&d,tx!=nil,q.Summary && q.Peer=="",now)
+  unread, summaries, summaryErr:=inboxSummaries(ctx,q.Name,u,&d,tx!=nil,q.Summary && q.Peer=="",now)
   if summaryErr!=nil {fail(500);return}
   result["unread"]=unread
   if q.Summary && q.Peer==""{result["conversations"]=summaries}
@@ -251,7 +261,7 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
      }
     }
    }
-   page,e:=inboxHydrate(pair,mail,tx!=nil);if e!=nil{fail(500);return}
+   page,e:=inboxHydrateContext(ctx,pair,mail,tx!=nil);if e!=nil{fail(500);return}
    result["mail"]=page
   }
  }
@@ -280,13 +290,13 @@ type inboxSummary struct{
  Display,Avatar,Key,Body,From string
  At,Expires int64
 }
-func inboxSummaries(name string,u *socialUser,d *socialData,postgres,details bool,now int64)(map[string]int,map[string]inboxSummary,error){
+func inboxSummaries(ctx context.Context,name string,u *socialUser,d *socialData,postgres,details bool,now int64)(map[string]int,map[string]inboxSummary,error){
  unread:=map[string]int{}
  summaries:=map[string]inboxSummary{}
  ids:=make([]string,0,len(u.Links))
  for id,status:=range u.Links{if status=="friend"{ids=append(ids,id)}}
  sort.Strings(ids)
- if postgres{return inboxSQLSummaries(name,u,ids,details,now)}
+ if postgres{return inboxSQLSummaries(ctx,name,u,ids,details,now)}
  for _,id:=range ids{
   pair:=id+":"+name;if id>name{pair=name+":"+id}
   s:=inboxSummary{}
@@ -311,14 +321,10 @@ func inboxMonitor(w http.ResponseWriter,r *http.Request){
  if token=="" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")),[]byte("Bearer "+token))!=1{http.NotFound(w,r);return}
  req:=inboxRequests.Load();var avg uint64
  if req>0{avg=inboxNanos.Load()/req/1000000}
- socialLock.Lock()
- sockets:=0;for _,v:=range inboxSockets{sockets+=len(v)}
- db:=inboxDB
- socialLock.Unlock()
- state:="file"
- if os.Getenv("SONORA_INBOX_DATABASE_URL")!=""{state="postgres"}
- ready:=state=="file" && os.Getenv("SONORA_INBOX_FILE")!=""
- if db!=nil{ctx,cancel:=context.WithTimeout(r.Context(),2*time.Second);ready=db.PingContext(ctx)==nil;cancel()}
+ sockets:=inboxConnections.Load()
+ health:=currentStorage()
+ state:=health.Mode
+ ready:=health.State=="available"||health.State=="configured"
  w.Header().Set("Cache-Control","no-store");w.Header().Set("Content-Type","application/json")
  json.NewEncoder(w).Encode(map[string]any{"ready":ready,"storage":state,"requests":req,"serverErrors":inboxFailures.Load(),"meanMs":avg,"liveConnections":sockets})
 }

@@ -2,12 +2,16 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"fmt"
 	"html/template"
+	"io"
 	"net/http"
-	"os"
 	"net/url"
+	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/susil0311/Sonora-music/backend/codes"
@@ -38,6 +42,9 @@ func registerLanding(mux *http.ServeMux) {
 	mux.HandleFunc("GET /terms", handlePolicy)
 	mux.HandleFunc("GET /status", handleStatusPage)
 	mux.HandleFunc("GET /readyz", handleReadyz)
+	mux.HandleFunc("GET /api/site/status", handleServiceHealth)
+	mux.HandleFunc("GET /control", handleOperations)
+	mux.HandleFunc("GET /api/control", handleOperationsAPI)
 }
 
 func handlePolicy(w http.ResponseWriter, r *http.Request) {
@@ -49,6 +56,8 @@ func handlePolicy(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = policyPage.Execute(w, title)
 }
+
+var landingETags sync.Map
 
 func handleLandingAsset(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
@@ -67,19 +76,37 @@ func handleLandingAsset(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/webp")
 	case "stan.jpg", "apple-canvas.jpg", "mun-andhi.jpg", "screen-home.jpg", "screen-player.jpg", "screen-library.jpg", "screen-pipeline.jpg", "screen-integrations.jpg", "screen-together.jpg", "screen-whispers.jpg", "lyrics-55.jpg", "lyrics-56.jpg":
 		w.Header().Set("Content-Type", "image/jpeg")
-	case "experience.js", "invite-qr.js", "invite.js", "availability.js", "home.css", "home.js", "site-polish.css", "theme.js", "no-script.css", "status.js":
+	case "experience.js", "invite-qr.js", "invite.js", "availability.js", "home.css", "home.js", "site-polish.css", "theme.js", "no-script.css", "status.js", "operations.js", "premium.css":
 	default:
 		http.NotFound(w, r)
 		return
 	}
-	data, err := landingFiles.ReadFile(dir + name)
+	file, err := landingFiles.Open(dir + name)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
+	defer file.Close()
+	var reader io.ReadSeeker
+	if seekable, ok := file.(io.ReadSeeker); ok {
+		reader = seekable
+	} else {
+		data, err := io.ReadAll(file)
+		if err != nil { http.NotFound(w,r); return }
+		reader = bytes.NewReader(data)
+	}
+	key := dir + name
+	tag, ok := landingETags.Load(key)
+	if !ok {
+		hash := sha256.New()
+		if _, err := io.Copy(hash,reader); err != nil { http.Error(w,"Asset unavailable",500); return }
+		if _, err := reader.Seek(0,io.SeekStart); err != nil { http.Error(w,"Asset unavailable",500); return }
+		tag, _ = landingETags.LoadOrStore(key,fmt.Sprintf(`"%x"`,hash.Sum(nil)))
+	}
+	w.Header().Set("ETag",tag.(string))
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
+	http.ServeContent(w, r, name, time.Time{}, reader)
 }
 
 // Resolve only links for this service, not unrelated hosts that happen to use the same code.
@@ -119,5 +146,7 @@ var statusPage = template.Must(publicTemplate("status.html").ParseFS(landingFile
 func handleStatusPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = statusPage.Execute(w, struct { Ready bool; Parties, Members int }{!draining.Load(), store.Len(), store.MemberCount()})
+	_ = statusPage.Execute(w, serviceHealth())
 }
+
+var operationsPage = template.Must(publicTemplate("operations.html").ParseFS(landingFiles,"assets/site/operations.html"))

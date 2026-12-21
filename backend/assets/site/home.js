@@ -181,6 +181,7 @@ const roomDemo = document.querySelector('.room-demo');
 const visible = new Set();
 const manual = new WeakSet();
 const startButtons = new WeakMap();
+const stills = new WeakMap();
 
 function ensureVideoSource(video) {
   if (!video.getAttribute('src') && video.dataset.src) video.src = video.dataset.src;
@@ -189,6 +190,13 @@ function refreshVideo(video) {
   const shown = visible.has(video) && !document.hidden && !video.hidden;
   const suspended = conserve() && !manual.has(video);
   const start = startButtons.get(video);
+  const still = stills.get(video);
+  if (still) {
+    still.img.hidden = still.note.hidden = video.hidden;
+    still.sound.hidden = true;
+    if (start) start.hidden = true;
+    return;
+  }
   if (start) start.hidden = video.hidden || !suspended;
   if (!shown || suspended) {
     video.pause();
@@ -372,6 +380,21 @@ audio?.addEventListener('play', () => muteDemos());
 for (const video of demos) {
   const button = video.nextElementSibling;
   if (!button?.matches('.sound')) continue;
+  video.addEventListener('error', () => {
+    if (stills.has(video)) return;
+    const img = document.createElement('img');
+    img.className = 'media-still';
+    img.src = video.poster;
+    img.alt = video.getAttribute('aria-label') + ' · still preview';
+    img.draggable = false;
+    const note = document.createElement('span');
+    note.className = 'media-note';
+    note.textContent = 'Still preview · video unavailable';
+    button.after(img,note);
+    stills.set(video,{img,note,sound:button});
+    video.classList.add('media-failed');
+    refreshVideo(video);
+  });
   // The app tour uses a single sound control. Keep the separate card preview unchanged.
   if (!video.closest('.tour-phone')) {
     const start = document.createElement('button');
@@ -549,6 +572,16 @@ function applyReleases(releases, links) {
 const downloadLinks = document.querySelectorAll('.package a');
 if (downloadLinks.length) {
   (async () => {
+    // Reuse only fresh public release metadata within this browser tab. A failed
+    // fetch deliberately falls back to the releases page, not stale APK URLs.
+    const key = 'sonora-public-releases-v1';
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(key) || 'null');
+      if (cached && Date.now() - cached.at >= 0 && Date.now() - cached.at < 300000 && Array.isArray(cached.releases)) {
+        applyReleases(cached.releases,downloadLinks);
+        return;
+      }
+    } catch {}
     try {
       const response = await fetch('https://api.github.com/repos/susil0311/Sonora-music/releases?per_page=20',
         {credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
@@ -556,6 +589,13 @@ if (downloadLinks.length) {
       const releases = await response.json();
       if (!Array.isArray(releases)) throw Error('Invalid release data');
       applyReleases(releases,downloadLinks);
+      try {
+        const compact = releases.filter(stableRelease).slice(0,20).map(r=>({
+          tag_name:r.tag_name,published_at:r.published_at,body:(r.body||'').slice(0,900),
+          draft:false,prerelease:false,assets:r.assets.map(a=>({name:a.name,size:a.size,browser_download_url:a.browser_download_url}))
+        }));
+        sessionStorage.setItem(key,JSON.stringify({at:Date.now(),releases:compact}));
+      } catch {}
     } catch {
       document.querySelector('#version').textContent = 'Could not check downloads · visit GitHub Releases';
     }

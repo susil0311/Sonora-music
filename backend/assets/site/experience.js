@@ -44,7 +44,9 @@
     log.className = 'sent-list';
     log.setAttribute('role','log');
     composer.before(log);
+    const tools = $('.demo-tools');
     composer.hidden = tabs.hidden = false;
+    if (tools) tools.hidden = false;
     const threads = [[],[]], drafts = ['',''];
     let current = 0;
     function render() {
@@ -63,6 +65,7 @@
       [...tabs.children].forEach(el => el.setAttribute('aria-pressed', el === button));
       $('.direct-demo').hidden = !i;
       $('.chat-line').hidden = !!i;
+      if (tools) tools.hidden = !!i;
       render();
     });
     function send() {
@@ -71,9 +74,17 @@
       threads[current].push(stamp + input.value.trim());
       if (threads[current].length > 8) threads[current].shift();
       input.value = '';
+      drafts[current] = '';
       render();
       if (motionOK()) log.lastChild.animate?.([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],220);
     }
+    if (tools) tools.querySelectorAll('button').forEach(button => button.onclick = () => {
+      if (current) return;
+      const stamp = $('.demo-timeline time').textContent;
+      threads[0].push(button.dataset.demoAction === 'moment' ? '♫ Munbe Vaa · ' + stamp : '♪ Requested next: Afterglow (sample)');
+      if (threads[0].length > 8) threads[0].shift();
+      render();
+    });
     composer.querySelector('button').onclick = send;
     input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) send(); };
   }
@@ -175,20 +186,30 @@
     if (document.hidden || busy) return;
     busy = true;
     try {
-      const response = await fetch('/readyz',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      const response = await fetch('/api/site/status',{cache:'no-store',signal:AbortSignal.timeout(8000)});
       if (!response.ok) throw Error('Service unavailable');
-      const {parties,members} = await response.json();
+      const {parties,members,rooms} = await response.json();
+      const service = $('.room-service-link');
+      if (service) {
+        service.dataset.state = rooms;
+        service.querySelector('strong').textContent = rooms === 'available' ? 'Online rooms available' : rooms === 'maintenance' ? 'New rooms paused' : 'Server restarting';
+      }
       document.querySelector('.stats').dataset.status = 'current';
       if (Number.isInteger(parties) && Number.isInteger(members)) {
         const values = document.querySelectorAll('.stats b');
         values[0].textContent = parties;
         values[1].textContent = members;
       }
-    } catch { document.querySelector('.stats').dataset.status = 'stale'; }
+    } catch {
+      document.querySelector('.stats').dataset.status = 'stale';
+      const service = $('.room-service-link');
+      if (service) { service.dataset.state='unknown'; service.querySelector('strong').textContent='Check server status'; }
+    }
     finally { busy = false; }
   }
   document.addEventListener('visibilitychange',refreshStats);
   setInterval(refreshStats,30000);
+  refreshStats();
 })();
 
 (() => {

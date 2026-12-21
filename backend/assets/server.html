@@ -20,9 +20,10 @@
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/assets/site/home.css?v=23">
   <link rel="stylesheet" href="/assets/site/site-polish.css?v=3">
+  <link rel="stylesheet" href="/assets/site/premium.css?v=1">
   <script src="/assets/site/theme.js?v=1" defer></script>
-  <script src="/assets/site/home.js?v=22" defer></script>
-  <script src="/assets/site/experience.js?v=3" defer></script>
+  <script src="/assets/site/home.js?v=23" defer></script>
+  <script src="/assets/site/experience.js?v=4" defer></script>
   <noscript><link rel="stylesheet" href="/assets/site/no-script.css"></noscript>
 </head>
 <body id="top" class="signature">
@@ -55,7 +56,7 @@
 </svg>
 <header class="wrap">
   <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/site/sonora-mark.svg?v=orbit" width="40" height="40">Sonora</a>
-  <nav aria-label="Main" id="nav-links"><a href="/#features">Explore</a><a href="/listen-together">Listen Together</a><a href="/#changelog">What’s new</a><a href="/#support">Support</a><a href="/#download" class="nav-download">Download</a>
+  <nav aria-label="Main" id="nav-links"><a href="/#features">Explore</a><a href="/listen-together">Listen Together</a><a href="/#changelog">What’s new</a><a href="/status">Status</a><a href="/#download" class="nav-download">Download</a>
     {{if development}}<button type="button" data-coming-soon aria-live="polite" class="mobile-source">GitHub</button>{{else}}<a class="mobile-source" href="https://github.com/susil0311/Sonora-music">GitHub</a>{{end}}
   </nav>
   {{if .Listen}}{{else}}<a class="mobile-room" href="/listen-together">Join room</a>{{end}}
@@ -71,14 +72,15 @@
       <h1>One queue,<br><em>anywhere.</em></h1>
       <p>Enter a friend’s online room code or invite link. You’ll confirm in Sonora before joining.</p>
     </div>
-    <div>
+    <div class="room-join-panel">
+      <h2>Join an online room</h2>
       <label for="room-code" class="code-label">Room code or invite link</label>
       <form method="get" action="/join" role="search" aria-label="Find a listening room">
         <div class="codebox">
         <input id="room-code" name="code" aria-describedby="error" aria-label="Room code or invite link" placeholder="Code or link" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2048" required>
         <div class="cells" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         </div>
-        <button class="button">Join <svg><use href="#arrow"/></svg></button>
+        <button class="button">Find room <svg><use href="#arrow"/></svg></button>
       </form>
       <div id="error" role="alert">{{if .Invalid}}Enter a six-character room code or paste an invite link.{{end}}</div>
       <div id="join-state" role="status"></div>
@@ -87,15 +89,14 @@
         <small>Scanned on this device</small>
       </div>
       <div class="stats" aria-label="Online server activity"><span>Online rooms <b>{{.Parties}}</b></span><span>Room members <b>{{.Members}}</b></span></div>
+      <a href="/status" class="room-service-link" data-state="checking"><strong>Check server status</strong> ↗</a>
     </div>
   </section>
-  {{template "whispers"}}
-  <div class="wrap instructions"><h2>Start an online room</h2><p>Open Listen Together in Sonora, create an online room and share your invite. Friends can paste the link or six-character code above, then open Sonora to confirm.</p>{{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download Sonora</button>{{else}}<a class="button ghost" href="/#download">Download Sonora</a>{{end}}</div>
-  <section class="wrap panel" id="nearby-guide" aria-labelledby="nearby-guide-title">
-    <h3 id="nearby-guide-title">Listening nearby?</h3>
-    <p>Open <strong>Listen Together → Nearby</strong> in the Android app. Connect both devices to the same compatible Wi-Fi network or hotspot, discover a room or scan its Nearby QR invitation in Sonora, and compare the pairing code.</p>
-    <p>Nearby rooms need no public room server or Google account. Streaming a catalogue track may still need internet access. Nearby invitations must be opened in the app, not this online room form.</p>
+  <section class="wrap room-options" aria-label="Ways to listen together">
+    <article><h3>Start an online room</h3><p>Listen from anywhere with an online room.</p><ul><li>Open Listen Together in Sonora and sign in.</li><li>Create a room and share its invite link or six-character code.</li><li>Friends open Sonora and confirm before joining.</li></ul>{{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download Sonora</button>{{else}}<a class="button ghost" href="/#download">Get Sonora</a>{{end}}</article>
+    <article id="nearby-guide" aria-labelledby="nearby-guide-title"><h3 id="nearby-guide-title">Listening nearby?</h3><p>Share the same Wi-Fi or hotspot — no public room server or Google account needed.</p><ul><li>Open <strong>Listen Together → Nearby</strong> in the Android app.</li><li>Discover a room or scan its Nearby QR invitation.</li><li>Compare the pairing code to connect.</li></ul><p>Nearby invitations must be opened in the app. Streaming catalogue tracks may still require internet.</p></article>
   </section>
+  {{template "whispers"}}
   {{else}}
   <section class="hero wrap" aria-labelledby="title">
     <div class="copy">
@@ -175,7 +176,7 @@
     </div>
     <div>
       <h2>Take a <em>tour.</em></h2>
-      <p class="tour-caption">App previews from earlier builds; the latest screens may differ.</p>
+      <p class="tour-caption">Explore the experience. Older screenshots and interactive room concepts may differ from the latest build.</p>
       <div class="choices" aria-label="Explore app screens" role="group">
         <button data-screen="lyrics" aria-pressed="true"><svg aria-hidden="true"><use href="#i-lyrics"/></svg>Lyrics</button>
         <button data-screen="canvas" aria-pressed="false"><svg aria-hidden="true"><use href="#i-canvas"/></svg>Animated artwork</button>
@@ -392,11 +393,11 @@
       <div class="eyebrow"><svg aria-hidden="true"><use href="#i-whispers"/></svg> Whispers</div>
       <h2>Hear it.<br><em>Share the moment.</em></h2>
       <p>Send a timestamp to the room or switch to a private conversation. Your friends stay in sync while you chat.</p>
-      <small>Interactive preview · Messages stay on this page.</small>
+      <small>Interactive preview · No real messages are sent.</small>
     </div>
         <div class="room-demo" role="group" aria-label="Simulated listening room">
           <div class="demo-top">
-            <span>Room preview</span>
+            <span>Whispers</span>
             <span class="faces" aria-hidden="true"><b>M</b><b>A</b><b>Y</b></span>
             <span class="demo-sync">3 in sync</span>
           </div>
@@ -413,6 +414,9 @@
           <div class="direct-demo" hidden>
             <div class="peer"><b>A</b><span>Anya<small>Private conversation</small></span></div>
             <p>Save this one for later?</p><p class="mine">Already saved it <span>✓✓</span></p>
+          </div>
+          <div class="demo-tools" hidden aria-label="Music actions">
+            <button type="button" data-demo-action="moment">Share moment</button><button type="button" data-demo-action="request">Request song</button>
           </div>
           <div class="demo-message" hidden><input aria-label="Preview message" placeholder="Try a message…" maxlength="140"><button aria-label="Send preview message">↑</button></div>
         </div>

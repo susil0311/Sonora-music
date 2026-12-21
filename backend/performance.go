@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+ "runtime"
 	"sync/atomic"
 	"time"
 
@@ -34,6 +35,12 @@ func logPerformance() {
 		limits := throttled.Swap(0)
 		rtt, slow := rttSamples.Swap(0), highRTT.Swap(0)
 		drift, off := driftSamples.Swap(0), highDrift.Swap(0)
+		var mem runtime.MemStats
+		runtime.ReadMemStats(&mem)
+		lastInterval.Store(&intervalMetrics{CheckedAt:time.Now(), RTTSamples:rtt, SlowRTT:slow,
+			DriftSamples:drift, HighDrift:off, Delayed:delays, Dropped:drops, Batched:saved, Throttled:limits,
+			ChatOpens:opens, ChatShed:shed, ChatBacklogs:stalls, HeapBytes:mem.HeapAlloc, RuntimeBytes:mem.Sys,
+			Goroutines:runtime.NumGoroutine()})
 		if opens+shed+stalls+drops+delays+saved+limits+rtt+slow+drift+off > 0 {
 			log.Printf("sync minute: rtt_gt250ms=%d/%d drift_gt1500ms=%d/%d queued_gt100ms=%d effects_dropped=%d frames_saved=%d social_throttled=%d chat_opens=%d chat_shed=%d chat_backlogs=%d",
 				slow, rtt, off, drift, delays, drops, saved, limits, opens, shed, stalls)
