@@ -14,6 +14,11 @@ class UpgradeBufferPolicyTest {
     }
 
     @Test
+    fun `offline network cannot start an automatic upgrade`() {
+        assertFalse(hasUpgradeBuffer(10_000, 30_000, 1f, null))
+    }
+
+    @Test
     fun `speed and missing timestamps are handled safely`() {
         assertFalse(hasUpgradeBuffer(10_000, 15_999, 2f, false))
         assertTrue(hasUpgradeBuffer(10_000, 16_000, 2f, false))

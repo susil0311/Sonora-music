@@ -10,8 +10,10 @@ internal fun hasUpgradeBuffer(
     positionMs: Long,
     bufferedPositionMs: Long,
     playbackSpeed: Float,
-    metered: Boolean,
+    metered: Boolean?,
 ): Boolean {
+    // Null is offline (or the network has not yet been classified).
+    if (metered == null) return false
     if (positionMs < 0 || bufferedPositionMs < positionMs ||
         !playbackSpeed.isFinite() || playbackSpeed <= 0f) return false
     val minimumMs = if (metered) 6_000L else 3_000L

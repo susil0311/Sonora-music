@@ -1471,7 +1471,7 @@ object AudioCache {
                         fetch(next, 0, PRELOAD_BYTES)
                         // Keep the next opening on mobile data, but do not speculatively
                         // download its entire file. Recheck inside every full-file pass.
-                        if (!AppSettings.meteredConnection.value) fetchWhole(next)
+                        if (AppSettings.meteredConnection.value == false) fetchWhole(next)
                     }
                 }
                 launch {
@@ -1601,8 +1601,8 @@ object AudioCache {
             // [pendingQueue] actually wants read ahead, every further attempt
             // is spent on a track something else now owns, and asking again
             // in five seconds would only be wrong for longer.
-            if (pendingQueue.firstOrNull() != videoId || AppSettings.meteredConnection.value) {
-                TrackLog.d(TAG, "$videoId is no longer the read-ahead target; stopping", about = videoId)
+            if (pendingQueue.firstOrNull() != videoId || AppSettings.meteredConnection.value != false) {
+                TrackLog.d(TAG, "$videoId is no longer the read-ahead target or network is not unmetered; stopping", about = videoId)
                 return
             }
             if (cacheWholeOnce(videoId)) return
@@ -1623,7 +1623,7 @@ object AudioCache {
             // to need several chunks can lose the race partway through one,
             // and a queue change mid-pass is exactly the "the player has it
             // now" case the guard in [fetchWhole] exists for.
-            if (pendingQueue.firstOrNull() != videoId || AppSettings.meteredConnection.value) return false
+            if (pendingQueue.firstOrNull() != videoId || AppSettings.meteredConnection.value != false) return false
             val length = minOf(CHUNK_BYTES, total - position)
             if (cache.getCachedBytes(videoId, position, length) < length) {
                 fetch(videoId, position, length)
