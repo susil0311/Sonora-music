@@ -3,6 +3,9 @@ package main
 import (
  "database/sql"
  "context"
+ "crypto/sha256"
+ "encoding/hex"
+ "strings"
  "encoding/json"
  "os"
  "strconv"
@@ -32,6 +35,7 @@ func inboxLoad(file,name,peer,pair string, d *socialData)(*sql.Tx,error){
   db.SetMaxOpenConns(8);db.SetMaxIdleConns(2);db.SetConnMaxIdleTime(5*time.Minute)
   ctx,cancel:=context.WithTimeout(context.Background(),8*time.Second);defer cancel()
   if _,e=db.ExecContext(ctx,"CREATE TABLE IF NOT EXISTS sonora_inbox (id text PRIMARY KEY, value jsonb NOT NULL)");e!=nil{db.Close();return nil,e}
+  if _,e=db.ExecContext(ctx,"CREATE TABLE IF NOT EXISTS sonora_inbox_attachments (thread text NOT NULL, id text NOT NULL, body text NOT NULL, PRIMARY KEY(thread,id))");e!=nil{db.Close();return nil,e}
   if source:=os.Getenv("SONORA_INBOX_IMPORT");source!=""{
    if e=inboxImport(db,source);e!=nil{db.Close();return nil,e}
   }
@@ -74,6 +78,18 @@ func inboxCommit(tx *sql.Tx,file,pair string,d socialData) error {
  for id,u:=range d.Users{
   if e:=inboxWrite(tx,"u/"+id,u);e!=nil{return e}
  }
+ refs:=make([]string,0)
+ for i:=range d.Mail[pair]{
+  l:=&d.Mail[pair][i]
+  if len(l.Body)>12000{
+   if l.ID==""{l.ID=inboxLetterID(*l)}
+   hash:=sha256.Sum256([]byte(l.Body));l.Attachment=hex.EncodeToString(hash[:])
+   if _,e:=tx.Exec("INSERT INTO sonora_inbox_attachments(thread,id,body) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",pair,l.Attachment,l.Body);e!=nil{return e}
+   l.Body=""
+  }
+  if l.Attachment!=""{refs=append(refs,l.Attachment)}
+ }
+ if _,e:=tx.Exec("DELETE FROM sonora_inbox_attachments WHERE thread=$1 AND NOT(id=ANY($2::text[]))",pair,pq.Array(refs));e!=nil{return e}
  if len(d.Mail[pair])==0 {
   if _,e:=tx.Exec("DELETE FROM sonora_inbox WHERE id=$1","m/"+pair);e!=nil{return e}
  }else if e:=inboxWrite(tx,"m/"+pair,d.Mail[pair]);e!=nil{return e}
@@ -151,4 +167,43 @@ func inboxSQLSummaries(name string,u *socialUser,ids []string,details bool,now i
   if n>0{unread[id]=n};if details{summaries[id]=s}
  }
  return unread,summaries,rows.Err()
+}
+
+func inboxHydrate(pair string,mail []socialLetter,postgres bool)([]socialLetter,error){
+ out:=append([]socialLetter{},mail...)
+ if !postgres{return out,nil}
+ ids:=[]string{}
+ for _,l:=range out{if l.Attachment!=""{ids=append(ids,l.Attachment)}}
+ if len(ids)==0{return out,nil}
+ ctx,cancel:=context.WithTimeout(context.Background(),8*time.Second);defer cancel()
+ rows,e:=inboxDB.QueryContext(ctx,"SELECT id,body FROM sonora_inbox_attachments WHERE thread=$1 AND id=ANY($2::text[])",pair,pq.Array(ids))
+ if e!=nil{return nil,e}
+ defer rows.Close()
+ bodies:=map[string]string{}
+ for rows.Next(){var id,body string;if e=rows.Scan(&id,&body);e!=nil{return nil,e};bodies[id]=body}
+ if e=rows.Err();e!=nil{return nil,e}
+ for i:=range out{if out[i].Attachment!=""{out[i].Body=bodies[out[i].Attachment];if out[i].Body==""{return nil,os.ErrInvalid}}}
+ return out,nil
+}
+func inboxErase(tx *sql.Tx,file,name string,d socialData)error{
+ if tx==nil{
+  delete(d.Users,name)
+  for _,u:=range d.Users{delete(u.Links,name);delete(u.Read,name);delete(u.Delivered,name);delete(u.Reports,name);delete(u.Muted,name)}
+  for pair:=range d.Mail{a,b,_:=strings.Cut(pair,":");if a==name||b==name{delete(d.Mail,pair)}}
+  return socialSave(file,d)
+ }
+ rows,e:=tx.Query("SELECT id,value FROM sonora_inbox WHERE id LIKE 'u/%' AND ((value->'Links') ? $1 OR (value->'Reports') ? $1)",name)
+ if e!=nil{return e}
+ users:=map[string]socialUser{}
+ for rows.Next(){var id string;var raw []byte;var u socialUser
+  if e=rows.Scan(&id,&raw);e!=nil{rows.Close();return e}
+  if e=json.Unmarshal(raw,&u);e!=nil{rows.Close();return e}
+  delete(u.Links,name);delete(u.Read,name);delete(u.Delivered,name);delete(u.Reports,name);delete(u.Muted,name)
+  if id!="u/"+name{users[id]=u}
+ }
+ e=rows.Err();rows.Close();if e!=nil{return e}
+ for id,u:=range users{if e=inboxWrite(tx,id,u);e!=nil{return e}}
+ if _,e=tx.Exec("DELETE FROM sonora_inbox_attachments WHERE split_part(thread,':',1)=$1 OR split_part(thread,':',2)=$1",name);e!=nil{return e}
+ if _,e=tx.Exec("DELETE FROM sonora_inbox WHERE id=$2 OR (id LIKE 'm/%' AND (split_part(substring(id from 3),':',1)=$1 OR split_part(substring(id from 3),':',2)=$1))",name,"u/"+name);e!=nil{return e}
+ return tx.Commit()
 }

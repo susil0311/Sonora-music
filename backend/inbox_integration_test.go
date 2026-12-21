@@ -76,4 +76,25 @@ func TestWhispersLiveAndMigration(t *testing.T) {
  check(2)
  changed:=callWith("daisy","cedar","sync",map[string]any{"revision":rev})
  if changed["unchanged"]==true || len(changed["mail"].([]any))!=2{t.Fatal("changed history missing")}
+ // New per-message operations preserve the existing conversation.
+ page:=callWith("daisy","cedar","sync",map[string]any{"limit":1})
+ if page["more"]!=true || len(page["mail"].([]any))!=1{t.Fatal("message window incorrect")}
+ newer:=strings.Repeat("f",64)
+ large:=strings.Repeat("a",13500)
+ callWith("cedar","daisy","send",map[string]any{"id":newer,"body":large})
+ delta:=callWith("daisy","cedar","sync",map[string]any{"revision":changed["revision"],"after":id})
+ if delta["delta"]!=true || len(delta["mail"].([]any))!=1 || delta["mail"].([]any)[0].(map[string]any)["Body"]!=large{t.Fatal("delta or attachment hydration failed")}
+ edited:=callWith("cedar","daisy","edit",map[string]any{"target":id,"body":strings.Repeat("y",500)})
+ if edited["mail"].([]any)[1].(map[string]any)["Edited"]==nil{t.Fatal("edit not recorded")}
+ reacted:=callWith("daisy","cedar","react",map[string]any{"target":id,"body":strings.Repeat("r",500)})
+ if reacted["mail"].([]any)[1].(map[string]any)["Reactions"]==nil{t.Fatal("reaction missing")}
+ deleted:=callWith("cedar","daisy","deleteMessage",map[string]any{"target":newer})
+ letter:=deleted["mail"].([]any)[2].(map[string]any)
+ if letter["Deleted"]!=true || letter["Body"]!=""{t.Fatal("deletion retained body")}
+ muted:=callWith("daisy","cedar","mute",map[string]any{"muted":true})
+ if muted["muted"].(map[string]any)["cedar"]!=true{t.Fatal("mute not saved")}
+ callWith("daisy","","privacy",map[string]any{"showOnline":true,"showLastSeen":true})
+ if call("cedar","daisy","sync")["peerOnline"]!=true{t.Fatal("opt-in presence missing")}
+ if call("daisy","","deleteAccount")["deleted"]!=true{t.Fatal("account deletion failed")}
+ if call("cedar","","sync")["links"].(map[string]any)["daisy"]!=nil{t.Fatal("deleted account link retained")}
 }

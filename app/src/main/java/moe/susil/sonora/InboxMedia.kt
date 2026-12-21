@@ -32,6 +32,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import java.io.File
@@ -84,7 +88,7 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
         file=null
         val ok=if(rec!=null)runCatching{rec.stop()}.isSuccess else false
         runCatching{rec?.release()}
-        if(keep && ok && f!=null && f.length() in 1L..120000L){
+        if(keep && ok && f!=null && f.length() in 1L..360000L){
             recorded="voice1|"+bars.takeLast(40).joinToString(","){(it*100).toInt().toString()}+"|"+encode(f.readBytes())
         }else if(keep)fail("Recording too short or too large.")
         f?.delete()
@@ -113,7 +117,7 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
     }
     LaunchedEffect(recorder){
         val rec=recorder?:return@LaunchedEffect
-        repeat(200){delay(100);ticks=it+1;bars=(bars+runCatching {rec.maxAmplitude/32767f}.getOrDefault(0f)).takeLast(40)}
+        repeat(600){delay(100);ticks=it+1;bars=(bars+runCatching {rec.maxAmplitude/32767f}.getOrDefault(0f)).takeLast(40)}
         stop(true)
     }
     when{
@@ -121,13 +125,13 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 Surface(shape=CircleShape,color=Color(0xffc8203d)){Icon(Icons.Rounded.Mic,null,Modifier.padding(8.dp).size(20.dp),tint=Color.White)}
                 Column(Modifier.weight(1f)){
-                    Text("Recording · "+(ticks/10)+"s / 20s",style=MaterialTheme.typography.labelMedium)
+                    Text("Recording · "+(ticks/10)+"s / 60s",style=MaterialTheme.typography.labelMedium)
                     Bars(bars,1f)
                 }
                 IconButton(onClick={stop(false)}){Icon(Icons.Rounded.Close,"Discard recording")}
                 FilledTonalIconButton(onClick={stop(true)}){Icon(Icons.Rounded.Stop,"Finish recording")}
             }
-            LinearProgressIndicator(progress={ticks/200f},modifier=Modifier.fillMaxWidth())
+            LinearProgressIndicator(progress={ticks/600f},modifier=Modifier.fillMaxWidth())
         }
         recorded.isNotEmpty()->Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text("Review voice note",style=MaterialTheme.typography.labelMedium)
@@ -147,28 +151,50 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
     val context=LocalContext.current
     val fields=remember(text){text.split('|',limit=3)}
     val bars=remember(text){fields.getOrNull(1).orEmpty().take(200).split(',').map{(it.toFloatOrNull()?:0f)/100}}
-    var playing by remember(text){mutableStateOf(false)}
+    var active by remember(text){mutableStateOf(false)}
+    var paused by remember(text){mutableStateOf(false)}
+    var player by remember(text){mutableStateOf<MediaPlayer?>(null)}
     var progress by remember(text){mutableFloatStateOf(0f)}
+    var duration by remember(text){mutableIntStateOf(0)}
     var failed by remember(text){mutableStateOf(false)}
-    LaunchedEffect(playing,text){
-        if(!playing)return@LaunchedEffect
+    val owner=context as? LifecycleOwner
+    DisposableEffect(owner){val obs=LifecycleEventObserver{_,e->if(e==Lifecycle.Event.ON_STOP)active=false};owner?.lifecycle?.addObserver(obs);onDispose{owner?.lifecycle?.removeObserver(obs)}}
+    LaunchedEffect(active,text){
+        if(!active)return@LaunchedEffect
         val f=File.createTempFile("play",".m4a",context.cacheDir)
-        val player=MediaPlayer()
+        val p=MediaPlayer()
         try{
-            f.writeBytes(decode(fields[2]))
-            player.setDataSource(f.absolutePath)
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){player.prepare()}
-            player.start()
-            while(player.isPlaying){progress=player.currentPosition.toFloat()/player.duration.coerceAtLeast(1);delay(70)}
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){f.writeBytes(decode(fields[2]));p.setDataSource(f.absolutePath);p.prepare()}
+            player=p;duration=p.duration.coerceAtLeast(1);paused=false;failed=false
+            p.setOnCompletionListener{active=false}
+            p.start()
+            while(active){if(p.isPlaying)progress=p.currentPosition.toFloat()/duration;delay(100)}
         }catch(e:Exception){if(e !is kotlinx.coroutines.CancellationException)failed=true}
-        finally{player.release();f.delete();playing=false;progress=0f}
+        finally{player=null;p.release();f.delete();active=false;paused=false;progress=0f}
     }
-    Row(verticalAlignment=Alignment.CenterVertically){
-        TextButton(onClick={playing=!playing}){Text(if(playing)"Stop" else "Play")}
-        Bars(bars,progress)
+    Row(Modifier.widthIn(min=220.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        FilledTonalIconButton(onClick={
+            val p=player
+            if(!active){active=true;failed=false}
+            else if(p!=null){if(p.isPlaying){p.pause();paused=true}else{p.start();paused=false}}
+        }){Icon(if(active&&!paused)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,if(active&&!paused)"Pause voice note" else "Play voice note")}
+        Column(Modifier.weight(1f)){
+            Bars(bars,progress)
+            if(duration>0){
+                Slider(value=progress.coerceIn(0f,1f),onValueChange={v->progress=v;player?.seekTo((duration*v).toInt())},enabled=player!=null,modifier=Modifier.height(24.dp))
+                Text(String.format(java.util.Locale.US,"%d:%02d / %d:%02d",(progress*duration/60000).toInt(),(progress*duration/1000).toInt()%60,duration/60000,(duration/1000)%60),style=MaterialTheme.typography.labelSmall)
+            }else Text("Voice note",style=MaterialTheme.typography.labelSmall)
+        }
     }
     if(failed)Text("Audio unavailable")
 }
+
+internal fun inboxTrack(body:String):Song?=if(body.startsWith("track1|"))runCatching {
+    val obj=JSONObject(body.removePrefix("track1|"))
+    val id=obj.getString("id")
+    require(id.matches(Regex("[A-Za-z0-9_-]{11}")))
+    Song(videoId=id,title=obj.getString("title").take(200),artist=obj.optString("artist").take(150),thumbnailUrl="https://i.ytimg.com/vi/"+id+"/hqdefault.jpg")
+}.getOrNull() else null
 
 @Composable internal fun LyricCard(body:String,tone:Int){
     val colors=when(tone){
@@ -182,32 +208,43 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
     }
 }
 
-@Composable internal fun Bubble(n:Note,seen:Long,reply:(String)->Unit,react:(String)->Unit,play:(Song)->Unit){
+@Composable internal fun Bubble(n:Note,seen:Long,delivered:Long,reply:()->Unit,react:(String)->Unit,edit:()->Unit,delete:()->Unit,forward:()->Unit,jump:(String)->Unit,
+    playing:Boolean,play:(Song)->Unit,queue:(Song)->Unit,like:(Song)->Unit,download:(Song)->Unit){
     val uri=LocalUriHandler.current
     val context=LocalContext.current
-    var menu by remember(n){mutableStateOf(false)}
+    val clipboard=LocalClipboardManager.current
+    val haptic=LocalHapticFeedback.current
+    var menu by remember(n.identity){mutableStateOf(false)}
     val body=n.text
-    val excerpt=when {n.expires>0L->"Timed message";body.startsWith("voice1|")->"Voice message";else->body.take(90)}
-    val song=remember(body){if(body.startsWith("track1|"))runCatching {
-        val obj=JSONObject(body.removePrefix("track1|"))
-        val id=obj.getString("id")
-        require(id.matches(Regex("[A-Za-z0-9_-]{11}")))
-        Song(videoId=id,title=obj.getString("title").take(200),artist=obj.optString("artist").take(150),thumbnailUrl="https://i.ytimg.com/vi/"+id+"/hqdefault.jpg")
-    }.getOrNull() else null}
+    val song=remember(body){inboxTrack(body)}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=if(n.mine)Arrangement.End else Arrangement.Start){
-        Surface(Modifier.widthIn(max=310.dp).pointerInput(n){
+        Box {
+        Surface(Modifier.widthIn(max=310.dp).pointerInput(n.identity){
             var distance=0f
-            detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={if(distance>54.dp.toPx() && n.valid)reply(excerpt)}){_,dx->distance+=dx}
-        }.clickable{menu=!menu},shape=RoundedCornerShape(topStart=20.dp,topEnd=20.dp,bottomStart=if(n.mine)20.dp else 5.dp,bottomEnd=if(n.mine)5.dp else 20.dp),color=if(n.mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh){
-            Column(Modifier.padding(horizontal=13.dp,vertical=9.dp).animateContentSize(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={if(distance>54.dp.toPx() && n.valid && !n.deleted){haptic.performHapticFeedback(HapticFeedbackType.LongPress);reply()}}){_,dx->distance+=dx}
+        }.clickable(enabled=n.valid && !n.deleted){haptic.performHapticFeedback(HapticFeedbackType.LongPress);menu=true},shape=RoundedCornerShape(topStart=20.dp,topEnd=20.dp,bottomStart=if(n.mine)20.dp else 5.dp,bottomEnd=if(n.mine)5.dp else 20.dp),color=if(n.mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh){
+            Column(Modifier.padding(horizontal=13.dp,vertical=9.dp).animateContentSize(),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                if(n.forwarded)Text("↪ Forwarded",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(n.quote.isNotBlank()&&!n.deleted)Surface(shape=MaterialTheme.shapes.small,color=MaterialTheme.colorScheme.surfaceContainer){
+                    Column(Modifier.fillMaxWidth().clickable{jump(n.replyId)}.padding(9.dp)){
+                        Text("Reply",style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
+                        Text(n.quote,style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    }
+                }
                 when{
+                    n.deleted->Text("Message deleted",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     body.startsWith("voice1|")->VoiceBubble(body)
                     body.startsWith("lyrics1|")->LyricCard(body.substringAfter('|').substringAfter('|'),body.substringAfter('|').substringBefore('|').toIntOrNull()?:0)
                     song!=null->{
                         AsyncImage(song.thumbnailUrl,null,Modifier.fillMaxWidth().height(124.dp).clip(MaterialTheme.shapes.large),contentScale=ContentScale.Crop)
                         Text(song.title,style=MaterialTheme.typography.titleMedium)
-                        Text(song.artist)
-                        TextButton(onClick={play(song)}){Text("Play in Sonora")}
+                        Text(song.artist,style=MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                            FilledTonalIconButton(onClick={play(song)}){Icon(if(playing)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,"Play or pause")}
+                            IconButton(onClick={queue(song)}){Icon(Icons.Rounded.QueueMusic,"Add to queue")}
+                            IconButton(onClick={like(song)}){Icon(Icons.Rounded.FavoriteBorder,"Like song")}
+                            IconButton(onClick={download(song)}){Icon(Icons.Rounded.Download,"Download song")}
+                        }
                     }
                     else->{
                         Text(body.take(5000),style=MaterialTheme.typography.bodyLarge)
@@ -215,20 +252,36 @@ internal fun android.content.Context.smallAvatar(uri:Uri):String {
                         if(link!=null){
                             val invite=link.startsWith("sonora:") || link.startsWith(BuildConfig.LISTEN_TOGETHER_SERVER.trimEnd('/')+"/invite/")
                             TextButton(onClick={runCatching{
-                                if(invite)context.startActivity(android.content.Intent(context,MainActivity::class.java)
-                                    .setAction(android.content.Intent.ACTION_VIEW).setData(Uri.parse(link)))
+                                if(invite)context.startActivity(android.content.Intent(context,MainActivity::class.java).setAction(android.content.Intent.ACTION_VIEW).setData(Uri.parse(link)))
                                 else uri.openUri(link)
                             }}){Text(if(invite)"Review invite" else "Open music")}
                         }
                     }
                 }
                 if(n.at>0)Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(n.at))+
-                    (if(n.mine)if(seen>=n.at)"  ·  Read" else "  ·  Sent" else "")+(if(n.expires>0)"  ·  Timed" else ""),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                if(menu && n.valid) Row(Modifier.horizontalScroll(rememberScrollState())){
-                    TextButton(onClick={reply(excerpt);menu=false}){Text("Reply")}
-                    for(emoji in listOf("❤️","👏","🔥","😂"))TextButton(onClick={react(emoji+" · "+excerpt);menu=false}){Text(emoji)}
+                    (if(n.mine)when{seen>=n.at->"  ·  Read";delivered>=n.at->"  ·  Delivered";else->"  ·  Sent"} else "")+(if(n.edited)"  ·  Edited" else "")+(if(n.expires>0)"  ·  Timed" else ""),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(n.reactions.isNotEmpty()&&!n.deleted)Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    n.reactions.values.groupingBy{it}.eachCount().forEach{(emoji,count)->Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLowest){Text(emoji+if(count>1)" "+count else "",Modifier.padding(horizontal=7.dp,vertical=3.dp),style=MaterialTheme.typography.bodySmall)}}
                 }
             }
+        }
+        DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+            if(n.valid&&!n.deleted){
+                Row(Modifier.padding(horizontal=6.dp)){
+                    inboxEmojis.forEach{emoji->Text(emoji,Modifier.clickable{react(emoji);menu=false}.padding(7.dp))}
+                }
+                DropdownMenuItem(text={Text("Remove my reaction")},onClick={react("");menu=false})
+                DropdownMenuItem(text={Text("Reply")},onClick={reply();menu=false})
+                if(n.expires==0L&&!body.startsWith("voice1|")){
+                    DropdownMenuItem(text={Text("Copy")},onClick={clipboard.setText(AnnotatedString(body));menu=false})
+                    DropdownMenuItem(text={Text("Forward")},onClick={forward();menu=false})
+                }
+                if(n.mine){
+                    if(n.expires==0L&&!body.startsWith("voice1|")&&!body.startsWith("track1|")&&!body.startsWith("lyrics1|"))DropdownMenuItem(text={Text("Edit")},onClick={edit();menu=false})
+                    DropdownMenuItem(text={Text("Delete for everyone")},onClick={delete();menu=false})
+                }
+            }
+        }
         }
     }
 }

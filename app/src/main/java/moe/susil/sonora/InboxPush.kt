@@ -11,6 +11,8 @@ import org.json.JSONObject
 internal fun Context.inboxFile(id:String)=File(noBackupFilesDir,"whispers-"+id)
 internal fun Context.inboxValue(id:String)=inboxFile(id).takeIf {it.exists()}?.readText().orEmpty()
 
+internal class InboxHttpError(val code:Int,message:String):IllegalStateException(message)
+
 internal fun Context.inboxPost(q:JSONObject,token:String=inboxValue("token")): JSONObject {
     val conn=URL(BuildConfig.LISTEN_TOGETHER_SERVER.trimEnd('/')+"/api/inbox").openConnection() as HttpsURLConnection
     try {
@@ -22,8 +24,9 @@ internal fun Context.inboxPost(q:JSONObject,token:String=inboxValue("token")): J
         conn.setRequestProperty("Content-Type","application/json")
         conn.setRequestProperty("X-Sonora-Inbox",token)
         conn.outputStream.use { it.write(q.toString().toByteArray()) }
-        check(conn.responseCode==200) {
-            when(conn.responseCode) {
+        val code=conn.responseCode
+        if(code!=200)throw InboxHttpError(code,
+            when(code) {
                 503 -> "Inbox disabled on this server."
                 409 -> "Conversation changed. Refresh and try again."
                 500 -> "Whispers could not reach storage. Try again shortly."
@@ -31,8 +34,7 @@ internal fun Context.inboxPost(q:JSONObject,token:String=inboxValue("token")): J
                 404 -> "User or inbox unavailable."
                 429 -> "Too many requests. Try again later."
                 else -> "Could not complete request."
-            }
-        }
+            })
         return JSONObject(conn.inputStream.bufferedReader().use {it.readText()})
     } finally {conn.disconnect()}
 }
