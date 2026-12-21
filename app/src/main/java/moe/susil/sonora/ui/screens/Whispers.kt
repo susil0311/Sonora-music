@@ -23,6 +23,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.zIndex
@@ -119,6 +127,100 @@ internal fun Portrait(name: String, url: String?, accent: Color, size: Dp = 36.d
     }
 }
 
+// Shared styling for room and private conversations; their protocol stays separate
+// from the persistent Whispers inbox on Home.
+@Composable
+internal fun RoomChatSearch(query: String, change: (String) -> Unit, close: (() -> Unit)?, placeholder: String = "Search messages") {
+    OutlinedTextField(value = query, onValueChange = change,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), singleLine = true,
+        shape = RoundedCornerShape(20.dp), placeholder = { Text(placeholder) },
+        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+        trailingIcon = {
+            if (query.isNotEmpty() || close != null) IconButton(onClick = { if (query.isNotEmpty()) change("") else close?.invoke() }) {
+                Icon(Icons.Rounded.Close, if (query.isNotEmpty()) "Clear search" else "Close search")
+            }
+        },
+        colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant))
+}
+
+@Composable
+internal fun RoomChatComposer(
+    draft: String, change: (String) -> Unit, ready: Boolean, accent: Color, placeholder: String,
+    toggleExtras: () -> Unit, extrasOpen: Boolean, send: () -> Unit,
+    attachment: (@Composable () -> Unit)? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    val canSend = ready && draft.isNotBlank()
+    val count = draft.codePointCount(0, draft.length)
+    Column(Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 4.dp)) {
+        if (count >= 240) Text("$count / 280", Modifier.align(Alignment.End).padding(end = 5.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (count >= 280) colors.error else colors.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            IconButton(onClick = toggleExtras,
+                modifier = Modifier.padding(bottom = 2.dp).size(48.dp).background(
+                    if (extrasOpen) lerp(colors.surfaceContainerHigh, accent, .18f) else colors.surfaceContainerHigh, CircleShape)) {
+                Icon(if (extrasOpen) Icons.Rounded.Close else Icons.Rounded.EmojiEmotions,
+                    if (extrasOpen) "Hide emoji" else "Emoji and reactions",
+                    tint = if (extrasOpen) accent else colors.onSurfaceVariant)
+            }
+            androidx.compose.foundation.text.BasicTextField(value = draft, onValueChange = change, maxLines = 4,
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(colors.surfaceContainerHigh)
+                    .border(1.dp, colors.outlineVariant.copy(alpha = .6f), RoundedCornerShape(24.dp)),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
+                decorationBox = { inner ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(start = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).padding(vertical = 11.dp)) {
+                            if (draft.isEmpty()) Text(placeholder, color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            inner()
+                        }
+                        if (attachment != null) attachment() else Spacer(Modifier.width(12.dp))
+                    }
+                })
+            IconButton(onClick = send, enabled = canSend,
+                modifier = Modifier.padding(bottom = 2.dp).size(48.dp)
+                    .background(if (canSend) colors.primary else colors.surfaceContainerHigh, CircleShape)) {
+                Icon(Icons.Rounded.Send, "Send message", Modifier.size(21.dp),
+                    tint = if (canSend) colors.onPrimary else colors.onSurfaceVariant.copy(alpha = .55f))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RoomChatLatest(unread: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    FilledTonalButton(onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 6.dp)) {
+        Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(19.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(if (unread > 0) "$unread new" else "Latest")
+    }
+}
+
+@Composable
+internal fun RoomChatEmpty(title: String, subtitle: String, accent: Color, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(60.dp).background(lerp(MaterialTheme.colorScheme.surfaceContainerHigh, accent, .10f), CircleShape),
+            contentAlignment = Alignment.Center) { ChatGlyph(accent) }
+        Text(title, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(subtitle, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+internal fun Whisper.matchesRoomQuery(query: String): Boolean =
+    query.isBlank() || listOf(name, text, title, artist, song).any { it.contains(query.trim(), ignoreCase = true) }
+
+@Composable
+internal fun roomMessageTime(at: Long): String = remember(at) {
+    if (at <= 0) "" else java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at))
+}
+
 @Composable
 private fun MusicCard(entry: Whisper, accent: Color, canPlay: Boolean, onPlay: () -> Unit, compact: Boolean = false) {
     val seconds = entry.position / 1000
@@ -155,8 +257,9 @@ private fun MusicCard(entry: Whisper, accent: Color, canPlay: Boolean, onPlay: (
 }
 
 @Composable
-private fun ReplyQuote(parent: Whisper?, accent: Color, modifier: Modifier = Modifier) {
-    Row(modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = .6f))
+private fun ReplyQuote(parent: Whisper?, accent: Color, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    Row(modifier.clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = .7f))
+        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
         .height(IntrinsicSize.Min)) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(accent))
         Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
@@ -169,7 +272,7 @@ private fun ReplyQuote(parent: Whisper?, accent: Color, modifier: Modifier = Mod
 }
 
 @Composable
-private fun TimelineLabel(label: String, color: Color) {
+internal fun TimelineLabel(label: String, color: Color) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         HorizontalDivider(Modifier.weight(1f), color = color.copy(alpha = .16f))
         Text(label, Modifier.widthIn(max = 216.dp).padding(horizontal = 10.dp), color = color,
@@ -274,6 +377,13 @@ private fun WhisperSheet(
     val muted by room.muted.collectAsStateWithLifecycle()
     val outbox by room.pending.collectAsStateWithLifecycle()
     val pending = outbox.filterNot { it.kind == "direct" }
+    var searching by remember(room) { mutableStateOf(false) }
+    var query by remember(room) { mutableStateOf("") }
+    var jumpTo by remember(room) { mutableStateOf<String?>(null) }
+    var highlighted by remember(room) { mutableStateOf<String?>(null) }
+    var extras by remember(room) { mutableStateOf(false) }
+    var reactionMode by remember(room) { mutableStateOf(true) }
+    var headerMenu by remember(room) { mutableStateOf(false) }
     var inbox by remember(room) { mutableStateOf(false) }
     val failed by room.failed.collectAsStateWithLifecycle()
     var replay by remember(room) { mutableStateOf<Whisper?>(null) }
@@ -285,6 +395,10 @@ private fun WhisperSheet(
     val direct by room.direct.collectAsStateWithLifecycle()
     var peer by remember(room) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val visibleHistory = remember(history.entries, muted) { history.entries.asReversed().filterNot { it.by in muted } }
+    val entries = remember(visibleHistory, query, searching) {
+        if (searching) visibleHistory.filter { it.matchesRoomQuery(query) } else visibleHistory
+    }
     val typingFocus = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     val atBottom by remember { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 } }
     val firstUnread = remember(room) { history.entries.firstOrNull { it.id in history.unreadIds }?.id }
@@ -329,23 +443,47 @@ private fun WhisperSheet(
     LaunchedEffect(history.entries) {
         if (reply != null && history.entries.none { it.id == reply?.id }) reply = null
     }
-    LaunchedEffect(atBottom, history.unread, peer, panel, inbox) {
-        if (atBottom && peer == null && panel.isEmpty() && !inbox) room.markRead()
+    LaunchedEffect(atBottom, history.unread, peer, panel, inbox, searching) {
+        if (atBottom && peer == null && panel.isEmpty() && !inbox && !searching && jumpTo == null) room.markRead()
     }
-    LaunchedEffect(social?.privateChat, state.members) {
+    LaunchedEffect(social?.privateChat, state.members, muted) {
         if (social?.privateChat != true) inbox = false
-        if (social?.privateChat != true || state.members.none { it.memberId == peer }) peer = null
+        if (social?.privateChat != true || state.members.none { it.memberId == peer && it.memberId !in muted }) peer = null
     }
-    LaunchedEffect(history.entries.lastOrNull()?.id, peer, inbox) {
-        if (inbox || peer != null) return@LaunchedEffect
+    LaunchedEffect(pending.lastOrNull()?.id, inbox, peer, searching) {
+        if (pending.isNotEmpty() && !inbox && peer == null && !searching && jumpTo == null) {
+            if (reduced) list.scrollToItem(0) else list.animateScrollToItem(0)
+        }
+    }
+    LaunchedEffect(history.entries.lastOrNull()?.id, peer, inbox, searching) {
+        if (inbox || peer != null || searching || jumpTo != null) return@LaunchedEffect
         if (history.entries.isNotEmpty() && (atBottom || history.entries.last().by == me)) {
             if (reduced) list.scrollToItem(0) else list.animateScrollToItem(0)
+        }
+    }
+    LaunchedEffect(jumpTo, entries, pending.size, searching, inbox, peer) {
+        val target = jumpTo ?: return@LaunchedEffect
+        if (searching || inbox || peer != null) return@LaunchedEffect
+        val index = entries.indexOfFirst { it.id == target }
+        if (index >= 0) {
+            if (reduced) list.scrollToItem(index + pending.size)
+            else list.animateScrollToItem(index + pending.size)
+            highlighted = target
+        }
+        jumpTo = null
+    }
+    LaunchedEffect(highlighted) {
+        if (highlighted != null) { delay(1800); highlighted = null }
+    }
+    fun reveal(id: String) {
+        if (visibleHistory.any { it.id == id }) {
+            query = ""; searching = false; highlighted = null; jumpTo = id
         }
     }
     ModalBottomSheet(
         onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
-        dragHandle = null,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), dragHandle = null,
     ) {
         replay?.let { moment ->
             AlertDialog(
@@ -371,47 +509,54 @@ private fun WhisperSheet(
                 dismissButton = { TextButton(onClick = { replay = null }) { Text("Cancel") } },
             )
         }
-        Box(Modifier.fillMaxWidth().fillMaxHeight(.88f)) thread@ {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(.96f)) thread@ {
             PartyBackdrop(accent, ambient, reduced)
             val other = state.members.find { it.memberId == peer }
-            if (social?.privateChat == true && other != null) {
+            if (social?.privateChat == true && other != null && other.memberId !in muted) {
                 key(other.memberId, social?.generation) { PrivateThread(room, state, other, accent) { peer = null } }
                 return@thread
             }
-            Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 12.dp)) chatContent@ {
-                Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).size(34.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
-                Row(Modifier.fillMaxWidth().zIndex(1f).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).clickable { panel = "Listeners" }.padding(vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        val faces = state.members.take(3)
+            Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 14.dp)) chatContent@ {
+                Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 9.dp, bottom = 5.dp)
+                    .size(34.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
+                Row(Modifier.fillMaxWidth().zIndex(1f).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { panel = "Listeners" }
+                        .padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val faces = state.members.take(2)
                         Box(Modifier.zIndex(1f)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
-                                faces.forEach { person -> ListenerFace(person, social, accent, 28.dp, reduced) }
+                            Row(horizontalArrangement = Arrangement.spacedBy((-12).dp)) {
+                                faces.forEach { person -> ListenerFace(person, social, accent, 34.dp, reduced) }
                             }
                             if (live && !reduced && animateReactions && panel.isEmpty()) {
-                                Box(Modifier.matchParentSize()) {
-                                    ReactionFlight(room, faces.map { it.memberId }, accent)
-                                }
+                                Box(Modifier.matchParentSize()) { ReactionFlight(room, faces.map { it.memberId }, accent) }
                             }
                         }
-                        Spacer(Modifier.width(6.dp))
-                        Column {
-                            Text("Whispers", fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Whispers", style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (live) {
-                                    Box(Modifier.size(6.dp).background(Color(0xFFA0E8C4), CircleShape))
-                                    Spacer(Modifier.width(5.dp))
-                                }
-                                Text(if (direct.unread > 0) "${direct.unread} private" else if (live) "${online.size} online" else "Reconnecting chat…",
-                                    fontSize = 11.sp, color = if (live) accent else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Box(Modifier.size(6.dp).background(if (live) accent else MaterialTheme.colorScheme.outline, CircleShape))
+                                Spacer(Modifier.width(5.dp))
+                                Text(if (live) online.size.toString() + " online" else "Reconnecting…",
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
-                    if (social != null) IconButton(onClick = { panel = "Votes & polls" }) {
-                        Icon(SfIcons.GraphicEq, "Votes and polls", Modifier.size(20.dp),
-                            tint = if (social?.question.isNullOrBlank()) MaterialTheme.colorScheme.onSurface else accent)
+                    if (!inbox) IconButton(onClick = { searching = !searching; query = "" }) {
+                        Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search,
+                            if (searching) "Close search" else "Search room messages", Modifier.size(22.dp))
                     }
-                    IconButton(onClick = { panel = "Chat settings" }) { Icon(SfIcons.Settings, "Chat settings", Modifier.size(19.dp)) }
+                    Box {
+                        IconButton(onClick = { headerMenu = true }) { Icon(Icons.Rounded.MoreVert, "Chat options") }
+                        DropdownMenu(expanded = headerMenu, onDismissRequest = { headerMenu = false }) {
+                            DropdownMenuItem(text = { Text("Listeners") }, onClick = { headerMenu = false; panel = "Listeners" })
+                            if (social != null) DropdownMenuItem(text = { Text("Votes & polls") },
+                                onClick = { headerMenu = false; panel = "Votes & polls" })
+                            DropdownMenuItem(text = { Text("Chat settings") }, onClick = { headerMenu = false; panel = "Chat settings" })
+                        }
+                    }
                     IconButton(onClick = dismiss) { Icon(SfIcons.Close, "Close chat", Modifier.size(18.dp)) }
                 }
                 if (panel.isNotEmpty()) {
@@ -495,84 +640,93 @@ private fun WhisperSheet(
                         })
                 }
                 if (social?.privateChat == true && (!typingFocus || inbox)) {
-                    ChatTabs(inbox, history.unread, direct.unread, accent, reduced) { inbox = it }
+                    ChatTabs(inbox, history.unread, direct.unread, accent, reduced) { inbox = it; searching = false; query = "" }
                     if (inbox) {
                         androidx.activity.compose.BackHandler(enabled = panel.isEmpty()) { inbox = false }
                         ConversationList(state, room, direct, outbox, muted, accent, reduced) { peer = it }
                         return@chatContent
                     }
                 }
-                history.entries.find { it.id == social?.pin && it.by !in muted }?.let { pinned ->
-                    Text("Pinned · " + pinned.text.ifBlank { pinned.title }, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = accent, modifier = Modifier.clickable {
-                            val index = history.entries.asReversed().filterNot { it.by in muted }.indexOf(pinned)
-                            scope.launch { list.scrollToItem(index + pending.size) }
-                        }.padding(vertical = 5.dp))
+                androidx.activity.compose.BackHandler(enabled = searching && panel.isEmpty()) {
+                    searching = false; query = ""
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (track != null && typing == null && notice == null && live && social?.question.isNullOrBlank()) {
-                        PartyCover(track, Modifier.size(34.dp))
-                        Spacer(Modifier.width(6.dp))
+                if (searching) RoomChatSearch(query, { query = it }, { searching = false; query = "" })
+                if (!typingFocus && !searching && track != null) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp))
+                        .background(lerp(glass, accent, .10f)).padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        PartyCover(track, Modifier.size(42.dp))
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Text(if (state.playback.isPlaying) "Now playing together" else "Current track",
+                                color = accent, style = MaterialTheme.typography.labelSmall)
+                            Text(track.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(track.artist, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconToggleButton(checked = stamp, onCheckedChange = { stamp = it }) {
+                            Icon(SfIcons.MusicNote, if (stamp) "Remove shared moment from draft" else "Include this song with your next message",
+                                tint = if (stamp) accent else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    typing?.let { sender ->
-                        Portrait(sender.name, state.members.find { it.memberId == sender.by }?.avatarUrl, accent, 26.dp)
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    Text(
-                        when {
-                            !live -> "Reconnecting chat…"
-                            notice?.kind == "rejected" -> "Couldn’t send. Check the message or try again shortly."
-                            notice != null -> "${notice?.name} reacted ${notice?.text}" +
-                                (history.entries.find { it.id == notice?.target && it.by !in muted }?.let { " to " + it.text.ifBlank { it.title } } ?: "")
-                            typing != null -> "${typing?.name} is typing" + ".".repeat(dots)
-                            !social?.question.isNullOrBlank() -> "Vote · " + social?.question
-                            track != null -> "♫  ${track.title}" + track.artist.takeIf { it.isNotBlank() }?.let { "  ·  $it" }.orEmpty()
-                            else -> "Only people in this room can see the chat"
-                        }, modifier = Modifier.fillMaxWidth().clickable(enabled = !social?.question.isNullOrBlank()) { panel = "Votes & polls" }.padding(vertical = 4.dp)
-                            .background(accent.copy(alpha = .08f), RoundedCornerShape(14.dp))
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        color = accent, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
                 }
-                if (!typingFocus) Row(
+                if (!searching && !typingFocus) visibleHistory.find { it.id == social?.pin }?.let { pinned ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(13.dp))
+                        .background(accent.copy(alpha = .08f)).clickable { reveal(pinned.id) }
+                        .padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.PushPin, null, Modifier.size(17.dp), tint = accent)
+                        Column(Modifier.weight(1f).padding(start = 9.dp)) {
+                            Text("Pinned message", style = MaterialTheme.typography.labelSmall, color = accent)
+                            Text(pinned.text.ifBlank { pinned.title }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                if (!searching && !typingFocus && !social?.question.isNullOrBlank()) {
+                    Text("Vote · " + social?.question, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .clickable { panel = "Votes & polls" }.padding(8.dp),
+                        style = MaterialTheme.typography.labelMedium, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (!typingFocus && !searching) Row(
                     Modifier.align(Alignment.CenterHorizontally).clip(CircleShape)
-                        .clickable { panel = "Chat settings" }.padding(horizontal = 10.dp, vertical = 5.dp),
+                        .clickable { panel = "Chat settings" }.padding(horizontal = 12.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(SfIcons.Lock, null, Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(6.dp))
+                    Icon(SfIcons.Lock, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(5.dp))
                     Text(stringResource(R.string.chat_encrypted), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(), state = list, reverseLayout = true,
                         contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.Bottom),
                     ) {
-                        val entries = history.entries.asReversed().filterNot { it.by in muted }
-                        itemsIndexed(pending.asReversed(), key = { _, item -> item.id }) { _, item ->
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.text.ifBlank { item.title }, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(stringResource(if (item.id in failed) R.string.chat_failed else R.string.chat_sending), fontSize = 12.sp, color = accent)
+                        itemsIndexed(if (searching) emptyList() else pending.asReversed(), key = { _, item -> item.id }) { _, item ->
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                                Surface(shape = RoundedCornerShape(20.dp, 20.dp, 5.dp, 20.dp),
+                                    color = lerp(glass, accent, .20f), modifier = Modifier.widthIn(max = 300.dp)) {
+                                    Text(item.text.ifBlank { item.title }, Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                        style = MaterialTheme.typography.bodyLarge)
                                 }
-                                if (item.id in failed) {
-                                    TextButton(enabled = live, onClick = {
-                                        ListenTogether.whisper(room, item.kind, item.text, item.target, item.trackId,
-                                            item.title, item.artist, retryId = item.id, recipient = item.recipient)
-                                    }) { Text(stringResource(R.string.chat_retry)) }
-                                    TextButton(onClick = { room.discard(item.id) }) { Text(stringResource(R.string.chat_dismiss)) }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(if (item.id in failed) R.string.chat_failed else R.string.chat_sending),
+                                        fontSize = 11.sp, color = if (item.id in failed) MaterialTheme.colorScheme.error else accent)
+                                    if (item.id in failed) {
+                                        TextButton(enabled = live, onClick = {
+                                            ListenTogether.whisper(room, item.kind, item.text, item.target, item.trackId,
+                                                item.title, item.artist, retryId = item.id, recipient = item.recipient)
+                                        }) { Text(stringResource(R.string.chat_retry)) }
+                                        TextButton(onClick = { room.discard(item.id) }) { Text(stringResource(R.string.chat_dismiss)) }
+                                    }
                                 }
                             }
                         }
-                        if (entries.isEmpty() && pending.isEmpty()) item {
-                            Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                ChatGlyph(accent)
-                                Text("What’s on your mind?", Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold)
-                                Text("Send a reaction or share a lyric.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                            }
+                        if (entries.isEmpty() && (searching || pending.isEmpty())) item {
+                            RoomChatEmpty(if (searching) "No messages found" else "Start the conversation",
+                                if (searching) "Search the messages still available in this room." else "Say hello, send a reaction or share a song moment.", accent)
                         }
                         itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
-                            val previous = entries.getOrNull(index + 1)
+                            val previous = if (searching) null else entries.getOrNull(index + 1)
                             val day = remember(entry.sentAt, previous?.sentAt) {
                                 if (entry.sentAt <= 0) null else {
                                     val format = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
@@ -588,95 +742,104 @@ private fun WhisperSheet(
                                 if (day != null) TimelineLabel(day, MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (newSong && entry.song.isNotBlank()) TimelineLabel("♫  " + entry.song, accent)
                                 if (entry.id == firstUnread) TimelineLabel("New messages", accent)
-                                WhisperBubble(entry, entries.find { it.id == entry.target }, state, room, accent,
+                                WhisperBubble(entry, visibleHistory.find { it.id == entry.target }, state, room, accent,
                                     grouped, grouped && entry.kind == "lyric" && previous?.kind == "lyric" &&
                                         entry.trackId.isNotBlank() && previous.trackId == entry.trackId,
                                     muted, social, { id -> peer = id }, !reduced && entry.id !in initialIds && index == 0,
-                                    onReplay = { replay = entry }, reply = { reply = entry })
+                                    onReplay = { replay = entry }, reply = { reply = entry; searching = false; query = "" },
+                                    jumpTo = { reveal(it) }, highlighted = highlighted == entry.id)
                             }
                         }
                     }
-                    if (!atBottom) FilledTonalButton(modifier = Modifier.align(Alignment.BottomCenter),
-                        onClick = { scope.launch { if (reduced) list.scrollToItem(0) else list.animateScrollToItem(0) } }) {
-                        Text(if (history.unread > 0) "↓  ${history.unread} new" else "↓  Latest")
+                    if (!atBottom && !searching) RoomChatLatest(history.unread, Modifier.align(Alignment.BottomCenter)) {
+                        scope.launch { if (reduced) list.scrollToItem(0) else list.animateScrollToItem(0) }
                     }
                 }
-                Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(
-                    listOf(Color.Transparent, accent.copy(alpha = .055f))), RoundedCornerShape(22.dp))) {
-                    HorizontalDivider(color = accent.copy(alpha = .12f))
+                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 6.dp)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
+                    val currentNotice = notice
+                    val currentTyping = typing
+                    if (!live || currentNotice != null || currentTyping != null) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (currentTyping != null && live && currentNotice == null) {
+                                Portrait(currentTyping.name, state.members.find { it.memberId == currentTyping.by }?.avatarUrl, accent, 25.dp)
+                                Spacer(Modifier.width(7.dp))
+                            }
+                            Text(when {
+                                !live -> "Reconnecting… Draft kept for this room."
+                                currentNotice?.kind == "rejected" -> "Couldn’t send. Try again shortly."
+                                currentNotice != null -> currentNotice.name + " reacted " + currentNotice.text
+                                else -> currentTyping?.name.orEmpty() + " is typing" + ".".repeat(dots)
+                            }, style = MaterialTheme.typography.labelMedium,
+                                color = if (currentNotice?.kind == "rejected") MaterialTheme.colorScheme.error else accent,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                     reply?.let { selected ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            ReplyQuote(selected, accent, Modifier.weight(1f).padding(top = 6.dp))
+                            ReplyQuote(selected, accent, Modifier.weight(1f).padding(top = 6.dp)) { reveal(selected.id) }
                             IconButton(onClick = { reply = null }) { Icon(SfIcons.Close, "Cancel reply", Modifier.size(16.dp)) }
                         }
                     }
-                    if (!typingFocus) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        reactions.forEach { symbol ->
-                            fun react(burst: Boolean) {
-                                if (ListenTogether.whisper(room, "reaction", symbol, reply?.id.orEmpty(), burst = burst)) reply = null
-                            }
-                            Box(
-                                Modifier.size(44.dp).clip(CircleShape).combinedClickable(
-                                    enabled = live, onClick = { react(false) }, onLongClick = { react(true) },
-                                ), contentAlignment = Alignment.Center,
-                            ) {
-                                if (symbol == "🎶") Icon(SfIcons.MusicNote, "Music notes", Modifier.size(22.dp), tint = accent)
-                                else Text(symbol, fontSize = 19.sp)
+                    if (stamp && track != null) Row(Modifier.fillMaxWidth().padding(top = 6.dp)
+                        .clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = .08f)).padding(start = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(SfIcons.MusicNote, null, Modifier.size(16.dp), tint = accent)
+                        Text("Sharing · " + track.title, Modifier.weight(1f).padding(start = 7.dp),
+                            style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        IconButton(onClick = { stamp = false }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Rounded.Close, "Remove shared moment", Modifier.size(16.dp))
+                        }
+                    }
+                    if (extras) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = reactionMode, onClick = { reactionMode = true }, label = { Text("React") })
+                            FilterChip(selected = !reactionMode, onClick = { reactionMode = false }, label = { Text("Emoji") })
+                        }
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            reactions.forEach { symbol ->
+                                fun react(burst: Boolean) {
+                                    if (ListenTogether.whisper(room, "reaction", symbol, reply?.id.orEmpty(), burst = burst)) reply = null
+                                }
+                                Box(Modifier.size(48.dp).clip(CircleShape).combinedClickable(
+                                    enabled = !reactionMode || live,
+                                    onClick = {
+                                        if (reactionMode) react(false) else {
+                                            val next = draft + symbol
+                                            if (next.codePointCount(0, next.length) <= 280) { draft = next; room.saveDraft("", next) }
+                                        }
+                                    }, onLongClick = { if (reactionMode) react(true) },
+                                ), contentAlignment = Alignment.Center) { Text(symbol, fontSize = 21.sp) }
                             }
                         }
                     }
-                    val count = draft.codePointCount(0, draft.length)
-                    if (count >= 240) Text("$count / 280", Modifier.align(Alignment.End),
-                        style = MaterialTheme.typography.labelSmall, color = accent)
-                    val canSend = live && draft.isNotBlank()
-                    val sendTint by animateColorAsState(if (canSend) accent else lerp(glass, accent, .13f),
-                        tween(if (reduced) 0 else 160), label = "sendTint")
-                    Row(Modifier.navigationBarsPadding().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.foundation.text.BasicTextField(
-                            value = draft,
-                            onValueChange = { value ->
-                                if (value.codePointCount(0, value.length) <= 280) {
-                                    draft = value
-                                    room.saveDraft("", value)
-                                }
-                                val now = SystemClock.elapsedRealtime()
-                                if (value.isNotBlank() && now - lastTyped > 2000) {
-                                    ListenTogether.whisper(room, "typing")
-                                    lastTyped = now
-                                }
-                            },
-                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(glass),
-                            maxLines = 3,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                            cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
-                            decorationBox = { inner ->
-                                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                                        if (draft.isEmpty()) Text(if (stamp) "At this moment…" else stringResource(R.string.chat_message),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                                        inner()
-                                    }
-                                    if (track != null) IconToggleButton(checked = stamp, onCheckedChange = { stamp = it }) {
-                                        Icon(SfIcons.MusicNote, "Include song and timestamp", Modifier.size(19.dp),
-                                            tint = if (stamp) accent else MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            },
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        IconButton(
-                            enabled = canSend,
-                            modifier = Modifier.background(sendTint, CircleShape),
-                            onClick = {
-                                if (ListenTogether.whisper(room, "message", draft.trim(), reply?.id.orEmpty(), if (stamp) track?.videoId.orEmpty() else "")) {
-                                    draft = ""
-                                    room.saveDraft("", "")
-                                    reply = null
-                                } else notice = Whisper("failed", "rejected")
-                            },
-                        ) { Icon(SfIcons.Upload, "Send", tint = if (canSend) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
+                    val musicAttachment: (@Composable () -> Unit)? = if (track == null) null else ({
+                        IconToggleButton(checked = stamp, onCheckedChange = { stamp = it }) {
+                            Icon(SfIcons.MusicNote, "Include song and timestamp", Modifier.size(20.dp),
+                                tint = if (stamp) accent else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    })
+                    RoomChatComposer(draft, { value ->
+                        if (value.codePointCount(0, value.length) <= 280) {
+                            draft = value
+                            room.saveDraft("", value)
+                            val now = SystemClock.elapsedRealtime()
+                            if (live && value.isNotBlank() && now - lastTyped > 2000) {
+                                ListenTogether.whisper(room, "typing")
+                                lastTyped = now
+                            }
+                        }
+                    }, live, accent, if (stamp) "At this moment…" else stringResource(R.string.chat_message),
+                        toggleExtras = { extras = !extras }, extrasOpen = extras,
+                        send = {
+                            if (ListenTogether.whisper(room, "message", draft.trim(), reply?.id.orEmpty(),
+                                    if (stamp) track?.videoId.orEmpty() else "")) {
+                                draft = ""; room.saveDraft("", ""); reply = null; stamp = false
+                                extras = false; searching = false; query = ""
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                            } else notice = Whisper("failed", "rejected")
+                        }, attachment = musicAttachment)
                 }
             }
         }
@@ -688,13 +851,24 @@ private fun WhisperSheet(
 private fun WhisperBubble(
     entry: Whisper, parent: Whisper?, state: ListenTogether.State, room: WhisperRoom, accent: Color,
     grouped: Boolean, repeatLyric: Boolean, muted: Set<String>, social: PartySocial?, openDirect: (String) -> Unit, animate: Boolean, onReplay: () -> Unit, reply: () -> Unit,
+    jumpTo: (String) -> Unit, highlighted: Boolean,
 ) {
     val mine = entry.by == state.you?.memberId
     val member = state.members.find { it.memberId == entry.by }
     val photo = member?.avatarUrl?.takeIf { it.isNotBlank() } ?: entry.avatarUrl
     val clipboard = LocalClipboardManager.current
     var actions by remember(entry.id) { mutableStateOf(false) }
+    var confirmRemove by remember(entry.id) { mutableStateOf(false) }
+    if (confirmRemove) AlertDialog(
+        onDismissRequest = { confirmRemove = false },
+        title = { Text("Remove this message?") },
+        text = { Text("It will be removed from the room conversation.") },
+        confirmButton = { TextButton(enabled = state.canMessage, onClick = {
+            ListenTogether.whisper(room, "delete", target = entry.id); confirmRemove = false
+        }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } })
     val live = state.canMessage
+    val latestReply by rememberUpdatedState(reply)
     val entrance = remember { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(Unit) { if (animate) entrance.animateTo(1f, tween(180)) }
     val reduced = rememberMixtapeReduceMotion()
@@ -713,7 +887,7 @@ private fun WhisperBubble(
                 onDragEnd = {
                     if (drag >= threshold) {
                         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                        reply()
+                        latestReply()
                     }
                     drag = 0f
                 },
@@ -735,15 +909,25 @@ private fun WhisperBubble(
         }
         Column(Modifier.weight(1f, fill = false).widthIn(max = 300.dp),
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy((-6).dp)) {
-            Column(Modifier.clip(RoundedCornerShape(19.dp, 19.dp, if (mine) 6.dp else 19.dp, if (mine) 19.dp else 6.dp))
-                .background(if (mine) lerp(glass, accent, .30f) else glass)
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val shape = RoundedCornerShape(
+                topStart = if (!mine && grouped) 7.dp else 21.dp,
+                topEnd = if (mine && grouped) 7.dp else 21.dp,
+                bottomStart = if (mine) 21.dp else 6.dp,
+                bottomEnd = if (mine) 6.dp else 21.dp)
+            val fill by animateColorAsState(
+                if (highlighted) lerp(glass, accent, .42f) else if (mine) lerp(glass, accent, .20f) else glass,
+                tween(if (reduced) 0 else 180), label = "Message highlight")
+            Column(Modifier.clip(shape).background(fill)
+                .border(if (highlighted) 1.5.dp else .5.dp,
+                    if (highlighted) accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f), shape)
                 .combinedClickable(onClick = { actions = !actions }, onLongClick = { actions = true },
                     onDoubleClick = { if (live) ListenTogether.whisper(room, "reaction", "❤️", entry.id) })
                 .padding(horizontal = 13.dp, vertical = 8.dp)) {
                 if (!mine && !grouped) Text((if (member?.isHost ?: entry.host) "♛  " else "") + entry.name,
                     color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                if (entry.target.isNotBlank()) ReplyQuote(parent, accent, Modifier.padding(vertical = 4.dp))
+                if (entry.target.isNotBlank()) ReplyQuote(parent, accent, Modifier.padding(vertical = 4.dp),
+                    onClick = if (parent != null) ({ jumpTo(entry.target) }) else null)
                 if (entry.dedicatee.isNotBlank()) Text("♥  Dedicated to " +
                     if (entry.recipient == state.you?.memberId) "you" else entry.dedicatee, color = accent)
                 if (entry.kind == "request" || entry.position >= 0) MusicCard(entry, accent,
@@ -768,7 +952,7 @@ private fun WhisperBubble(
                         }
                         Text(quote, Modifier.padding(start = 10.dp), color = MaterialTheme.colorScheme.onSurface, lineHeight = 23.sp)
                     }
-                } else Text(entry.text, color = MaterialTheme.colorScheme.onSurface)
+                } else Text(entry.text, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge, lineHeight = 22.sp)
                 MessageTime(entry, mine, animate)
                 DropdownMenu(expanded = actions, onDismissRequest = { actions = false },
                     modifier = Modifier.width(282.dp), shape = RoundedCornerShape(22.dp),
@@ -781,20 +965,21 @@ private fun WhisperBubble(
                             }.padding(horizontal = 5.dp, vertical = 10.dp), fontSize = 18.sp)
                         }
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        TextButton(onClick = { reply(); actions = false }) { Text("Reply", color = accent) }
-                        TextButton(onClick = {
-                            clipboard.setText(AnnotatedString(entry.text.ifBlank { entry.title }))
-                            actions = false
-                        }) { Text("Copy", color = accent) }
-                        if (social != null && state.you?.isHost == true) TextButton(enabled = live, onClick = {
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    DropdownMenuItem(text = { Text("Reply") }, onClick = { reply(); actions = false })
+                    DropdownMenuItem(text = { Text("Copy") }, onClick = {
+                        clipboard.setText(AnnotatedString(entry.text.ifBlank { entry.title })); actions = false
+                    })
+                    if (social != null && state.you?.isHost == true) DropdownMenuItem(
+                        text = { Text(if (social.pin == entry.id) "Unpin" else "Pin message") },
+                        enabled = live, onClick = {
                             ListenTogether.social(room, "pin", if (social.pin == entry.id) "" else entry.id)
                             actions = false
-                        }) { Text(if (social.pin == entry.id) "Unpin" else "Pin", color = accent) }
-                        if (mine || state.you?.isHost == true) TextButton(
-                            enabled = live, onClick = { ListenTogether.whisper(room, "delete", target = entry.id) },
-                        ) { Text("Remove", color = Color(0xFFFFA69F)) }
-                    }
+                        })
+                    if (mine || state.you?.isHost == true) DropdownMenuItem(
+                        text = { Text("Remove message", color = MaterialTheme.colorScheme.error) },
+                        enabled = live, onClick = { actions = false; confirmRemove = true })
+
                 }
             }
             if (counts.isNotEmpty()) Row(Modifier.padding(horizontal = 6.dp).horizontalScroll(rememberScrollState()),
@@ -816,9 +1001,7 @@ private fun WhisperBubble(
 @Composable
 internal fun ColumnScope.MessageTime(entry: Whisper, mine: Boolean, animate: Boolean, delivered: Boolean = false) {
     if (entry.sentAt <= 0) return
-    val time = remember(entry.sentAt) {
-        java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(entry.sentAt))
-    }
+    val time = roomMessageTime(entry.sentAt)
     Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
         Text(time, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (mine) {
@@ -875,3 +1058,4 @@ private fun RoomPeek(room: WhisperRoom, me: String?, accent: Color, reduced: Boo
         }
     }
 }
+
