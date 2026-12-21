@@ -10,6 +10,7 @@ import (
 )
 
 func TestInboxFriendship(t *testing.T) {
+    t.Setenv("SONORA_INBOX_DATABASE_URL","")
     t.Setenv("SONORA_INBOX_FILE", filepath.Join(t.TempDir(), "mail.json"))
     payload := strings.Repeat("x", 340)
     call := func(action, name, peer, token string, want int) string {
@@ -44,4 +45,31 @@ func TestInboxFriendship(t *testing.T) {
     if strings.Contains(call("accept","bob","alice","b",200), "Body") {
         t.Fatal("blocked history returned")
     }
+}
+
+func TestInboxRetention(t *testing.T) {
+    t.Setenv("SONORA_INBOX_HISTORY","2")
+    d:=socialData{Mail:map[string][]socialLetter{"a:b":{{At:1},{At:2},{At:3,Expires:1},{At:4}}}}
+    if !inboxPrune(&d,"a:b") || len(d.Mail["a:b"])!=2 || d.Mail["a:b"][0].At!=2 || d.Mail["a:b"][1].At!=4 {
+        t.Fatal("expected last two unexpired letters")
+    }
+}
+
+func TestInboxRecovery(t *testing.T) {
+    t.Setenv("SONORA_INBOX_DATABASE_URL","")
+    t.Setenv("SONORA_INBOX_FILE",filepath.Join(t.TempDir(),"inbox.json"))
+    attempt:=func(action,token string,want int){
+        t.Helper()
+        q:=map[string]string{"action":action,"name":"recovery","key":strings.Repeat("k",320),"body":strings.Repeat("c",64)}
+        r:=httptest.NewRequest("POST","/api/inbox",strings.NewReader(inboxJSON(q)))
+        r.Header.Set("X-Sonora-Inbox",strings.Repeat(token,64))
+        w:=httptest.NewRecorder()
+        socialAPI(w,r)
+        if w.Code!=want{t.Fatalf("%s got %d want %d",action,w.Code,want)}
+    }
+    attempt("register","a",200)
+    attempt("recover","b",403)
+    attempt("recover","a",200)
+    attempt("sync","a",403)
+    attempt("sync","c",200)
 }

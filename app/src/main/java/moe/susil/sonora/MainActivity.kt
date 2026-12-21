@@ -5004,6 +5004,7 @@ private fun SonoraApp(
                             // Not on a release page, whose pill already carries
                             // three of its own controls — Apple Music leaves the
                             // profile off its album pages too.
+                            if (route == null && detail == null && selectedTab == TAB_HOME) InboxHomeButton()
                             if (!isReleaseDetail) TopBarAccountButton(
                                 account = account,
                                 onClick = {
@@ -7711,7 +7712,7 @@ private fun homeActionsInset(hasUpdate: Boolean): androidx.compose.ui.unit.Dp {
     val downloads by DownloadSession.state.collectAsStateWithLifecycle()
     // Profile (44 dp), page gutter and an 8 dp gap. Additional actions
     // each occupy 44 dp plus a 10 dp gap, with 3 dp of shared pill padding.
-    val extra = (if (hasUpdate) 1 else 0) + (if (downloads.visible) 1 else 0)
+    val extra = 1 + (if (hasUpdate) 1 else 0) + (if (downloads.visible) 1 else 0)
     return if (extra == 0) 68.dp else (71 + extra * 54).dp
 }
 
