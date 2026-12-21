@@ -166,6 +166,18 @@
           still recreate the Activity so the theme is rebuilt from resources.
         -->
         <activity
+            android:name=".InboxActivity"
+            android:exported="true"
+            android:label="Sonora Whispers"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"

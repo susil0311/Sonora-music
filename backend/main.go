@@ -75,6 +75,7 @@ func main() {
 
 	// REST endpoints
 	registerLanding(mux)
+	mux.HandleFunc("POST /api/inbox", socialAPI)
 	mux.HandleFunc("GET /healthz", handleHealthz)
 	mux.HandleFunc("GET /api/health", handleApiHealth)
 	mux.HandleFunc("GET /api/time", handleTime)
