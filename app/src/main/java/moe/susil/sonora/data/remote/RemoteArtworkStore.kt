@@ -2,95 +2,95 @@ package moe.susil.sonora.data.remote
 
 import android.content.Context
 import android.net.Uri
+import moe.susil.sonora.data.ExpiringLruCache
+import moe.susil.sonora.data.innertube.SharedStreamResolve
 import moe.susil.sonora.data.model.Song
 import java.io.File
 import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
-/**
- * Embedded covers for remote tracks, extracted lazily and cached.
- *
- * Listings never touch audio bytes, so a track whose art lives inside the
- * file arrives with no thumbnail. The first surface that wants to draw it —
- * a row, an album card, the player — asks here instead: memory first, then
- * a disk cache of extracted pictures, and only then the bounded ranged
- * reads that pull the picture out of the file. Concurrent asks for one
- * track share a single extraction.
- *
- * Disk names are content-blind hashes of the track id: ids embed full URLs
- * with slashes and escapes that must never reach the filesystem. A
- * server-side overwrite keeps serving the stale copy — accepted, since
- * revalidating would cost a request per row per list.
+/** Lazy embedded cover extraction for remote tracks. All file and network work
+ * happens off the UI thread; concurrent surfaces share one lookup per track.
  */
 object RemoteArtworkStore {
-
     private const val MAX_DIR_BYTES = 100L * 1024 * 1024
+    private val extensions = listOf("jpg", "png", "webp", "gif", "bmp", "bin")
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lookups = SharedStreamResolve<String, String?>(scope)
+    private val slots = Semaphore(3)
+    private val memory = ExpiringLruCache<String, File>(512, 24 * 60 * 60 * 1000L)
+    private val misses = ExpiringLruCache<String, Unit>(256, 90_000L)
+    private val diskLock = Any()
 
-    private val memory = ConcurrentHashMap<String, String>()
-    private val inFlight = ConcurrentHashMap<String, CompletableDeferred<String?>>()
-    private val claimed = ConcurrentHashMap.newKeySet<String>()
-    private val inFlightLock = Mutex()
-
-    /**
-     * A drawable art URI for [song]: its own thumbnail when it has one, else
-     * the extracted embedded picture, else null. Never throws.
-     */
     suspend fun resolveArt(context: Context, song: Song): String? {
         song.thumbnailUrl?.let { return it }
+        val url = song.localUri?.takeIf {
+            it.startsWith("http://") || it.startsWith("https://") || it.startsWith("smb://")
+        } ?: return null
         val key = song.videoId
-        memory[key]?.let { return it }
         val appContext = context.applicationContext
-        diskHit(appContext, key)?.let {
-            memory[key] = it
-            return it
-        }
-        val job = inFlightLock.withLock {
-            inFlight.getOrPut(key) { CompletableDeferred() }
-        }
-        if (claimed.add(key)) {
-            try {
-                job.complete(extractAndStore(appContext, song, key))
-            } catch (e: Throwable) {
-                job.completeExceptionally(e)
-                throw e
-            } finally {
-                claimed.remove(key)
-                inFlightLock.withLock {
-                    inFlight.remove(key, job)
+        return lookups.await(key) {
+            slots.withPermit {
+                try {
+                    memory[key]?.takeIf { it.isFile && it.length() > 0 }?.let {
+                        return@withPermit Uri.fromFile(it).toString()
+                    }
+                    memory.remove(key)
+                    val stem = cacheKey(key)
+                    val dir = File(appContext.cacheDir, "remote_art")
+                    diskHit(dir, stem)?.let {
+                        memory[key] = it
+                        misses.remove(key)
+                        return@withPermit Uri.fromFile(it).toString()
+                    }
+                    if (misses[key] != null) return@withPermit null
+                    val picture = RemoteArtReader.picture(url, url.startsWith("smb://"))
+                    currentCoroutineContext().ensureActive()
+                    val file = picture?.let { store(dir, stem, it) }
+                    if (file == null) {
+                        misses[key] = Unit
+                        return@withPermit null
+                    }
+                    memory[key] = file
+                    misses.remove(key)
+                    Uri.fromFile(file).toString()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    misses[key] = Unit
+                    null
                 }
             }
         }
-        return runCatching { job.await() }.getOrNull()?.also { memory[key] = it }
     }
 
-    private suspend fun extractAndStore(context: Context, song: Song, key: String): String? =
-        withContext(Dispatchers.IO) {
-            val url = song.localUri?.takeIf { it.startsWith("http") || it.startsWith("smb://") }
-                ?: return@withContext null
-            val picture = RemoteArtReader.picture(url, url.startsWith("smb://"))
-                ?: return@withContext null
-            val dir = File(context.cacheDir, "remote_art").apply { mkdirs() }
-            val file = File(dir, "${cacheKey(key)}.${extensionFor(picture.mime)}")
-            runCatching {
-                file.outputStream().use { it.write(picture.bytes) }
-                evict(dir)
-            }.getOrNull() ?: return@withContext null
-            Uri.fromFile(file).toString()
-        }
+    private fun diskHit(dir: File, stem: String): File? = extensions.asSequence()
+        .map { File(dir, "$stem.$it") }
+        .filter { it.isFile && it.length() > 0 }
+        .maxByOrNull { it.lastModified() }
 
-    private fun diskHit(context: Context, key: String): String? {
-        val dir = File(context.cacheDir, "remote_art")
-        if (!dir.isDirectory) return null
-        // The extension depends on the sniffed mime, so match by stem.
-        val match = dir.listFiles { _, name -> name.startsWith("${cacheKey(key)}.") }
-            ?.filter { it.isFile && it.length() > 0 }
-            ?.maxByOrNull { it.lastModified() }
-        return match?.let { Uri.fromFile(it).toString() }
+    private fun store(dir: File, stem: String, picture: EmbeddedArt.Picture): File? {
+        if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) return null
+        if (picture.bytes.isEmpty() || picture.bytes.size.toLong() > MAX_DIR_BYTES) return null
+        val dest = File(dir, "$stem.${extensionFor(picture.mime)}")
+        val temp = File.createTempFile("cover-", ".tmp", dir)
+        try {
+            temp.writeBytes(picture.bytes)
+            synchronized(diskLock) {
+                if (!temp.renameTo(dest)) return null
+                evict(dir, dest)
+            }
+            return dest
+        } finally {
+            temp.delete()
+        }
     }
 
     private fun extensionFor(mime: String): String = when (mime.lowercase()) {
@@ -102,20 +102,22 @@ object RemoteArtworkStore {
         else -> "bin"
     }
 
-    private fun cacheKey(videoId: String): String {
-        val digest = MessageDigest.getInstance("SHA-1")
-        return digest.digest(videoId.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-    }
+    private fun cacheKey(videoId: String): String =
+        MessageDigest.getInstance("SHA-1").digest(videoId.toByteArray(Charsets.UTF_8))
+            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
-    private fun evict(dir: File) {
-        val files = dir.listFiles()?.filter { it.isFile } ?: return
+    private fun evict(dir: File, keep: File) {
+        val files = dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".tmp") } ?: return
         var total = files.sumOf { it.length() }
         if (total <= MAX_DIR_BYTES) return
-        files.sortedBy { it.lastModified() }.forEach {
-            if (total <= MAX_DIR_BYTES) return
-            total -= it.length()
-            it.delete()
+        for (file in files.sortedBy { it.lastModified() }) {
+            if (total <= MAX_DIR_BYTES) break
+            if (file == keep) continue
+            val size = file.length()
+            if (file.delete()) {
+                total -= size
+                memory.removeMatching { it == file }
+            }
         }
     }
 }

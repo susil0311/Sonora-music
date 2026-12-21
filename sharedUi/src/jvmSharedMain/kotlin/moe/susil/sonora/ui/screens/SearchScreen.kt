@@ -216,9 +216,11 @@ fun SearchScreen(
         if (results !is UiState.Success || searchingLibrary || searchingAddons || suggesting) return@LaunchedEffect
         snapshotFlow {
             val layout = listState.layoutInfo
-            (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) to layout.totalItemsCount
-        }.collect { (lastVisible, total) ->
-            if (!loadingMore && total > 0 && lastVisible >= total - 4) loadMore.value()
+            val total = layout.totalItemsCount
+            val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
+            if (!loadingMore && total > 0 && lastVisible >= total - 4) total else 0
+        }.collect { nearTailTotal ->
+            if (nearTailTotal > 0) loadMore.value()
         }
     }
     Column(modifier = modifier.fillMaxSize()) {

@@ -1,13 +1,15 @@
 package moe.susil.sonora.data.stats
 
 import moe.susil.sonora.data.YtMusicRepository
+import moe.susil.sonora.data.ExpiringLruCache
+import moe.susil.sonora.data.MonotonicClock
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.model.durationMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.sync.Semaphore
 import kotlin.math.min
 
 /**
@@ -23,7 +25,7 @@ import kotlin.math.min
  * nothing at all.
  *
  * So this is fed from the service's existing progress sampler, which only ticks
- * while audio is actually coming out, and each tick contributes the *wall-clock*
+ * while audio is actually coming out, and each tick contributes the *elapsed*
  * time since the last one. Seeking cannot inflate it because position is never
  * consulted. Pausing cannot inflate it because no tick happens. The gap either
  * side of a pause is capped at [MAX_STEP_MS], which is what stops an hour on the
@@ -58,7 +60,7 @@ object ListeningRecorder {
      */
     @Synchronized
     fun onSample(song: Song, durationMs: Long) {
-        val now = System.currentTimeMillis()
+        val now = MonotonicClock.nowMs()
         if (song.videoId != currentId) {
             // A new track anchors the clock and contributes nothing yet — see
             // the class note on undercounting.
@@ -124,13 +126,14 @@ object ListeningRecorder {
      * which is most listening — would be exactly the listening that went
      * uncredited.
      *
-     * One request per track, kept for the life of the process, and the answer is
-     * cached a second time by the repository itself.
+     * One background request per track during the cooldown window, with a bounded
+     * cache for successful metadata.
      */
-    private val extras = ConcurrentHashMap<String, Song>()
+    private val extras = ExpiringLruCache<String, Song>(512, 6 * 60 * 60 * 1000L)
 
-    /** Ids already sent for, so a track on repeat is asked about once. */
-    private val asked = ConcurrentHashMap.newKeySet<String>()
+    /** Bound both pending work and retry frequency during rapid skipping. */
+    private val asked = ExpiringLruCache<String, Unit>(512, 2 * 60 * 1000L)
+    private val lookupSlots = Semaphore(2)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -155,10 +158,15 @@ object ListeningRecorder {
         // source-module track both carry ids this endpoint has never heard of,
         // and asking would be a failed request per play, forever.
         if (song.localUri != null || song.videoId.length != YOUTUBE_ID_LENGTH) return song
-        if (asked.add(song.videoId)) {
+        if (asked[song.videoId] == null && lookupSlots.tryAcquire()) {
+            asked[song.videoId] = Unit
             scope.launch {
-                YtMusicRepository.trackLinks(song.videoId).getOrNull()?.let {
-                    extras[song.videoId] = it
+                try {
+                    YtMusicRepository.trackLinks(song.videoId).getOrNull()?.let {
+                        extras[song.videoId] = it
+                    }
+                } finally {
+                    lookupSlots.release()
                 }
             }
         }

@@ -6,6 +6,7 @@ import moe.susil.sonora.data.smb.SmbConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 /**
  * [EmbeddedArt.Reader] backends, one per remote protocol. Both stay dumb
@@ -30,7 +31,9 @@ object RemoteArtReader {
                 .header("Range", "bytes=$offset-${offset + length - 1}")
                 .get()
                 .build()
-            Http.client.newCall(request).execute().use { response ->
+            val call = Http.client.newCall(request)
+            call.timeout().timeout(10, TimeUnit.SECONDS)
+            call.execute().use { response ->
                 if (response.code != 206 && response.code != 200) {
                     throw java.io.IOException("Range read failed with ${response.code}")
                 }

@@ -3,6 +3,7 @@ package moe.susil.sonora.data
 import moe.susil.sonora.data.DebugLog as Log
 import moe.susil.sonora.data.innertube.Innertube
 import moe.susil.sonora.data.innertube.InnertubeParser
+import moe.susil.sonora.data.innertube.SharedStreamResolve
 import moe.susil.sonora.data.model.Account
 import moe.susil.sonora.data.model.AccountChannel
 import moe.susil.sonora.data.model.isExactArtistMatch
@@ -28,6 +29,8 @@ import moe.susil.sonora.data.model.VersionTimeMap
 import moe.susil.sonora.data.model.WatchTarget
 import moe.susil.sonora.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -37,27 +40,36 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 
 /** Suspend API over Innertube. Every call returns a Result so the UI can show a real error. */
 object YtMusicRepository {
 
     private const val TAG = "Sonora"
-    private val moodGenreShelfCache = ConcurrentHashMap<String, List<HomeShelf>>()
+    private data class ScopedKey(val identity: String?, val id: String)
+    private fun scoped(id: String) = ScopedKey(Innertube.identity, id)
+    private val metadataScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val moodGenreShelfCache = ExpiringLruCache<ScopedKey, List<HomeShelf>>(48, 10 * 60 * 1000L)
+    private val moodLookups = SharedStreamResolve<ScopedKey, Result<List<HomeShelf>>>(metadataScope)
+    private val trackLinksCache = ExpiringLruCache<ScopedKey, Song>(192, 3 * 60 * 1000L)
+    private val trackLinksLookups = SharedStreamResolve<ScopedKey, Result<Song>>(metadataScope)
+    private const val VERSION_TTL = 6 * 60 * 60 * 1000L
+    private const val NO_VERSION_TTL = 2 * 60 * 1000L
     // Includes unchanged video fallbacks as well as successful matches. The
     // queue prefetcher asks before a track becomes current; remembering its
     // answer makes the eventual player switch use the exact rendition whose
     // bytes were warmed, without repeating a 10–30 second catalogue search.
-    private val audioVersionCache = ConcurrentHashMap<String, Song>()
-    // Cache for video version lookups from audio tracks (null means no video found).
-    private val videoVersionCache = ConcurrentHashMap<String, Song?>()
+    private val audioVersionCache = ExpiringLruCache<ScopedKey, Song>(512, VERSION_TTL)
+    // A wrapper represents a genuine negative result without putting null into
+    // ConcurrentHashMap (which throws). Misses expire sooner than valid matches.
+    private data class VideoVersion(val song: Song?)
+    private val videoVersionCache = ExpiringLruCache<ScopedKey, VideoVersion>(512, VERSION_TTL)
 
     // (from, to) -> YouTube's own alignment between two versions, kept for
     // both directions so switching back lines up without asking again.
-    private val versionTimeMaps = ConcurrentHashMap<Pair<String, String>, VersionTimeMap>()
+    private val versionTimeMaps = ExpiringLruCache<Pair<String, String>, VersionTimeMap>(512, VERSION_TTL)
 
-    fun cachedAudioVersion(videoId: String): Song? = audioVersionCache[videoId]
-    fun cachedVideoVersion(videoId: String): Song? = videoVersionCache[videoId]
+    fun cachedAudioVersion(videoId: String): Song? = audioVersionCache[scoped(videoId)]
+    fun cachedVideoVersion(videoId: String): Song? = videoVersionCache[scoped(videoId)]?.song
 
     /**
      * Records the audio row chosen for [videoId] by a caller that did not find
@@ -67,12 +79,12 @@ object YtMusicRepository {
      * again for a row that has already been picked.
      */
     fun rememberAudioVersion(videoId: String, audio: Song) {
-        audioVersionCache[videoId] = audio
+        audioVersionCache[scoped(videoId)] = audio
     }
 
     /** Switching [audioId] back to video returns to [video], the row it was converted from. */
     fun rememberVideoVersion(audioId: String, video: Song) {
-        videoVersionCache[audioId] = video
+        videoVersionCache[scoped(audioId)] = VideoVersion(video)
     }
 
     /**
@@ -350,11 +362,16 @@ object YtMusicRepository {
      * user taps a category whose cover has already appeared.
      */
     suspend fun moodGenreShelves(browseId: String, params: String?): Result<List<HomeShelf>> {
-        val key = "$browseId:${params.orEmpty()}"
+        val key = scoped("$browseId:${params.orEmpty()}")
         moodGenreShelfCache[key]?.let { return Result.success(it) }
-        return call("mood-genre:$browseId") {
-            InnertubeParser.parseHome(Innertube.browse(browseId, params))
-        }.also { result -> result.getOrNull()?.let { moodGenreShelfCache.putIfAbsent(key, it) } }
+        return moodLookups.await(key) {
+            moodGenreShelfCache[key]?.let { return@await Result.success(it) }
+            call("mood-genre:$browseId") {
+                InnertubeParser.parseHome(Innertube.browse(browseId, params))
+            }.also { result ->
+                if (Innertube.identity == key.identity) result.getOrNull()?.let { moodGenreShelfCache[key] = it }
+            }
+        }
     }
 
     /** A category card borrows the first real cover from the playlists it opens. */
@@ -480,9 +497,10 @@ object YtMusicRepository {
      */
     suspend fun resolveAudio(song: Song): Song {
         if (!song.isVideo) return song
-        audioVersionCache[song.videoId]?.let { return it }
+        val key = scoped(song.videoId)
+        audioVersionCache[key]?.let { return it }
         officialVersion(song, wantAudio = true)?.let { audio ->
-            audioVersionCache[song.videoId] = audio
+            if (Innertube.identity == key.identity) audioVersionCache[key] = audio
             return audio
         }
         val target = TrackMatcher.targetOf(song)
@@ -496,7 +514,7 @@ object YtMusicRepository {
                 .orEmpty()
             TrackMatcher.best(candidates, target)?.let { match ->
                 Log.d(TAG, "audio switch: '${song.title}' -> '${match.title}' ($query)")
-                audioVersionCache[song.videoId] = match
+                if (Innertube.identity == key.identity) audioVersionCache[key] = match
                 return match
             }
             // Music-video timing is visual timing, not the audio release's
@@ -504,12 +522,12 @@ object YtMusicRepository {
             // song/artist match even when the video has a long intro or outro.
             TrackMatcher.bestOfficialAudioForVideo(candidates, target)?.let { match ->
                 Log.d(TAG, "audio switch: accepted video/runtime drift '${song.title}' -> '${match.title}' ($query)")
-                audioVersionCache[song.videoId] = match
+                if (Innertube.identity == key.identity) audioVersionCache[key] = match
                 return match
             }
         }
         Log.w(TAG, "audio switch: no official song match for '${song.title}' by '${song.artist}'")
-        if (!searchFailed) audioVersionCache[song.videoId] = song
+        if (!searchFailed && Innertube.identity == key.identity) audioVersionCache.put(key, song, NO_VERSION_TTL)
         return song
     }
 
@@ -523,26 +541,29 @@ object YtMusicRepository {
      */
     suspend fun resolveVideo(song: Song): Song? {
         if (song.isVideo) return null
-        videoVersionCache[song.videoId]?.let { return it }
+        val key = scoped(song.videoId)
+        videoVersionCache[key]?.let { return it.song }
         officialVersion(song, wantAudio = false)?.let { video ->
-            videoVersionCache[song.videoId] = video
+            if (Innertube.identity == key.identity) videoVersionCache[key] = VideoVersion(video)
             return video
         }
         val target = TrackMatcher.targetOf(song)
+        var searchFailed = false
         for (query in TrackMatcher.queries(target)) {
             val candidates = search(query, SearchFilter.VIDEOS)
+                .onFailure { searchFailed = true }
                 .getOrNull()
                 ?.filterIsInstance<SearchResult.Track>()
                 ?.map { it.song }
                 .orEmpty()
             TrackMatcher.best(candidates, target)?.let { match ->
                 Log.d(TAG, "video switch: '${song.title}' -> '${match.title}' ($query)")
-                videoVersionCache[song.videoId] = match
+                if (Innertube.identity == key.identity) videoVersionCache[key] = VideoVersion(match)
                 return match
             }
         }
         Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
-        videoVersionCache[song.videoId] = null
+        if (!searchFailed && Innertube.identity == key.identity) videoVersionCache.put(key, VideoVersion(null), NO_VERSION_TTL)
         return null
     }
 
@@ -730,10 +751,22 @@ object YtMusicRepository {
      * queue often don't — and the credits in the player have to lead somewhere
      * either way. A track's own watch queue entry always names both.
      */
-    suspend fun trackLinks(videoId: String): Result<Song> = call("links:$videoId") {
-        InnertubeParser.parseWatchQueue(Innertube.next(videoId))
-            .firstOrNull { it.videoId == videoId }
-            ?: error("no watch entry for $videoId")
+    suspend fun trackLinks(videoId: String): Result<Song> {
+        // The player, lyrics and listening recorder may all want metadata for
+        // the same track. Share their request; never reuse another account's
+        // response and never keep a failed lookup.
+        val key = scoped(videoId)
+        trackLinksCache[key]?.let { return Result.success(it) }
+        return trackLinksLookups.await(key) {
+            trackLinksCache[key]?.let { return@await Result.success(it) }
+            call("links:$videoId") {
+                InnertubeParser.parseWatchQueue(Innertube.next(videoId))
+                    .firstOrNull { it.videoId == videoId }
+                    ?: error("no watch entry for $videoId")
+            }.also { result ->
+                if (Innertube.identity == key.identity) result.getOrNull()?.let { trackLinksCache[key] = it }
+            }
+        }
     }
 
     /**
@@ -871,7 +904,7 @@ object YtMusicRepository {
      * fill-in, the playback service's own paging — and each of them only ever
      * calls [moreSongs] with it.
      */
-    private val showByToken = ConcurrentHashMap<String, String>()
+    private val showByToken = ExpiringLruCache<String, String>(512, 6 * 60 * 60 * 1000L)
 
     /**
      * Whether [browseId] is a playlist the account made — see

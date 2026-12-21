@@ -8,7 +8,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
 /** Shares an independent resolve only as long as at least one caller needs it. */
-internal class SharedStreamResolve<K, V>(private val scope: CoroutineScope) {
+class SharedStreamResolve<K, V>(private val scope: CoroutineScope) {
     private class Flight<V>(val work: Deferred<V>, var waiters: Int = 1)
 
     private val lock = Any()

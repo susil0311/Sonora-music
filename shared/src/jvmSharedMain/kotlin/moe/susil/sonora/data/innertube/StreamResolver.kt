@@ -1,6 +1,7 @@
 package moe.susil.sonora.data.innertube
 
 import moe.susil.sonora.data.MonotonicClock
+import moe.susil.sonora.data.ExpiringLruCache
 import moe.susil.sonora.data.TrackLog
 import moe.susil.sonora.data.YouTubeAddressFamily
 import moe.susil.sonora.data.Http
@@ -44,7 +45,6 @@ import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.stream.VideoStream as NewPipeVideoStream
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -64,6 +64,11 @@ import java.util.concurrent.TimeUnit
  *     until bytes have been fetched from it. See [probe].
  */
 object StreamResolver {
+    private const val URL_TTL_MS = 20 * 60 * 1000L
+    private const val UNPLAYABLE_TTL_MS = 10 * 60 * 1000L
+    /** Enough for the queue in hand; this is a latency cache, not a store. */
+    private const val MAX_REMEMBERED = 32
+
     /** The bitrate ceiling in force — the phone's quality setting for the connection it is on. */
     @Volatile
     var maxKbps: () -> Int = { Int.MAX_VALUE }
@@ -294,9 +299,7 @@ object StreamResolver {
         init
 
         val key = synchronized(resolutionLock) {
-            recent[videoId]
-                ?.takeIf { MonotonicClock.nowMs() - it.at < URL_TTL_MS }
-                ?.let { return it.stream }
+            recent[videoId]?.let { return it }
             ResolutionKey(videoId, resolutionRevision)
         }
 
@@ -308,8 +311,8 @@ object StreamResolver {
         return coalescedResolve(key)
     }
 
-    /** Per-track loudness, read once and kept for as long as the process runs. */
-    private val loudness = ConcurrentHashMap<String, Double>()
+    /** Bound the per-track normalization memo during long-running playback sessions. */
+    private val loudness = ExpiringLruCache<String, Double>(512, 6 * 60 * 60 * 1000L)
 
     /**
      * YouTube's own normalization figure for [videoId], or null when it has
@@ -359,20 +362,12 @@ object StreamResolver {
      * the storm cannot re-form, short enough that a listener who fixes the
      * cause does not have to restart the app.
      */
-    private val unplayable = ConcurrentHashMap<String, Verdict>()
+    private val unplayable = ExpiringLruCache<String, String>(MAX_REMEMBERED, UNPLAYABLE_TTL_MS)
 
-    private class Verdict(val reason: String, val at: Long)
-
-    private fun unplayableReason(videoId: String): String? {
-        val entry = unplayable[videoId] ?: return null
-        if (MonotonicClock.nowMs() - entry.at < UNPLAYABLE_TTL_MS) return entry.reason
-        unplayable.remove(videoId)
-        return null
-    }
+    private fun unplayableReason(videoId: String): String? = unplayable[videoId]
 
     private fun rememberUnplayable(videoId: String, reason: String) {
-        if (unplayable.size > MAX_REMEMBERED) unplayable.clear()
-        unplayable[videoId] = Verdict(reason, MonotonicClock.nowMs())
+        unplayable[videoId] = reason
     }
 
     /**
@@ -392,8 +387,6 @@ object StreamResolver {
         UploadedTracks.clear()
     }
 
-    private const val UNPLAYABLE_TTL_MS = 10 * 60 * 1000L
-
     /**
      * One walk per track and settings revision. A cancelled caller must not
      * destroy the work of another awaiting the same URL, but once the last
@@ -408,7 +401,7 @@ object StreamResolver {
             // A previous resolve may have finished just before registration.
             val cached = synchronized(resolutionLock) {
                 if (key.revision == resolutionRevision) {
-                    recent[videoId]?.takeIf { MonotonicClock.nowMs() - it.at < URL_TTL_MS }?.stream
+                    recent[videoId]
                 } else null
             }
             cached ?: resolveUncached(videoId).also { stream ->
@@ -1143,11 +1136,11 @@ object StreamResolver {
         val host = url.toHttpUrlOrNull()?.host ?: return
         if (host != "googlevideo.com" && !host.endsWith(".googlevideo.com")) return
         val videoId = InnerTubeXResolver.onRefused(url)
-            // The map is a latency cache of a few dozen entries, so finding the
-            // way back from a URL costs nothing worth measuring.
-            ?: recent.entries.firstOrNull { it.value.stream.url == url }?.key
-            ?: return
-        recent[videoId]?.takeIf { it.stream.url == url }?.let { recent.remove(videoId, it) }
+        if (videoId != null) {
+            recent.removeIf(videoId) { it.url == url }
+        } else {
+            recent.removeMatching { it.url == url }
+        }
     }
 
     // ---- Failsafe -----------------------------------------------------------
@@ -1474,8 +1467,6 @@ object StreamResolver {
     suspend fun contentLength(videoId: String): Long? =
         resolve(videoId).toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull()
 
-    private class Resolved(val stream: Stream, val at: Long)
-
     /**
      * Stream URLs already resolved, by videoId — and, since [resolve] only ever
      * stores one that has served bytes, already known good rather than merely
@@ -1487,19 +1478,10 @@ object StreamResolver {
      * enough to fail a play. Twenty minutes covers a track and the seeking
      * around it while staying well inside the window where the URL is good.
      */
-    private val recent = ConcurrentHashMap<String, Resolved>()
-
-    private const val URL_TTL_MS = 20 * 60 * 1000L
-
-    /** Enough for the queue in hand; this is a latency cache, not a store. */
-    private const val MAX_REMEMBERED = 32
+    private val recent = ExpiringLruCache<String, Stream>(MAX_REMEMBERED, URL_TTL_MS)
 
     private fun remember(videoId: String, stream: Stream) {
-        if (recent.size >= MAX_REMEMBERED) {
-            val cutoff = MonotonicClock.nowMs() - URL_TTL_MS
-            recent.entries.removeAll { it.value.at < cutoff }
-            if (recent.size >= MAX_REMEMBERED) recent.clear()
-        }
-        recent[videoId] = Resolved(stream, MonotonicClock.nowMs())
+        // Evict a single cold URL rather than purging all warmed queue entries.
+        recent[videoId] = stream
     }
 }

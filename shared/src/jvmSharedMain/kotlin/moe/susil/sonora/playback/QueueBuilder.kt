@@ -45,6 +45,7 @@ object QueueBuilder {
         preferVideos: Boolean = false,
         seed: Song? = existing.lastOrNull(),
     ): List<Song> {
+        if (limit <= 0 || candidates.isEmpty()) return emptyList()
         val taken = RecordingIndex(existing)
         val perArtist = mutableMapOf<String, Int>()
         val seedArtists = seed?.let(::creditedArtists).orEmpty()
@@ -57,12 +58,10 @@ object QueueBuilder {
         // music app wants; videos only stand in when there is nothing else.
         // [preferVideos] turns that round for a station playing on from a music
         // video: its videos, where the mix has enough of them to be one.
-        val songsOnly = candidates.filterNot { it.isVideo }
-        val videosOnly = candidates.filter { it.isVideo }
-        val ordered = when {
-            preferVideos && videosOnly.size >= MIN_VIDEO_STATION -> videosOnly
-            preferVideos -> candidates
-            else -> songsOnly.ifEmpty { candidates }
+        val ordered = if (preferVideos) {
+            candidates.filter { it.isVideo }.takeIf { it.size >= MIN_VIDEO_STATION } ?: candidates
+        } else {
+            candidates.filterNot { it.isVideo }.ifEmpty { candidates }
         }
 
         for (candidate in ordered) {
@@ -79,7 +78,7 @@ object QueueBuilder {
             taken.add(candidate)
             out += candidate
         }
-        return spreadArtists(out, seed?.let(::creditedArtists).orEmpty())
+        return spreadArtists(out, seedArtists)
     }
 
     /**

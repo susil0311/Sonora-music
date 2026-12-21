@@ -360,19 +360,17 @@ fun HomeScreen(
 
     if (onLoadMore != null && state is UiState.Success && !pageFailed && !refreshing) {
         val loadMore by rememberUpdatedState(onLoadMore)
-        // Re-checked on every layout change, rather than on the rising edge of
-        // "the tail is in view". A page that appends only a shelf or two leaves
-        // the list still near its end, so an edge-triggered effect would never
-        // fire a second time: the feed dead-ended at the bottom with no
-        // skeleton and no request in flight to explain it. Restarting on
-        // [loadingMore] re-checks the moment a page settles, so the next one is
-        // asked for while the tail is still on screen to show it loading.
+        // Emit only on entering the tail zone or when its total changes.
+        // Restarting on loadingMore still rechecks after a short page arrives,
+        // without dispatching another callback on every scroll position.
         LaunchedEffect(listState, loadingMore) {
             snapshotFlow {
                 val layout = listState.layoutInfo
-                (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) to layout.totalItemsCount
-            }.collect { (lastVisible, total) ->
-                if (!loadingMore && total > 0 && lastVisible >= total - 3) loadMore()
+                val total = layout.totalItemsCount
+                val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
+                if (!loadingMore && total > 0 && lastVisible >= total - 3) total else 0
+            }.collect { nearTailTotal ->
+                if (nearTailTotal > 0) loadMore()
             }
         }
     }
