@@ -431,7 +431,7 @@ Set variables on **Sonora-music**, not the PostgreSQL service:
 | Variable | Purpose |
 |---|---|
 | `SONORA_INBOX_DATABASE_URL` | Railway Postgres private connection reference `${{Postgres.DATABASE_URL}}` (same project/environment). A TLS-enabled DSN with a finite connect timeout is recommended for other deployments. |
-| `SONORA_ADMIN_PASSWORD` | Unique random password of at least 32 characters; leave unset to disable both admin routes (404). Do not commit or share it. |
+| `SONORA_ADMIN_PASSWORD` | Unique password of at least 8 characters (a longer random password is strongly recommended); leave unset to disable both admin routes (404). Do not commit or share it. |
 | `JAM_PUBLIC_ORIGIN` | Canonical HTTPS website origin (e.g. `https://sonora-music-production.up.railway.app`). |
 | `JAM_TRUST_PROXY` | Set true only behind a proxy that replaces trusted forwarding headers; required for TLS-terminated HTTPS admin access. Never expose the Go port directly. |
 | `SONORA_ROOM_MAINTENANCE` | Optional true to refuse **new** online rooms while allowing existing membership and playback. Default false. Changing Railway variables normally creates a deployment, which may close current rooms. |

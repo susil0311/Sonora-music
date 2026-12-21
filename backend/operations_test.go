@@ -16,13 +16,15 @@ func TestOperationsAuthenticationAndNoPrivateFields(t *testing.T) {
 	old := adminLimiter
 	adminLimiter = newIPRateLimiter(time.Minute, 50, 4096)
 	t.Cleanup(func(){ adminLimiter=old })
-	t.Setenv("SONORA_ADMIN_PASSWORD","")
-	for _, path := range []string{"/control","/api/control"} {
-		w:=httptest.NewRecorder()
-		mux.ServeHTTP(w,httptest.NewRequest("GET","https://sonora.example"+path,nil))
-		if w.Code!=http.StatusNotFound {t.Fatalf("disabled route %s: %d",path,w.Code)}
+	for _, short := range []string{"", "1234567", strings.Repeat("é",7)} {
+		t.Setenv("SONORA_ADMIN_PASSWORD",short)
+		for _, path := range []string{"/control","/api/control"} {
+			w:=httptest.NewRecorder()
+			mux.ServeHTTP(w,httptest.NewRequest("GET","https://sonora.example"+path,nil))
+			if w.Code!=http.StatusNotFound {t.Fatalf("disabled route %s: %d",path,w.Code)}
+		}
 	}
-	secret:=strings.Repeat("s",40)
+	secret:="s7!v9r3#"
 	t.Setenv("SONORA_ADMIN_PASSWORD",secret)
 	w:=httptest.NewRecorder()
 	mux.ServeHTTP(w,httptest.NewRequest("GET","https://sonora.example/api/control",nil))

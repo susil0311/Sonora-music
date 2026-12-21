@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/susil0311/Sonora-music/backend/config"
 )
@@ -173,7 +174,7 @@ func authorizeOperations(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 	password := os.Getenv("SONORA_ADMIN_PASSWORD")
-	if len(password) < 32 || !secureOperationsRequest(r) { http.NotFound(w,r); return false }
+	if utf8.RuneCountInString(password) < 8 || !secureOperationsRequest(r) { http.NotFound(w,r); return false }
 	if !adminLimiter.Allow(clientIP(r)) {
 		w.Header().Set("Retry-After", "60")
 		http.Error(w, "Try again later.", http.StatusTooManyRequests)
