@@ -39,3 +39,9 @@ Message bodies use AES-GCM, RSA-OAEP key wrapping and RSA signatures. Profile an
 ## Validation
 
 Run go test -race ./... from backend. Set WHISPERS_TEST_DATABASE only to a fresh disposable test database for the migration test. Before rollout test two phones, live delivery after reconnect, offline notifications, a changed fingerprint, expiry, biometric relocking, backup restoration, voice playback, music queue insertion and both online and LAN rooms.
+
+## Conversation redesign and server updates
+
+The chat list displays friends ordered by latest activity. Search matches usernames and display names. Message previews are decrypted on the phone only for contacts with pinned keys. For new contacts, timed messages and large attachments, the list uses a generic preview. Requests and blocked accounts have their own tab. The conversation has a date-grouped timeline, attachment controls, reply preview and jump-to-latest action.
+
+No new Railway variables, new database table or account reset are required. Existing encrypted messages stay in the same JSONB rows. The server uses exact primary-key lookups for friend summaries, does not resend unchanged message history to updated clients, and avoids loading history for typing signals. Send retries in the same app session reuse a request identifier, deduplicated against retained history. Existing clients continue to receive full history. WebSockets close stale connections and the app coalesces overlapping syncs. The backend remains a single-process deployment; load testing and a security audit are still needed.

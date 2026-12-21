@@ -60,7 +60,7 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
  fail:=func(code int){http.Error(w,http.StatusText(code),code)}
  if file=="" && os.Getenv("SONORA_INBOX_DATABASE_URL")=="" {fail(503);return}
  if !socialLimit.Allow(clientIP(r)){fail(429);return}
- var q struct{ Action,Name,Peer,Key,Body,Topic,Display,Avatar,Listening,Taste,Push,Revision,ID string; Summary bool; TTL,Seen int64 }
+ var q struct{ Action,Name,Peer,Key,Body,Topic,Display,Avatar,Listening,Taste,Push,Revision,ID string; Summary,ThreadOnly bool; TTL,Seen int64 }
  if json.NewDecoder(http.MaxBytesReader(w,r.Body,300000)).Decode(&q)!=nil || !socialName.MatchString(q.Name){fail(400);return}
  token:=r.Header.Get("X-Sonora-Inbox")
  if !socialSecret.MatchString(token){fail(401);return}
@@ -73,7 +73,9 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
  if q.Peer!="" && !socialName.MatchString(q.Peer){fail(400);return}
  pair:=q.Name+":"+q.Peer
  if q.Peer<q.Name{pair=q.Peer+":"+q.Name}
- tx,err:=inboxLoad(file,q.Name,q.Peer,pair,&d)
+ loadPair:=pair
+ if q.Action=="typing"{loadPair=""}
+ tx,err:=inboxLoad(file,q.Name,q.Peer,loadPair,&d)
  if tx!=nil{defer tx.Rollback()}
  if err!=nil || d.Users==nil || d.Mail==nil{fail(500);return}
  u:=d.Users[q.Name]
@@ -86,7 +88,8 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
  if u==nil || subtle.ConstantTimeCompare([]byte(u.Auth),[]byte(auth))!=1 {fail(403);return}
  peer:=d.Users[q.Peer]
  now:=time.Now().UnixMilli()
- dirty:=inboxPrune(&d,pair)
+ dirty:=false
+ if q.Action!="typing"{dirty=inboxPrune(&d,pair)}
  notify:=""
  device:=""
  if u.Read==nil{u.Read=map[string]int64{}}
@@ -163,10 +166,12 @@ func socialAPI(w http.ResponseWriter,r *http.Request) {
  result:=map[string]any{"links":u.Links,"display":u.Display,"avatar":u.Avatar,"taste":u.Taste,"history":inboxRetention(),"pushReady":os.Getenv("SONORA_FCM_CREDENTIALS")!=""}
  // Release the read transaction before querying summaries on the pool.
  if tx!=nil {tx.Rollback()}
- unread, summaries, summaryErr:=inboxSummaries(q.Name,u,&d,tx!=nil,q.Summary && q.Peer=="",now)
- if summaryErr!=nil {fail(500);return}
- result["unread"]=unread
- if q.Summary && q.Peer==""{result["conversations"]=summaries}
+ if !q.ThreadOnly || q.Peer=="" {
+  unread, summaries, summaryErr:=inboxSummaries(q.Name,u,&d,tx!=nil,q.Summary && q.Peer=="",now)
+  if summaryErr!=nil {fail(500);return}
+  result["unread"]=unread
+  if q.Summary && q.Peer==""{result["conversations"]=summaries}
+ }
  if peer!=nil && u.Links[q.Peer]=="friend" {
   result["key"]=peer.Key
   result["peerDisplay"]=peer.Display;result["peerAvatar"]=peer.Avatar

@@ -52,6 +52,8 @@ func TestWhispersLiveAndMigration(t *testing.T) {
  rev:=call("daisy","cedar","sync")["revision"].(string)
  unchanged:=callWith("daisy","cedar","sync",map[string]any{"revision":rev})
  if unchanged["unchanged"]!=true || unchanged["mail"]!=nil{t.Fatal("unchanged thread resent")}
+ compact:=callWith("daisy","cedar","sync",map[string]any{"threadOnly":true,"revision":rev})
+ if compact["unread"]!=nil || compact["unchanged"]!=true{t.Fatal("compact sync included inbox summaries")}
  server:=httptest.NewServer(http.HandlerFunc(inboxLive))
  defer server.Close()
  header:=http.Header{}

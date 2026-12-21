@@ -36,10 +36,17 @@ internal class WhisperSession(val context:Context){
     private val cache=mutableMapOf<String,String>()
     private data class Pending(val peer:String,val text:String,val ttl:Int,val key:String,val id:String,val body:String)
     private var pending:Pending?=null
+    private fun decrypt(me:String,peer:String,key:String,body:String):String {
+        // Cache entries are scoped to the verified conversation and contact key.
+        if(body.length>12000)return keys.open(me,peer,key,body)
+        if(cache.size>=200)cache.clear()
+        return cache.getOrPut(me+"|"+peer+"|"+key+"|"+body){keys.open(me,peer,key,body)}
+    }
     private fun save(id:String,value:String)=context.inboxFile(id).writeText(value)
     private fun value(id:String)=context.inboxValue(id)
     private fun request(action:String,peer:String)=JSONObject().put("action",action).put("name",value("name")).put("peer",peer)
     fun typing(peer:String){context.inboxPost(request("typing",peer))}
+    @Synchronized
     fun call(action:String,target:String,current:ThreadData,text:String="",ttl:Int=0,extra:JSONObject=JSONObject()):ThreadData{
         val peer=if(action=="register") "" else target
         val q=request(action,peer)
@@ -55,7 +62,7 @@ internal class WhisperSession(val context:Context){
                 ?: Pending(peer,text,ttl,current.key,randomHex(),keys.seal(me,peer,current.key,text)).also {pending=it}
             q.put("body",send.body).put("ttl",ttl).put("id",send.id).put("key",send.key)
         }
-        if(peer.isEmpty())q.put("summary",true)
+        if(peer.isEmpty())q.put("summary",true) else q.put("threadOnly",true)
         if(action=="sync" && peer.isNotBlank()){
             q.put("seen",current.notes.firstOrNull{!it.mine && it.valid}?.at?:0)
             if(!current.changed)q.put("revision",current.data.optString("revision"))
@@ -76,7 +83,7 @@ internal class WhisperSession(val context:Context){
                 val envelope=row.optString("Body")
                 val contactKey=row.optString("Key")
                 if(envelope.isNotBlank() && contactKey.isNotBlank() && value("peer-"+id)==contactKey){
-                    val clear=runCatching{cache.getOrPut(envelope){keys.open(me,id,contactKey,envelope)}}.getOrNull()
+                    val clear=runCatching{decrypt(me,id,contactKey,envelope)}.getOrNull()
                     if(clear!=null)row.put("preview",inboxPreview(clear))
                 }
                 row.remove("Body");row.remove("Key")
@@ -97,12 +104,13 @@ internal class WhisperSession(val context:Context){
             val body=row.getString("Body")
             val expiry=row.optLong("Expires")
             if(expiry>0 && expiry<=System.currentTimeMillis())continue
-            val clear=runCatching {cache.getOrPut(body){keys.open(me,peer,key,body)}}.getOrNull()
-            notes.add(Note(body.startsWith("1."+me+"."),clear?:"Could not verify this message",row.optLong("At"),expiry,clear!=null,row.optString("ID").ifBlank{body.takeLast(48)+"-"+row.optLong("At")}+"-"+row.optString("From")))
+            val clear=runCatching {decrypt(me,peer,key,body)}.getOrNull()
+            notes.add(Note(body.startsWith("1."+me+"."),clear?:"Could not verify this message",row.optLong("At"),expiry,clear!=null,row.optString("ID").ifBlank{body.takeLast(48)+"-"+row.optLong("At")+"-"+i}+"-"+row.optString("From")))
         }
         if(cache.size>200)cache.clear()
         return ThreadData(data,notes.reversed(),false,code)
     }
+    @Synchronized
     fun backup(uri:Uri,pass:String,restore:Boolean){
         val resolver=context.contentResolver
         if(restore){
