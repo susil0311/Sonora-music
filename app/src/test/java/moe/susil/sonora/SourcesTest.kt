@@ -1184,7 +1184,9 @@ class SourcesTest {
         override val displayName: String,
         private val answerAfterMs: Long,
         private val format: StreamFormat?,
-        override val kind: SourceKind = SourceKind.JIOSAAVN,
+        override val kind: SourceKind = if (displayName.contains("JioSaavn", ignoreCase = true)) {
+            SourceKind.JIOSAAVN
+        } else SourceKind.ADDON,
         private val candidates: List<Song>? = null,
     ) : MusicSource {
         override val configId = displayName
@@ -1230,10 +1232,10 @@ class SourcesTest {
     /** A source holding several rows, each streaming its own format. */
     private class RowSource(
         private val rows: List<Pair<Song, StreamFormat>>,
+        override val kind: SourceKind = SourceKind.ADDON,
     ) : MusicSource {
         override val displayName = "Soundlink"
         override val configId = displayName
-        override val kind = SourceKind.ADDON
 
         override suspend fun health() = SourceHealth.Ok()
 
@@ -1264,6 +1266,25 @@ class SourcesTest {
                 StreamFormat("flac", sampleRateHz = 192_000, bitDepth = 24),
         ),
     )
+
+    @Test
+    fun `Saavn keeps searching for 320 after a matched 160 rendition`() = runBlocking {
+        val source = RowSource(
+            listOf(
+                song(RACE_TITLE, RACE_ARTIST, "2:00").copy(videoId = "standard") to
+                    StreamFormat("aac", kbps = 160),
+                song(RACE_TITLE, RACE_ARTIST, "2:00").copy(videoId = "high") to
+                    StreamFormat("aac", kbps = 320),
+            ),
+            kind = SourceKind.MORNYE_JIOSAAVN,
+        )
+        val (_, stream) = SourceResolver.bestAcross(
+            listOf(source), raceTarget(), StreamRequest.Lossless,
+            waitForAll = true, strictLength = true,
+        )!!
+        assertEquals(320, stream.format.kbps)
+        assertTrue(stream.belowRequest)
+    }
 
     private val takeOnMe = TrackMatcher.Target("Take on Me", "a-ha", durationSec = 225)
 

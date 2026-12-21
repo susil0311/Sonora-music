@@ -3,6 +3,7 @@ package moe.susil.sonora.data.sources
 import moe.susil.sonora.data.TrackLog
 import moe.susil.sonora.data.jiosaavn.JioSaavnService
 import moe.susil.sonora.data.jiosaavn.prioritizeExplicit
+import moe.susil.sonora.data.jiosaavn.saavnRequestedTier
 import moe.susil.sonora.data.model.Song
 
 private const val TAG = "Sonora"
@@ -26,6 +27,7 @@ class JioSaavnSource(
         request: StreamRequest?,
         target: TrackMatcher.Target?,
     ): List<Song> {
+        if (query.isBlank() || limit <= 0) return emptyList()
         TrackLog.d(TAG, "▶ JioSaavn searchSongs() query=\"$query\" limit=$limit")
         val results = prioritizeExplicit(JioSaavnService.searchSongs(query))
         TrackLog.d(TAG, "  ✓ JioSaavn returned ${results.size} tracks" + results.take(5)
@@ -33,9 +35,10 @@ class JioSaavnSource(
                 it.moreInfo.artistMap.primaryArtists.joinToString(", ") { a -> a.name }
             }' ${it.moreInfo.duration}s id=${it.id} album='${it.moreInfo.album}' " +
                 "explicit=${it.explicitContent}" }.takeIf { results.isNotEmpty() }.orEmpty())
-        return results.take(limit).map { raw ->
-            val primaryArtists = raw.moreInfo.artistMap.primaryArtists.joinToString(", ") { it.name }
-            val artistName = primaryArtists.ifBlank { "Unknown Artist" }
+        return results.asSequence().filter { it.id.isNotBlank() && it.title.isNotBlank() }
+            .distinctBy { it.id }.take(limit.coerceAtLeast(0)).map { raw ->
+            val artistName = raw.moreInfo.artistMap.creditNames().joinToString(", ")
+                .ifBlank { "Unknown Artist" }
             
             // Generate higher quality thumbnail link (e.g. 500x500)
             val thumbnail = raw.image
@@ -55,7 +58,7 @@ class JioSaavnSource(
                 // JioSaavn provides duration in seconds, but Song expects durationText ("M:SS")
                 // Alternatively, Song.durationMillis() will parse durationText. Let's just 
                 // format it since Sonora uses string duration.
-                durationText = raw.moreInfo.duration.toIntOrNull()?.let { seconds ->
+                durationText = raw.moreInfo.duration.toIntOrNull()?.takeIf { it > 0 }?.let { seconds ->
                     val m = seconds / 60
                     val s = seconds % 60
                     String.format("%d:%02d", m, s)
@@ -63,18 +66,12 @@ class JioSaavnSource(
                 sourceQuality = "HIGH",
                 isExplicit = raw.isExplicit,
             )
-        }
+        }.toList()
     }
 
     override suspend fun stream(trackId: String, request: StreamRequest): SourceStream? {
         val sourceLimit = config.activeQuality?.value?.toIntOrNull() ?: 320
-        val requestCap = when (request) {
-            is StreamRequest.Capped -> request.maxKbps
-            StreamRequest.Best,
-            StreamRequest.Lossless,
-            -> 320
-        }
-        val maxKbps = minOf(sourceLimit, requestCap)
+        val maxKbps = saavnRequestedTier(request, sourceLimit) ?: return null
         TrackLog.d(TAG, "▶ JioSaavn getStreamUrl() trackId=$trackId request=$request maxKbps=$maxKbps")
         val stream = JioSaavnService.getStreamUrl(trackId, maxKbps = maxKbps)
         if (stream == null || stream.url.isBlank()) {
@@ -87,20 +84,29 @@ class JioSaavnSource(
         // [SourceResolver.worthSwapping], because a miss lets the resolver step
         // over this source to the next one, whereas a stream returned and then
         // rejected is simply the track not being upgraded at all.
-        if (stream.kbps != null && stream.kbps <= MIN_USABLE_KBPS) {
+        if (stream.kbps == null || stream.kbps <= MIN_USABLE_KBPS || stream.kbps > maxKbps) {
             TrackLog.w(
                 TAG,
-                "  ✗ JioSaavn only offered ${stream.kbps}kbps for $trackId; not worth playing",
+                "  ✗ JioSaavn offered ${stream.kbps ?: "unknown"}kbps for $trackId; outside the usable range",
             )
             return null
         }
-        TrackLog.d(TAG, "  ✓ JioSaavn ${stream.kbps ?: "?"}kbps ${stream.url.take(96)}")
+        TrackLog.d(TAG, "  ✓ JioSaavn ${stream.kbps}kbps for $trackId")
         return SourceStream(
             url = stream.url,
             // The rate the URL will really serve, not a flat 320 — see
             // [JioSaavnService.bestStream]. `mp4` is the container; the codec
             // inside is AAC, which the decoder reports for itself.
-            format = StreamFormat(codec = "mp4", kbps = stream.kbps),
+            format = StreamFormat(
+                codec = when (stream.url.substringBefore('?').substringBefore('#').substringAfterLast('.').lowercase()) {
+                    "mp3" -> "mp3"
+                    "aac" -> "aac"
+                    else -> "mp4"
+                },
+                kbps = stream.kbps,
+            ),
+            durationSec = stream.durationSec,
+            belowRequest = request is StreamRequest.Lossless,
         )
     }
 

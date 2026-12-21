@@ -5,6 +5,8 @@ import android.util.Log
 import moe.susil.sonora.data.TrackLog
 import moe.susil.sonora.data.NerdStats
 import moe.susil.sonora.data.sources.SourceRegistry
+import moe.susil.sonora.data.sources.SourceKind
+import moe.susil.sonora.data.sources.StreamLengthProbe
 import moe.susil.sonora.data.sources.SourceResolver
 import moe.susil.sonora.data.sources.SourceStream
 import moe.susil.sonora.data.sources.StreamFormat
@@ -541,10 +543,18 @@ object QualityUpgrade {
                         about = mediaId,
                     )
                 }
-                late?.takeIf {
+                val candidate = late?.takeIf {
                     sameLength && SourceResolver.worthSwapping(it.format, waiting.playing) &&
                         SourceRegistry.permitsForPlayback(it.sourceConfigId)
                 }
+                val sourceKind = candidate?.sourceConfigId?.let(SourceRegistry::config)?.kind
+                if (candidate != null &&
+                    (sourceKind == SourceKind.JIOSAAVN || sourceKind == SourceKind.MORNYE_JIOSAAVN) &&
+                    !StreamLengthProbe.verifySaavn(candidate, candidate.durationSec)
+                ) {
+                    TrackLog.w(TAG, "JioSaavn startup candidate unavailable or undersized; searching again", about = mediaId)
+                    null
+                } else candidate
             }
             val target = waiting.target.copy(durationSec = effectiveDurationSec)
             // Keep a worthwhile lossy match in reserve while looking for lossless.

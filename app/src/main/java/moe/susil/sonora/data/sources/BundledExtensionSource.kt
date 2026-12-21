@@ -4,6 +4,8 @@ import android.content.res.AssetManager
 import java.util.Base64
 import kotlinx.coroutines.CancellationException
 import moe.susil.sonora.data.model.Song
+import moe.susil.sonora.data.jiosaavn.saavnBitrateFromUrl
+import moe.susil.sonora.data.jiosaavn.saavnRequestedTier
 import moe.susil.sonora.data.sources.module.BundledAudioExtension
 import moe.susil.sonora.data.sources.module.ModuleSandboxPolicy
 import moe.susil.sonora.data.sources.module.SandboxDns
@@ -70,7 +72,7 @@ internal class BundledExtensionSource(
     ): List<Song> {
         if (query.isBlank() || limit <= 0) return emptyList()
         if (mornye) {
-            if (request == StreamRequest.Lossless) return emptyList()
+            if (request != null && saavnRate(request) == null) return emptyList()
             val rows = JSONArray(extension.call("searchTracks", JSONArray().put(query).put(limit.coerceAtMost(30))))
             return (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.toSaavnSong() }.take(limit)
         }
@@ -142,6 +144,10 @@ internal class BundledExtensionSource(
         if (raw == "null" || raw == "undefined") return@withContext null
         val result = JSONObject(raw)
         if (mornye && !result.optBoolean("success")) return@withContext null
+        if (mornye) {
+            val returnedId = result.optJSONObject("track")?.optString("id").orEmpty()
+            if (returnedId.isNotBlank() && returnedId != trackId) return@withContext null
+        }
         if (result.has("outcome") || result.has("transform") || result.has("manifest")) return@withContext null
         val url = result.optString("url").toHttpUrlOrNull() ?: return@withContext null
         if (url.scheme != "https" || url.username.isNotEmpty() || url.password.isNotEmpty() ||
@@ -154,15 +160,24 @@ internal class BundledExtensionSource(
             result.optString("codec").takeIf { it.isNotBlank() },
             url.encodedPath,
         )
+        // Mornye's "quality" field repeats the requested tier, so it is
+        // not independent evidence of what its returned URL points at.
+        val actualSaavnRate = if (mornye) {
+            val fromPath = saavnBitrateFromUrl(url.encodedPath)
+            val reported = result.optInt("bitrateKbps").takeIf { it in 1..320 }
+            val observed = listOfNotNull(fromPath, reported).minOrNull() ?: return@withContext null
+            if (observed > (rate ?: return@withContext null)) return@withContext null
+            observed
+        } else null
         val format = StreamFormat(
             codec = codec,
-            kbps = rate ?: result.optInt("bitrateKbps").takeIf { it > 0 }
+            kbps = actualSaavnRate ?: result.optInt("bitrateKbps").takeIf { it > 0 }
                 ?: if (qobuz && codec == "mp3") QOBUZ_MP3_KBPS else null,
             bitDepth = result.optInt("bitDepth").takeIf { it in 8..32 },
             sampleRateHz = normalizeSampleRateHz(result),
         )
         when (request) {
-            StreamRequest.Lossless -> if (!isLossyCapSelected() && format.isLossless != true &&
+            StreamRequest.Lossless -> if (!mornye && !isLossyCapSelected() && format.isLossless != true &&
                 !(qobuz && format.isLossless == false)
             ) return@withContext null
             is StreamRequest.Capped -> {
@@ -182,6 +197,7 @@ internal class BundledExtensionSource(
             url = url.toString(),
             format = format,
             durationSec = durationSec,
+            belowRequest = mornye && request is StreamRequest.Lossless,
             headers = streamHeaders(result.optJSONObject("headers")),
         )
     }
@@ -200,13 +216,8 @@ internal class BundledExtensionSource(
     }
 
     private fun saavnRate(request: StreamRequest): Int? {
-        val requestedMax = when (request) {
-            StreamRequest.Lossless -> return null
-            StreamRequest.Best -> 320
-            is StreamRequest.Capped -> request.maxKbps
-        }
         val sourceLimit = config.activeQuality?.value?.toIntOrNull() ?: 320
-        return listOf(320, 160, 96, 48, 12).firstOrNull { it <= minOf(requestedMax, sourceLimit) }
+        return saavnRequestedTier(request, sourceLimit)
     }
 
     private fun streamHeaders(headers: JSONObject?): Map<String, String> = buildMap {

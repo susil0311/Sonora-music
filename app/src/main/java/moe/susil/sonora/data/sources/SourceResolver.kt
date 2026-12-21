@@ -3,6 +3,7 @@ package moe.susil.sonora.data.sources
 import android.net.Uri
 import android.util.Log
 import moe.susil.sonora.data.TrackLog
+import moe.susil.sonora.data.jiosaavn.saavnRequestedTier
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.data.settings.AudioQuality
@@ -1320,6 +1321,7 @@ object SourceResolver {
                 // the same recording here; narrowing again to a fixed three
                 // seconds would quietly undo a setting of five.
                 sameLengthSec = if (strict) maxOf(SAME_RECORDING_SEC, driftSec) else SAME_RECORDING_SEC,
+                strictDurationSlackSec = if (strict) driftSec else null,
                 // Only the patient lookups can afford to open more than one row.
                 compareRows = waitForAll,
                 checkFileLength = checkFileLength,
@@ -1433,11 +1435,17 @@ object SourceResolver {
         request: StreamRequest,
         attemptedRows: MutableSet<String>,
         sameLengthSec: Int = SAME_RECORDING_SEC,
+        strictDurationSlackSec: Int? = null,
         compareRows: Boolean = false,
         checkFileLength: Boolean = false,
     ): SourceStream? {
         val wantsLossless = request is StreamRequest.Lossless
         val ordered = preferred(matches, target, wantsLossless, sameLengthSec)
+        val isSaavn = source.kind == SourceKind.JIOSAAVN || source.kind == SourceKind.MORNYE_JIOSAAVN
+        val saavnCeiling = if (isSaavn) {
+            val sourceCap = (source as? SourceRegistry.ConfigBacked)?.config?.activeQuality?.value?.toIntOrNull() ?: 320
+            saavnRequestedTier(request, sourceCap) ?: return null
+        } else null
         var settleFor: SourceStream? = null
         var best: SourceStream? = null
         for (match in ordered.take(STREAM_ATTEMPTS)) {
@@ -1452,14 +1460,43 @@ object SourceResolver {
             // The row this URL came from knows how long the recording is; the
             // URL itself doesn't. Carried along so a caller swapping this into
             // a track already playing can check it — see [SourceStream.durationSec].
+            val rowDuration = TrackMatcher.secondsOf(match.durationText)
+            // Keep the actual details response runtime when available: the
+            // search row must not overwrite contradictory evidence.
             val stream = opened.copy(
-                durationSec = TrackMatcher.secondsOf(match.durationText),
+                durationSec = opened.durationSec ?: rowDuration,
                 sourceConfigId = source.configId,
             )
+            if (strictDurationSlackSec != null &&
+                !sameRecordingAs(stream.durationSec, target.durationSec, strictDurationSlackSec)) {
+                continue
+            }
             // Dropped outright, not kept as a floor: a clip is not a lesser
             // copy of the recording, it is not the recording.
             if (checkFileLength && cutShort(source, match, stream, target)) continue
             val served = stream.format
+            if (saavnCeiling != null) {
+                val kbps = served.kbps
+                // Preserve the requested source ceiling and never substitute
+                // a thin or unknown stream for the known YouTube recording.
+                if (kbps == null || served.kbpsInferred || kbps < 160 || kbps > saavnCeiling) continue
+                // Production sources only: tests and other implementations do
+                // not have real CDN URLs. Keep first-note startup fast; the
+                // patient upgrade/download path can afford a one-byte probe.
+                if (compareRows && (source is JioSaavnSource || source is BundledExtensionSource) &&
+                    !StreamLengthProbe.verifySaavn(stream, stream.durationSec)) {
+                    TrackLog.w(TAG, "${source.displayName} returned an unavailable or undersized rendition")
+                    continue
+                }
+                val candidate = stream.copy(belowRequest = wantsLossless || kbps < saavnCeiling)
+                // 320 is the catalogue's ceiling. Do not walk more rows or
+                // delay the entire source race after a usable top-tier answer.
+                if (kbps >= saavnCeiling) return candidate
+                settleFor = betterOf(settleFor, candidate)
+                // Another matching row may have 320 even if this one only
+                // offers 160. Keep the good fallback while checking it.
+                continue
+            }
             if (!wantsLossless || served.isLossless == true || served.isDolbyAtmos || served.statesNothingLossy) {
                 TrackLog.d(
                     TAG,

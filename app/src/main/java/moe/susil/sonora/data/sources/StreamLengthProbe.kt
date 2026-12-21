@@ -1,6 +1,7 @@
 package moe.susil.sonora.data.sources
 
 import moe.susil.sonora.data.Http
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -32,7 +33,11 @@ internal object StreamLengthProbe {
      * `Content-Range`. A server that ignores the range answers 200 with the
      * whole file's `Content-Length`; the body is closed unread.
      */
-    suspend fun bytesOf(stream: SourceStream): Long? = withContext(Dispatchers.IO) {
+    private data class Probe(val rejected: Boolean, val bytes: Long? = null)
+
+    suspend fun bytesOf(stream: SourceStream): Long? = probe(stream).bytes
+
+    private suspend fun probe(stream: SourceStream): Probe = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
                 .url(stream.url)
@@ -41,7 +46,12 @@ internal object StreamLengthProbe {
                 .get()
                 .build()
             client.newCall(request).execute().use { response ->
-                when (response.code) {
+                val contentType = response.header("Content-Type").orEmpty().lowercase()
+                if ((response.code != 200 && response.code != 206) || contentType.startsWith("text/html") ||
+                    contentType.startsWith("application/json")) {
+                    return@use Probe(rejected = true)
+                }
+                val bytes = when (response.code) {
                     206 -> response.header("Content-Range")
                         ?.substringAfterLast('/')
                         ?.trim()
@@ -49,12 +59,36 @@ internal object StreamLengthProbe {
                     200 -> response.header("Content-Length")?.toLongOrNull()
                     else -> null
                 }?.takeIf { it > 0 }
+                Probe(rejected = false, bytes = bytes)
             }
-        } catch (e: Exception) {
-            // Unmeasured is not short. Cancellation included: the caller's
-            // own scope still sees it at its next suspension point.
-            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // An unreachable server should never earn a mid-song swap.
+            Probe(rejected = true)
         }
+    }
+
+    /**
+     * The URL's nominal tier is not proof that a CDN returned that rendition.
+     * Before a background Saavn upgrade, reject an HTTP refusal, HTML/error
+     * response, or a file far too small for its advertised bitrate and length.
+     * Lengthless but successful audio still gets the existing decoder audition.
+     */
+    suspend fun verifySaavn(stream: SourceStream, durationSec: Int?): Boolean {
+        val nominal = stream.format.kbps ?: return false
+        val measured = probe(stream)
+        if (measured.rejected) return false
+        return measured.bytes?.let { plausibleSaavnSize(it, nominal, durationSec) } ?: true
+    }
+
+    internal fun plausibleSaavnSize(bytes: Long, nominalKbps: Int, durationSec: Int?): Boolean {
+        if (bytes <= 0 || nominalKbps <= 0) return false
+        if (durationSec == null || durationSec <= 0) return true
+        val averageKbps = bytes * 8.0 / (durationSec * 1000.0)
+        // A wide allowance for variable bitrate and file overhead; a nominal
+        // 320 that is really a 96/160 kbps file cannot pass this lower bound.
+        return averageKbps >= nominalKbps * 0.72
     }
 
     /**

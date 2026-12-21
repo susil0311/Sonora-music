@@ -3,6 +3,11 @@ package moe.susil.sonora.data.jiosaavn
 import android.util.Base64
 import moe.susil.sonora.data.Http
 import moe.susil.sonora.data.TrackLog
+import moe.susil.sonora.data.innertube.SharedStreamResolve
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -18,6 +23,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import moe.susil.sonora.data.sources.StreamRequest
 import kotlinx.serialization.json.JsonObject
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
@@ -31,7 +39,17 @@ data class RawArtistMapItem(
 @Serializable
 data class RawArtistMap(
     @SerialName("primary_artists") val primaryArtists: List<RawArtistMapItem> = emptyList(),
-)
+    // The optional all-artist payload varies by endpoint. Never let an
+    // unexpected shape prevent the primary credits from decoding.
+    val artists: JsonElement? = null,
+) {
+    fun creditNames(): List<String> = primaryArtists.map { it.name }.filter { it.isNotBlank() }
+        .ifEmpty {
+            (artists as? JsonArray).orEmpty().mapNotNull {
+                ((it as? JsonObject)?.get("name") as? JsonPrimitive)?.content?.takeIf(String::isNotBlank)
+            }
+        }.distinct()
+}
 
 @Serializable
 data class RawMoreInfo(
@@ -48,11 +66,11 @@ data class RawMoreInfo(
     @SerialName("320kbps") val has320: String = "",
     val artistMap: RawArtistMap = RawArtistMap(),
 ) {
-    val supports320: Boolean get() = has320.equals("true", ignoreCase = true)
+    val supports320: Boolean get() = has320 == "1" || has320.equals("true", ignoreCase = true)
 }
 
-/** A decoded CDN URL and the bitrate it will really deliver. */
-data class SaavnStream(val url: String, val kbps: Int?)
+/** A decoded CDN URL and its nominal rendition bitrate. */
+data class SaavnStream(val url: String, val kbps: Int?, val durationSec: Int? = null)
 
 /**
  * Select the highest JioSaavn CDN rendition without losing URL parameters.
@@ -64,28 +82,42 @@ data class SaavnStream(val url: String, val kbps: Int?)
  * reported 320 upstream. Playback and Downloads consequently displayed 320
  * while both fetched the 96 kbps object.
  */
+private val saavnRendition = Regex(
+    "_(48|96|160|320)\\.(mp4|aac|mp3)$",
+    RegexOption.IGNORE_CASE,
+)
+private val saavnTiers = listOf(320, 160, 96, 48)
+
+/** Only real catalogue tiers, never an invented _128 or _64 URL. */
+internal fun saavnTierAtOrBelow(cap: Int): Int? = saavnTiers.firstOrNull { it <= cap }
+
+/** Lossless asks for the best Saavn AAC fallback, not a nonexistent FLAC tier. */
+internal fun saavnRequestedTier(request: StreamRequest, sourceLimit: Int): Int? {
+    val cap = (request as? StreamRequest.Capped)?.maxKbps ?: 320
+    return saavnTierAtOrBelow(minOf(sourceLimit, cap))
+}
+
+/** Nominal bitrate identified by the returned media filename, not the requested tier. */
+internal fun saavnBitrateFromUrl(url: String): Int? =
+    saavnRendition.find(url.substringBefore('?').substringBefore('#'))
+        ?.groupValues?.get(1)?.toIntOrNull()
+
 internal fun selectBestSaavnStream(
     decryptedUrl: String,
     supports320: Boolean,
     maxKbps: Int = 320,
 ): SaavnStream? {
     if (decryptedUrl.isBlank()) return null
-    val rendition = Regex(
-        "_(48|96|160|320)\\.(mp4|aac|mp3)(?=[?#]|$)",
-        RegexOption.IGNORE_CASE,
-    ).find(decryptedUrl)
-        // An unrecognised URL must not be labelled 320 merely because the
-        // catalogue says that rendition exists; no rewrite was actually made.
+    val cap = saavnTierAtOrBelow(maxKbps) ?: return null
+    val path = decryptedUrl.substringBefore('?').substringBefore('#')
+    val rendition = saavnRendition.find(path)
+        // Unknown URLs remain unknown. Never infer a bitrate from a query
+        // parameter, or label a URL 320 solely from the catalogue flag.
         ?: return SaavnStream(decryptedUrl, null)
-
     val offered = rendition.groupValues[1].toInt()
-    val cap = maxKbps.coerceAtLeast(48)
     val extension = rendition.groupValues[2]
-    val targetKbps = when {
-        cap >= 320 && supports320 -> 320
-        cap >= 160 && (supports320 || offered >= 160) -> 160
-        else -> minOf(offered, cap)
-    }
+    val highestKnown = if (supports320) 320 else offered
+    val targetKbps = saavnTierAtOrBelow(minOf(highestKnown, cap)) ?: return null
     if (targetKbps == offered) return SaavnStream(decryptedUrl, offered)
     return SaavnStream(
         decryptedUrl.replaceRange(rendition.range, "_$targetKbps.$extension"),
@@ -117,6 +149,29 @@ data class RawSongsResponse(
 )
 
 /**
+ * The service can return an id-keyed object or an array. Prefer the exact
+ * requested key, and require an exact id for array entries. An unrelated
+ * first object must never become a different song's audio.
+ */
+internal fun decodeSaavnSongDetails(root: JsonObject, songId: String, json: Json): RawSongItem? {
+    fun decode(element: JsonObject?): RawSongItem? = element?.let {
+        runCatching { json.decodeFromJsonElement(RawSongItem.serializer(), it) }.getOrNull()
+    }
+    val keyed = root[songId] as? JsonObject
+        ?: ((root["songs"] as? JsonObject)?.get(songId) as? JsonObject)
+    decode(keyed)?.let { song ->
+        if (song.id.isBlank() || song.id == songId) return song.copy(id = songId)
+    }
+    val entries = (root["songs"] as? JsonArray).orEmpty()
+    for (entry in entries) {
+        val song = decode(entry as? JsonObject) ?: continue
+        if (song.id == songId) return song
+    }
+    // Some responses contain a single song object rather than an envelope.
+    return decode(root)?.takeIf { it.id == songId }
+}
+
+/**
  * Put uncensored catalogue rows ahead of their clean duplicates.
  *
  * Top-level so the pure ordering rule remains unit-testable without
@@ -127,7 +182,10 @@ internal fun prioritizeExplicit(songs: List<RawSongItem>): List<RawSongItem> =
 
 object JioSaavnService {
     private const val TAG = "Sonora"
-    
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val searches = SharedStreamResolve<String, List<RawSongItem>>(scope)
+    private val streams = SharedStreamResolve<Pair<String, Int>, SaavnStream?>(scope)
+
     // https://www.jiosaavn.com/api.php
     private val BASE_URL = String(Base64.decode("aHR0cHM6Ly93d3cuamlvc2Fhdm4uY29tL2FwaS5waHA=", Base64.DEFAULT), Charsets.UTF_8)
 
@@ -195,7 +253,13 @@ object JioSaavnService {
         return selectBestSaavnStream(decryptedUrl, supports320, maxKbps)
     }
 
-    suspend fun searchSongs(query: String): List<RawSongItem> = runCatching {
+    suspend fun searchSongs(query: String): List<RawSongItem> {
+        val term = query.trim()
+        if (term.isBlank()) return emptyList()
+        return searches.await(term) { searchUnshared(term) }
+    }
+
+    private suspend fun searchUnshared(query: String): List<RawSongItem> = runCatching {
         val response = client.get("") {
             parameter("__call", "search.getResults")
             parameter("_format", "json")
@@ -215,11 +279,18 @@ object JioSaavnService {
         val body = json.decodeFromString<RawSearchResponse>(response.bodyAsText())
         body.results
     }.getOrElse {
+        if (it is CancellationException) throw it
         TrackLog.w(TAG, "Saavn search error: ${it.message}")
         emptyList()
     }
 
     suspend fun getStreamUrl(saavnSongId: String, maxKbps: Int = 320): SaavnStream? {
+        val cap = saavnTierAtOrBelow(maxKbps) ?: return null
+        if (saavnSongId.isBlank()) return null
+        return streams.await(saavnSongId to cap) { getStreamUnshared(saavnSongId, cap) }
+    }
+
+    private suspend fun getStreamUnshared(saavnSongId: String, maxKbps: Int): SaavnStream? {
         val result = runCatching {
             val response = client.get("") {
                 parameter("__call", "song.getDetails")
@@ -244,16 +315,19 @@ object JioSaavnService {
             // here so neither endpoint changing its mind breaks the other.
             val root = json.parseToJsonElement(response.bodyAsText()) as? JsonObject
                 ?: return@runCatching null
-            val songElement = (root["songs"] as? JsonArray)?.firstOrNull()
-                ?: root.values.firstOrNull { it is JsonObject }
+            val rawSong = decodeSaavnSongDetails(root, saavnSongId, json)
                 ?: run {
-                    TrackLog.w(TAG, "Saavn getDetails held no song for $saavnSongId")
+                    TrackLog.w(TAG, "Saavn getDetails held no matching song for $saavnSongId")
                     return@runCatching null
                 }
-            val rawSong = json.decodeFromJsonElement(RawSongItem.serializer(), songElement)
 
             bestStream(rawSong.moreInfo.encryptedMediaUrl, rawSong.moreInfo.supports320, maxKbps)
+                ?.copy(durationSec = rawSong.moreInfo.duration.toIntOrNull()?.takeIf { it > 0 })
         }
-        return result.onFailure { TrackLog.w(TAG, "Saavn getDetails error: ${it.message}") }.getOrNull()
+        return result.getOrElse {
+            if (it is CancellationException) throw it
+            TrackLog.w(TAG, "Saavn getDetails error: ${it.message}")
+            null
+        }
     }
 }
