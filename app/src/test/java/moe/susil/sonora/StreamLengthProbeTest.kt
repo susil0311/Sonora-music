@@ -4,6 +4,8 @@ import moe.susil.sonora.data.sources.SourceStream
 import moe.susil.sonora.data.sources.StreamFormat
 import moe.susil.sonora.data.sources.StreamLengthProbe
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.TimeUnit
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -77,5 +79,15 @@ class StreamLengthProbeTest {
     fun `a failed probe is unmeasured`() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(403))
         assertNull(StreamLengthProbe.bytesOf(SourceStream(server.url("/a.mp3").toString())))
+    }
+    @Test
+    fun `cancelled probe does not wait for delayed headers`() = runBlocking {
+        server.enqueue(MockResponse().setHeadersDelay(3, TimeUnit.SECONDS).setBody("x"))
+        val started = System.nanoTime()
+        withTimeoutOrNull(200) {
+            StreamLengthProbe.bytesOf(SourceStream(server.url("/slow.mp3").toString()))
+        }
+        val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+        assertTrue("probe cancellation took ${elapsedMs}ms", elapsedMs < 1_500)
     }
 }

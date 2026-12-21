@@ -5929,7 +5929,12 @@ class PlaybackService : MediaLibraryService() {
      * served from the disk cache was never resolved at all and is judged here
      * instead — see [adoptCachedTrack] and [QualityUpgrade.adoptUnresolved].
      */
-    private fun lookForBetterCopy(player: ExoPlayer) {
+    private fun lookForBetterCopy(player: ExoPlayer, requestedByListener: Boolean = false) {
+        if (player !== this.player) return
+        if (!requestedByListener && (!player.isPlaying || !hasUpgradeBuffer(
+                player.currentPosition, player.bufferedPosition,
+                player.playbackParameters.speed, AppSettings.meteredConnection.value,
+            ))) return
         val item = player.currentMediaItem ?: return
         val mediaId = item.mediaId
         val uri = item.localConfiguration?.uri
@@ -6083,7 +6088,7 @@ class PlaybackService : MediaLibraryService() {
         SourceRegistry.clearCompletedAddonTrackCalls()
         QualityUpgrade.askByHand(mediaId)
         TrackLog.d("Sonora", "upgrade asked for by hand for $mediaId", about = mediaId)
-        lookForBetterCopy(player)
+        lookForBetterCopy(player, requestedByListener = true)
     }
 
     /**
@@ -6207,7 +6212,15 @@ class PlaybackService : MediaLibraryService() {
      * playback URI differs, so an item rebuilt identically would be accepted
      * and quietly keep playing the old stream.
      */
-    private suspend fun swapIn(mediaId: String, stream: SourceStream) {
+    private val upgradeSwapMutex = Mutex()
+
+    private suspend fun swapIn(mediaId: String, stream: SourceStream) = upgradeSwapMutex.withLock {
+        // A skipped track may be finishing a proof. Do not build a second
+        // silent decoder or warm a competing rendition until it releases.
+        swapInLocked(mediaId, stream)
+    }
+
+    private suspend fun swapInLocked(mediaId: String, stream: SourceStream) {
         // A search or a shelved proof can outlive the ceiling it was made
         // under — see [onCeilingLowered]. Asked again here, where it decides
         // whether the audio is cut, rather than only where it was found.
@@ -6544,7 +6557,11 @@ class PlaybackService : MediaLibraryService() {
                 // Only progressive extractors need a cached byte-zero header.
                 // Let the manifest source fetch its own index and segments.
                 if (manifestMime == null) {
-                    AudioCache.warmRange(Uri.parse(upgradedUri), 0, UPGRADE_HEADER_BYTES)
+                    // Header warm-up is optional; its latency must not sit
+                    // outside the audition's budget indefinitely.
+                    withTimeoutOrNull(UPGRADE_HEADER_WARM_MS) {
+                        AudioCache.warmRange(Uri.parse(upgradedUri), 0, UPGRADE_HEADER_BYTES)
+                    }
                 }
             }
             val candidate = withContext(Dispatchers.Main) {
@@ -8976,7 +8993,7 @@ class PlaybackService : MediaLibraryService() {
             AudioOutputStatus.current.value.routeKind == AudioRouting.Kind.PHONE
         ) return null
         val id = mediaId?.takeIf { it.isNotBlank() } ?: return null
-        val loudnessDb = StreamResolver.loudnessDbFor(id) ?: return null
+        val loudnessDb = StreamResolver.loudnessDbFor(id)?.takeIf { it.isFinite() } ?: return null
         return (-loudnessDb * 100.0).roundToInt().coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
     }
 
@@ -12300,6 +12317,9 @@ class PlaybackService : MediaLibraryService() {
          * range that stops short of the first frame buys nothing at all.
          */
         const val UPGRADE_HEADER_BYTES = 1L * 1024 * 1024
+
+        /** Bound the optional cache warm-up before the silent decoder starts. */
+        const val UPGRADE_HEADER_WARM_MS = 5_000L
 
         /** Loaded media bytes an audition needs before its buffered position is believed. */
         const val MIN_PROVEN_LOAD_BYTES = UPGRADE_HEADER_BYTES

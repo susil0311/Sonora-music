@@ -105,7 +105,7 @@ class LoudnessProcessor {
      * transitions, a little lower during one. Glided on the audio thread.
      */
     fun setBlendTrim(value: Float) {
-        trimTarget = value.coerceIn(MIN_TRIM, 1f)
+        trimTarget = value.takeIf { it.isFinite() }?.coerceIn(MIN_TRIM, 1f) ?: 1f
     }
 
     fun onStreamBoundary() {
@@ -191,7 +191,10 @@ class LoudnessProcessor {
         reduction = gr
     }
 
-    private fun targetGain(): Float = mediaId?.let { runCatching { gainFor(it) }.getOrNull() } ?: 1f
+    private fun targetGain(): Float = mediaId
+        ?.let { runCatching { gainFor(it) }.getOrNull() }
+        ?.takeIf { it.isFinite() && it > 0f }
+        ?: 1f
 
     private fun coefficient(seconds: Double, rate: Int): Float =
         if (rate <= 0) 1f else (1.0 - exp(-1.0 / (seconds * rate))).toFloat()

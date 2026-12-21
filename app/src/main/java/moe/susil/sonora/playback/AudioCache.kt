@@ -41,7 +41,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -49,6 +50,8 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * On-disk cache of the audio itself, and the read-ahead that fills it.
@@ -1367,6 +1370,7 @@ object AudioCache {
     }
 
     private var job: Job? = null
+    @Volatile
     private var pendingQueue: List<String> = emptyList()
 
     /**
@@ -1465,7 +1469,9 @@ object AudioCache {
                     launch(TrackLog.about(next)) {
                         delay(PREFETCH_DELAY_MS)
                         fetch(next, 0, PRELOAD_BYTES)
-                        fetchWhole(next)
+                        // Keep the next opening on mobile data, but do not speculatively
+                        // download its entire file. Recheck inside every full-file pass.
+                        if (!AppSettings.meteredConnection.value) fetchWhole(next)
                     }
                 }
                 launch {
@@ -1595,7 +1601,7 @@ object AudioCache {
             // [pendingQueue] actually wants read ahead, every further attempt
             // is spent on a track something else now owns, and asking again
             // in five seconds would only be wrong for longer.
-            if (pendingQueue.firstOrNull() != videoId) {
+            if (pendingQueue.firstOrNull() != videoId || AppSettings.meteredConnection.value) {
                 TrackLog.d(TAG, "$videoId is no longer the read-ahead target; stopping", about = videoId)
                 return
             }
@@ -1607,7 +1613,8 @@ object AudioCache {
 
     /** @return true once every range of [videoId] is on disk. */
     private suspend fun cacheWholeOnce(videoId: String): Boolean {
-        val total = runCatching { StreamResolver.contentLength(videoId) }.getOrNull()
+        val total = runCatching { StreamResolver.contentLength(videoId) }
+            .onFailure { if (it is CancellationException) throw it }.getOrNull()
             ?: return false
 
         var position = 0L
@@ -1616,7 +1623,7 @@ object AudioCache {
             // to need several chunks can lose the race partway through one,
             // and a queue change mid-pass is exactly the "the player has it
             // now" case the guard in [fetchWhole] exists for.
-            if (pendingQueue.firstOrNull() != videoId) return false
+            if (pendingQueue.firstOrNull() != videoId || AppSettings.meteredConnection.value) return false
             val length = minOf(CHUNK_BYTES, total - position)
             if (cache.getCachedBytes(videoId, position, length) < length) {
                 fetch(videoId, position, length)
@@ -2375,6 +2382,7 @@ object AudioCache {
         // with the rest of the range.
         if (length > LOCK_PROBE_BYTES) {
             pull(cacheKey, uri, position, LOCK_PROBE_BYTES, pinKey)
+            coroutineContext.ensureActive()
             if (cache.getCachedBytes(cacheKey, position, LOCK_PROBE_BYTES) < LOCK_PROBE_BYTES) return
         }
         pull(cacheKey, uri, position, length, pinKey)
@@ -2409,16 +2417,22 @@ object AudioCache {
 
         runCatching {
             withContext(Dispatchers.IO) {
-                // CacheWriter blocks in a read loop and checks this flag between
-                // reads; cancelling the coroutine alone would leave it running.
-                val handle = coroutineContext.job.invokeOnCompletion { writer.cancel() }
-                try {
-                    writer.cache()
-                } finally {
-                    handle.dispose()
+                // Unlike a Job's completion handler, this handler runs as soon
+                // as cancellation is requested, even while cache() blocks on IO.
+                // CacheWriter checks the flag between reads and releases its lock.
+                suspendCancellableCoroutine<Unit> { continuation ->
+                    continuation.invokeOnCancellation { writer.cancel() }
+                    try {
+                        if (continuation.isActive) writer.cache()
+                        continuation.resume(Unit)
+                    } catch (e: Exception) {
+                        continuation.resumeWithException(e)
+                    }
                 }
             }
         }.onFailure {
+            if (it is CancellationException) throw it
+            coroutineContext.ensureActive()
             // Expected on a skip, and never worth failing playback over — see
             // [readAheadCacheFactory] for why this is now also the ordinary
             // shape of losing the race to the player.

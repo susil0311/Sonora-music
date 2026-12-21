@@ -107,7 +107,15 @@ class ChunkedDataSource(
         }
         bytesRemaining = (end - position).coerceAtLeast(0L)
         rangeBytes = minOf(chunkBytes, PlayerClient.rangeBytesFor(dataSpec.uri.toString()))
-        if (bytesRemaining > 0) openChunk()
+        if (bytesRemaining > 0) {
+            try {
+                openChunk()
+            } catch (e: IOException) {
+                if (Thread.currentThread().isInterrupted || !isRetryableRangeReadFailure(e)) throw e
+                // Initial range connection failed before any bytes were delivered.
+                openChunk()
+            }
+        }
         return bytesRemaining
     }
 
@@ -164,11 +172,11 @@ class ChunkedDataSource(
 
         var transientRetries = 0
         repeat(MAX_EMPTY_RANGES) {
-            if (chunkRemaining == 0L) {
-                closeChunk()
-                openChunk()
-            }
             val read = try {
+                if (chunkRemaining == 0L) {
+                    closeChunk()
+                    openChunk()
+                }
                 upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
             } catch (e: IOException) {
                 // Resume the same bounded range at the exact next unread byte

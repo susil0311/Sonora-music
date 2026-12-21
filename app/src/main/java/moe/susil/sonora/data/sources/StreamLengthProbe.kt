@@ -1,9 +1,12 @@
 package moe.susil.sonora.data.sources
 
 import moe.susil.sonora.data.Http
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
+import java.io.IOException
+import kotlin.coroutines.resume
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -37,35 +40,52 @@ internal object StreamLengthProbe {
 
     suspend fun bytesOf(stream: SourceStream): Long? = probe(stream).bytes
 
-    private suspend fun probe(stream: SourceStream): Probe = withContext(Dispatchers.IO) {
-        try {
-            val request = Request.Builder()
+    private suspend fun probe(stream: SourceStream): Probe {
+        val request = try {
+            Request.Builder()
                 .url(stream.url)
                 .apply { stream.headers.forEach { (name, value) -> header(name, value) } }
                 .header("Range", "bytes=0-0")
                 .get()
                 .build()
-            client.newCall(request).execute().use { response ->
-                val contentType = response.header("Content-Type").orEmpty().lowercase()
-                if ((response.code != 200 && response.code != 206) || contentType.startsWith("text/html") ||
-                    contentType.startsWith("application/json")) {
-                    return@use Probe(rejected = true)
+        } catch (_: IllegalArgumentException) {
+            return Probe(rejected = true)
+        }
+        return suspendCancellableCoroutine { continuation ->
+            val call = client.newCall(request)
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    continuation.resume(Probe(rejected = true))
                 }
-                val bytes = when (response.code) {
-                    206 -> response.header("Content-Range")
-                        ?.substringAfterLast('/')
-                        ?.trim()
-                        ?.toLongOrNull()
-                    200 -> response.header("Content-Length")?.toLongOrNull()
-                    else -> null
-                }?.takeIf { it > 0 }
-                Probe(rejected = false, bytes = bytes)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // An unreachable server should never earn a mid-song swap.
-            Probe(rejected = true)
+
+                override fun onResponse(call: Call, response: Response) {
+                    // Always close the body, including a response that races a skip.
+                    val result = try {
+                        response.use {
+                            val contentType = it.header("Content-Type").orEmpty().lowercase()
+                            if ((it.code != 200 && it.code != 206) ||
+                                contentType.startsWith("text/html") ||
+                                contentType.startsWith("application/json")) {
+                                Probe(rejected = true)
+                            } else {
+                                val bytes = when (it.code) {
+                                    206 -> it.header("Content-Range")
+                                        ?.substringAfterLast('/')
+                                        ?.trim()
+                                        ?.toLongOrNull()
+                                    200 -> it.header("Content-Length")?.toLongOrNull()
+                                    else -> null
+                                }?.takeIf { size -> size > 0 }
+                                Probe(rejected = false, bytes = bytes)
+                            }
+                        }
+                    } catch (_: Exception) {
+                        Probe(rejected = true)
+                    }
+                    continuation.resume(result)
+                }
+            })
         }
     }
 
