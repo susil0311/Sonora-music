@@ -88,7 +88,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -511,14 +510,12 @@ fun ListenTogetherScreen(
             modifier = modifier
                 .fillMaxSize()
                 .then(roomAtmosphere(roomAccent, stage == "room"))
-                // Leave the measured chrome outside the scroll viewport.
-                // Content cannot draw or receive taps behind the floating bars.
-                .padding(
-                    top = contentPadding.calculateTopPadding(),
-                    bottom = contentPadding.calculateBottomPadding(),
-                )
-                .clipToBounds()
+                // Keep the viewport and room atmosphere edge-to-edge. As on
+                // Settings, reserve chrome space inside the scrolling content
+                // so the last row clears the bars without a hard clipped strip.
+                // MainActivity's floating-bar scrim and tap guard handle overlap.
                 .verticalScroll(scroll)
+                .padding(contentPadding)
                 .padding(bottom = 12.dp),
         ) {
             SettingsPageTitle(stringResource(R.string.listen_together))
