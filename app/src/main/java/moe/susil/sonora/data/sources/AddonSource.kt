@@ -472,6 +472,8 @@ class AddonSource(
             ?: answer.statedContainer?.takeIf { it in SELF_DESCRIBING_CONTAINERS }
             ?: answer.mimeType?.substringAfterLast('/')?.substringBefore(';')?.trim()
                 ?.lowercase(Locale.ROOT)?.takeIf { it in AUDIO_CODECS }
+            ?: answer.format.trim().lowercase(Locale.ROOT)
+                .takeIf { it in SELF_DESCRIBING_CONTAINERS || it in setOf("alac", "aac", "opus", "vorbis") }
             ?: if (answer.isDolbyAtmos) {
                 "eac3-joc"
             } else if (ModuleSource.qualityTier(answer.qualityText) == ModuleSource.LOSSLESS) {
@@ -490,12 +492,14 @@ class AddonSource(
             AddonClient.TIER_LOW -> 128
             else -> null
         }
+        val statedKbps = answer.kbps
+        val inferredKbps = tierKbps.takeUnless { StreamFormat(codec = codec).isLossless == true }
         return StreamFormat(
             codec = codec,
-            kbps = answer.kbps ?: tierKbps,
+            kbps = statedKbps ?: inferredKbps,
             sampleRateHz = answer.sampleRateHz,
             bitDepth = answer.bits,
-            kbpsInferred = answer.kbps == null && tierKbps != null,
+            kbpsInferred = statedKbps == null && inferredKbps != null,
         )
     }
 

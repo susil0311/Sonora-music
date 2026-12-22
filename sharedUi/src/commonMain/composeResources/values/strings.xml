@@ -37,6 +37,7 @@
     <string name="drag_to_reorder">Drag to reorder</string>
     <string name="failed">Failed</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="reduced_playback_quality">Reduced playback quality</string>
     <string name="high_quality">High quality</string>
     <string name="high_quality_upgrading">High quality, upgrading</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>

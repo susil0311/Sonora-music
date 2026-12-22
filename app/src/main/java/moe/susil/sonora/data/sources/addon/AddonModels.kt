@@ -294,9 +294,11 @@ data class AddonStream(
     /** `false`, or the name of a DRM scheme. Anything but false is refused. */
     @SerialName("encrypted") val encrypted: JsonElement? = null,
     @SerialName("sampleRate") val sampleRate: Double? = null,
+    @SerialName("sampleRateHz") val explicitSampleRateHz: Double? = null,
     @SerialName("bitDepth") val bitDepth: Double? = null,
     /** Bits per second, per the spec's neighbours; normalised in [kbps]. */
     @SerialName("bitrate") val bitrate: Double? = null,
+    @SerialName("bitrateKbps") val explicitBitrateKbps: Double? = null,
     @SerialName("audioMode") val audioMode: String? = null,
     @SerialName("audioModes") val audioModes: List<String> = emptyList(),
     /**
@@ -406,7 +408,8 @@ data class AddonStream(
      * more specific than "FLAC".
      */
     val sampleRateHz: Int?
-        get() = sampleRate?.takeIf { it > 0 }?.let {
+        get() = explicitSampleRateHz?.takeIf { it.isFinite() && it >= 1000 }?.toInt()
+            ?: sampleRate?.takeIf { it.isFinite() && it > 0 }?.let {
             // Tolerated because a module in the old system did exactly this:
             // some publishers state kHz where the field is specified in Hz.
             if (it < 1000) (it * 1000).toInt() else it.toInt()
@@ -415,7 +418,7 @@ data class AddonStream(
 
     /** As [sampleRateHz], for bit depth: the number in `24-bit` when there is no field. */
     val bits: Int?
-        get() = bitDepth?.takeIf { it > 0 }?.toInt()
+        get() = bitDepth?.takeIf { it in 8.0..32.0 && it % 1.0 == 0.0 }?.toInt()
             ?: BIT_DEPTH_LABEL.find(qualityText)?.groupValues?.get(1)?.toIntOrNull()
                 ?.takeIf { it in 8..32 }
 
@@ -424,11 +427,15 @@ data class AddonStream(
      *
      * The spec does not name a unit for `bitrate`, and addons send both: a
      * FLAC at `1411` and an MP3 at `320000` are the same claim in different
-     * units. Anything over 3000 is read as bits per second, which no audio
-     * rendition this app will ever play can exceed as kbps.
+     * units. Respect explicit kbps fields/labels; for a bare numeric value
+     * allow high-resolution PCM rates above 3000 kbps before assuming bps.
+     * Unknown units are still only a provider claim, never a measurement.
      */
     val kbps: Int?
-        get() = bitrate?.takeIf { it > 0 }?.let { if (it > 3_000) (it / 1000).toInt() else it.toInt() }
+        get() = explicitBitrateKbps?.takeIf { it.isFinite() && it >= 1 }?.toInt()
+            ?: bitrate?.takeIf { it.isFinite() && it >= 1 }?.let {
+                if (it > 20_000) (it / 1000).toInt() else it.toInt()
+            }
             ?: KBPS_LABEL.find(qualityText)?.groupValues?.get(1)?.toIntOrNull()
 
     /** Whether the addon says this is the immersive mix rather than a stereo one. */
@@ -441,7 +448,7 @@ data class AddonStream(
         const val HLS = "hls"
         const val DASH = "dash"
 
-        private val KBPS_LABEL = Regex("""(\d{2,4})\s*kbps""", RegexOption.IGNORE_CASE)
+        private val KBPS_LABEL = Regex("""(\d{2,5})\s*kbps""", RegexOption.IGNORE_CASE)
         private val KHZ_LABEL = Regex("""([\d.]+)\s*kHz""", RegexOption.IGNORE_CASE)
         private val BIT_DEPTH_LABEL = Regex("""(\d{1,2})\s*-?\s*bit""", RegexOption.IGNORE_CASE)
     }

@@ -464,7 +464,7 @@ private fun NerdStatsLines(song: Song) {
         ),
     )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        nerdStats?.describe()?.let { stats ->
+        nerdStats?.takeIf { it.mediaId == song.videoId }?.describe()?.let { stats ->
             Text(
                 text = stats,
                 style = nerdStyle,
@@ -2375,6 +2375,12 @@ private fun LosslessOrStats(
             animated = false,
             modifier = modifier,
         )
+        nerdStats?.playbackReduced == true -> LosslessLabel(
+            text = stringResource(Res.string.reduced_playback_quality),
+            iconPainter = painterResource(Res.drawable.ic_lossless),
+            animated = false,
+            modifier = modifier,
+        )
         nerdStats?.isLossless == true -> LosslessLabel(
             // Same line Tidal, Qobuz and Apple Music draw it at — see
             // [NerdStats.Snapshot.isHiRes].
@@ -2548,17 +2554,14 @@ private fun ShimmerText(
 }
 
 /**
- * "FLAC · 24-bit · 96.0 kHz · 4608 kbps · Stereo" — whichever of those the
+ * "FLAC · 24-bit · 96.0 kHz · 1800 kbps · Stereo" — whichever of those the
  * player has actually reported. A figure it hasn't is dropped rather than
  * filled in, so a short line means little was known, never that something was
  * invented.
  *
- * Bitrate is stated for a lossless stream too, and is the rate its samples
- * decode to — 1411 for 16-bit/44.1kHz, 4608 for 24-bit/96kHz. It is the same
- * figure Tidal, Qobuz and Apple Music print next to a lossless track, and the
- * one a listener can carry from track to track; a FLAC's compressed rate
- * cannot, because it says more about how compressible that recording was than
- * about the copy being played.
+ * The bitrate is the actual encoded rate if known (or explicitly reported).
+ * FLAC compression varies with the recording; PCM throughput is separate
+ * in Audio Pipeline and never substituted for the encoded stream rate.
  */
 @Composable
 private fun NerdStats.Snapshot.describe(): String? {
@@ -2566,7 +2569,7 @@ private fun NerdStats.Snapshot.describe(): String? {
         codecLabel(mimeType)?.let(::add)
         bitDepth?.let { add(stringResource(Res.string.bit_depth, it)) }
         sampleRateHz?.let { add(NerdStats.megahertzLabel(it) ?: "%.1f kHz".format(Locale.ROOT, it / 1000f)) }
-        bitrateKbps?.let { add("$it kbps") }
+        qualityBitrateLabel?.let(::add)
         channels?.let {
             add(
                 when (it) {

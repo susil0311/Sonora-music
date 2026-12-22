@@ -2032,7 +2032,6 @@ class PlaybackService : MediaLibraryService() {
             // playback race winner (JioSaavn, a module, or a lossless upgrade)
             // and resolve directly to YouTube for this analysis-only request.
             if (analysisRead) {
-                NerdStats.recordSource(videoId, "YouTube")
                 val streamUrl = try {
                     runBlocking(about) {
                         withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
@@ -2120,8 +2119,10 @@ class PlaybackService : MediaLibraryService() {
                 // claim some other path made would be worse than saying nothing.
                 val sourceName = serving.sourceConfigId?.let { SourceRegistry.config(it)?.displayName }
                     ?: if (StreamChoice.isSubstitute(videoId)) "Module" else "YouTube"
-                if (serving.format != StreamFormat()) {
+                if (StreamChoice.isSubstitute(videoId) || serving.format != StreamFormat()) {
                     NerdStats.onSourceStream(videoId, serving.format, sourceName)
+                } else {
+                    NerdStats.clearDeclared(videoId)
                 }
                 NerdStats.recordSource(videoId, sourceName)
                 // Read-ahead can pin JioSaavn's quick 320kbps answer before
@@ -7155,10 +7156,8 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun Format.measure(): Measured {
         val streamInfo = flacStreamInfo()
-        // The renderer's PCM encoding first: it is the one that would show a
-        // 24-bit master being truncated on the way to the sink, which is the
-        // whole reason the figure is on screen. STREAMINFO describes the file,
-        // so it can only answer what the file holds.
+        // STREAMINFO describes the source file; decoder/output truncation is
+        // reported separately by the sink, not as the file's bit depth.
         //
         // Float is the exception, and has to be, because it is a carrier
         // rather than a measurement. `MediaCodecAudioRenderer.getMediaFormat`
@@ -7171,9 +7170,9 @@ class PlaybackService : MediaLibraryService() {
         // samples poured into it, so it is not asked.
         val rendererDepth = if (pcmEncoding == C.ENCODING_PCM_FLOAT) null else bitDepthOf(pcmEncoding)
         return Measured(
-            sampleRateHz = sampleRate.takeIf { it > 0 } ?: streamInfo?.sampleRateHz,
-            channels = channelCount.takeIf { it > 0 } ?: streamInfo?.channels,
-            bitDepth = rendererDepth ?: streamInfo?.bitDepth,
+            sampleRateHz = streamInfo?.sampleRateHz ?: sampleRate.takeIf { it > 0 },
+            channels = streamInfo?.channels ?: channelCount.takeIf { it > 0 },
+            bitDepth = streamInfo?.bitDepth ?: rendererDepth,
         )
     }
 
@@ -7401,46 +7400,63 @@ class PlaybackService : MediaLibraryService() {
 
     private fun publishNerdStats() {
         val player = player ?: return
-        val format = player.audioFormat
-        val mediaId = player.currentMediaItem?.mediaId
+        val mediaId = player.currentMediaItem?.mediaId ?: return
+        // audioFormat can still belong to the outgoing renderer during transitions.
+        if (audioFormatFor != mediaId) return
+        val format = player.audioFormat ?: return
         val generation = NerdStats.currentGeneration
-        val measured = format?.measure()
+        val measured = format.measure()
         // DSD reaches the renderer already decimated to PCM (DsdExtractor), so
         // its sample mime is `audio/raw`; the extractor leaves `dsd64` and the
         // like in `codecs`, and that is the name worth showing — with the DSD
         // stream's own bitrate and rate (2.8224 MHz for DSD64) rather than the
         // 176.4 kHz PCM it became.
-        val dsd = format?.codecs?.takeIf { it.startsWith("dsd") }
+        val dsd = format.codecs?.takeIf { it.startsWith("dsd") }
         val dsdRateHz = dsd?.removePrefix("dsd")?.toIntOrNull()?.times(44_100)
-        val isLossless = dsd != null || NerdStats.isLosslessMime(format?.sampleMimeType)
-        val isRawPcm = NerdStats.isRawPcm(format?.sampleMimeType)
-        val pcmDataRate = measured?.pcmBitrateKbps
+        val isLossless = dsd != null || NerdStats.isLosslessMime(format.sampleMimeType)
+        val isRawPcm = NerdStats.isRawPcm(format.sampleMimeType)
+        val pcmDataRate = measured.pcmBitrateKbps
 
         val (bitrate, provenance) = when {
-            format?.averageBitrate != null && format.averageBitrate > 0 ->
+            format.averageBitrate > 0 ->
                 Pair((format.averageBitrate + 500) / 1000, TelemetryProvenance.AUTHORITATIVE)
-            format?.bitrate != null && format.bitrate > 0 ->
-                Pair((format.bitrate + 500) / 1000, TelemetryProvenance.AUTHORITATIVE)
-            mediaId != null && localBitrateCache.containsKey(mediaId) ->
+            localBitrateCache.containsKey(mediaId) ->
                 Pair(localBitrateCache[mediaId], TelemetryProvenance.AUTHORITATIVE)
             dsd == null && isRawPcm && pcmDataRate != null ->
                 Pair(pcmDataRate, TelemetryProvenance.DERIVED)
             else ->
-                NerdStats.sourceBitrate(mediaId) { measuredStreamKbps(player) }
+                NerdStats.sourceBitrate(mediaId, format.sampleMimeType) { measuredStreamKbps(player) }
                     ?: Pair(null, TelemetryProvenance.UNKNOWN)
         }
 
+        val output = AudioOutputStatus.current.value
+        // The sink reports decoder precision independently of the source header.
+        // Float32 is a carrier, not a proof that the source has 32 useful bits.
+        val decoderDepth = when (output.decoderOutputEncoding) {
+            "16-bit PCM" -> 16
+            "24-bit PCM", "Float32" -> 24
+            "32-bit PCM" -> 32
+            else -> null
+        }
+        val sinkDepth = if (decoderDepth != null) when (output.actualEncoding) {
+            AudioFormat.ENCODING_PCM_16BIT -> 16
+            AudioFormat.ENCODING_PCM_24BIT_PACKED, AudioFormat.ENCODING_PCM_FLOAT -> 24
+            AudioFormat.ENCODING_PCM_32BIT -> 32
+            else -> null
+        } else null
         NerdStats.publish(NerdStats.Snapshot(
-            mimeType = dsd?.let { "audio/$it" } ?: format?.sampleMimeType,
+            playbackBitDepth = listOfNotNull(decoderDepth, sinkDepth).minOrNull(),
+            playbackSampleRateHz = output.actualSampleRateHz.takeIf { decoderDepth != null },
+            mimeType = dsd?.let { "audio/$it" } ?: format.sampleMimeType,
             bitrateKbps = bitrate,
             bitrateProvenance = provenance,
             pcmDataRateKbps = if (isLossless) pcmDataRate else null,
-            sampleRateHz = dsdRateHz ?: measured?.sampleRateHz,
-            channels = measured?.channels,
-            bitDepth = if (dsd != null) 1 else if (isLossless) measured?.bitDepth else null,
+            sampleRateHz = dsdRateHz ?: measured.sampleRateHz,
+            channels = measured.channels,
+            bitDepth = if (dsd != null) 1 else if (isLossless) measured.bitDepth else null,
             claimed = NerdStats.declaredFormat(mediaId),
             sourceName = currentSourceName(mediaId, player.currentMediaItem),
-            container = when (format?.containerMimeType) {
+            container = when (format.containerMimeType) {
                 "audio/x-dsf" -> "DSF"
                 "audio/x-dff" -> "DFF"
                 else -> null
@@ -7462,17 +7478,25 @@ class PlaybackService : MediaLibraryService() {
      * cache index lookup takes the cache's lock, which a loader may be holding.
      */
     private fun measuredStreamKbps(player: Player): Int? {
-        val uri = player.currentMediaItem?.localConfiguration?.uri ?: return null
+        val item = player.currentMediaItem ?: return null
+        val uri = item.localConfiguration?.uri ?: return null
+        // Manifest/segment lengths are not the length of the whole audio file.
+        if (StreamContainer.isManifest(uri.toString()) ||
+            StreamContainer.manifestServing(item.mediaId) != null ||
+            item.localConfiguration?.mimeType in setOf(MimeTypes.APPLICATION_M3U8, MimeTypes.APPLICATION_MPD)) return null
         val key = uri.toString()
         measuredBitrateCache[key]?.let { return it }
         val durationMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return null
         if (measuringBitrate.add(key)) {
+            val generation = NerdStats.currentGeneration
             scope.launch(Dispatchers.IO) {
                 try {
                     val bytes = AudioCache.contentLengthOf(uri)
                     if (bytes > 0) {
                         val kbps = (bytes * 8 / durationMs).toInt()
-                        if (kbps > 0) measuredBitrateCache[key] = kbps
+                        if (kbps > 0 && NerdStats.currentGeneration == generation) {
+                            measuredBitrateCache[key] = kbps
+                        }
                     }
                 } finally {
                     measuringBitrate.remove(key)

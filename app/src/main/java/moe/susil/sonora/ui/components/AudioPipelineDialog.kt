@@ -291,15 +291,13 @@ fun AudioPipelineDialog(
             // depth is not the source's, so it is only shown for lossless.
             val bitDepth = if (nerdStats?.isLossless == true) {
                 nerdStats?.bitDepth?.let { "$it-bit" }
-                    ?: nerdStats?.claimed?.bitDepth?.let { "$it-bit" }
                     ?: "—"
             } else {
                 "—"
             }
             val sampleRate = nerdStats?.sampleRateHz?.let(::rateText)
-                ?: nerdStats?.claimed?.sampleRateHz?.let(::rateText)
                 ?: "—"
-            val bitrate = nerdStats?.bitrateKbps?.let { "$it kbps" } ?: "—"
+            val bitrate = nerdStats?.encodedBitrateLabel ?: "—"
             val pcmDataRate = nerdStats?.pcmDataRateKbps?.let { "$it kbps" } ?: "—"
             val channels = when (nerdStats?.channels) {
                 1 -> stringResource(R.string.mono)
@@ -321,9 +319,15 @@ fun AudioPipelineDialog(
                 PipelineRow(stringResource(R.string.pipeline_format), format)
                 PipelineRow(stringResource(R.string.pipeline_bit_depth), bitDepth)
                 PipelineRow(stringResource(R.string.pipeline_sample_rate), sampleRate)
-                PipelineRow(stringResource(R.string.pipeline_bitrate), bitrate)
+                PipelineRow(stringResource(R.string.pipeline_encoded_bitrate), bitrate)
                 PipelineRow(stringResource(R.string.pipeline_pcm_data_rate), pcmDataRate)
                 PipelineRow(stringResource(R.string.pipeline_channels), channels)
+                if (nerdStats?.downgraded == true) {
+                    nerdStats?.claimed?.summary?.let { PipelineRow(stringResource(R.string.pipeline_reported_format), it) }
+                }
+                if (nerdStats?.playbackReduced == true) {
+                    PipelineRow(stringResource(R.string.pipeline_playback_quality), stringResource(R.string.pipeline_reduced_quality))
+                }
             }
 
             // 2. Decoder Stage

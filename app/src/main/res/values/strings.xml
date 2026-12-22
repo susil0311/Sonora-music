@@ -544,6 +544,10 @@
     <string name="pipeline_bit_depth">Bit Depth</string>
     <string name="pipeline_sample_rate">Sample Rate</string>
     <string name="pipeline_bitrate">Bitrate</string>
+    <string name="pipeline_encoded_bitrate">Encoded bitrate</string>
+    <string name="pipeline_reported_format">Add-on reported format</string>
+    <string name="pipeline_playback_quality">Playback quality</string>
+    <string name="pipeline_reduced_quality">Reduced by decoder or output</string>
     <string name="pipeline_pcm_data_rate" translatable="false">PCM Data Rate</string>
     <string name="pipeline_channels">Channels</string>
     <string name="pipeline_decoder_name">Decoder Name</string>

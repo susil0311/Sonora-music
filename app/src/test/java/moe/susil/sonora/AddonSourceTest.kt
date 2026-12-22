@@ -1174,6 +1174,26 @@ class AddonSourceTest {
         assertEquals(1411, AddonSource(config()).stream("t1", StreamRequest.Lossless)!!.format.kbps)
     }
 
+    @Test
+    fun `hi res bitrate in kbps is not divided by one thousand`() = runBlocking {
+        route("/manifest.json", manifest())
+        route("/stream/t1", json("""{"url":"https://cdn/a.flac","codec":"flac","bitrate":4608,"sampleRateHz":96000,"bitDepth":24}"""))
+        val stream = AddonSource(config()).stream("t1", StreamRequest.Lossless)!!
+        assertEquals(4608, stream.format.kbps)
+        assertEquals(96000, stream.format.sampleRateHz)
+        assertEquals(24, stream.format.bitDepth)
+    }
+
+    @Test
+    fun `explicit kbps and format work for opaque addon urls`() = runBlocking {
+        route("/manifest.json", manifest())
+        route("/stream/t1", json("""{"url":"https://cdn/audio/123","format":"flac","bitrateKbps":2116}"""))
+        val format = AddonSource(config()).stream("t1", StreamRequest.Lossless)!!.format
+        assertEquals("flac", format.codec)
+        assertEquals(2116, format.kbps)
+        assertFalse(format.kbpsInferred)
+    }
+
     /**
      * An immersive rendition is routinely the only one an addon will give for a
      * track, so a device that cannot decode it has to refuse here — there is no
