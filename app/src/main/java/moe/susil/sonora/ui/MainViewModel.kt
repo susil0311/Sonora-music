@@ -2230,7 +2230,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val shelves = withTimeoutOrNull(8_000L) { _home.first { it !is UiState.Loading } }
                 .let { (it as? UiState.Success)?.data.orEmpty() }
             TopPicks.build(
-                homeShelves = shelves,
+                homeShelves = moe.susil.sonora.data.RecommendationPreferences.rules.value.filterShelves(shelves),
                 local = taste.await(),
                 affinity = stored?.affinity.orEmpty(),
                 recent = stored?.recent.orEmpty(),
@@ -2270,19 +2270,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val cutoff = System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1_000L
         val allKnown = (lifetime?.songs.orEmpty() + month?.songs.orEmpty()).distinctBy { it.song.videoId }
         val rated = likeStatuses.value
+        val rules = moe.susil.sonora.data.RecommendationPreferences.rules.value
         val knownLikes = (month?.songs.orEmpty() + lifetime?.songs.orEmpty()).map { it.song }
             .filter { rated[it.videoId] == LikeStatus.LIKE }
         TopPicks.LocalTaste(
-            artists = month?.artists.orEmpty().take(15).map { ArtistRef(name = it.title, browseId = it.browseId) },
-            songs = month?.songs.orEmpty().take(60).map { it.song },
+            artists = month?.artists.orEmpty().filterNot { rules.artistBlocked(it.title) }.take(15).map { ArtistRef(name = it.title, browseId = it.browseId) },
+            songs = month?.songs.orEmpty().map { it.song }.filter(rules::allows).take(60),
             genres = (month?.genres.orEmpty() + lifetime?.genres.orEmpty()).map { it.title }.distinct().take(5),
             artistPlays = month?.artists.orEmpty().mapNotNull { entry ->
                 entry.browseId?.let { it to entry.plays }
             }.toMap(),
-            olderSongs = allKnown.filter { it.lastPlayedMs > 0L && it.lastPlayedMs < cutoff }.take(150).map { it.song },
-            recentSongs = allKnown.filter { it.lastPlayedMs == 0L || it.lastPlayedMs >= cutoff }.map { it.song },
-            likedSongs = (likes.await() + knownLikes).distinctBy { it.videoId }.take(100),
-            dislikedIds = rated.filterValues { it == LikeStatus.DISLIKE }.keys,
+            olderSongs = allKnown.filter { it.lastPlayedMs > 0L && it.lastPlayedMs < cutoff }.map { it.song }.filter(rules::allows).take(150),
+            recentSongs = allKnown.filter { it.lastPlayedMs == 0L || it.lastPlayedMs >= cutoff }.map { it.song }.filter(rules::allows),
+            likedSongs = (likes.await() + knownLikes).distinctBy { it.videoId }.filter(rules::allows).take(100),
+            dislikedIds = rated.filterValues { it == LikeStatus.DISLIKE }.keys + rules.songs.keys,
         )
     }
 

@@ -1971,4 +1971,24 @@
     <string name="recognition_disable_backup">Disable backup</string>
     <string name="recognition_provider_error">Secure storage is unavailable or the token could not be saved.</string>
     <string name="recognition_pending_limit">Pending recognition limit reached. Clear a pending request or try later.</string>
+    <string name="lossless_preloading">Lossless preloading</string>
+    <string name="lossless_preloading_description">Prepare the next lossless track when playback has enough buffer. Pauses on low battery, battery saver and data saver.</string>
+    <string name="preload_wifi">Wi-Fi preload</string>
+    <string name="preload_mobile">Mobile data preload</string>
+    <string name="preload_off">Off</string>
+    <string name="preload_whole_wifi">Preload whole song on Wi-Fi</string>
+    <string name="preload_whole_wifi_description">When file size is known and playback is stable, cache up to 64 MiB.</string>
+    <string name="preload_diagnostics">Next song preload</string>
+    <string name="dont_recommend_song">Don’t recommend this song</string>
+    <string name="recommend_song_again">Recommend this song again</string>
+    <string name="block_recommendation_artist">Block %1$s from recommendations</string>
+    <string name="unblock_recommendation_artist">Unblock %1$s</string>
+    <string name="manage_recommendation_exclusions">Recommendation exclusions</string>
+    <string name="no_recommendation_exclusions">No hidden songs or blocked artists.</string>
+    <string name="recommend_track_again">Show %1$s again</string>
+    <string name="recommendation_exclusion_count">%1$d hidden songs and artists</string>
+    <string name="widget_appearance">Widget appearance</string>
+    <string name="widget_artwork_style">Artwork</string>
+    <string name="widget_midnight_style">Midnight</string>
+    <string name="widget_crimson_style">Crimson</string>
 </resources>

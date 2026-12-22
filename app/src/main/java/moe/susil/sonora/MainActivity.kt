@@ -982,6 +982,7 @@ private fun SonoraApp(
     )
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
+    val recommendationRules by moe.susil.sonora.data.RecommendationPreferences.rules.collectAsStateWithLifecycle()
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
     val hideHomeVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
     val hideTopPicks by AppSettings.hideTopPicks.collectAsStateWithLifecycle()
@@ -992,10 +993,13 @@ private fun SonoraApp(
     val chipFailure by viewModel.chipPageFailure.collectAsStateWithLifecycle()
     val homeLayout by AppSettings.homeLayout.collectAsStateWithLifecycle()
     // Only what Home draws: Top Picks reads the unfiltered feed from the view model.
-    val visibleHomeState = remember(homeState, hideHomeVideos, hideRecents) {
+    val visibleHomeState = remember(homeState, hideHomeVideos, hideRecents, recommendationRules) {
         val loaded = homeState as? UiState.Success
-        if (loaded != null && (hideHomeVideos || hideRecents)) {
-            var shelves = loaded.data
+        if (loaded != null) {
+            var shelves = loaded.data.flatMap { shelf ->
+                if (shelf.title == YtMusicRepository.RECENT_TITLE) listOf(shelf)
+                else recommendationRules.filterShelves(listOf(shelf))
+            }
             if (hideRecents) shelves = shelves.filterNot { it.title == YtMusicRepository.RECENT_TITLE }
             if (hideHomeVideos) shelves = shelves.withoutVideos()
             UiState.Success(shelves)
@@ -1014,12 +1018,18 @@ private fun SonoraApp(
     val homeChipFeed by viewModel.homeChipFeed.collectAsStateWithLifecycle()
     val homeChipLoadingMore by viewModel.homeChipLoadingMore.collectAsStateWithLifecycle()
     // A chip's feed goes through the same video filter as the whole one.
-    val visibleHomeChipFeed = remember(homeChipFeed, hideHomeVideos) {
+    val visibleHomeChipFeed = remember(homeChipFeed, hideHomeVideos, recommendationRules) {
         val loaded = homeChipFeed as? UiState.Success
-        if (loaded != null && hideHomeVideos) UiState.Success(loaded.data.withoutVideos()) else homeChipFeed
+        if (loaded != null) {
+            val filtered = recommendationRules.filterShelves(loaded.data)
+            UiState.Success(if (hideHomeVideos) filtered.withoutVideos() else filtered)
+        } else homeChipFeed
     }
     val homeRecentlyPlayedLoading by viewModel.homeRecentlyPlayedLoading.collectAsStateWithLifecycle()
-    val topPicks by viewModel.topPicks.collectAsStateWithLifecycle()
+    val rawTopPicks by viewModel.topPicks.collectAsStateWithLifecycle()
+    val topPicks = remember(rawTopPicks, recommendationRules) {
+        rawTopPicks?.filter { pick -> pick.artistName?.let(recommendationRules::artistBlocked) != true }
+    }
     val topPicksLoading by viewModel.topPicksLoading.collectAsStateWithLifecycle()
 
     // The top bar's icon is the quiet, always-there nudge; this is the
@@ -2151,7 +2161,8 @@ private fun SonoraApp(
             val request = ++playRequestGeneration
             topPickJob = scope.launch {
                 val songs = TopPicks.queue(pick).getOrNull().orEmpty()
-                    .filter { viewModel.likeStatusOf(it.videoId) != LikeStatus.DISLIKE }
+                    .filter { viewModel.likeStatusOf(it.videoId) != LikeStatus.DISLIKE &&
+                        moe.susil.sonora.data.RecommendationPreferences.rules.value.allows(it) }
                 if (request != playRequestGeneration) return@launch
                 val activeController = controller ?: return@launch
                 if (songs.isEmpty()) {

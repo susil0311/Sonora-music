@@ -209,6 +209,8 @@ fun SongActionsMenu(
     val disliked = likeStatus == LikeStatus.DISLIKE
     // This is about the rating identity, not whether local bytes exist.
     val isOffline = song.usesDeviceLikes(signedIn)
+    val exclusions by moe.susil.sonora.data.RecommendationPreferences.rules.collectAsStateWithLifecycle()
+    val leadArtist = moe.susil.sonora.data.RecommendationPreferences.leadArtist(song)
 
     val rows: @Composable ColumnScope.() -> Unit = {
         // Groups are drawn as they turn out to have something in them, and the
@@ -245,6 +247,24 @@ fun SongActionsMenu(
                 shareAction?.let {
                     IosMenuQuickAction(icon = SfIcons.Share, label = stringResource(R.string.share), onClick = it)
                 }
+            }
+        }
+
+        if (song.localUri == null) {
+            if (startsGroup()) IosMenuSeparator()
+            ActionRow(
+                icon = SfIcons.MusicOff,
+                label = stringResource(if (song.videoId in exclusions.songs) R.string.recommend_song_again else R.string.dont_recommend_song),
+                accent = palette.accent,
+                onClick = { moe.susil.sonora.data.RecommendationPreferences.toggleSong(song) },
+            )
+            if (leadArtist.isNotBlank()) {
+                ActionRow(
+                    icon = SfIcons.Person,
+                    label = stringResource(if (exclusions.artistBlocked(leadArtist)) R.string.unblock_recommendation_artist else R.string.block_recommendation_artist, leadArtist),
+                    accent = palette.accent,
+                    onClick = { moe.susil.sonora.data.RecommendationPreferences.toggleArtist(leadArtist) },
+                )
             }
         }
 

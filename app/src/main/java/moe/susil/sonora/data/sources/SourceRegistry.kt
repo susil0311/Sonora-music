@@ -103,6 +103,9 @@ data class SourceConfig(
             ?: if (kind == SourceKind.QOBUZ_EXTENSION) {
                 effectiveQualityOptions.firstOrNull { it.value == SourceRegistry.QOBUZ_DEFAULT_QUALITY }
                     ?: effectiveQualityOptions.firstOrNull()
+            } else if (kind == SourceKind.ADDON) {
+                val preferred = AddonClient.preferredLosslessOption(effectiveQualityOptions.map { it.value })
+                effectiveQualityOptions.firstOrNull { it.value == preferred }
             } else {
                 effectiveQualityOptions.firstOrNull()
             }

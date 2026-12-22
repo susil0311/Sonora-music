@@ -7,6 +7,7 @@ import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.data.sources.addon.AddonAuth
 import moe.susil.sonora.data.sources.addon.AddonClient
 import moe.susil.sonora.data.sources.addon.AddonException
+import moe.susil.sonora.data.sources.addon.AddonExpiredStream
 import moe.susil.sonora.data.sources.addon.AddonManifest
 import moe.susil.sonora.data.sources.addon.AddonNotFound
 import moe.susil.sonora.data.sources.addon.AddonStream
@@ -330,10 +331,16 @@ class AddonSource(
                 // fault worth a line, and both end the same way: whatever the
                 // search row had, else null so [SourceResolver] moves on.
                 val failure = result.exceptionOrNull()
+                if (failure is AddonExpiredStream) {
+                    rows.remove(trackId)
+                    return@withContext null
+                }
                 if (failure !is AddonNotFound) {
                     TrackLog.w(TAG, "${config.displayName}: stream failed for $trackId — ${failure?.message}")
                 }
-                return@withContext fromRow(trackId, tier, stereoOnly)
+                return@withContext fromRow(trackId, tier, stereoOnly).also {
+                    if (it == null) rows.remove(trackId)
+                }
             }
 
             val url = answer.url.trim().ifBlank { null } ?: run {
@@ -347,7 +354,9 @@ class AddonSource(
                     "${config.displayName}: no stream for $trackId" +
                         (answer.error?.ifBlank { null }?.let { " — $it" } ?: ""),
                 )
-                return@withContext fromRow(trackId, tier, stereoOnly)
+                return@withContext fromRow(trackId, tier, stereoOnly).also {
+                    if (it == null) rows.remove(trackId)
+                }
             }
 
             val stream = openable(url, answer, trackId, tier, stereoOnly)
@@ -450,6 +459,7 @@ class AddonSource(
             url = url,
             format = format,
             durationSec = rows[trackId]?.durationSec,
+            expiresAtMs = answer.expiresAtMillis,
         )
     }
 

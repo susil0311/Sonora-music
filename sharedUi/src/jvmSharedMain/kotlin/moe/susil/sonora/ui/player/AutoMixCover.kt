@@ -322,7 +322,7 @@ internal fun AutoMixCover(
     }
     val base = frames.base
     val incoming = frames.incoming
-    Box(modifier) {
+    Box(modifier.graphicsLayer { clip = true }) {
         if (incoming == null) {
             DecodedCover(base, Modifier.fillMaxSize())
         } else {
@@ -390,7 +390,7 @@ internal fun AutoMixPlayerCover(art: PlayerArtwork, frames: AutoMixCoverFrames?,
     // An active or promoted AutoMix frame has its own reveal clock. Only the
     // normal still-image path uses the 250ms arrival fade.
     AutoMixCover(frames, modifier, blur = true) { artworkModifier ->
-        Box(artworkModifier) {
+        Box(artworkModifier.graphicsLayer { clip = true }) {
             art.previousFrame?.let { previous ->
                 DecodedCover(previous, Modifier.fillMaxSize())
             }

@@ -59,7 +59,6 @@ object QualityUpgrade {
     private const val TAG = "Sonora"
     private const val STARTUP_LOOKUP_GRACE_MS = 3_000L
     private const val SWAP_BUFFER_MARGIN_MS = 1_500L
-    private const val LATE_LOSSLESS_COMPARE_MS = 4_000L
 
     /** The marker that distinguishes an upgraded item from the one it replaced. */
     const val MARKER = "q"
@@ -139,6 +138,10 @@ object QualityUpgrade {
      * a swap that has not happened and might never.
      */
     private val auditioning = ConcurrentHashMap.newKeySet<RenditionKey>()
+    private val preloading = ConcurrentHashMap.newKeySet<RenditionKey>()
+
+    internal fun beginPreload(mediaId: String, tag: String) { preloading += RenditionKey(mediaId, tag) }
+    internal fun endPreload(mediaId: String, tag: String) { preloading -= RenditionKey(mediaId, tag) }
 
     fun beginAudition(mediaId: String, tag: String) {
         auditioning += RenditionKey(mediaId, tag)
@@ -150,7 +153,8 @@ object QualityUpgrade {
 
     /** Exact rendition check: keep reporting the outgoing stream during a proof. */
     fun isAuditioning(mediaId: String?, tag: String?): Boolean =
-        mediaId != null && tag != null && RenditionKey(mediaId, tag) in auditioning
+        mediaId != null && tag != null &&
+            (RenditionKey(mediaId, tag) in auditioning || RenditionKey(mediaId, tag) in preloading)
 
     /** Whether this track has a proof in progress, for the cancellation policy. */
     fun isAuditioning(mediaId: String?): Boolean =
@@ -534,7 +538,8 @@ object QualityUpgrade {
             // against the length the decoder is reporting. Measured here, the
             // difference was a 189-second cut swapped into a 163-second song,
             // which played for five seconds of silence and was then put back.
-            val lateMatch = waiting.inFlight?.let { lookup ->
+            val lateMatch = (waiting.inFlight ?: LosslessPreloading.find(mediaId, waiting.target)
+                ?.let { kotlinx.coroutines.CompletableDeferred(it) })?.let { lookup ->
                 val late = withTimeoutOrNull(STARTUP_LOOKUP_GRACE_MS) {
                     try {
                         lookup.await()
@@ -581,18 +586,7 @@ object QualityUpgrade {
                     target, playing = waiting.playing, servedBy = waiting.servedBy,
                 )
                 lateMatch.format.isDolbyAtmos -> lateMatch
-                lateMatch.format.isLossless == true &&
-                    SourceResolver.requestForNow() is StreamRequest.Lossless &&
-                    !SourceResolver.isStrongUpgrade(lateMatch.format) -> {
-                    // An already available CD-quality copy is a safe fallback.
-                    // Give the other sources a short chance at hi-res rather
-                    // than forcing two audible source switches later.
-                    SourceResolver.upgradeFor(
-                        target, playing = lateMatch.format,
-                        servedBy = lateMatch.sourceConfigId,
-                        maxWaitMs = LATE_LOSSLESS_COMPARE_MS,
-                    ) ?: lateMatch
-                }
+                lateMatch.format.isLossless == true -> lateMatch
                 needsLosslessFollowUp(lateMatch.format) -> SourceResolver.upgradeFor(
                     target, playing = lateMatch.format,
                     servedBy = lateMatch.sourceConfigId ?: waiting.servedBy,
@@ -761,6 +755,7 @@ object QualityUpgrade {
         forced.keys.removeIf { it.mediaId == mediaId }
         shelved.remove(mediaId)
         auditioning.removeIf { it.mediaId == mediaId }
+        preloading.removeIf { it.mediaId == mediaId }
         // A request made by hand is about the track the listener was listening
         // to. Once the queue has moved off it there is nothing left to honour,
         // and an exemption that outlived its moment would let the next visit to
@@ -851,7 +846,7 @@ object QualityUpgrade {
         // Via [forget] rather than by clearing the maps, so a track still being
         // auditioned or still holding a live lookup is torn down properly — and
         // so the badge for it goes out with it.
-        (pending.keys + followUps.keys + forced.keys.map { it.mediaId } + shelved.keys + auditioning.map { it.mediaId }).forEach(::forget)
+        (pending.keys + followUps.keys + forced.keys.map { it.mediaId } + shelved.keys + auditioning.map { it.mediaId } + preloading.map { it.mediaId }).forEach(::forget)
         activeLookups.clear()
         asked.clear()
         refused.clear()

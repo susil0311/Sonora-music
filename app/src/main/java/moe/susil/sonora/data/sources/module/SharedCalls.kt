@@ -60,6 +60,7 @@ internal class SharedCalls<T>(
     /** Where a reuse is reported, so a log still shows one line per question asked. */
     private val log: (String) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
+    private val isFresh: (T) -> Boolean = { true },
 ) {
 
     /**
@@ -81,9 +82,15 @@ internal class SharedCalls<T>(
      */
     private val lock = Mutex()
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun valid(entry: Pending<T>): Boolean =
+        entry.work.isActive || (!entry.work.isCancelled &&
+            now() - entry.startedAtMs < ttlMs && entry.work.isCompleted &&
+            runCatching { entry.work.getCompleted().getOrNull()?.let(isFresh) }.getOrNull() == true)
+
     suspend fun get(key: String, describe: () -> String, produce: suspend () -> Result<T>): Result<T> {
         val entry = lock.withLock {
-            val live = entries[key]?.takeIf { it.work.isActive || now() - it.startedAtMs < ttlMs }
+            val live = entries[key]?.takeIf(::valid)
             if (live != null) {
                 log(describe() + if (live.work.isActive) " — ALREADY RUNNING" else " — CACHE HIT")
                 live
@@ -95,7 +102,7 @@ internal class SharedCalls<T>(
         return entry.work.await().also { result ->
             // By identity, so a retry that has already replaced this entry is
             // not thrown away along with the failure it replaced.
-            if (result.isFailure) entries.remove(key, entry)
+            if (result.getOrNull()?.let(isFresh) != true) entries.remove(key, entry)
         }
     }
 
@@ -123,6 +130,10 @@ internal class SharedCalls<T>(
             work.isCompleted && !work.isCancelled &&
                 work.getCompleted().getOrNull()?.let(predicate) == true
         }
+    }
+
+    fun forgetCompletedKey(key: String) {
+        entries[key]?.takeUnless { it.work.isActive }?.let { entries.remove(key, it) }
     }
 
     /** For tests and diagnostics: how many answers are being held. */

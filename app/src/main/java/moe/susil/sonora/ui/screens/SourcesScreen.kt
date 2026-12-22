@@ -138,6 +138,11 @@ fun SourcesScreen(
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
     val streamSearchTimeout by AppSettings.streamSearchTimeoutSeconds.collectAsStateWithLifecycle()
     val upgradeLengthSlackSeconds by AppSettings.upgradeLengthSlackSeconds.collectAsStateWithLifecycle()
+    val preloadWifi by AppSettings.losslessPreloadWifiSeconds.collectAsStateWithLifecycle()
+    val preloadMobile by AppSettings.losslessPreloadMobileSeconds.collectAsStateWithLifecycle()
+    val preloadWhole by AppSettings.losslessPreloadWholeWifi.collectAsStateWithLifecycle()
+    val preloadStatus by moe.susil.sonora.playback.LosslessPreloading.status.collectAsStateWithLifecycle()
+
     val webdavUrl by AppSettings.webdavUrl.collectAsStateWithLifecycle()
     val webdavUsername by AppSettings.webdavUsername.collectAsStateWithLifecycle()
     val webdavPassword by AppSettings.webdavPassword.collectAsStateWithLifecycle()
@@ -397,6 +402,44 @@ fun SourcesScreen(
             },
             onDisconnect = { AppSettings.clearSmb() },
         )
+
+        SettingsGroup(
+            header = stringResource(R.string.lossless_preloading),
+            footer = stringResource(R.string.lossless_preloading_description),
+        ) {
+            SliderRow(
+                icon = SfIcons.Tune,
+                title = stringResource(R.string.preload_wifi),
+                value = if (preloadWifi == 0) stringResource(R.string.preload_off) else stringResource(R.string.seconds_short, preloadWifi),
+                sliderValue = preloadWifi.toFloat(),
+                onSliderValue = { AppSettings.setLosslessPreloadSeconds(true, it.roundToInt()) },
+                valueRange = 0f..30f, steps = 5,
+            )
+            SliderRow(
+                icon = SfIcons.Tune,
+                title = stringResource(R.string.preload_mobile),
+                value = if (preloadMobile == 0) stringResource(R.string.preload_off) else stringResource(R.string.seconds_short, preloadMobile),
+                sliderValue = preloadMobile.toFloat(),
+                onSliderValue = { AppSettings.setLosslessPreloadSeconds(false, it.roundToInt()) },
+                valueRange = 0f..30f, steps = 5,
+            )
+            SettingsRow(
+                icon = SfIcons.Storage,
+                title = stringResource(R.string.preload_whole_wifi),
+                subtitle = stringResource(R.string.preload_whole_wifi_description),
+                trailing = { IosSwitch(checked = preloadWhole, onCheckedChange = AppSettings::setLosslessPreloadWholeWifi) },
+                onClick = { AppSettings.setLosslessPreloadWholeWifi(!preloadWhole) },
+            )
+            SettingsRow(
+                icon = SfIcons.Tune,
+                title = stringResource(R.string.preload_diagnostics),
+                subtitle = listOfNotNull(preloadStatus.title.takeIf { it.isNotBlank() }, preloadStatus.source,
+                    preloadStatus.stage, preloadStatus.requestedBytes.takeIf { it > 0 }?.let {
+                        "${preloadStatus.bufferedBytes / 1024} / ${it / 1024} KiB"
+                    }).joinToString(" · "),
+                titleMaxLines = 2,
+            )
+        }
 
         SettingsGroup(
             header = stringResource(R.string.source_matching),

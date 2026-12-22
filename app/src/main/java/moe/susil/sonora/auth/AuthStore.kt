@@ -97,6 +97,7 @@ class AuthStore(context: Context) {
     fun select(accountId: String, profileId: String?) {
         activeAccountId = accountId
         activeProfileId = profileId
+        moe.susil.sonora.data.RecommendationPreferences.select(accountId, profileId)
     }
 
     fun removeAccount(accountId: String): GoogleAccountSession? {

@@ -281,6 +281,7 @@ fun SettingsScreen(
     }
     val context = LocalContext.current
 
+    var widgetPalette by remember { mutableStateOf(moe.susil.sonora.widget.WidgetAppearance.get(context)) }
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
@@ -360,6 +361,36 @@ fun SettingsScreen(
     val showQueueHistory by AppSettings.showQueueHistory.collectAsStateWithLifecycle()
     val swipeToPlayNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
     val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
+    val recommendationExclusions by moe.susil.sonora.data.RecommendationPreferences.rules.collectAsStateWithLifecycle()
+    var showRecommendationExclusions by remember { mutableStateOf(false) }
+    if (showRecommendationExclusions) {
+        AlertDialog(
+            onDismissRequest = { showRecommendationExclusions = false },
+            title = { Text(stringResource(R.string.manage_recommendation_exclusions)) },
+            text = {
+                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    if (recommendationExclusions.count == 0) Text(stringResource(R.string.no_recommendation_exclusions))
+                    recommendationExclusions.artists.sorted().forEach { artist ->
+                        TextButton(onClick = { moe.susil.sonora.data.RecommendationPreferences.toggleArtist(artist) }) {
+                            Text(stringResource(R.string.unblock_recommendation_artist, artist))
+                        }
+                    }
+                    recommendationExclusions.songs.forEach { (id, title) ->
+                        TextButton(onClick = { moe.susil.sonora.data.RecommendationPreferences.removeSong(id) }) {
+                            Text(stringResource(R.string.recommend_track_again, title))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showRecommendationExclusions = false }) { Text(stringResource(R.string.done)) } },
+            dismissButton = {
+                if (recommendationExclusions.count > 0) {
+                    TextButton(onClick = { moe.susil.sonora.data.RecommendationPreferences.clear() }) { Text(stringResource(R.string.clear)) }
+                }
+            },
+        )
+    }
+
     val preferMusicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
     val squareVideoThumbnails by AppSettings.squareVideoThumbnails.collectAsStateWithLifecycle()
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
@@ -1338,6 +1369,19 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
+            val widgetTitle = stringResource(R.string.widget_appearance)
+            row(widgetTitle, "widget", "home screen", "palette") {
+                SettingsRow(icon = SfIcons.Apps, title = widgetTitle)
+                SegmentedControl(
+                    options = moe.susil.sonora.widget.WidgetPalette.entries.map { stringResource(it.label) },
+                    selectedIndex = widgetPalette.ordinal,
+                    onSelect = {
+                        widgetPalette = moe.susil.sonora.widget.WidgetPalette.entries[it]
+                        moe.susil.sonora.widget.WidgetAppearance.set(context, widgetPalette)
+                    },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
             val fontTitle = stringResource(R.string.font)
             row(fontTitle, "typeface", "sf pro", "legacy") {
                 SettingsRow(
@@ -2001,6 +2045,15 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
+                )
+            }
+            val exclusionsTitle = stringResource(R.string.manage_recommendation_exclusions)
+            row(exclusionsTitle, "blocked artists", "hidden songs", "recommendations") {
+                SettingsRow(
+                    icon = SfIcons.MusicOff,
+                    title = exclusionsTitle,
+                    subtitle = stringResource(R.string.recommendation_exclusion_count, recommendationExclusions.count),
+                    onClick = { showRecommendationExclusions = true },
                 )
             }
             val stopMusicOnCloseTitle = stringResource(R.string.stop_music_on_close)

@@ -1933,9 +1933,23 @@ class PlaybackService : MediaLibraryService() {
                     if (!canSubstitute) {
                         cancelStaleUpgradeJob()
                         cancelPrefetch()
-                        player?.let(::prefetchAround)
+                        player?.let { restoreStagedPreloads(it) { true }; prefetchAround(it) }
                     }
                 }
+        }
+
+        scope.launch {
+            combine(AppSettings.losslessPreloadWifiSeconds, AppSettings.losslessPreloadMobileSeconds,
+                AppSettings.losslessPreloadWholeWifi, AppSettings.meteredConnection) { wifi, mobile, whole, metered ->
+                listOf(wifi, mobile, whole, metered)
+            }.distinctUntilChanged().drop(1).collect {
+                cancelPrefetch()
+                if (!LosslessPreloading.allowed(this@PlaybackService)) {
+                    LosslessPreloading.clear()
+                    player?.let { restoreStagedPreloads(it) { true } }
+                }
+                player?.takeIf { it.isPlaying }?.let(::prefetchAround)
+            }
         }
 
         val streamResolver = ResolvingDataSource.Resolver { dataSpec ->
@@ -2054,6 +2068,9 @@ class PlaybackService : MediaLibraryService() {
             // else, and without re-resolving: this exact URL is what the
             // player was told it was getting when it agreed to the swap.
             QualityUpgrade.forcedStream(dataSpec.uri)?.let { upgraded ->
+                if (!upgraded.freshAt(System.currentTimeMillis())) {
+                    throw java.io.IOException("Upgrade stream URL expired for $videoId")
+                }
                 // An audition opens this same stream before a note of the one
                 // playing has been touched — see [auditionUpgrade] — so what it
                 // is about to be handed describes a swap that has not happened
@@ -5029,6 +5046,12 @@ class PlaybackService : MediaLibraryService() {
             saveBoundedContextSnapshot(exoPlayer)
         }
         currentAudioInputFormat = null
+        mediaItem?.let { item ->
+            item.localConfiguration?.uri?.let(QualityUpgrade::forcedStream)?.let { stream ->
+                NerdStats.onSourceStream(item.mediaId, stream.format,
+                    stream.sourceConfigId?.let { SourceRegistry.config(it)?.displayName } ?: "Upgrade")
+            }
+        }
         NerdStats.onTrackTransition(mediaItem?.mediaId)
         // A rendition discarded and fetched again comes back under the same
         // URI, so a size measured for the last track isn't kept past it.
@@ -6289,6 +6312,14 @@ class PlaybackService : MediaLibraryService() {
             return
         }
 
+        val alignmentOffsetMs = if (!ListenTogether.state.value.inParty &&
+            AppSettings.smartVersionAlignment.value && !StreamContainer.isManifest(stream.url)
+        ) {
+            withTimeoutOrNull(2_500L) {
+                VersionAudioAligner.alignRenditions(Uri.parse(at.uri), Uri.parse(upgradedUri), at.position)
+            } ?: 0L
+        } else 0L
+
         // There used to be an unconditional five-second hold here, keyed off the
         // track's own position, so that an upgrade arriving with the first note
         // could not cut the song a millisecond in. Its own reasoning said it was
@@ -6395,9 +6426,11 @@ class PlaybackService : MediaLibraryService() {
                 TrackLog.d("Sonora", "upgrade abandoned: its stream was dropped while it was being proved")
                 return@withContext
             }
+            val replacementPosition = (now.position + alignmentOffsetMs).coerceAtLeast(0L)
             if (!SourceRegistry.permitsForPlayback(stream.sourceConfigId) ||
+                !stream.freshAt(System.currentTimeMillis()) ||
                 (player.playWhenReady && player.playbackState != Player.STATE_READY) ||
-                !QualityUpgrade.bufferCoversSwap(at.position, warmedThrough, now.position)
+                !QualityUpgrade.bufferCoversSwap(at.position, warmedThrough, replacementPosition)
             ) {
                 TrackLog.d(
                     "Sonora",
@@ -6417,6 +6450,7 @@ class PlaybackService : MediaLibraryService() {
                 previousFormat = NerdStats.declaredFormat(mediaId),
                 previousSource = currentSourceName(mediaId, now.item),
                 targetUri = upgradedUri,
+                positionOffsetMs = alignmentOffsetMs,
                 stream = stream,
                 tag = upgradeTag,
             )
@@ -6441,7 +6475,7 @@ class PlaybackService : MediaLibraryService() {
                 ?: "Upgrade"
             NerdStats.onSourceStream(mediaId, stream.format, upgradedSourceName)
             NerdStats.recordSource(mediaId, upgradedSourceName)
-            player.seekTo(player.currentMediaItemIndex, now.position)
+            player.seekTo(player.currentMediaItemIndex, replacementPosition)
             player.prepare()
             QualityUpgrade.unshelve(mediaId)
             TrackLog.d("Sonora", "upgraded to ${stream.format.summary} at ${now.position}ms ($upgradedSourceName)")
@@ -6715,7 +6749,7 @@ class PlaybackService : MediaLibraryService() {
         // upgrading over, buffering outruns playback and this converges in a
         // couple of seconds; on one where it doesn't, the swap would have
         // stalled anyway and the timeout is the right answer.
-        val wantedThrough = playingPositionMs + UPGRADE_PREBUFFER_MS
+        val wantedThrough = playingPositionMs + if (AppSettings.meteredConnection.value == false) 8_000L else UPGRADE_PREBUFFER_MS
         // The only reason to settle for less: there is no more track to buffer.
         //
         // `isLoading` was tried here as a second escape — "the loader has
@@ -6789,6 +6823,7 @@ class PlaybackService : MediaLibraryService() {
         val previousFormat: StreamFormat?,
         val previousSource: String?,
         val targetUri: String,
+        val positionOffsetMs: Long,
         val stream: SourceStream,
         val tag: String,
     ) {
@@ -6817,7 +6852,7 @@ class PlaybackService : MediaLibraryService() {
         if (activePlayer !== player || !rollback.matches(activePlayer.currentMediaItem)) return false
         pendingUpgradeRollback = null
         val mediaId = rollback.mediaId
-        val position = activePlayer.currentPosition.coerceAtLeast(0L).let {
+        val position = (activePlayer.currentPosition - rollback.positionOffsetMs).coerceAtLeast(0L).let {
             if (rollback.previousDuration > 0) it.coerceAtMost(rollback.previousDuration - 1) else it
         }
         QualityUpgrade.discardCandidate(mediaId, rollback.tag, rollback.stream)
@@ -6956,6 +6991,11 @@ class PlaybackService : MediaLibraryService() {
             return Resolved.YouTube(StreamResolver.resolve(videoId))
         }
         if (DirectSourceGate.isActive()) return resolveDirect(videoId, target)
+        val preloaded = LosslessPreloading.find(videoId, target)
+        if (preloaded != null && !StreamContainer.isManifest(preloaded.url)) {
+            NerdStats.onLosslessRaceEnd(videoId)
+            return Resolved.Module(preloaded)
+        }
         NerdStats.onLosslessRaceStart(videoId)
         // Both legs are parented to the service's scope rather than to the
         // caller, so neither inherits whose track this is — see
@@ -6971,7 +7011,7 @@ class PlaybackService : MediaLibraryService() {
         }
         val lookup = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
             try {
-                withTimeoutOrNull(AppSettings.streamSearchTimeoutMs) { SourceResolver.substituteForYouTube(target) }
+                preloaded ?: withTimeoutOrNull(AppSettings.streamSearchTimeoutMs) { SourceResolver.substituteForYouTube(target) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -7857,6 +7897,7 @@ class PlaybackService : MediaLibraryService() {
         cancelStaleUpgradeJob()
         cancelPrefetch()
         StreamChoice.forgetWhere(keep) { !permitted(it) }
+        restoreStagedPreloads(exoPlayer) { !permitted(it) }
         QualityUpgrade.onCeilingLowered(keep, permitted)
         AudioCache.dropForeignEntries(keep, keepAnalysis = true)
         prefetchAround(exoPlayer)
@@ -7882,7 +7923,7 @@ class PlaybackService : MediaLibraryService() {
         // for the old queue is dropped with it.
         if (DirectSourceGate.isActive()) {
             driveDirectWindow()
-            if (preferredPrefetchRequest != null) cancelPrefetch()
+            if (preferredPrefetchRequest != null || losslessPreloadJob != null) cancelPrefetch()
             return
         }
         val upcomingSongs = upcomingPrefetchIndices(
@@ -7916,6 +7957,144 @@ class PlaybackService : MediaLibraryService() {
         }
 
         warm(upcomingSongs)
+        prepareUpcomingLossless(player)
+    }
+
+    private var losslessPreloadJob: Job? = null
+    private data class StagedPreload(val original: MediaItem, val uri: Uri, val stream: SourceStream)
+    private val stagedPreloads = mutableMapOf<Uri, StagedPreload>()
+
+    // Do not change the playing entry; restore only an exact staged queue item.
+    private fun restoreStagedPreloads(active: ExoPlayer, remove: (SourceStream) -> Boolean) {
+        val entries = stagedPreloads.values.toList()
+        for (entry in entries) {
+            val index = (0 until active.mediaItemCount).firstOrNull {
+                val item = active.getMediaItemAt(it)
+                item.queueEntryId == entry.original.queueEntryId && item.localConfiguration?.uri == entry.uri
+            }
+            if (index == null || index == active.currentMediaItemIndex) {
+                stagedPreloads.remove(entry.uri)
+            } else if (remove(entry.stream)) {
+                stagedPreloads.remove(entry.uri)
+                active.replaceMediaItem(index, entry.original)
+            }
+        }
+    }
+
+    /** Stage only the next, untouched queue entry, under its own rendition key. */
+    private fun prepareUpcomingLossless(active: ExoPlayer) {
+        losslessPreloadJob?.cancel()
+        restoreStagedPreloads(active) {
+            !it.freshAt(System.currentTimeMillis()) || !SourceRegistry.permitsForPlayback(it.sourceConfigId)
+        }
+        if (!LosslessPreloading.allowed(this) || !SourceResolver.canSubstituteForYouTube() ||
+            ListenTogether.state.value.inParty || speakers.active) return
+        val index = active.nextMediaItemIndex
+        if (index !in 0 until active.mediaItemCount || index == active.currentMediaItemIndex) return
+        val item = active.getMediaItemAt(index)
+        val song = item.toSong()
+        val uri = item.localConfiguration?.uri ?: return
+        if (item.mediaId == active.currentMediaItem?.mediaId || song.localUri != null ||
+            uri.scheme != "sonora" || uri.getQueryParameter("v") == null ||
+            QualityUpgrade.cacheTag(uri) != null || OriginalVersion.isPinned(item.mediaId) ||
+            MusicOnlyPlayback.wants(item) || song.isVideo || item.mediaId in Downloads.saved.value
+        ) return
+        val target = TrackMatcher.targetOf(song)
+        if (target.durationSec == null) return
+        val currentEntry = active.currentMediaItem?.queueEntryId
+        fun stillNext(): Boolean {
+            val next = active.nextMediaItemIndex
+            return player === active && active.currentMediaItem?.queueEntryId == currentEntry &&
+                next in 0 until active.mediaItemCount && next != active.currentMediaItemIndex &&
+                active.getMediaItemAt(next).mediaId == item.mediaId &&
+                active.getMediaItemAt(next).queueEntryId == item.queueEntryId &&
+                active.getMediaItemAt(next).localConfiguration?.uri == uri
+        }
+        fun foregroundSafe(): Boolean = stillNext() && active.isPlaying &&
+            LosslessPreloading.allowed(this) && !ListenTogether.state.value.inParty && !speakers.active &&
+            crossfade?.isTransitioning() != true && versionSwapJob?.isActive != true &&
+            upgradeJob?.isActive != true &&
+            hasUpgradeBuffer(active.currentPosition, active.bufferedPosition,
+                active.playbackParameters.speed, AppSettings.meteredConnection.value)
+
+        losslessPreloadJob = scope.launch(TrackLog.about(item.mediaId)) {
+            val ready = withTimeoutOrNull(15_000L) {
+                while (stillNext() && active.isPlaying && !foregroundSafe()) delay(350)
+                foregroundSafe()
+            } == true
+            if (!ready) return@launch
+            LosslessPreloading.status.value = LosslessPreloading.Status(song.title, "Finding lossless")
+            val stream = withContext(Dispatchers.IO) {
+                try {
+                    SourceResolver.upgradeFor(target, maxWaitMs = AppSettings.streamSearchTimeoutMs)
+                } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            }?.takeIf {
+                it.format.isLossless == true && it.freshAt(System.currentTimeMillis()) &&
+                    SourceRegistry.permitsForPlayback(it.sourceConfigId)
+            }
+            if (stream == null || !foregroundSafe()) {
+                LosslessPreloading.status.value = LosslessPreloading.Status(song.title, "No ready lossless copy")
+                return@launch
+            }
+            LosslessPreloading.remember(item.mediaId, target, stream)
+            val source = stream.sourceConfigId?.let { SourceRegistry.config(it)?.displayName } ?: "Lossless"
+            val markedUri = QualityUpgrade.upgradedUri(uri.toString(), stream)
+            val marked = Uri.parse(markedUri)
+            val tag = requireNotNull(QualityUpgrade.cacheTag(marked))
+            val alreadyBound = QualityUpgrade.forcedStream(marked) == stream
+            QualityUpgrade.force(item.mediaId, tag, stream)
+            QualityUpgrade.beginPreload(item.mediaId, tag)
+            try {
+                if (!StreamContainer.isManifest(stream.url)) {
+                    val wanted = LosslessPreloading.bytesFor(LosslessPreloading.seconds(), stream.format.kbps)
+                    LosslessPreloading.status.value = LosslessPreloading.Status(song.title, "Buffering", source, 0, wanted)
+                    withContext(Dispatchers.IO) {
+                        if (!alreadyBound) AudioCache.discardRendition(marked)
+                    }
+                    // Fetch bounded slices so each slice can re-check foreground health.
+                    var position = withContext(Dispatchers.IO) { AudioCache.cachedPrefixBytes(marked) }
+                    var limit = wanted
+                    while (position < limit && foregroundSafe()) {
+                        val count = minOf(512L * 1024, limit - position)
+                        val next = withContext(Dispatchers.IO) {
+                            AudioCache.warmRange(marked, position, count)
+                            AudioCache.cachedPrefixBytes(marked)
+                        }
+                        if (next <= position) break
+                        position = next
+                        if (AppSettings.meteredConnection.value == false && AppSettings.losslessPreloadWholeWifi.value) {
+                            val length = withContext(Dispatchers.IO) { AudioCache.contentLengthOf(marked) }
+                            if (length in 1..(64L * 1024 * 1024)) limit = length
+                        }
+                        LosslessPreloading.status.value = LosslessPreloading.Status(song.title, "Buffering", source, position, limit)
+                    }
+                    if (position < minOf(64L * 1024, limit)) return@launch
+                    LosslessPreloading.status.value = LosslessPreloading.Status(song.title, "Ready", source, position, limit)
+                }
+                // Restore normal telemetry before replacing the queued media
+                // source. A ready stream is never written over a base entry.
+                QualityUpgrade.endPreload(item.mediaId, tag)
+                if (foregroundSafe() && stream.freshAt(System.currentTimeMillis()) &&
+                    SourceRegistry.permitsForPlayback(stream.sourceConfigId)
+                ) {
+                    val next = active.nextMediaItemIndex
+                    stagedPreloads[marked] = StagedPreload(item, marked, stream)
+                    active.replaceMediaItem(next, item.buildUpon().setUri(markedUri)
+                        .withResolvedStreamType(stream.url).build())
+                    val status = LosslessPreloading.status.value
+                    LosslessPreloading.status.value = status.copy(title = song.title, stage = "Ready for next song", source = source)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LosslessPreloading.status.value = LosslessPreloading.Status(song.title, "Preload unavailable")
+                TrackLog.d("Sonora", "lossless preload failed: ${e.message}")
+            } finally {
+                QualityUpgrade.endPreload(item.mediaId, tag)
+                // Keep the exact binding for a live upgrade that may have begun
+                // using this candidate after the listener skipped ahead.
+            }
+        }
     }
 
     /** Audio-version lookups running for "Replace music videos with tracks", by video id. */
@@ -8203,6 +8382,9 @@ class PlaybackService : MediaLibraryService() {
     /** Stops both rendition selection and byte read-ahead, and makes resume retry. */
     private fun cancelPrefetch() {
         preferredPrefetchRequest = null
+        losslessPreloadJob?.cancel()
+        losslessPreloadJob = null
+        LosslessPreloading.status.value = LosslessPreloading.Status()
         AudioCache.cancel()
     }
 
@@ -9553,6 +9735,9 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        losslessPreloadJob?.cancel()
+        LosslessPreloading.clear()
+        stagedPreloads.clear()
         PlaybackStartupWarmup.cancel()
         selectionTiming = null
         QueueAutoplayStatus.current.value = null

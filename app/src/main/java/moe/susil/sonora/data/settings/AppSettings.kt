@@ -244,6 +244,9 @@ object AppSettings {
         )
 
     /** Allowed duration difference when replacing a playing stream with one from a source. */
+    val losslessPreloadWifiSeconds = MutableStateFlow(12)
+    val losslessPreloadMobileSeconds = MutableStateFlow(0)
+    val losslessPreloadWholeWifi = MutableStateFlow(false)
     val upgradeLengthSlackSeconds = MutableStateFlow(DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS)
 
     /** Maximum wait for optional online source lookups, never for the decoder itself. */
@@ -1236,6 +1239,9 @@ object AppSettings {
         migrateSingleQuality()
         audioQualityWifi.value = readQuality(KEY_QUALITY_WIFI)
         audioQualityCellular.value = readQuality(KEY_QUALITY_CELLULAR)
+        losslessPreloadWifiSeconds.value = prefs.getInt("lossless_preload_wifi_seconds", 12).coerceIn(0, 30)
+        losslessPreloadMobileSeconds.value = prefs.getInt("lossless_preload_mobile_seconds", 0).coerceIn(0, 30)
+        losslessPreloadWholeWifi.value = prefs.getBoolean("lossless_preload_whole_wifi", false)
         upgradeLengthSlackSeconds.value = prefs.getInt(
             KEY_UPGRADE_LENGTH_SLACK_SECONDS,
             DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS,
@@ -1597,6 +1603,17 @@ object AppSettings {
         val normalized = value.coerceIn(5, 30)
         streamSearchTimeoutSeconds.value = normalized
         prefs.edit().putInt(KEY_STREAM_SEARCH_TIMEOUT, normalized).apply()
+    }
+
+    fun setLosslessPreloadSeconds(wifi: Boolean, seconds: Int) {
+        val value = seconds.coerceIn(0, 30)
+        (if (wifi) losslessPreloadWifiSeconds else losslessPreloadMobileSeconds).value = value
+        prefs.edit().putInt(if (wifi) "lossless_preload_wifi_seconds" else "lossless_preload_mobile_seconds", value).apply()
+    }
+
+    fun setLosslessPreloadWholeWifi(enabled: Boolean) {
+        losslessPreloadWholeWifi.value = enabled
+        prefs.edit().putBoolean("lossless_preload_whole_wifi", enabled).apply()
     }
 
     fun setUpgradeLengthSlackSeconds(value: Int) {

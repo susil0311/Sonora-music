@@ -244,7 +244,7 @@ data class AddonTrack(
 }
 
 /** How a row spells the hi-res lossless tier in its quality label. */
-private val HI_RES_HINT = Regex("""hi[-_ ]?res|24[-_ ]?bit""", RegexOption.IGNORE_CASE)
+private val HI_RES_HINT = Regex("""hi[-_ ]?res|24[-_ ]?bit|\buhd\b""", RegexOption.IGNORE_CASE)
 
 /**
  * The spellings an addon uses for an immersive mix, in any free-text field.
@@ -318,7 +318,21 @@ data class AddonStream(
      * track that silently plays from YouTube instead.
      */
     @SerialName("error") val error: String? = null,
+    @SerialName("expiresAt") val expiresAt: JsonElement? = null,
 ) {
+    /** Optional expiry in Unix seconds/milliseconds or ISO-8601. */
+    val expiresAtMillis: Long?
+        get() {
+            val value = (expiresAt as? JsonPrimitive)?.content ?: return null
+            val numeric = value.toLongOrNull()
+            return if (numeric != null) {
+                if (numeric in 1..9_999_999_999L) numeric * 1000L else numeric.takeIf { it > 0 }
+            } else runCatching { java.time.Instant.parse(value).toEpochMilli() }.getOrNull()
+        }
+
+    fun usableAt(nowMs: Long): Boolean =
+        url.isNotBlank() && (expiresAtMillis?.let { it > nowMs + 15_000L } != false)
+
     /** Whichever codec field the addon filled in, lowercased. */
     val statedCodec: String?
         get() = (codec?.ifBlank { null } ?: fileCodec?.ifBlank { null })?.lowercase()
