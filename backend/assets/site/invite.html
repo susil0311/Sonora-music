@@ -3,11 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#100e10">
+<meta name="theme-color" content="#141316">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/svg+xml" href="/assets/site/sonora-favicon.svg?v=orbit">
+<link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
 <meta name="robots" content="noindex,nofollow">
-<script src="/assets/site/theme.js?v=1" defer></script>
+<script src="/assets/site/theme.js?v=2"></script>
+<script src="/assets/site/invite-qr.js" defer></script>
 <title>{{if .IsActive}}Listen Together{{else}}Invite unavailable{{end}} · Sonora</title>
 <style>
 @font-face{font-family:Jakarta;src:url(/assets/site/plus-jakarta.ttf);font-weight:200 800;font-display:swap}
@@ -61,7 +64,7 @@ header .brand{margin-right:auto}header .home-link{font-size:14px;font-weight:600
 [data-theme=light] .primary{background:#a73530;color:white}
 [data-theme=light] .full-note{background:#fff0ec;border-color:#c88e83;color:#762721}
 </style>
-<link rel="stylesheet" href="/assets/site/premium.css?v=1">
+<link rel="stylesheet" href="/assets/site/premium.css?v=2">
 </head>
 <body class="invite-page">
 <header>
@@ -104,7 +107,6 @@ header .brand{margin-right:auto}header .home-link{font-size:14px;font-weight:600
         <summary style="cursor:pointer;padding:10px">Show invite QR code</summary>
         <canvas width="246" height="246" style="max-width:100%;height:auto" aria-label="Scan to open this invite"></canvas><p class="qr-error" hidden>QR is unavailable for this link. Use Copy link instead.</p>
       </details>
-      <script src="/assets/site/invite-qr.js" defer></script>
       <a id="joinBtn" href="{{.SafeDeepLink}}" class="primary">Open in Sonora</a>
       <div class="invite-actions"><button id="copy-link" type="button">Copy link</button><button id="share-link" type="button" hidden>Share invite</button></div>
       <p id="invite-status" role="status"></p>

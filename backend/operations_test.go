@@ -77,3 +77,27 @@ func TestEmbeddedAssetConditionalRequest(t *testing.T) {
 	w=httptest.NewRecorder();mux.ServeHTTP(w,r)
 	if w.Code!=304 || w.Body.Len()!=0 {t.Fatalf("conditional asset status %d",w.Code)}
 }
+
+func TestPublicSecurityHeaders(t *testing.T) {
+	mux := http.NewServeMux()
+	registerLanding(mux)
+	handler := corsMiddleware(mux)
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Accept", "text/html")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Header().Get("X-Frame-Options") != "DENY" {
+		t.Fatalf("X-Frame-Options = %q, want DENY", w.Header().Get("X-Frame-Options"))
+	}
+	if csp := w.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors 'none'") || !strings.Contains(csp, "https://api.github.com") {
+		t.Fatalf("unexpected public CSP: %q", csp)
+	}
+	t.Setenv("SONORA_ADMIN_PASSWORD", "s7!v9r3#")
+	creq := httptest.NewRequest(http.MethodGet, "https://sonora.example/control", nil)
+	creq.SetBasicAuth("admin", "s7!v9r3#")
+	cw := httptest.NewRecorder()
+	handler.ServeHTTP(cw, creq)
+	if csp := cw.Header().Get("Content-Security-Policy"); strings.Contains(csp, "unsafe-inline") || !strings.Contains(csp, "style-src 'self'") {
+		t.Fatalf("unexpected /control CSP: %q", csp)
+	}
+}

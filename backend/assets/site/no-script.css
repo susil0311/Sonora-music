@@ -3,3 +3,5 @@
   header.wrap nav { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 12px; order: 5; }
   header.wrap nav a { display: inline-block; min-height: 44px; padding-block: 10px; }
 }
+.card-example a[hidden] { display: block !important; }
+.card-example video[data-src]:not([src]) { display: none !important; }

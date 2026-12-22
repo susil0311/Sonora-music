@@ -185,10 +185,10 @@ function authorized(req) {
   if (!secret) return false;
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  const tokenBuf = Buffer.from(token);
-  const secretBuf = Buffer.from(secret);
-  if (!token || tokenBuf.length !== secretBuf.length) return false;
-  return crypto.timingSafeEqual(tokenBuf, secretBuf);
+  if (!token) return false;
+  const tokenDigest = crypto.createHash('sha256').update(token).digest();
+  const secretDigest = crypto.createHash('sha256').update(secret).digest();
+  return crypto.timingSafeEqual(tokenDigest, secretDigest);
 }
 
 function sameOrigin(req) {

@@ -116,7 +116,15 @@
   }
   function update() {
     const clean = parse(field.value);
-    if (clean.length === 6 && clean !== field.value) field.value = clean;
+    if (clean.length === 6 && clean !== field.value) {
+      const atEnd = field.selectionStart === field.value.length && field.selectionEnd === field.value.length;
+      const start = field.selectionStart;
+      field.value = clean;
+      if (!atEnd && typeof start === 'number') {
+        const pos = Math.min(start, clean.length);
+        field.setSelectionRange?.(pos, pos);
+      }
+    }
     cells.hidden = false;
     [...cells.children].forEach((cell,i) => {
       cell.textContent = clean[i] || '';
@@ -231,7 +239,8 @@
     }, 1600);
   };
   const pass = document.querySelector('.sample-pass');
-  const toggle = pass.querySelector('button');
+  const toggle = pass?.querySelector('button');
+  if (!toggle) return;
   toggle.hidden = false;
   toggle.onclick = () => {
     const month = pass.classList.toggle('month');

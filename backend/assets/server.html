@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#100e10">
+  <meta name="theme-color" content="#141316">
   <meta name="description" content="{{if .Listen}}Join a Sonora listening room using an invite code or link, and confirm in the app.{{else}}Your independent music player for Android, TV and Wear OS. Discover songs with Recognition, follow synced lyrics and listen together online or nearby.{{end}}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sonora">
@@ -18,13 +18,14 @@
   <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora — Music player for Android{{end}}</title>
   <link rel="icon" type="image/svg+xml" href="/assets/site/sonora-favicon.svg?v=orbit">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=23">
-  <link rel="stylesheet" href="/assets/site/site-polish.css?v=3">
-  <link rel="stylesheet" href="/assets/site/premium.css?v=1">
-  <script src="/assets/site/theme.js?v=1" defer></script>
-  <script src="/assets/site/home.js?v=23" defer></script>
-  <script src="/assets/site/experience.js?v=4" defer></script>
-  <noscript><link rel="stylesheet" href="/assets/site/no-script.css"></noscript>
+  <link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/assets/site/home.css?v=25">
+  <link rel="stylesheet" href="/assets/site/site-polish.css?v=4">
+  <link rel="stylesheet" href="/assets/site/premium.css?v=2">
+  <script src="/assets/site/theme.js?v=2"></script>
+  <script src="/assets/site/home.js?v=24" defer></script>
+  <script src="/assets/site/experience.js?v=5" defer></script>
+  <noscript><link rel="stylesheet" href="/assets/site/no-script.css?v=2"></noscript>
 </head>
 <body id="top" class="signature">
 <a class="skip" href="#main">Skip to content</a>
@@ -53,6 +54,9 @@
   <symbol id="i-watch" viewBox="0 0 24 24"><path d="M5 6h14v12H5zM8 6V2h8v4M8 18v4h8v-4"/></symbol>
   <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/></symbol>
+  <symbol id="i-sound-body" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/></symbol>
+  <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="m16 10 5 5m0-5-5 5"/></symbol>
+  <symbol id="i-sound-on" viewBox="0 0 24 24"><path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
 </svg>
 <header class="wrap">
   <a class="brand" href="{{if .Listen}}/{{else}}#top{{end}}" aria-label="Sonora home"><img alt="" src="/assets/site/sonora-mark.svg?v=orbit" width="40" height="40">Sonora</a>
@@ -110,7 +114,7 @@
       <div class="release-line"><span id="hero-version">Android · TV · Wear OS</span><a href="/listen-together">Join a room ↗</a>
       </div>
     </div>
-    <div class="devices" aria-label="Explore app screens">
+    <div class="devices" role="group" aria-label="Explore app screens">
       <div class="phone rear" aria-hidden="true"><img src="/assets/site/screen-home.webp" alt="" decoding="async"></div>
       <div class="phone front"><img src="/assets/site/screen-player.webp" fetchpriority="high" decoding="async" alt="Sonora Now Playing with full artwork, lyric preview and playback controls"></div>
       <div class="screen-switch" hidden aria-label="Preview screen" role="group">
@@ -138,19 +142,11 @@
     <div class="phone tour-phone">
       <video data-demo="lyrics" preload="none" muted playsinline loop poster="/assets/site/lyrics-55.jpg?v=4" data-src="/assets/site/lyrics-55.mp4?v=4" aria-label="Word-synced lyrics for Naan Un"></video>
       <button type="button" hidden class="sound" aria-label="Sound for Naan Un" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 9h4l5-4v14l-5-4H3z"/>
-          <path class="silent" d="m16 10 5 5m0-5-5 5"/>
-          <path class="audible" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
-        </svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound-body"/><use class="silent" href="#i-sound-off"/><use class="audible" href="#i-sound-on"/></svg>
       </button>
       <video data-demo="canvas" hidden preload="none" muted playsinline loop poster="/assets/site/apple-canvas.jpg" data-src="/assets/site/apple-canvas.mp4" aria-label="Apple Music animated artwork for Moth To A Flame"></video>
       <button type="button" hidden class="sound" aria-label="Sound for Moth To A Flame" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 9h4l5-4v14l-5-4H3z"/>
-          <path class="silent" d="m16 10 5 5m0-5-5 5"/>
-          <path class="audible" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
-        </svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound-body"/><use class="silent" href="#i-sound-off"/><use class="audible" href="#i-sound-on"/></svg>
       </button>
       <div hidden class="app-preview" data-preview="together">
         <strong>‹　 Listen Together</strong>
@@ -204,7 +200,7 @@
   </section>
   {{template "whispers"}}
   <section class="wrap panel" id="preview">
-    <h3>Feel every word. <small>Listen to a preview and watch the lyrics come alive.</small></h3>
+    <h2>Feel every word. <small>Listen to a preview and watch the lyrics come alive.</small></h2>
     <div class="split sampler">
     <div class="stage">
       <div class="disc" aria-hidden="true"><div><img alt="" src="/assets/sonora-logo.png?v=orbit" width="48" height="48"></div></div>
@@ -247,11 +243,7 @@
       <a hidden href="/assets/site/mun-andhi.webp" aria-label="View the full-size Mun Andhi lyrics card"><img loading="lazy" src="/assets/site/mun-andhi.webp" width="948" height="1536" alt="Tamil lyrics from Mun Andhi by Harris Jayaraj with a scan-to-listen code"></a>
       <video preload="none" muted playsinline loop poster="/assets/site/mun-andhi.webp" data-src="/assets/site/mun-andhi.mp4?v=2" aria-label="Animated Mun Andhi lyrics card"></video>
       <button type="button" hidden class="sound" aria-label="Sound for Mun Andhi" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 9h4l5-4v14l-5-4H3z"/>
-          <path class="silent" d="m16 10 5 5m0-5-5 5"/>
-          <path class="audible" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
-        </svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound-body"/><use class="silent" href="#i-sound-off"/><use class="audible" href="#i-sound-on"/></svg>
       </button>
     </div>
   </section>
@@ -333,7 +325,7 @@
     </div>
   </section>
   <section id="support" class="wrap panel">
-    <h3>Support <em>Sonora.</em> <small>Pay with UPI</small></h3>
+    <h2>Support <em>Sonora.</em> <small>Pay with UPI</small></h2>
     <div class="split donation">
     <div>
       <p>Enjoying Sonora? Help Susil keep the music playing with an optional one-time contribution.</p>
@@ -415,7 +407,7 @@
             <div class="peer"><b>A</b><span>Anya<small>Private conversation</small></span></div>
             <p>Save this one for later?</p><p class="mine">Already saved it <span>✓✓</span></p>
           </div>
-          <div class="demo-tools" hidden aria-label="Music actions">
+          <div class="demo-tools" hidden role="group" aria-label="Music actions">
             <button type="button" data-demo-action="moment">Share moment</button><button type="button" data-demo-action="request">Request song</button>
           </div>
           <div class="demo-message" hidden><input aria-label="Preview message" placeholder="Try a message…" maxlength="140"><button aria-label="Send preview message">↑</button></div>

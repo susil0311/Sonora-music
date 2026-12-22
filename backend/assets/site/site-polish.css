@@ -57,12 +57,12 @@ header nav .nav-download { padding: 10px 16px; border-radius: 26px; background: 
 @media(max-width: 360px) { .feature-grid { grid-template-columns: 1fr; } }
 
 /* Signature landing page */
-.signature { --accent:#ff94a2; --paper:#131216; --surface:#211e24; --ink:#fff8f3; background:radial-gradient(ellipse 52% 660px at 80% 310px,#c72d3f26,transparent),var(--paper); color:var(--ink) }
-[data-theme=light] .signature { --paper:#f8f4ee; --surface:#fffcf8; --accent:#ad2036; --ink:#25191e }
+.signature { --accent:#ff9da9; --paper:#141316; --surface:#201f23; --ink:#f9f6f3; background:radial-gradient(ellipse 52% 660px at 80% 310px,#c72d3f26,transparent),var(--paper); color:var(--ink) }
+[data-theme=light] .signature { --paper:#faf7f3; --surface:#fffdfa; --accent:#a62340; --ink:#201d20 }
 .signature header.wrap { top:10px; margin-top:10px; height:68px }
 .signature header.wrap:before { inset:0 -12px; border-radius:36px; border:1px solid var(--line); box-shadow:0 8px 28px #2606110a }
 .signature .hero { padding-bottom:110px }
-.signature .hero h1 { letter-spacing:-.065em; line-height:1.03 }
+.signature .hero h1 { letter-spacing:-.04em; line-height:1.03 }
 .signature .hero h1 em { letter-spacing:-.045em; color:var(--accent) }
 .signature .devices:after { content:""; position:absolute; inset:5%; border-radius:50%; border:1px solid var(--line); box-shadow:0 0 0 25px #c72d3f09,0 0 0 50px #c72d3f06; z-index:-1 }
 .signature .devices .front { right:16%; transform:rotate(4deg); width:48% }

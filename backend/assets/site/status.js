@@ -18,8 +18,14 @@
       if (!Number.isInteger(data.parties) || !Number.isInteger(data.members)) throw Error();
       const healthy = data.rooms === 'available';
       $('status-card').dataset.healthy = String(healthy);
-      $('status-title').textContent = healthy ? 'Listen Together is available' : data.rooms === 'maintenance' ? 'New rooms are paused' : 'Sonora is restarting';
-      $('status-description').textContent = data.rooms === 'maintenance' ? 'Existing rooms may continue listening.' : 'Online rooms and Whispers are checked separately.';
+      const titles = {
+        available: 'Listen Together is available',
+        maintenance: 'New rooms are paused',
+        restarting: 'Sonora is restarting',
+      };
+      $('status-title').textContent = Object.hasOwn(titles, data.rooms) ? titles[data.rooms] : 'Status could not be verified';
+      $('status-description').textContent = data.rooms === 'maintenance' ? 'Existing rooms may continue listening.' :
+        Object.hasOwn(titles, data.rooms) ? 'Online rooms and Whispers are checked separately.' : 'The service returned an unrecognized status.';
       state('site-state',data.website); state('room-state',data.rooms); state('inbox-state',data.whispers);
       $('room-count').textContent = data.parties;
       $('member-count').textContent = data.members;

@@ -38,8 +38,9 @@
 .signature .chat-line span,.signature .direct-demo p { border:1px solid #ffffff0b; }
 .signature .room-demo .mine { background:#704960; }
 .signature .demo-tools { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
-.signature .demo-tools button { padding:8px 12px; border-radius:18px; border:1px solid #ffffff24; font-size:12px; }
+.signature .demo-tools button { min-height:44px; padding:8px 14px; border-radius:22px; border:1px solid #ffffff24; font-size:12px; }
 .signature .demo-tools button:hover { background:#ffffff15; }
+.mini-tabs a, .app-preview > a { display:inline-flex; align-items:center; justify-content:center; min-height:40px; }
 .signature .sent-list { max-height:160px; }
 .media-still { display:block; width:100%; height:auto; border-radius:inherit; pointer-events:none; }
 .media-note { position:absolute; z-index:2; left:12px; right:12px; bottom:14px; background:#17151be8; color:#fff; text-align:center; padding:7px; font-size:11px; border-radius:12px; pointer-events:none; }

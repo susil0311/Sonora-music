@@ -20,11 +20,17 @@ if (audio) {
     seek.value = position;
     time.textContent = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
     seek.setAttribute('aria-valuetext', Math.floor(position) + ' of ' + Math.round(total) + ' seconds');
-    bars.forEach((bar, i) => bar.classList.toggle('played', i / bars.length < position / total));
+    bars.forEach((bar, i) => bar.classList.toggle('played', total > 0 && i / bars.length < position / total));
   }
   function renderState() {
     stage.classList.toggle('playing', !audio.paused);
     play.setAttribute('aria-label', audio.paused ? 'Play Stan' : 'Pause Stan');
+  }
+  function fallbackToNative() {
+    play.hidden = wave.hidden = time.hidden = true;
+    const lyricPlay = document.querySelector('.lyric-play');
+    if (lyricPlay) lyricPlay.hidden = true;
+    audio.controls = true;
   }
   audio.controls = false;
   play.hidden = wave.hidden = time.hidden = false;
@@ -34,15 +40,14 @@ if (audio) {
       await audio.play();
     } catch (error) {
       if (error.name === 'AbortError') return;
-      play.hidden = wave.hidden = time.hidden = true;
-      audio.controls = true;
+      fallbackToNative();
     }
   });
   audio.addEventListener('play', renderState);
   audio.addEventListener('pause', renderState);
   audio.addEventListener('timeupdate', renderTime);
   audio.addEventListener('loadedmetadata', () => { seek.max = Number.isFinite(audio.duration) ? audio.duration : 0; renderTime(); });
-  audio.addEventListener('error', () => { play.hidden = wave.hidden = time.hidden = true; audio.controls = true; });
+  audio.addEventListener('error', fallbackToNative);
   seek.addEventListener('input', () => { audio.currentTime = Number(seek.value); renderTime(); });
 }
 
@@ -124,7 +129,7 @@ function syncLyrics(media) {
     const times = stanLines[current][1];
     Array.from(rows[current].children).forEach((word, i) => {
       const duration = times[i + 1] - times[i];
-      const progress = Math.min(1, Math.max(0, (ms - times[i]) / duration));
+      const progress = duration > 0 ? Math.min(1, Math.max(0, (ms - times[i]) / duration)) : Number(ms >= times[i]);
       const fill = reduced.matches ? Number(ms >= times[i]) : progress;
       if (word.fill === fill) return;
       word.fill = fill;
@@ -546,7 +551,7 @@ function applyReleases(releases, links) {
       detail.textContent = match.release.tag_name + (match.asset.size > 0 ? ' · ' + (match.asset.size / 1048576).toFixed(1) + ' MB' : '');
     } else {
       link.textContent = 'View releases';
-      detail.textContent = 'No public APK found for this device';
+      detail.textContent = available.length ? 'Check releases for architecture-specific APKs' : 'No public APK found for this device';
     }
     pkg.querySelector('[data-platform]').after(detail);
   }

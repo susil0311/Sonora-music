@@ -186,7 +186,7 @@ function changeSummary(draft) {
   return changes.join('\n');
 }
 
-let metaTimer;
+const metaTimers = new WeakMap();
 async function metadataFor(track, explicit) {
   const id = videoIdOf(track?.videoId);
   const secret = els.secret.value.trim();
@@ -232,8 +232,8 @@ els.tracks.addEventListener('input', (e) => {
       art.hidden = !id;
       if (id) art.src = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
       else art.removeAttribute('src');
-      clearTimeout(metaTimer);
-      metaTimer = setTimeout(() => metadataFor(track,false),650);
+      clearTimeout(metaTimers.get(track));
+      metaTimers.set(track, setTimeout(() => metadataFor(track,false),650));
     }
     markDirty();
   }

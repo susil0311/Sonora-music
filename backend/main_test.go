@@ -635,13 +635,19 @@ func TestLandingJoin(t *testing.T) {
 func TestLandingAssets(t *testing.T) {
 	mux := http.NewServeMux()
 	registerLanding(mux)
-	for _, name := range []string{"mun-andhi.webp", "screen-home.webp", "screen-integrations.webp", "screen-library.webp", "screen-pipeline.webp", "screen-player.webp", "screen-together.webp", "screen-whispers.webp", "stan.webp", "apple-canvas.mp4", "mun-andhi.mp4", "lyrics-55.mp4", "lyrics-56.mp4", "screen-player.jpg", "screen-library.jpg", "screen-pipeline.jpg", "screen-integrations.jpg", "screen-together.jpg", "screen-whispers.jpg", "apple-canvas.jpg", "mun-andhi.jpg", "screen-home.jpg", "lyrics-55.jpg", "lyrics-56.jpg", "support.svg", "stan.mp3", "stan.jpg", "availability.js", "home.css", "home.js", "theme.js", "site-polish.css", "status.js", "invite.js", "no-script.css", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
+	for _, name := range []string{"mun-andhi.webp", "screen-home.webp", "screen-integrations.webp", "screen-library.webp", "screen-pipeline.webp", "screen-player.webp", "screen-together.webp", "screen-whispers.webp", "stan.webp", "apple-canvas.mp4", "mun-andhi.mp4", "lyrics-55.mp4", "screen-player.jpg", "apple-canvas.jpg", "lyrics-55.jpg", "support.svg", "stan.mp3", "availability.js", "experience.js", "invite-qr.js", "operations.js", "home.css", "home.js", "theme.js", "site-polish.css", "premium.css", "status.js", "invite.js", "no-script.css", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
 		req := httptest.NewRequest(http.MethodGet, "/assets/site/"+name, nil)
 		req.Header.Set("Range", "bytes=0-15")
 		res := httptest.NewRecorder()
 		mux.ServeHTTP(res, req)
 		if res.Code != http.StatusPartialContent || res.Body.Len() != 16 {
 			t.Errorf("%s: got %d, %d bytes", name, res.Code, res.Body.Len())
+		}
+		if strings.HasSuffix(name, ".css") && !strings.HasPrefix(res.Header().Get("Content-Type"), "text/css") {
+			t.Errorf("%s: Content-Type = %q, want text/css", name, res.Header().Get("Content-Type"))
+		}
+		if strings.HasSuffix(name, ".js") && !strings.HasPrefix(res.Header().Get("Content-Type"), "text/javascript") {
+			t.Errorf("%s: Content-Type = %q, want text/javascript", name, res.Header().Get("Content-Type"))
 		}
 	}
 }
