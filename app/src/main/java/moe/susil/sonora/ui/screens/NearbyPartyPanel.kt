@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.screens
 
+import android.content.Intent
+import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -163,12 +165,13 @@ internal fun NearbyPartyLanding(scope: CoroutineScope, onBusy: (Boolean) -> Unit
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(7.dp).background(if (networkReady) colors.primary else colors.error, CircleShape))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (networkReady) "Ready to connect" else "Connect to Wi-Fi",
+                        Text(if (networkReady) "Ready to connect" else "Shared network needed",
                             style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
                     }
                 }
             }
-            Text("Listen nearby", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+            Text("Listen nearby", style = MaterialTheme.typography.headlineMedium,
+                color = colors.onSurface, fontWeight = FontWeight.SemiBold)
             Text("For friends in the same place. Connect to the same Wi-Fi or phone hotspot, then create or join a room.",
                 style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
             Text("No account needed for the room. Online music may still need internet.", style = MaterialTheme.typography.bodySmall,
@@ -211,12 +214,17 @@ internal fun NearbyPartyLanding(scope: CoroutineScope, onBusy: (Boolean) -> Unit
         Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (filterCode.isBlank()) "Rooms near you" else "Looking for " + filterCode,
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    style = MaterialTheme.typography.titleLarge, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
                 Text(if (filterCode.isBlank()) "Available on this network" else "Ask the host to keep their room open",
                     style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             }
-            IconButton(onClick = { generation++ }, enabled = !busy) { Icon(Icons.Rounded.Refresh, "Refresh nearby rooms") }
-            if (filterCode.isNotBlank()) IconButton(onClick = { filterCode = ""; code = "" }) { Icon(Icons.Rounded.Close, "Show all rooms") }
+            IconButton(onClick = { generation++ }, enabled = !busy && networkReady) {
+                Icon(Icons.Rounded.Refresh, "Refresh nearby rooms",
+                    tint = if (!busy && networkReady) colors.onSurface else colors.onSurfaceVariant)
+            }
+            if (filterCode.isNotBlank()) IconButton(onClick = { filterCode = ""; code = "" }) {
+                Icon(Icons.Rounded.Close, "Show all rooms", tint = colors.onSurface)
+            }
         }
         if (visibleRooms.isEmpty()) Surface(shape = RoundedCornerShape(22.dp), color = colors.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth()) {
@@ -225,8 +233,17 @@ internal fun NearbyPartyLanding(scope: CoroutineScope, onBusy: (Boolean) -> Unit
                 else Icon(Icons.Rounded.Wifi, null, tint = colors.onSurfaceVariant)
                 Text(if (!networkReady) "Connect to a shared network" else if (filterCode.isBlank()) "Looking for rooms…" else "Searching for this room…",
                     fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                Text("Can’t find a room? Scan the host’s QR code or open connection help.", color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                Text(
+                    if (!networkReady) "Connect both devices to the same Wi-Fi or phone hotspot."
+                    else "Can’t find a room? Scan the host’s QR code or open connection help.",
+                    color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                )
+                if (!networkReady) TextButton(onClick = {
+                    runCatching {
+                        context.startActivity(Intent(AndroidSettings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.onFailure { help = true }
+                }) { Text("Open Wi-Fi settings") }
             }
         }
         visibleRooms.forEach { room ->

@@ -105,9 +105,10 @@ internal fun WhispersEntry(state: ListenTogether.State, player: Boolean = false,
                 .clickable { open = true }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Portrait(last.name, last.avatarUrl, accent, 32.dp)
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                    Text(last.name, style = MaterialTheme.typography.labelMedium, color = accent, maxLines = 1)
+                    Text(last.name, style = MaterialTheme.typography.labelMedium, color = colors.onSurface,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(last.text.ifBlank { last.title }, style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (history.unread > 0) Badge { Text(history.unread.toString()) }
             }
