@@ -17,6 +17,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -114,7 +115,10 @@ object QualityUpgrade {
      * not an interim copy to search over and swap to again.
      */
     private val followUps = ConcurrentHashMap<String, Pending>()
-    private val forced = ConcurrentHashMap<String, SourceStream>()
+    // Every resolution and cache read needs the exact rendition, not merely
+    // the track ID. Two upgrades can coexist while the second is auditioned.
+    private data class RenditionKey(val mediaId: String, val tag: String)
+    private val forced = ConcurrentHashMap<RenditionKey, SourceStream>()
 
     internal fun needsLosslessFollowUp(format: StreamFormat): Boolean =
         SourceResolver.requestForNow() is StreamRequest.Lossless &&
@@ -134,18 +138,23 @@ object QualityUpgrade {
      * the old stream, and a badge that reads "Lossless" over it is describing
      * a swap that has not happened and might never.
      */
-    private val auditioning = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+    private val auditioning = ConcurrentHashMap.newKeySet<RenditionKey>()
 
-    fun beginAudition(mediaId: String) {
-        auditioning += mediaId
+    fun beginAudition(mediaId: String, tag: String) {
+        auditioning += RenditionKey(mediaId, tag)
     }
 
-    fun endAudition(mediaId: String) {
-        auditioning -= mediaId
+    fun endAudition(mediaId: String, tag: String) {
+        auditioning -= RenditionKey(mediaId, tag)
     }
 
-    /** Whether the fetch about to happen for [videoId] is an audition, not playback. */
-    fun isAuditioning(videoId: String?): Boolean = videoId != null && videoId in auditioning
+    /** Exact rendition check: keep reporting the outgoing stream during a proof. */
+    fun isAuditioning(mediaId: String?, tag: String?): Boolean =
+        mediaId != null && tag != null && RenditionKey(mediaId, tag) in auditioning
+
+    /** Whether this track has a proof in progress, for the cancellation policy. */
+    fun isAuditioning(mediaId: String?): Boolean =
+        mediaId != null && auditioning.any { it.mediaId == mediaId }
 
     /**
      * Upgrades that were found, proved and cached, and then never got to
@@ -475,6 +484,15 @@ object QualityUpgrade {
     internal fun bufferCoversSwap(startedAtMs: Long, bufferedToMs: Long, positionMs: Long): Boolean =
         positionMs >= startedAtMs && bufferedToMs - positionMs >= SWAP_BUFFER_MARGIN_MS
 
+    /**
+     * Four seconds of encoded audio, bounded to reject manifest-only loads
+     * without requiring a full megabyte from a slow/low-bitrate recording.
+     * The decoded duration and buffer coverage checks are still mandatory.
+     */
+    internal fun proofByteFloor(kbps: Int?): Long =
+        kbps?.takeIf { it > 0 }?.let { (it.toLong() * 500L).coerceIn(64L * 1024, 1024L * 1024) }
+            ?: 1024L * 1024
+
     suspend fun lookAgain(mediaId: String, playingDurationSec: Int?): SourceStream? {
         val waiting = pending[mediaId] ?: return null
         // Only one second look may own this media id. A reopened data source
@@ -740,9 +758,9 @@ object QualityUpgrade {
         pending.remove(mediaId)?.inFlight?.cancel()
         activeLookups.remove(mediaId)
         followUps.remove(mediaId)?.inFlight?.cancel()
-        forced.remove(mediaId)
+        forced.keys.removeIf { it.mediaId == mediaId }
         shelved.remove(mediaId)
-        auditioning -= mediaId
+        auditioning.removeIf { it.mediaId == mediaId }
         // A request made by hand is about the track the listener was listening
         // to. Once the queue has moved off it there is nothing left to honour,
         // and an exemption that outlived its moment would let the next visit to
@@ -833,7 +851,7 @@ object QualityUpgrade {
         // Via [forget] rather than by clearing the maps, so a track still being
         // auditioned or still holding a live lookup is torn down properly — and
         // so the badge for it goes out with it.
-        (pending.keys + followUps.keys + forced.keys + shelved.keys + auditioning).forEach(::forget)
+        (pending.keys + followUps.keys + forced.keys.map { it.mediaId } + shelved.keys + auditioning.map { it.mediaId }).forEach(::forget)
         activeLookups.clear()
         asked.clear()
         refused.clear()
@@ -864,14 +882,55 @@ object QualityUpgrade {
         followUps.values.forEach { it.inFlight?.cancel() }
         followUps.clear()
         shelved.entries.removeIf { !permitted(it.value) }
-        forced.entries.removeIf { (mediaId, stream) -> mediaId !in keep && !permitted(stream) }
+        forced.entries.removeIf { (key, stream) -> key.mediaId !in keep && !permitted(stream) }
     }
 
     // ── Handing the stream to the player ────────────────────────────────────
 
-    /** Parks [stream] for [mediaId], to be picked up when the item is reopened. */
-    fun force(mediaId: String, stream: SourceStream) {
-        forced[mediaId] = stream
+    /** Bind the URL to the same unique rendition key the disk cache uses. */
+    internal fun force(mediaId: String, tag: String, stream: SourceStream) {
+        require(isUpgradeRendition(tag))
+        forced[RenditionKey(mediaId, tag)] = stream
+    }
+
+    /** A failed candidate must not unbind the still-playing or rollback rendition. */
+    internal fun discardCandidate(mediaId: String, tag: String, stream: SourceStream) {
+        forced.remove(RenditionKey(mediaId, tag), stream)
+        shelved.remove(mediaId, stream)
+        followUps.remove(mediaId)?.inFlight?.cancel()
+    }
+
+    internal fun forcedStream(mediaId: String?, tag: String?): SourceStream? {
+        if (mediaId == null || tag == null || !isUpgradeRendition(tag)) return null
+        return forced[RenditionKey(mediaId, tag)]
+    }
+
+    internal fun isUpgradeRendition(tag: String?): Boolean =
+        tag == UPGRADED || tag?.startsWith("$UPGRADED-") == true
+
+    /** Supports legacy hifi/hifi-2 as well as hifi-1-<fingerprint>. */
+    internal fun upgradeStage(tag: String?): Int =
+        when {
+            tag == UPGRADED -> 1
+            tag?.startsWith("$UPGRADED-") == true ->
+                tag.removePrefix("$UPGRADED-").substringBefore('-').toIntOrNull() ?: 1
+            else -> 0
+        }
+
+    /**
+     * A new URL (including its request headers) gets a distinct cache key even
+     * on a replay of the same queue item. Never append a changed file to a
+     * partially cached replacement; older queue entries remain readable.
+     */
+    private fun renditionFingerprint(stream: SourceStream): String {
+        val identity = buildString {
+            append(stream.sourceConfigId).append('\u0000').append(stream.url)
+            stream.headers.toSortedMap().forEach { (name, value) ->
+                append('\u0000').append(name).append('\u0000').append(value)
+            }
+        }
+        return MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
+            .take(12).joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     /**
@@ -895,13 +954,11 @@ object QualityUpgrade {
      * over a track's life — a seek past the buffer, a resumed playback, a
      * cache miss — and each of those has to arrive at the same bytes.
      */
-    fun forcedStream(uri: Uri): SourceStream? {
-        if (uri.getQueryParameter(MARKER)?.startsWith(UPGRADED) != true) return null
-        return uri.getQueryParameter("v")?.let(forced::get)
-    }
+    fun forcedStream(uri: Uri): SourceStream? =
+        forcedStream(uri.getQueryParameter("v"), uri.getQueryParameter(MARKER))
 
     /** The same URI, marked so Media3 rebuilds it and each upgrade gets its own cache entry. */
-    fun upgradedUri(uri: String): String {
+    fun upgradedUri(uri: String, stream: SourceStream? = null): String {
         // This marker is always appended by this method, so retaining the URI
         // as text avoids reparsing an otherwise opaque custom URI and keeps
         // the generation logic usable in plain JVM tests.
@@ -915,11 +972,10 @@ object QualityUpgrade {
             // [PlaybackService.swapPointFor] refuses outright, so the lossless
             // pass that normally follows a lossy improvement could never run.
             ?.takeUnless { it == ORIGINAL }
-        val previousGeneration = previous
-            ?.removePrefix("$UPGRADED-")
-            ?.toIntOrNull()
-            ?: 1
-        val tag = if (previous == null) UPGRADED else "$UPGRADED-${previousGeneration + 1}"
+        val stage = upgradeStage(previous) + 1
+        val tag = if (stream != null) {
+            "$UPGRADED-$stage-${renditionFingerprint(stream)}"
+        } else if (stage == 1) UPGRADED else "$UPGRADED-$stage"
         // Upgrade markers are appended by this method and are always the final
         // parameter. Replacing rather than duplicating it matters: Android
         // returns the first duplicate, which would send the second stream back

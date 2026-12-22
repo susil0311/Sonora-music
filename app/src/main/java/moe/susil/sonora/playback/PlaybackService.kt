@@ -1636,6 +1636,10 @@ class PlaybackService : MediaLibraryService() {
             // so it names the track this format arrived for even if the
             // queue has moved on again since. See [audioFormatFor].
             audioFormatFor = eventTime.mediaId()
+            audioFormatForUri = eventTime.timeline
+                .takeIf { eventTime.windowIndex in 0 until it.windowCount }
+                ?.getWindow(eventTime.windowIndex, Timeline.Window())
+                ?.mediaItem?.localConfiguration?.uri?.toString()
             // Ground truth for a real-device listening test: this is the
             // renderer's own Format, straight off the decoder with none of
             // the app's caching/upgrade logic in between, so it's the one
@@ -2010,7 +2014,7 @@ class PlaybackService : MediaLibraryService() {
             // Answer it before StreamChoice, the module race and a pending
             // upgrade can put another source back under the listener.
             if (dataSpec.uri.getQueryParameter(DIRECT_YOUTUBE_PARAMETER) == "1") {
-                QualityUpgrade.forget(videoId)
+                // A range reopen must not cancel a manual upgrade in progress.
                 StreamChoice.forget(videoId)
                 NerdStats.clearDeclared(videoId)
                 NerdStats.recordSource(videoId, "YouTube")
@@ -2056,7 +2060,7 @@ class PlaybackService : MediaLibraryService() {
                 // and may never. Recording it here would light "Lossless" over
                 // the lossy stream still coming out of the speaker. The real
                 // open, moments later, records it.
-                val proving = QualityUpgrade.isAuditioning(videoId)
+                val proving = QualityUpgrade.isAuditioning(videoId, QualityUpgrade.cacheTag(dataSpec.uri))
                 val sourceName = upgraded.sourceConfigId?.let { SourceRegistry.config(it)?.displayName }
                     ?: "Upgrade"
                 if (!proving) {
@@ -2078,6 +2082,10 @@ class PlaybackService : MediaLibraryService() {
                     .setUri(Uri.parse(upgraded.url))
                     .setHttpRequestHeaders(upgraded.headers)
                     .build()
+            }
+            if (QualityUpgrade.isUpgradeRendition(QualityUpgrade.cacheTag(dataSpec.uri))) {
+                // Never append a different file to an upgrade's cached bytes.
+                throw java.io.IOException("Upgrade rendition is no longer available for $videoId")
             }
             // A downloaded copy is *not* substituted here, deliberately. This
             // point is inside the HTTP-only half of the chain — below
@@ -3422,6 +3430,7 @@ class PlaybackService : MediaLibraryService() {
     private fun adoptFormatOf(incoming: ExoPlayer) {
         if (incoming.audioFormat == null) return
         audioFormatFor = incoming.currentMediaItem?.mediaId
+        audioFormatForUri = incoming.currentMediaItem?.localConfiguration?.uri?.toString()
     }
 
     private fun adoptPlayerForVersionSwap(outgoing: ExoPlayer, incoming: ExoPlayer) {
@@ -3477,6 +3486,10 @@ class PlaybackService : MediaLibraryService() {
         }
 
         OriginalVersion.pin(song.videoId)
+        QualityUpgrade.refuseUpgrades(song.videoId)
+        pendingUpgradeRollback = null
+        cancelStaleUpgradeJob()
+        resetUpgradeTelemetry(song.videoId)
         val position = activePlayer.currentPosition
         val wasPlaying = activePlayer.isPlaying
         swappingMediaId = song.videoId
@@ -5003,6 +5016,7 @@ class PlaybackService : MediaLibraryService() {
         alreadyAudible: Boolean = false,
     ) {
         val exoPlayer = player ?: return
+        if (pendingUpgradeRollback?.matches(mediaItem) != true) pendingUpgradeRollback = null
         PlaybackStartupWarmup.cancelUnless(mediaItem?.mediaId)
         if (selectionTiming?.first != mediaItem?.mediaId) selectionTiming = null
         // Another song: Karaoke goes off, and [syncKaraoke] below takes the cut out.
@@ -5421,6 +5435,7 @@ class PlaybackService : MediaLibraryService() {
         // clears a DASH/HLS MIME left on an upgraded item, which otherwise makes
         // Media3 parse YouTube's WebM bytes as a manifest forever.
         val offline = uri?.scheme == "sonora" && AudioCache.isOffline()
+        if (!offline && rollbackUpgrade(player)) return
         if (!offline && fallbackFailedAlternativeToYouTube(item, uri, position, error)) return
         // Giving up on the *retry*, not on everything below it.
         //
@@ -5910,6 +5925,7 @@ class PlaybackService : MediaLibraryService() {
      * of the session.
      */
     private var audioFormatFor: String? = null
+    private var audioFormatForUri: String? = null
 
     /**
      * Starts the second look for the playing track, if it settled for less
@@ -6235,22 +6251,31 @@ class PlaybackService : MediaLibraryService() {
             return
         }
 
-        val upgradedUri = QualityUpgrade.upgradedUri(at.uri)
+        val upgradedUri = QualityUpgrade.upgradedUri(at.uri, stream)
+        val upgradeTag = requireNotNull(QualityUpgrade.cacheTag(Uri.parse(upgradedUri)))
         // Whether the rendition entry already holds *this* stream's bytes,
         // asked before [force] overwrites the record of what filled it. True
         // only for a shelved upgrade being re-offered, where throwing the entry
         // away would mean paying for the same megabytes twice — and where
         // keeping it is safe for the one reason the discard exists: the file
         // under that key came from this very URL.
-        val alreadyFilled = QualityUpgrade.forcedStream(Uri.parse(upgradedUri))?.url == stream.url
+        val alreadyFilled = QualityUpgrade.forcedStream(Uri.parse(upgradedUri)) == stream
         // Parked before the audition rather than at the swap: the silent player
         // reaches its bytes through the same resolving data source the real one
         // does, and that is where a marked URI is turned back into a stream.
-        QualityUpgrade.force(mediaId, stream)
-        val warmedThrough = auditionUpgrade(mediaId, at, upgradedUri, stream, alreadyFilled)
-            // The audition takes seconds, long enough for the ceiling to drop
-            // under it; treated as a failed one, so nothing is cut.
-            ?.takeIf { SourceRegistry.permitsForPlayback(stream.sourceConfigId) }
+        QualityUpgrade.force(mediaId, upgradeTag, stream)
+        val warmedThrough = try {
+            auditionUpgrade(mediaId, at, upgradedUri, stream, alreadyFilled)
+                // The audition takes seconds, long enough for the ceiling to drop
+                // under it; treated as a failed one, so nothing is cut.
+                ?.takeIf { SourceRegistry.permitsForPlayback(stream.sourceConfigId) }
+        } catch (cancelled: CancellationException) {
+            QualityUpgrade.discardCandidate(mediaId, upgradeTag, stream)
+            throw cancelled
+        } catch (failure: Exception) {
+            TrackLog.w("Sonora", "upgrade audition failed", failure, about = mediaId)
+            null
+        }
         if (warmedThrough == null) {
             // Nothing was cut, so there is nothing to put back: the listener
             // keeps the stream they already had and never learns this
@@ -6259,7 +6284,7 @@ class PlaybackService : MediaLibraryService() {
             // returning a few seconds later. Dropping the parked stream stops
             // [QualityUpgrade.forcedStream] serving a URL that has just failed
             // to prove itself.
-            QualityUpgrade.forget(mediaId)
+            QualityUpgrade.discardCandidate(mediaId, upgradeTag, stream)
             withContext(Dispatchers.IO) { AudioCache.discardRendition(Uri.parse(upgradedUri)) }
             return
         }
@@ -6341,7 +6366,7 @@ class PlaybackService : MediaLibraryService() {
                 TrackLog.d("Sonora", "upgrade for $mediaId shelved: a crossfade was still running")
                 return@withContext
             }
-            if (now == null) {
+            if (now == null || now.item.queueEntryId != at.item.queueEntryId || now.uri != at.uri) {
                 // The queue moved on between the upgrade being proved and the
                 // swap being made — a skip, or a track that ran out. Everything
                 // this cost is still in hand, so it goes on the shelf rather
@@ -6356,7 +6381,7 @@ class PlaybackService : MediaLibraryService() {
             val player = player ?: return@withContext
             if (now.duration > 0 && now.duration - now.position < UPGRADE_MIN_REMAINING_MS) {
                 TrackLog.d("Sonora", "upgrade abandoned: only ${now.duration - now.position}ms of the track left")
-                QualityUpgrade.forget(mediaId)
+                QualityUpgrade.discardCandidate(mediaId, upgradeTag, stream)
                 return@withContext
             }
             // The parked stream can be taken away underneath a swap in flight:
@@ -6366,11 +6391,12 @@ class PlaybackService : MediaLibraryService() {
             // send the resolver off to find a stream of its own and write it
             // into the rendition entry the audition just filled — two files,
             // one key, which is the corruption the audition exists to avoid.
-            if (QualityUpgrade.forcedStream(Uri.parse(upgradedUri))?.url != stream.url) {
+            if (QualityUpgrade.forcedStream(Uri.parse(upgradedUri)) != stream) {
                 TrackLog.d("Sonora", "upgrade abandoned: its stream was dropped while it was being proved")
                 return@withContext
             }
             if (!SourceRegistry.permitsForPlayback(stream.sourceConfigId) ||
+                (player.playWhenReady && player.playbackState != Player.STATE_READY) ||
                 !QualityUpgrade.bufferCoversSwap(at.position, warmedThrough, now.position)
             ) {
                 TrackLog.d(
@@ -6378,14 +6404,24 @@ class PlaybackService : MediaLibraryService() {
                     "upgrade left current audio in place at ${now.position}ms " +
                         "(audition buffered ${at.position}..${warmedThrough}ms)",
                 )
-                QualityUpgrade.forget(mediaId)
+                QualityUpgrade.discardCandidate(mediaId, upgradeTag, stream)
                 return@withContext
             }
 
             // Read before the swap overwrites it — see [watchUpgrade]'s
             // NerdStats cleanup for why the pre-upgrade claim has to be
             // captured here rather than looked up again on revert.
-            val previousFormat = NerdStats.declaredFormat(mediaId)
+            val rollback = UpgradeRollback(
+                previousItem = now.item,
+                previousDuration = now.duration,
+                previousFormat = NerdStats.declaredFormat(mediaId),
+                previousSource = currentSourceName(mediaId, now.item),
+                targetUri = upgradedUri,
+                stream = stream,
+                tag = upgradeTag,
+            )
+            pendingUpgradeRollback = rollback
+            resetUpgradeTelemetry(mediaId)
             swappingMediaId = mediaId
             swapCutAt = SystemClock.elapsedRealtime()
             val upgradedMetadata = now.item.mediaMetadata.buildUpon()
@@ -6409,47 +6445,8 @@ class PlaybackService : MediaLibraryService() {
             player.prepare()
             QualityUpgrade.unshelve(mediaId)
             TrackLog.d("Sonora", "upgraded to ${stream.format.summary} at ${now.position}ms ($upgradedSourceName)")
-            watchUpgrade(mediaId, now.uri, now.position, now.duration, previousFormat)
-            if (QualityUpgrade.continueAfterLossySwap(mediaId)) {
-                // The immediate JioSaavn improvement stays audible while a
-                // slower lossless source is checked against its higher-quality
-                // floor. Wait for this pass to release `upgradeJob`; otherwise
-                // the second pass would see the first one as still active and
-                // return without starting its lookup.
-                val firstPass = upgradeJob
-                scope.launch {
-                    firstPass?.join()
-                    lookForBetterCopy(player)
-                }
-            }
-            // The opening again, this time sized for Automix rather than for
-            // a container header.
-            //
-            // An upgraded rendition is only ever fetched from the swap point
-            // onward, so its first seconds are the one region nothing downloads
-            // on its own — [UPGRADE_HEADER_BYTES] covers the header and stops
-            // well short of enough *audio* to measure. A megabyte of lossless is
-            // four seconds, against the twelve the analyzer needs, so a track
-            // that upgrades early could never be analysed from any rendition:
-            // the lossless copy had no audio at its head and the copy it
-            // replaced was discarded.
-            //
-            // After the swap and off the main thread, because nothing waits on
-            // it — the upgrade is already audible and this only decides whether
-            // the *next* transition can be a real mix.
-            //
-            // Which in a party it cannot be: the transition there is the plain
-            // one everybody moves through together, and nothing is analysed for
-            // it — see [CrossfadeController] and
-            // [moe.susil.sonora.playback.smart.TrackAnalyzer]. This is the one
-            // fetch Automix makes that neither of those two gates, and a
-            // megabyte pulled for an analysis that will not run is a megabyte
-            // taken off the connection the party is syncing over.
-            if (!ListenTogether.state.value.inParty) {
-                launch(Dispatchers.IO) {
-                    AudioCache.warmRange(Uri.parse(upgradedUri), 0, ANALYSIS_HEAD_BYTES)
-                }
-            }
+            watchUpgrade(rollback, upgradeJob)
+
         }
     }
 
@@ -6462,7 +6459,7 @@ class PlaybackService : MediaLibraryService() {
         // One mid-track lossy improvement (typically Opus → JioSaavn) must not
         // prevent the requested lossless copy from replacing it. Two marked
         // URIs get distinct cache entries through [QualityUpgrade.upgradedUri].
-        if (uri.contains("${QualityUpgrade.MARKER}=hifi-")) return null
+        if (QualityUpgrade.upgradeStage(QualityUpgrade.cacheTag(Uri.parse(uri))) >= 2) return null
         // A track the listener is holding on YouTube's own upload is not a
         // candidate for anything, whatever was already in flight for it. The
         // revert can land in the middle of a hunt — that is when the "Upgrading
@@ -6533,27 +6530,13 @@ class PlaybackService : MediaLibraryService() {
         var audition: ExoPlayer? = null
         var rejected = false
         var waitingFor = "first_poll"
-        QualityUpgrade.beginAudition(mediaId)
+        val tag = requireNotNull(QualityUpgrade.cacheTag(Uri.parse(upgradedUri)))
+        QualityUpgrade.beginAudition(mediaId, tag)
         val warmedThrough = try {
             withContext(Dispatchers.IO) {
-                // A clean entry first, because `#hifi` names a *slot* and not a
-                // file. Every audition is a fresh candidate — a different catalogue,
-                // a different master, a different length — and anything left under
-                // that key by an earlier attempt at the same track belongs to a
-                // different one of those. Media3 will happily read the two as one
-                // stream, which is how a whole contiguous 32MB entry ended up
-                // decoding to this:
-                //
-                // ```
-                //   Target buffer size reached with less than 500ms of buffered media
-                //   IllegalStateException: Playback stuck buffering and not loading
-                // ```
-                //
-                // — a spliced file that cost the swap, the recovery, and seven
-                // seconds of silence. The cost of being wrong the other way is one
-                // re-download of a track being upgraded twice in a session, which
-                // is why a re-offered upgrade is exempt: there the bytes under the
-                // key are known to have come from the URL about to be used again.
+                // Only reuse an entry when this session still has its exact
+                // stream binding. The URI now includes a rendition fingerprint,
+                // but a fresh session cannot verify what an expired URL serves.
                 if (!renditionAlreadyFilled) AudioCache.discardRendition(Uri.parse(upgradedUri))
                 // Only progressive extractors need a cached byte-zero header.
                 // Let the manifest source fetch its own index and segments.
@@ -6580,9 +6563,19 @@ class PlaybackService : MediaLibraryService() {
             val result = withTimeoutOrNull(UPGRADE_AUDITION_MS) {
                 while (true) {
                     val verdict = withContext(Dispatchers.Main) {
-                        val position = player?.takeIf { it.currentMediaItem?.mediaId == mediaId }?.currentPosition
-                            ?: at.position
-                        auditionVerdict(candidate, at.duration, position, stream, meter.bytes.get())
+                        val foreground = player?.takeIf {
+                            it.currentMediaItem?.mediaId == mediaId &&
+                                it.currentMediaItem?.queueEntryId == at.item.queueEntryId &&
+                                it.currentMediaItem?.localConfiguration?.uri?.toString() == at.uri
+                        }
+                        if (foreground != null && foreground.playWhenReady &&
+                            foreground.playbackState == Player.STATE_BUFFERING
+                        ) {
+                            Audition.Rejected("foreground playback needs the connection")
+                        } else {
+                            val position = foreground?.currentPosition ?: at.position
+                            auditionVerdict(candidate, at.duration, position, stream, meter.bytes.get())
+                        }
                     }
                     when (verdict) {
                         is Audition.Ready -> return@withTimeoutOrNull verdict.bufferedTo
@@ -6607,7 +6600,10 @@ class PlaybackService : MediaLibraryService() {
                         "durationMs=${candidate.duration} bufferedToMs=${candidate.bufferedPosition} " +
                         "wantedThroughMs=${(player?.currentPosition ?: 0L) + UPGRADE_PREBUFFER_MS} " +
                         "sampleMime=${candidate.audioFormat?.sampleMimeType} " +
-                        "bytes=${meter.bytes.get()} minBytes=$MIN_PROVEN_LOAD_BYTES " +
+                        "bytes=${meter.bytes.get()} minBytes=${QualityUpgrade.proofByteFloor(
+                            candidate.audioFormat?.bitrate?.takeIf { it > 0 }?.let { it / 1000 }
+                                ?: stream.format.kbps,
+                        )} " +
                         "error=${candidate.playerError?.errorCodeName ?: "none"}",
                     about = mediaId,
                 )
@@ -6620,7 +6616,7 @@ class PlaybackService : MediaLibraryService() {
             try {
                 withContext(NonCancellable + Dispatchers.Main) { audition?.release() }
             } finally {
-                QualityUpgrade.endAudition(mediaId)
+                QualityUpgrade.endAudition(mediaId, tag)
             }
         }
         val took = SystemClock.elapsedRealtime() - startedAt
@@ -6708,8 +6704,8 @@ class PlaybackService : MediaLibraryService() {
         // catch, because the claim is the thing that is wrong: a catalogue
         // advertising FLAC and serving a transcode buys a break in the audio
         // for no gain whatsoever.
-        val mime = audition.audioFormat?.sampleMimeType
-        if (mime != null && stream.format.isLossless == true && !NerdStats.isLosslessMime(mime)) {
+        val mime = audition.audioFormat?.sampleMimeType ?: return Audition.Waiting("decoded_format")
+        if (stream.format.isLossless == true && !NerdStats.isLosslessMime(mime)) {
             return Audition.Rejected("promised ${stream.format.summary}, decoder was handed $mime")
         }
         val buffered = audition.bufferedPosition
@@ -6737,7 +6733,9 @@ class PlaybackService : MediaLibraryService() {
         // ```
         if (buffered >= wantedThrough || audition.bufferedPercentage >= 100) {
             // Measured: "buffered through 23466ms" with 2.7kB actually cached, and the swap then looped.
-            if (bytesLoaded < MIN_PROVEN_LOAD_BYTES) return Audition.Waiting("transferred_bytes")
+            val kbps = audition.audioFormat?.bitrate?.takeIf { it > 0 }
+                ?.let { it / 1000 } ?: stream.format.kbps
+            if (bytesLoaded < QualityUpgrade.proofByteFloor(kbps)) return Audition.Waiting("transferred_bytes")
             return Audition.Ready(buffered)
         }
         return Audition.Waiting("buffer_coverage")
@@ -6784,95 +6782,113 @@ class PlaybackService : MediaLibraryService() {
             volume = 0f
         }
 
-    /**
-     * Puts the old stream back if the upgraded one turns out to be broken.
-     *
-     * Learned the hard way: a swapped-in source that comes up short — a
-     * truncated body, a CDN that answers a range request with something other
-     * than the file — does not raise an error. It reports no duration, plays
-     * for a few seconds and hits end-of-stream, and ExoPlayer does the correct
-     * thing with a track that has ended, which is to advance to the next one.
-     * The listener's song simply vanishes eight seconds in. That is a far worse
-     * outcome than the lossy stream this was trying to improve on, so the new
-     * source has to prove itself against the length the old one already knew
-     * before it is allowed to keep the track.
-     */
-    private fun watchUpgrade(
-        mediaId: String,
-        previousUri: String,
-        position: Long,
-        previousDuration: Long,
-        previousFormat: StreamFormat?,
+    /** Rollback is tied to the actual queue entry and target rendition, not just the song ID. */
+    private class UpgradeRollback(
+        val previousItem: MediaItem,
+        val previousDuration: Long,
+        val previousFormat: StreamFormat?,
+        val previousSource: String?,
+        val targetUri: String,
+        val stream: SourceStream,
+        val tag: String,
     ) {
-        if (previousDuration <= 0) return
-        scope.launch(TrackLog.about(mediaId)) {
+        val mediaId: String get() = previousItem.mediaId
+
+        fun matches(item: MediaItem?): Boolean =
+            item != null && item.mediaId == mediaId &&
+                item.queueEntryId == previousItem.queueEntryId &&
+                item.localConfiguration?.uri?.toString() == targetUri
+    }
+
+    private var pendingUpgradeRollback: UpgradeRollback? = null
+
+    private fun resetUpgradeTelemetry(mediaId: String) {
+        audioFormatFor = null
+        audioFormatForUri = null
+        currentAudioInputFormat = null
+        NerdStats.onTrackTransition(mediaId)
+        measuredBitrateCache.clear()
+        AudioOutputStatus.onTrackTransition()
+    }
+
+    /** Restore the exact last working item without changing pause/play intent. */
+    private fun rollbackUpgrade(activePlayer: ExoPlayer): Boolean {
+        val rollback = pendingUpgradeRollback ?: return false
+        if (activePlayer !== player || !rollback.matches(activePlayer.currentMediaItem)) return false
+        pendingUpgradeRollback = null
+        val mediaId = rollback.mediaId
+        val position = activePlayer.currentPosition.coerceAtLeast(0L).let {
+            if (rollback.previousDuration > 0) it.coerceAtMost(rollback.previousDuration - 1) else it
+        }
+        QualityUpgrade.discardCandidate(mediaId, rollback.tag, rollback.stream)
+        QualityUpgrade.refuseUpgrades(mediaId)
+        resetUpgradeTelemetry(mediaId)
+        if (rollback.previousFormat != null) {
+            NerdStats.onSourceStream(mediaId, rollback.previousFormat, rollback.previousSource ?: "Unknown")
+        } else {
+            NerdStats.clearDeclared(mediaId)
+        }
+        rollback.previousSource?.let { NerdStats.recordSource(mediaId, it) }
+        swappingMediaId = mediaId
+        activePlayer.replaceMediaItem(activePlayer.currentMediaItemIndex, rollback.previousItem)
+        activePlayer.seekTo(activePlayer.currentMediaItemIndex, position)
+        activePlayer.prepare()
+        launch(Dispatchers.IO) {
+            delay(RECOVERY_DELAY_MS)
+            AudioCache.discardRendition(Uri.parse(rollback.targetUri))
+        }
+        TrackLog.w("Sonora", "upgrade reverted to previous source at ${position}ms", about = mediaId)
+        return true
+    }
+
+    /** Do not start a second quality pass until the first one really plays. */
+    private fun watchUpgrade(rollback: UpgradeRollback, firstPass: Job?) {
+        scope.launch(TrackLog.about(rollback.mediaId)) {
             val agreed = withTimeoutOrNull(UPGRADE_PROVE_MS) {
                 while (true) {
-                    val current = player?.takeIf { it.currentMediaItem?.mediaId == mediaId }
-                        ?: return@withTimeoutOrNull false
-                    val now = current.duration
-                    if (now > 0) return@withTimeoutOrNull abs(now - previousDuration) <= upgradeLengthSlackMs
-                    // The failure this whole check exists for, caught when it
-                    // happens rather than at the ceiling: a replacement that
-                    // came up short does not raise an error, it reaches the
-                    // end of what it has and reports the track as over. That
-                    // is a decisive no, and waiting out the rest of the window
-                    // for it only delays the old stream coming back.
-                    if (current.playbackState == Player.STATE_ENDED) return@withTimeoutOrNull false
+                    val current = player?.takeIf {
+                        pendingUpgradeRollback === rollback && rollback.matches(it.currentMediaItem)
+                    } ?: return@withTimeoutOrNull false
+                    if (current.playerError != null || current.playbackState == Player.STATE_ENDED) {
+                        return@withTimeoutOrNull false
+                    }
+                    if (current.playbackState == Player.STATE_READY &&
+                        audioFormatFor == rollback.mediaId && audioFormatForUri == rollback.targetUri
+                    ) {
+                        val mime = current.audioFormat?.sampleMimeType
+                        val duration = current.duration
+                        if (mime != null && duration > 0) {
+                            return@withTimeoutOrNull (
+                                (rollback.previousDuration <= 0 ||
+                                    abs(duration - rollback.previousDuration) <= upgradeLengthSlackMs) &&
+                                    (rollback.stream.format.isLossless != true || NerdStats.isLosslessMime(mime))
+                            )
+                        }
+                    }
                     delay(UPGRADE_PROVE_STEP_MS)
                 }
                 @Suppress("UNREACHABLE_CODE") false
             }
-            if (agreed == true) return@launch
-            val player = player ?: return@launch
-            val item = player.currentMediaItem ?: return@launch
-            if (item.mediaId != mediaId) return@launch
-            // State and buffered position alongside the length: a replacement
-            // that loaded and disagreed about the track looks identical here
-            // to one that never loaded at all, and only the second is a fault
-            // in the stream rather than a wrong match.
-            TrackLog.w(
-                "Sonora",
-                "upgrade reverted: replacement reports ${player.duration}ms against " +
-                    "${previousDuration}ms (state=${player.playbackState}, " +
-                    "buffered=${player.bufferedPosition}ms)",
-            )
-            QualityUpgrade.forget(mediaId)
-            // The FLAC/whatever claim recorded when the swap went out is no
-            // longer what's playing — restore what was declared before it
-            // (or clear it, if nothing was), so "stats for nerds" doesn't
-            // keep calling the fallback lossless after the upgrade it
-            // borrowed that claim from got reverted.
-            if (previousFormat != null) {
-                val prevSource = StreamChoice.of(mediaId)?.sourceConfigId?.let { SourceRegistry.config(it)?.displayName }
-                    ?: if (StreamChoice.isSubstitute(mediaId)) "Module" else "YouTube"
-                NerdStats.onSourceStream(mediaId, previousFormat, prevSource)
-            } else {
-                NerdStats.clearDeclared(mediaId)
+            if (pendingUpgradeRollback !== rollback) return@launch
+            val active = player?.takeIf { rollback.matches(it.currentMediaItem) } ?: return@launch
+            if (agreed != true) {
+                rollbackUpgrade(active)
+                return@launch
             }
-            swappingMediaId = mediaId
-            val abandoned = item.localConfiguration?.uri
-            player.replaceMediaItem(
-                player.currentMediaItemIndex,
-                item.buildUpon()
-                    .setUri(previousUri)
-                    // The item being reverted may have declared DASH/HLS for
-                    // its upgrade. The previous stream must be sniffed afresh.
-                    .setMimeType(null)
-                    .build(),
-            )
-            player.seekTo(player.currentMediaItemIndex, position)
-            player.prepare()
-            // Whatever the replacement wrote is a prefix of a file nothing will
-            // ever finish, under a key the *next* upgrade of this track would
-            // key to as well — see [AudioCache.discardRendition]. Off the main
-            // thread and behind the same pause a recovery takes, because the
-            // source just released still holds the entry for a moment.
-            abandoned?.let {
+            // Warm Automix's head only after playback is ready; avoid competing
+            // with initial FLAC buffering or party playback.
+            if (!ListenTogether.state.value.inParty) {
                 launch(Dispatchers.IO) {
-                    delay(RECOVERY_DELAY_MS)
-                    AudioCache.discardRendition(it)
+                    AudioCache.warmRange(Uri.parse(rollback.targetUri), 0, ANALYSIS_HEAD_BYTES)
                 }
+            }
+            // Keep the rollback record for recoverable errors on this rendition,
+            // but never let an obsolete watchdog revert a newer queue entry.
+            firstPass?.join()
+            if (pendingUpgradeRollback === rollback && rollback.matches(active.currentMediaItem) &&
+                QualityUpgrade.continueAfterLossySwap(rollback.mediaId)
+            ) {
+                lookForBetterCopy(active)
             }
         }
     }
@@ -7403,7 +7419,15 @@ class PlaybackService : MediaLibraryService() {
         val mediaId = player.currentMediaItem?.mediaId ?: return
         // audioFormat can still belong to the outgoing renderer during transitions.
         if (audioFormatFor != mediaId) return
+        val activeUri = player.currentMediaItem?.localConfiguration?.uri
+        if (activeUri != null && QualityUpgrade.isUpgradeRendition(QualityUpgrade.cacheTag(activeUri)) &&
+            audioFormatForUri != activeUri.toString()
+        ) return
         val format = player.audioFormat ?: return
+        activeUri?.let(QualityUpgrade::forcedStream)?.let { stream ->
+            NerdStats.onSourceStream(mediaId, stream.format,
+                stream.sourceConfigId?.let { SourceRegistry.config(it)?.displayName } ?: "Upgrade")
+        }
         val generation = NerdStats.currentGeneration
         val measured = format.measure()
         // DSD reaches the renderer already decimated to PCM (DsdExtractor), so
@@ -12344,9 +12368,6 @@ class PlaybackService : MediaLibraryService() {
 
         /** Bound the optional cache warm-up before the silent decoder starts. */
         const val UPGRADE_HEADER_WARM_MS = 5_000L
-
-        /** Loaded media bytes an audition needs before its buffered position is believed. */
-        const val MIN_PROVEN_LOAD_BYTES = UPGRADE_HEADER_BYTES
 
         /**
          * Opening fetched after an upgrade so the track stays analysable. Four
