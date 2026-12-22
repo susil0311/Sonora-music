@@ -255,10 +255,7 @@ fun PlayerDrawer(
             )
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
+                style = MaterialTheme.typography.titleLarge,
                 color = Color.White,
                 modifier = Modifier
                     .fillMaxWidth()

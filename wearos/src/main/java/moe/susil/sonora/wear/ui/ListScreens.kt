@@ -262,7 +262,7 @@ private fun Cell(
             .fillMaxWidth()
             .graphicsLayer { alpha = if (dimmed) 0.5f else 1f }
             .clip(RoundedCornerShape(22.dp))
-            .background(if (pressed) Color(0xFF2C2C2E) else Cell)
+            .background(if (pressed) Color(0xFF28282D) else Cell)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .padding(PaddingValues(horizontal = 12.dp, vertical = 9.dp)),
         verticalAlignment = Alignment.CenterVertically,

@@ -16,7 +16,7 @@ enum class AppThemeOption(
     ),
     MIDNIGHT(
         id = "midnight",
-        title = "Midnight",
+        title = "Sapphire",
         description = "A deep navy background.",
     ),
     PURE_BLACK(
@@ -27,7 +27,7 @@ enum class AppThemeOption(
 
     companion object {
         fun fromId(id: String?): AppThemeOption = when (id?.lowercase()) {
-            "midnight" -> MIDNIGHT
+            "midnight", "sapphire" -> MIDNIGHT
             "pure_black", "oled" -> PURE_BLACK
             else -> DYNAMIC_ARTWORK
         }
@@ -52,32 +52,32 @@ data class TvThemePalette(
 
 fun AppThemeOption.getPalette(): TvThemePalette = when (this) {
     AppThemeOption.DYNAMIC_ARTWORK -> TvThemePalette(
-        background = Color(0xFF08080B),
-        backgroundElevated = Color(0xFF101015),
-        surface = Color(0xFF17171E),
-        surfaceVariant = Color(0xFF22222C),
-        surfaceFocused = Color(0xFF323242),
-        surfaceSelected = Color(0xFF38151D),
-        textPrimary = Color(0xFFFFFFFF),
-        textSecondary = Color(0xFFA0A0AB),
-        textMuted = Color(0xFF6E6E7A),
-        accent = Color(0xFFFFFFFF),
-        accentGlow = Color(0x66FFFFFF),
-        borderFocused = Color(0xFFFFFFFF),
+        background = Color(0xFF0D0D0F),
+        backgroundElevated = Color(0xFF111113),
+        surface = Color(0xFF17171A),
+        surfaceVariant = Color(0xFF232327),
+        surfaceFocused = Color(0xFF2E2E35),
+        surfaceSelected = Color(0xFF28282D),
+        textPrimary = Color(0xFFF5F3EF),
+        textSecondary = Color(0xFFA6A6AD),
+        textMuted = Color(0xFF707078),
+        accent = Color(0xFFF5F3EF),
+        accentGlow = Color(0x66F5F3EF),
+        borderFocused = Color(0xFFF5F3EF),
     )
     AppThemeOption.MIDNIGHT -> TvThemePalette(
-        background = Color(0xFF0A0E17),
-        backgroundElevated = Color(0xFF111827),
-        surface = Color(0xFF1E293B),
-        surfaceVariant = Color(0xFF334155),
-        surfaceFocused = Color(0xFF475569),
-        surfaceSelected = Color(0xFF1E1B4B),
-        textPrimary = Color(0xFFF8FAFC),
-        textSecondary = Color(0xFF94A3B8),
-        textMuted = Color(0xFF64748B),
-        accent = Color(0xFF7C5CFC),
-        accentGlow = Color(0x667C5CFC),
-        borderFocused = Color(0xFF818CF8),
+        background = Color(0xFF070B14),
+        backgroundElevated = Color(0xFF0D1424),
+        surface = Color(0xFF121B30),
+        surfaceVariant = Color(0xFF1B2844),
+        surfaceFocused = Color(0xFF283B64),
+        surfaceSelected = Color(0xFF172B4D),
+        textPrimary = Color(0xFFF5F3EF),
+        textSecondary = Color(0xFFA0B0CB),
+        textMuted = Color(0xFF657595),
+        accent = Color(0xFF0A84FF),
+        accentGlow = Color(0x660A84FF),
+        borderFocused = Color(0xFFF5F3EF),
     )
     AppThemeOption.PURE_BLACK -> TvThemePalette(
         background = Color(0xFF000000),

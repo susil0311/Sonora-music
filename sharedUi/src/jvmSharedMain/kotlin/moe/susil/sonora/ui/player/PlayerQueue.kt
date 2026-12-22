@@ -1203,8 +1203,11 @@ private fun QueueAddAllButton(locked: Boolean, interactive: Boolean, onClick: ()
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = {
-            PlainTooltip(containerColor = Color(0xFF282828), contentColor = Color.White) {
-                Text(label, color = Color.White)
+            PlainTooltip(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Text(label)
             }
         },
         state = rememberTooltipState(),

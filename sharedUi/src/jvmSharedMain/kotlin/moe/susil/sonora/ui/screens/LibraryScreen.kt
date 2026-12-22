@@ -562,7 +562,7 @@ fun LibraryGridPage(
                         if (pins != null && id != null) androidx.compose.material3.Checkbox(
                             checked = id in pins, onCheckedChange = { toggle() },
                             enabled = id in pins || pins.size < pinLimit,
-                            modifier = Modifier.align(Alignment.TopEnd).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)),
+                            modifier = Modifier.align(Alignment.TopEnd).background(MaterialTheme.colorScheme.surface, CircleShape),
                         )
                     }
                 }
@@ -614,12 +614,12 @@ private fun LibraryFilterField(
     Row(
         modifier = modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(MidnightTokens.cardRadius))
+            .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .border(
                 0.5.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                RoundedCornerShape(MidnightTokens.cardRadius),
+                RoundedCornerShape(MidnightTokens.fieldRadius),
             )
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

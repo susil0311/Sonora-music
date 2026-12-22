@@ -80,40 +80,42 @@ data class TvColorPalette(
 // ─────────────────────────────────────────────────────────────────────────────
 
 val TvDarkPalette = TvColorPalette(
-    accentRed = Color(0xFFFFFFFF),
-    accentRedGlow = Color(0x66FFFFFF),
-    accentPink = Color(0xFFE5E5EA),
-    accentPurple = Color(0xFFD1D1D6),
+    accentRed = Color(0xFFF5F3EF),
+    accentRedGlow = Color(0x66F5F3EF),
+    accentPink = Color(0xFFDAC8B4),
+    accentPurple = Color(0xFFBFC9C6),
     accentBlue = Color(0xFF0A84FF),
 
-    background = Color(0xFF08080B),
-    backgroundElevated = Color(0xFF101015),
-    surface = Color(0xFF17171E),
-    surfaceVariant = Color(0xFF22222C),
-    surfaceFocused = Color(0xFF323242),
-    surfaceSelected = Color(0xFF38151D),
+    background = Color(0xFF0D0D0F),
+    backgroundElevated = Color(0xFF111113),
+    surface = Color(0xFF17171A),
+    surfaceVariant = Color(0xFF232327),
+    surfaceFocused = Color(0xFF2E2E35),
+    surfaceSelected = Color(0xFF28282D),
 
-    textPrimary = Color(0xFFFFFFFF),
-    textSecondary = Color(0xFFA0A0AB),
-    textMuted = Color(0xFF6E6E7A),
+    textPrimary = Color(0xFFF5F3EF),
+    textSecondary = Color(0xFFA6A6AD),
+    textMuted = Color(0xFF707078),
 
-    borderSubtle = Color(0xFF282834),
-    borderFocused = Color(0xFFFFFFFF),
-    borderFocusedWhite = Color(0xFFFFFFFF),
+    borderSubtle = Color(0xFF38383F),
+    borderFocused = Color(0xFFF5F3EF),
+    borderFocusedWhite = Color(0xFFF5F3EF),
 
     scrimDark = Color(0xCC000000),
-    glassOverlay = Color(0x3320202E),
-    glassOverlayFocused = Color(0x44FFFFFF),
+    glassOverlay = Color(0x331C1C20),
+    glassOverlayFocused = Color(0x44F5F3EF),
 
     backgroundGradient = Brush.verticalGradient(
         colors = listOf(
-            Color(0xFF150D18),
-            Color(0xFF0A090D),
-            Color(0xFF050507),
+            Color(0xFF1A1A1E),
+            Color(0xFF111113),
+            Color(0xFF0D0D0F),
         ),
     ),
 
     isDark = true,
+    canvasTop = Color(0xFF232327),
+    canvasBottom = Color(0xFF0D0D0F),
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -331,21 +333,10 @@ object TvThemeColors {
 
 val TvSFProDisplay = FontFamily(
     Font(R.font.sf_pro_display_regular, FontWeight.W400),
-    Font(R.font.sf_pro_display_medium, FontWeight.W500),
-    Font(R.font.sf_pro_display_semibold, FontWeight.W600),
-    Font(R.font.sf_pro_display_bold, FontWeight.W700),
-    Font(R.font.sf_pro_display_heavy, FontWeight.W800),
-)
-
-val TvGoogleSans = FontFamily(
-    Font(R.font.google_sans_regular, FontWeight.W400),
-    Font(R.font.google_sans_medium, FontWeight.W500),
-    Font(R.font.google_sans_bold, FontWeight.W700),
-)
-
-val TvMinecraft = FontFamily(
-    Font(R.font.minecraft, FontWeight.W400),
-    Font(R.font.minecraft_bold, FontWeight.W700),
+    Font(R.font.sf_pro_display_regular, FontWeight.W500),
+    Font(R.font.sf_pro_display_medium, FontWeight.W600),
+    Font(R.font.sf_pro_display_semibold, FontWeight.W700),
+    Font(R.font.sf_pro_display_bold, FontWeight.W800),
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -491,20 +482,20 @@ object TvGlass {
     /** The tab bar's own capsule. */
     val Bar = Color.White.copy(alpha = 0.08f)
     /** Placeholder behind artwork that hasn't loaded. */
-    val Placeholder = Color(0xFF2E2F33)
+    val Placeholder = Color(0xFF232327)
     val Hairline = Color.White.copy(alpha = 0.10f)
 
-    /** The focused platter: tvOS inverts a focused control to white. */
-    val Platter = Color.White
-    val OnPlatter = Color(0xFF0C0C0E)
-    val OnPlatterSecondary = Color(0xFF0C0C0E).copy(alpha = 0.60f)
+    /** The focused platter: tvOS inverts a focused control to ivory. */
+    val Platter = Color(0xFFF5F3EF)
+    val OnPlatter = Color(0xFF101012)
+    val OnPlatterSecondary = Color(0xFF101012).copy(alpha = 0.60f)
 
-    val TextPrimary = Color.White
-    val TextSecondary = Color.White.copy(alpha = 0.60f)
-    val TextTertiary = Color.White.copy(alpha = 0.38f)
+    val TextPrimary = Color(0xFFF5F3EF)
+    val TextSecondary = Color(0xFFF5F3EF).copy(alpha = 0.65f)
+    val TextTertiary = Color(0xFFF5F3EF).copy(alpha = 0.40f)
 
-    /** Apple Music red, kept for the few places that mean "music": playing, liked. */
-    val AppleRed = Color(0xFFFA2D48)
+    /** Midnight ivory accent (name retained for source compatibility). */
+    val AppleRed = Color(0xFFF5F3EF)
     val Destructive = Color(0xFFFF453A)
 }
 

@@ -479,7 +479,7 @@ private val MOOD_SUPERMIX = Regex("""^(.+?)\s+supermix$""", RegexOption.IGNORE_C
 private val NUMBERED_MIX = Regex("""^(.+?)\s+mix\s*(\d+)$""", RegexOption.IGNORE_CASE)
 
 private val TILE_SPACING = 12.dp
-private val TILE_CORNER = 12.dp
+private val TILE_CORNER = moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius
 private val WIDE_GRID_WIDTH = 600.dp
 
 /** Small enough that stretching it to a tile leaves only colour. */
@@ -498,4 +498,4 @@ private const val LOGO_ASPECT = 1f
 
 /** One fixed width on every screen; about one and a half Home cards. */
 private val FEATURE_CARD_WIDTH = 240.dp
-private val FEATURE_CORNER = 14.dp
+private val FEATURE_CORNER = moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius

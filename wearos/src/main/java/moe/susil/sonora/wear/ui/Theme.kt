@@ -19,19 +19,19 @@ import moe.susil.sonora.wear.R
  */
 val SFPro = FontFamily(
     Font(R.font.sf_pro_display_regular, FontWeight.W400),
-    Font(R.font.sf_pro_display_medium, FontWeight.W500),
-    Font(R.font.sf_pro_display_semibold, FontWeight.W600),
-    Font(R.font.sf_pro_display_bold, FontWeight.W700),
+    Font(R.font.sf_pro_display_regular, FontWeight.W500),
+    Font(R.font.sf_pro_display_medium, FontWeight.W600),
+    Font(R.font.sf_pro_display_semibold, FontWeight.W700),
 )
 
 /** The phone's AccentRed: Love, and nothing much else. */
 val AccentRed = Color(0xFFFA2D48)
 
-/** Secondary text on the mesh and on black: the phone's onSurfaceVariant. */
-val Secondary = Color(0xFF8E8E93)
+/** Secondary text on the mesh and on black: matches phone Midnight onSurfaceVariant. */
+val Secondary = Color(0xFFA6A6AD)
 
-/** Grouped cells on black, iOS's secondarySystemBackground in dark. */
-val Cell = Color(0xFF1C1C1E)
+/** Grouped cells on black: matches phone Midnight surfaceContainer. */
+val Cell = Color(0xFF1C1C20)
 
 object WearType {
     val title = TextStyle(fontFamily = SFPro, fontWeight = FontWeight.W600, fontSize = 15.sp, letterSpacing = (-0.2).sp)
@@ -47,11 +47,11 @@ object WearType {
 fun SonoraWearTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = ColorScheme(
-            primary = Color.White,
-            onPrimary = Color.Black,
+            primary = Color(0xFFF5F3EF),
+            onPrimary = Color(0xFF101012),
             background = Color.Black,
-            onBackground = Color.White,
-            onSurface = Color.White,
+            onBackground = Color(0xFFF5F3EF),
+            onSurface = Color(0xFFF5F3EF),
             onSurfaceVariant = Secondary,
             surfaceContainer = Cell,
         ),

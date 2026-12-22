@@ -357,7 +357,7 @@ internal fun LyricsPickBar(
         modifier = modifier
             .padding(horizontal = 4.dp, vertical = 12.dp)
             .fillMaxWidth()
-            .playerBarSurface(RoundedCornerShape(18.dp), hazeState)
+            .playerBarSurface(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius), hazeState)
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,

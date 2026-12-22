@@ -295,18 +295,18 @@ const val MESH_CYCLE_MILLIS = 3_600
  * Music's red and wanders off from there.
  */
 val WelcomeMeshPalettes: List<MeshPalette> = listOf(
-    // Red, violet, ember.
-    MeshPalette(listOf(Color(0xFFFA2D48), Color(0xFF7B2FF7), Color(0xFFFF7A45), Color(0xFF2E1A8A))),
-    // Sunset.
-    MeshPalette(listOf(Color(0xFFFF4E8A), Color(0xFFFF9A3C), Color(0xFFE0245E), Color(0xFF6A1B9A))),
-    // Ocean.
-    MeshPalette(listOf(Color(0xFF1E88E5), Color(0xFF00BFA5), Color(0xFF5E35B1), Color(0xFF0D47A1))),
-    // Aurora.
-    MeshPalette(listOf(Color(0xFF00C853), Color(0xFF00B8D4), Color(0xFF7C4DFF), Color(0xFF1A237E))),
-    // Grape and rose.
-    MeshPalette(listOf(Color(0xFFD500F9), Color(0xFFFF4081), Color(0xFF651FFF), Color(0xFF4A148C))),
-    // Gold.
-    MeshPalette(listOf(Color(0xFFFFB300), Color(0xFFFF5252), Color(0xFFF06292), Color(0xFF6D2E46))),
+    // Warm espresso, taupe, charcoal, muted plum.
+    MeshPalette(listOf(Color(0xFF4A362C), Color(0xFF2E2A33), Color(0xFF6B5344), Color(0xFF1A191E))),
+    // Smoked slate, soft sage, midnight graphite.
+    MeshPalette(listOf(Color(0xFF2C3635), Color(0xFF455450), Color(0xFF25272E), Color(0xFF141518))),
+    // Dusk stone, warm sand, deep ink.
+    MeshPalette(listOf(Color(0xFF5A4A3E), Color(0xFF3A3538), Color(0xFF7A6352), Color(0xFF19171A))),
+    // Deep velvet indigo, muted slate, obsidian.
+    MeshPalette(listOf(Color(0xFF2D2E42), Color(0xFF42455A), Color(0xFF23222A), Color(0xFF131317))),
+    // Muted burgundy-bronze, warm charcoal, ink.
+    MeshPalette(listOf(Color(0xFF4E2A32), Color(0xFF38282C), Color(0xFF68473F), Color(0xFF181416))),
+    // Graphite mist, warm ivory haze, dark stone.
+    MeshPalette(listOf(Color(0xFF3D3E45), Color(0xFF56514C), Color(0xFF26262B), Color(0xFF131315))),
 )
 
 /**

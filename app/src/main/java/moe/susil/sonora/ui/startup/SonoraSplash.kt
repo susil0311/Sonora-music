@@ -154,10 +154,14 @@ private class ResonanceRings(context: Context, private val icon: View) : View(co
         val cx = mark[0] - here[0] + icon.width * 0.5f
         val cy = mark[1] - here[1] + icon.height * 0.5f
         val scale = minOf(icon.width, icon.height).toFloat()
+        val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val r = if (night) 245 else 34
+        val g = if (night) 243 else 33
+        val b = if (night) 239 else 37
         for (ring in 0..1) {
             val phase = (progress * 1.25f - ring * 0.25f).coerceIn(0f, 1f)
             if (phase <= 0f || phase >= 1f) continue
-            paint.color = Color.argb(((1f - phase) * 86).toInt(), 245, 243, 239)
+            paint.color = Color.argb(((1f - phase) * 86).toInt(), r, g, b)
             canvas.drawCircle(cx, cy, scale * (0.23f + phase * 0.25f), paint)
         }
     }

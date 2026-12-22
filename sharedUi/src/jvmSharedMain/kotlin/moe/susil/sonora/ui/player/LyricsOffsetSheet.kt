@@ -79,12 +79,13 @@ internal fun LyricsOffsetSheet(
     modifier: Modifier = Modifier,
 ) {
     val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     var drag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(0) }
     val drawerOffset by animateFloatAsState(
         targetValue = drag,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (reduceAnimation) androidx.compose.animation.core.snap() else spring(stiffness = Spring.StiffnessMediumLow),
         label = "lyricsOffsetDrawerOffset",
     )
     val scrimAlpha = if (height > 0) {
@@ -92,7 +93,7 @@ internal fun LyricsOffsetSheet(
     } else {
         1f
     }
-    var shown by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf(reduceAnimation) }
     LaunchedEffect(Unit) { shown = true }
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val frost = LocalPlayerFrost.current
@@ -111,8 +112,8 @@ internal fun LyricsOffsetSheet(
     ) {
         AnimatedVisibility(
             visible = shown,
-            enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
-            exit = slideOutVertically(tween(180)) { it },
+            enter = if (reduceAnimation) androidx.compose.animation.EnterTransition.None else slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
+            exit = if (reduceAnimation) androidx.compose.animation.ExitTransition.None else slideOutVertically(tween(180)) { it },
         ) {
             Column(
                 modifier = Modifier
@@ -163,10 +164,7 @@ internal fun LyricsOffsetSheet(
                 )
                 Text(
                     text = stringResource(Res.string.lyrics_offset),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
+                    style = MaterialTheme.typography.titleLarge,
                     color = Color.White,
                     modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
                 )

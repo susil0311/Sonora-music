@@ -993,7 +993,7 @@ fun MessageState(
  * `OutlinedTextField` — the same box the alerts and the search bar are built
  * from.
  *
- * Flat `surfaceVariant`, an 11dp radius, no outline and no floating label. A
+ * Flat `surfaceVariant`, a 14dp radius (`MidnightTokens.fieldRadius`), no outline and no floating label. A
  * stock `OutlinedTextField` dropped onto one of these pages reads as a widget
  * borrowed from another app: it is the only thing on the screen wearing a
  * border, and its label reserves a band of empty space above every row it sits
@@ -1031,7 +1031,7 @@ fun PillTextField(
         if (value.isEmpty()) {
             Text(
                 text = placeholder,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1042,7 +1042,7 @@ fun PillTextField(
             onValueChange = onValueChange,
             enabled = enabled,
             singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = 15.sp,
                 color = MaterialTheme.colorScheme.onBackground,
             ),

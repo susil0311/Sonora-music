@@ -202,8 +202,8 @@ fun ReplayCreditCard(
                         Text(
                             text = stringResource(Res.string.member_since).uppercase(Locale.getDefault()),
                             style = MaterialTheme.typography.labelSmall,
-                            fontSize = 7.sp,
-                            lineHeight = 8.sp,
+                            fontSize = 8.5.sp,
+                            lineHeight = 9.5.sp,
                             letterSpacing = 0.8.sp,
                             color = Color.White.copy(alpha = 0.55f),
                             // Both lines to the right edge, not just the block.
@@ -253,7 +253,12 @@ private fun Embossed(text: String, size: TextUnit) {
  * where every position shouts has no first place.
  */
 @Composable
-fun RankBadge(rank: Int, accent: Color, modifier: Modifier = Modifier) {
+fun RankBadge(
+    rank: Int,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onSurfaceColor: Color = MaterialTheme.colorScheme.onSurface,
+) {
     Text(
         text = rank.toString(),
         style = if (rank == 1) {
@@ -262,7 +267,7 @@ fun RankBadge(rank: Int, accent: Color, modifier: Modifier = Modifier) {
             MaterialTheme.typography.titleMedium
         },
         fontWeight = FontWeight.W800,
-        color = if (rank == 1) accent else Color.White.copy(alpha = 0.45f),
+        color = if (rank == 1) accent else onSurfaceColor.copy(alpha = 0.45f),
         modifier = modifier.width(28.dp),
     )
 }
@@ -304,7 +309,7 @@ private val EmbossShadow = Shadow(
     blurRadius = 4f,
 )
 
-private val CardShape = RoundedCornerShape(20.dp)
+private val CardShape = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius)
 
 /** Whose card it is when there is no signed-in account to name. */
 
