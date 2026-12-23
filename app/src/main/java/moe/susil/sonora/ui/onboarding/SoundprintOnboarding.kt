@@ -13,10 +13,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +45,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
@@ -49,6 +55,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,10 +64,13 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -135,6 +145,7 @@ internal fun SoundprintOnboarding(
     val acceptedVersion by AppSettings.acceptedOnboardingTermsVersion.collectAsStateWithLifecycle()
     val accepted = acceptedVersion == AppSettings.ONBOARDING_TERMS_VERSION
     val colors = MaterialTheme.colorScheme
+    val accent = MidnightTokens.brandAccent(colors.background)
     val haptics = rememberHaptics()
     val focus = LocalFocusManager.current
     val finish by rememberUpdatedState(onFinish)
@@ -212,7 +223,7 @@ internal fun SoundprintOnboarding(
                 return@LaunchedEffect
             }
             if (reduceMotion) handoff.snapTo(1f)
-            else handoff.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
+            else handoff.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
             finish()
         }
     }
@@ -263,7 +274,7 @@ internal fun SoundprintOnboarding(
             Modifier.fillMaxSize().graphicsLayer {
                 val progress = handoff.value
                 alpha = 1f - progress
-                translationY = if (reduceMotion) 0f else -6.dp.toPx() * progress
+                translationY = if (reduceMotion) 0f else -8.dp.toPx() * progress
             }
                 .background(colors.background)
                 .safeDrawingPadding().imePadding(),
@@ -286,33 +297,38 @@ internal fun SoundprintOnboarding(
                             horizontalArrangement = Arrangement.Center) {
                             Image(brandPainter, null,
                                 Modifier.size(28.dp).onGloballyPositioned { logoBounds = it.boundsInRoot() }
-                                    .graphicsLayer { alpha = if (completing && target?.isEmpty == false) 0f else 1f },
+                                    .graphicsLayer { alpha = if (completing && !reduceMotion && target?.isEmpty == false) 0f else 1f },
                                 colorFilter = ColorFilter.tint(colors.onBackground))
                             Spacer(Modifier.width(7.dp))
                             Text("Sonora", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         }
-                        TextButton(enabled = !completing && !signInActive, onClick = {
+                        IconButton(enabled = !completing && !signInActive, onClick = {
                             muted = !muted
+                            haptics.play(Haptic.Select)
                             if (muted) cue.stop() else if (page == SoundprintPage.READY) startCue()
-                        }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                        }, modifier = Modifier.size(48.dp)) {
                             Icon(androidx.compose.ui.res.painterResource(if (muted) R.drawable.pass_muted else R.drawable.pass_sound),
                                 stringResource(if (muted) R.string.pass_sound_off else R.string.pass_sound_on), Modifier.size(19.dp))
                         }
                     }
 
-                    if (page != SoundprintPage.WELCOME) {
-                        SoundprintProgress(
-                            progress = (page.ordinal + 1f) / SoundprintPage.entries.size,
-                            reduceMotion = reduceMotion,
-                        )
-                    }
+                    SoundprintProgress(
+                        progress = onboardingStepProgress(page.ordinal, SoundprintPage.entries.size),
+                        reduceMotion = reduceMotion,
+                    )
 
                     AnimatedContent(
                         targetState = page,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         transitionSpec = {
                             if (reduceMotion) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                            else fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                            else {
+                                val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                                (fadeIn(tween(220, delayMillis = 40)) +
+                                    slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { direction * it / 14 }) togetherWith
+                                    (fadeOut(tween(140)) +
+                                        slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { -direction * it / 18 })
+                            }
                         },
                         label = "soundprint-page",
                     ) { shown ->
@@ -329,6 +345,7 @@ internal fun SoundprintOnboarding(
                             )
                             SoundprintPage.NAME -> NameEditorial(
                                 name = name,
+                                active = page == SoundprintPage.NAME && !signInActive,
                                 reduceMotion = reduceMotion,
                                 onNameChange = { if (page == SoundprintPage.NAME) name = limitOnboardingName(it) },
                                 onDone = { if (page == SoundprintPage.NAME) next() },
@@ -350,7 +367,8 @@ internal fun SoundprintOnboarding(
                             onPrivacy = { openPolicy(PRIVACY_URL) },
                         )
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(MidnightTokens.fieldRadius))
+                                .background(colors.surfaceContainerLow)
                                 .toggleable(value = termsChecked, enabled = termsReviewed && !completing,
                                     role = Role.Checkbox, onValueChange = {
                                         if (page == SoundprintPage.TERMS && termsReviewed) termsChecked = it
@@ -358,7 +376,8 @@ internal fun SoundprintOnboarding(
                                 .padding(vertical = 8.dp, horizontal = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Checkbox(checked = termsChecked, enabled = termsReviewed && !completing, onCheckedChange = null)
+                            Checkbox(checked = termsChecked, enabled = termsReviewed && !completing, onCheckedChange = null,
+                                colors = CheckboxDefaults.colors(checkedColor = accent, checkmarkColor = colors.background))
                             Spacer(Modifier.width(12.dp))
                             Text(stringResource(R.string.soundprint_terms_checkbox),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -377,7 +396,7 @@ internal fun SoundprintOnboarding(
                     Button(
                         onClick = ::next, enabled = actionEnabled,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(MidnightTokens.chromeRadius),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.onBackground,
                             contentColor = colors.background,
@@ -401,7 +420,7 @@ internal fun SoundprintOnboarding(
                                 onSignIn()
                             },
                             enabled = actionEnabled, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 50.dp),
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
                         ) {
                             if (connecting || signInActive) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             else Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_onboarding_youtube_music), null, Modifier.size(20.dp))
@@ -430,6 +449,10 @@ internal fun SoundprintOnboarding(
     }
 }
 
+/** A single measured progress track includes Welcome and finishes at Ready. */
+internal fun onboardingStepProgress(index: Int, total: Int): Float =
+    if (total <= 0) 0f else ((index + 1f) / total).coerceIn(0f, 1f)
+
 /** Continuous progress track with no Material3 gap or stop indicator. */
 @Composable
 private fun SoundprintProgress(progress: Float, reduceMotion: Boolean) {
@@ -441,12 +464,12 @@ private fun SoundprintProgress(progress: Float, reduceMotion: Boolean) {
     )
     val displayed = if (reduceMotion) progress else animated
     Box(
-        Modifier.fillMaxWidth().height(2.dp).clip(CircleShape)
+        Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)
             .background(colors.outlineVariant)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(Modifier.fillMaxWidth(displayed.coerceIn(0f, 1f)).fillMaxHeight().background(colors.onBackground))
+        Box(Modifier.fillMaxWidth(displayed.coerceIn(0f, 1f)).fillMaxHeight().background(MidnightTokens.brandAccent(colors.background)))
     }
 }
 
@@ -476,40 +499,65 @@ private fun PolicyLinks(onTerms: () -> Unit, onPrivacy: () -> Unit) {
 @Composable
 private fun NameEditorial(
     name: String,
+    active: Boolean,
     reduceMotion: Boolean,
     onNameChange: (String) -> Unit,
     onDone: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val accent = MidnightTokens.brandAccent(colors.background)
+    val requester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        // Wait until the incoming page owns the field; the outgoing Terms
+        // content must never take focus or show the keyboard.
+        if (!reduceMotion) delay(150)
+        withFrameNanos { }
+        if (runCatching { requester.requestFocus() }.isSuccess) keyboard?.show()
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val roomy = maxHeight >= 420.dp
-        val waveHeight = if (roomy) (maxHeight * 0.34f).coerceIn(180.dp, 216.dp) else 132.dp
-        val arrangement: Arrangement.Vertical = if (roomy) Arrangement.SpaceEvenly else Arrangement.spacedBy(12.dp)
+        val waveHeight = if (roomy) (maxHeight * 0.38f).coerceIn(172.dp, 224.dp)
+            else (maxHeight * 0.30f).coerceIn(76.dp, 112.dp)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(vertical = if (roomy) 20.dp else 12.dp),
+                .padding(vertical = if (roomy) 20.dp else 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = arrangement,
+            verticalArrangement = Arrangement.spacedBy(if (roomy) 18.dp else 10.dp, Alignment.CenterVertically),
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(stringResource(R.string.soundprint_name_title), style = MaterialTheme.typography.displaySmall,
+            Column(horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.soundprint_name_title), style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold, color = colors.onBackground, textAlign = TextAlign.Center)
                 Text(stringResource(R.string.soundprint_name_body), style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             }
-            SoundprintArt(name, Modifier.fillMaxWidth().height(waveHeight), reduceMotion = reduceMotion)
             OutlinedTextField(
                 value = name, onValueChange = onNameChange,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(requester),
                 label = { Text(stringResource(R.string.pass_name_placeholder)) },
-                singleLine = true, shape = RoundedCornerShape(16.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onDone() }),
+                singleLine = true, shape = RoundedCornerShape(MidnightTokens.fieldRadius),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (active) onDone() }),
                 supportingText = { Text(stringResource(R.string.pass_name_help)) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = accent, focusedLabelColor = accent, cursorColor = accent,
+                    unfocusedBorderColor = colors.outlineVariant,
+                    focusedContainerColor = colors.surfaceContainerLow,
+                    unfocusedContainerColor = colors.surfaceContainerLow,
+                ),
             )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(MidnightTokens.cardRadius),
+                color = colors.surfaceContainerLow,
+                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
+            ) {
+                // Keep the artwork visible with the keyboard up, and preserve
+                // its identity throughout the interrupted keystroke morphs.
+                SoundprintArt(name, Modifier.fillMaxWidth().height(waveHeight).padding(8.dp), reduceMotion = reduceMotion)
+            }
         }
     }
 }
@@ -543,7 +591,7 @@ private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolea
         // Never wait for a network stream to show the greeting. Its entrance
         // is immediate; the single accent lands when the cue is actually audible.
         Text(stringResource(R.string.soundprint_ready_title, name),
-            style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold,
+            style = OnboardingType.display(34, 40, weight = FontWeight.SemiBold),
             color = colors.onBackground, textAlign = TextAlign.Center,
             modifier = Modifier.graphicsLayer {
                 val p = if (reduceMotion) 1f else reveal.value
@@ -569,8 +617,9 @@ private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolea
                 alpha = 0.80f + 0.20f * progress
                 translationY = (1f - progress) * 8.dp.toPx()
             },
-            shape = RoundedCornerShape(24.dp),
-            color = colors.surfaceVariant,
+            shape = RoundedCornerShape(MidnightTokens.cardRadius),
+            color = lerp(colors.surfaceContainer, MidnightTokens.brandAccent(colors.background), 0.065f),
+            border = BorderStroke(1.dp, MidnightTokens.brandAccent(colors.background).copy(alpha = 0.32f)),
             contentColor = colors.onSurface,
         ) {
             Column(
@@ -589,7 +638,7 @@ private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolea
                 Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                     color = colors.onSurface, textAlign = TextAlign.Center)
                 Text(stringResource(R.string.echo_forming),
-                    style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                    style = MaterialTheme.typography.labelMedium, color = MidnightTokens.brandAccent(colors.background))
             }
         }
         Text(stringResource(R.string.soundprint_card_onboarding_hint),
@@ -616,9 +665,9 @@ private fun WelcomeEditorial(reduceMotion: Boolean, animateIdle: Boolean) {
                 Mascot(false, reduceMotion, Modifier.fillMaxWidth().heightIn(max = 280.dp).aspectRatio(1f), animateIdle)
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(top = 22.dp), horizontalAlignment = Alignment.Start) {
+            Column(Modifier.fillMaxSize().padding(top = 16.dp), horizontalAlignment = Alignment.Start) {
                 WelcomeHeadline()
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(8.dp))
                 BoxWithConstraints(
                     Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.Center,
@@ -651,8 +700,7 @@ private fun WelcomeHeadline() {
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(R.string.soundprint_welcome_title),
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold,
+            style = OnboardingType.display(38, 44, weight = FontWeight.SemiBold),
             color = colors.onBackground,
         )
         Text(
@@ -696,17 +744,25 @@ private fun TermsEditorial(
             }
             Mascot(true, reduceMotion, Modifier.width(112.dp).height(110.dp))
         }
-        HorizontalDivider(color = colors.outlineVariant)
         val sections = listOf(
             R.string.soundprint_terms_section_use to R.string.soundprint_terms_use,
             R.string.soundprint_terms_section_rooms to R.string.soundprint_terms_rooms,
             R.string.soundprint_terms_section_rights to R.string.soundprint_terms_rights,
             R.string.soundprint_terms_section_availability to R.string.soundprint_terms_availability,
         )
-        sections.forEach { (title, body) ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        Surface(
+            shape = RoundedCornerShape(MidnightTokens.cardRadius),
+            color = colors.surfaceContainerLow,
+            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                sections.forEachIndexed { index, (title, body) ->
+                    if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    }
+                }
             }
         }
     }

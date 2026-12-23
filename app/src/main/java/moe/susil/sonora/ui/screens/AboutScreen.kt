@@ -32,6 +32,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
@@ -56,6 +57,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import moe.susil.sonora.ui.components.pressScale
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -609,7 +613,9 @@ private fun DeveloperProfileSheet(
     val reduceMotion = rememberMixtapeReduceMotion()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var page by rememberSaveable { mutableStateOf(DeveloperPage.Profile) }
-    var avatarTapCount by remember { mutableIntStateOf(0) }
+    var avatarTapCount by rememberSaveable { mutableIntStateOf(0) }
+    var profileRestored by rememberSaveable { mutableStateOf(false) }
+    val profileScroll = rememberScrollState()
     val accessibility = LocalAccessibilityManager.current
     LaunchedEffect(avatarTapCount) {
         if (avatarTapCount in 1 until AVATAR_TAP_TARGET) {
@@ -690,8 +696,12 @@ private fun DeveloperProfileSheet(
             snapshotFlow {
                 sheetState.currentValue == SheetValue.Expanded || sheetState.targetValue != SheetValue.Expanded
             }.first { it }
-            if (sheetState.targetValue == SheetValue.Expanded) page = DeveloperPage.Mixtape
-            avatarTapCount = 0
+            if (sheetState.targetValue == SheetValue.Expanded) {
+                profileRestored = true
+                page = DeveloperPage.Mixtape
+            } else {
+                avatarTapCount = 0
+            }
             envelopeOpening = false
         }
     }
@@ -704,8 +714,15 @@ private fun DeveloperProfileSheet(
         AnimatedContent(
             targetState = page,
             transitionSpec = {
-                val enter = if (reduceMotion) EnterTransition.None else fadeIn(tween(250))
-                (enter togetherWith ExitTransition.None).using(null)
+                if (reduceMotion) (EnterTransition.None togetherWith ExitTransition.None).using(null)
+                else {
+                    val direction = if (targetState == DeveloperPage.Mixtape) 1 else -1
+                    val enter = fadeIn(tween(240, delayMillis = 45)) +
+                        slideInVertically(tween(MidnightTokens.standardMotionMs, easing = FastOutSlowInEasing)) { direction * it / 40 }
+                    val exit = fadeOut(tween(140)) +
+                        slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { -direction * it / 48 }
+                    (enter togetherWith exit).using(null)
+                }
             },
             label = "Hidden Sessions page",
         ) { visiblePage ->
@@ -714,6 +731,9 @@ private fun DeveloperProfileSheet(
                     avatarTapCount = avatarTapCount,
                     envelopeOpening = envelopeOpening,
                     reduceMotion = reduceMotion,
+                    active = page == DeveloperPage.Profile,
+                    restored = profileRestored,
+                    scroll = profileScroll,
                     onSpin = {
                         if (page != DeveloperPage.Profile || envelopeOpening ||
                             avatarTapCount >= AVATAR_TAP_TARGET
@@ -773,6 +793,9 @@ private fun DeveloperProfileContent(
     avatarTapCount: Int,
     envelopeOpening: Boolean,
     reduceMotion: Boolean,
+    active: Boolean,
+    restored: Boolean,
+    scroll: ScrollState,
     onSpin: () -> Int?,
     onRevealMixtape: () -> Boolean,
 ) {
@@ -794,13 +817,14 @@ private fun DeveloperProfileContent(
         },
     )
     val signature = sessionText(R.string.sessions_creator_signature)
-    val ink = remember(signature) { Animatable(if (reduceMotion) 1f else 0f) }
-    LaunchedEffect(signature, reduceMotion) {
-        if (reduceMotion) ink.snapTo(1f) else ink.animateTo(1f, tween(620, delayMillis = 120))
+    val ink = remember(signature) { Animatable(if (reduceMotion || restored) 1f else 0f) }
+    LaunchedEffect(signature, reduceMotion, restored, active) {
+        if (reduceMotion || restored || !active) ink.snapTo(1f)
+        else ink.animateTo(1f, tween(520, delayMillis = 80))
     }
     val pulse = remember { Animatable(1f) }
-    LaunchedEffect(avatarTapCount, reduceMotion) {
-        if (avatarTapCount > 0 && !reduceMotion) {
+    LaunchedEffect(avatarTapCount, reduceMotion, restored, active) {
+        if (avatarTapCount > 0 && !reduceMotion && !restored && active) {
             pulse.snapTo(0f)
             pulse.animateTo(1f, tween(420))
         } else pulse.snapTo(1f)
@@ -810,6 +834,7 @@ private fun DeveloperProfileContent(
     var hint by remember(avatarTapCount) {
         mutableIntStateOf(
             when {
+                unlocked && restored -> R.string.sessions_unlock_private
                 unlocked -> R.string.sessions_unlock_found
                 avatarTapCount > 0 -> R.string.sessions_unlock_curious
                 else -> R.string.sessions_unlock_hint
@@ -822,15 +847,16 @@ private fun DeveloperProfileContent(
         label = "Portrait grooves",
     )
 
-    LaunchedEffect(avatarTapCount, reduceMotion) {
-        if (avatarTapCount == 0 || reduceMotion) tapScale.snapTo(1f)
+    LaunchedEffect(avatarTapCount, reduceMotion, restored, active) {
+        if (avatarTapCount == 0 || reduceMotion || restored || !active) tapScale.snapTo(1f)
         else {
             tapScale.animateTo(0.96f, tween(70))
             tapScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioNoBouncy))
         }
     }
-    LaunchedEffect(avatarTapCount) {
-        if (avatarTapCount > 0) {
+    LaunchedEffect(avatarTapCount, active, restored) {
+        if (restored && unlocked) hint = R.string.sessions_unlock_private
+        else if (avatarTapCount > 0 && active) {
             delay(1_100)
             hint = if (unlocked) R.string.sessions_unlock_private else R.string.sessions_unlock_intermediate
         }
@@ -839,14 +865,14 @@ private fun DeveloperProfileContent(
     Column(
         modifier = Modifier.fillMaxWidth()
             .sessionsAtmosphere(colors.paper) { wash }
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         SessionsRuledLabel(sessionText(R.string.sessions_behind_music), centered = true)
         Spacer(Modifier.height(14.dp))
         Box(Modifier.widthIn(max = 300.dp).fillMaxWidth().height(164.dp)) {
-            if (avatarTapCount > 0 && !reduceMotion) {
+            if (avatarTapCount > 0 && !reduceMotion && !restored && active) {
                 Icon(
                     SfIcons.HeartFill, contentDescription = null, tint = colors.rose,
                     modifier = Modifier.align(Alignment.TopCenter).offset(x = 69.dp)
@@ -875,7 +901,7 @@ private fun DeveloperProfileContent(
                     .clip(CircleShape)
                     .semantics { stateDescription = avatarState }
                     .clickable(
-                        enabled = !unlocked && !envelopeOpening,
+                        enabled = active && !unlocked && !envelopeOpening,
                         role = Role.Button,
                         onClickLabel = stringResource(R.string.about_avatar_action),
                     ) {
@@ -920,7 +946,7 @@ private fun DeveloperProfileContent(
                         )
                     }
                 }
-                DeveloperAvatar(108.dp, photo = photo, contentDescription = name)
+                DeveloperAvatar(116.dp, photo = photo, contentDescription = name)
             }
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).offset(x = 48.dp, y = (-9).dp).size(27.dp),
@@ -946,14 +972,15 @@ private fun DeveloperProfileContent(
             androidx.compose.animation.AnimatedVisibility(
                 visible = unlocked,
                 modifier = Modifier.align(Alignment.BottomEnd),
-                enter = if (reduceMotion) EnterTransition.None else {
+                enter = if (reduceMotion || restored) EnterTransition.None else {
                     fadeIn(tween(260)) + scaleIn(spring(dampingRatio = 0.76f), initialScale = 0.75f) +
                         slideInVertically(tween(340, easing = FastOutSlowInEasing)) { it / 5 }
                 },
                 exit = ExitTransition.None,
             ) {
-                MixtapeEnvelope(envelopeOpening, reduceMotion) {
-                    if (onRevealMixtape()) haptics.play(Haptic.Expand)
+                MixtapeEnvelope(opening = envelopeOpening || !active, reduceMotion = reduceMotion,
+                    animateIdle = active && !restored) {
+                    if (active && onRevealMixtape()) haptics.play(Haptic.Expand)
                 }
             }
         }
@@ -971,27 +998,32 @@ private fun DeveloperProfileContent(
             color = colors.mutedRose,
             textAlign = TextAlign.Center,
         )
-        Text(
-            sessionText(R.string.sessions_creator_note),
-            style = OnboardingType.ui(15, lineHeight = 23),
-            color = colors.secondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 16.dp).widthIn(max = 300.dp),
-        )
-        SessionsSignature(
-            signature, 28,
-            Modifier.padding(top = 4.dp)
-                .drawWithContent {
-                    val progress = ink.value
-                    if (progress >= 1f) {
-                        drawContent()
-                    } else {
-                        clipRect(right = size.width * progress) { this@drawWithContent.drawContent() }
-                    }
-                }
-                // Leave room for the script font’s trailing flourish during the reveal.
-                .padding(horizontal = 12.dp, vertical = 3.dp),
-        )
+        Surface(
+            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().padding(top = 16.dp),
+            shape = RoundedCornerShape(MidnightTokens.cardRadius),
+            color = lerp(colors.paper, colors.panel, 0.72f),
+            border = BorderStroke(1.dp, colors.rule.copy(alpha = 0.75f)),
+        ) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    sessionText(R.string.sessions_creator_note),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.secondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SessionsSignature(
+                    signature, 27,
+                    Modifier.drawWithContent {
+                        val progress = ink.value
+                        if (progress >= 1f) drawContent()
+                        else clipRect(right = size.width * progress) { this@drawWithContent.drawContent() }
+                    }.padding(horizontal = 12.dp, vertical = 3.dp),
+                )
+            }
+        }
         val telegram = remember(labels) { profileUrl(labels["sessions_creator_telegram"], "t.me") ?: TELEGRAM_URL }
         val instagram = remember(labels) {
             profileUrl(labels["sessions_creator_instagram"], "www.instagram.com", "instagram.com") ?: INSTAGRAM_URL
@@ -1011,6 +1043,7 @@ private fun DeveloperProfileContent(
                     R.string.about_developer_telegram to telegram,
                     R.string.about_instagram to instagram,
                 )) {
+                    val interaction = remember(label) { MutableInteractionSource() }
                     FilledTonalButton(
                         onClick = {
                             haptics.play(Haptic.Tick)
@@ -1018,12 +1051,14 @@ private fun DeveloperProfileContent(
                                 Toast.makeText(context, R.string.couldnt_open_link, Toast.LENGTH_SHORT).show()
                             }
                         },
+                        enabled = active && !envelopeOpening,
                         shape = RoundedCornerShape(MidnightTokens.artworkRadius),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = colors.panel,
                             contentColor = colors.ink,
                         ),
-                        modifier = Modifier.width(buttonWidth).heightIn(min = 48.dp),
+                        interactionSource = interaction,
+                        modifier = Modifier.width(buttonWidth).heightIn(min = 48.dp).pressScale(interaction),
                     ) {
                         if (label == R.string.about_developer_telegram) {
                             Icon(Icons.AutoMirrored.Rounded.Send, null, Modifier.size(16.dp))
@@ -1031,7 +1066,7 @@ private fun DeveloperProfileContent(
                             Icon(painterResource(R.drawable.ic_instagram), null, Modifier.size(16.dp))
                         }
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(label), style = OnboardingType.ui(13, FontWeight.SemiBold))
+                        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -1066,15 +1101,15 @@ private fun DeveloperProfileContent(
 }
 
 @Composable
-private fun MixtapeEnvelope(opening: Boolean, reduceMotion: Boolean, onClick: () -> Unit) {
+private fun MixtapeEnvelope(opening: Boolean, reduceMotion: Boolean, animateIdle: Boolean, onClick: () -> Unit) {
     val progress by animateFloatAsState(
         targetValue = if (opening) 1f else 0f,
         animationSpec = if (reduceMotion) snap() else tween(ENVELOPE_OPEN_MS, easing = FastOutSlowInEasing),
         label = "Envelope opening",
     )
     val lift = remember { Animatable(0f) }
-    LaunchedEffect(reduceMotion, opening) {
-        if (reduceMotion || opening) lift.snapTo(0f)
+    LaunchedEffect(reduceMotion, opening, animateIdle) {
+        if (reduceMotion || opening || !animateIdle) lift.snapTo(0f)
         else repeat(2) {
             lift.animateTo(1f, tween(680))
             lift.animateTo(0f, tween(680))

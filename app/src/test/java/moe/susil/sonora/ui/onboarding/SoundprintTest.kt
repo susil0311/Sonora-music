@@ -8,6 +8,15 @@ import org.junit.Test
 
 class SoundprintTest {
     @Test
+    fun progressIncludesWelcomeAndClampsAtReady() {
+        assertEquals(0.25f, onboardingStepProgress(0, 4), 0f)
+        assertEquals(0.5f, onboardingStepProgress(1, 4), 0f)
+        assertEquals(1f, onboardingStepProgress(3, 4), 0f)
+        assertEquals(1f, onboardingStepProgress(5, 4), 0f)
+        assertEquals(0f, onboardingStepProgress(0, 0), 0f)
+    }
+
+    @Test
     fun deterministicAndTrimmed() {
         assertEquals(soundprintSamples("Susil"), soundprintSamples(" Susil "))
         assertEquals(soundprintSamples("தமிழ்"), soundprintSamples("தமிழ்"))
