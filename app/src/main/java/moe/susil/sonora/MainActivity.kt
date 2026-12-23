@@ -4983,6 +4983,15 @@ private fun SonoraApp(
                 // A tab is a fresh start: everything pushed over the old one —
                 // routes and release pages alike — goes with it.
                 val onTabSelected: (Int) -> Unit = { index ->
+                    // Entering Search from another tab or page starts with an
+                    // empty field and recents. Re-tapping the already visible
+                    // Search only focuses it, and Back from a result keeps
+                    // the results available for browsing.
+                    if (index == TAB_SEARCH &&
+                        (selectedTab != TAB_SEARCH || route != null || detail != null || selectedMoodGenre != null)
+                    ) {
+                        viewModel.onQueryChange("")
+                    }
                     navigator.clear()
                     viewModel.closeMoodGenre()
                     selectedTab = index
