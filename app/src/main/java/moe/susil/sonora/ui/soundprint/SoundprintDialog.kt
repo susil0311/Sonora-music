@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import moe.susil.sonora.R
+import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.data.stats.ListeningStats
 import moe.susil.sonora.data.stats.ReplayPeriod
@@ -69,14 +71,14 @@ import moe.susil.sonora.ui.replay.sendIntent
 
 /** Opens and reads history only when the user explicitly visits Soundprint in Settings. */
 @Composable
-internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit) {
+internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit, onPlayEcho: (List<Song>) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     val guest = stringResource(R.string.polish_guest_listener)
     var includeStats by rememberSaveable { mutableStateOf(true) }
     val includeGenres by AppSettings.replayGenres.collectAsStateWithLifecycle()
-    var period by rememberSaveable { mutableStateOf(ReplayPeriod.ALL_TIME) }
+    var period by rememberSaveable { mutableStateOf(ReplayPeriod.THIS_MONTH) }
     var periodMenuOpen by remember { mutableStateOf(false) }
     var statsRetry by remember(period) { mutableIntStateOf(0) }
     // A new period or retry starts empty immediately, before the launched effect runs.
@@ -103,6 +105,7 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit) {
     val model = remember(nickname, guest, summary, includeStats, includeGenres) {
         soundprintCardModel(nickname, guest, summary, includeStats, includeGenres)
     }
+    val mix = remember(summary) { echoMix(summary) }
     val statsAvailable = summary?.let { it.totalMs > 0 || it.totalPlays > 0 } == true
     // A changed model gets a fresh state immediately, so Share can never send a
     // stale image from before the listener hid their stats.
@@ -151,10 +154,15 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit) {
                         Icon(Icons.Rounded.Close, stringResource(R.string.close))
                     }
                 }
+                Text(
+                    stringResource(R.string.echo_tagline),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
                 Box(Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { periodMenuOpen = true },
-                        enabled = includeStats && !actionBusy,
+                        enabled = !actionBusy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = RoundedCornerShape(16.dp),
                     ) {
@@ -202,6 +210,25 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit) {
                         CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
                     }
                 }
+                if (mix.isNotEmpty()) {
+                    Button(
+                        enabled = !actionBusy && !statsLoading,
+                        onClick = {
+                            onDismiss()
+                            onPlayEcho(mix)
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(18.dp),
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                        Text(stringResource(R.string.echo_play_mix, mix.size), modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+                if (includeStats && statsAvailable) Text(
+                    stringResource(model.persona.explanation),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
                 Row(
                     Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -261,8 +288,8 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit) {
                         actionFailed = false
                         scope.launch {
                             try {
-                                val uri = cacheForSharing(context, image, "soundprint.png")
-                                    ?: error("Cannot cache Soundprint")
+                                val uri = cacheForSharing(context, image, "sonora-echo.png")
+                                    ?: error("Cannot cache Echo")
                                 context.startActivity(Intent.createChooser(sendIntent(uri), context.getString(R.string.soundprint_signature_label)))
                             } catch (cancel: CancellationException) {
                                 throw cancel
@@ -291,7 +318,7 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit) {
                         actionFailed = false
                         scope.launch {
                             try {
-                                saved = saveToGallery(context, image, "card", prefix = "sonora-soundprint")
+                                saved = saveToGallery(context, image, "card", prefix = "sonora-echo")
                                 actionFailed = !saved
                             } catch (cancel: CancellationException) {
                                 throw cancel

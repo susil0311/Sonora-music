@@ -3787,6 +3787,9 @@ private fun SonoraApp(
                                     replayLandingPage = ReplayStoryPage.INTRO
                                     navigator.push(AppRoute.Replay)
                                 },
+                                onPlayEcho = { songs ->
+                                    playFrom(songs, 0, QueueSource(context.getString(R.string.soundprint_signature_label), PlaybackSourceType.REPLAY), boundedContext = true)
+                                },
                                 onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
                                 onLyricsSources = { showLyricsSources = true },
                                 lyricsStyle = lyricScale to lyricCenter,

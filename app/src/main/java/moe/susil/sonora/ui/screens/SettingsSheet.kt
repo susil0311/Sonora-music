@@ -210,6 +210,7 @@ fun SettingsScreen(
     onAccountScrobbling: () -> Unit,
     onEqualizer: () -> Unit,
     onOpenReplay: () -> Unit,
+    onPlayEcho: (List<moe.susil.sonora.data.model.Song>) -> Unit = {},
     /** Opens [DriveBackupScreen], under Backup and Restore. */
     onDriveBackup: () -> Unit,
     onLyricsSources: () -> Unit,
@@ -443,7 +444,7 @@ fun SettingsScreen(
         ListenerNameEditDialog(listenerName) { editingListenerName = false }
     }
     if (section == null && showingSoundprint) {
-        SoundprintDialog(nickname = nickname, onDismiss = { showingSoundprint = false })
+        SoundprintDialog(nickname = nickname, onDismiss = { showingSoundprint = false }, onPlayEcho = onPlayEcho)
     }
 
     // Filters the rows below — see [SettingsSearch]. Blank shows everything,
@@ -643,9 +644,9 @@ fun SettingsScreen(
                 }
                 val soundprintTitle = stringResource(R.string.soundprint_signature_label)
                 val soundprintSubtitle = stringResource(R.string.soundprint_card_settings_subtitle)
-                row(soundprintTitle, soundprintSubtitle, "waveform", "share", "identity", "listening stats") {
+                row(soundprintTitle, soundprintSubtitle, "echo", "soundprint", "share", "identity", "listening mix") {
                     SettingsRow(
-                        icon = SfIcons.GraphicEq,
+                        icon = SfIcons.Waves,
                         title = soundprintTitle,
                         subtitle = soundprintSubtitle,
                         onClick = { showingSoundprint = true },

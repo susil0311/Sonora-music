@@ -66,7 +66,7 @@ Development builds may contain unfinished features or regressions. If no public 
 ## Sonora 2.0 development
 
 The latest Android development line includes **Sonora Recognition**, nearby Listen Together,
-Soundprint, the updated Ringtone Studio and portable Hidden Sessions backups. These are
+Sonora Echo, the updated Ringtone Studio and portable Hidden Sessions backups. These are
 development features, not a claim that every device or stable release supports them.
 
 [Latest development branch](https://github.com/susil0311/Sonora-music/tree/sonora-recognition) ·
@@ -121,7 +121,7 @@ Lossless playback and audio output quality depend on the recording, available so
 
 ### Your listening identity
 
-- **Soundprint** — a personal listener identity, separate from YouTube Music sign-in. The redesigned onboarding creates your signature, and Settings lets you revisit and save or share the card with optional listening statistics.
+- **Sonora Echo** — an evolving musical identity, separate from YouTube Music sign-in. Create your first Echo in onboarding, discover a listening persona and your unique contour artwork, explore listening eras, play a mix of your recorded favourites, or share a card with optional listening details.
 - **Sonora Replay** — explore your listening time, most-played tracks, artists and albums across this week, this month, this year or all time. Share visual recap cards and stories.
 - Optional Google Drive backup and restore for supported configurations, including Replay history across connected devices. Local backup tools are also available.
 - Artwork-driven themes, animated covers where available, translucent player controls and listening history.

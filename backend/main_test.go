@@ -675,7 +675,7 @@ func TestHomeTourAndPrivacy(t *testing.T) {
 				t.Errorf("Missing FAQ question %q", question)
 			}
 		}
-		for _, feature := range []string{"Sonora Recognition", "Nearby rooms", "Soundprint &amp; Replay", "Ringtone Studio", "development highlights", "Optional offline retry"} {
+		for _, feature := range []string{"Sonora Recognition", "Nearby rooms", "Sonora Echo &amp; Replay", "Ringtone Studio", "development highlights", "Optional offline retry"} {
 			if !strings.Contains(body, feature) {
 				t.Errorf("Missing development feature %q in mode %s", feature, mode)
 			}
@@ -704,7 +704,7 @@ func TestLandingPolicyLinks(t *testing.T) {
 			t.Errorf("Expected %s at %s, got HTTP %d", title, path, page.Code)
 		}
 		if path == "/privacy" {
-			for _, detail := range []string{"Song recognition", "your network address", "Nearby listening", "Nearby connections are encrypted", "Soundprint, Replay and backup"} {
+			for _, detail := range []string{"Song recognition", "your network address", "Nearby listening", "Nearby connections are encrypted", "Sonora Echo, Replay and backup"} {
 				if !strings.Contains(page.Body.String(), detail) {
 					t.Errorf("Missing privacy disclosure: %q", detail)
 				}

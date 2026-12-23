@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.soundprint
 
+import moe.susil.sonora.R
+import moe.susil.sonora.data.model.Song
+import moe.susil.sonora.data.model.isUnresolvedSpotify
 import moe.susil.sonora.data.stats.RankedEntry
 import moe.susil.sonora.data.stats.ReplayPeriod
 import moe.susil.sonora.data.stats.ReplaySummary
@@ -21,6 +24,7 @@ internal data class SoundprintCardModel(
     val waveformSeed: String,
     val stats: SoundprintCardStats?,
     val waveform: List<Float>,
+    val persona: EchoPersona = EchoPersona.FORMING,
 )
 
 /**
@@ -86,5 +90,49 @@ internal fun soundprintCardModel(
         waveformSeed = seed,
         stats = stats,
         waveform = waveform,
+        persona = echoPersona(replay, includeGenres),
     )
+}
+
+/** Describe observed listening patterns, not someone's personality or emotional state. */
+internal enum class EchoPersona(val title: Int, val explanation: Int) {
+    FORMING(R.string.echo_forming, R.string.echo_forming_desc),
+    NIGHT_OWL(R.string.echo_night_owl, R.string.echo_night_owl_desc),
+    LOYALIST(R.string.echo_loyalist, R.string.echo_loyalist_desc),
+    EXPLORER(R.string.echo_explorer, R.string.echo_explorer_desc),
+    WANDERER(R.string.echo_wanderer, R.string.echo_wanderer_desc),
+    REPLAY_LOVER(R.string.echo_replay_lover, R.string.echo_replay_lover_desc),
+    CURATOR(R.string.echo_curator, R.string.echo_curator_desc),
+}
+
+internal fun echoPersona(summary: ReplaySummary?, includeGenres: Boolean): EchoPersona {
+    if (summary == null || summary.totalPlays < 10 || summary.distinctSongs < 3) return EchoPersona.FORMING
+    val hours = summary.hourOfDay
+    val night = hours.withIndex().filter { it.index >= 22 || it.index < 5 }.sumOf { it.value }
+    val recordedTime = hours.sum()
+    if (recordedTime >= 1_800_000L && night.toDouble() / recordedTime >= .55) return EchoPersona.NIGHT_OWL
+    val artistTime = summary.artists.sumOf { it.ms.coerceAtLeast(0) }
+    val topTime = summary.artists.maxOfOrNull { it.ms } ?: 0L
+    if (artistTime > 0 && topTime.toDouble() / artistTime >= .65) return EchoPersona.LOYALIST
+    if (includeGenres && summary.genres.count { it.ms > 0 || it.plays > 0 } >= 5) return EchoPersona.WANDERER
+    if (summary.distinctArtists >= 6 && summary.distinctArtists.toDouble() / summary.distinctSongs >= .55) return EchoPersona.EXPLORER
+    if (summary.distinctSongs.toDouble() / summary.totalPlays <= .45) return EchoPersona.REPLAY_LOVER
+    return EchoPersona.CURATOR
+}
+
+/** Interleave ranked artists so an Echo mix isn't just one artist's catalogue. */
+internal fun echoMix(summary: ReplaySummary?): List<Song> {
+    val tracks = summary?.songs.orEmpty().filter { it.ms > 0 || it.plays > 0 }
+        .map { it.song }.filter { it.videoId.isNotBlank() && !it.isUnresolvedSpotify }
+        .distinctBy { it.videoId }
+    val groups = tracks.groupBy { it.artist.trim().lowercase(Locale.ROOT) }.values
+    return buildList {
+        val depth = groups.maxOfOrNull { it.size } ?: 0
+        for (index in 0 until depth) {
+            for (group in groups) {
+                group.getOrNull(index)?.let { add(it) }
+                if (size >= 30) return@buildList
+            }
+        }
+    }
 }

@@ -54,7 +54,7 @@ with sync_playwright() as playwright:
                 expect(page.locator('#nav-links')).to_be_hidden()
             if path == '/':
                 expect(page.locator('.feature-grid article')).to_have_count(9)
-                for title in ('Sonora Recognition', 'Nearby rooms', 'Soundprint & Replay', 'Ringtone Studio'):
+                for title in ('Sonora Recognition', 'Nearby rooms', 'Sonora Echo & Replay', 'Ringtone Studio'):
                     expect(page.locator('.feature-grid').get_by_role('heading', name=title, exact=True)).to_be_visible()
                 expect(page.locator('#changelog .development-highlights')).to_have_count(1)
                 expect(page.locator('.download-note')).to_contain_text('published stable APKs only')
@@ -125,7 +125,7 @@ with sync_playwright() as playwright:
     expect(page.locator('#status-title')).to_contain_text('available')
     expect(page.locator('html')).to_have_attribute('data-theme', 'light')
     page.goto(base + '/privacy')
-    for detail in ('Song recognition', 'Nearby listening', 'Soundprint, Replay and backup'):
+    for detail in ('Song recognition', 'Nearby listening', 'Sonora Echo, Replay and backup'):
         expect(page.get_by_role('heading', name=detail)).to_be_visible()
     expect(page.locator('html')).to_have_attribute('data-theme', 'light')
     expect(page.locator('#theme')).to_be_visible()

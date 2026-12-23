@@ -39,7 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -70,6 +70,10 @@ import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.sharedui.resources.Res
 import moe.susil.sonora.sharedui.resources.ic_sonora_logo
 import org.jetbrains.compose.resources.painterResource as sharedPainter
+import moe.susil.sonora.ui.soundprint.ECHO_RINGS
+import moe.susil.sonora.ui.soundprint.ECHO_SEGMENTS
+import moe.susil.sonora.ui.soundprint.echoPalette
+import moe.susil.sonora.ui.soundprint.echoPoint
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import androidx.compose.foundation.selection.toggleable
@@ -507,7 +511,7 @@ private fun NameEditorial(
     }
 }
 
-/** The same deterministic waveform settles into the final card; no extra step or wait. */
+/** The same generative Echo settles into the final card; no extra step or wait. */
 @Composable
 private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolean, cueStartedAt: Long?) {
     val colors = MaterialTheme.colorScheme
@@ -565,7 +569,7 @@ private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolea
                 )
                 Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                     color = colors.onSurface, textAlign = TextAlign.Center)
-                Text(stringResource(R.string.soundprint_signature_label),
+                Text(stringResource(R.string.echo_forming),
                     style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             }
         }
@@ -747,31 +751,38 @@ private fun SoundprintArt(name: String, modifier: Modifier = Modifier, reduceMot
             phase.snapTo(1f)
         } else if (morph.to != samples) {
             // New keystrokes interrupt the old tween from its current drawn value,
-            // not from its previous target. One animation drives all 49 bars.
+            // not from its previous target. One animation drives all of the contours.
             val current = morph.at(phase.value)
             phase.snapTo(0f)
             morph = SoundprintMorph(current, samples)
             phase.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
         }
     }
-    val primary = MaterialTheme.colorScheme.onBackground
-    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     Canvas(modifier) {
-        val middle = Offset(size.width / 2, size.height / 2)
-        val radius = size.minDimension * 0.42f
-        drawCircle(primary.copy(alpha = 0.10f), radius, center = middle, style = Stroke(1.dp.toPx()))
-        drawCircle(primary.copy(alpha = 0.15f), radius * 0.79f, center = middle, style = Stroke(1.dp.toPx()))
-        val spacing = size.width / (samples.size + 1)
-        val stroke = (spacing * 0.46f).coerceAtLeast(1.dp.toPx())
-        val progress = phase.value
-        val transition = morph
-        samples.forEachIndexed { index, target ->
-            val level = if (reduceMotion) target else transition.level(index, progress)
-            val x = spacing * (index + 1)
-            val length = level * size.height * 0.43f
-            val color = androidx.compose.ui.graphics.lerp(primary, secondary, index.toFloat() / samples.lastIndex)
-            drawLine(color, Offset(x, middle.y - length), Offset(x, middle.y + length), stroke, StrokeCap.Round)
+        val center = Offset(size.width / 2, size.height / 2)
+        val radius = size.minDimension * .49f
+        if (radius <= 0f) return@Canvas
+        val levels = if (reduceMotion) samples else morph.at(phase.value)
+        val palette = echoPalette(levels)
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFF17121C), Color(0xFF17121C).copy(alpha = .75f), Color.Transparent),
+                center = center, radius = radius,
+            ),
+            radius = radius, center = center,
+        )
+        for (ring in 0 until ECHO_RINGS) {
+            val path = Path()
+            for (segment in 0..ECHO_SEGMENTS) {
+                val point = echoPoint(levels, ring, segment)
+                val x = center.x + point.x * radius
+                val y = center.y + point.y * radius
+                if (segment == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            path.close()
+            val color = androidx.compose.ui.graphics.lerp(Color(palette.deep), Color(palette.light), ring.toFloat() / (ECHO_RINGS - 1))
+            drawPath(path, color, style = Stroke((radius * .009f).coerceAtLeast(.8.dp.toPx())))
         }
+        drawCircle(Color(palette.accent), radius * .022f, center = center)
     }
 }
-

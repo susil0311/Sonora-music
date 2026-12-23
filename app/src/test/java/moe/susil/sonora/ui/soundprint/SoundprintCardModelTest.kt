@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.soundprint
 
+import moe.susil.sonora.data.model.Song
+import moe.susil.sonora.data.stats.RankedSong
 import moe.susil.sonora.data.stats.RankedEntry
 import moe.susil.sonora.data.stats.ReplayPeriod
 import moe.susil.sonora.data.stats.ReplaySummary
@@ -120,5 +122,48 @@ class SoundprintCardModelTest {
         val profile = soundprintCardModel("Susil", "Guest listener", plays, true)
         assertNotEquals(soundprintSamples("Susil"), profile.waveform)
         assertEquals(2, profile.stats?.totalPlays)
+    }
+
+    @Test
+    fun echoPersonasRequireEnoughRecordedListeningAndRespectPrivacy() {
+        val initial = summary().copy(totalPlays = 12, distinctSongs = 8, distinctArtists = 7,
+            artists = listOf(entry("A", 30_000L), entry("B", 30_000L)))
+        assertEquals(EchoPersona.FORMING, echoPersona(summary(), true))
+        assertEquals(EchoPersona.EXPLORER, echoPersona(initial, false))
+        val night = initial.copy(hourOfDay = List(24) { if (it == 23) 2_000_000L else 0L })
+        assertEquals(EchoPersona.NIGHT_OWL, echoPersona(night, false))
+        assertEquals(EchoPersona.FORMING, soundprintCardModel("Susil", "Guest", night, false).persona)
+        val genres = initial.copy(genres = (1..5).map { entry("genre $it") })
+        assertEquals(EchoPersona.WANDERER, echoPersona(genres, true))
+        assertEquals(EchoPersona.EXPLORER, echoPersona(genres, false))
+    }
+
+    @Test
+    fun echoMixInterleavesArtistsAndDeduplicatesTracks() {
+        fun track(id: String, artist: String) =
+            RankedSong(Song(videoId = id, title = id, artist = artist, thumbnailUrl = null), 60_000L, 1)
+        val a = track("a", "Artist A")
+        val b = track("b", "Artist A")
+        val c = track("c", "Artist B")
+        assertEquals(listOf("a", "c", "b"),
+            echoMix(summary().copy(songs = listOf(a, b, a, c))).map { it.videoId })
+        assertTrue(echoMix(null).isEmpty())
+    }
+
+    @Test
+    fun echoContoursAreClosedBoundedAndDeterministic() {
+        val seed = soundprintSamples("Susil")
+        for (ring in 0 until ECHO_RINGS) {
+            val first = echoPoint(seed, ring, 0)
+            val last = echoPoint(seed, ring, ECHO_SEGMENTS)
+            assertEquals(first.x, last.x, .00001f)
+            assertEquals(first.y, last.y, .00001f)
+            for (segment in 0..ECHO_SEGMENTS) {
+                val point = echoPoint(seed, ring, segment)
+                assertTrue(point.x * point.x + point.y * point.y <= 1.001f)
+            }
+        }
+        assertEquals(echoPalette(seed), echoPalette(soundprintSamples("Susil")))
+        assertNotEquals(echoPoint(seed, 5, 12), echoPoint(soundprintSamples("Malar"), 5, 12))
     }
 }
