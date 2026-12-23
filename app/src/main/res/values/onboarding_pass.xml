@@ -19,9 +19,9 @@
     <string name="pass_welcome_prefix">Hey there,</string>
     <string name="pass_welcome_name">%1$s.</string>
     <string name="pass_welcome_fallback">Hey, good-looking.</string>
-    <string name="pass_welcome_subtitle">Your next musical crush is waiting.</string>
+    <string name="pass_welcome_subtitle">Your next favourite song is waiting.</string>
     <string name="pass_creator_label">FROM THE CREATOR</string>
-    <string name="pass_creator_note_lead">I built Sonora for late nights, repeat buttons and the songs we can’t explain to anyone else.</string>
+    <string name="pass_creator_note_lead">I made Sonora for late nights, favourite songs and people who love music.</string>
     <string name="pass_creator_note_close">Hope you find your next favourite song here. ♡</string>
     <string name="pass_creator_role">Creator of Sonora</string>
     <string name="pass_start">Start listening</string>

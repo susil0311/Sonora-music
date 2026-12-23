@@ -59,32 +59,32 @@
     <string name="lyrics_already_romanized">These lyrics already use Latin characters</string>
     <string name="lyrics_by">Lyrics by %1$s</string>
     <string-array name="lyrics_intro_lines">
-        <item>Let the beat flirt first</item>
-        <item>Vocals on the way</item>
-        <item>Warming up the mic</item>
-        <item>Setting the mood</item>
-        <item>Bass first, sweet talk later</item>
+        <item>The music starts first</item>
+        <item>Vocals coming soon</item>
+        <item>Getting ready</item>
+        <item>Enjoy the music</item>
+        <item>Music first, words later</item>
         <item>Wait for it…</item>
         <item>Here comes the good part</item>
-        <item>Just the groove for now</item>
-        <item>The hook is coming</item>
-        <item>Let it breathe</item>
-        <item>Cue the vocals</item>
-        <item>First notes in</item>
+        <item>Just the music for now</item>
+        <item>The lyrics are coming</item>
+        <item>Listen to the beat</item>
+        <item>Almost time to sing</item>
+        <item>Enjoy the first notes</item>
     </string-array>
     <string-array name="lyrics_loading_lines">
         <item>Finding the words</item>
-        <item>Looking up your lyrics</item>
-        <item>Fetching the verses</item>
-        <item>Cueing the sing-along</item>
-        <item>Checking the lyric sheet</item>
-        <item>Searching the songbook</item>
-        <item>Lining up the lyrics</item>
+        <item>Looking up the lyrics</item>
+        <item>Getting the lyrics</item>
+        <item>Getting ready to sing</item>
+        <item>Checking for lyrics</item>
+        <item>Searching for lyrics</item>
+        <item>Loading the lyrics</item>
         <item>Words are on the way</item>
-        <item>Digging through the archives</item>
-        <item>Finding the right words</item>
-        <item>Lyrics are coming together</item>
-        <item>Still looking for the words</item>
+        <item>Looking for the words</item>
+        <item>Finding the right lyrics</item>
+        <item>Almost ready</item>
+        <item>Still looking for lyrics</item>
     </string-array>
     <string name="lyrics_not_available">No lyrics yet</string>
     <string name="lyrics_offset">Lyrics offset</string>
@@ -167,13 +167,13 @@
     <string name="retry">Retry</string>
     <string name="saved_to_youtube_music">Saved to YouTube Music</string>
     <string name="search">Search</string>
-    <string name="search_empty">Millions of songs, and you only need one good crush. Search YouTube Music.</string>
+    <string name="search_empty">Find your next favourite song on YouTube Music.</string>
     <string name="search_hint">Songs, artists, lyrics…</string>
-    <string name="search_library_empty">Let’s find that song hiding in your Local Music folder.</string>
+    <string name="search_library_empty">Find your songs in Local Music.</string>
     <string name="search_library_hint">Songs, Artists and Albums</string>
     <string name="search_addons_hint">Search your addons</string>
-    <string name="search_addons_empty">One search, all your enabled addons. Find a gem and play it straight from the source.</string>
-    <string name="search_addons_no_results">No addon found “%1$s”. Give another search a shot.</string>
+    <string name="search_addons_empty">Search all your enabled addons and play songs from them.</string>
+    <string name="search_addons_no_results">No addon found “%1$s”. Try another search.</string>
     <string name="search_library_no_results">No local match for “%1$s”. Try another search.</string>
     <string name="selected">Selected</string>
     <string name="share">Share</string>
@@ -225,68 +225,68 @@
     <string name="top_pick_named_station">%1$s’s Station</string>
     <string name="top_pick_your_station">Your Station</string>
     <string name="top_pick_favourites">Your Favourites</string>
-    <string name="top_pick_favourites_line">Some crushes never really go away.</string>
+    <string name="top_pick_favourites_line">Songs you can’t stop playing.</string>
     <string name="top_pick_rediscover">Rediscover</string>
-    <string name="top_pick_rediscover_line">An old favourite deserves a second date.</string>
+    <string name="top_pick_rediscover_line">How about a second date with an old favourite?</string>
     <string name="top_pick_discovery_station">Discovery Station</string>
     <string name="top_pick_new_from">New from %1$s</string>
     <string name="mood_energy">Energy</string>
-    <string name="mood_energy_line">Main-character energy, activated.</string>
+    <string name="mood_energy_line">Turn it up and get moving!</string>
     <string name="mood_relax">Relax</string>
-    <string name="mood_relax_line">Unclench your jaw. I’ve got the music.</string>
+    <string name="mood_relax_line">Take a break. I’ll play the music.</string>
     <string name="mood_feeling_blue">Feeling Blue</string>
-    <string name="mood_feeling_blue_line">A little company for the cloudy days.</string>
+    <string name="mood_feeling_blue_line">It’s okay to feel sad sometimes.</string>
     <string name="mood_feel_good">Feel Good</string>
-    <string name="mood_feel_good_line">Smile-inducing tunes, just for you.</string>
+    <string name="mood_feel_good_line">Songs to make you smile.</string>
     <string name="mood_focus">Focus</string>
-    <string name="mood_focus_line">Distractions off. Good tunes on.</string>
+    <string name="mood_focus_line">Music to help you focus.</string>
     <string name="mood_heartbreak">Heartbreak</string>
-    <string name="mood_heartbreak_line">The breakup playlist understands.</string>
+    <string name="mood_heartbreak_line">For the one who broke your heart.</string>
     <string name="mood_love">Love</string>
-    <string name="mood_love_line">For the crush you’re totally not thinking about.</string>
+    <string name="mood_love_line">Thinking about someone? 👀</string>
     <string name="find_your_mood">Find Your Mood</string>
     <string name="mood_after_hours">After Hours</string>
-    <string name="mood_after_hours_line">The city’s asleep. The playlist isn’t.</string>
+    <string name="mood_after_hours_line">Still awake? I’ve got the songs.</string>
     <string name="mood_alone_time">Alone Time</string>
-    <string name="mood_alone_time_line">A little me-time with good company.</string>
+    <string name="mood_alone_time_line">Just you and your favourite music.</string>
     <string name="mood_chill">Chill</string>
-    <string name="mood_chill_line">Zero plans, great soundtrack.</string>
+    <string name="mood_chill_line">Relax. You deserve it.</string>
     <string name="mood_commuting">Commuting</string>
-    <string name="mood_commuting_line">Traffic can’t ruin this soundtrack.</string>
+    <string name="mood_commuting_line">Good music makes traffic a little better.</string>
     <string name="mood_eating_cooking">Eating &amp; Cooking</string>
-    <string name="mood_eating_cooking_line">Chef’s kiss, with a side of good music.</string>
+    <string name="mood_eating_cooking_line">A little music while you cook.</string>
     <string name="mood_evening">Evening</string>
-    <string name="mood_evening_line">Sunset and a little musical flirting.</string>
+    <string name="mood_evening_line">Time to relax with some music.</string>
     <string name="mood_fitness">Fitness</string>
-    <string name="mood_fitness_line">A soundtrack for your next personal best.</string>
+    <string name="mood_fitness_line">Songs to keep you moving.</string>
     <string name="mood_gaming">Gaming</string>
-    <string name="mood_gaming_line">Your ears just unlocked a bonus level.</string>
+    <string name="mood_gaming_line">Good music for your next game.</string>
     <string name="mood_home">Home</string>
-    <string name="mood_home_line">Home is where the aux is.</string>
+    <string name="mood_home_line">Stay home and play your favourites.</string>
     <string name="mood_morning">Morning</string>
-    <string name="mood_morning_line">Wake up and smell the good music.</string>
+    <string name="mood_morning_line">Wake up, sunshine!</string>
     <string name="mood_motivation">Motivation</string>
-    <string name="mood_motivation_line">Go get ’em. I’ll handle the soundtrack.</string>
+    <string name="mood_motivation_line">You’ve got this! I’ll play the music.</string>
     <string name="mood_outdoors">Outdoors</string>
-    <string name="mood_outdoors_line">Fresh air, open roads, perfect tunes.</string>
+    <string name="mood_outdoors_line">Fresh air and good songs.</string>
     <string name="mood_party">Party</string>
-    <string name="mood_party_line">The neighbours may ask for the playlist.</string>
+    <string name="mood_party_line">Your friends will love these songs.</string>
     <string name="mood_sleep">Sleep</string>
     <string name="mood_sleep_line">A soft goodnight from your playlist.</string>
     <string name="mood_social">Social</string>
-    <string name="mood_social_line">Pass the aux. Impress the group.</string>
+    <string name="mood_social_line">Play something your friends will love.</string>
     <string name="mood_sports">Sports</string>
-    <string name="mood_sports_line">Big game energy, no halftime needed.</string>
+    <string name="mood_sports_line">Songs to get you ready for the game.</string>
     <string name="mood_summertime">Summertime Sounds</string>
-    <string name="mood_summertime_line">Sunshine with a crush on your ears.</string>
+    <string name="mood_summertime_line">Sunny days and happy songs.</string>
     <string name="mood_holiday">Holiday</string>
-    <string name="mood_holiday_line">Festive tunes, extra sparkle.</string>
+    <string name="mood_holiday_line">Songs for the holidays.</string>
     <string name="mood_weekend">Weekend</string>
-    <string name="mood_weekend_line">Out of office. Into the playlist.</string>
+    <string name="mood_weekend_line">No work. Just music.</string>
     <string name="mood_wellbeing">Wellbeing</string>
-    <string name="mood_wellbeing_line">Take a little breather with calm music.</string>
+    <string name="mood_wellbeing_line">Take a break with soft music.</string>
     <string name="mood_work">Work</string>
-    <string name="mood_work_line">A steady soundtrack for getting things done.</string>
+    <string name="mood_work_line">Music to help you get things done.</string>
     <string name="video_quality">Video quality</string>
     <string name="video_quality_auto">Auto</string>
     <string name="mix_view_bars">%1$d Bars</string>
@@ -306,56 +306,56 @@
     <string name="greeting_named">%1$s, %2$s</string>
     <string-array name="greetings_morning">
         <item>Good morning</item>
-        <item>Rise and vibe</item>
-        <item>Hello, early bird</item>
-        <item>Time to vibe</item>
-        <item>Coffee and tunes</item>
+        <item>Hey there</item>
+        <item>Rise and shine</item>
+        <item>Time for music</item>
+        <item>Coffee and songs</item>
     </string-array>
     <string-array name="greetings_afternoon">
         <item>Hey there</item>
-        <item>Afternoon vibes</item>
-        <item>Cue the good stuff</item>
+        <item>Good afternoon</item>
+        <item>Ready for music</item>
         <item>Hello again</item>
-        <item>Midday mix</item>
+        <item>Lunch break</item>
     </string-array>
     <string-array name="greetings_evening">
+        <item>Good evening</item>
         <item>Hey there</item>
-        <item>Golden hour</item>
-        <item>Time to unwind</item>
+        <item>Time to relax</item>
         <item>Lights low</item>
-        <item>Evening vibes</item>
+        <item>Evening music</item>
     </string-array>
     <string-array name="greetings_night">
         <item>Up late</item>
-        <item>Late-night vibes</item>
+        <item>Still awake</item>
         <item>Welcome back</item>
-        <item>Moonlight mix</item>
+        <item>Night time</item>
         <item>One last song</item>
     </string-array>
     <string-array name="home_quotes">
-        <item>Your music taste? Green flag.</item>
-        <item>Caught feelings for the playlist yet?</item>
-        <item>The aux cord has a little crush on you.</item>
-        <item>A good song is a perfectly valid personality trait.</item>
-        <item>This playlist is giving main character.</item>
-        <item>Cute taste. Excellent life choices.</item>
-        <item>Volume up, drama down.</item>
+        <item>You have good taste. ♡</item>
+        <item>Missed me? I missed your music.</item>
+        <item>Your headphones are waiting for you.</item>
+        <item>That one song again? I get it.</item>
+        <item>Hey cutie, turn up the music.</item>
+        <item>Good songs look good on you.</item>
+        <item>Volume up, worries down.</item>
         <item>It’s not a phase. It’s a playlist.</item>
-        <item>Your crush could never curate like this.</item>
-        <item>Water first, then another banger.</item>
-        <item>The shuffle button is playing matchmaker.</item>
-        <item>One more song. Famous last words.</item>
-        <item>The only mixed signals we like are mixes.</item>
-        <item>Somewhere, a song is waiting to steal your heart.</item>
-        <item>Deep breath. Press play.</item>
-        <item>You and that song? Immaculate chemistry.</item>
-        <item>Certified good-taste behaviour.</item>
-        <item>Even the neighbours want this playlist.</item>
-        <item>A soundtrack for your main-character moment.</item>
-        <item>Sing like the microphone is off.</item>
+        <item>Your crush should hear this playlist.</item>
+        <item>Drink some water, then press play.</item>
+        <item>Let’s find your next favourite song.</item>
+        <item>One more song. Okay, one more.</item>
+        <item>Who needs a bad playlist? Not you.</item>
+        <item>Somewhere, a song is waiting for you.</item>
+        <item>Take a deep breath. Press play.</item>
+        <item>You really love that song, don’t you?</item>
+        <item>Your music taste is cute.</item>
+        <item>Your friends want your playlist.</item>
+        <item>Make today a good music day.</item>
+        <item>Sing like nobody can hear you.</item>
     </string-array>
     <string name="filter_all">All</string>
-    <string name="home_chip_empty">Nothing here yet. Let’s try another vibe.</string>
+    <string name="home_chip_empty">Nothing here yet. Try another mood.</string>
     <string name="filter_playlists_hint">Filter playlists</string>
     <string name="no_playlists_in_filter">No playlists here yet</string>
     <string name="karaoke_failed">Karaoke couldn’t read this song</string>
@@ -385,7 +385,7 @@
     <string name="karaoke_stem_other">Instruments</string>
     <string name="karaoke_device_too_slow">Karaoke needs a high-performance phone. This one isn’t fast enough to run it smoothly.</string>
     <string name="speed_dial">Speed dial</string>
-    <string name="search_no_matches">No matches. Try another search or filter, detective.</string>
+    <string name="search_no_matches">No results. Try a different search or filter.</string>
     <string name="explore_no_categories">No categories right now. Check back for more tunes.</string>
     <string name="library_manage_pins">Manage pins</string>
     <string name="library_pin_count">Pinned %1$d/%2$d</string>
