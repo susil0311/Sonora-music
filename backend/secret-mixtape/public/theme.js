@@ -8,7 +8,7 @@
     const light = saved === 'light' || (saved !== 'dark' && preferred.matches);
     root.dataset.theme = light ? 'light' : 'dark';
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = light ? '#faf7f3' : '#151014';
+    if (meta) meta.content = light ? '#F6F4F0' : '#0D0D0F';
     const toggle = document.querySelector('#theme');
     if (!toggle) return;
     toggle.textContent = light ? '☾' : '☼';

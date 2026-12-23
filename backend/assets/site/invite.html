@@ -1,78 +1,25 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#141316">
-<meta name="referrer" content="no-referrer">
-<link rel="icon" type="image/svg+xml" href="/assets/site/sonora-favicon.svg?v=orbit">
-<link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
-<meta name="robots" content="noindex,nofollow">
-<script src="/assets/site/theme.js?v=2"></script>
-<script src="/assets/site/invite-qr.js" defer></script>
-<title>{{if .IsActive}}Listen Together{{else}}Invite unavailable{{end}} · Sonora</title>
-<style>
-@font-face{font-family:Jakarta;src:url(/assets/site/plus-jakarta.ttf);font-weight:200 800;font-display:swap}
-@font-face{font-family:Fraunces;src:url(/assets/site/fraunces-semibold-italic.ttf);font-style:italic;font-weight:600;font-display:swap}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 0,#682634,transparent 63%),#100e10;color:#fff8f1;font:15px/1.5 Jakarta,system-ui,sans-serif}
-a,button{color:inherit;cursor:pointer;text-decoration:none}
-:focus-visible{outline:3px solid #ffb696;outline-offset:4px}
-header{display:flex;align-items:center;justify-content:space-between;width:min(92%,1080px);margin:20px auto;gap:12px}
-.brand{display:flex;align-items:center;gap:6px;font-size:23px;font-weight:800;letter-spacing:-1px}
-header>a:last-child,.install{font-size:14px;color:#ffcfbf;font-weight:600}
-main{margin:auto;padding:14px 0 44px;width:min(91%,426px);text-align:center}
-.ticket{border-radius:30px;background:linear-gradient(155deg,#39232a,#1d171b 54%);border:1px solid #ffffff21;box-shadow:0 22px 58px #0005;overflow:hidden}
-.top,.stub{padding:clamp(20px,6vw,32px)}
-.record{margin:0 auto 18px;width:clamp(74px,14svh,118px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:repeating-radial-gradient(circle,#ffffff12 0 1px,transparent 1px 4px),conic-gradient(#0b090c,#47363e,#100e10 28%,#080709 48%,#50393d,#100e10 80%);box-shadow:0 7px 16px #0008,0 0 0 1px #ffffff21}
-.record img{width:43%;padding:7%;border-radius:50%;background:#b43e50}
-.label{font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#edafaa}
-h1{font-size:clamp(34px,9vw,46px);line-height:1.04;letter-spacing:-.055em;margin:12px 0}
-em{font:italic 600 1.09em Fraunces,serif;color:#ffb19f}
-p{margin:8px 0 0;color:#d2bfc1;overflow-wrap:anywhere}
-.track{margin:20px 0 0;overflow-wrap:anywhere}
-.track strong{display:block;font-size:18px}
-.track p{margin-top:2px}
-.stub{position:relative;border-top:1px dashed #ffffff35;background:#ffffff03}
-.stub:before,.stub:after{content:"";position:absolute;top:-10px;width:20px;height:20px;border-radius:50%;background:#100e10}
-.stub:before{left:-10px}.stub:after{right:-10px}
-.code{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;margin-bottom:20px}
-code{display:block;font:700 clamp(22px,6vw,30px)/1.4 monospace;letter-spacing:.13em;user-select:all}
-button,.primary{display:flex;align-items:center;justify-content:center;border-radius:40px;font:700 15px Jakarta,system-ui,sans-serif}
-button{min-height:44px;padding:0 16px;background:#ffffff0a;border:1px solid #ffffff30;font-size:14px}
-.primary{background:#ffdfd7;color:#381912;min-height:54px;gap:12px}
-.primary:after{content:"↗";font-size:20px}
-button:active,.primary:active{opacity:.78}
-button.install{background:none;border:0;font-family:inherit}
-.install{display:inline-block;padding:18px 12px}
-/* Use the same persisted theme as the main landing page. */
-.invite-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.invite-actions button{font-size:13px;padding-inline:10px}
-.room-capacity{font-size:13px;margin:12px 0 0;color:#d2bfc1}
-.full-note{border:1px solid #a96360;background:#6a29273b;border-radius:14px;padding:12px;margin:14px 0;line-height:1.4}
-#theme{width:44px;min-height:44px;padding:0;flex:none;border-radius:50%;font-size:22px}
-header .brand{margin-right:auto}header .home-link{font-size:14px;font-weight:600}
-[data-theme=light]{color-scheme:light}
-[data-theme=light] body{background:radial-gradient(ellipse at 50% 0,#ffd3cb,transparent 63%),#fff8f3;color:#321c25}
-[data-theme=light] .ticket{background:linear-gradient(155deg,#fff1e9,#fff9f5 65%);border-color:#d9c7c0}
-[data-theme=light] :is(.label,em){color:#9c3126}
-[data-theme=light] :is(p,.room-capacity,header>a,.install){color:#675457}
-[data-theme=light] .stub{border-color:#cbb2aa;background:#f7e9e3}
-[data-theme=light] .stub:before,[data-theme=light] .stub:after{background:#fff8f3}
-[data-theme=light] button{border-color:#cbb2aa;background:#fff8f3;color:#321c25}
-[data-theme=light] .primary{background:#a73530;color:white}
-[data-theme=light] .full-note{background:#fff0ec;border-color:#c88e83;color:#762721}
-</style>
-<link rel="stylesheet" href="/assets/site/premium.css?v=2">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0D0D0F">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="icon" type="image/svg+xml" href="/assets/site/sonora-favicon.svg?v=orbit">
+  <link rel="preload" href="/assets/site/sonora-mark.svg?v=orbit" as="image" type="image/svg+xml">
+  <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/assets/site/home.css?v=27">
+  <script src="/assets/site/theme.js?v=3"></script>
+  <script src="/assets/site/invite-qr.js?v=3" defer></script>
+  <title>{{if .IsActive}}Listen Together{{else}}Invite unavailable{{end}} · Sonora</title>
+  <noscript><link rel="stylesheet" href="/assets/site/no-script.css?v=3"></noscript>
 </head>
 <body class="invite-page">
-<header>
-  <a class="brand" href="/" aria-label="Sonora home"><img src="/assets/site/sonora-mark.svg?v=orbit" width="36" height="36" alt="">Sonora</a>
-  <a href="/listen-together" class="home-link">Enter a code</a>
-  <button id="theme" type="button" hidden aria-label="Use light theme" title="Change theme">☼</button>
-</header>
-<main>
+<a class="skip" href="#main">Skip to content</a>
+{{template "site-header" "listen"}}
+<main id="main" class="invite-main">
   <div class="ticket">
     <div class="top">
       <div class="record"><img src="/assets/sonora-logo.png?v=orbit" alt=""></div>
@@ -103,21 +50,26 @@ header .brand{margin-right:auto}header .home-link{font-size:14px;font-weight:600
         <div><div class="label">Invite code</div><code id="inviteCode" data-invite-url="{{.InviteURL}}">{{.Code}}</code></div>
         <button type="button" id="copyBtn" aria-live="polite">Copy</button>
       </div>
-      <details id="invite-qr" hidden style="text-align:center;margin:14px 0">
-        <summary style="cursor:pointer;padding:10px">Show invite QR code</summary>
-        <canvas width="246" height="246" style="max-width:100%;height:auto" aria-label="Scan to open this invite"></canvas><p class="qr-error" hidden>QR is unavailable for this link. Use Copy link instead.</p>
+      <details id="invite-qr" class="qr-panel" hidden>
+        <summary>Show invite QR code</summary>
+        <canvas width="246" height="246" aria-label="Scan to open this invite"></canvas>
+        <p class="qr-error" hidden>QR is unavailable for this link. Use Copy link instead.</p>
       </details>
       <a id="joinBtn" href="{{.SafeDeepLink}}" class="primary">Open in Sonora</a>
-      <div class="invite-actions"><button id="copy-link" type="button">Copy link</button><button id="share-link" type="button" hidden>Share invite</button></div>
+      <div class="invite-actions">
+        <button id="copy-link" type="button">Copy link</button>
+        <button id="share-link" type="button" hidden>Share invite</button>
+      </div>
       <p id="invite-status" role="status"></p>
       {{else}}
       <a href="/listen-together" class="primary">Try another code</a>
       {{end}}
     </div>
   </div>
-  {{if development}}<button type="button" data-coming-soon aria-live="polite" class="install">Install Sonora</button>{{else}}<a class="install" href="https://github.com/susil0311/Sonora-music/releases">Install Sonora</a>{{end}}
+  {{if development}}<button type="button" data-coming-soon aria-live="polite" class="invite-install">Install Sonora</button>{{else}}<a class="invite-install" href="https://github.com/susil0311/Sonora-music/releases">Install Sonora</a>{{end}}
 </main>
-{{if .IsActive}}<script src="/assets/site/invite.js?v=1" defer></script>{{end}}
+{{template "site-footer" "invite"}}
+{{if .IsActive}}<script src="/assets/site/invite.js?v=2" defer></script>{{end}}
 {{if development}}<script src="/assets/site/availability.js?v=2" defer></script>{{end}}
 </body>
 </html>

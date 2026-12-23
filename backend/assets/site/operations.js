@@ -24,8 +24,12 @@
       ['playbackSockets','inboxConnections','inboxRequests','inboxErrors','cpuCapacity'].forEach(k=>value(k,number(d[k])));
       value('inboxMeanMs',ms(d.inboxMeanMs));
       value('version',d.version);value('goVersion',d.goVersion);
-      const mins=Math.floor(d.uptimeSeconds/60);
-      value('uptime',Math.floor(mins/60)+'h '+(mins%60)+'m');
+      if (Number.isFinite(d.uptimeSeconds) && d.uptimeSeconds >= 0) {
+        const mins=Math.floor(d.uptimeSeconds/60);
+        value('uptime',Math.floor(mins/60)+'h '+(mins%60)+'m');
+      } else {
+        value('uptime','—');
+      }
       value('storageMode',p.mode);value('storageState',labels[p.state]||'Unknown');
       value('pool',p.mode==='postgres' && p.state==='available' ? [p.open,p.inUse,p.idle].join(' / '):'—');
       value('waitCount',p.mode==='postgres' && p.state==='available'?number(p.waitCount):'—');
@@ -39,10 +43,14 @@
         $('interval-note').textContent='Last complete minute · '+new Date(i.checkedAt).toLocaleTimeString();
       }
       stamp.textContent='Updated '+new Date(s.checkedAt).toLocaleTimeString();
-    } catch(e) { stamp.textContent=(stopped?'Session ended. Reload to sign in.':'Unable to refresh. Previous metrics may be stale.'); }
+    } catch(e) {
+      if (stopped && timer) { clearInterval(timer); timer = null; }
+      stamp.textContent=(stopped?'Session ended. Reload to sign in.':'Unable to refresh. Previous metrics may be stale.');
+    }
     finally {busy=false;refresh.disabled=stopped;}
   }
   refresh.hidden=false;refresh.onclick=update;
   document.addEventListener('visibilitychange',update);
-  setInterval(update,15000);update();
+  let timer = setInterval(update,15000);
+  update();
 })();
