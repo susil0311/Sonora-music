@@ -250,7 +250,18 @@ p { font-size: 16px; color: var(--muted); line-height: 1.65; max-width: 48ch; }
     font-weight: 550;
   }
   .site-header nav.open a:hover, .site-header nav.open button:hover { background: var(--surface-2); }
-  .site-header nav.open .nav-download { justify-content: center; margin-top: 6px; }
+  .site-header nav.open a.nav-download {
+    justify-content: center;
+    margin-top: 6px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 650;
+  }
+  .site-header nav.open a.nav-download:hover {
+    background: var(--accent);
+    color: var(--accent-ink);
+    opacity: 0.88;
+  }
   .site-header nav.open .mobile-source { display: flex; }
 }
 @media (max-width: 390px) {
