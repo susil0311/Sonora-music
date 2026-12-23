@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_reminder_eyebrow">Enjoying Sonora?</string>
+    <string name="support_reminder_title">Keep Sonora playing.</string>
+    <string name="support_reminder_body">Sonora is built independently, with love for music. If it has become part of your day, treating the developer to a pizza or giving Sonora a free star on GitHub means a lot. Support is always optional.</string>
+    <string name="support_reminder_donate">Buy a pizza</string>
+    <string name="support_reminder_star">Star on GitHub</string>
+    <string name="support_reminder_later">Not now</string>
+    <string name="support_reminder_optout">Don’t remind me again</string>
+    <string name="support_reminder_link_failed">Couldn’t open GitHub. Try again from About.</string>
+</resources>

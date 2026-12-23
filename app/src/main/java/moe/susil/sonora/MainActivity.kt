@@ -403,6 +403,7 @@ import moe.susil.sonora.data.toGroup
 import moe.susil.sonora.data.settings.LibraryViewType
 import moe.susil.sonora.data.settings.LocalMusicSort
 import moe.susil.sonora.ui.screens.AboutScreen
+import moe.susil.sonora.ui.screens.SupportReminderHost
 import moe.susil.sonora.ui.screens.SupportScreen
 import moe.susil.sonora.ui.screens.HomeScreen
 import moe.susil.sonora.ui.screens.MixesScreen
@@ -6522,6 +6523,21 @@ private fun SonoraApp(
         }
 
         Isolated {
+            SupportReminderHost(
+                foreground = appForeground,
+                onboardingComplete = onboardingComplete && !onboardingVisible,
+                canShow = selectedTab == TAB_HOME && route == null && detail == null &&
+                    selectedMoodGenre == null && !showNowPlaying && !player.isPlaying &&
+                    !partyState.inParty && incomingJamInvite == null && webSession == null &&
+                    !showUpdateDialog && privatePlaybackConfirmation == null &&
+                    songActions == null && browseActions == null && playlistTarget == null &&
+                    artistPickerTarget == null && albumPlaylistTarget == null &&
+                    offlinePlaylistTarget == null && !creatingPlaylist && !creatingOfflinePlaylist &&
+                    !showSpotifyImportDialog && ringtoneTarget == null &&
+                    replayStory == null && !showReplayShare,
+                onSupport = { navigator.push(AppRoute.Support) },
+            )
+
             privatePlaybackConfirmation?.let { (roomCode, action) ->
                 AlertDialog(
                     onDismissRequest = { privatePlaybackConfirmation = null },
