@@ -4,6 +4,7 @@ import moe.susil.sonora.ui.theme.MidnightTokens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.ui.unit.Dp
@@ -47,6 +49,8 @@ import moe.susil.sonora.ui.components.contextClick
 import moe.susil.sonora.ui.components.longPressMenuClickable
 import moe.susil.sonora.ui.components.pressScale
 import moe.susil.sonora.ui.components.thumbnailBorder
+import moe.susil.sonora.ui.haptics.Haptic
+import moe.susil.sonora.ui.haptics.rememberHaptics
 
 /** Tiles stacked in each column of the grid. */
 private const val SPEED_DIAL_ROWS = 3
@@ -55,7 +59,7 @@ private const val SPEED_DIAL_ROWS = 3
  * How many columns a phone's row is wide: three whole ones and a sliver of
  * the fourth at the edge, which is what says the row goes on sideways.
  */
-private const val SPEED_DIAL_COLUMNS_IN_VIEW = 3.35f
+private const val SPEED_DIAL_COLUMNS_IN_VIEW = 3.55f
 
 private val SPEED_DIAL_GAP = 8.dp
 private val SPEED_DIAL_TILE_SHAPE = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius)
@@ -102,7 +106,7 @@ fun isSpeedDialSource(title: String): Boolean {
 /** A tile's side in a row [available] wide: see [SPEED_DIAL_COLUMNS_IN_VIEW] and [SPEED_DIAL_TILE_MAX]. */
 private fun speedDialTileSize(available: Dp): Dp {
     val inView = available - PAGE_GUTTER - SPEED_DIAL_GAP * SPEED_DIAL_COLUMNS_IN_VIEW
-    return minOf(inView / SPEED_DIAL_COLUMNS_IN_VIEW, SPEED_DIAL_TILE_MAX)
+    return (inView / SPEED_DIAL_COLUMNS_IN_VIEW).coerceIn(48.dp, SPEED_DIAL_TILE_MAX)
 }
 
 /**
@@ -148,6 +152,7 @@ internal fun SpeedDialShelf(
                                 size = tile,
                                 onClick = { onItemClick(item) },
                                 onLongPress = onItemLongPress?.let { { it(item) } },
+                                isCurrent = isCurrentItem(item),
                                 showPlaying = isCurrentItem(item) && isPlaying,
                             )
                         }
@@ -195,18 +200,24 @@ private fun SpeedDialTile(
     size: Dp,
     onClick: () -> Unit,
     onLongPress: (() -> Unit)?,
+    isCurrent: Boolean,
     showPlaying: Boolean,
 ) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val haptics = rememberHaptics()
+    val colors = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
             .size(size)
-            .pressScale(interaction)
+            .pressScale(interaction, targetScale = 0.975f)
             .clip(SPEED_DIAL_TILE_SHAPE)
-            .thumbnailBorder(SPEED_DIAL_TILE_SHAPE)
+            .then(
+                if (isCurrent) Modifier.border(2.dp, colors.primary, SPEED_DIAL_TILE_SHAPE)
+                else Modifier.thumbnailBorder(SPEED_DIAL_TILE_SHAPE),
+            )
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(
-                onClick = onClick,
+                onClick = { haptics.play(Haptic.Tap); onClick() },
                 onLongClick = onLongPress,
                 interactionSource = interaction,
             )
@@ -220,15 +231,15 @@ private fun SpeedDialTile(
         )
         Text(
             text = item.title,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))))
-                .padding(start = 7.dp, end = 7.dp, top = 10.dp, bottom = 5.dp),
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f))))
+                .padding(start = 7.dp, end = 7.dp, top = 14.dp, bottom = 6.dp),
         )
         if (showPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
     }

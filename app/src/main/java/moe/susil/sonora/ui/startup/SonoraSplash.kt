@@ -2,7 +2,6 @@ package moe.susil.sonora.ui.startup
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
-import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.graphics.drawable.Animatable
 import android.graphics.Canvas
@@ -11,7 +10,8 @@ import android.graphics.Color
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.AccelerateInterpolator
+import android.view.animation.LinearInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.ImageView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
@@ -72,11 +72,16 @@ internal object SonoraSplash {
                 }
             }.getOrNull()
         }
-        val fade = ObjectAnimator.ofFloat(provider.view, View.ALPHA, 1f, 0f).apply {
+        // One clock drives the pulse and the fade. The eased fade leaves the
+        // opening pulse visible, then reveals the first app frame smoothly.
+        val exitEase = PathInterpolator(0.40f, 0f, 0.65f, 1f)
+        val fade = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = EXIT_DURATION_MS
-            interpolator = AccelerateInterpolator(1.25f)
+            interpolator = LinearInterpolator()
             addUpdateListener { animator ->
-                resonance?.progress = animator.animatedFraction
+                val progress = animator.animatedFraction
+                provider.view.alpha = 1f - exitEase.getInterpolation(progress)
+                resonance?.progress = progress
             }
         }
         var removed = false
@@ -152,17 +157,20 @@ private class ResonanceRings(context: Context, private val icon: View) : View(co
         getLocationInWindow(here)
         icon.getLocationInWindow(mark)
         val cx = mark[0] - here[0] + icon.width * 0.5f
-        val cy = mark[1] - here[1] + icon.height * 0.5f
         val scale = minOf(icon.width, icon.height).toFloat()
+        // The vector's orbit sits above its wordmark, at y=125 of the
+        // 288-unit viewport in both night and day resources.
+        val cy = mark[1] - here[1] + icon.height * 0.5f - scale * (19f / 288f)
         val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         val r = if (night) 245 else 34
         val g = if (night) 243 else 33
         val b = if (night) 239 else 37
         for (ring in 0..1) {
-            val phase = (progress * 1.25f - ring * 0.25f).coerceIn(0f, 1f)
+            val phase = (progress * 1.25f - ring * 0.22f).coerceIn(0f, 1f)
             if (phase <= 0f || phase >= 1f) continue
-            paint.color = Color.argb(((1f - phase) * 86).toInt(), r, g, b)
-            canvas.drawCircle(cx, cy, scale * (0.23f + phase * 0.25f), paint)
+            val envelope = kotlin.math.sin(phase * kotlin.math.PI).toFloat()
+            paint.color = Color.argb((envelope * 100f).toInt(), r, g, b)
+            canvas.drawCircle(cx, cy, scale * (0.17f + phase * 0.24f), paint)
         }
     }
 }

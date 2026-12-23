@@ -4147,16 +4147,6 @@ private fun SonoraApp(
                                 artworkMotion = artworkMotion,
                                 greetingFontFamily = moe.susil.sonora.ui.onboarding.OnboardingType.Display,
                                 animateGreeting = !reducePlayerMotion,
-                                dailyPick = moe.susil.sonora.ui.screens.rememberDailyHomePick(
-                                    active = appForeground && !showNowPlaying && !onboardingVisible &&
-                                        selectedTab == TAB_HOME && route == null && detail == null,
-                                    enabled = selectedHomeChip == null && !hideRecents && !hideTopPicks &&
-                                        homeLayout.isVisible(HomeLayout.RECENTS) && homeLayout.isVisible(HomeLayout.TOP_PICKS),
-                                    profileKey = "${activeAccountId ?: "guest"}:${activeProfileId.orEmpty()}",
-                                    rules = recommendationRules,
-                                    hideVideos = hideHomeVideos,
-                                ),
-                                playPick = { track -> play(listOf(track), 0) },
                                 greetingName = savedNickname.ifBlank { account?.name.orEmpty() },
                                 greetingSeed = homeGreetingSeed,
                                 greetingHour = homeGreetingHour,

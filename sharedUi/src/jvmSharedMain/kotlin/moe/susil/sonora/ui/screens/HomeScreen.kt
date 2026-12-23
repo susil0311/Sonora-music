@@ -51,7 +51,6 @@ import androidx.compose.runtime.setValue
 import kotlin.random.Random
 import moe.susil.sonora.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -63,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -197,8 +197,6 @@ fun HomeScreen(
     greetingName: String? = null,
     greetingFontFamily: FontFamily? = null,
     animateGreeting: Boolean = false,
-    dailyPick: HomeDailyPick? = null,
-    playPick: ((Song) -> Unit)? = null,
     greetingSeed: Int = 0,
     greetingHour: Int = rememberSaveable { java.time.LocalTime.now().hour },
     /**
@@ -225,7 +223,7 @@ fun HomeScreen(
     val reduceMotion by AppUi.reduceMotion.collectAsStateWithLifecycle()
     val greetingAlpha = remember { Animatable(if (animateGreeting && !reduceMotion) 0f else 1f) }
     LaunchedEffect(animateGreeting, reduceMotion) {
-        if (animateGreeting && !reduceMotion) greetingAlpha.animateTo(1f, tween(MidnightTokens.standardMotionMs))
+        if (animateGreeting && !reduceMotion) greetingAlpha.animateTo(1f, tween(MidnightTokens.standardMotionMs, easing = FastOutSlowInEasing))
         else greetingAlpha.snapTo(1f)
     }
 
@@ -269,7 +267,7 @@ fun HomeScreen(
                                 family = greetingFontFamily,
                                 modifier = Modifier.graphicsLayer {
                                     alpha = greetingAlpha.value
-                                    translationY = 6.dp.toPx() * (1f - greetingAlpha.value)
+                                    translationY = 4.dp.toPx() * (1f - greetingAlpha.value)
                                 },
                             )
                         }
@@ -288,16 +286,6 @@ fun HomeScreen(
             if (onChipSelect != null && chips.isNotEmpty()) {
                 item(key = "home-chips") {
                     HomeChipRow(chips, selectedChip, onChipSelect)
-                }
-            }
-            if (!chipFeed && dailyPick != null && playPick != null) {
-                item(key = "daily-home-pick") {
-                    DailyPickCard(
-                        dailyPick,
-                        isCurrent = currentSong?.videoId == dailyPick.song.videoId,
-                        isPlaying = isPlaying,
-                        onClick = { playPick(dailyPick.song) },
-                    )
                 }
             }
             // Speed dial leads Home once the feed lands (see
@@ -360,6 +348,7 @@ fun HomeScreen(
                         isPlaying = isPlaying,
                         // A chip's feed is YouTube's page, not the listener's Home.
                         speedDialGrid = speedDialOn && !chipFeed,
+                        reduceMotion = reduceMotion,
                     )
                     if (pageFailed) item(key = "page-failure") {
                             MessageState(stringResource(Res.string.hq_failed), actionLabel = stringResource(Res.string.retry), onAction = retryPage)
@@ -406,7 +395,7 @@ private fun HomeChipRow(
 ) {
     val haptics = rememberHaptics()
     LazyRow(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(CHIP_SPACING),
     ) {
@@ -431,32 +420,47 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
         animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs), label = "chipFill")
     val label by animateColorAsState(if (selected) colors.onPrimary else colors.onSurface,
         animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs), label = "chipLabel")
+    // Keep a 48dp touch target around the smaller visual pill.
+    val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .clip(ChipShape)
             .semantics { this.selected = selected }
-            .background(fill)
-            .border(
-                0.75.dp,
-                if (selected) Color.Transparent else colors.outlineVariant.copy(alpha = 0.55f),
-                ChipShape,
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .clickable(
+                interactionSource = interaction,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
-            color = label,
-            maxLines = 1,
-        )
+        Box(
+            modifier = Modifier
+                .pressScale(interaction, targetScale = 0.97f)
+                .heightIn(min = 32.dp)
+                .clip(ChipShape)
+                .background(fill)
+                .border(
+                    0.75.dp,
+                    if (selected) Color.Transparent else colors.outlineVariant.copy(alpha = 0.55f),
+                    ChipShape,
+                )
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                color = label,
+                maxLines = 1,
+            )
+        }
     }
 }
 
 private val ChipShape = RoundedCornerShape(MidnightTokens.fieldRadius)
-private val CHIP_SPACING = 8.dp
+private val CHIP_SPACING = 6.dp
 
 /**
  * Home's rows in the listener's order.
@@ -484,6 +488,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     currentSong: Song?,
     isPlaying: Boolean,
     speedDialGrid: Boolean,
+    reduceMotion: Boolean,
 ) {
     val speedDialKey = if (speedDialGrid) {
         shelves.firstOrNull { isSpeedDialSource(it.title) && it.items.isNotEmpty() }
@@ -524,42 +529,54 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
                 topPicks == null && topPicksLoading -> topPicksSkeleton()
             }
             HomeLayout.FIND_YOUR_MOOD -> item(key = "find-your-mood") {
-                FindYourMoodShelf(onMoodClick!!, onMoodsShowAll, moodSeed)
+                Box(if (reduceMotion) Modifier else Modifier.animateItem(
+                    fadeInSpec = tween(180, easing = FastOutSlowInEasing),
+                    fadeOutSpec = null,
+                    placementSpec = null,
+                )) {
+                    FindYourMoodShelf(onMoodClick!!, onMoodsShowAll, moodSeed)
+                }
             }
             else -> shelfByKey[section.key]?.let { shelf ->
                 item(key = section.key) {
-                    val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
-                    if (section.key == speedDialKey) {
-                        val title = stringResource(Res.string.speed_dial)
-                        SpeedDialShelf(
-                            shelf = shelf,
-                            title = title,
-                            onItemClick = { item -> onItemClick(item, title) },
-                            onItemLongPress = onItemLongPress,
-                            currentSong = currentSong,
-                            isPlaying = isPlaying,
-                        )
-                    // Listen again and Quick picks are lists on the web player,
-                    // as Recents is here: one pager for all three.
-                    } else if (shelf.layout == ShelfLayout.LIST ||
-                        shelf.title.equals(RECENTS_TITLE, ignoreCase = true)
-                    ) {
-                        RecentShelf(
-                            shelf = shelf,
-                            onItemClick = openItem,
-                            onItemLongPress = onItemLongPress,
-                            currentSong = currentSong,
-                            isPlaying = isPlaying,
-                        )
-                    } else {
-                        Shelf(
-                            shelf = shelf,
-                            onItemClick = openItem,
-                            onItemLongPress = onItemLongPress,
-                            currentSong = currentSong,
-                            isPlaying = isPlaying,
-                            largeHeader = true,
-                        )
+                    Box(if (reduceMotion) Modifier else Modifier.animateItem(
+                        fadeInSpec = tween(180, easing = FastOutSlowInEasing),
+                        fadeOutSpec = null,
+                        placementSpec = null,
+                    )) {
+                        val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
+                        if (section.key == speedDialKey) {
+                            val title = stringResource(Res.string.speed_dial)
+                            SpeedDialShelf(
+                                shelf = shelf,
+                                title = title,
+                                onItemClick = { item -> onItemClick(item, title) },
+                                onItemLongPress = onItemLongPress,
+                                currentSong = currentSong,
+                                isPlaying = isPlaying,
+                            )
+                        // Listen again and Quick picks are lists on the web player,
+                        // as Recents is here: one pager for all three.
+                        } else if (shelf.layout == ShelfLayout.LIST ||
+                            shelf.title.equals(RECENTS_TITLE, ignoreCase = true)
+                        ) {
+                            RecentShelf(
+                                shelf = shelf,
+                                onItemClick = openItem,
+                                onItemLongPress = onItemLongPress,
+                                currentSong = currentSong,
+                                isPlaying = isPlaying,
+                            )
+                        } else {
+                            Shelf(
+                                shelf = shelf,
+                                onItemClick = openItem,
+                                onItemLongPress = onItemLongPress,
+                                currentSong = currentSong,
+                                isPlaying = isPlaying,
+                                largeHeader = true,
+                            )
+                        }
                     }
                 }
             }
@@ -772,67 +789,6 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
     }
 }
 
-data class HomeDailyPick(val song: Song, val playedOften: Boolean)
-
-/** One familiar favourite, not another endlessly animated shelf. */
-@Composable
-private fun DailyPickCard(pick: HomeDailyPick, isCurrent: Boolean, isPlaying: Boolean, onClick: () -> Unit) {
-    val song = pick.song
-    val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
-    val haptics = rememberHaptics()
-    val interaction = remember { MutableInteractionSource() }
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(stringResource(Res.string.daily_pick_title), style = largeSectionTitleStyle())
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .pressScale(interaction)
-                .clip(shape)
-                .background(colors.surfaceContainer)
-                .border(1.dp, if (isCurrent) colors.primary.copy(alpha = 0.55f) else colors.outlineVariant.copy(alpha = 0.45f), shape)
-                .clickable(
-                    interactionSource = interaction,
-                    indication = androidx.compose.foundation.LocalIndication.current,
-                    role = Role.Button,
-                    onClick = { haptics.play(Haptic.Tap); onClick() },
-                )
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(Modifier.size(68.dp).clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))) {
-                AsyncImage(
-                    model = song.thumbnailUrl.artworkAt(ROW_ART_PX),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize().background(colors.surfaceVariant),
-                )
-                if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(song.title, style = MaterialTheme.typography.titleMedium,
-                    color = if (isCurrent) colors.primary else colors.onSurface,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(stringResource(when {
-                    isCurrent && isPlaying -> Res.string.now_playing
-                    pick.playedOften -> Res.string.daily_pick_repeat_reason
-                    else -> Res.string.daily_pick_reason
-                }), style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Box(Modifier.size(42.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(SonoraIcons.Play, contentDescription = stringResource(Res.string.play), tint = colors.onPrimary,
-                    modifier = Modifier.size(20.dp))
-            }
-        }
-    }
-}
-
 @Composable
 private fun HomeGreeting(
     greetingName: String?,
@@ -876,7 +832,7 @@ private fun HomeGreeting(
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
-            .padding(top = 12.dp, bottom = 16.dp),
+            .padding(top = 8.dp, bottom = 10.dp),
     ) {
         val maxWidthPx = constraints.maxWidth
         val resolvedName = resolveHomeGreetingName(greetingName) { full ->
@@ -886,7 +842,7 @@ private fun HomeGreeting(
                 maxLines = 1,
             ).size.width <= maxWidthPx
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 text = styledGreeting(resolvedName),
                 style = greetingStyle,
@@ -906,7 +862,7 @@ private fun HomeGreeting(
 /** Home's section headings, big and bold as on Apple Music's Home. */
 @Composable
 private fun largeSectionTitleStyle(): TextStyle =
-    MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp)
+    MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold)
 
 /**
  * The heading's chevron: its stroke about the title's cap height. The glyph
