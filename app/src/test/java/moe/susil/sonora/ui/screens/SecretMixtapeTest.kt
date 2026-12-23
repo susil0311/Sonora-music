@@ -43,8 +43,8 @@ class SecretMixtapeTest {
     @Test
     fun `the original opener and encores are playable without a metadata lookup`() {
         val queue = defaultSongs()
-        assertEquals(listOf("_Z6wxp-WPjw", "CTQvEx3ajJA", "VuhgLQUE0aQ", "lkMHudxfO0M", "-nBQFsq9UjQ"), queue.map { it.videoId })
-        assertEquals(listOf("Munbe Vaa", "Ennamo Edho", "Hosanna", "Naan Un", "Mudhal Mazhai"), queue.map { it.title })
+        assertEquals(listOf("_Z6wxp-WPjw", "CTQvEx3ajJA", "VuhgLQUE0aQ", "dEppEN9N11E", "lkMHudxfO0M", "-nBQFsq9UjQ"), queue.map { it.videoId })
+        assertEquals(listOf("Munbe Vaa", "Ennamo Edho", "Hosanna", "Oru Paarvaiyil", "Naan Un", "Mudhal Mazhai"), queue.map { it.title })
     }
 
     @Test
@@ -54,9 +54,11 @@ class SecretMixtapeTest {
         val queue = defaultSongs(mapOf(opener.videoId to opener, "lkMHudxfO0M" to mismatch))
 
         assertSame(opener, queue.first())
-        assertEquals("lkMHudxfO0M", queue[3].videoId)
-        assertEquals("Naan Un", queue[3].title)
-        assertEquals("Mudhal Mazhai", queue[4].title)
+        assertEquals("dEppEN9N11E", queue[3].videoId)
+        assertEquals("Oru Paarvaiyil", queue[3].title)
+        assertEquals("lkMHudxfO0M", queue[4].videoId)
+        assertEquals("Naan Un", queue[4].title)
+        assertEquals("Mudhal Mazhai", queue[5].title)
     }
 
     @Test
@@ -98,7 +100,7 @@ class SecretMixtapeTest {
     fun `every built-in song has a unique long message and custom edits win`() {
         val tape = SecretMixtapeState()
         val resources = tape.entries.map { defaultTrackMessageResource(it.song.videoId) }
-        assertEquals(5, resources.distinct().size)
+        assertEquals(6, resources.distinct().size)
         val first = tape.entries.first()
         val next = tape.entries[1]
         assertEquals("Collection introduction", trackMessageOverride(first, "Collection introduction", true))
@@ -165,13 +167,12 @@ class SecretMixtapeTest {
     }
 
     @Test
-    fun `the first three tracks stay fixed and encores appear once`() {
+    fun `the six default tracks play in sleeve order`() {
         val tape = SecretMixtapeState()
         val songs = tape.entries.map { it.song }
         val queue = playbackTape(tape, 0, songs.first())
-        assertEquals(songs.take(3), queue.take(3))
-        assertEquals(songs.size, queue.size)
-        assertEquals(songs.drop(3).toSet(), queue.drop(3).toSet())
+        assertEquals(songs, queue)
+        assertEquals(songs.drop(3), playbackTape(tape, 3, songs[3]))
         assertEquals(songs.takeLast(1), playbackTape(tape, songs.lastIndex, songs.last()))
     }
 

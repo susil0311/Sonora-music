@@ -58,7 +58,7 @@ test('editor publishes all controls and reloads through the API', async t => {
   const sandbox = vm.createContext(context);
   vm.runInContext(read('mixtape-format.js'), sandbox);
   await vm.runInContext(read('editor.js'), sandbox);
-  assert.equal(elements.tracks.children.length, 5);
+  assert.equal(elements.tracks.children.length, 6);
   assert.equal(elements.subtitle.value, 'You weren’t supposed to find this, cutie.');
   assert.equal(elements.intro.value, 'My developer told me to keep his favourites a secret. But your taste is immaculate, so I’ll make an exception.');
   assert.match(html, /placeholder="Oh, you really want the tea\?"/);
@@ -67,7 +67,11 @@ test('editor publishes all controls and reloads through the API', async t => {
   assert.match(elements.tracks.children[1].innerHTML, /The kind of song that makes you smile for no reason/);
   assert.match(elements.tracks.children[2].innerHTML, /I call it falling in love again/);
   assert.match(elements.tracks.children[1].innerHTML, /This is the song he plays when someone is on his mind/);
-  assert.match(elements.tracks.children[4].innerHTML, /If it starts raining while this plays/);
+  assert.match(elements.tracks.children[3].innerHTML, /dEppEN9N11E/);
+  assert.match(elements.tracks.children[3].innerHTML, /My developer picked this song to welcome you to Sonora/);
+  assert.match(elements.tracks.children[3].innerHTML, /Some looks stay with you longer than they should/);
+  assert.match(elements.tracks.children[4].innerHTML, /Naan Un/);
+  assert.match(elements.tracks.children[5].innerHTML, /If it starts raining while this plays/);
   const links = {
     sessions_creator_telegram: 'https://t.me/sonora',
     sessions_creator_instagram: 'https://instagram.com/sonora.music/',

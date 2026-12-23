@@ -50,7 +50,7 @@ const DEFAULT_MIXTAPE = {
   intro: 'My developer told me to keep his favourites a secret. But your taste is immaculate, so I’ll make an exception.',
   caption: '',
   labels: {},
-  shuffleAfter: 3,
+  shuffleAfter: -1,
   tracks: [
     {
       videoId: '_Z6wxp-WPjw',
@@ -68,6 +68,13 @@ const DEFAULT_MIXTAPE = {
       title: 'Hosanna',
       artist: 'A.R. Rahman, Vijay Prakash, Suzanne D’Mello, Blaaze',
       message: "He says he just likes the music. I say he’s a hopeless romantic. Listen to this and tell me I’m wrong. ♡",
+    },
+    {
+      videoId: 'dEppEN9N11E',
+      title: 'Oru Paarvaiyil',
+      artist: 'Yuvan Shankar Raja, Ranjith, Na. Muthukumar',
+      message: "My developer picked this song to welcome you to Sonora. And now you found it here too. Coincidence? I don’t think so, cutie. ♡",
+      note: 'Some looks stay with you longer than they should.',
     },
     {
       videoId: 'lkMHudxfO0M',

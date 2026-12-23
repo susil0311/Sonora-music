@@ -69,6 +69,13 @@ test('shares reads, falls back to the last good mix, and refreshes after publish
   now += 300000;
   const expired = await request();
   assert.equal(expired.headers['X-Mixtape-Source'], 'fallback-error');
+  assert.deepEqual(expired.body.tracks.map(track => track.videoId), [
+    '_Z6wxp-WPjw', 'CTQvEx3ajJA', 'VuhgLQUE0aQ', 'dEppEN9N11E', 'lkMHudxfO0M', '-nBQFsq9UjQ',
+  ]);
+  assert.equal(expired.body.shuffleAfter, -1);
+  assert.equal(expired.body.tracks[3].title, 'Oru Paarvaiyil');
+  assert.ok(expired.body.tracks[3].message);
+  assert.ok(expired.body.tracks[3].note);
 
   offline = false;
   assert.equal((await request('PUT', { ...stored, title: 'New mix' })).statusCode, 200);

@@ -120,6 +120,7 @@ const DEFAULT_TRACK_MESSAGES = Object.freeze({
   "_Z6wxp-WPjw": "My developer told me to keep his favourites a secret. But your taste is immaculate, so I’ll make an exception.",
   "CTQvEx3ajJA": "This is the song he plays when someone is on his mind. I won’t tell you who. But if you’re smiling right now, I think you understand. 😉",
   "VuhgLQUE0aQ": "He says he just likes the music. I say he’s a hopeless romantic. Listen to this and tell me I’m wrong. ♡",
+  "dEppEN9N11E": "My developer picked this song to welcome you to Sonora. And now you found it here too. Coincidence? I don’t think so, cutie. ♡",
   "lkMHudxfO0M": "My developer gets unusually quiet when this song plays. Maybe some feelings are easier to sing about than say out loud.",
   "-nBQFsq9UjQ": "If it starts raining while this plays, don’t blame me if you start missing someone. My developer knows exactly what that feels like. 🤭",
 });
@@ -134,6 +135,7 @@ const DEFAULT_TRACK_NOTES = Object.freeze({
   '_Z6wxp-WPjw': 'He has a soft spot. I have the musical receipts.',
   'CTQvEx3ajJA': 'The kind of song that makes you smile for no reason. Cute, right?',
   'VuhgLQUE0aQ': 'He calls it a classic. I call it falling in love again.',
+  'dEppEN9N11E': 'Some looks stay with you longer than they should.',
   'lkMHudxfO0M': 'Some melodies say more than words ever could.',
   '-nBQFsq9UjQ': 'For the moments you wish would last a little longer.',
 });

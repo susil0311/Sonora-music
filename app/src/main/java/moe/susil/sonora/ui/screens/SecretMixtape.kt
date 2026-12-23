@@ -184,6 +184,7 @@ private val MixtapeTracks = listOf(
     Song("_Z6wxp-WPjw", "Munbe Vaa", "A.R. Rahman, Shreya Ghoshal, Naresh Iyer", null),
     Song("CTQvEx3ajJA", "Ennamo Edho", "Harris Jayaraj, Aalap Raju, Prashanthini, Emcee Jesz, Sricharan", null),
     Song("VuhgLQUE0aQ", "Hosanna", "A.R. Rahman, Vijay Prakash, Suzanne D’Mello, Blaaze", null),
+    Song("dEppEN9N11E", "Oru Paarvaiyil", "Yuvan Shankar Raja, Ranjith, Na. Muthukumar", null),
     Song("lkMHudxfO0M", "Naan Un", "A.R. Rahman, Arijit Singh, Chinmayi", null),
     Song("-nBQFsq9UjQ", "Mudhal Mazhai", "Harris Jayaraj, R. Prasanna, Hariharan, Mahathi", null),
 )
@@ -213,7 +214,7 @@ internal fun playbackTape(state: SecretMixtapeState, index: Int, selected: Song,
     fun entry(i: Int, track: Song) = if (prefix == null) track else
         track.copy(queueEntryId = "$prefix$i:$session")
     val tail = tracks.drop(index + 1).mapIndexed { offset, track -> entry(index + offset + 1, track) }
-    val ordered = if (state.entries === DefaultMixtapeEntries) 3 else state.shuffleAfter
+    val ordered = state.shuffleAfter
     val fixed = if (ordered < 0) tail.size else (ordered - index - 1).coerceAtLeast(0)
     return listOf(entry(index, selected)) + tail.take(fixed) + tail.drop(fixed).shuffled()
 }
@@ -509,6 +510,7 @@ private val TrackMessageResources = mapOf(
     "_Z6wxp-WPjw" to R.string.sessions_liner_intro,
     "CTQvEx3ajJA" to R.string.sessions_message_ennamo_edho,
     "VuhgLQUE0aQ" to R.string.sessions_message_hosanna,
+    "dEppEN9N11E" to R.string.sessions_message_oru_paarvaiyil,
     "lkMHudxfO0M" to R.string.sessions_message_naan_un,
     "-nBQFsq9UjQ" to R.string.sessions_message_mudhal_mazhai,
 )
@@ -531,6 +533,7 @@ private val TrackNoteResources = mapOf(
     "_Z6wxp-WPjw" to R.string.sessions_note_munbe_vaa,
     "CTQvEx3ajJA" to R.string.sessions_note_ennamo_edho,
     "VuhgLQUE0aQ" to R.string.sessions_note_hosanna,
+    "dEppEN9N11E" to R.string.sessions_note_oru_paarvaiyil,
     "lkMHudxfO0M" to R.string.sessions_note_naan_un,
     "-nBQFsq9UjQ" to R.string.sessions_note_mudhal_mazhai,
 )
