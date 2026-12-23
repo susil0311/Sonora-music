@@ -1618,11 +1618,11 @@ private fun InlineQueueRow(
             .fillMaxWidth()
             .clip(rowShape)
             .background(when {
-                lifted -> MidnightTokens.darkSurfaceHigh
+                // Keep the player artwork visible through the dragged row.
+                lifted -> Color.White.copy(alpha = 0.10f)
                 selectionChecked == true -> Color.White.copy(alpha = 0.13f)
                 else -> Color.Transparent
             })
-            .then(if (lifted) Modifier.border(1.dp, Color.White.copy(alpha = 0.20f), rowShape) else Modifier)
             // Disabled rather than ignored: a tap that ripples and then does
             // nothing reads as the app having missed it.
             .then(
