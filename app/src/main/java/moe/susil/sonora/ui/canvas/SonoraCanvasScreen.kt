@@ -188,14 +188,7 @@ internal fun SonoraCanvasScreen(
                         contentDescription = stringResource(R.string.back),
                     )
                 }
-                Text(
-                    text = stringResource(R.string.sonora_canvas_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Spacer(Modifier.weight(1f))
                 TextButton(
                     enabled = !busy,
                     onClick = {

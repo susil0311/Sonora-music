@@ -1572,33 +1572,9 @@ private fun SonoraApp(
         MainViewModel.Feed.MIXES -> mixesPull
         null -> null
     }
-    val scrolled by remember(currentListState) {
-        derivedStateOf {
-            currentListState.firstVisibleItemIndex > 0 ||
-                currentListState.firstVisibleItemScrollOffset > 24
-        }
-    }
-
-    // A pushed album/artist/playlist page has a large header of its own — the
-    // sleeve, or an artist's photo running edge to edge — which owns the title
-    // until it is scrolled away, exactly as a tab's big heading does. The state
-    // is hoisted because the bar lives beside that page rather than inside it,
-    // and is rebuilt per page: pushing a second one must not inherit the
-    // first's scroll offset.
-    // As [detailListState], for Replay: its own large heading owns the title
-    // until it is scrolled away, and the bar lives out here rather than on the
-    // page. Rebuilt per opening so reopening starts at the top, but kept while
-    // that opening is on the stack, so back from a page opened off it returns
-    // to where it was.
+    // Replay keeps its scroll position while it is on the navigation stack.
     val replayEntryId = navigator.entries.lastOrNull { it.route == AppRoute.Replay }?.id
     val replayListState = remember(replayEntryId, replayLandingPage) { LazyListState() }
-    val replayScrolled by remember(replayListState) {
-        derivedStateOf {
-            replayListState.firstVisibleItemIndex > 0 ||
-                replayListState.firstVisibleItemScrollOffset > 24
-        }
-    }
-
     // AnimatedContent keeps the outgoing page composed during its fade. A
     // single state remembered from only the *current* detail id is therefore
     // handed to both the outgoing and incoming LazyColumns for that interval.
@@ -1608,9 +1584,6 @@ private fun SonoraApp(
     // while it is on the navigation stack instead.
     val detailListStates = remember { mutableMapOf<String, LazyListState>() }
     val libraryGridStates = remember { mutableMapOf<String, LazyGridState>() }
-    val detailListState = topDetail?.browseId?.let { browseId ->
-        detailListStates.getOrPut(browseId) { LazyListState() }
-    } ?: remember { LazyListState() }
     // A device folder's tab and selection, kept the same way and for the same
     // reason: an album opened from the folder replaces its page until Back.
     val localFolderStates = remember { mutableMapOf<String, LocalFolderState>() }
@@ -1631,21 +1604,6 @@ private fun SonoraApp(
         gone.forEach(pageStates::removeState)
         pageKeysSeen.removeAll(gone.toSet())
     }
-    val detailTitleDrop = with(LocalDensity.current) { DETAIL_TITLE_DROP.toPx() }
-    val detailScrolled by remember(detailListState, detailTitleDrop) {
-        derivedStateOf {
-            detailListState.firstVisibleItemIndex > 0 ||
-                detailListState.firstVisibleItemScrollOffset > detailTitleDrop
-        }
-    }
-
-    // Held, not rebuilt. `listOf` hands back a new instance on every pass, and a
-    // List is not a type the compiler can call stable, so under strong skipping
-    // the bar this is handed to compares it by identity, never matches, and so
-    // can never skip. This composable re-runs on every frame of a scroll — it
-    // reads [scrolled] — which made the whole floating bar, both of its states
-    // and every glass surface on them recompose once per frame for the length of
-    // a fold. Keyed on the labels so a locale change still rebuilds it.
     val homeLabel = stringResource(R.string.home)
     val playLabel = stringResource(R.string.play)
     val exploreLabel = stringResource(R.string.explore)
@@ -4671,62 +4629,11 @@ private fun SonoraApp(
                 }
 
                 FrostedTopBar(
-                    title = when (route) {
-                        AppRoute.Spotify -> stringResource(R.string.spotify)
-                        AppRoute.Downloads -> stringResource(R.string.downloads)
-                        AppRoute.Discord -> "Discord"
-                        AppRoute.History -> stringResource(R.string.history)
-                        is AppRoute.LibraryShowAll -> when (route.shelf.title) {
-                            YtMusicRepository.PLAYLISTS_SHELF -> stringResource(R.string.playlists)
-                            YtMusicRepository.ARTISTS_SHELF -> stringResource(R.string.artists)
-                            else -> route.shelf.title
-                        }
-                        is AppRoute.ArtistShelf -> route.shelf.title
-                        AppRoute.Moods -> stringResource(R.string.find_your_mood)
-                        AppRoute.AccountScrobbling -> stringResource(R.string.account_scrobbling)
-                        AppRoute.Sources -> stringResource(R.string.sources)
-                        AppRoute.ListenTogether -> stringResource(R.string.listen_together)
-                        AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
-                        AppRoute.Connect -> stringResource(R.string.connect_to_pc)
-                        AppRoute.About -> stringResource(R.string.settings_about)
-                        AppRoute.Support -> stringResource(R.string.about_feed_developer)
-                        AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
-                        AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
-                        AppRoute.Equalizer -> stringResource(R.string.equalizer)
-                        AppRoute.Settings -> stringResource(R.string.settings)
-                        is AppRoute.SettingsSection -> stringResource(route.category.title)
-                        is AppRoute.SettingsChoice -> stringResource(route.choice.title)
-                        AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
-                        AppRoute.Replay -> stringResource(R.string.replay)
-                        null -> when {
-                            detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
-                            detail != null -> detail.title
-                            selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
-                            else -> tabs[selectedTab].let {
-                                if (it.label == "Play") stringResource(R.string.listen_now) else it.label
-                            }
-                        }
-                    },
                     // Every page, in either material, uses separated floating
                     // circles over the shared gradient — no full-width pane.
                     transparentBackdrop = true,
                     artworkPageChrome = true,
                     backButtonHazeState = hazeState,
-                    trailingTitle = if (detail != null && detailActiveShelf != null) detail.title else null,
-                    // Search has no large in-list header to hand the title back to —
-                    // the field takes that space — so its bar title is always up.
-                    scrolled = {
-                        when {
-                            // The page leads with its own large "Replay", so the bar
-                            // stays out of the way until that has been scrolled off.
-                            route == AppRoute.Replay -> replayScrolled
-                            route != null -> true
-                            detail != null && detailActiveShelf != null -> true
-                            detail != null -> detailScrolled
-                            selectedMoodGenre != null -> true
-                            else -> scrolled || selectedTab == TAB_SEARCH
-                        }
-                    },
                     refreshing = currentFeed != null && currentFeed in refreshing,
                     pullFraction = { currentPull?.distanceFraction ?: 0f },
                     // The same step the back gesture takes — see [goBack] —
@@ -7507,16 +7414,6 @@ private fun formatDurationText(ms: Long): String {
  * from the end plays the outro instead.
  */
 private const val SEEK_END_GUARD_MS = 1_000L
-
-/**
- * How far a detail page scrolls before its title moves up into the bar.
- *
- * Roughly the height of the sleeve and the credit stacked above the Play pair,
- * so the two titles hand over as the header one leaves rather than sitting on
- * screen together. The bar cross-fades over 220ms, which absorbs the difference
- * between that estimate and a particular page's real header.
- */
-private val DETAIL_TITLE_DROP = 320.dp
 
 /**
  * How fast, a second, a mini-player pull has to be moving when the finger

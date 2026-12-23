@@ -52,7 +52,7 @@ fun SpotifyCanvasAuthScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.spotify_canvas_setup)) },
+                title = {},
                 navigationIcon = {
                     IconButton(onClick = onNavigateUp) {
                         Icon(

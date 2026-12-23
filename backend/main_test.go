@@ -704,7 +704,7 @@ func TestLandingPolicyLinks(t *testing.T) {
 			t.Errorf("Expected %s at %s, got HTTP %d", title, path, page.Code)
 		}
 		if path == "/privacy" {
-			for _, detail := range []string{"Song recognition", "your network address", "Nearby listening", "not end-to-end encrypted against the host", "Soundprint, Replay and backup"} {
+			for _, detail := range []string{"Song recognition", "your network address", "Nearby listening", "Nearby connections are encrypted", "Soundprint, Replay and backup"} {
 				if !strings.Contains(page.Body.String(), detail) {
 					t.Errorf("Missing privacy disclosure: %q", detail)
 				}

@@ -1,23 +1,14 @@
 package moe.susil.sonora.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,16 +32,13 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,15 +51,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -100,24 +83,8 @@ val TopBarContentHeight = 52.dp
  */
 val TopBarContentGap = 12.dp
 
-/**
- * How much of each end of the bar is spoken for, so a long title truncates
- * instead of running under what sits there.
- *
- * Only ever consumed through the larger of the two — see the title's padding.
- * They are kept apart rather than collapsed into one number because they
- * describe two different things, and the wordmark is the one that changes when
- * the logo or the Dev badge does.
- */
-private val BackInset = 54.dp
-private val WordmarkInset = 96.dp
-private val ActionsInset = 56.dp
-
 /** Between a filling accessory and the actions pill. */
 private val ACCESSORY_GAP = 8.dp
-
-/** What the leading end of the bar needs: a back button, or the wordmark. */
-private fun leadingInset(hasBack: Boolean): Dp = if (hasBack) BackInset else WordmarkInset
 
 /**
  * How far down the window the bar actually ends: the status bar inset it is
@@ -145,7 +112,7 @@ fun topBarHeight(): Dp =
 fun topBarContentPadding(): Dp = topBarHeight() + TopBarContentGap
 
 /**
- * The top bar's content — title, back affordance, actions — over no blur of its
+ * The top bar's content — back affordance, search, brand and actions — over no blur of its
  * own.
  *
  * The app mounts it with [transparentBackdrop] and [artworkPageChrome] on every
@@ -154,24 +121,17 @@ fun topBarContentPadding(): Dp = topBarHeight() + TopBarContentGap
  * is not. The bounded-pane path ([TopBarBlur] underneath, lower hairline, solid
  * fill under Reduce dynamic blur) is kept for previews only.
  *
- * Apple Music behaviour: the big in-list header owns the title at rest;
- * once the list scrolls, the small centered title fades in.
+ * Page titles belong to the content, never to the navigation chrome.
  */
 @Composable
 fun FrostedTopBar(
-    title: String,
-    // A lambda, not a value: this flips as a feed leaves its very top, and
-    // reading it in the caller would recompose the whole app on that frame of
-    // the scroll.
-    scrolled: () -> Boolean,
     modifier: Modifier = Modifier,
     /** Leaves the whole bar transparent so the page's own top gradient is the backdrop. */
     transparentBackdrop: Boolean = false,
-    /** Circular back surface and no collapsing title, for artwork-led pages. */
+    /** Circular back surface for artwork-led pages. */
     artworkPageChrome: Boolean = false,
     /** Source sampled by floating top-bar surfaces when liquid glass is off. */
     backButtonHazeState: HazeState? = null,
-    trailingTitle: String? = null,
     onBack: (() -> Unit)? = null,
     refreshing: Boolean = false,
     // A lambda, not a value: the drag changes every frame, and reading it in
@@ -191,11 +151,6 @@ fun FrostedTopBar(
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val useFloatingChrome = artworkPageChrome ||
         (LocalLiquidGlassEnabled.current && isGlassSupported())
-    val titleAlpha by animateFloatAsState(
-        targetValue = if (scrolled() || trailingTitle != null) 1f else 0f,
-        animationSpec = if (reduceAnimation) androidx.compose.animation.core.snap() else tween(220),
-        label = "topBarTitleAlpha",
-    )
     // Every bounded bar uses the same hairline, whether its pane is blurred or
     // solid. A transparent artwork page has no pane edge for a line to mark.
     val dividerColor by animateColorAsState(
@@ -218,99 +173,14 @@ fun FrostedTopBar(
                 } else Modifier,
             ),
     ) {
-        var trailingActionsWidthPx by remember { mutableIntStateOf(0) }
         val edge = if (useFloatingChrome) BAR_GUTTER else 4.dp
-        val density = LocalDensity.current
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(stableStatusBarInsets())
                 .height(TopBarContentHeight),
         ) {
-            // Pushed pages (playlists, albums, artists, sub-pages) fade in a
-            // compact centered title once the hero header scrolls off screen so
-            // users keep context without duplicating root tab headers.
-            if (onBack != null) {
-                val titleTint = if (LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur) {
-                    glassContentColor()
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-                val leadingClearance = BackInset + BAR_GUTTER
-                val measuredTrailingDp = with(density) { trailingActionsWidthPx.toDp() }
-                val trailingClearance = if (trailingActionsWidthPx > 0) {
-                    max(ActionsInset + 16.dp, measuredTrailingDp + edge + 8.dp)
-                } else {
-                    ActionsInset + 16.dp
-                }
-                val useSymmetricPadding = trailingClearance <= leadingClearance + 24.dp
-                val symmetricPadding = max(leadingClearance, trailingClearance)
-                AnimatedContent(
-                    targetState = trailingTitle,
-                    transitionSpec = {
-                        if (reduceAnimation) {
-                            androidx.compose.animation.EnterTransition.None togetherWith
-                                androidx.compose.animation.ExitTransition.None
-                        } else {
-                            (fadeIn(animationSpec = tween(260)) + slideInHorizontally(animationSpec = tween(260)) { it / 3 }) togetherWith
-                                (fadeOut(animationSpec = tween(200)) + slideOutHorizontally(animationSpec = tween(200)) { -it / 3 })
-                        }
-                    },
-                    label = "topBarTitleAnimation",
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .then(
-                            if (useSymmetricPadding) {
-                                Modifier.padding(horizontal = symmetricPadding)
-                            } else {
-                                Modifier.padding(start = leadingClearance, end = trailingClearance)
-                            },
-                        )
-                        .fillMaxWidth()
-                        .graphicsLayer { alpha = titleAlpha },
-                ) { trailing ->
-                    if (trailing != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = titleTint,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = trailing,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = titleTint,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = titleTint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = if (useSymmetricPadding) TextAlign.Center else TextAlign.Start,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-            // On a pushed page the back affordance is always visible, since
-            // there is no large in-list header to fall back on.
+            // Every pushed page retains its back affordance.
             if (onBack != null) {
                 if (useFloatingChrome) {
                     ArtworkPageBackButton(
@@ -375,12 +245,10 @@ fun FrostedTopBar(
                 if (useFloatingChrome) {
                     ArtworkPageActions(
                         hazeState = backButtonHazeState,
-                        modifier = Modifier.onSizeChanged { trailingActionsWidthPx = it.width },
                         content = actions,
                     )
                 } else {
                     Row(
-                        modifier = Modifier.onSizeChanged { trailingActionsWidthPx = it.width },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         actions()
