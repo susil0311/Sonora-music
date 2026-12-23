@@ -54,9 +54,12 @@ internal fun shouldShowBackToCurrentLine(
     lineCount: Int,
 ): Boolean = isSynced && pausedByUser && !picking && currentLine in 0 until lineCount
 
-/** Initial placement and reduced motion never travel through unrelated lyrics. */
+/** Only initial placement jumps; following and returning remain smooth in every effects mode. */
 internal fun shouldSnapLyricsFollow(
-    reduceMotion: Boolean,
     placed: Boolean,
     resuming: Boolean,
-): Boolean = reduceMotion || (!placed && !resuming)
+): Boolean = !placed && !resuming
+
+/** Reduced motion keeps the essential reading transition, without the long decorative travel. */
+internal fun lyricFollowDuration(reduceMotion: Boolean, normalMs: Int): Int =
+    if (reduceMotion) minOf(normalMs, 240) else normalMs

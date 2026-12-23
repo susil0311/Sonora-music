@@ -1859,7 +1859,7 @@ internal fun LyricsPanel(
     //
     // Kept apart from [scrollLine] on purpose: this leads, and the sweep must
     // not. Everything lit by the clock still goes through the real one.
-    val leadMs = if (reduceMotion) 0L else scrollLead(lines, activeRows.lastOrNull() ?: -1)
+    val leadMs = lyricFollowDuration(reduceMotion, scrollLead(lines, activeRows.lastOrNull() ?: -1).toInt()).toLong()
     val leadBoundary = if (boundaries != null) boundaries.currentBoundary(clock, leadMs) else boundary
     val leadLine = remember(lines, leadBoundary, boundary) {
         if (leadBoundary == boundary) scrollLine else activeLyricRows(lines, leadBoundary).firstOrNull() ?: -1
@@ -2008,7 +2008,7 @@ internal fun LyricsPanel(
             // Keep the same anchor whether the playback controls are visible or hidden.
             val visible = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetLine }
             when {
-                shouldSnapLyricsFollow(reduceMotion, placed, resuming) -> {
+                shouldSnapLyricsFollow(placed, resuming) -> {
                     listState.scrollToItem(targetLine, scrollOffset = -focusOffset(0))
                     // The row's height is only known once it is laid out, and
                     // centring needs half of it.
@@ -2021,9 +2021,9 @@ internal fun LyricsPanel(
                 // A visible row has a measured offset, so the list can ease
                 // directly to its reading position.
                 visible != null -> {
-                    val span = if (resuming) LYRIC_SETTLE_MS else leadMs.toInt()
+                    val span = if (resuming) lyricFollowDuration(reduceMotion, LYRIC_SETTLE_MS) else leadMs.toInt()
                     val distance = (visible.offset - focusOffset(visible.size)).toFloat()
-                    if (!resuming) run = ScrollRun(run.id + 1, distance, span)
+                    if (!resuming && !reduceMotion) run = ScrollRun(run.id + 1, distance, span)
                     // The same curve the rows catch up on. Two different
                     // curves and a row with no delay at all still trails the
                     // list it is sitting in, which is most of the way to
@@ -2045,7 +2045,7 @@ internal fun LyricsPanel(
                             ?.let {
                                 listState.animateScrollBy(
                                     value = (it.offset - focusOffset(it.size)).toFloat(),
-                                    animationSpec = tween(LYRIC_SETTLE_MS, easing = LYRIC_EASING),
+                                    animationSpec = tween(lyricFollowDuration(reduceMotion, LYRIC_SETTLE_MS), easing = LYRIC_EASING),
                                 )
                             }
                     }
@@ -2217,7 +2217,7 @@ internal fun LyricsPanel(
                     browsing -> BROWSING_ALPHA
                     else -> falloff[step]
                 },
-                animationSpec = if (reduceMotion || !active) snap() else tween(LYRIC_SETTLE_MS, easing = LYRIC_EASING),
+                animationSpec = if (!active) snap() else tween(lyricFollowDuration(reduceMotion, LYRIC_SETTLE_MS), easing = LYRIC_EASING),
                 label = "lyricAlpha",
             )
             if (line.isGap) {
@@ -2245,8 +2245,8 @@ internal fun LyricsPanel(
                 // reach the next line that is actually sung.
                 val swell by animateFloatAsState(
                     targetValue = if (isActive) 1f else 0f,
-                    animationSpec = if (reduceMotion || !active) snap() else tween(
-                        durationMillis = if (isActive) 400 else 350,
+                    animationSpec = if (!active) snap() else tween(
+                        durationMillis = lyricFollowDuration(reduceMotion, if (isActive) 400 else 350),
                         easing = LYRIC_EASING,
                     ),
                     label = "gapSwell",
@@ -2501,7 +2501,8 @@ internal fun LyricsPanel(
                     animateFloatAsState(
                         targetValue = if (wanted) 1f else 0f,
                         animationSpec = when {
-                            reduceMotion || !active -> snap()
+                            !active -> snap()
+                            reduceMotion -> tween(lyricFollowDuration(true, BACKING_OPEN_MS), easing = LYRIC_EASING)
                             wanted -> tween(BACKING_OPEN_MS, easing = LYRIC_EASING)
                             else -> tween(
                                 BACKING_CLOSE_MS,
@@ -2842,19 +2843,14 @@ private fun rememberSubLyricsReveal(target: List<LyricLine>?, trackKey: String):
     val progress = remember(trackKey) { Animatable(if (target != null) 1f else 0f) }
     val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     LaunchedEffect(target, trackKey, reduceMotion) {
-        if (reduceMotion) {
-            shown.value = target
-            progress.snapTo(if (target != null) 1f else 0f)
-            return@LaunchedEffect
-        }
         // Switching straight from romanized to translated closes the one
         // before opening the other, so two scripts never share the gap.
         if (shown.value != null && shown.value !== target && progress.value > 0f) {
-            progress.animateTo(0f, tween(SUB_LYRIC_CLOSE_MS, easing = FastOutSlowInEasing))
+            progress.animateTo(0f, tween(lyricFollowDuration(reduceMotion, SUB_LYRIC_CLOSE_MS), easing = FastOutSlowInEasing))
         }
         if (target != null) {
             shown.value = target
-            progress.animateTo(1f, tween(SUB_LYRIC_OPEN_MS, easing = LYRIC_EASING))
+            progress.animateTo(1f, tween(lyricFollowDuration(reduceMotion, SUB_LYRIC_OPEN_MS), easing = LYRIC_EASING))
         } else {
             shown.value = null
         }
@@ -3022,7 +3018,7 @@ private fun Modifier.lyricStripScroll(
  * The single lyric line above the scrubber.
  *
  * The line fades out as it nears its end, and the next one slides up in its
- * place — [AnimatedContent] carries the slide unless reduced motion is enabled.
+ * place — reduced motion uses a brief crossfade instead of the vertical slide.
  */
 @Composable
 private fun CurrentLyricLine(
@@ -3115,8 +3111,11 @@ private fun CurrentLyricLine(
         }
         AnimatedContent(
             targetState = Triple(index, current, text),
-            transitionSpec = {
-                val duration = if (reduceMotion) 0 else 340
+            transitionSpec = transition@{
+                val duration = lyricFollowDuration(reduceMotion, 340)
+                if (reduceMotion) {
+                    return@transition fadeIn(tween(duration)).togetherWith(fadeOut(tween(duration)))
+                }
                 // The arriving line is not faded in: each line's own dynamic
                 // fade (see the content below) has already taken the old line
                 // out, so the new one slides straight up at full strength.
@@ -3146,7 +3145,7 @@ private fun CurrentLyricLine(
                 val fade = ((end - start) * LYRIC_FADE_FRACTION)
                     .coerceIn(LYRIC_FADE_MIN_MS, LYRIC_FADE_MAX_MS)
                 val remaining = (end - clock.longValue).toFloat()
-                if (reduceMotion) 0.9f else 0.88f * (remaining / fade).coerceIn(0f, 1f)
+                0.88f * (remaining / fade).coerceIn(0f, 1f)
             }
             val fading = if (!itemInstrumental && swept != null && itemIndex == index && glow > 0.01f) {
                 Modifier.alphaLayerWithOutset(alpha = lineAlpha, outset = GLOW_ROOM)

@@ -9,13 +9,18 @@ import org.junit.Test
 class LyricsFollowTest {
 
     @Test
-    fun `reduced motion snaps while regular follow and resume animate`() {
-        assertTrue(shouldSnapLyricsFollow(reduceMotion = true, placed = true, resuming = true))
-        assertTrue(shouldSnapLyricsFollow(reduceMotion = true, placed = true, resuming = false))
-        assertTrue(shouldSnapLyricsFollow(reduceMotion = false, placed = false, resuming = false))
-        assertFalse(shouldSnapLyricsFollow(reduceMotion = false, placed = true, resuming = false))
-        assertFalse(shouldSnapLyricsFollow(reduceMotion = false, placed = false, resuming = true))
-        assertFalse(shouldSnapLyricsFollow(reduceMotion = false, placed = true, resuming = true))
+    fun `only initial placement snaps while following and returning stay smooth`() {
+        assertTrue(shouldSnapLyricsFollow(placed = false, resuming = false))
+        assertFalse(shouldSnapLyricsFollow(placed = true, resuming = false))
+        assertFalse(shouldSnapLyricsFollow(placed = false, resuming = true))
+        assertFalse(shouldSnapLyricsFollow(placed = true, resuming = true))
+    }
+
+    @Test
+    fun `reduced motion shortens essential lyric animation but never removes it`() {
+        assertEquals(400, lyricFollowDuration(reduceMotion = false, normalMs = 400))
+        assertEquals(240, lyricFollowDuration(reduceMotion = true, normalMs = 400))
+        assertEquals(180, lyricFollowDuration(reduceMotion = true, normalMs = 180))
     }
 
     @Test
