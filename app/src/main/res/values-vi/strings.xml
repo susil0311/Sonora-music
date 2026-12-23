@@ -1923,7 +1923,6 @@
     <string name="room_queue">Hàng đợi phòng</string>
     <string name="room_ready_to_listen">Sẵn sàng nghe nhạc</string>
     <string name="room_waiting_for_music">Đang chờ nhạc bắt đầu.</string>
-    <string name="room_whispers">Lời thì thầm</string>
     <string name="search_matches_count">%1$d / %2$d</string>
     <string name="secret_mixtape_caption">Anh ấy có gu riêng đấy. Tôi có bằng chứng cả đây. 🤭</string>
     <string name="secret_mixtape_eyebrow">Mặt A · Bài mở đầu đặc biệt</string>

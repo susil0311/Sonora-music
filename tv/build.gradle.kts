@@ -550,19 +550,8 @@ val replacedByTv: Set<String> = fileTree(tvJava) { include("**/*.kt") }.files
     .map { it.relativeTo(tvJava).invariantSeparatorsPath }
     .filter { File(phoneJava, it).isFile }
     .toSet()
-// Whispers is phone-only: TV has no inbox activity, biometric prompt, or
-// Firebase configuration. Compile the TV InboxEntry override instead and
-// leave the entire phone inbox implementation out of all TV variants.
-val phoneOnlySources = setOf(
-    "InboxActivity.kt",
-    "InboxCrypto.kt",
-    "InboxMedia.kt",
-    "InboxPush.kt",
-    "WhisperSession.kt",
-).map { "moe/susil/sonora/$it" }.toSet()
-val excludedPhoneSources = replacedByTv + phoneOnlySources
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     exclude { el ->
-        el.file.startsWith(phoneJava) && el.relativePath.pathString in excludedPhoneSources
+        el.file.startsWith(phoneJava) && el.relativePath.pathString in replacedByTv
     }
 }

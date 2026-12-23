@@ -1847,7 +1847,6 @@
     <string name="room_queue">파티 대기열</string>
     <string name="room_ready_to_listen">들을 준비 완료</string>
     <string name="room_waiting_for_music">음악이 시작되기를 기다리는 중.</string>
-    <string name="room_whispers">귓속말</string>
     <string name="search_matches_count">%1$d / %2$d</string>
     <string name="secret_mixtape_caption">개발자도 최애곡이 있답니다. 증거도 있어요. 🤭</string>
     <string name="secret_mixtape_eyebrow">Side A · 오프닝 트랙</string>

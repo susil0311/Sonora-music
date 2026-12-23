@@ -158,7 +158,6 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
     val song = state.playback.track
     val reduced = rememberMixtapeReduceMotion()
     val lightEffects by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val social = state.whispers?.social?.collectAsStateWithLifecycle()?.value
     // Use the already extracted palette, not a second image decode and a live blur.
     val shape = RoundedCornerShape(MidnightTokens.cardRadius)
     val colors = MaterialTheme.colorScheme
@@ -189,7 +188,7 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                         key(state.code, person.memberId) {
                             Box(partyArrival(person.memberId, reduced, 5.dp, scale = true,
                                 animate = person.memberId !in initialIds)) {
-                                ListenerFace(person, social, lerp(accent, Color.White, .5f), 34.dp, reduced || lightEffects)
+                                Portrait(person.displayName, person.avatarUrl, lerp(accent, Color.White, .5f), 34.dp)
                             }
                         }
                     }
@@ -255,26 +254,23 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
 }
 
 @Composable
-internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, openChat: () -> Unit, unread: Int, accent: Color) {
+internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, accent: Color) {
     val colors = MaterialTheme.colorScheme
     val foreground = colors.onSurface
     var queue by remember(state.code) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        listOf(stringResource(R.string.listen_together_invite), stringResource(R.string.room_whispers), stringResource(R.string.queue)).forEachIndexed { i, label ->
+        listOf(stringResource(R.string.listen_together_invite), stringResource(R.string.queue)).forEachIndexed { i, label ->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(MidnightTokens.artworkRadius))
                 .background(lerp(colors.surfaceContainerHigh, accent, .09f))
                 .border(1.dp, colors.outlineVariant.copy(alpha = .5f), RoundedCornerShape(MidnightTokens.artworkRadius))
                 .clickable(role = Role.Button) {
                     when (i) {
                         0 -> invite()
-                        1 -> openChat()
                         else -> queue = true
                     }
                 }.padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(38.dp).background(colors.surfaceContainerHighest, CircleShape), contentAlignment = Alignment.Center) {
-                    if (i == 1) ChatGlyph(foreground)
-                    else Icon(if (i == 0) SfIcons.Share else SfIcons.PlaylistPlay, null, Modifier.size(22.dp), tint = foreground)
-                    if (i == 1 && unread > 0) Badge(Modifier.align(Alignment.TopEnd).offset(10.dp, (-4).dp)) { Text(unread.toString()) }
+                    Icon(if (i == 0) SfIcons.Share else SfIcons.PlaylistPlay, null, Modifier.size(22.dp), tint = foreground)
                 }
                 Text(label, Modifier.padding(top = 4.dp), color = foreground, style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -286,10 +282,7 @@ internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, ope
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 state.playback.track?.let { Text("Now playing · " + it.title, fontWeight = FontWeight.Bold) }
-                val room = state.whispers
-                val social = room?.social?.collectAsStateWithLifecycle()?.value
-                if (room != null && social != null) VotePanel(state, room, social, rememberMixtapeReduceMotion())
-                else state.queue.items.drop((state.playback.queueIndex + 1).coerceAtLeast(0)).forEach { Text(it.title) }
+                state.queue.items.drop((state.playback.queueIndex + 1).coerceAtLeast(0)).forEach { Text(it.title) }
             }
         })
 }

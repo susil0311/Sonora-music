@@ -1997,7 +1997,6 @@
     <string name="room_playback_paused">Room is paused</string>
     <string name="room_host_play_prompt">Play a song in Sonora to begin.</string>
     <string name="room_waiting_for_music">Waiting for music to start.</string>
-    <string name="room_whispers">Whispers</string>
     <string name="room_queue">Party queue</string>
     <string name="appearance_motion_effects">Motion &amp; effects</string>
     <string name="appearance_player_layout">Player layout</string>

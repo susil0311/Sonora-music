@@ -487,20 +487,3 @@ private fun NearbyHistoryPanel() {
         dismissButton = { TextButton(onClick = { clear = false }) { Text(stringResource(android.R.string.cancel)) } })
 }
 
-@Composable
-internal fun NearbyDedicationPanel(state: ListenTogether.State) {
-    if (!state.local || state.playback.track == null || !state.canMessage) return
-    val people = state.members.filter { it.connected && it.memberId != state.you?.memberId }
-    if (people.isEmpty()) return
-    var open by remember(state.code) { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.party_nearby_dedicate))
-    }
-    if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text(stringResource(R.string.party_nearby_dedicate)) },
-        text = { Column { people.forEach { person ->
-            TextButton(onClick = { ListenTogether.dedicateNearby(person.memberId); open = false }, modifier = Modifier.fillMaxWidth()) {
-                Text(person.displayName)
-            }
-        } } }, confirmButton = {}, dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) } })
-}
-

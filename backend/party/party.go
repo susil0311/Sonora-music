@@ -509,9 +509,6 @@ func (p *PlaybackState) QueueToWire() map[string]interface{} {
 type Member struct {
 	roomRTTMs int64
 	roomRTTAtMs int64
-	whisperWindow      int64
-	whisperCount       int
-	ChatPublic         string  `json:"-"`
 	MemberId           string  `json:"memberId"`
 	UserId             string  `json:"userId"`
 	DeviceId           string  `json:"-"`
@@ -524,9 +521,6 @@ type Member struct {
 	LastSeenMs         int64   `json:"lastSeenMs"`
 	ControlBudget      float64 `json:"-"`
 	ControlBudgetAtMs  int64   `json:"-"`
-	SocialNoticeMs     int64   `json:"-"`
-	SocialBudget       float64 `json:"-"`
-	SocialBudgetAtMs   int64   `json:"-"`
 	FrameBudget        float64 `json:"-"`
 	FrameBudgetAtMs    int64   `json:"-"`
 }
@@ -546,10 +540,6 @@ func (m *Member) ToWire() map[string]interface{} {
 
 // Party holds members and playback state for a single room code.
 type Party struct {
-	Social     Social    `json:"-"`
-	ChatEpoch  string    `json:"-"`
-	Whispers   []Whisper `json:"-"`
-	directReceipts map[string][]DirectReceipt
 	mu         sync.Mutex
 	Code       string
 	Members    map[string]*Member
@@ -655,8 +645,6 @@ func (p *Party) Join(userId, deviceId, displayName string, avatarUrl *string, re
 		LastSeenMs:        now,
 		ControlBudget:     config.ControlRatePerSecond,
 		ControlBudgetAtMs: now,
-		SocialBudget:      12,
-		SocialBudgetAtMs:  now,
 		FrameBudget:       config.FrameRatePerSecond,
 		FrameBudgetAtMs:   now,
 	}
@@ -719,12 +707,7 @@ func (p *Party) Remove(memberId string) *Member {
 	if !ok {
 		return nil
 	}
-	if m.ChatPublic != "" {
-		p.ChatEpoch = randomHex(16)
-	}
-	p.forgetDirect(memberId)
 	delete(p.Members, memberId)
-	p.Social.forget(memberId)
 	if m.IsHost && len(p.Members) > 0 {
 		var successor *Member
 		for _, candidate := range p.Members {
@@ -758,13 +741,8 @@ func (p *Party) SpendControlBudget(member *Member) bool {
 	return true
 }
 
-// Both buckets are protected by the party lock. Chat cannot spend sync tokens.
 func (p *Party) SpendFrameBudget(m *Member) bool {
 	return spendTokens(&m.FrameBudget, &m.FrameBudgetAtMs, config.FrameRatePerSecond, config.FrameRatePerSecond)
-}
-
-func (p *Party) SpendSocialBudget(m *Member) bool {
-	return spendTokens(&m.SocialBudget, &m.SocialBudgetAtMs, 8, 12)
 }
 
 func spendTokens(tokens *float64, last *int64, rate, capacity float64) bool {

@@ -97,11 +97,6 @@ android {
     }
 
     defaultConfig {
-        for (key in listOf("google_app_id", "google_api_key", "gcm_defaultSenderId", "project_id")) {
-            val field = "WHISPERS_" + key.uppercase()
-            val config = System.getenv(field) ?: localProps.getProperty(field)
-            if (!config.isNullOrBlank()) resValue("string", key, config)
-        }
         manifestPlaceholders["partyHost"] = partyHost.lowercase()
         applicationId = "moe.susil.sonora"
         // 26 keeps reach wide; real-time blur (RenderEffect) kicks in on API 31+,
@@ -346,8 +341,6 @@ dependencies {
     // ProcessLifecycleOwner: whether the app is on screen, for the open-app count.
     implementation("androidx.lifecycle:lifecycle-process:2.8.7")
     // The scheduled check behind "Keep playlists updated"; see PlaylistSync.
-    implementation("androidx.biometric:biometric:1.1.0")
-    implementation("com.google.firebase:firebase-messaging:24.1.2")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.core:core-splashscreen:1.2.0")

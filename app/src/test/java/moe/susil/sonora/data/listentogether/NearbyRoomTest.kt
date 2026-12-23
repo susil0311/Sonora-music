@@ -75,15 +75,7 @@ class NearbyRoomTest {
         assertFalse(room.contains("guest"))
     }
 
-    @Test fun publicChatUsesAuthenticatedSender() {
-        val event = Whisper("message-id", "message", by = "host", name = "Impostor", text = "Hi")
-        room.command("guest", buildJsonObject {
-            put("type", "nearbyChat"); put("event", Json.encodeToJsonElement(Whisper.serializer(), event))
-        }, guest.receive)
-        val received = Json.decodeFromJsonElement(Whisper.serializer(), host.last("nearbyChat").getValue("event"))
-        assertEquals("guest", received.by)
-        assertEquals("Guest", received.name)
-    }
+
 
     @Test fun capacityAndKickAreEnforcedByHost() {
         val extra = Client()
@@ -120,7 +112,7 @@ class NearbyRoomTest {
         }
         val snap = room.freezeForTransfer()
         val successor = NearbyRoom("ABCDEF", "guest", "Guest", 3) { now + 5000 }
-        successor.restoreTransfer(snap, false, PartySocial())
+        successor.restoreTransfer(snap, false)
         val promoted = Client()
         assertTrue(successor.attach("guest", "Guest", promoted.receive))
         val welcome = promoted.last("welcome")
@@ -132,21 +124,7 @@ class NearbyRoomTest {
         assertFalse(successor.contains("host"))
     }
 
-    @Test fun democracyRanksUpcomingWithoutInterruptingCurrentTrack() {
-        select()
-        control("host", host, "setQueue") {
-            put("queue", Json.encodeToJsonElement(ListSerializer(PartyTrack.serializer()), listOf(track("video123"), track("video456"), track("video789"))))
-            put("queueIndex", 0)
-        }
-        fun social(id: String, client: Client, action: String, value: String) = room.command(id, buildJsonObject {
-            put("type", "social"); put("action", action); put("value", value)
-        }, client.receive)
-        social("host", host, "democracy", "true")
-        social("guest", guest, "vote", "video789")
-        val updated = Json.decodeFromJsonElement(PartyQueue.serializer(), host.last("queue").getValue("queue"))
-        assertEquals(listOf("video123", "video789", "video456"), updated.items.map { it.videoId })
-        assertEquals("video123", playback(host).track?.videoId)
-    }
+
     @Test fun zeroDurationDoesNotStopThePlayhead() {
         select(track = PartyTrack("video123", durationMs = 0))
         now = 2150
@@ -154,40 +132,7 @@ class NearbyRoomTest {
         assertEquals(2000L, playback(host).effectivePositionMs)
     }
 
-    @Test fun reconnectHistoryDoesNotRevealMessagesFromBeforeJoining() {
-        fun chat(id: String, client: Client, event: Whisper) {
-            now += 200
-            room.command(id, buildJsonObject {
-                put("type", "nearbyChat")
-                put("event", Json.encodeToJsonElement(Whisper.serializer(), event))
-            }, client.receive)
-        }
-        fun history(client: Client) = Json.decodeFromJsonElement(ListSerializer(Whisper.serializer()),
-            client.last("nearbyChatHistory").getValue("entries"))
 
-        val original = Whisper("first", "message", text = "Before the new listener")
-        chat("host", host, original)
-        val newcomer = Client()
-        assertTrue(room.attach("new", "New", newcomer.receive))
-        assertTrue(history(newcomer).isEmpty())
-        room.disconnect("guest", guest.receive)
-        chat("host", host, Whisper("second", "message", text = "While guest was away"))
-        chat("host", host, Whisper("react", "reaction", text = "❤️", target = "second"))
-        chat("host", host, Whisper("remove", "delete", target = "first"))
-        val resumed = Client()
-        assertTrue(room.attach("guest", "Guest", resumed.receive))
-        assertEquals(listOf("second"), history(resumed).map { it.id })
-        assertEquals("❤️", history(resumed).single().reactions["host"])
-        val before = resumed.messages.count { it["type"]?.jsonPrimitive?.content == "nearbyChat" }
-        chat("host", host, Whisper("second", "message", text = "Duplicate"))
-        assertEquals(before, resumed.messages.count { it["type"]?.jsonPrimitive?.content == "nearbyChat" })
-        assertEquals("While guest was away",
-            Json.decodeFromJsonElement(Whisper.serializer(), host.last("nearbyChat").getValue("event")).text)
-        room.disconnect("new", newcomer.receive)
-        val lateResume = Client()
-        assertTrue(room.attach("new", "New", lateResume.receive))
-        assertEquals(listOf("second"), history(lateResume).map { it.id })
-    }
 
     @Test fun disconnectedSlowMemberDoesNotDelayStart() {
         room.command("guest", buildJsonObject {

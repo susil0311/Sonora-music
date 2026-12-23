@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -45,15 +44,13 @@ func TestOperationsAuthenticationAndNoPrivateFields(t *testing.T) {
 
 func TestPublicHealthIndependentOfRoomReadiness(t *testing.T) {
 	t.Setenv("SONORA_ROOM_MAINTENANCE","true")
-	t.Setenv("SONORA_INBOX_DATABASE_URL","")
-	t.Setenv("SONORA_INBOX_FILE","")
 	draining.Store(false)
 	t.Cleanup(func(){draining.Store(false)})
 	mux:=http.NewServeMux();registerLanding(mux)
 	w:=httptest.NewRecorder()
 	mux.ServeHTTP(w,httptest.NewRequest("GET","/api/site/status",nil))
 	var h publicHealth
-	if w.Code!=200 || json.Unmarshal(w.Body.Bytes(),&h)!=nil || h.Rooms!="maintenance" || h.Whispers!="disabled" {t.Fatalf("bad service state: %s",w.Body)}
+	if w.Code!=200 || json.Unmarshal(w.Body.Bytes(),&h)!=nil || h.Rooms!="maintenance" {t.Fatalf("bad service state: %s",w.Body)}
 	w=httptest.NewRecorder();handleReadyz(w,httptest.NewRequest("GET","/readyz",nil))
 	if w.Code!=200 {t.Fatal("maintenance should not fail process readiness")}
 	w=httptest.NewRecorder();handleCreateParty(w,httptest.NewRequest("POST","/api/parties",nil))
@@ -61,13 +58,7 @@ func TestPublicHealthIndependentOfRoomReadiness(t *testing.T) {
 	draining.Store(true)
 	if serviceHealth().Rooms!="restarting" {t.Fatal("draining must take precedence")}
 }
-func TestStorageProbeFileAndDisabled(t *testing.T) {
-	t.Setenv("SONORA_INBOX_DATABASE_URL","")
-	t.Setenv("SONORA_INBOX_FILE","")
-	if probeStorage(context.Background()).State!="disabled" {t.Fatal("expected disabled")}
-	t.Setenv("SONORA_INBOX_FILE",t.TempDir()+"/inbox.json")
-	if probeStorage(context.Background()).State!="configured" {t.Fatal("expected configured file storage")}
-}
+
 func TestEmbeddedAssetConditionalRequest(t *testing.T) {
 	mux:=http.NewServeMux();registerLanding(mux)
 	w:=httptest.NewRecorder();mux.ServeHTTP(w,httptest.NewRequest("GET","/assets/site/premium.css",nil))

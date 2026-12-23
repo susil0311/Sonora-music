@@ -19,7 +19,7 @@ Sonora is an independent fork of [BitChord](https://github.com/kushagrasinghx/Bi
 
 ## Website and service operations
 
-The [Sonora website](https://sonora-music-production.up.railway.app/) includes interactive app previews, an online invite gateway and a [service status page](https://sonora-music-production.up.railway.app/status). The premium backend branch adds independent room and Whispers availability, cached database checks, a private read-only Control Center, bounded inbox work, and restart notifications. These changes are development features until deployed. See the [operator guide](backend/README.md#website-and-control-center) for Railway settings.
+The [Sonora website](https://sonora-music-production.up.railway.app/) includes interactive app previews, an online invite gateway and a [service status page](https://sonora-music-production.up.railway.app/status). The backend includes room availability, a private read-only Control Center, and restart notifications. These changes are development features until deployed. See the [operator guide](backend/README.md#website-and-control-center) for Railway settings.
 
 ## A closer look
 
@@ -109,12 +109,11 @@ Lossless playback and audio output quality depend on the recording, available so
 **Online rooms** use the configured Sonora server. **Nearby rooms (Android)** work on a directly connected local network or phone hotspot without a Google account or public room server.
 
 - Create a room, share an invite, synchronize playback and choose who can control the shared queue.
-- Chat in public room Whispers or, in supported online rooms, private Whispers. React, send playback moments, request songs, vote on the queue and run advisory polls.
 - Keep personal local playback private; rejoin an online room safely when you are ready to sync again.
 - Find nearby rooms using local-network discovery, optional Bluetooth discovery on supported Android devices, QR invitations or manual address entry. Verify the pairing code before admitting members.
 - Nearby rooms use encrypted peer connections, adaptive playback scheduling and drift correction. Members can see whether others are listening, buffering or paused.
 - Explicitly share a permitted local audio file with nearby listeners (temporary encrypted transfer, up to 24 MiB or one hour); each device resolves catalogue tracks through its own sources.
-- Hand hosting off to a connected listener when supported, or review compact session summaries. Active shared local audio cannot be handed off; nearby chat is not end-to-end encrypted against the host.
+- Hand hosting off to a connected listener when supported, or review compact session summaries. Active shared local audio cannot be handed off.
 
 [Join an online room](https://sonora-music-production.up.railway.app/listen-together) ·
 [Service status](https://sonora-music-production.up.railway.app/status) ·

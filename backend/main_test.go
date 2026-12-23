@@ -41,7 +41,6 @@ func setupTestServer() *httptest.Server {
 	mux.HandleFunc("GET /assets/sonora-logo.png", handleSonoraLogo)
 	mux.HandleFunc("GET /.well-known/assetlinks.json", handleAndroidAssetLinks)
 	mux.HandleFunc("GET /ws/parties/{code}", handleWebSocket)
-	mux.HandleFunc("GET /ws/parties/{code}/chat", handleWebSocket)
 
 	return httptest.NewServer(corsMiddleware(mux))
 }
@@ -635,7 +634,7 @@ func TestLandingJoin(t *testing.T) {
 func TestLandingAssets(t *testing.T) {
 	mux := http.NewServeMux()
 	registerLanding(mux)
-	for _, name := range []string{"mun-andhi.webp", "screen-home.webp", "screen-integrations.webp", "screen-library.webp", "screen-pipeline.webp", "screen-player.webp", "screen-together.webp", "screen-whispers.webp", "stan.webp", "apple-canvas.mp4", "mun-andhi.mp4", "lyrics-55.mp4", "screen-player.jpg", "apple-canvas.jpg", "lyrics-55.jpg", "support.svg", "stan.mp3", "availability.js", "experience.js", "invite-qr.js", "operations.js", "home.css", "home.js", "theme.js", "site-polish.css", "premium.css", "status.js", "invite.js", "no-script.css", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
+	for _, name := range []string{"mun-andhi.webp", "screen-home.webp", "screen-integrations.webp", "screen-library.webp", "screen-pipeline.webp", "screen-player.webp", "screen-together.webp", "stan.webp", "apple-canvas.mp4", "mun-andhi.mp4", "lyrics-55.mp4", "screen-player.jpg", "apple-canvas.jpg", "lyrics-55.jpg", "support.svg", "stan.mp3", "availability.js", "experience.js", "invite-qr.js", "operations.js", "home.css", "home.js", "theme.js", "site-polish.css", "premium.css", "status.js", "invite.js", "no-script.css", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
 		req := httptest.NewRequest(http.MethodGet, "/assets/site/"+name, nil)
 		req.Header.Set("Range", "bytes=0-15")
 		res := httptest.NewRecorder()
@@ -662,7 +661,7 @@ func TestHomeTourAndPrivacy(t *testing.T) {
 		res := httptest.NewRecorder()
 		mux.ServeHTTP(res, req)
 		body := res.Body.String()
-		for _, key := range []string{"lyrics", "canvas", "library", "home", "player", "pipeline", "integrations", "together", "whispers"} {
+		for _, key := range []string{"lyrics", "canvas", "library", "home", "player", "pipeline", "integrations", "together"} {
 			if !strings.Contains(body, `data-screen="`+key+`"`) || !strings.Contains(body, `id="`+key+`-info"`) {
 				t.Errorf("Missing tour choice or caption for %s", key)
 			}

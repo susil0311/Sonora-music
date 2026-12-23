@@ -1989,7 +1989,6 @@
     <string name="room_queue">คิวปาร์ตี้</string>
     <string name="room_ready_to_listen">พร้อมฟังแล้ว</string>
     <string name="room_waiting_for_music">กำลังรอให้เพลงเริ่มเล่น</string>
-    <string name="room_whispers">เสียงกระซิบ</string>
     <string name="search_matches_count">%1$d / %2$d</string>
     <string name="secret_mixtape_caption">เขาก็มีมุมอ่อนไหวนะ ผมมีหลักฐานด้วย 🤭</string>
     <string name="secret_mixtape_eyebrow">หน้า A · เพลงเปิดรายการ</string>

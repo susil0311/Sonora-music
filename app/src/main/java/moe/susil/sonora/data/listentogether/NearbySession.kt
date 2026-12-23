@@ -596,9 +596,8 @@ internal class NearbySession private constructor(
             val tickets = value.getValue("tickets").jsonObject.mapValues { it.value.jsonPrimitive.content.bytes() }
             require(tickets.size <= 10 && tickets.values.all { it.size == 32 } &&
                 tickets.keys == snap.members.map { it.memberId }.filter { it != id }.toSet())
-            val social = transferJson.decodeFromJsonElement(PartySocial.serializer(), value.getValue("social"))
             ready.restored = NearbyRoom(code, id, name, snap.maxMembers, SystemClock::elapsedRealtime).apply {
-                restoreTransfer(snap, value["locked"]?.jsonPrimitive?.booleanOrNull == true, social)
+                restoreTransfer(snap, value["locked"]?.jsonPrimitive?.booleanOrNull == true)
             }
             ready.tickets = tickets
             outgoing.trySend(frame("migrationPrepared") { put("token", ready.token) })
@@ -642,7 +641,6 @@ internal class NearbySession private constructor(
             recipient.send(frame("migrationState") {
                 put("token", token); put("party", transferJson.encodeToJsonElement(PartySnapshot.serializer(), snapshot))
                 put("locked", localRoom.transferLocked())
-                put("social", transferJson.encodeToJsonElement(PartySocial.serializer(), localRoom.transferSocial()))
                 put("tickets", buildJsonObject { tickets.forEach { (member, key) -> put(member, key.b64()) } })
             })
             check(withTimeoutOrNull(8_000) { replies.receive() }?.str("type") == "migrationPrepared") { "New host could not prepare the room." }

@@ -21,10 +21,6 @@
   at a time. Progress retries back off and do not run when offline.
 - Download recovery preserves cancellation, and the manager coalesces tiny
   progress increments and honors the existing reduced-motion preference.
-- Whisper request admission now releases canceled lock waiters, including
-  live socket authentication. Typing responses write outside the lock.
-  PostgreSQL updates skip unchanged JSONB values.
-
 ## Validate on a device and staging server
 
 No compilation, automated tests, benchmarks, or deployment verification was
@@ -33,6 +29,5 @@ disablement during an upgrade, rapid skips and repeats, manual retry, short
 recordings, pause/seek, Wi-Fi/cellular handoff, and slow/downloaded playback.
 Confirm history registration survives audio/video swaps without duplicate
 entries, and that downloads continue after a canceled worker or app restart.
-Check the Whisper inbox on a congested database and verify existing message
-delivery, typing, and live connections. Compare actual startup, upgrade
+Compare actual startup, upgrade
 latency, memory, and request rates against the previous build.

@@ -99,7 +99,7 @@ func handleLandingAsset(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/svg+xml")
 	case "apple-canvas.mp4", "mun-andhi.mp4", "lyrics-55.mp4":
 		w.Header().Set("Content-Type", "video/mp4")
-	case "mun-andhi.webp", "screen-home.webp", "screen-integrations.webp", "screen-library.webp", "screen-pipeline.webp", "screen-player.webp", "screen-together.webp", "screen-whispers.webp", "stan.webp":
+	case "mun-andhi.webp", "screen-home.webp", "screen-integrations.webp", "screen-library.webp", "screen-pipeline.webp", "screen-player.webp", "screen-together.webp", "stan.webp":
 		w.Header().Set("Content-Type", "image/webp")
 	case "apple-canvas.jpg", "screen-player.jpg", "lyrics-55.jpg":
 		w.Header().Set("Content-Type", "image/jpeg")

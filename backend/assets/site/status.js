@@ -25,8 +25,8 @@
       };
       $('status-title').textContent = Object.hasOwn(titles, data.rooms) ? titles[data.rooms] : 'Status could not be verified';
       $('status-description').textContent = data.rooms === 'maintenance' ? 'Existing rooms may continue listening.' :
-        Object.hasOwn(titles, data.rooms) ? 'Online rooms and Whispers are checked separately.' : 'The service returned an unrecognized status.';
-      state('site-state',data.website); state('room-state',data.rooms); state('inbox-state',data.whispers);
+        Object.hasOwn(titles, data.rooms) ? 'Online room availability is checked separately from the website.' : 'The service returned an unrecognized status.';
+      state('site-state',data.website); state('room-state',data.rooms);
       $('room-count').textContent = data.parties;
       $('member-count').textContent = data.members;
       $('status-updated').textContent = 'Checked ' + new Date().toLocaleTimeString();
@@ -34,7 +34,7 @@
       $('status-card').dataset.healthy = 'false';
       $('status-title').textContent = 'Status could not be verified';
       $('status-description').textContent = 'Could not contact the service. Counts show the last known snapshot.';
-      ['site-state','room-state','inbox-state'].forEach(id => state(id,'unknown'));
+      ['site-state','room-state'].forEach(id => state(id,'unknown'));
       $('status-updated').textContent = 'Last known counts';
     } finally { busy = false; refresh.disabled = false; }
   }

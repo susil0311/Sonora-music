@@ -110,19 +110,19 @@ internal fun SessionCard(summary: SessionRecap, close: () -> Unit, save: () -> U
                             val headline = when (page) {
                                 0 -> "$duration together"
                                 1 -> top.title
-                                else -> summary.favourite ?: "Our highlights"
+                                else -> "Our highlights"
                             }
                             Text(when (page) {
                                 0 -> "OUR SESSION"
                                 1 -> "MOST PLAYED"
-                                else -> if (summary.favourite != null) "MOST REACTED TO" else "SESSION HIGHLIGHTS"
+                                else -> "SESSION HIGHLIGHTS"
                             }, color = ink, fontSize = 12.sp, letterSpacing = 2.sp)
                             Text(headline, fontSize = 26.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             val details = when (page) {
                                 0 -> listOf("${summary.people.size} listeners  ·  ${summary.plays} plays  ·  ${summary.tracks.size} songs")
                                 1 -> listOf(top.artist, "${summary.playCounts[top.videoId] ?: 1} plays")
-                                else -> summary.moments.ifEmpty { summary.tracks.takeLast(3).map { it.title } }
+                                else -> summary.tracks.takeLast(3).map { it.title }
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 details.forEach {

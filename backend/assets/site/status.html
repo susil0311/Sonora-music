@@ -30,11 +30,10 @@
   </div>
   <section id="status-card" class="status-card" data-healthy="{{eq .Rooms "available"}}">
     <h2 id="status-title">{{statusTitle .Rooms}}</h2>
-    <p id="status-description" role="status">{{if eq .Rooms "maintenance"}}Existing rooms may continue listening.{{else}}Online rooms and Whispers are checked separately.{{end}}</p>
+    <p id="status-description" role="status">{{if eq .Rooms "maintenance"}}Existing rooms may continue listening.{{else}}Online room availability is checked separately from the website.{{end}}</p>
     <div class="service-list">
       <div><span>Website</span><strong id="site-state" data-state="{{.Website}}">{{statusLabel .Website}}</strong></div>
       <div><span>Online rooms</span><strong id="room-state" data-state="{{.Rooms}}">{{statusLabel .Rooms}}</strong></div>
-      <div><span>Whispers inbox</span><strong id="inbox-state" data-state="{{.Whispers}}">{{statusLabel .Whispers}}</strong></div>
     </div>
     <div class="status-metrics">
       <div><strong id="room-count">{{.Parties}}</strong>Active rooms</div>

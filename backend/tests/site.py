@@ -41,7 +41,7 @@ with sync_playwright() as playwright:
             page.evaluate('document.fonts.ready')
             expect(page.locator('h1')).to_have_count(1)
             expect(page.locator('#theme')).to_be_visible()
-            for selector in ['header .brand', '#theme', '.menu-toggle', 'h1', '.cells', '.screen-switch', '.whispers-show', '.demo-message']:
+            for selector in ['header .brand', '#theme', '.menu-toggle', 'h1', '.cells', '.screen-switch', '.room-show']:
                 el = page.locator(selector)
                 if el.is_visible():
                     rect = el.bounding_box()
@@ -75,9 +75,9 @@ with sync_playwright() as playwright:
                 expect(page.locator('dialog[open], #zoom-screen, #lightbox')).to_have_count(0)
                 for event in ('contextmenu', 'dragstart'):
                     assert not phone.evaluate('(el, type) => el.dispatchEvent(new Event(type, {cancelable:true}))', event)
-                page.locator('[data-screen=whispers]').click()
+                page.locator('[data-screen=together]').click()
                 expect(shot).to_be_hidden()
-                expect(page.locator('[data-preview=whispers]')).to_be_visible()
+                expect(page.locator('[data-preview=together]')).to_be_visible()
             else:
                 expect(page.locator('#nearby-guide')).to_contain_text('Nearby invitations must be opened in the app')
             print('Checked', width, path)
@@ -89,22 +89,6 @@ with sync_playwright() as playwright:
     page.goto(base + '/listen-together')
     page.locator('#theme').click()
     expect(page.locator('html')).to_have_attribute('data-theme', 'light')
-    message = page.locator('.demo-message input')
-    message.click()
-    expect(message).to_be_focused()
-    expect(message).to_have_css('outline-style', 'none')
-    message.fill('Room example')
-    message.press('Enter')
-    page.locator('.chat-tabs button').last.click()
-    expect(page.locator('.sent-list')).not_to_contain_text('Room example')
-    message.click()
-    expect(message).to_be_focused()
-    expect(message).to_have_css('outline-style', 'none')
-    message.fill('Private example')
-    message.press('Enter')
-    page.locator('.chat-tabs button').first.click()
-    expect(page.locator('.sent-list')).to_contain_text('Room example')
-    expect(page.locator('.sent-list')).not_to_contain_text('Private example')
     field = page.locator('#room-code')
     field.fill('abc')
     page.locator('form button').click()

@@ -151,6 +151,7 @@ function syncLyrics(media) {
     }
   }
   toggle.hidden = false;
+  toggle.hidden = false;
   toggle.onclick = () => document.querySelector('.play').click();
   for (const event of ['play','pause','seeked','ended']) media.addEventListener(event, update);
   reduced.addEventListener('change', paint);
@@ -422,36 +423,12 @@ for (const video of demos) {
 
 // Local animation only. A demo never connects to the room server.
 let roomTimer, roomPaused = false, roomStarted = false, elapsed = 0;
-const conversation = [
-  ['Mira','This part gets me every time'],
-  ['Arjun','Turn it up 🎧'],
-  ['You','Straight back to college 🥹'],
-  ['Mira','Hosanna next?'],
-  ['You','Added it to the queue ❤️']
-];
-function heart() {
-  if (conserve()) return;
-  const note = document.createElement('span');
-  note.className = 'heart';
-  note.textContent = '❤️';
-  note.setAttribute('aria-hidden','true');
-  roomDemo.append(note);
-  setTimeout(() => note.remove(), 1500);
-}
 function tickRoom() {
   elapsed++;
   const seconds = (84 + elapsed) % 355;
   roomDemo.querySelector('time').textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0');
   roomDemo.style.setProperty('--progress', seconds / 355 * 100 + '%');
-  if (elapsed % 4 === 0) {
-    const [name, message] = conversation[elapsed / 4 % conversation.length];
-    const bubble = roomDemo.querySelector('.chat-line span');
-    const sender = document.createElement('b');
-    sender.textContent = name;
-    bubble.replaceChildren(sender, ' ' + message);
-    if (!conserve()) bubble.animate?.([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],250);
-  }
-  if (elapsed % 12 === 3) heart();
+
 }
 function refreshRoom() {
   if (!roomDemo) return;
@@ -464,19 +441,13 @@ function refreshRoom() {
 }
 if (roomDemo) {
   const toggle = roomDemo.querySelector('.demo-toggle');
-  const react = roomDemo.querySelector('.chat-line button');
-  toggle.hidden = react.hidden = false;
+  toggle.hidden = false;
   toggle.onclick = () => {
     roomPaused = !(roomPaused || (conserve() && !roomStarted));
     roomStarted = true;
     refreshRoom();
   };
-  react.onclick = () => {
-    heart();
-    react.textContent = '💖';
-    clearTimeout(react.reset);
-    react.reset = setTimeout(() => { react.textContent = '❤️'; }, 1400);
-  };
+
 }
 const observed = [...demos, roomDemo, document.querySelector('.devices'), document.querySelector('.lyrics')].filter(Boolean);
 if ('IntersectionObserver' in window) {

@@ -1984,7 +1984,6 @@
     <string name="room_queue">パーティーキュー</string>
     <string name="room_ready_to_listen">聴く準備ができました</string>
     <string name="room_waiting_for_music">音楽が始まるのを待っています。</string>
-    <string name="room_whispers">Whispers</string>
     <string name="search_matches_count">%1$d / %2$d</string>
     <string name="secret_mixtape_caption">開発者にも推し曲があるんです。証拠は押さえてありますよ 🤭</string>
     <string name="secret_mixtape_eyebrow">Side A · 注目の一曲</string>

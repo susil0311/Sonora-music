@@ -10,7 +10,7 @@
     <string name="party_nearby_refresh">Refresh</string>
     <string name="party_nearby_empty">Looking for rooms… Make sure your friend is on the same network and has started a nearby room.</string>
     <string name="party_nearby_room_code">Room %1$s · Tap to join</string>
-    <string name="party_nearby_audio_note">Playback controls, queue and room chat travel directly between devices. Online streams still need internet. Local device playback stays private unless the host explicitly shares an audio file. The room ends when the host leaves unless they hand hosting to another listener.</string>
+    <string name="party_nearby_audio_note">Playback controls and queue updates travel directly between devices. Online streams still need internet. Local device playback stays private unless the host explicitly shares an audio file. The room ends when the host leaves unless they hand hosting to another listener.</string>
     <string name="party_nearby_active">Nearby session · Local network</string>
     <string name="party_nearby_approve">Approve listener</string>
     <string name="party_nearby_confirm">Confirm nearby host</string>
@@ -52,6 +52,5 @@
     <string name="party_nearby_history">Recent nearby sessions</string>
     <string name="party_nearby_history_summary">%1$d plays · %2$d listeners · %3$d min</string>
     <string name="party_nearby_history_clear">Clear nearby history</string>
-    <string name="party_nearby_history_clear_help">Remove the saved summaries from this device. Chat and audio are not saved in these summaries.</string>
-    <string name="party_nearby_dedicate">Dedicate this song</string>
+    <string name="party_nearby_history_clear_help">Remove the saved summaries from this device. Audio is not saved in these summaries.</string>
 </resources>

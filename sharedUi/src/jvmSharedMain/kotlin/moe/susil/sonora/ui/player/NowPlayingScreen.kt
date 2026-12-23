@@ -997,9 +997,6 @@ fun NowPlayingScreen(
      * rather than a still of it.
      */
     onLiveCanvasChanged: (Boolean) -> Unit = {},
-    roomAction: (@Composable () -> Unit)? = null,
-    roomLyricAction: (@Composable (String) -> Unit)? = null,
-    roomReactions: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
     playRequested: Boolean = isPlaying,
     allowTransportWhileLoading: Boolean = false,
@@ -1983,7 +1980,6 @@ fun NowPlayingScreen(
             onOpenOutput = openAudioOutput,
             onListenTogether = onListenTogether,
             onOpenListenTogetherMembers = openListenTogetherMembers,
-            roomAction = roomAction,
         )
         // Keep the current output caption visible in every state, except on
         // a phone on its side: its left column is only a phone's width tall,
@@ -2731,7 +2727,6 @@ fun NowPlayingScreen(
                                         !lyricPicker.overBudget,
                                     onCancel = lyricPicker.cancel,
                                     onShare = lyricPicker.share,
-                                    roomAction = roomLyricAction,
                                     selectedText = lyricPicker.picks.sorted().mapNotNull { lyrics?.getOrNull(it)?.text }.joinToString("\n"),
                                     hazeState = queueHaze,
                                 )
@@ -4144,11 +4139,6 @@ fun NowPlayingScreen(
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (roomReactions != null && !videoMode && !queueOpen && !lyricsOpen) {
-                                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp)) {
-                                    roomReactions()
-                                }
-                            }
                             // Measured stats stay on the sleeve's bottom centre. They
                             // fade away with Spotify's lower control deck rather than
                             // following the compact credits to the bottom edge.
@@ -4531,7 +4521,6 @@ fun NowPlayingScreen(
                                         !lyricPicker.overBudget,
                                     onCancel = lyricPicker.cancel,
                                     onShare = lyricPicker.share,
-                                    roomAction = roomLyricAction,
                                     selectedText = lyricPicker.picks.sorted().mapNotNull { lyrics?.getOrNull(it)?.text }.joinToString("\n"),
                                     hazeState = queueHaze,
                                     modifier = Modifier.align(Alignment.BottomCenter),

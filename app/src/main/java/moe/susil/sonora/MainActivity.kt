@@ -1372,19 +1372,6 @@ private fun SonoraApp(
     val selectionPending = queueStartPending || boundedStartPending
     val playPauseBusy = player.isLoading || awaitingPartyStart || selectionPending
     val playPauseRequested = player.playRequested || selectionPending
-    val partyPresence = when {
-        privateRoomPlayback -> "paused"
-        player.isLoading -> "buffering"
-        player.isPlaying -> "listening"
-        else -> "paused"
-    }
-    LaunchedEffect(partyState.whispers, partyState.canMessage, partyPresence) {
-        val room = partyState.whispers ?: return@LaunchedEffect
-        if (partyState.canMessage) {
-            kotlinx.coroutines.delay(350)
-            ListenTogether.social(room, "presence", partyPresence)
-        }
-    }
     // Listening in a party whose host has taken the controls. Read once here
     // and handed to every surface, so the player, the mini player and the glass
     // bar can never disagree about whether this device may drive the music.
@@ -3104,17 +3091,6 @@ private fun SonoraApp(
         NowPlayingScreen(
             song = displayedSong,
             playedBy = playedBy,
-            roomReactions = if (!reducePlayerMotion && partyState.canMessage) ({
-                partyState.whispers?.let { moe.susil.sonora.ui.screens.ArtworkReactions(it) }
-            }) else null,
-            roomAction = if (partyState.whispers != null) ({
-                moe.susil.sonora.ui.screens.WhispersEntry(partyState, player = true)
-            }) else null,
-            roomLyricAction = if (partyState.whispers != null && partyState.canSyncPlayback &&
-                partyState.playback.track?.videoId == displayedSong.videoId
-            ) ({ text ->
-                moe.susil.sonora.ui.screens.DedicateLyric(partyState, displayedSong.videoId, text)
-            }) else null,
             accountName = account?.name,
             windowWidth = windowWidth,
             windowHeight = windowHeight,
@@ -5093,7 +5069,6 @@ private fun SonoraApp(
                             // Not on a release page, whose pill already carries
                             // three of its own controls — Apple Music leaves the
                             // profile off its album pages too.
-                            if (route == null && detail == null && selectedTab == TAB_HOME) InboxHomeButton()
                             if (detail == null) TopBarAccountButton(
                                 account = account,
                                 onClick = {
@@ -5473,15 +5448,6 @@ private fun SonoraApp(
                 likeStatus = likeStatusOf(song),
                 onPlayNext = { playNext(song); songActions = null },
                 onAddToQueue = { addToQueue(song); songActions = null },
-                onRequestSong = if (partyState.canSyncPlayback && partyState.whispers != null &&
-                    song.videoId.matches(Regex("[A-Za-z0-9_-]{11}"))
-                ) ({
-                    val sent = partyState.whispers?.let {
-                        ListenTogether.whisper(it, "request", trackId = song.videoId, title = song.title, artist = song.artist)
-                    } == true
-                    Toast.makeText(context, if (sent) "Sending request…" else "Chat unavailable", Toast.LENGTH_SHORT).show()
-                    songActions = null
-                }) else null,
                 onStartRadio = { startRadio(song); songActions = null },
                 onSetRingtone = {
                     songActions = null

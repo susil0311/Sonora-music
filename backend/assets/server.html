@@ -45,7 +45,6 @@
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></symbol>
   <symbol id="i-nearby" viewBox="0 0 24 24"><path d="M3 8a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0m-9 4a4 4 0 0 1 6 0"/><circle cx="12" cy="20" r="1"/></symbol>
   <symbol id="i-soundprint" viewBox="0 0 24 24"><path d="M3 10v4m3-7v10m3-13v16m3-12v8m3-10v12m3-9v6m3-4v2"/></symbol>
-  <symbol id="i-whispers" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4zM7 9h10M7 13h6"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6m6 4v6"/></symbol>
   <symbol id="i-tv" viewBox="0 0 24 24"><path d="M2 4h20v13H2zM8 21h8M12 17v4"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6 2h12v20H6zM11 18h2"/></symbol>
@@ -110,7 +109,7 @@
       <p>Nearby invitations must be opened in the app. Streaming catalogue tracks may still require internet.</p>
     </article>
   </section>
-  <section id="whispers" class="wrap section">{{template "whispers"}}</section>
+  <section id="room-preview" class="wrap section">{{template "roomPreview"}}</section>
   {{else}}
   <section class="hero wrap" aria-labelledby="title">
     <div class="copy">
@@ -165,8 +164,8 @@
       <article class="spot spot-1">
         <svg aria-hidden="true"><use href="#i-together"/></svg>
         <h3>Listen Together</h3>
-        <p>Share an online queue, request songs, vote and chat with friends in Whispers.</p>
-        <div class="sync-pair" aria-hidden="true"><img loading="lazy" alt="" src="/assets/site/screen-together.webp"><img loading="lazy" alt="" src="/assets/site/screen-whispers.webp"></div>
+        <p>Share a queue and keep playback synchronized with friends.</p>
+        <div class="sync-pair" aria-hidden="true"><img loading="lazy" alt="" src="/assets/site/screen-together.webp"></div>
       </article>
       <article>
         <svg aria-hidden="true"><use href="#i-nearby"/></svg>
@@ -217,22 +216,11 @@
         <div hidden class="app-preview" data-preview="together">
           <strong>‹　 Listen Together</strong>
           <div class="mini-art"><span>●　In sync</span><b>Afterglow</b>Mira Lane<progress value="43" max="100">43%</progress></div>
-          <div class="mini-tabs"><span>Invite</span><a href="#whispers">Whispers</a><span>Queue</span></div>
-          <div class="mini-row">Anya <small>Save this one for later?</small></div>
+          <div class="mini-tabs"><span>Invite</span><span>Queue</span></div>
+          <div class="mini-row">Anya <small>Connected</small></div>
           <div class="mini-row">Room code <small>•••　•••</small></div>
           <div class="mini-row">Host controls　＋</div>
           <div class="mini-row">3 listening <small>You · Anya · Arjun</small></div>
-        </div>
-        <div hidden class="app-preview" data-preview="whispers">
-          <strong>Whispers</strong><small>●　3 online</small>
-          <div class="mini-tabs"><b>Room</b><a href="#whispers">Private · 1</a></div>
-          <div class="mini-row">♫　Afterglow · Mira Lane</div>
-          <small>Encrypted on updated apps</small>
-          <div class="mini-row">Arjun <small>Headphones on?</small></div>
-          <div class="mini-row mine">Of course　🎧</div>
-          <div class="mini-row">Anya <small>Save this one for later?</small></div>
-          <div class="mini-row mine">Already saved it　✓</div>
-          <a class="mini-row" href="#whispers">Try a message　 ↗</a>
         </div>
         <img id="tour-screen" hidden alt="" draggable="false" decoding="async">
       </div>
@@ -249,14 +237,12 @@
           <button type="button" data-screen="pipeline" aria-pressed="false"><svg aria-hidden="true"><use href="#i-pipeline"/></svg>Audio Pipeline</button>
           <button type="button" data-screen="integrations" aria-pressed="false"><svg aria-hidden="true"><use href="#i-integrations"/></svg>Integrations</button>
           <button type="button" data-screen="together" aria-pressed="false"><svg aria-hidden="true"><use href="#i-together"/></svg>Listen Together</button>
-          <button type="button" data-screen="whispers" aria-pressed="false"><svg aria-hidden="true"><use href="#i-whispers"/></svg>Whispers</button>
         </div>
         <div class="page-dots" aria-hidden="true"></div>
         <div aria-live="polite">
           <p id="lyrics-info">Follow the word-synced lyrics as each word lights up.</p>
           <p id="integrations-info" hidden>Connect Spotify to load your playlists or show what you’re playing on Discord.</p>
           <p id="together-info" hidden>Preview the new room with a shared queue, sync status and host controls.</p>
-          <p id="whispers-info" hidden>Preview room and private chats. Send a song moment, react with emoji or request the next song.</p>
           <p id="canvas-info" hidden>Watch the cover of “Moth To A Flame” come to life with animated artwork from Apple Music.</p>
           <p id="library-info" hidden>Your liked songs, playlists, downloads and local files live side by side. See your listening time at a glance.</p>
           <p id="home-info" hidden>Pick a mood, find a podcast or sign in to bring your YouTube Music library into Sonora.</p>
@@ -308,7 +294,7 @@
   </section>
   <dialog id="immersive" aria-label="Stan synced lyrics"></dialog>
 
-  <section id="whispers" class="wrap section">{{template "whispers"}}</section>
+  <section id="room-preview" class="wrap section">{{template "roomPreview"}}</section>
 
   <section class="wrap section" aria-label="Shareable cards and Replay">
     <div class="showcase-duo">
@@ -435,7 +421,7 @@
         <p>Play local songs and available offline downloads. Nearby rooms can work without a public room server; online catalogue streaming and recognition matching may still require internet access.</p>
       </details>
       <details class="answer"><summary>Is my data private?</summary>
-        <p>Recognition history stays on your device, and optional retry queues a fingerprint, not a recording. Listening statistics may be backed up or shared if you enable those features. Online and nearby chat have different encryption properties. <a href="/privacy">Privacy details</a></p>
+        <p>Recognition history stays on your device, and optional retry queues a fingerprint, not a recording. Listening statistics may be backed up or shared if you enable those features. <a href="/privacy">Privacy details</a></p>
       </details>
       <details class="answer"><summary>Can I start a nearby room without signing in?</summary>
         <p>Yes, on compatible Android builds. Choose Nearby in Listen Together, connect to the same private network or hotspot and verify the pairing code. Use the app for nearby invitations.</p>
@@ -451,20 +437,20 @@
 {{if development}}<script src="/assets/site/availability.js?v=2" defer></script>{{end}}
 </body>
 </html>
-{{define "whispers"}}
-<div class="whispers-show">
+{{define "roomPreview"}}
+<div class="room-show">
   <div>
-    <div class="eyebrow"><svg aria-hidden="true"><use href="#i-whispers"/></svg> Listen Together &amp; Whispers</div>
+    <div class="eyebrow">Listen Together</div>
     <h2>One queue.<br><em>Shared moments.</em></h2>
-    <p>Send a timestamp to the room or switch to a private conversation. Your friends stay in sync online or on nearby Wi-Fi.</p>
+    <p>Your friends stay in sync online or on nearby Wi-Fi, with a shared queue and playback controls.</p>
     <div class="actions">
       <a class="button primary" href="/listen-together">Join a room <svg aria-hidden="true"><use href="#arrow"/></svg></a>
     </div>
-    <small>Interactive preview · No real messages are sent.</small>
+    <small>Interactive playback preview.</small>
   </div>
   <div class="room-demo" role="group" aria-label="Simulated listening room">
     <div class="demo-top">
-      <span>Whispers</span>
+      <span>Listen Together</span>
       <span class="faces" aria-hidden="true"><b>M</b><b>A</b><b>Y</b></span>
       <span class="demo-sync">3 in sync</span>
     </div>
@@ -474,18 +460,6 @@
       <button type="button" class="demo-toggle" aria-label="Pause room preview" hidden>Ⅱ</button>
     </div>
     <div class="demo-timeline"><time>1:24</time><div class="demo-bar"></div>5:55</div>
-    <div class="chat-tabs" hidden role="group" aria-label="Whispers preview">
-      <button type="button" aria-pressed="true">Room</button><button type="button" aria-pressed="false">Private</button>
-    </div>
-    <div class="chat-line"><span><b>Mira</b> This part gets me every time</span><button type="button" aria-label="Send a heart in the preview" hidden>❤️</button></div>
-    <div class="direct-demo" hidden>
-      <div class="peer"><b>A</b><span>Anya<small>Private conversation</small></span></div>
-      <p>Save this one for later?</p><p class="mine">Already saved it <span>✓✓</span></p>
-    </div>
-    <div class="demo-tools" hidden role="group" aria-label="Music actions">
-      <button type="button" data-demo-action="moment">Share moment</button><button type="button" data-demo-action="request">Request song</button>
-    </div>
-    <div class="demo-message" hidden><input aria-label="Preview message" placeholder="Try a message…" maxlength="140"><button type="button" aria-label="Send preview message">↑</button></div>
   </div>
 </div>
 {{end}}

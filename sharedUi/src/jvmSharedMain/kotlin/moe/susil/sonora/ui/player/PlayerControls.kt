@@ -796,16 +796,13 @@ internal fun PlayerActionRow(
     onListenTogether: () -> Unit,
     /** Opens [ListenTogetherMembersSheet] rather than settings directly. */
     onOpenListenTogetherMembers: () -> Unit,
-    roomAction: (@Composable () -> Unit)? = null,
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val inParty = rememberPartyBadge().inParty
     // Just the output glyph in the middle.
     val compact = !showPartyButton && !inParty
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val segmentWidth = if (roomAction != null && inParty) {
-            ((maxWidth - BOTTOM_ACTION_SIZE * 2 - 54.dp) / 2).coerceIn(44.dp, PILL_SEGMENT_WIDTH)
-        } else PILL_SEGMENT_WIDTH
+        val segmentWidth = PILL_SEGMENT_WIDTH
         // Keep the original output/party spacing and the closer inset for a
         // lone output glyph. Only party visibility changes the spacing now.
         val edgeInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(3)) / 4).coerceAtLeast(0.dp)
@@ -843,7 +840,6 @@ internal fun PlayerActionRow(
                 onOutput = onOpenOutput,
                 onParty = onListenTogether,
                 onOpenMembers = onOpenListenTogetherMembers,
-                roomAction = roomAction,
                 segmentWidth = segmentWidth,
             )
             val (badgeIcon, badgeStatus) = when {
@@ -1555,7 +1551,6 @@ private fun OutputPartyPill(
     onParty: () -> Unit,
     /** Who's in it, before the settings page — see [ListenTogetherMembersSheet]. */
     onOpenMembers: () -> Unit,
-    roomAction: (@Composable () -> Unit)?,
     segmentWidth: Dp,
 ) {
     val badge = rememberPartyBadge()
@@ -1607,10 +1602,6 @@ private fun OutputPartyPill(
                     onParty()
                 })
             }
-        }
-        if (roomAction != null && badge.inParty) {
-            PillDivider()
-            roomAction()
         }
     }
 }

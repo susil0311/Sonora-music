@@ -109,7 +109,6 @@ fun SongActionsMenu(
     likeStatus: LikeStatus,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
-    onRequestSong: (() -> Unit)? = null,
     onStartRadio: () -> Unit,
     onDownload: () -> Unit,
     onSetRingtone: (() -> Unit)? = null,
@@ -378,9 +377,7 @@ fun SongActionsMenu(
                 onClick = onAddToQueue,
             )
         }
-        if (!isOffline && onRequestSong != null) {
-            ActionRow(icon = SfIcons.GraphicEq, label = "Request in Whispers", accent = palette.accent, onClick = onRequestSong)
-        }
+
         DownloadRow(song, palette, isOffline, onDownload)
         onSetRingtone?.let {
             ActionRow(

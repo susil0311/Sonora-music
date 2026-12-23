@@ -36,59 +36,6 @@
     front.closest('.phone').onclick = () => show(screens[(screens.findIndex(b => b.ariaPressed === 'true') + 1) % screens.length]);
   }
 
-  const tabs = $('.chat-tabs');
-  if (tabs) {
-    const composer = $('.demo-message');
-    const input = composer.querySelector('input');
-    const log = document.createElement('div');
-    log.className = 'sent-list';
-    log.setAttribute('role','log');
-    composer.before(log);
-    const tools = $('.demo-tools');
-    composer.hidden = tabs.hidden = false;
-    if (tools) tools.hidden = false;
-    const threads = [[],[]], drafts = ['',''];
-    let current = 0;
-    function render() {
-      log.replaceChildren(...threads[current].map(text => {
-        const line = document.createElement('p');
-        line.className = 'mine';
-        line.textContent = text;
-        return line;
-      }));
-      log.scrollTop = log.scrollHeight;
-    }
-    [...tabs.children].forEach((button, i) => button.onclick = () => {
-      drafts[current] = input.value;
-      current = i;
-      input.value = drafts[i];
-      [...tabs.children].forEach(el => el.setAttribute('aria-pressed', el === button));
-      $('.direct-demo').hidden = !i;
-      $('.chat-line').hidden = !!i;
-      if (tools) tools.hidden = !!i;
-      render();
-    });
-    function send() {
-      if (!input.value.trim()) return;
-      const stamp = current ? '' : $('.demo-timeline time').textContent + ' · ';
-      threads[current].push(stamp + input.value.trim());
-      if (threads[current].length > 8) threads[current].shift();
-      input.value = '';
-      drafts[current] = '';
-      render();
-      if (motionOK()) log.lastChild.animate?.([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],220);
-    }
-    if (tools) tools.querySelectorAll('button').forEach(button => button.onclick = () => {
-      if (current) return;
-      const stamp = $('.demo-timeline time').textContent;
-      threads[0].push(button.dataset.demoAction === 'moment' ? '♫ Munbe Vaa · ' + stamp : '♪ Requested next: Afterglow (sample)');
-      if (threads[0].length > 8) threads[0].shift();
-      render();
-    });
-    composer.querySelector('button').onclick = send;
-    input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) send(); };
-  }
-
   const form = $('#listen form');
   if (!form) return;
   const field = $('#room-code'), cells = $('.cells'), alert = $('#error'), state = $('#join-state');

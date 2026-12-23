@@ -620,7 +620,6 @@ fun ListenTogetherScreen(
                                 if (extrasOpen) {
                                     NearbyAudioPanel(state, scope)
                                     NearbyHandoffPanel(state, scope)
-                                    NearbyDedicationPanel(state)
                                 }
                             }
                         }
@@ -967,10 +966,7 @@ private fun InAParty(
             }
         }
         NowPlayingInTheParty(state, accent)
-        if (state.whispers != null) WhispersEntry(state, invite = onShare, roomAccent = accent)
-        else OutlinedButton(onClick = onShare, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            Text("Invite friends")
-        }
+        PartyShortcuts(state, onShare, accent)
     }
 
     SettingsGroup(
@@ -981,10 +977,6 @@ private fun InAParty(
         ),
         footer = stringResource(R.string.listen_together_members_footer, state.maxMembers),
     ) {
-        val presence = state.whispers?.let { room ->
-            val social by room.social.collectAsStateWithLifecycle()
-            social?.presence
-        }.orEmpty()
         val reduced = rememberMixtapeReduceMotion()
         val initialIds = remember(state.code) { state.members.map { it.memberId }.toSet() }
         state.members.forEachIndexed { index, member ->
@@ -994,7 +986,7 @@ private fun InAParty(
                     animate = member.memberId !in initialIds))) {
                     MemberRow(member = member, isYou = member.memberId == state.you?.memberId,
                         canKick = state.canSyncPlayback && state.you?.isHost == true && !member.isHost,
-                        onKick = { onKick(member.memberId) }, presence = presence[member.memberId])
+                        onKick = { onKick(member.memberId) })
                 }
             }
         }
@@ -1048,23 +1040,6 @@ private fun InAParty(
                         subtitle = stringResource(R.string.party_nearby_lock_help),
                         trailing = { IosSwitch(checked = state.nearbyLocked, onCheckedChange = { if (state.canSyncPlayback) ListenTogether.lockNearbyRoom(it) }) },
                         enabled = state.canSyncPlayback, onClick = { ListenTogether.lockNearbyRoom(!state.nearbyLocked) })
-                }
-                if (!state.local) state.whispers?.let { room ->
-                    val social by room.social.collectAsStateWithLifecycle()
-                    social?.let { options ->
-                        RowDivider()
-                        val setPrivate: (Boolean) -> Unit = { allowed ->
-                            if (state.canMessage) ListenTogether.social(room, "privateChat", allowed.toString())
-                        }
-                        SettingsRow(
-                            icon = SfIcons.Lock,
-                            title = "Allow private chat",
-                            subtitle = "Let listeners message each other during this session",
-                            trailing = { IosSwitch(checked = options.privateChat, onCheckedChange = setPrivate) },
-                            enabled = state.canMessage,
-                            onClick = { setPrivate(!options.privateChat) },
-                        )
-                    }
                 }
             }
         }
@@ -1121,7 +1096,7 @@ private fun connectionLine(state: ListenTogether.State): String = when {
 }
 
 @Composable
-private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = false, onKick: () -> Unit = {}, presence: String? = null) {
+private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = false, onKick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1165,13 +1140,6 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             // "Away" rather than "offline": the slot is still theirs, and the
             // server holds it through a grace period precisely so a tunnel or a
             // locked screen does not read to everyone else as leaving.
-            if (member.connected && presence != null) {
-                Text(stringResource(when (presence) {
-                    "buffering" -> R.string.party_nearby_buffering
-                    "paused" -> R.string.party_nearby_paused
-                    else -> R.string.party_nearby_listening
-                }), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
             if (!member.connected) {
                 Text(
                     text = stringResource(R.string.listen_together_away),
