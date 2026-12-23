@@ -798,14 +798,18 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
                     painter = painterResource(Res.drawable.ic_sonora_logo),
                     contentDescription = null,
                     modifier = logoModifier.fillMaxSize(),
-                    colorFilter = ColorFilter.tint(MidnightTokens.brandAccent(MaterialTheme.colorScheme.background)),
+                    // A single theme-aware monochrome mark matches the wordmark.
+                    colorFilter = ColorFilter.tint(brandColor),
                 )
                 if (capTap != null) {
+                    // The brim belongs above the upper orbit, not across its face.
+                    // Use the empty top-left corner of the mark and keep the cap
+                    // clear of the central dot and the surrounding strokes.
                     SantaCap(Modifier
                         .wrapContentSize(Alignment.TopStart, unbounded = true)
-                        .offset(x = -logoSize * 0.13f, y = -logoSize * 0.28f)
-                        .size(logoSize * 0.95f, logoSize * 0.64f)
-                        .graphicsLayer { rotationZ = -15f })
+                        .offset(x = logoSize * 0.02f, y = -logoSize * 0.45f)
+                        .size(logoSize * 0.66f, logoSize * 0.48f)
+                        .graphicsLayer { rotationZ = -12f })
                 }
             }
             Text(
