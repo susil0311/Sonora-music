@@ -15,6 +15,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -103,6 +105,8 @@ import moe.susil.sonora.data.recognition.isConfidentRecognitionMatch
 import moe.susil.sonora.data.recognition.recognitionCandidates
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
+import moe.susil.sonora.ui.icons.SfIcons
+import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.theme.rememberArtworkPalette
 import java.text.DateFormat
 import java.util.Date
@@ -122,6 +126,77 @@ internal fun RecognitionSearchAction() {
         modifier = Modifier.size(44.dp),
     ) {
         Icon(Icons.Rounded.Mic, stringResource(R.string.recognition_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Midnight-styled discovery card for the idle Search screen that launches
+ * Sonora Recognition with one tap.
+ */
+@Composable
+internal fun RecognitionDiscoveryCard(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    if (!remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE) }) return
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+            RecognitionLaunch.open()
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+        shape = RoundedCornerShape(MidnightTokens.cardRadius),
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(0.75.dp, colors.outlineVariant.copy(alpha = 0.8f)),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(colors.primary.copy(alpha = 0.14f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Mic,
+                    contentDescription = null,
+                    tint = colors.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Spacer(Modifier.size(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.recognition_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.recognition_intro),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.size(10.dp))
+            Icon(
+                imageVector = SfIcons.ChevronRight,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(14.dp),
+            )
+        }
     }
 }
 

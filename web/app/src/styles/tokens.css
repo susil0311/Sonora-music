@@ -5,8 +5,9 @@
  * the report by name. Light first, then dark under prefers-color-scheme.
  *
  * Apple serves higher-contrast text alphas and a deeper key colour to browsers
- * without the system SF font. Sonora renders DM Sans everywhere, so those
- * variants are the ones used here (report §9).
+ * without the system SF font. Sonora renders DM Sans everywhere and uses the
+ * Sonora Midnight neutral/taupe palette (aligned with MidnightTokens and
+ * backend/assets/site/home.css) under the same variable names.
  */
 
 :root {
@@ -68,74 +69,75 @@
   /* ---- Colour: light ----------------------------------------------------- */
   color-scheme: light;
 
-  --pageBG: #ffffff;
-  --pageBG-rgb: 255, 255, 255;
+  --pageBG: #f6f4f0;
+  --pageBG-rgb: 246, 244, 240;
 
-  --systemPrimary: #000000e0;
-  --systemSecondary: #0000008f;
-  --systemTertiary: #0000007a;
-  --systemQuaternary: #0000001a;
-  --systemQuinary: #0000000d;
+  --systemPrimary: #222125;
+  --systemSecondary: #5f5c64;
+  --systemTertiary: #5f5c64b8;
+  --systemQuaternary: #2221251a;
+  --systemQuinary: #2221250d;
 
-  --systemPrimary-onDark: #ffffffeb;
-  --systemSecondary-onDark: #ffffffa3;
-  --systemTertiary-onDark: #ffffff66;
+  --systemPrimary-onDark: #f5f3ef;
+  --systemSecondary-onDark: #a6a6ad;
+  --systemTertiary-onDark: #a6a6ad99;
 
-  --keyColor: #d60017;
-  --keyColor-rgb: 214, 0, 23;
-  --keyColor-rollover: #a20000;
-  --keyColor-pressed: #bb0000;
-  --keyColorBG: #d60017;
-  --selectionColor: #d60017;
-  --keyColor-focus-color: rgba(var(--keyColor-rgb), 0.6);
+  --keyColor: #725a44;
+  --keyColor-rgb: 114, 90, 68;
+  --keyColor-rollover: #5e4936;
+  --keyColor-pressed: #4d3b2b;
+  --keyColorBG: #725a44;
+  --keyColor-ink: #ffffff;
+  --selectionColor: #725a44;
+  --keyColor-focus-color: rgba(var(--keyColor-rgb), 0.55);
 
-  --systemRed: #ff3b30;
-  --systemGreen: #28cd41;
-  --systemBlue: #007aff;
-  --systemGray: #8e8e93;
-  --systemGray2: #aeaeb2;
-  --systemGray3: #c7c7cc;
-  --systemGray4: #d1d1d6;
-  --systemGray5: #e5e5ea;
-  --systemGray6: #f2f2f7;
+  --systemRed: #b3261e;
+  --systemGreen: #248a3d;
+  --systemBlue: #0066cc;
+  --systemGray: #7c7872;
+  --systemGray2: #a29e96;
+  --systemGray3: #c7c2b8;
+  --systemGray4: #d8d3c9;
+  --systemGray5: #e6e1d8;
+  --systemGray6: #ece8e1;
 
-  --labelDivider: #00000026;
-  --vibrantDivider: #3c3c434a;
+  --labelDivider: #22212524;
+  --vibrantDivider: #22212533;
 
-  --glassMaterialBackground: #f5f5f78c;
+  --glassMaterialBackground: #f6f4f0cc;
   --glassMaterialShadowColor: #0000001a;
-  --glassMaterialInnerStroke: #000000;
-  --glassMaterialInnerStrokeAlpha: 0.05;
-  --glassMaterialBackdropFilter: saturate(220%) blur(16px);
+  --glassMaterialInnerStroke: #222125;
+  --glassMaterialInnerStrokeAlpha: 0.06;
+  --glassMaterialBackdropFilter: saturate(200%) blur(16px);
 
-  --systemStandardThinMaterialSover: #f6f6f67a;
-  --systemStandardThickMaterialSover: #f6f6f6b8;
-  --systemHeaderMaterialSover: #ffffffcc;
+  --systemStandardThinMaterialSover: #f6f4f099;
+  --systemStandardThickMaterialSover: #f6f4f0d9;
+  --systemHeaderMaterialSover: #f6f4f0d9;
 
-  --navSidebarSelectedState: #3c3c431a;
-  --tracklistHoverColor: #0000000f;
-  --shelfBG: #0000000d;
-  --opaqueShelfBG: #f2f2f2;
-  --footerBg: #fbfbfb;
-  --lockupHoverBGColor: #3333334d;
-  --genericJoeColor: #ebebeb;
+  --navSidebarSelectedState: #22212512;
+  --tracklistHoverColor: #2221250d;
+  --shelfBG: #2221250a;
+  --opaqueShelfBG: #ece8e1;
+  --footerBg: #f6f4f0;
+  --lockupHoverBGColor: #2221254d;
+  --genericJoeColor: #ece8e1;
   --modalScrimColor: #00000073;
-  --searchBarBorderColor: #00000026;
-  --segmentedControlBG: #7676801f;
+  --searchBarBorderColor: #22212524;
+  --segmentedControlBG: #22212514;
   --segmentedControlSelectedBG: #ffffff;
-  --button-pill-color: #ffffff;
-  --button-pill-background-color: #000000;
+  --button-pill-color: #f6f4f0;
+  --button-pill-background-color: #222125;
   --radiosityShadowColor: #0000001a;
   --dialogShadowColor: #00000040;
-  --contextMenuOverrideTextColor: #ff3b30;
-  --nowPlayingBackdropBG: #878787;
+  --contextMenuOverrideTextColor: #b3261e;
+  --nowPlayingBackdropBG: #5e5a54;
 
   /* Artwork's 0.5px inner stroke (report §1, "Inner stroke"). */
-  --containerInnerStroke: #000000;
+  --containerInnerStroke: #222125;
   --containerInnerStrokeAlpha: 0.1;
 
   /* Skeleton fill and shimmer highlight. */
-  --skeleton-fill: #0000000f;
+  --skeleton-fill: #2221250f;
   --skeleton-shimmer: #ffffff99;
 }
 
@@ -155,60 +157,61 @@
   :root {
     color-scheme: dark;
 
-    --pageBG: #1f1f1f;
-    --pageBG-rgb: 31, 31, 31;
+    --pageBG: #0d0d0f;
+    --pageBG-rgb: 13, 13, 15;
 
-    --systemPrimary: #ffffffeb;
-    --systemSecondary: #ffffffa3;
-    --systemTertiary: #ffffff66;
+    --systemPrimary: #f5f3ef;
+    --systemSecondary: #a6a6ad;
+    --systemTertiary: #a6a6ad99;
     --systemQuaternary: #ffffff1a;
     --systemQuinary: #ffffff0d;
 
-    --keyColor: #fa586a;
-    --keyColor-rgb: 250, 88, 106;
-    --keyColor-rollover: #ff5f7a;
-    --keyColor-pressed: #ff4661;
-    --keyColorBG: #fa233b;
-    --selectionColor: #c11b2e;
+    --keyColor: #dac8b4;
+    --keyColor-rgb: 218, 200, 180;
+    --keyColor-rollover: #e6d7c6;
+    --keyColor-pressed: #cbb69e;
+    --keyColorBG: #dac8b4;
+    --keyColor-ink: #181410;
+    --selectionColor: #5e4936;
 
-    --systemRed: #ff453a;
+    --systemRed: #ff6961;
     --systemGreen: #32d74b;
-    --systemBlue: #0a84ff;
-    --systemGray: #98989d;
-    --systemGray2: #636366;
-    --systemGray3: #48484a;
-    --systemGray4: #3a3a3c;
-    --systemGray5: #2c2c2e;
-    --systemGray6: #1c1c1e;
+    --systemBlue: #64a8ff;
+    --systemGray: #8e8e96;
+    --systemGray2: #63636a;
+    --systemGray3: #45454c;
+    --systemGray4: #323238;
+    --systemGray5: #232327;
+    --systemGray6: #17171a;
 
     --labelDivider: #ffffff1a;
-    --vibrantDivider: #ebebf530;
+    --vibrantDivider: #f5f3ef29;
 
-    --glassMaterialBackground: #26262899;
-    --glassMaterialShadowColor: #00000033;
-    --glassMaterialInnerStroke: #ffffff;
-    --glassMaterialInnerStrokeAlpha: 0.25;
+    --glassMaterialBackground: #17171acc;
+    --glassMaterialShadowColor: #0000004d;
+    --glassMaterialInnerStroke: #f5f3ef;
+    --glassMaterialInnerStrokeAlpha: 0.14;
 
-    --systemStandardThinMaterialSover: #28282880;
-    --systemStandardThickMaterialSover: #282828b3;
-    --systemHeaderMaterialSover: #1e1e1ecc;
+    --systemStandardThinMaterialSover: #17171a99;
+    --systemStandardThickMaterialSover: #1c1c20cc;
+    --systemHeaderMaterialSover: #0d0d0fcc;
 
-    --navSidebarSelectedState: #ffffff0d;
+    --navSidebarSelectedState: #ffffff0f;
     --tracklistHoverColor: #ffffff0f;
-    --shelfBG: #ffffff0d;
-    --opaqueShelfBG: #2b2b2b;
-    --footerBg: #323232;
-    --genericJoeColor: #323232;
-    --searchBarBorderColor: #ffffff26;
-    --segmentedControlBG: #7676803d;
-    --segmentedControlSelectedBG: #636366;
-    --button-pill-color: #000000;
-    --button-pill-background-color: #ffffff;
+    --shelfBG: #ffffff0b;
+    --opaqueShelfBG: #1c1c20;
+    --footerBg: #17171a;
+    --genericJoeColor: #232327;
+    --searchBarBorderColor: #ffffff24;
+    --segmentedControlBG: #ffffff14;
+    --segmentedControlSelectedBG: #28282d;
+    --button-pill-color: #181410;
+    --button-pill-background-color: #f5f3ef;
     --radiosityShadowColor: #0000004d;
     --dialogShadowColor: #0000008c;
 
-    --containerInnerStroke: #ffffff;
-    --containerInnerStrokeAlpha: 0.25;
+    --containerInnerStroke: #f5f3ef;
+    --containerInnerStrokeAlpha: 0.14;
 
     --skeleton-fill: #ffffff12;
     --skeleton-shimmer: #ffffff14;

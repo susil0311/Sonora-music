@@ -3215,7 +3215,7 @@ internal fun SettingsRow(
                 Text(
                     text = value,
                     modifier = Modifier.widthIn(max = 112.dp),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

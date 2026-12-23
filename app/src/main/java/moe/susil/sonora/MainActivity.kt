@@ -326,6 +326,7 @@ import moe.susil.sonora.ui.components.QueueActionNoticeHost
 import moe.susil.sonora.ui.components.TopBarAccountButton
 import moe.susil.sonora.ui.screens.SegmentedControl
 import moe.susil.sonora.ui.components.SearchField
+import moe.susil.sonora.ui.components.RecognitionDiscoveryCard
 import moe.susil.sonora.ui.components.RecognitionSearchAction
 import moe.susil.sonora.ui.components.RecognitionHost
 import moe.susil.sonora.sharedui.resources.Res as SharedRes
@@ -4451,6 +4452,9 @@ private fun SonoraApp(
                                         onSelect = { index -> onSearchSourceChange(SearchSource.entries[index]) },
                                     )
                                 },
+                                discoveryHeader = if (searchSource == SearchSource.YOUTUBE) {
+                                    { RecognitionDiscoveryCard() }
+                                } else null,
                                 searchingLibrary = searchSource == SearchSource.LIBRARY,
                                 libraryResults = libraryResults,
                                 searchingAddons = searchSource == SearchSource.ADDONS,

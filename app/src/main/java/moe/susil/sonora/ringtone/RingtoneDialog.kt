@@ -331,7 +331,7 @@ internal fun RingtoneDialog(song: Song, initialPositionMs: Long? = null, onDismi
                             stringResource(R.string.ringtone_estimated_size,
                                 (range.durationMs * quality.bitrateKbps / 8000L).coerceAtLeast(1L)),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         )
                     }
                 } else {
@@ -344,10 +344,10 @@ internal fun RingtoneDialog(song: Song, initialPositionMs: Long? = null, onDismi
                 }
 
             }
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
             Column(
-                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 work?.let { active ->
                     Text(stringResource(when (active) {
@@ -518,22 +518,23 @@ private fun RingtoneTrimmer(
             },
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            val timestampStyle = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
             Text(
                 stringResource(R.string.ringtone_start, time(selection.startMs)),
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodySmall,
+                style = timestampStyle,
                 textAlign = TextAlign.Start,
             )
             Text(
                 stringResource(R.string.ringtone_length, time(selection.durationMs)),
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodySmall,
+                style = timestampStyle,
                 textAlign = TextAlign.Center,
             )
             Text(
                 stringResource(R.string.ringtone_end, time(selection.endMs)),
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodySmall,
+                style = timestampStyle,
                 textAlign = TextAlign.End,
             )
         }
@@ -616,7 +617,8 @@ private fun RingtoneTrimmer(
         }
         if (previewing) Text(
             stringResource(R.string.ringtone_preview_position, time(previewMs), time(selection.durationMs)),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
         if (previewError) Text(stringResource(R.string.ringtone_preview_failed),
