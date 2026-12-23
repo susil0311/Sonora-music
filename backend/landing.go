@@ -24,14 +24,41 @@ import (
 var landingFiles embed.FS
 
 func publicTemplate(name string) *template.Template {
+	labels := map[string]string{
+		"available":   "Available",
+		"maintenance": "New rooms paused",
+		"restarting":  "Restarting",
+		"configured":  "Configured",
+		"checking":    "Checking",
+		"unavailable": "Unavailable",
+		"disabled":    "Not enabled",
+	}
 	return template.New(name).Funcs(template.FuncMap{
 		"development": func() bool {
 			return strings.EqualFold(strings.TrimSpace(os.Getenv("DEVELOPMENT")), "true")
 		},
+		"statusLabel": func(state string) string {
+			if label, ok := labels[state]; ok {
+				return label
+			}
+			return "Unverified"
+		},
+		"statusTitle": func(rooms string) string {
+			switch rooms {
+			case "available":
+				return "Listen Together is available"
+			case "maintenance":
+				return "New rooms are paused"
+			case "restarting":
+				return "Sonora is restarting"
+			default:
+				return "Status could not be verified"
+			}
+		},
 	})
 }
 
-var policyPage = template.Must(publicTemplate("policy.html").ParseFS(landingFiles, "assets/site/policy.html"))
+var policyPage = template.Must(publicTemplate("policy.html").ParseFS(landingFiles, "assets/site/policy.html", "assets/site/site-chrome.html"))
 
 func registerLanding(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", handleRoot)
@@ -144,7 +171,7 @@ func handleJoinLink(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/invite/"+code, http.StatusSeeOther)
 }
 
-var statusPage = template.Must(publicTemplate("status.html").ParseFS(landingFiles, "assets/site/status.html"))
+var statusPage = template.Must(publicTemplate("status.html").ParseFS(landingFiles, "assets/site/status.html", "assets/site/site-chrome.html"))
 
 func handleStatusPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -152,4 +179,4 @@ func handleStatusPage(w http.ResponseWriter, r *http.Request) {
 	_ = statusPage.Execute(w, serviceHealth())
 }
 
-var operationsPage = template.Must(publicTemplate("operations.html").ParseFS(landingFiles,"assets/site/operations.html"))
+var operationsPage = template.Must(publicTemplate("operations.html").ParseFS(landingFiles, "assets/site/operations.html", "assets/site/site-chrome.html"))

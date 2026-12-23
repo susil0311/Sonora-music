@@ -13,6 +13,11 @@
 }
 
 {$DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
 	# Health and readiness reach the Go process rather than masking a stopped service.
 	handle {
 		reverse_proxy 127.0.0.1:8000 {

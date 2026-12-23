@@ -8,8 +8,8 @@
       for (const entry of entries) if (entry.isIntersecting) {
         reveal.unobserve(entry.target);
         if (motionOK()) entry.target.animate?.(
-          [{opacity:.35, transform:'translateY(18px)'},{opacity:1, transform:'none'}],
-          {duration:550, easing:'cubic-bezier(.2,.8,.25,1)'});
+          [{opacity:.85, transform:'translateY(12px)'},{opacity:1, transform:'none'}],
+          {duration:420, easing:'cubic-bezier(.2,.8,.25,1)'});
       }
     });
     document.querySelectorAll('main > section:not(.hero,.dedicated)').forEach(el => reveal.observe(el));
@@ -98,8 +98,10 @@
     if (/[:/]/.test(trimmed)) {
       try {
         const link = new URL(trimmed);
+        if (link.username || link.password) return '';
         if (link.protocol === 'sonora:' && link.hostname === 'party') {
-          if (link.searchParams.has('server') && new URL(link.searchParams.get('server')).origin !== inviteOrigin) return '';
+          const server = link.searchParams.get('server');
+          if (server && new URL(server).origin !== inviteOrigin) return '';
           if (!/^\/[A-Za-z0-9]{6}\/?$/.test(link.pathname)) return '';
           return link.pathname.replace(/\//g,'').toUpperCase().replace(/[IL]/g,'1').replace(/O/g,'0');
         }
@@ -199,8 +201,14 @@
       const {parties,members,rooms} = await response.json();
       const service = $('.room-service-link');
       if (service) {
-        service.dataset.state = rooms;
-        service.querySelector('strong').textContent = rooms === 'available' ? 'Online rooms available' : rooms === 'maintenance' ? 'New rooms paused' : 'Server restarting';
+        const labels = {
+          available: 'Online rooms available',
+          maintenance: 'New rooms paused',
+          restarting: 'Server restarting',
+        };
+        const known = Object.hasOwn(labels, rooms);
+        service.dataset.state = known ? rooms : 'unknown';
+        service.querySelector('strong').textContent = known ? labels[rooms] : 'Check server status';
       }
       document.querySelector('.stats').dataset.status = 'current';
       if (Number.isInteger(parties) && Number.isInteger(members)) {

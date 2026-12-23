@@ -67,8 +67,12 @@ function inviteMatrix(text) {
     for (let row=0;row<size;row++) {
       const y = up ? size-1-row : row;
       for (const x of [col,col-1]) if (grid[y][x] === null) {
-        const bit = (words[index >> 3] >> (7-index%8)) & 1;
-        grid[y][x] = Boolean(bit ^ ((x+y)%2 === 0));
+        if (index < words.length * 8) {
+          const bit = (words[index >> 3] >> (7-index%8)) & 1;
+          grid[y][x] = Boolean(bit ^ ((x+y)%2 === 0));
+        } else {
+          grid[y][x] = false;
+        }
         index++;
       }
     }
