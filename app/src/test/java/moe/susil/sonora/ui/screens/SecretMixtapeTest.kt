@@ -10,6 +10,15 @@ import org.junit.Test
 
 class SecretMixtapeTest {
     @Test
+    fun `stable sleeves are bounded for long remote collections`() {
+        val entries = SecretMixtapeState().entries
+        assertEquals(true, shouldReserveSleeveText(entries, null, null, null))
+        assertEquals(false, shouldReserveSleeveText(List(9) { entries.first() }, null, null, null))
+        assertEquals(false, shouldReserveSleeveText(listOf(entries.first().copy(message = "a".repeat(241))), null, null, null))
+        assertEquals(false, shouldReserveSleeveText(entries, "a".repeat(241), null, null))
+    }
+
+    @Test
     fun `sleeve removes only trailing soundtrack credits`() {
         assertEquals("Song", sessionDisplayTitle("""Song (From "Bheema")"""))
         assertEquals("Song", sessionDisplayTitle("Song [from “Bheema”]"))

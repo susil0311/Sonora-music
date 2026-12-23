@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="room_queue_empty">Nothing up next yet. Pick something good ♡</string>
+    <string name="room_queue_syncing">Getting the queue ready…</string>
+</resources>

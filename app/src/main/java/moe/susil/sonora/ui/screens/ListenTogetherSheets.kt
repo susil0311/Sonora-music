@@ -1,6 +1,8 @@
 package moe.susil.sonora.ui.screens
 
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.haptics.Haptic
+import moe.susil.sonora.ui.haptics.rememberHaptics
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.graphics.lerp
 import moe.susil.sonora.ui.icons.SfIcons
@@ -662,6 +664,8 @@ internal fun InviteSheet(
 ) {
     val code = state.code.orEmpty()
     val song = state.playback.track
+    val haptics = rememberHaptics()
+    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
     val accent = rememberArtworkPalette(song?.thumbnailUrl).accent
     Column(
         modifier = Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
@@ -669,8 +673,9 @@ internal fun InviteSheet(
     ) {
         SheetHeader(title = stringResource(R.string.listen_together_invite_title))
         Spacer(Modifier.height(16.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(MidnightTokens.cardRadius))
-            .background(Brush.linearGradient(listOf(lerp(Color.Black, accent, .45f), Color(0xFF18151B))))
+        Column(Modifier.fillMaxWidth().clip(shape)
+            .background(Brush.linearGradient(listOf(lerp(Color.Black, accent, .30f), Color(0xFF18151B))))
+            .border(1.dp, Color.White.copy(alpha = .15f), shape)
             .padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -680,10 +685,10 @@ internal fun InviteSheet(
                     Text(stringResource(R.string.listen_together_listening, state.members.size, state.maxMembers),
                         style = MaterialTheme.typography.labelSmall, color = Color.White)
                 }
-                TextButton(onClick = onCopyCode) {
+                TextButton(onClick = { haptics.play(Haptic.Select); onCopyCode() }) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(code, color = Color.White, fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium.copy(letterSpacing = 2.sp))
+                            style = MaterialTheme.typography.titleLarge.copy(letterSpacing = 2.sp, fontFeatureSettings = "tnum"))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(SfIcons.ContentCopy, null, Modifier.size(14.dp), tint = Color.White)
                             Text(stringResource(R.string.copy_code), Modifier.padding(start = 5.dp),
@@ -707,7 +712,7 @@ internal fun InviteSheet(
         }
         Spacer(Modifier.height(14.dp))
         Button(
-            onClick = onShareLink,
+            onClick = { haptics.play(Haptic.Tap); onShareLink() },
             shape = RoundedCornerShape(MidnightTokens.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {

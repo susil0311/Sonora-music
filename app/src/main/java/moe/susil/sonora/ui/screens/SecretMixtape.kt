@@ -569,6 +569,11 @@ internal fun SecretMixtapeContent(
     }
     val party by ListenTogether.state.collectAsStateWithLifecycle()
     val entries = mixtape.entries.ifEmpty { DefaultMixtapeEntries }
+    // Reserve text space for a small personal collection; very long remote
+    // descriptions or large tapes retain the scrollable, current-page layout.
+    val stableSleeveText = remember(entries, mixtape.intro, mixtape.caption, mixtape.title) {
+        shouldReserveSleeveText(entries, mixtape.intro, mixtape.caption, mixtape.title)
+    }
     val pageKeys = remember(entries) {
         val occurrences = mutableMapOf<String, Int>()
         entries.map { entry ->
@@ -651,7 +656,8 @@ internal fun SecretMixtapeContent(
         val next = currentPage ?: return@LaunchedEffect
         if (next >= 0 && next != page) {
             automaticPage = next
-            if (reduceMotion) pagerState.scrollToPage(next) else pagerState.animateScrollToPage(next)
+            if (reduceMotion || !foreground) pagerState.scrollToPage(next)
+            else pagerState.animateScrollToPage(next, animationSpec = tween(MidnightTokens.standardMotionMs, easing = FastOutSlowInEasing))
         }
     }
 
@@ -740,7 +746,8 @@ internal fun SecretMixtapeContent(
                         AlbumSleeve(
                             song = track,
                             labelTint = if (displayed) labelTint else Color(0xFF962B45),
-                            spinning = displayed && playing && active && foreground && !closing && !reduceMotion,
+                            spinning = displayed && playing,
+                            motionActive = displayed && active && foreground && !closing && !reduceMotion,
                             progress = {
                                 if (displayed && isCurrent && player.durationMs > 0L)
                                     (player.position.positionMs.toFloat() / player.durationMs).coerceIn(0f, 1f)
@@ -761,12 +768,8 @@ internal fun SecretMixtapeContent(
                     }
                 },
                 details = {
-                    Crossfade(
-                        targetState = page,
-                        animationSpec = if (reduceMotion) snap() else tween(220),
-                        label = "Selected track",
-                    ) { index ->
-                        val entry = entries.getOrNull(index) ?: return@Crossfade
+                    SessionPageText(page, entries.size, reduceMotion, stableSleeveText, centerVertically = true) { index ->
+                        val entry = entries.getOrNull(index) ?: return@SessionPageText
                         val track = mixtape.displaySong(entry.song)
                         Column(Modifier.fillMaxWidth().padding(top = 3.dp).then(
                             if (index == page) Modifier else Modifier.clearAndSetSemantics { },
@@ -800,12 +803,8 @@ internal fun SecretMixtapeContent(
                     }
 
                     SessionsRuledLabel(sessionText(R.string.sessions_between_us), centered = false)
-                    Crossfade(
-                        targetState = page,
-                        animationSpec = if (reduceMotion) snap() else tween(220),
-                        label = "Selected liner note",
-                    ) { index ->
-                        val entry = entries.getOrNull(index) ?: return@Crossfade
+                    SessionPageText(page, entries.size, reduceMotion, stableSleeveText, centerVertically = false) { index ->
+                        val entry = entries.getOrNull(index) ?: return@SessionPageText
                         Column(if (index == page) Modifier else Modifier.clearAndSetSemantics { }) {
                             if (index == 0) {
                                 mixtape.title?.let { title ->
@@ -983,6 +982,29 @@ private fun SessionBody(
     }
 }
 
+internal fun shouldReserveSleeveText(entries: List<MixtapeEntry>, intro: String?, caption: String?, title: String?): Boolean =
+    entries.size in 1..8 &&
+        entries.all { (it.message?.length ?: 0) <= 240 && (it.note?.length ?: 0) <= 180 } &&
+        listOfNotNull(intro, caption, title).sumOf { it.length } <= 240
+
+/** Keep navigation and artwork anchored through changes of title or message. */
+@Composable
+private fun SessionPageText(
+    page: Int,
+    count: Int,
+    reduceMotion: Boolean,
+    stable: Boolean,
+    centerVertically: Boolean,
+    content: @Composable (Int) -> Unit,
+) {
+    if (stable) {
+        TallestSessionBlock(page, count, reduceMotion, slide = true, centerVertically = centerVertically, content = content)
+    } else {
+        Crossfade(targetState = page, animationSpec = if (reduceMotion) snap() else tween(220),
+            label = "Sleeve text", content = content)
+    }
+}
+
 /**
  * Measure only the text for each sleeve at the real sheet width and font scale.
  * Reserve the tallest block from the first frame. Only the current and fading
@@ -994,6 +1016,7 @@ internal fun TallestSessionBlock(
     count: Int,
     reduceMotion: Boolean,
     slide: Boolean = false,
+    centerVertically: Boolean = true,
     content: @Composable (Int) -> Unit,
 ) {
     val opacity = List(count) { index ->
@@ -1019,7 +1042,7 @@ internal fun TallestSessionBlock(
             blocks.forEachIndexed { index, block ->
                 val fade = opacity[index].value
                 if (fade > 0f) {
-                    val y = (tallest - block.height) / 2
+                    val y = if (centerVertically) (tallest - block.height) / 2 else 0
                     block.placeRelativeWithLayer(0, y) {
                         alpha = fade
                         if (slide) translationY = (1f - fade) * 6.dp.toPx()

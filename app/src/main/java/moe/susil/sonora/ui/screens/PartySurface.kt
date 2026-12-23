@@ -12,6 +12,13 @@ import androidx.compose.ui.unit.Dp
 import kotlin.math.sin
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import moe.susil.sonora.ui.components.pressScale
+import moe.susil.sonora.ui.haptics.Haptic
+import moe.susil.sonora.ui.haptics.rememberHaptics
+import moe.susil.sonora.ui.rememberIsForeground
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -76,7 +83,8 @@ internal fun PartyCover(track: PartyTrack?, modifier: Modifier) {
     val reduced = rememberMixtapeReduceMotion()
     val lightEffects by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    val pulse = if (loading && !reduced && !lightEffects) rememberInfiniteTransition(label = "cover")
+    val foreground = rememberIsForeground()
+    val pulse = if (loading && foreground && !reduced && !lightEffects) rememberInfiniteTransition(label = "cover")
         .animateFloat(.06f, .18f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "loading") else null
     Box(modifier.clip(RoundedCornerShape(MidnightTokens.artworkRadius))
         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -154,8 +162,10 @@ internal fun partyArrival(identity: Any?, reduced: Boolean, distance: Dp = 9.dp,
 }
 
 @Composable
-internal fun PartyHero(state: ListenTogether.State, title: String, position: String, connection: String, progress: Float?, accent: Color = rememberArtworkAccent(state.playback.track?.thumbnailUrl)) {
+internal fun PartyHero(state: ListenTogether.State, title: String, position: String, connection: String, progress: Float?,
+    privatePlayback: Boolean = false, accent: Color = rememberArtworkAccent(state.playback.track?.thumbnailUrl)) {
     val song = state.playback.track
+    val foreground = rememberIsForeground()
     val reduced = rememberMixtapeReduceMotion()
     val lightEffects by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     // Use the already extracted palette, not a second image decode and a live blur.
@@ -188,7 +198,7 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                         key(state.code, person.memberId) {
                             Box(partyArrival(person.memberId, reduced, 5.dp, scale = true,
                                 animate = person.memberId !in initialIds)) {
-                                Portrait(person.displayName, person.avatarUrl, lerp(accent, Color.White, .5f), 34.dp)
+                                PartyMemberPortrait(person, lerp(accent, Color.White, .5f), 34.dp)
                             }
                         }
                     }
@@ -202,16 +212,16 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                     }
                 }
                 val synced = state.canSyncPlayback && state.clockSynced && state.roundTripMs < 350L
-                val playingTogether = synced && state.playback.isPlaying && song != null
+                val playingTogether = synced && !privatePlayback && state.playback.isPlaying && song != null
                 Row(Modifier.widthIn(max = 146.dp).background(colors.surfaceContainerHigh, CircleShape)
                     .border(1.dp, colors.outlineVariant, CircleShape)
                     .padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val phase = if (playingTogether && !reduced && !lightEffects)
+                    val phase = if (playingTogether && foreground && !reduced && !lightEffects)
                         rememberInfiniteTransition(label = "Together playback").animateFloat(
                             0f, 6.283185f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "Wave")
                     else null
                     Canvas(Modifier.size(16.dp)) {
-                        val color = if (synced) synchronizedInk else waitingInk
+                        val color = if (privatePlayback) secondaryInk else if (synced) synchronizedInk else waitingInk
                         if (playingTogether) repeat(3) { index ->
                             val x = (4f + 4f * index).dp.toPx()
                             val half = (3.4f + 2.1f * sin((phase?.value ?: 0f) + index * 2f)).dp.toPx()
@@ -258,12 +268,15 @@ internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, acc
     val colors = MaterialTheme.colorScheme
     val foreground = colors.onSurface
     var queue by remember(state.code) { mutableStateOf(false) }
+    val haptics = rememberHaptics()
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         listOf(stringResource(R.string.listen_together_invite), stringResource(R.string.queue)).forEachIndexed { i, label ->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+            val interaction = remember { MutableInteractionSource() }
+            Column(Modifier.weight(1f).pressScale(interaction).clip(RoundedCornerShape(MidnightTokens.artworkRadius))
                 .background(lerp(colors.surfaceContainerHigh, accent, .09f))
                 .border(1.dp, colors.outlineVariant.copy(alpha = .5f), RoundedCornerShape(MidnightTokens.artworkRadius))
-                .clickable(role = Role.Button) {
+                .clickable(role = Role.Button, interactionSource = interaction, indication = LocalIndication.current) {
+                    haptics.play(Haptic.Tap)
                     when (i) {
                         0 -> invite()
                         else -> queue = true
@@ -280,11 +293,63 @@ internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, acc
     if (queue) PartySheetFrame(onDismissRequest = { queue = false }, accent = accent,
         title = { Text(stringResource(R.string.room_queue)) }, confirmButton = { TextButton(onClick = { queue = false }) { Text(stringResource(R.string.done)) } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                state.playback.track?.let { Text("Now playing · " + it.title, fontWeight = FontWeight.Bold) }
-                state.queue.items.drop((state.playback.queueIndex + 1).coerceAtLeast(0)).forEach { Text(it.title) }
+            val queueReady = state.queue.seq == state.playback.queueSeq
+            val upcoming = remember(state.queue, state.playback.queueIndex, queueReady) {
+                if (queueReady) state.queue.items.drop((state.playback.queueIndex + 1).coerceAtLeast(0)) else emptyList()
+            }
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                state.playback.track?.let { playing ->
+                    item(key = "current-track") { PartyQueueTrackRow(playing, current = true) }
+                }
+                if (upcoming.isEmpty()) item(key = "empty") {
+                    Text(stringResource(if (queueReady) R.string.room_queue_empty else R.string.room_queue_syncing), Modifier.padding(12.dp),
+                        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
+                itemsIndexed(upcoming, key = { index, track -> "upcoming:$index:${track.videoId}" }) { _, track ->
+                    PartyQueueTrackRow(track, current = false)
+                }
             }
         })
 }
 
 
+
+
+/** A status dot sits outside the image, so avatar quality and crop stay intact. */
+@Composable
+internal fun PartyMemberPortrait(member: PartyMember, accent: Color, size: Dp, allowRoomAvatar: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val statusColor = if (member.connected) {
+        if (colors.background.luminance() < .5f) Color(0xFFA0E8C4) else Color(0xFF23664B)
+    } else colors.onSurfaceVariant
+    Box(Modifier.size(size)) {
+        Portrait(member.displayName, member.avatarUrl, accent, size)
+        val avatar = member.avatarUrl
+        if (allowRoomAvatar && !avatar.isNullOrBlank() && !avatar.startsWith("https://", true)) {
+            moe.susil.sonora.ui.components.ListenTogetherAvatar(avatar, size)
+        }
+        Box(Modifier.align(Alignment.BottomEnd).size(11.dp)
+            .background(statusColor, CircleShape)
+            .border(2.dp, colors.surfaceContainer, CircleShape))
+    }
+}
+
+@Composable
+private fun PartyQueueTrackRow(track: PartyTrack, current: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(MidnightTokens.fieldRadius)
+    Row(Modifier.fillMaxWidth().clip(shape)
+        .background(if (current) colors.primary.copy(alpha = 0.12f) else colors.surfaceContainer)
+        .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        PartyCover(track, Modifier.size(48.dp))
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            if (current) Text(stringResource(R.string.listen_together_now_playing),
+                style = MaterialTheme.typography.labelMedium, color = colors.primary)
+            Text(track.title.ifBlank { track.videoId }, style = MaterialTheme.typography.titleMedium,
+                color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (track.artist.isNotBlank()) Text(track.artist, style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}

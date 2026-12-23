@@ -4,6 +4,11 @@ import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import moe.susil.sonora.ui.components.pressScale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -470,6 +475,20 @@ fun LibraryGridPage(
     val librarySort by AppUi.host.librarySort.collectAsStateWithLifecycle()
     val playlists = shelf.title == PLAYLISTS
     val gridView = !playlists || viewType == LibraryViewType.GRID
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val layoutReveal = remember { Animatable(1f) }
+    var previousGridView by remember { mutableStateOf(gridView) }
+    LaunchedEffect(gridView, reduced) {
+        val changed = previousGridView != gridView
+        previousGridView = gridView
+        if (reduced) layoutReveal.snapTo(1f)
+        else if (changed) {
+            // Keep one grid and its scroll state. Crossfading two grids would
+            // compose two sets of image requests and briefly duplicate actions.
+            layoutReveal.snapTo(0f)
+            layoutReveal.animateTo(1f, tween(MidnightTokens.quickMotionMs))
+        }
+    }
     var query by rememberSaveable(shelf.title, playlistScope, searching) { mutableStateOf("") }
     val ordered = remember(shelf, pinnedPlaylists, librarySort, customPlaylistIds) {
         shelf.inLibraryOrder(pinnedPlaylists, librarySort, customPlaylistIds).items
@@ -512,8 +531,18 @@ fun LibraryGridPage(
                 contentPadding = if (searching || manage) PaddingValues(bottom = contentPadding.calculateBottomPadding()) else contentPadding,
                 horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
                 verticalArrangement = Arrangement.spacedBy(if (gridView) 20.dp else 0.dp),
-                modifier = if (gridView) Modifier.padding(horizontal = PAGE_GUTTER) else Modifier,
+                modifier = Modifier.graphicsLayer {
+                    alpha = 0.78f + layoutReveal.value * 0.22f
+                    translationY = 4.dp.toPx() * (1f - layoutReveal.value)
+                }.then(if (gridView) Modifier.padding(horizontal = PAGE_GUTTER) else Modifier),
             ) {
+                if (playlists && ordered.isEmpty() && canCreate && draftPins == null) {
+                    item(key = "first-playlist-hint", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(Res.string.library_first_playlist_hint),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = if (gridView) 0.dp else PAGE_GUTTER, vertical = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 if (canCreate && onNewPlaylist != null && draftPins == null) {
                     item(key = "leading") {
                         if (gridView) {
@@ -525,9 +554,14 @@ fun LibraryGridPage(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         } else {
+                            val haptics = rememberHaptics()
+                            val interaction = remember { MutableInteractionSource() }
                             Row(
                                 modifier = Modifier.fillMaxWidth()
-                                    .clickable(onClick = onNewPlaylist)
+                                    .pressScale(interaction, targetScale = 0.985f)
+                                    .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
+                                    .clickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current,
+                                        onClick = { haptics.play(Haptic.Tap); onNewPlaylist() })
                                     .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {

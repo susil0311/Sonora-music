@@ -107,7 +107,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.susil.sonora.R
-import moe.susil.sonora.ui.components.ListenTogetherAvatar
 import moe.susil.sonora.data.listentogether.ListenTogether
 import moe.susil.sonora.data.listentogether.PartyActivity
 import moe.susil.sonora.data.listentogether.PartyMember
@@ -600,6 +599,7 @@ fun ListenTogetherScreen(
                     InAParty(
                         state = state,
                         accent = roomAccent,
+                        privatePlayback = privatePlayback,
                         onCopy = {
                             clipboard.setText(AnnotatedString(state.code.orEmpty()))
                             Toast.makeText(context, context.getString(R.string.copy_code), Toast.LENGTH_SHORT).show()
@@ -942,6 +942,7 @@ private fun CodeCell(
 private fun InAParty(
     state: ListenTogether.State,
     accent: Color,
+    privatePlayback: Boolean,
     onCopy: () -> Unit,
     onShare: () -> Unit,
     onSetCapacity: (Int) -> Unit,
@@ -965,7 +966,7 @@ private fun InAParty(
                 }
             }
         }
-        NowPlayingInTheParty(state, accent)
+        NowPlayingInTheParty(state, accent, privatePlayback)
         PartyShortcuts(state, onShare, accent)
     }
 
@@ -1057,11 +1058,13 @@ private fun InAParty(
  * prove nothing.
  */
 @Composable
-private fun NowPlayingInTheParty(state: ListenTogether.State, accent: Color) {
+private fun NowPlayingInTheParty(state: ListenTogether.State, accent: Color, privatePlayback: Boolean) {
+    val foreground = moe.susil.sonora.ui.rememberIsForeground()
     val track = state.playback.track
     var positionMs by remember(state.code, track?.videoId) { mutableLongStateOf(state.playback.effectivePositionMs) }
 
-    LaunchedEffect(state.playback, state.clockSynced, state.code, state.connection) {
+    LaunchedEffect(state.playback, state.clockSynced, state.code, state.connection, foreground) {
+        if (!foreground) return@LaunchedEffect
         do {
             if (track == null) positionMs = 0L
             else ListenTogether.partyPositionMs()?.let { positionMs = it }
@@ -1076,7 +1079,8 @@ private fun NowPlayingInTheParty(state: ListenTogether.State, accent: Color) {
         state = state,
         title = track?.title?.takeIf { it.isNotBlank() } ?: nothingPlaying,
         position = elapsed(positionMs) + (track?.durationMs?.takeIf { it > 0 }?.let { " / " + elapsed(it) } ?: ""),
-        connection = connectionLine(state),
+        connection = if (privatePlayback) stringResource(R.string.listen_together_private_status) else connectionLine(state),
+        privatePlayback = privatePlayback,
         accent = accent,
         progress = track?.durationMs?.takeIf { it > 0 }?.let { (positionMs.toFloat() / it).coerceIn(0f, 1f) },
     )
@@ -1104,24 +1108,7 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             .padding(horizontal = ROW_INSET, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surface),
-            contentAlignment = Alignment.Center,
-        ) {
-            val avatarUrl = member.avatarUrl
-            if (avatarUrl != null) {
-                ListenTogetherAvatar(avatarUrl, 40.dp)
-            } else {
-                Text(
-                    text = member.displayName.take(1).uppercase(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        PartyMemberPortrait(member, MaterialTheme.colorScheme.primary, size = 40.dp, allowRoomAvatar = true)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
