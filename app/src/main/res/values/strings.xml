@@ -1368,7 +1368,7 @@
     <string name="onboarding_welcome_back_greeting_fallback">Back for more good tunes? ❤️</string>
     <string name="onboarding_welcome_developer_name" translatable="false">Susil Kumar</string>
     <string name="onboarding_welcome_developer_role">Creator &amp; Lead Developer</string>
-    <string name="onboarding_welcome_intro">I built Sonora for your favourite songs, questionable repeat counts and great taste. Glad you’re here. ♡</string>
+    <string name="onboarding_welcome_intro">I built Sonora for your favourite songs, questionable repeat counts and immaculate taste. Glad you’re here. ♡</string>
     <string name="onboarding_welcome_body_named">Nice to meet you, %s. Your music is ready.</string>
     <string name="onboarding_welcome_body">Let’s find your next favourite song.</string>
     <string name="onboarding_support_developer">Buy me a pizza 🍕</string>
@@ -1601,7 +1601,7 @@
     <string name="about_person_behind_sonora">Person behind Sonora</string>
     <string name="about_developer_profile">Developer profile</string>
     <string name="about_developer_profile_back">Back to developer profile</string>
-    <string name="about_developer_bio">I built Sonora for the late-night sing-alongs, the same song on repeat, and the friends who finally take away your aux cord.</string>
+    <string name="about_developer_bio">I built Sonora for the late-night sing-alongs, the same song on repeat, and the friends who finally confiscate your aux cord.</string>
     <string name="about_developer_telegram">Telegram</string>
     <string name="about_open_secret_mixtape">Open secret mixtape</string>
     <string name="about_developer_curious_notice">Curious about my developer? Cute. 👀</string>
