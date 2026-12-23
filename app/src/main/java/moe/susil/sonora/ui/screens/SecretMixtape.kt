@@ -504,6 +504,8 @@ internal fun AboutProfileModal(
 
 private val TrackNoteResources = mapOf(
     "_Z6wxp-WPjw" to R.string.sessions_note_munbe_vaa,
+    "CTQvEx3ajJA" to R.string.sessions_note_ennamo_edho,
+    "VuhgLQUE0aQ" to R.string.sessions_note_hosanna,
     "lkMHudxfO0M" to R.string.sessions_note_naan_un,
     "-nBQFsq9UjQ" to R.string.sessions_note_mudhal_mazhai,
 )
@@ -527,6 +529,7 @@ internal fun SecretMixtapeContent(
 ) {
     val scope = rememberCoroutineScope()
     val reduceMotion = rememberMixtapeReduceMotion()
+    val foreground = moe.susil.sonora.ui.rememberIsForeground()
     val haptics = rememberHaptics()
     val playTrack by rememberUpdatedState(onPlayTrack)
     val keepSecret by rememberUpdatedState(onKeepSecret)
@@ -587,6 +590,21 @@ internal fun SecretMixtapeContent(
     val isCurrent = currentPage == page
     var includeRest by remember(party.code) { mutableStateOf(false) }
     val playing = isCurrent && player.isPlaying
+    // One small sleeve accent on actual playback start, never on a buffering
+    // callback or pause/resume. No extra sound or automatic playback is started.
+    val playbackAccent = remember { Animatable(1f) }
+    var accentedEntry by remember { mutableStateOf<String?>(null) }
+    val playingEntry = player.song?.queueEntryId ?: player.song?.videoId
+    LaunchedEffect(playing, playingEntry, active, foreground, reduceMotion) {
+        if (!active || !foreground || reduceMotion || !playing || playingEntry == null) {
+            playbackAccent.snapTo(1f)
+        } else if (accentedEntry != playingEntry) {
+            accentedEntry = playingEntry
+            playbackAccent.snapTo(1f)
+            playbackAccent.animateTo(1.025f, tween(130, easing = FastOutSlowInEasing))
+            playbackAccent.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+        }
+    }
     val loading = preparing || (isCurrent && player.isLoading && player.error == null)
     val unavailable = unavailableId == song.videoId || (isCurrent && player.error != null)
     val canNavigate = active && !closing
@@ -598,6 +616,7 @@ internal fun SecretMixtapeContent(
 
     // Follow automatic advances only while the listener is looking at the playing sleeve.
     var lastPlayingPage by remember { mutableStateOf(currentPage) }
+    var automaticPage by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(currentPage) {
         val previousPage = lastPlayingPage
         lastPlayingPage = currentPage
@@ -606,15 +625,17 @@ internal fun SecretMixtapeContent(
         ) return@LaunchedEffect
         val next = currentPage ?: return@LaunchedEffect
         if (next >= 0 && next != page) {
+            automaticPage = next
             if (reduceMotion) pagerState.scrollToPage(next) else pagerState.animateScrollToPage(next)
         }
     }
 
-    LaunchedEffect(pagerState) {
+    LaunchedEffect(pagerState, foreground, active) {
         var previous = pagerState.settledPage
         snapshotFlow { pagerState.settledPage }.collect { settled ->
             if (settled != previous) {
-                haptics.play(Haptic.Tick)
+                if (settled != automaticPage && foreground && active) haptics.play(Haptic.Tick)
+                automaticPage = null
                 previous = settled
             }
         }
@@ -694,7 +715,7 @@ internal fun SecretMixtapeContent(
                         AlbumSleeve(
                             song = track,
                             labelTint = if (displayed) labelTint else Color(0xFF962B45),
-                            spinning = displayed && playing && active && !closing && !reduceMotion,
+                            spinning = displayed && playing && active && foreground && !closing && !reduceMotion,
                             progress = {
                                 if (displayed && isCurrent && player.durationMs > 0L)
                                     (player.position.positionMs.toFloat() / player.durationMs).coerceIn(0f, 1f)
@@ -707,7 +728,7 @@ internal fun SecretMixtapeContent(
                                     val distance = kotlin.math.abs(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
                                     val offset = distance.coerceIn(0f, 1f)
                                     alpha = 1f - offset
-                                    scaleX = 1f - offset * 0.06f
+                                    scaleX = (1f - offset * 0.06f) * (if (displayed) playbackAccent.value else 1f)
                                     scaleY = scaleX
                                 }
                             },

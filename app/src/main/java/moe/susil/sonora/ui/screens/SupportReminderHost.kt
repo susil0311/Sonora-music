@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.susil.sonora.R
+import moe.susil.sonora.ui.haptics.Haptic
+import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.theme.MidnightTokens
 
 private const val REPO_URL = "https://github.com/susil0311/Sonora-music"
@@ -128,11 +130,13 @@ private fun SupportReminderSheet(
     val colors = MaterialTheme.colorScheme
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     var closing by remember { mutableStateOf(false) }
     val close: (() -> Unit) -> Unit = { action ->
         if (!closing) {
+            haptics.play(Haptic.Tap)
             closing = true
             scope.launch {
                 sheet.hide()
@@ -209,7 +213,7 @@ private fun SupportReminderSheet(
             TextButton(onClick = { close(onDismiss) }, enabled = !closing, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.support_reminder_later), color = colors.onSurface)
             }
-            TextButton(onClick = onOptOut, enabled = !closing) {
+            TextButton(onClick = { haptics.play(Haptic.Tap); onOptOut() }, enabled = !closing) {
                 Text(stringResource(R.string.support_reminder_optout), color = colors.onSurfaceVariant)
             }
         }

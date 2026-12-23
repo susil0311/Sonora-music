@@ -846,6 +846,19 @@ private fun DeveloperProfileContent(
         SessionsRuledLabel(sessionText(R.string.sessions_behind_music), centered = true)
         Spacer(Modifier.height(14.dp))
         Box(Modifier.widthIn(max = 300.dp).fillMaxWidth().height(164.dp)) {
+            if (avatarTapCount > 0 && !reduceMotion) {
+                Icon(
+                    SfIcons.HeartFill, contentDescription = null, tint = colors.rose,
+                    modifier = Modifier.align(Alignment.TopCenter).offset(x = 69.dp)
+                        .size(18.dp).graphicsLayer {
+                            val p = pulse.value
+                            alpha = (1f - p) * 0.9f
+                            translationY = -14.dp.toPx() * p
+                            scaleX = 0.75f + 0.3f * p
+                            scaleY = scaleX
+                        },
+                )
+            }
             Canvas(Modifier.align(Alignment.Center).size(156.dp)) {
                 drawCircle(
                     colors.rose.copy(alpha = 0.5f * (1f - pulse.value)),

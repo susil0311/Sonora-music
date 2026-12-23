@@ -540,11 +540,27 @@ private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolea
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
+        // Never wait for a network stream to show the greeting. Its entrance
+        // is immediate; the single accent lands when the cue is actually audible.
         Text(stringResource(R.string.soundprint_ready_title, name),
             style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold,
-            color = colors.onBackground, textAlign = TextAlign.Center)
+            color = colors.onBackground, textAlign = TextAlign.Center,
+            modifier = Modifier.graphicsLayer {
+                val p = if (reduceMotion) 1f else reveal.value
+                alpha = 0.72f + 0.28f * p
+                translationY = (1f - p) * 5.dp.toPx()
+                val accent = if (reduceMotion) 1f else audioAccent.value
+                scaleX = 1f + (accent - 1f) * 0.4f
+                scaleY = scaleX
+            })
         Text(stringResource(R.string.soundprint_ready_body), style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+            color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
+            modifier = Modifier.graphicsLayer {
+                val p = if (reduceMotion) 1f else reveal.value
+                val delayed = ((p - 0.15f) / 0.85f).coerceIn(0f, 1f)
+                alpha = 0.65f + 0.35f * delayed
+                translationY = (1f - delayed) * 4.dp.toPx()
+            })
         Surface(
             modifier = Modifier.fillMaxWidth().graphicsLayer {
                 val progress = if (reduceMotion) 1f else reveal.value

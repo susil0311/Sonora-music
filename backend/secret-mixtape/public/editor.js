@@ -118,6 +118,8 @@ function setStatus(msg, isError = false) {
 
 const DEFAULT_TRACK_NOTES = Object.freeze({
   '_Z6wxp-WPjw': 'He has a soft spot. I have the musical receipts.',
+  'CTQvEx3ajJA': 'The kind of song that makes you smile for no reason. Cute, right?',
+  'VuhgLQUE0aQ': 'He calls it a classic. I call it falling in love again.',
   'lkMHudxfO0M': 'Some melodies say more than words ever could.',
   '-nBQFsq9UjQ': 'For the moments you wish would last a little longer.',
 });

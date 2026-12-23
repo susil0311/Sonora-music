@@ -18,6 +18,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.semantics.Role
+import moe.susil.sonora.ui.haptics.Haptic
+import moe.susil.sonora.ui.haptics.rememberHaptics
 import androidx.compose.ui.draw.drawBehind
 import moe.susil.sonora.ui.components.longPressMenuClickable
 import moe.susil.sonora.ui.components.pressScale
@@ -40,14 +44,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlin.random.Random
-import moe.susil.sonora.ui.haptics.HapticsSettings
 import moe.susil.sonora.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -196,7 +197,7 @@ fun HomeScreen(
     greetingName: String? = null,
     greetingFontFamily: FontFamily? = null,
     animateGreeting: Boolean = false,
-    dailyPick: Song? = null,
+    dailyPick: HomeDailyPick? = null,
     playPick: ((Song) -> Unit)? = null,
     greetingSeed: Int = 0,
     greetingHour: Int = rememberSaveable { java.time.LocalTime.now().hour },
@@ -283,6 +284,11 @@ fun HomeScreen(
             if (onChipSelect != null && chips.isNotEmpty()) {
                 item(key = "home-chips") {
                     HomeChipRow(chips, selectedChip, onChipSelect)
+                }
+            }
+            if (!chipFeed && dailyPick != null && playPick != null) {
+                item(key = "daily-home-pick") {
+                    DailyPickCard(dailyPick, onClick = { playPick(dailyPick.song) })
                 }
             }
             // Speed dial leads Home once the feed lands (see
@@ -389,7 +395,7 @@ private fun HomeChipRow(
     selected: HomeChip?,
     onSelect: (HomeChip?) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     LazyRow(
         modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -400,9 +406,7 @@ private fun HomeChipRow(
                 title = chip.title,
                 selected = chip == selected,
                 onClick = {
-                    if (HapticsSettings.enabled) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
+                    haptics.play(Haptic.Select)
                     onSelect(if (chip == selected) null else chip)
                 },
             )
@@ -748,6 +752,58 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
             )
             if (replayYear != null) {
                 ReplayYearButton(replayYear, height = logoSize * 0.68f)
+            }
+        }
+    }
+}
+
+data class HomeDailyPick(val song: Song, val playedOften: Boolean)
+
+/** One familiar favourite, not another endlessly animated shelf. */
+@Composable
+private fun DailyPickCard(pick: HomeDailyPick, onClick: () -> Unit) {
+    val song = pick.song
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val haptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(Res.string.daily_pick_title), style = MaterialTheme.typography.titleLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .pressScale(interaction)
+                .clip(shape)
+                .background(colors.surfaceContainer)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = androidx.compose.foundation.LocalIndication.current,
+                    role = Role.Button,
+                    onClick = { haptics.play(Haptic.Tap); onClick() },
+                )
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AsyncImage(
+                model = song.thumbnailUrl.artworkAt(ROW_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                    .background(colors.surfaceVariant),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(if (pick.playedOften) Res.string.daily_pick_repeat_reason else Res.string.daily_pick_reason), style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.size(42.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(SonoraIcons.Play, contentDescription = stringResource(Res.string.play), tint = colors.onPrimary,
+                    modifier = Modifier.size(20.dp))
             }
         }
     }

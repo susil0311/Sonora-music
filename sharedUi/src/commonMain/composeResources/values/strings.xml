@@ -215,6 +215,9 @@
     <string name="import_spotify">Import Spotify</string>
     <string name="import_spotify_subtitle">From a playlist link</string>
     <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="daily_pick_title">A song for today</string>
+    <string name="daily_pick_reason">From your listening history ♡</string>
+    <string name="daily_pick_repeat_reason">Your repeat button has a crush.</string>
     <string name="top_picks_for_you">Top Picks for You</string>
     <string name="top_pick_made_for_you">Made for You</string>
     <string name="mixes_yours">Your Mixes</string>

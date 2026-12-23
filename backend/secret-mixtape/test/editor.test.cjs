@@ -64,6 +64,8 @@ test('editor publishes all controls and reloads through the API', async t => {
   assert.match(html, /placeholder="Oh, you really want the tea\?"/);
   assert.match(html, /placeholder="Deal\. You’re my favourite partner in musical crime\. 🤫"/);
   assert.match(elements.tracks.children[0].innerHTML, /He has a soft spot\. I have the musical receipts\./);
+  assert.match(elements.tracks.children[1].innerHTML, /The kind of song that makes you smile for no reason/);
+  assert.match(elements.tracks.children[2].innerHTML, /I call it falling in love again/);
   const links = {
     sessions_creator_telegram: 'https://t.me/sonora',
     sessions_creator_instagram: 'https://instagram.com/sonora.music/',

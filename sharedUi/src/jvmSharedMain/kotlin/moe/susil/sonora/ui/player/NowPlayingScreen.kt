@@ -1658,7 +1658,7 @@ fun NowPlayingScreen(
     PrefetchNextPlayerArtwork(
         currentUrl = art.url,
         next = songInfoNeighbour(queue, queueIndex, next = true, available = hasNext && !queuePresentationPending),
-        enabled = allowArtworkCrossfade && isPlaying && !isLoading && !mixing && !videoMode &&
+        enabled = allowArtworkCrossfade && !reduceMotion && isPlaying && !isLoading && !mixing && !videoMode &&
             !audioVersionSwitching && (art.loaded || art.url == null),
     )
     val autoMixCover = rememberAutoMixCover(coverEntry, art, artworkGate)

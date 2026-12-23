@@ -680,7 +680,8 @@ private fun SonoraApp(
     // The Top Picks and mood artwork loop forever; nobody sees it with the
     // app in the background or Now Playing pulled up over the page.
     val appForeground = moe.susil.sonora.ui.rememberIsForeground()
-    val artworkMotion = appForeground && !showNowPlaying
+    val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val artworkMotion = appForeground && !showNowPlaying && !reducePlayerMotion
     // Top Picks turns over each hour; coming back to the app after a
     // turn-over is an open too.
     LaunchedEffect(appForeground) {
@@ -715,7 +716,6 @@ private fun SonoraApp(
     // player and no artwork flying between the two. Everything below that
     // takes part in the docking asks for [activeDock] / this, never for the
     // dock or the motion directly.
-    val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val activeDock = playerDock.takeIf { !reducePlayerMotion }
     playerSheetMotion.flingVelocity = with(LocalDensity.current) { PLAYER_PULL_FLING_VELOCITY.toPx() }
     // How the app takes the player down, whatever for: a back press, or a page
@@ -4147,13 +4147,15 @@ private fun SonoraApp(
                                 artworkMotion = artworkMotion,
                                 greetingFontFamily = moe.susil.sonora.ui.onboarding.OnboardingType.Display,
                                 animateGreeting = !reducePlayerMotion,
-                                dailyPick = remember(replayYear, hideRecents, hideHomeVideos, homeGreetingHour) {
-                                    if (hideRecents) null else replayYear?.data?.summary?.songs
-                                        ?.filterNot { hideHomeVideos && it.song.isVideo }?.take(20)
-                                        ?.takeIf { it.isNotEmpty() }?.let { picks ->
-                                            picks[(java.time.LocalDate.now().dayOfYear + homeGreetingHour / 6) % picks.size].song
-                                        }
-                                },
+                                dailyPick = moe.susil.sonora.ui.screens.rememberDailyHomePick(
+                                    active = appForeground && !showNowPlaying && !onboardingVisible &&
+                                        selectedTab == TAB_HOME && route == null && detail == null,
+                                    enabled = selectedHomeChip == null && !hideRecents && !hideTopPicks &&
+                                        homeLayout.isVisible(HomeLayout.RECENTS) && homeLayout.isVisible(HomeLayout.TOP_PICKS),
+                                    profileKey = "${activeAccountId ?: "guest"}:${activeProfileId.orEmpty()}",
+                                    rules = recommendationRules,
+                                    hideVideos = hideHomeVideos,
+                                ),
                                 playPick = { track -> play(listOf(track), 0) },
                                 greetingName = savedNickname.ifBlank { account?.name.orEmpty() },
                                 greetingSeed = homeGreetingSeed,
