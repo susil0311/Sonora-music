@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -40,7 +42,11 @@ var sonoraLogoPNG []byte
 //go:embed assets/server.html
 var serverPageHTML string
 
-var serverPage = template.Must(publicTemplate("server").Parse(serverPageHTML))
+var serverPage = template.Must(publicTemplate("server").ParseFS(landingFiles, "assets/site/site-chrome.html"))
+
+func init() {
+	template.Must(serverPage.Parse(serverPageHTML))
+}
 
 var (
 	store    = party.NewPartyStore()
@@ -142,9 +148,10 @@ func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		if r.URL.Path != "/control" && r.URL.Path != "/api/control" {
 			w.Header().Set("X-Frame-Options", "DENY")
-			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; media-src 'self'; connect-src 'self' https://api.github.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; media-src 'self'; connect-src 'self' https://api.github.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 		}
 		origin := r.Header.Get("Origin")
 		if origin != "" && config.IsAllowedOrigin(origin) {
@@ -746,7 +753,10 @@ type invitePageData struct {
 	IsActive          bool
 }
 
-var inviteTemplate = template.Must(publicTemplate("invite.html").ParseFS(landingFiles, "assets/site/invite.html"))
+var (
+	inviteTemplate = template.Must(publicTemplate("invite.html").ParseFS(landingFiles, "assets/site/invite.html", "assets/site/site-chrome.html"))
+	sonoraLogoETag = fmt.Sprintf(`"%x"`, sha256.Sum256(sonoraLogoPNG))
+)
 
 func requestOrigin(r *http.Request) string {
 	if config.PublicOrigin != "" {
@@ -772,9 +782,10 @@ func requestOrigin(r *http.Request) string {
 
 func handleSonoraLogo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("ETag", sonoraLogoETag)
 	w.Header().Set("Cache-Control", "public, max-age=86400")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(sonoraLogoPNG)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeContent(w, r, "sonora-logo.png", time.Time{}, bytes.NewReader(sonoraLogoPNG))
 }
 
 func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
@@ -838,7 +849,7 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 		MemberCount:       memberCount,
 		MaxMembers:        maxMembers,
 		HostName:          hostName,
-		IsFull:            memberCount >= maxMembers,
+		IsFull:            maxMembers > 0 && memberCount >= maxMembers,
 		InviteURL:         origin + "/invite/" + url.PathEscape(code),
 		IsActive:          true,
 	})

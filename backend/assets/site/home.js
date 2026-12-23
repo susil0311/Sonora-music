@@ -221,31 +221,13 @@ function refreshPage() {
   refreshRoom();
 }
 
-const menu = document.querySelector('.menu-toggle');
-if (menu) {
-  const links = document.querySelector('#nav-links');
-  function openMenu(open) {
-    links.classList.toggle('open', open);
-    menu.setAttribute('aria-expanded', open);
-  }
-  menu.hidden = false;
-  menu.onclick = () => openMenu(!links.classList.contains('open'));
-  document.addEventListener('click', e => { if (!menu.contains(e.target) && !e.target.closest('[data-coming-soon]')) openMenu(false); });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && links.classList.contains('open')) {
-      openMenu(false);
-      menu.focus();
-    }
-  });
-}
-
 const tourScreen = document.querySelector('#tour-screen');
 if (tourScreen) {
   const phone = document.querySelector('.tour-phone');
   const previews = phone.querySelectorAll('video');
   const screens = [...document.querySelectorAll('[data-screen]')];
   const strip = screens[0].parentElement;
-  const tones = ['#265f76','#9b3a33','#235b74','#b95821','#676153','#4f5060','#735677','#405177','#91334f'];
+  const tones = ['#4C6B7C','#8B5E5A','#466473','#8C6D4E','#6B6862','#565864','#6C5D72','#4A5972','#745660'];
   const dots = document.querySelector('.page-dots');
   let selected = 0;
   function select(index) {
@@ -336,10 +318,10 @@ if (listener) {
   const category = listener.querySelector('strong + span');
   const detail = listener.querySelector('small');
   const cards = [
-    [value.textContent, category.textContent, detail.textContent, '#63206d'],
-    ['Munbe Vaa', 'Top song', 'A.R. Rahman · 186 plays', '#952257'],
-    ['A.R. Rahman', 'Top artist', '3,142 min · 812 plays', '#756536'],
-    ['Vaaranam Aayiram', 'Top album', 'Harris Jayaraj · 1,320 min', '#555963'],
+    [value.textContent, category.textContent, detail.textContent, '#3F3B4A'],
+    ['Munbe Vaa', 'Top song', 'A.R. Rahman · 186 plays', '#4A383E'],
+    ['A.R. Rahman', 'Top artist', '3,142 min · 812 plays', '#4E4438'],
+    ['Vaaranam Aayiram', 'Top album', 'Harris Jayaraj · 1,320 min', '#363C45'],
   ];
   let index = 0;
   function advance(step) {
@@ -564,7 +546,12 @@ function applyReleases(releases, links) {
     const summary = document.createElement('summary');
     summary.textContent = release.tag_name + ' · ' + (release.published_at || '').slice(0,10);
     const note = document.createElement('p');
-    note.textContent = (release.body || 'See GitHub for this release.').replace(/^#+ +/gm,'').slice(0,900);
+    note.textContent = (release.body || 'See GitHub for this release.')
+      .replace(/^#+ +/gm, '')
+      .replace(/^\s*[-*] +/gm, '• ')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/(\*\*|\*|`)(.+?)\1/g, '$2')
+      .slice(0, 900);
     details.append(summary,note);
     history.append(details);
   }
