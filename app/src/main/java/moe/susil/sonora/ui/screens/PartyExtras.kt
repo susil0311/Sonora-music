@@ -294,7 +294,7 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
                                 Spacer(Modifier.width(7.dp))
                             }
                             val shape = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius, moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius,
-                                if (mine && !grouped) 6.dp else 21.dp, if (!mine && !grouped) 6.dp else 21.dp)
+                                if (mine && !grouped) 6.dp else moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius, if (!mine && !grouped) 6.dp else moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius)
                             var menu by remember(message.id) { mutableStateOf(false) }
                             Column(Modifier.widthIn(max = 290.dp).clip(shape).background(
                                 if (mine) lerp(colors.surfaceContainerHigh, accent, .20f) else colors.surfaceContainerHigh)

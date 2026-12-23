@@ -53,7 +53,6 @@ internal fun LyricsOffsetSheet(
         onDismiss = onDismiss,
         modifier = modifier,
         titleGap = 3.dp,
-        scrollContent = false,
     ) {
         Text(
             text = stringResource(Res.string.lyrics_offset_description),
