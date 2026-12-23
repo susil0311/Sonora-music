@@ -723,7 +723,7 @@ object ListenTogether {
     }
 
     @Volatile
-    @Volatile private var session: DefaultClientWebSocketSession? = null
+    private var session: DefaultClientWebSocketSession? = null
     @Volatile
     private var socketJob: Job? = null
 
