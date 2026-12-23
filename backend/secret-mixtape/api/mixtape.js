@@ -61,21 +61,25 @@ const DEFAULT_MIXTAPE = {
       videoId: 'CTQvEx3ajJA',
       title: 'Ennamo Edho',
       artist: 'Harris Jayaraj, Aalap Raju, Prashanthini, Emcee Jesz, Sricharan',
+      message: "This is the song he plays when someone is on his mind. I won’t tell you who. But if you’re smiling right now, I think you understand. 😉",
     },
     {
       videoId: 'VuhgLQUE0aQ',
       title: 'Hosanna',
       artist: 'A.R. Rahman, Vijay Prakash, Suzanne D’Mello, Blaaze',
+      message: "He says he just likes the music. I say he’s a hopeless romantic. Listen to this and tell me I’m wrong. ♡",
     },
     {
       videoId: 'lkMHudxfO0M',
       title: 'Naan Un',
       artist: 'A.R. Rahman, Arijit Singh, Chinmayi',
+      message: "My developer gets unusually quiet when this song plays. Maybe some feelings are easier to sing about than say out loud.",
     },
     {
       videoId: '-nBQFsq9UjQ',
       title: 'Mudhal Mazhai',
       artist: 'Harris Jayaraj, R. Prasanna, Hariharan, Mahathi',
+      message: "If it starts raining while this plays, don’t blame me if you start missing someone. My developer knows exactly what that feels like. 🤭",
     },
   ],
 };

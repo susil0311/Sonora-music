@@ -120,12 +120,14 @@ function sanitizeMixtape(raw) {
     const title = textField(t?.title, `Track ${index + 1} title`, 200);
     const artist = textField(t?.artist, `Track ${index + 1} artist`, 250);
     const note = textField(t?.note, `Track ${index + 1} note`, 500);
+    const message = textField(t?.message, `Track ${index + 1} message`, 500);
     const item = {
       videoId,
       title,
       artist,
     };
     if (note) item.note = note;
+    if (message) item.message = message;
     return item;
   });
 

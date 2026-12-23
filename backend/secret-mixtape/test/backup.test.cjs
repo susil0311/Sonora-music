@@ -13,7 +13,7 @@ const content = {
   },
   shuffleAfter: 2,
   tracks: [
-    {videoId:'CTQvEx3ajJA', title:'First', artist:'Artist', note:'First note'},
+    {videoId:'CTQvEx3ajJA', title:'First', artist:'Artist', note:'First note', message:'Between us ♡'},
     {videoId:'https://youtu.be/_Z6wxp-WPjw', title:'Second', artist:'Other'},
   ],
 };
@@ -22,6 +22,7 @@ test('portable backup preserves all editable data and normalizes track ids', () 
   const backup = createBackup({...content, revision:'source', expectedRevision:'source', updatedAt:'old', secret:'s', adminSecret:'a', redisToken:'r'});
   assert.deepEqual(Object.keys(backup), ['format','version','mixtape']);
   assert.deepEqual(backup.mixtape,sanitizeMixtape(content));
+  assert.equal(backup.mixtape.tracks[0].message,'Between us ♡');
   assert.deepEqual(parseBackup(JSON.stringify(backup)), backup.mixtape);
   assert.deepEqual(parseBackup('\uFEFF'+JSON.stringify(backup)), backup.mixtape);
   assert.deepEqual(parseBackup(JSON.stringify({...content,revision:'old',updatedAt:'old'})), backup.mixtape);
@@ -40,6 +41,8 @@ test('rejects invalid or incompatible backups before changing editor data', () =
     {tracks:[content.tracks[0],content.tracks[0]]},
     {tracks:[{videoId:'invalid'}]},
     {tracks:[{...content.tracks[0],note:'x'.repeat(501)}]},
+    {tracks:[{...content.tracks[0],message:'x'.repeat(501)}]},
+    {tracks:[{...content.tracks[0],message:42}]},
     {labels:['invalid']},
     {labels:{sessions_creator_avatar:'javascript:alert(1)'}},
     {labels:{unknown:'text'}},

@@ -66,6 +66,8 @@ test('editor publishes all controls and reloads through the API', async t => {
   assert.match(elements.tracks.children[0].innerHTML, /He has a soft spot\. I have the musical receipts\./);
   assert.match(elements.tracks.children[1].innerHTML, /The kind of song that makes you smile for no reason/);
   assert.match(elements.tracks.children[2].innerHTML, /I call it falling in love again/);
+  assert.match(elements.tracks.children[1].innerHTML, /This is the song he plays when someone is on his mind/);
+  assert.match(elements.tracks.children[4].innerHTML, /If it starts raining while this plays/);
   const links = {
     sessions_creator_telegram: 'https://t.me/sonora',
     sessions_creator_instagram: 'https://instagram.com/sonora.music/',
@@ -78,11 +80,13 @@ test('editor publishes all controls and reloads through the API', async t => {
   elements.shuffleAfter.value = '2';
   elements.secret.value = 'test';
   elements.tracks.input({ target: { dataset: { i: '0', field: 'note' }, value: 'First note' } });
+  elements.tracks.input({ target: { dataset: { i: '1', field: 'message' }, value: 'Custom message for the second song' } });
   assert.equal(elements.save.disabled, false);
   await elements.save.click();
   assert.equal(elements.status.textContent, 'Published.');
   assert.equal(elements.secret.value, '');
   assert.equal(JSON.parse(stored).tracks[0].note, 'First note');
+  assert.equal(JSON.parse(stored).tracks[1].message, 'Custom message for the second song');
   for (const el of labels) el.value = '';
   await elements.reload.click();
   for (const el of labels) assert.equal(el.value, edited(el.dataset.label));
@@ -100,6 +104,7 @@ test('editor publishes all controls and reloads through the API', async t => {
   assert.equal(backup.mixtape.title, 'Unsaved Tamil title · இசை');
   assert.equal(backup.mixtape.labels.sessions_creator_name, edited('sessions_creator_name'));
   assert.equal(backup.mixtape.tracks[0].note, 'First note');
+  assert.equal(backup.mixtape.tracks[1].message, 'Custom message for the second song');
   assert.equal(backup.mixtape.shuffleAfter, 2);
   assert.equal(backup.mixtape.revision, undefined);
   assert.equal(backup.mixtape.secret, undefined);

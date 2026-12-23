@@ -132,6 +132,7 @@ import okhttp3.Request
 internal data class MixtapeEntry(
     val song: Song,
     val note: String? = null,
+    val message: String? = null,
 )
 
 internal data class SecretMixtapeState(
@@ -163,6 +164,7 @@ private data class RemoteMixtapeTrack(
     val title: String = "",
     val artist: String = "",
     val note: String? = null,
+    val message: String? = null,
 )
 
 @Serializable
@@ -301,6 +303,7 @@ internal fun parseRemoteMixtapeJson(raw: String): SecretMixtapeState? = runCatch
                 thumbnailUrl = null,
             ),
             note = track.note?.trim()?.takeIf { it.isNotEmpty() },
+            message = track.message?.trim()?.takeIf { it.isNotEmpty() },
         )
     }
     if (entries.isEmpty()) return@runCatching null
@@ -499,6 +502,28 @@ internal fun AboutProfileModal(
                 CompositionLocalProvider(LocalSessionLabels provides (session ?: tape).labels) { content(column) }
             },
         )
+    }
+}
+
+private val TrackMessageResources = mapOf(
+    "_Z6wxp-WPjw" to R.string.sessions_liner_intro,
+    "CTQvEx3ajJA" to R.string.sessions_message_ennamo_edho,
+    "VuhgLQUE0aQ" to R.string.sessions_message_hosanna,
+    "lkMHudxfO0M" to R.string.sessions_message_naan_un,
+    "-nBQFsq9UjQ" to R.string.sessions_message_mudhal_mazhai,
+)
+
+internal fun defaultTrackMessageResource(videoId: String): Int =
+    TrackMessageResources[videoId] ?: R.string.sessions_message_fallback
+
+/** A per-song edit wins; legacy collection introductions belong to the opening sleeve. */
+internal fun trackMessageOverride(entry: MixtapeEntry, collectionIntro: String?, first: Boolean): String? {
+    entry.message?.takeIf { it.isNotBlank() }?.let { return it }
+    if (!first) return null
+    return collectionIntro?.takeIf { it.isNotBlank() }?.takeUnless {
+        val old = it.removeSuffix(" 😉").replace("He is pretty strict", "He's pretty strict")
+        old == "My developer made me promise to keep his favourite songs a secret. He's pretty strict about that. But one song for you? I think I can risk it." ||
+            old == "I was supposed to keep these songs a secret. But I think I can trust you."
     }
 }
 
@@ -789,15 +814,15 @@ internal fun SecretMixtapeContent(
                                         color = colors.ink, modifier = Modifier.padding(top = 6.dp),
                                     )
                                 }
-                                Text(
-                                    mixtape.intro?.takeUnless {
-                                        it.removeSuffix(" 😉") == "My developer made me promise to keep his favourite songs a secret. He's pretty strict about that. But one song for you? I think I can risk it."
-                                    }
-                                        ?: stringResource(R.string.sessions_liner_intro),
-                                    style = OnboardingType.ui(13, lineHeight = 19),
-                                    color = colors.secondary,
-                                    modifier = Modifier.padding(top = 6.dp),
-                                )
+                            }
+                            Text(
+                                trackMessageOverride(entry, mixtape.intro, first = index == 0)
+                                    ?: stringResource(defaultTrackMessageResource(entry.song.videoId)),
+                                style = OnboardingType.ui(13, lineHeight = 19),
+                                color = colors.secondary,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                            if (index == 0) {
                                 mixtape.caption?.let { caption ->
                                     Text(caption, style = OnboardingType.ui(12), color = colors.mutedRose)
                                 }

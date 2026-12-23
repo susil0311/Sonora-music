@@ -103,11 +103,9 @@
         line(body,'div',label('sessions_play_track'),'preview-action');
         line(body,'small',label('secret_mixtape_previous_track')+' · '+label('secret_mixtape_next_track'));
       } else {
-        if (previewIndex === 0) {
-          line(body,'p',els.title.value);
-          line(body,'p',els.intro.value.trim() || els.intro.placeholder);
-          line(body,'small',els.caption.value);
-        }
+        if (previewIndex === 0) line(body,'p',els.title.value);
+        line(body,'p',track?.message?.trim() || defaultTrackMessage(track, previewIndex));
+        if (previewIndex === 0) line(body,'small',els.caption.value);
         line(body,'p',track?.note?.trim() || defaultTrackNote(track));
         line(body,'div',label('secret_mixtape_keep'),'preview-action');
       }

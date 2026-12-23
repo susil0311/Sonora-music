@@ -67,7 +67,7 @@ class SecretMixtapeTest {
               "intro": "Custom intro",
               "caption": "Custom caption",
               "tracks": [
-                { "videoId": "abc123def45", "title": "Track One", "artist": "Artist A", "note": "Track note" },
+                { "videoId": "abc123def45", "title": "Track One", "artist": "Artist A", "note": "Track note", "message": " A private message " },
                 { "videoId": "   ", "title": "Skipped", "artist": "Nobody" },
                 { "videoId": "xyz987uvw65", "title": "Track Two", "artist": "Artist B" }
               ]
@@ -80,7 +80,23 @@ class SecretMixtapeTest {
         assertEquals(2, parsed.entries.size)
         assertEquals("abc123def45", parsed.entries[0].song.videoId)
         assertEquals("Track note", parsed.entries[0].note)
+        assertEquals("A private message", parsed.entries[0].message)
         assertNull(parsed.entries[1].note)
+        assertNull(parsed.entries[1].message)
+    }
+
+    @Test
+    fun `every built-in song has a unique long message and custom edits win`() {
+        val tape = SecretMixtapeState()
+        val resources = tape.entries.map { defaultTrackMessageResource(it.song.videoId) }
+        assertEquals(5, resources.distinct().size)
+        val first = tape.entries.first()
+        val next = tape.entries[1]
+        assertEquals("Collection introduction", trackMessageOverride(first, "Collection introduction", true))
+        assertNull(trackMessageOverride(next, "Collection introduction", false))
+        assertEquals("Private message", trackMessageOverride(next.copy(message = "Private message"), "Collection introduction", false))
+        assertEquals("Private message", trackMessageOverride(first.copy(message = "Private message"), "Collection introduction", true))
+        assertNull(trackMessageOverride(first, "I was supposed to keep these songs a secret. But I think I can trust you.", true))
     }
 
     @Test

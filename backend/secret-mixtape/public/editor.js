@@ -116,6 +116,20 @@ function setStatus(msg, isError = false) {
   els.status.className = isError ? 'status err' : 'status';
 }
 
+const DEFAULT_TRACK_MESSAGES = Object.freeze({
+  "_Z6wxp-WPjw": "My developer told me to keep his favourites a secret. But your taste is immaculate, so I’ll make an exception.",
+  "CTQvEx3ajJA": "This is the song he plays when someone is on his mind. I won’t tell you who. But if you’re smiling right now, I think you understand. 😉",
+  "VuhgLQUE0aQ": "He says he just likes the music. I say he’s a hopeless romantic. Listen to this and tell me I’m wrong. ♡",
+  "lkMHudxfO0M": "My developer gets unusually quiet when this song plays. Maybe some feelings are easier to sing about than say out loud.",
+  "-nBQFsq9UjQ": "If it starts raining while this plays, don’t blame me if you start missing someone. My developer knows exactly what that feels like. 🤭",
+});
+function defaultTrackMessage(track, index) {
+  if (index === 0 && els.intro.value.trim()) return els.intro.value.trim();
+  const id = videoIdOf(track?.videoId);
+  return Object.hasOwn(DEFAULT_TRACK_MESSAGES, id) ? DEFAULT_TRACK_MESSAGES[id] :
+    "I didn’t put this song here by accident. Give it a listen and you’ll see why it made his little secret collection. ♡";
+}
+
 const DEFAULT_TRACK_NOTES = Object.freeze({
   '_Z6wxp-WPjw': 'He has a soft spot. I have the musical receipts.',
   'CTQvEx3ajJA': 'The kind of song that makes you smile for no reason. Cute, right?',
@@ -158,6 +172,9 @@ function renderTracks() {
         <label>Artist credits
           <input data-field="artist" data-i="${i}" value="${escapeAttr(track.artist || '')}" maxlength="250" />
         </label>
+        <label class="full-width">Between us message (optional)
+          <textarea data-field="message" data-i="${i}" maxlength="500" rows="3" placeholder="${escapeAttr(defaultTrackMessage(track,i))}">${escapeAttr(track.message || '')}</textarea>
+        </label>
         <label class="full-width">Track liner note (optional)
           <input data-field="note" data-i="${i}" value="${escapeAttr(track.note || '')}" maxlength="500" placeholder="${escapeAttr(defaultTrackNote(track))}" />
         </label>
@@ -189,8 +206,8 @@ function changeSummary(draft) {
       '\nNew order: ' + draft.tracks.map(t=>t.title||t.videoId).join(' → '));
     for (const track of draft.tracks) {
       const previous = old.tracks?.find(t=>videoIdOf(t.videoId) === videoIdOf(track.videoId));
-      if (previous && ['title','artist','note'].some(key=>(previous[key]||'') !== (track[key]||'')))
-        for (const key of ['title','artist','note']) {
+      if (previous && ['title','artist','message','note'].some(key=>(previous[key]||'') !== (track[key]||'')))
+        for (const key of ['title','artist','message','note']) {
           if ((previous[key]||'') !== (track[key]||'')) {
             changes.push((track.title||track.videoId) + ' · ' + key + ': ' + (previous[key]||'(empty)') + ' → ' + (track[key]||'(empty)'));
           }
@@ -285,7 +302,7 @@ els.tracks.addEventListener('click', (e) => {
 
 addTrack.addEventListener('click', () => {
   if (state.tracks.length >= 12) return;
-  state.tracks.push({ videoId: '', title: '', artist: '', note: '' });
+  state.tracks.push({ videoId: '', title: '', artist: '', message: '', note: '' });
   renderTracks();
   markDirty();
   els.tracks.lastElementChild.querySelector('input').focus();
