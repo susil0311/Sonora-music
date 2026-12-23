@@ -25,9 +25,9 @@ internal object OnboardingColors {
     val Secondary = Color(0xFF625F63)
     // Muted still meets normal-text contrast on the printed field.
     val Muted = Color(0xFF696368)
-    val Cherry = Color(0xFF72503C)
-    val DeepCherry = Color(0xFF493327)
-    val SoftCherry = Color(0xFFC29A7D)
+    val Cherry = Color(0xFF8F2945)
+    val DeepCherry = Color(0xFF5F1E31)
+    val SoftCherry = Color(0xFFDDA5B4)
     val Line = Color(0xFFD2C8BE)
     val Field = Color(0xFFFCFAF7)
     val FieldBorder = Color(0xFFD9D0C6)
@@ -39,9 +39,9 @@ internal object OnboardingColors {
     // Atmosphere
     val BlackCherry = Color(0xFF101012)
     val DeepViolet = Color(0xFF262531)
-    val Raspberry = Color(0xFF49372F)
+    val Raspberry = Color(0xFF4A222E)
     val MidnightBlue = Color(0xFF191C26)
-    val WarmCopper = Color(0xFF664B37)
+    val WarmCopper = Color(0xFF70273B)
     val DarkPlum = Color(0xFF302B36)
     val NearBlackPurple = Color(0xFF0D0D0F)
 }

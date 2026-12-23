@@ -207,7 +207,7 @@ internal fun PartyLanding(
     val colors = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val shape = RoundedCornerShape(28.dp)
+        val shape = RoundedCornerShape(MidnightTokens.sheetRadius)
         Column(Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(
             lerp(colors.surfaceContainerHigh, colors.primary, .16f), colors.surfaceContainer)))
             .border(1.dp, colors.outlineVariant.copy(alpha = .5f), shape).padding(22.dp),
@@ -227,13 +227,13 @@ internal fun PartyLanding(
                 color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
         }
         Button(onClick = if (signedIn) onCreate else onSignIn, enabled = enabled,
-            shape = RoundedCornerShape(19.dp), modifier = Modifier.fillMaxWidth().height(56.dp)) {
+            shape = RoundedCornerShape(MidnightTokens.chromeRadius), modifier = Modifier.fillMaxWidth().height(56.dp)) {
             Icon(if (signedIn) Icons.Rounded.GroupAdd else Icons.Rounded.Person, null, Modifier.size(21.dp))
             Spacer(Modifier.width(10.dp))
             Text(stringResource(if (signedIn) R.string.listen_together_create_action else R.string.sign_in_youtube_music),
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
-        if (signedIn) OutlinedButton(onClick = onJoin, enabled = enabled, shape = RoundedCornerShape(19.dp),
+        if (signedIn) OutlinedButton(onClick = onJoin, enabled = enabled, shape = RoundedCornerShape(MidnightTokens.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(54.dp)) {
             Text("Join with a room code", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
             Icon(Icons.Rounded.ArrowForward, null, Modifier.size(20.dp))
@@ -678,16 +678,16 @@ internal fun InviteSheet(
                         state.members.size, faceSize = 28.dp, shown = 2)
                     Spacer(Modifier.height(4.dp))
                     Text(stringResource(R.string.listen_together_listening, state.members.size, state.maxMembers),
-                        fontSize = 11.sp, color = Color.White)
+                        style = MaterialTheme.typography.labelSmall, color = Color.White)
                 }
                 TextButton(onClick = onCopyCode) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(code, color = Color.White, fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp, fontSize = 18.sp)
+                            style = MaterialTheme.typography.titleMedium.copy(letterSpacing = 2.sp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(SfIcons.ContentCopy, null, Modifier.size(14.dp), tint = Color.White)
                             Text(stringResource(R.string.copy_code), Modifier.padding(start = 5.dp),
-                                fontSize = 12.sp, color = Color.White)
+                                style = MaterialTheme.typography.bodySmall, color = Color.White)
                         }
                     }
                 }
@@ -700,7 +700,7 @@ internal fun InviteSheet(
                         Text(song.title, color = Color.White, fontWeight = FontWeight.Bold,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(song.artist, color = Color.White.copy(alpha = .85f), maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

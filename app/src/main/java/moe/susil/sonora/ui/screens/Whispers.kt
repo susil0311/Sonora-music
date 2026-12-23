@@ -133,7 +133,7 @@ internal fun Portrait(name: String, url: String?, accent: Color, size: Dp = 36.d
         .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape), contentAlignment = Alignment.Center) {
         Text(name.trim().split(' ').filter { it.isNotBlank() }.take(2)
             .joinToString("") { it.take(1) }.uppercase().ifBlank { "?" },
-            color = accent, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+            color = accent, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1)
         if (url != null && url.startsWith("https://", true)) ListenTogetherAvatar(url, size)
     }
 }
@@ -144,7 +144,7 @@ internal fun Portrait(name: String, url: String?, accent: Color, size: Dp = 36.d
 internal fun RoomChatSearch(query: String, change: (String) -> Unit, close: (() -> Unit)?, placeholder: String = "Search messages") {
     OutlinedTextField(value = query, onValueChange = change,
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), singleLine = true,
-        shape = RoundedCornerShape(20.dp), placeholder = { Text(placeholder) },
+        shape = RoundedCornerShape(MidnightTokens.chromeRadius), placeholder = { Text(placeholder) },
         leadingIcon = { Icon(Icons.Rounded.Search, null) },
         trailingIcon = {
             if (query.isNotEmpty() || close != null) IconButton(onClick = { if (query.isNotEmpty()) change("") else close?.invoke() }) {
@@ -177,8 +177,8 @@ internal fun RoomChatComposer(
                     tint = if (extrasOpen) accent else colors.onSurfaceVariant)
             }
             androidx.compose.foundation.text.BasicTextField(value = draft, onValueChange = change, maxLines = 4,
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(colors.surfaceContainerHigh)
-                    .border(1.dp, colors.outlineVariant.copy(alpha = .6f), RoundedCornerShape(24.dp)),
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(MidnightTokens.cardRadius)).background(colors.surfaceContainerHigh)
+                    .border(1.dp, colors.outlineVariant.copy(alpha = .6f), RoundedCornerShape(MidnightTokens.cardRadius)),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
                 decorationBox = { inner ->
@@ -239,10 +239,10 @@ private fun MusicCard(entry: Whisper, accent: Color, canPlay: Boolean, onPlay: (
         ?: entry.trackId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }?.let { "https://i.ytimg.com/vi/$it/mqdefault.jpg" }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)
         .background(Brush.horizontalGradient(listOf(accent.copy(alpha = .12f), MaterialTheme.colorScheme.surfaceContainer)),
-            RoundedCornerShape(14.dp)).padding(8.dp),
+            RoundedCornerShape(MidnightTokens.fieldRadius)).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (!compact) {
-            Box(Modifier.size(46.dp).clip(RoundedCornerShape(9.dp)).background(glass), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(46.dp).clip(RoundedCornerShape(MidnightTokens.thumbnailRadius)).background(glass), contentAlignment = Alignment.Center) {
                 Icon(SfIcons.MusicNote, null, tint = accent)
                 if (cover != null) AsyncImage(model = cover, contentDescription = null,
                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -255,9 +255,9 @@ private fun MusicCard(entry: Whisper, accent: Color, canPlay: Boolean, onPlay: (
                 "lyric" -> "Shared lyric"
                 else -> "Shared moment"
             } + if (entry.position >= 0) " · ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}" else "",
-                color = accent, fontSize = 11.sp)
+                color = accent, style = MaterialTheme.typography.labelSmall)
             if (!compact) Text(entry.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (!compact && entry.artist.isNotBlank()) Text(entry.artist, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
+            if (!compact && entry.artist.isNotBlank()) Text(entry.artist, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (canPlay) IconButton(onClick = onPlay) {
@@ -269,15 +269,15 @@ private fun MusicCard(entry: Whisper, accent: Color, canPlay: Boolean, onPlay: (
 
 @Composable
 private fun ReplyQuote(parent: Whisper?, accent: Color, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    Row(modifier.clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = .7f))
+    Row(modifier.clip(RoundedCornerShape(MidnightTokens.thumbnailRadius)).background(MaterialTheme.colorScheme.surface.copy(alpha = .7f))
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
         .height(IntrinsicSize.Min)) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(accent))
         Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-            Text(parent?.name ?: "Earlier message", color = accent, fontSize = 12.sp,
+            Text(parent?.name ?: "Earlier message", color = accent, style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (parent != null) Text(parent.text.ifBlank { parent.title }, maxLines = 2,
-                overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -287,7 +287,7 @@ internal fun TimelineLabel(label: String, color: Color) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         HorizontalDivider(Modifier.weight(1f), color = color.copy(alpha = .16f))
         Text(label, Modifier.widthIn(max = 216.dp).padding(horizontal = 10.dp), color = color,
-            fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         HorizontalDivider(Modifier.weight(1f), color = color.copy(alpha = .16f))
     }
 }
@@ -494,7 +494,7 @@ private fun WhisperSheet(
     ModalBottomSheet(
         onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), dragHandle = null,
+        shape = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius), dragHandle = null,
     ) {
         replay?.let { moment ->
             AlertDialog(
@@ -531,7 +531,7 @@ private fun WhisperSheet(
                 Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 9.dp, bottom = 5.dp)
                     .size(34.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
                 Row(Modifier.fillMaxWidth().zIndex(1f).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { panel = "Listeners" }
+                    Row(Modifier.weight(1f).clip(RoundedCornerShape(MidnightTokens.fieldRadius)).clickable { panel = "Listeners" }
                         .padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         val faces = state.members.take(2)
                         Box(Modifier.zIndex(1f)) {
@@ -591,7 +591,7 @@ private fun WhisperSheet(
                                             Column(Modifier.weight(1f).padding(8.dp)) {
                                                 Text(person.displayName, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                                 Text((if (person.isHost) "♛ Host · " else "") +
-                                                    if (!person.connected) "Reconnecting" else social?.presence?.get(person.memberId) ?: "Online", fontSize = 12.sp)
+                                                    if (!person.connected) "Reconnecting" else social?.presence?.get(person.memberId) ?: "Online", style = MaterialTheme.typography.bodySmall)
                                                 if (canChat) {
                                                     val count = direct.entries.count { it.by == person.memberId && it.id in direct.unreadIds }
                                                     TextButton(onClick = openThread) {
@@ -608,13 +608,13 @@ private fun WhisperSheet(
                                             }) { Text(if (person.memberId in muted) "Unmute" else "Mute") }
                                         }
                                     }
-                                    Text("Muting hides their messages and reactions for you in this room.", fontSize = 12.sp)
+                                    Text("Muting hides their messages and reactions for you in this room.", style = MaterialTheme.typography.bodySmall)
                                 } else {
                                     directory?.let { keys ->
-                                        Text("New listeners can only read messages sent after they join.", fontSize = 13.sp)
+                                        Text("New listeners can only read messages sent after they join.", style = MaterialTheme.typography.bodySmall)
                                         Text("Room safety code · ${keys.keys.size} chat devices")
-                                        Text(keys.safetyCode, fontSize = 14.sp)
-                                        Text("Compare this code with everyone outside Sonora before sharing sensitive messages. Check again when the group changes.", fontSize = 12.sp)
+                                        Text(keys.safetyCode, style = MaterialTheme.typography.bodyMedium)
+                                        Text("Compare this code with everyone outside Sonora before sharing sensitive messages. Check again when the group changes.", style = MaterialTheme.typography.bodySmall)
                                     }
                                     social?.let { PartyOptions(room, it, state.you?.isHost == true, live, state.local) }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -663,7 +663,7 @@ private fun WhisperSheet(
                 }
                 if (searching) RoomChatSearch(query, { query = it }, { searching = false; query = "" })
                 if (!typingFocus && !searching && track != null) {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp))
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(MidnightTokens.artworkRadius))
                         .background(lerp(glass, accent, .10f)).padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         PartyCover(track, Modifier.size(42.dp))
@@ -681,7 +681,7 @@ private fun WhisperSheet(
                     }
                 }
                 if (!searching && !typingFocus) visibleHistory.find { it.id == social?.pin }?.let { pinned ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(13.dp))
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(MidnightTokens.fieldRadius))
                         .background(accent.copy(alpha = .08f)).clickable { reveal(pinned.id) }
                         .padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.PushPin, null, Modifier.size(17.dp), tint = accent)
@@ -693,7 +693,7 @@ private fun WhisperSheet(
                     }
                 }
                 if (!searching && !typingFocus && !social?.question.isNullOrBlank()) {
-                    Text("Vote · " + social?.question, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    Text("Vote · " + social?.question, Modifier.fillMaxWidth().clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                         .clickable { panel = "Votes & polls" }.padding(8.dp),
                         style = MaterialTheme.typography.labelMedium, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -704,7 +704,7 @@ private fun WhisperSheet(
                 ) {
                     Icon(SfIcons.Lock, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(5.dp))
-                    Text(stringResource(R.string.chat_encrypted), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                    Text(stringResource(R.string.chat_encrypted), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -714,14 +714,14 @@ private fun WhisperSheet(
                     ) {
                         itemsIndexed(if (searching) emptyList() else pending.asReversed(), key = { _, item -> item.id }) { _, item ->
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                                Surface(shape = RoundedCornerShape(20.dp, 20.dp, 5.dp, 20.dp),
+                                Surface(shape = RoundedCornerShape(MidnightTokens.chromeRadius, MidnightTokens.chromeRadius, 6.dp, MidnightTokens.chromeRadius),
                                     color = lerp(glass, accent, .20f), modifier = Modifier.widthIn(max = 300.dp)) {
                                     Text(item.text.ifBlank { item.title }, Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                         style = MaterialTheme.typography.bodyLarge)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(stringResource(if (item.id in failed) R.string.chat_failed else R.string.chat_sending),
-                                        fontSize = 11.sp, color = if (item.id in failed) MaterialTheme.colorScheme.error else accent)
+                                        style = MaterialTheme.typography.labelSmall, color = if (item.id in failed) MaterialTheme.colorScheme.error else accent)
                                     if (item.id in failed) {
                                         TextButton(enabled = live, onClick = {
                                             ListenTogether.whisper(room, item.kind, item.text, item.target, item.trackId,
@@ -793,7 +793,7 @@ private fun WhisperSheet(
                         }
                     }
                     if (stamp && track != null) Row(Modifier.fillMaxWidth().padding(top = 6.dp)
-                        .clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = .08f)).padding(start = 10.dp),
+                        .clip(RoundedCornerShape(MidnightTokens.fieldRadius)).background(accent.copy(alpha = .08f)).padding(start = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Icon(SfIcons.MusicNote, null, Modifier.size(16.dp), tint = accent)
                         Text("Sharing · " + track.title, Modifier.weight(1f).padding(start = 7.dp),
@@ -944,7 +944,7 @@ private fun WhisperBubble(
                     onDoubleClick = { reactToMessage("❤️") })
                 .padding(horizontal = 13.dp, vertical = 8.dp)) {
                 if (!mine && !grouped) Text((if (member?.isHost ?: entry.host) "♛  " else "") + entry.name,
-                    color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    color = accent, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
                 if (entry.target.isNotBlank()) ReplyQuote(parent, accent, Modifier.padding(vertical = 4.dp),
                     onClick = if (parent != null) ({ jumpTo(entry.target) }) else null)
                 if (entry.dedicatee.isNotBlank()) Text("♥  Dedicated to " +
@@ -974,7 +974,7 @@ private fun WhisperBubble(
                 } else Text(entry.text, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge, lineHeight = 22.sp)
                 MessageTime(entry, mine, animate)
                 DropdownMenu(expanded = actions, onDismissRequest = { actions = false },
-                    modifier = Modifier.width(282.dp), shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.width(282.dp), shape = RoundedCornerShape(MidnightTokens.cardRadius),
                     containerColor = lerp(glass, accent, .1f)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         reactions.forEach { symbol ->
@@ -1005,7 +1005,7 @@ private fun WhisperBubble(
                 horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 counts.forEach { (symbol, count) ->
                     val selected = entry.reactions[state.you?.memberId.orEmpty()] == symbol
-                    Text(if (count == 1) symbol else "$symbol $count", fontSize = 12.sp,
+                    Text(if (count == 1) symbol else "$symbol $count", style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.clip(CircleShape)
                             .background(if (selected) lerp(glass, accent, .28f) else glass)
                             .border(1.dp, if (selected) accent.copy(alpha = .6f) else MaterialTheme.colorScheme.outlineVariant, CircleShape)
@@ -1022,13 +1022,13 @@ internal fun ColumnScope.MessageTime(entry: Whisper, mine: Boolean, animate: Boo
     if (entry.sentAt <= 0) return
     val time = roomMessageTime(entry.sentAt)
     Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-        Text(time, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (mine) {
             val tick = remember { Animatable(if (animate) 0f else 1f) }
             LaunchedEffect(Unit) { if (animate) tick.animateTo(1f, spring(dampingRatio = .76f)) }
             val status = stringResource(if (delivered) R.string.chat_delivered else R.string.chat_sent)
             Text(if (delivered) "  ✓✓" else "  ✓", Modifier.semantics { contentDescription = status }.graphicsLayer { alpha = tick.value; scaleX = tick.value; scaleY = tick.value },
-                fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -1065,7 +1065,7 @@ private fun RoomPeek(room: WhisperRoom, me: String?, accent: Color, reduced: Boo
         Surface(Modifier.widthIn(max = 280.dp).graphicsLayer {
             alpha = entrance.value
             translationY = (1f - entrance.value) * 8.dp.toPx()
-        }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        }, shape = RoundedCornerShape(MidnightTokens.chromeRadius), color = MaterialTheme.colorScheme.surfaceContainerHigh,
             shadowElevation = 5.dp) {
             Row(Modifier.clickable(onClick = open).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Portrait(message.name, message.avatarUrl, accent, 32.dp)

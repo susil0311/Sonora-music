@@ -1219,7 +1219,7 @@ private fun ReleaseHeader(
                         if (page.type == BrowseType.PLAYLIST || id == null || onArtistClick == null) {
                             m
                         } else {
-                            m.clip(RoundedCornerShape(6.dp))
+                            m.clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                                 .clickable { onArtistClick(id, artist.artist) }
                         }
                     },
@@ -1429,7 +1429,7 @@ internal fun EditPlaylistDescriptionSheet(
                     .fillMaxWidth()
                     .padding(horizontal = 22.dp, vertical = 16.dp)
                     .heightIn(min = 96.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
                     .background(colors.surfaceVariant)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
@@ -2429,7 +2429,7 @@ private fun SectionHeading(
                 style = MaterialTheme.typography.titleSmall,
                 color = palette.accent,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                     .clickable(onClick = onShowAll)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             )
@@ -2464,8 +2464,8 @@ private fun CompactSongRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(7.dp))
-                    .thumbnailBorder(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                    .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                     .background(palette.elevated),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -2530,8 +2530,8 @@ private fun SuggestedSongRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(8.dp))
-                    .thumbnailBorder(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                    .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                     .background(palette.elevated),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -2796,8 +2796,8 @@ private fun SectionCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(10.dp))
-                .thumbnailBorder(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                 .background(palette.elevated),
         )
         Spacer(Modifier.height(8.dp))

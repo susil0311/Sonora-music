@@ -475,7 +475,7 @@ private fun PlaylistPosterPreviewStage(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.cardRadius))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
             .clickable(enabled = previewBitmap != null, onClickLabel = expandLabel, onClick = onExpandClick),
         contentAlignment = Alignment.Center,
@@ -484,9 +484,9 @@ private fun PlaylistPosterPreviewStage(
             modifier = Modifier
                 .padding(14.dp)
                 .aspectRatio(animatedRatio, matchHeightConstraintsFirst = true)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius))
                 .background(Color(palette.ambientBottom))
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), RoundedCornerShape(18.dp)),
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius)),
             contentAlignment = Alignment.Center,
         ) {
             Crossfade(targetState = previewBitmap, label = "posterCrossfade") { bmp ->
@@ -537,7 +537,7 @@ private fun PlaylistPosterPreviewStage(
                 modifier = Modifier
                     .align(if (previewBitmap == null) Alignment.Center else Alignment.BottomCenter)
                     .padding(10.dp)
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius))
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -590,7 +590,7 @@ private fun StyleControlsTab(
                         scaleX = scale
                         scaleY = scale
                     }
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius))
                     .background(
                         if (isSelected) {
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
@@ -605,7 +605,7 @@ private fun StyleControlsTab(
                         } else {
                             MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
                         },
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius),
                     )
                     .selectable(
                         selected = isSelected,
@@ -621,7 +621,7 @@ private fun StyleControlsTab(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(72.dp)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius)),
                 )
                 Text(
                     text = title,
@@ -794,7 +794,7 @@ private fun LayoutControlsTab(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius))
                         .background(
                             if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
@@ -803,7 +803,7 @@ private fun LayoutControlsTab(
                             width = if (selected) 1.5.dp else 1.dp,
                             color = if (selected) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius),
                         )
                         .clickable { onRatioSelect(ratio) }
                         .padding(vertical = 10.dp, horizontal = 6.dp),
@@ -1065,7 +1065,7 @@ private fun ContentToggleRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius))
             .alpha(if (enabled) 1f else 0.45f)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(horizontal = 4.dp, vertical = 6.dp),
@@ -1181,7 +1181,7 @@ private fun TrackPickerBottomSheet(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -1221,7 +1221,7 @@ private fun TrackPickerBottomSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius))
                             .clickable { onToggle(entry.key) }
                             .padding(horizontal = 4.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1237,7 +1237,7 @@ private fun TrackPickerBottomSheet(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(42.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                         )
                         Spacer(Modifier.width(12.dp))
@@ -1338,7 +1338,7 @@ private fun FullscreenPreviewDialog(
                             translationX = offset.x
                             translationY = offset.y
                         }
-                        .clip(RoundedCornerShape(16.dp)),
+                        .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius)),
                 )
             }
             IconButton(

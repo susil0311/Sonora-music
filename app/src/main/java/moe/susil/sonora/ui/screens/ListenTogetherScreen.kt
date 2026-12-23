@@ -366,7 +366,7 @@ fun ListenTogetherScreen(
             } else sheetState,
             containerColor = MaterialTheme.colorScheme.background,
             contentColor = MaterialTheme.colorScheme.onBackground,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            shape = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius),
         ) {
             when (open) {
                 PartySheet.Create -> CreatePartySheet(
@@ -550,7 +550,7 @@ fun ListenTogetherScreen(
                     // The pairing dialog may be waiting on the other device. Do not
                     // render an empty room with unusable controls during that phase.
                     Surface(Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 8.dp),
-                        shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        shape = RoundedCornerShape(MidnightTokens.sheetRadius), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             CircularProgressIndicator(Modifier.size(32.dp))
@@ -610,7 +610,7 @@ fun ListenTogetherScreen(
                         onKick = ListenTogether::kick,
                     )
                     if (state.local) {
-                        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        Surface(shape = RoundedCornerShape(MidnightTokens.cardRadius), color = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 7.dp)) {
                             Column {
                                 TextButton(onClick = { extrasOpen = !extrasOpen }, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
@@ -628,7 +628,7 @@ fun ListenTogetherScreen(
                     PartyActivityList(activity)
                     OutlinedButton(onClick = { leaveConfirm = true }, modifier = Modifier.fillMaxWidth()
                         .padding(horizontal = GROUP_INSET, vertical = 12.dp).heightIn(min = 52.dp),
-                        shape = RoundedCornerShape(19.dp)) {
+                        shape = RoundedCornerShape(MidnightTokens.chromeRadius)) {
                         Icon(SfIcons.Logout, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(19.dp))
                         Spacer(Modifier.width(9.dp))
                         Text(stringResource(R.string.listen_together_leave), color = MaterialTheme.colorScheme.error)
@@ -677,7 +677,7 @@ fun ListenTogetherScreen(
                     ListenTogether.Health.OFFLINE -> "Online rooms unavailable"
                     ListenTogether.Health.UNKNOWN -> "Check connection"
                 }
-                Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
+                Surface(shape = RoundedCornerShape(MidnightTokens.chromeRadius), color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -713,11 +713,11 @@ fun ListenTogetherScreen(
 private fun ListenModePicker(nearby: Boolean, enabled: Boolean, select: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 9.dp).selectableGroup()
-        .background(colors.surfaceContainer, RoundedCornerShape(23.dp)).padding(4.dp),
+        .background(colors.surfaceContainer, RoundedCornerShape(MidnightTokens.cardRadius)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(false, true).forEach { local ->
             val active = nearby == local
-            val shape = RoundedCornerShape(19.dp)
+            val shape = RoundedCornerShape(MidnightTokens.chromeRadius)
             Column(Modifier.weight(1f).clip(shape)
                 .background(if (active) lerp(colors.surfaceContainerHigh, colors.primary, .12f) else Color.Transparent)
                 .selectable(selected = active, enabled = enabled, role = Role.Tab, onClick = { select(local) })

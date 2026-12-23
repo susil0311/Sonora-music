@@ -214,12 +214,12 @@ fun SpotifyLibraryScreen(
                                 .padding(horizontal = PAGE_GUTTER)
                                 .padding(bottom = 10.dp)
                                 .height(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius))
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
                                 .border(
                                     0.5.dp,
                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                    RoundedCornerShape(12.dp),
+                                    RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius),
                                 )
                                 .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -324,7 +324,7 @@ private fun LibraryRow(
             model = imageUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)),
+            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius)),
         )
         Column(Modifier.weight(1f)) {
             Text(

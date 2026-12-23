@@ -241,7 +241,7 @@ internal fun RingtoneDialog(song: Song, initialPositionMs: Long? = null, onDismi
                         model = song.thumbnailUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(if (prepared == null) 52.dp else 44.dp).clip(RoundedCornerShape(8.dp))
+                        modifier = Modifier.size(if (prepared == null) 52.dp else 44.dp).clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                     )
                     Column(Modifier.weight(1f)) {

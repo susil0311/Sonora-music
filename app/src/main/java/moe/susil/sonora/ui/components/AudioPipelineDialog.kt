@@ -882,8 +882,7 @@ private fun PipelineSection(
         ) {
             Text(
                 text = title.uppercase(),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 11.5.sp,
+                style = MaterialTheme.typography.labelMedium.copy(
                     fontWeight = FontWeight.W600,
                     letterSpacing = 0.5.sp,
                 ),
@@ -919,7 +918,6 @@ private fun PipelineRow(label: String, value: String) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 12.5.sp,
                 lineHeight = 17.sp,
             ),
         )
@@ -958,8 +956,7 @@ internal fun PipelineDoneAction(label: String, onClick: () -> Unit) {
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = 17.sp,
+            style = MaterialTheme.typography.titleMedium.copy(
                 fontWeight = FontWeight.W600,
             ),
             color = Color.White,
@@ -985,7 +982,6 @@ private fun CodecUpgradeNote(current: String, better: String) {
         Text(
             text = stringResource(R.string.bt_codec_upgrade_title, better),
             style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 12.5.sp,
                 lineHeight = 17.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF64B5F6),
@@ -997,8 +993,7 @@ private fun CodecUpgradeNote(current: String, better: String) {
                 better,
                 current,
             ),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 11.sp,
+            style = MaterialTheme.typography.labelSmall.copy(
                 lineHeight = 14.sp,
                 color = Color.White.copy(alpha = 0.72f),
             ),
@@ -1010,8 +1005,7 @@ private fun CodecUpgradeNote(current: String, better: String) {
 private fun PipelineNote(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodySmall.copy(
-            fontSize = 11.sp,
+        style = MaterialTheme.typography.labelSmall.copy(
             lineHeight = 14.sp,
             color = Color.White.copy(alpha = 0.60f),
         ),

@@ -96,7 +96,7 @@ private fun QueueCell(row: QueueRow, isCurrent: Boolean, isPast: Boolean, onClic
             Modifier
                 .size(34.dp)
                 .clip(RoundedCornerShape(7.dp))
-                .background(Color.White.copy(alpha = 0.10f)),
+                .background(Ivory.copy(alpha = 0.10f)),
         ) {
             row.art?.let {
                 Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(34.dp))
@@ -115,7 +115,7 @@ private fun QueueCell(row: QueueRow, isCurrent: Boolean, isPast: Boolean, onClic
             Text(
                 text = row.title,
                 style = WearType.row,
-                color = Color.White,
+                color = Ivory,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -208,14 +208,14 @@ private fun ToggleCell(
     Cell(onClick = onClick) {
         // On: a filled disc, as the phone's player highlights shuffle and repeat.
         val disc = when {
-            !active -> Color.White.copy(alpha = 0.12f)
+            !active -> Ivory.copy(alpha = 0.12f)
             activeTint != null -> activeTint.copy(alpha = 0.20f)
-            else -> Color.White
+            else -> Ivory
         }
         val glyph = when {
-            !active -> Color.White
+            !active -> Ivory
             activeTint != null -> activeTint
-            else -> Color.Black
+            else -> InkDark
         }
         Box(
             Modifier
@@ -238,7 +238,7 @@ private fun ToggleCell(
         Text(
             text = label,
             style = WearType.row,
-            color = Color.White,
+            color = Ivory,
             maxLines = 1,
             modifier = Modifier.weight(1f),
         )
@@ -275,7 +275,7 @@ private fun Header(text: String) {
     Text(
         text = text,
         style = WearType.header,
-        color = Color.White,
+        color = Ivory,
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
@@ -377,26 +377,26 @@ private fun OutputCell(
             Modifier
                 .size(32.dp)
                 .clip(CircleShape)
-                .background(if (selected) Color.White else Color.White.copy(alpha = 0.12f)),
+                .background(if (selected) Ivory else Ivory.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painterResource(icon),
                 contentDescription = null,
-                tint = if (selected) Color.Black else Color.White,
+                tint = if (selected) InkDark else Ivory,
                 modifier = Modifier.size(18.dp),
             )
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(label, style = WearType.row, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = WearType.row, color = Ivory, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(detail, style = WearType.rowSub, color = Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (selected) {
             Icon(
                 painterResource(R.drawable.ic_check),
                 contentDescription = null,
-                tint = Color.White,
+                tint = Ivory,
                 modifier = Modifier.size(16.dp),
             )
         }

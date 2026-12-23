@@ -20,6 +20,13 @@ object MidnightTokens {
     fun brandAccent(background: Color): Color =
         if (background.luminance() >= .5f) crimsonLight else crimsonDark
 
+    // Neutral Midnight surfaces shared by dark-only player chrome and drawers.
+    val darkBackground = Color(0xFF0D0D0F)
+    val darkSurface = Color(0xFF17171A)
+    val darkSurfaceElevated = Color(0xFF1C1C20)
+    val darkSurfaceHigh = Color(0xFF232327)
+    val darkSurfaceFocused = Color(0xFF28282D)
+
     val shelfSpacing = 24.dp
     val compactShelfSpacing = 12.dp
     const val quickMotionMs = 180
