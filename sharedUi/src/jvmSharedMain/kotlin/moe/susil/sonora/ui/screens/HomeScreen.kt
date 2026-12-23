@@ -832,7 +832,7 @@ private fun HomeGreeting(
         },
     )
     val greeting = greetings[Math.floorMod(seed, greetings.size)]
-    val namedTemplate = stringResource(Res.string.greeting_named, greeting, "__NAME__\u00A0❤️")
+    val namedTemplate = stringResource(Res.string.greeting_named, greeting, "__NAME__\u00A0♡")
     fun styledGreeting(name: String?): AnnotatedString {
         if (name == null) return AnnotatedString(greeting)
         val start = namedTemplate.indexOf("__NAME__")
