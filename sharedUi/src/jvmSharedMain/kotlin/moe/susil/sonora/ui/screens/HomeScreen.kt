@@ -18,7 +18,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawBehind
 import moe.susil.sonora.ui.components.longPressMenuClickable
+import moe.susil.sonora.ui.components.pressScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -89,7 +91,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
 import moe.susil.sonora.ui.icons.SonoraIcons
@@ -394,7 +395,7 @@ private fun HomeChipRow(
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(CHIP_SPACING),
     ) {
-        items(chips) { chip ->
+        items(chips, key = { it.title }) { chip ->
             HomeChipItem(
                 title = chip.title,
                 selected = chip == selected,
@@ -413,7 +414,6 @@ private fun HomeChipRow(
 private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
-    val brand = MidnightTokens.brandAccent(colors.background)
     val fill by animateColorAsState(if (selected) colors.primary else colors.surfaceContainerHigh,
         animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs), label = "chipFill")
     val label by animateColorAsState(if (selected) colors.onPrimary else colors.onSurface,
@@ -424,7 +424,11 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
             .clip(ChipShape)
             .semantics { this.selected = selected }
             .background(fill)
-            .border(1.dp, if (selected) brand else colors.outlineVariant.copy(alpha = .65f), ChipShape)
+            .border(
+                0.75.dp,
+                if (selected) Color.Transparent else colors.outlineVariant.copy(alpha = 0.55f),
+                ChipShape,
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -1203,15 +1207,41 @@ internal fun NewShelfCard(
     /** A full-colour mark drawn in place of [icon], for a card that stands for a brand. */
     logo: DrawableResource? = null,
 ) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val dashedStrokeColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .pressScale(interaction)
+            .clickable(
+                interactionSource = interaction,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick,
+            ),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .drawBehind {
+                    val radiusPx = MidnightTokens.artworkRadius.toPx()
+                    val strokePx = 1.25.dp.toPx()
+                    val inset = strokePx / 2f
+                    drawRoundRect(
+                        color = dashedStrokeColor,
+                        topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                        size = androidx.compose.ui.geometry.Size(size.width - strokePx, size.height - strokePx),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx - inset, radiusPx - inset),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = strokePx,
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                                floatArrayOf(6.dp.toPx(), 4.dp.toPx()),
+                                0f,
+                            ),
+                        ),
+                    )
+                },
             contentAlignment = Alignment.Center,
         ) {
             if (logo != null) {
@@ -1258,20 +1288,27 @@ internal fun NewShelfCard(
 @Composable
 private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector) {
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val reduceBlur by moe.susil.sonora.ui.player.PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val palette = remember(colors) { MeshPalette(colors) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(MidnightTokens.artworkRadius)),
+            .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+            .then(
+                if (reduceBlur) Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(colors))
+                else Modifier,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        MeshGradientBackground(
-            palette = palette,
-            trackKey = trackKey,
-            continuous = !reduced,
-            blurRadius = 24.dp,
-        )
+        if (!reduceBlur) {
+            MeshGradientBackground(
+                palette = palette,
+                trackKey = trackKey,
+                continuous = !reduced,
+                blurRadius = 24.dp,
+            )
+        }
         Icon(
             imageVector = icon,
             contentDescription = null,
@@ -1293,40 +1330,30 @@ internal fun ShelfCard(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .pressScale(interaction)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+                interactionSource = interaction,
+            )
             .contextClick(onLongPress),
     ) {
         when (item.browseId) {
             "local:downloads" -> {
-                val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
-                val palette = remember { MeshPalette(listOf(Color(0xFF1E3C72), Color(0xFF2A5298))) }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(MidnightTokens.artworkRadius)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    MeshGradientBackground(
-                        palette = palette,
-                        trackKey = "local:downloads",
-                        continuous = !reduced,
-                        blurRadius = 24.dp,
-                    )
-                    Icon(
-                        imageVector = SonoraIcons.Download,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(40.dp),
-                    )
-                }
+                val colors = remember { listOf(Color(0xFF1E3C72), Color(0xFF2A5298)) }
+                ServiceCard(
+                    colors = colors,
+                    trackKey = "local:downloads",
+                    icon = SonoraIcons.Download,
+                )
             }
             "local:all" -> ServiceCard(
                 colors = listOf(Color(0xFF134E5E), Color(0xFF71B280)),
                 trackKey = "local:all",
-                icon = Icons.Rounded.LibraryMusic,
+                icon = SonoraIcons.Library,
             )
             "local:cache" -> ServiceCard(
                 colors = listOf(Color(0xFF42275A), Color(0xFF734B6D)),

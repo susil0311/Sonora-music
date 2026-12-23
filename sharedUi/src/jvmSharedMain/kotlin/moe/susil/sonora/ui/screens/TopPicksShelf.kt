@@ -213,7 +213,7 @@ fun LazyListScope.topPicksSkeleton() {
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     userScrollEnabled = false,
                 ) {
-                    items(2) {
+                    items(2, key = { "skeleton:top-pick:$it" }) {
                         ShimmerBox(
                             modifier = Modifier.width(cardWidth).aspectRatio(TOP_PICK_RATIO),
                             shape = TopPickShape,
@@ -1640,8 +1640,8 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp)),
+                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+                .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius)),
         ) {
             // Still. A shelf of tiles each breathing on its own loop kept the
             // page under the glass bars redrawing — and the bars' blur with

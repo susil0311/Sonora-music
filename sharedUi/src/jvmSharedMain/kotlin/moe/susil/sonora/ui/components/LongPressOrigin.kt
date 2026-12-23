@@ -107,6 +107,7 @@ fun Modifier.longPressMenuClickable(
     onLongClick: (() -> Unit)?,
     enabled: Boolean = true,
     liftPadding: PaddingValues = NoLiftPadding,
+    interactionSource: androidx.compose.foundation.interaction.MutableInteractionSource? = null,
 ): Modifier {
     val capture = remember { HoldCapture() }
     val graphicsContext = LocalGraphicsContext.current
@@ -137,9 +138,20 @@ fun Modifier.longPressMenuClickable(
             held()
         }
     }
+    val clickModifier = if (interactionSource != null) {
+        Modifier.combinedClickable(
+            interactionSource = interactionSource,
+            indication = androidx.compose.foundation.LocalIndication.current,
+            enabled = enabled,
+            onClick = onClick,
+            onLongClick = longClick,
+        )
+    } else {
+        Modifier.combinedClickable(enabled = enabled, onClick = onClick, onLongClick = longClick)
+    }
     return this
         .onPlaced { capture.coordinates = it }
-        .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = longClick)
+        .then(clickModifier)
         .drawWithContent {
             drawContent()
             // Reading the counter is what subscribes this draw to a hold;

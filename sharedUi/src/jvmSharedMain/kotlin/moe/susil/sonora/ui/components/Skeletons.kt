@@ -157,7 +157,7 @@ fun LazyListScope.songListSkeleton(
 /** Reserved at the top of Play while Recents loads. */
 fun LazyListScope.recentlyPlayedSkeleton() {
     item(key = "skeleton:recently-played") {
-        Column(Modifier.padding(bottom = 26.dp)) {
+        Column(Modifier.padding(bottom = MidnightTokens.shelfSpacing)) {
             RecentsHeaderSkeleton()
             BoxWithConstraints {
                 val columnWidth = trackColumnWidth(maxWidth)
@@ -201,7 +201,7 @@ private fun RecentsHeaderSkeleton() {
  */
 @Composable
 fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: Dp = MidnightTokens.artworkRadius) {
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = MidnightTokens.shelfSpacing)) {
         SectionHeaderSkeleton(index = index)
         LazyRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -258,27 +258,38 @@ fun ReplayCardRowSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** The signed-in library: saved collections, then the run of liked tracks. */
+/** The signed-in library: collection shelves matching LibraryScreen (playlists, albums/artists). */
 fun LazyListScope.librarySkeleton() {
-    item(key = "skeleton:library:shelf") { ShelfSkeleton() }
-    item(key = "skeleton:library:header") { SectionHeaderSkeleton(index = 1) }
-    songListSkeleton(count = 7, keyPrefix = "skeleton:library:song")
+    items(2, key = { "skeleton:library:shelf:$it" }) { index ->
+        ShelfSkeleton(index = index)
+    }
 }
 
-/** The Play / Shuffle pair, which only appears once there is something to play. */
+/** The Play / Shuffle / Save controls matching DetailScreen's actual dimensions. */
 @Composable
 private fun DetailActionsSkeleton(isArtist: Boolean) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            // Matches the real pair's inset, height and corner, so the header
-            // above them doesn't shift when the track list lands.
-            .padding(horizontal = PAGE_GUTTER + 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-    ) {
-        ShimmerBox(Modifier.size(50.dp), CircleShape)
-        ShimmerBox(Modifier.width(130.dp).height(50.dp), CircleShape)
-        if (!isArtist) {
+    if (isArtist) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PAGE_GUTTER + 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShimmerBox(Modifier.size(52.dp), CircleShape)
+            ShimmerBox(Modifier.size(70.dp), CircleShape)
+            ShimmerBox(Modifier.size(52.dp), CircleShape)
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PAGE_GUTTER + 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShimmerBox(Modifier.size(50.dp), CircleShape)
+            ShimmerBox(Modifier.weight(1f).height(50.dp), CircleShape)
             ShimmerBox(Modifier.size(50.dp), CircleShape)
         }
     }
@@ -319,7 +330,7 @@ fun LazyListScope.detailSkeleton(isArtist: Boolean) {
         }
         item(key = "skeleton:detail:sections") {
             Box(Modifier.graphicsLayer { alpha = 0.4f }) {
-                ShelfSkeleton(index = 2, cardCorner = 10.dp)
+                ShelfSkeleton(index = 2, cardCorner = MidnightTokens.artworkRadius)
             }
         }
         return

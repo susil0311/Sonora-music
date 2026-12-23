@@ -86,38 +86,26 @@ import kotlin.math.sqrt
  * The transport buttons' touch target. Material's default 48dp is what a bar
  * this slim is really made of, so it sets the height on its own.
  */
-private val GLYPH_SLOT = 40.dp
+private val GLYPH_SLOT = 44.dp
 
 /**
  * The play and skip glyphs themselves.
  *
- * Deliberately grown inside [GLYPH_SLOT] rather than by growing the slot: the
- * slot is level with the 40dp artwork opposite it, and it is the taller of the
- * two that sets the row's height — so a bigger slot would make the whole bar
- * taller, which is not what a bigger glyph is being asked for. At 32 there is
- * still 4dp of clearance to the slot's edge on every side.
+ * Deliberately grown inside [GLYPH_SLOT] rather than by growing the bar: the
+ * artwork stays 40dp while the slot gains 4dp of touch area with no visual change.
  */
 private val GLYPH_SIZE = 32.dp
 
 /**
  * The gap between the two transport controls.
- *
- * Material asks for at least 8dp between adjacent touch targets, and these had
- * none: two [GLYPH_SLOT] boxes sharing an edge, so the boundary between "pause"
- * and "skip" was a line with nothing either side of it. What space there looked
- * to be was only the margin each glyph keeps inside its own slot, and a thumb
- * lands on a target's edge far more often than it lands on a glyph's.
- *
- * Taken from the title's width rather than the bar's height, so nothing above
- * or below it moves.
  */
-private val TRANSPORT_GAP = 8.dp
+private val TRANSPORT_GAP = 4.dp
 
 /**
- * Vertical padding, which with the 40dp artwork sets the bar's height at 56dp
+ * Vertical padding, which with the 44dp touch slot keeps the bar's height at 56dp
  * and so its pill radius at 28.
  */
-private val ROW_PADDING_VERTICAL = 8.dp
+private val ROW_PADDING_VERTICAL = 6.dp
 
 /**
  * Horizontal padding, deliberately larger than the vertical.

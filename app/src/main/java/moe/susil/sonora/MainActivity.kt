@@ -32,6 +32,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -525,9 +527,9 @@ class MainActivity : AppCompatActivity() {
             val darkTheme = when (theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
+                ThemeMode.DARK, ThemeMode.AMOLED -> true
             }
-            SonoraTheme(darkTheme = darkTheme, font = appFont) {
+            SonoraTheme(darkTheme = darkTheme, amoled = theme == ThemeMode.AMOLED, font = appFont) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for Sonora, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -3513,6 +3515,7 @@ private fun SonoraApp(
                 .fillMaxSize()
                 .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
         ) {
+            val navSlideDir = if (androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 AnimatedContent(
                     // Whatever is on top of the back stack — see [AppNavigator].
@@ -3524,7 +3527,7 @@ private fun SonoraApp(
                     // A route's entry is copied when the release pages under it
                     // change, which is not a different page.
                     contentKey = { it.key },
-                    // Tabs swap outright; everything else crossfades.
+                    // Tabs swap outright; everything else slides subtly and crossfades.
                     //
                     // A tab is not a place you travel to — the bar is the whole
                     // navigation and it carries its own movement — so a fade
@@ -3533,7 +3536,7 @@ private fun SonoraApp(
                     // background, so a crossfade dissolves both through to the
                     // window and the switch dips through a dimmer frame in the
                     // middle. Pushing a page or raising Settings is a real
-                    // change of context and keeps the fade.
+                    // change of context and keeps the fade + directional slide.
                     //
                     // "Show all" swapping with the Library tab underneath it is
                     // the same case as a tab swap, not a pushed page: it's still
@@ -3542,7 +3545,7 @@ private fun SonoraApp(
                     // pair gets the tab's no-fade swap too, in both directions, or
                     // the dip through a dim frame shows up on every hold of a
                     // card there. A card opened *from* the grid is a real page
-                    // and keeps the fade, same as one opened from the row.
+                    // and keeps the transition, same as one opened from the row.
                     transitionSpec = {
                         val initial = initialState
                         val target = targetState
@@ -3552,10 +3555,21 @@ private fun SonoraApp(
                             (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
                         val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
                             (target.isShowAll() && initial == libraryTab)
-                        if (reducePlayerMotion || tabSwap || libraryShowAllSwap) {
-                            EnterTransition.None togetherWith ExitTransition.None
-                        } else {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(180))
+                        val isPopToTab = initial !is AppDestination.Tab && target is AppDestination.Tab
+                        when {
+                            reducePlayerMotion || tabSwap || libraryShowAllSwap -> {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            }
+                            isPopToTab -> {
+                                fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
+                                    (fadeOut(tween(180, easing = FastOutSlowInEasing)) +
+                                        slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { navSlideDir * (it / 18) })
+                            }
+                            else -> {
+                                (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { navSlideDir * (it / 18) }) togetherWith
+                                    fadeOut(tween(160, easing = FastOutSlowInEasing))
+                            }
                         }
                     },
                     modifier = Modifier
@@ -4165,6 +4179,46 @@ private fun SonoraApp(
                                 } else {
                                     null
                                 },
+                                onDownloadRelease = if (
+                                    (page.type == BrowseType.ALBUM || page.type == BrowseType.PLAYLIST) &&
+                                    (!page.browseId.startsWith("local:") || page.browseId.startsWith("local:playlist:sp_local_"))
+                                ) {
+                                    { downloadSongs ->
+                                        if (downloadSongs.isNotEmpty()) {
+                                            startDownload(
+                                                downloadSongs,
+                                                DownloadTarget(
+                                                    id = page.browseId,
+                                                    title = page.title,
+                                                    subtitle = page.subtitle,
+                                                    thumbnailUrl = page.thumbnailUrl,
+                                                    playlist = page.type == BrowseType.PLAYLIST,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                                onShareRelease = if (
+                                    !page.browseId.startsWith("local:") &&
+                                    (page.type == BrowseType.ALBUM || page.type == BrowseType.PLAYLIST)
+                                ) {
+                                    {
+                                        val url = if (page.type == BrowseType.PLAYLIST) {
+                                            "https://music.youtube.com/playlist?list=${page.browseId.removePrefix("VL")}"
+                                        } else {
+                                            "https://music.youtube.com/browse/${page.browseId}"
+                                        }
+                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, url)
+                                        }
+                                        context.startActivity(Intent.createChooser(sendIntent, page.title))
+                                    }
+                                } else {
+                                    null
+                                },
                             )
                         } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
                             TAB_HOME -> HomeScreen(
@@ -4565,7 +4619,7 @@ private fun SonoraApp(
                     // The playing bars hold still with the player up, the app in
                     // the background, or this page on its way out: each frame of
                     // them redraws the page under the glass, for nobody.
-                    val barsMotion = artworkMotion && transition.targetState == EnterExitState.Visible
+                    val barsMotion = artworkMotion && !reducePlayerMotion && transition.targetState == EnterExitState.Visible
                     CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
                         if (destination is AppDestination.Tab) {
                             pageContent()
@@ -4823,6 +4877,15 @@ private fun SonoraApp(
                             // as that tab's business rather than every tab's.
                             if (route == null && detail == null && selectedTab == TAB_LIBRARY) {
                                 IconButton(
+                                    onClick = { creatingPlaylist = true },
+                                ) {
+                                    Icon(
+                                        SonoraIcons.Plus,
+                                        contentDescription = stringResource(R.string.new_playlist),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                IconButton(
                                     onClick = {
                                         navigator.push(AppRoute.History)
                                         viewModel.loadHistory()
@@ -5031,7 +5094,7 @@ private fun SonoraApp(
                             // three of its own controls — Apple Music leaves the
                             // profile off its album pages too.
                             if (route == null && detail == null && selectedTab == TAB_HOME) InboxHomeButton()
-                            if (!isReleaseDetail) TopBarAccountButton(
+                            if (detail == null) TopBarAccountButton(
                                 account = account,
                                 onClick = {
                                     if (signedIn) {
@@ -5071,23 +5134,20 @@ private fun SonoraApp(
                     navigator.clear()
                     viewModel.closeMoodGenre()
                     selectedTab = index
-
-                    // Every search tab tap resets the field, focuses it, and opens
-                    // the keyboard through SearchScreen's focus request.
-                    if (index == TAB_SEARCH) {
-                        viewModel.onQueryChange("")
-                        searchFocusRequested = true
-                    }
                 }
 
                 val haptics = rememberHaptics()
                 val scrollScope = rememberCoroutineScope()
                 var scrollJob by remember { mutableStateOf<Job?>(null) }
-                /** Scroll the current tab's list back to top when the active tab is tapped (excludes Search). */
+                /** Scroll the current tab's list back to top, or focus Search when re-tapped. */
                 val onActiveTabTap: () -> Unit = fun() {
                     // Capture overlay state at tap time, before any navigation handler clears it.
                     if (route != null || detail != null || selectedMoodGenre != null) return
-                    if (selectedTab == TAB_SEARCH) return
+                    if (selectedTab == TAB_SEARCH) {
+                        viewModel.onQueryChange("")
+                        searchFocusRequested = true
+                        return
+                    }
                     haptics.play(Haptic.Select)
                     scrollJob?.cancel()
                     scrollJob = scrollScope.launch {
@@ -7743,10 +7803,10 @@ private fun LastfmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
 @Composable
 private fun homeActionsInset(hasUpdate: Boolean): androidx.compose.ui.unit.Dp {
     val downloads by DownloadSession.state.collectAsStateWithLifecycle()
-    // Profile (44 dp), page gutter and an 8 dp gap. Additional actions
-    // each occupy 44 dp plus a 10 dp gap, with 3 dp of shared pill padding.
-    val extra = 1 + (if (hasUpdate) 1 else 0) + (if (downloads.visible) 1 else 0)
-    return if (extra == 0) 68.dp else (71 + extra * 54).dp
+    // Profile (44 dp), page gutter (16 dp) and an 8 dp gap = 68 dp base.
+    // Each additional action adds 44 dp plus a 10 dp gap (54 dp).
+    val extra = (if (hasUpdate) 1 else 0) + (if (downloads.visible) 1 else 0)
+    return (68 + extra * 54).dp
 }
 
 /**

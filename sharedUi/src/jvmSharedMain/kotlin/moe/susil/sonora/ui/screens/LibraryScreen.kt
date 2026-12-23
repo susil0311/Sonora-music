@@ -5,18 +5,12 @@ import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.SolidColor
 import moe.susil.sonora.ui.components.rememberFilteredPlaylists
 import moe.susil.sonora.data.model.BrowseItem
 import moe.susil.sonora.data.model.BrowseType
@@ -26,6 +20,7 @@ import moe.susil.sonora.sharedui.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -155,7 +150,7 @@ fun LibraryScreen(
             contentPadding = contentPadding,
         ) {
             if (showTitle) {
-                item {
+                item(key = "library-title") {
                     Text(
                         text = stringResource(Res.string.library),
                         style = MaterialTheme.typography.displayLarge,
@@ -191,7 +186,7 @@ fun LibraryScreen(
                         onShowAll = { onShowAll(emptyPlaylists) },
                     )
                 }
-                item {
+                item(key = "library-signed-out") {
                     MessageState(
                         message = stringResource(Res.string.library_sign_in_description),
                         actionLabel = stringResource(Res.string.sign_in),
@@ -202,7 +197,7 @@ fun LibraryScreen(
             }
             when (state) {
                 is UiState.Loading -> librarySkeleton()
-                is UiState.Error -> item {
+                is UiState.Error -> item(key = "library-error") {
                     MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                 }
                 is UiState.Success -> {
@@ -262,6 +257,18 @@ fun LibraryScreen(
 /** [logo], when set, is drawn in place of [icon] — a service's own mark. */
 data class LibraryLink(val item: ShelfItem, val icon: ImageVector, val logo: DrawableResource? = null)
 
+/** Restrained category tint for each Library shortcut icon tile. */
+private fun libraryLinkAccent(browseId: String?, fallback: Color, dark: Boolean): Color = when {
+    browseId == YtMusicRepository.LIKED_MUSIC || browseId?.endsWith("liked") == true || browseId == "LM" ->
+        if (dark) MidnightTokens.crimsonDark else MidnightTokens.crimsonLight
+    browseId == "local:downloads" -> if (dark) Color(0xFF7FA8FF) else Color(0xFF2855A8)
+    browseId == "local:all" -> if (dark) Color(0xFF7BC49B) else Color(0xFF2E6F4E)
+    browseId == "local:cache" -> if (dark) Color(0xFFC29CD6) else Color(0xFF6B3E82)
+    browseId == "app:playlists" -> if (dark) Color(0xFFE0B88A) else Color(0xFF7E572E)
+    browseId == "app:artists" -> if (dark) Color(0xFF9AC8C3) else Color(0xFF336661)
+    else -> fallback
+}
+
 /**
  * A compact group of Library destinations, aligned with the same card
  * treatment and row rhythm used in Settings.
@@ -269,38 +276,50 @@ data class LibraryLink(val item: ShelfItem, val icon: ImageVector, val logo: Dra
 @Composable
 private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val dark = colors.background.luminance() < 0.5f
     val haptics = rememberHaptics()
     val shape = RoundedCornerShape(MidnightTokens.cardRadius)
-    Column(Modifier.padding(horizontal = PAGE_GUTTER).padding(top = 4.dp, bottom = 22.dp)
+    Column(Modifier.padding(horizontal = PAGE_GUTTER).padding(top = 4.dp, bottom = MidnightTokens.shelfSpacing)
         .clip(shape).background(colors.surfaceContainerLow)
         .border(0.75.dp, colors.outlineVariant.copy(alpha = .75f), shape)) {
         links.forEachIndexed { index, link ->
+            val iconTint = libraryLinkAccent(link.item.browseId, colors.primary, dark)
+            val iconBg = if (link.logo != null) {
+                colors.surfaceContainerHigh
+            } else {
+                iconTint.copy(alpha = if (dark) 0.16f else 0.12f)
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
                     .clickable { haptics.play(Haptic.Tap); onClick(link.item) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
-                Box(Modifier.size(38.dp).background(colors.surfaceContainerHigh,
+                Box(Modifier.size(38.dp).background(iconBg,
                     RoundedCornerShape(MidnightTokens.thumbnailRadius)), contentAlignment = Alignment.Center) {
                     if (link.logo != null) {
                         Icon(painter = painterResource(link.logo), contentDescription = null,
                             tint = colors.onSurface, modifier = Modifier.size(21.dp))
                     } else {
                         Icon(imageVector = link.icon, contentDescription = null,
-                            tint = colors.primary, modifier = Modifier.size(21.dp))
+                            tint = iconTint, modifier = Modifier.size(21.dp))
                     }
                 }
                 Spacer(Modifier.width(13.dp))
-                Text(link.item.title, style = MaterialTheme.typography.bodyLarge,
-                    color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(link.item.title, style = MaterialTheme.typography.bodyLarge,
+                        color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (link.item.subtitle.isNotBlank()) {
+                        Text(link.item.subtitle, style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 Icon(SonoraIcons.ChevronRight, contentDescription = null,
                     tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
             if (index < links.lastIndex) HorizontalDivider(
                 modifier = Modifier.padding(start = 65.dp, end = 14.dp),
-                thickness = 0.5.dp, color = colors.outlineVariant,
+                thickness = 0.5.dp, color = colors.outlineVariant.copy(alpha = 0.55f),
             )
         }
     }
@@ -321,23 +340,29 @@ private fun PlaylistShelf(
     onShowAll: () -> Unit,
     pinnedPlaylists: List<String> = emptyList(),
 ) {
-    val creationCards: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING)) {
+    val newPlaylistLabel = stringResource(Res.string.new_playlist)
+    val newPlaylistSubtitle = stringResource(Res.string.saved_to_youtube_music)
+    val importLabel = stringResource(Res.string.import_spotify)
+    val importSubtitle = stringResource(Res.string.import_spotify_subtitle)
+    val creationCards: List<Pair<String, @Composable () -> Unit>> = buildList {
+        add("new-playlist" to {
             NewShelfCard(
                 icon = SonoraIcons.Plus,
-                label = stringResource(Res.string.new_playlist),
-                subtitle = stringResource(Res.string.saved_to_youtube_music),
+                label = newPlaylistLabel,
+                subtitle = newPlaylistSubtitle,
                 onClick = onNewPlaylist,
             )
-            if (onImportSpotifyPlaylist != null) {
+        })
+        if (onImportSpotifyPlaylist != null) {
+            add("import-spotify" to {
                 NewShelfCard(
                     icon = SonoraIcons.Download,
-                    label = stringResource(Res.string.import_spotify),
-                    subtitle = stringResource(Res.string.import_spotify_subtitle),
+                    label = importLabel,
+                    subtitle = importSubtitle,
                     onClick = onImportSpotifyPlaylist,
                     logo = Res.drawable.spotify_logo,
                 )
-            }
+            })
         }
     }
 
@@ -349,8 +374,8 @@ private fun PlaylistShelf(
         onItemLongPress = onItemLongPress,
         onShowAll = onShowAll,
         pinnedPlaylists = pinnedPlaylists,
-        leadingCard = if (!hasPlaylists) creationCards else null,
-        trailingCard = if (hasPlaylists) creationCards else null,
+        leadingCards = if (!hasPlaylists) creationCards else emptyList(),
+        trailingCards = if (hasPlaylists) creationCards else emptyList(),
         alwaysShowAll = true,
     )
 }
@@ -364,9 +389,6 @@ private const val LIBRARY_ROW_MAX_ITEMS = 5
  * than left to run the shelf's whole length — with a "Show all" beside the
  * title whenever there's more than that, opening the rest as a
  * vertically-scrolling grid instead. See [LibraryGridPage].
- *
- * [leadingCard], if given, occupies the first slot and counts against that
- * cap — see [PlaylistShelf].
  */
 @Composable
 internal fun LibraryGridShelf(
@@ -374,17 +396,17 @@ internal fun LibraryGridShelf(
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: (ShelfItem) -> Unit,
     onShowAll: () -> Unit,
-    leadingCard: (@Composable () -> Unit)? = null,
-    trailingCard: (@Composable () -> Unit)? = null,
+    leadingCards: List<Pair<String, @Composable () -> Unit>> = emptyList(),
+    trailingCards: List<Pair<String, @Composable () -> Unit>> = emptyList(),
     alwaysShowAll: Boolean = false,
     pinnedPlaylists: List<String> = emptyList(),
 ) {
-    val extraCount = (if (leadingCard != null) 1 else 0) + (if (trailingCard != null) 1 else 0)
+    val extraCount = leadingCards.size + trailingCards.size
     val visibleItems = remember(shelf.items, extraCount) {
         shelf.items.take((LIBRARY_ROW_MAX_ITEMS - extraCount).coerceAtLeast(0))
     }
     val cardKeys = remember(visibleItems) { shelfCardKeys(visibleItems) }
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = MidnightTokens.shelfSpacing)) {
         SectionHeader(
             title = shelf.title,
             subtitle = shelf.subtitle,
@@ -395,7 +417,7 @@ internal fun LibraryGridShelf(
             horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
             flingBehavior = ScrollableDefaults.flingBehavior(),
         ) {
-            leadingCard?.let { card -> item(key = "leading") { card() } }
+            leadingCards.forEach { (key, card) -> item(key = "leading:$key") { card() } }
             items(visibleItems.size, key = { cardKeys[it] }) { index ->
                 val item = visibleItems[index]
                 ShelfCard(
@@ -405,7 +427,7 @@ internal fun LibraryGridShelf(
                     isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
                 )
             }
-            trailingCard?.let { card -> item(key = "trailing") { card() } }
+            trailingCards.forEach { (key, card) -> item(key = "trailing:$key") { card() } }
         }
     }
 }
@@ -559,6 +581,13 @@ fun LibraryGridPage(
                             onClick = { if (pins != null) toggle() else onItemClick(item) },
                             onLongPress = { if (pins != null) toggle() else onItemLongPress(item) },
                         )
+                        if (!gridView && index < visible.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(start = moe.susil.sonora.ui.components.ROW_DIVIDER_INSET),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            )
+                        }
                         if (pins != null && id != null) androidx.compose.material3.Checkbox(
                             checked = id in pins, onCheckedChange = { toggle() },
                             enabled = id in pins || pins.size < pinLimit,
@@ -610,65 +639,19 @@ private fun LibraryFilterField(
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    Row(
-        modifier = modifier
-            .height(48.dp)
-            .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(
-                0.5.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                RoundedCornerShape(MidnightTokens.fieldRadius),
-            )
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = SonoraIcons.Search,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) {
-                Text(
-                    text = stringResource(Res.string.filter_playlists_hint),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onBackground,
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-            )
-        }
-        if (query.isNotEmpty()) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .clickable { onQueryChange("") },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(Res.string.clear_search),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+        keyboard?.show()
     }
+    moe.susil.sonora.ui.components.SearchField(
+        query = query,
+        onQueryChange = onQueryChange,
+        onSubmit = { keyboard?.hide() },
+        focusRequester = focusRequester,
+        placeholder = stringResource(Res.string.filter_playlists_hint),
+        modifier = modifier,
+    )
 }
 
 /**

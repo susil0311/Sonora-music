@@ -130,8 +130,8 @@ val PAGE_GUTTER = 16.dp
  */
 val BAR_GUTTER = PAGE_GUTTER
 
-/** Where a divider under a track row starts: clear of the 52dp of artwork. */
-val ROW_DIVIDER_INSET = PAGE_GUTTER + 68.dp
+/** Where a divider under a track row starts: clear of the 52dp artwork and 14dp gap. */
+val ROW_DIVIDER_INSET = PAGE_GUTTER + 66.dp
 
 /**
  * A numbered row's track-number column, the number centred in it: room for
@@ -351,7 +351,7 @@ fun SongRow(
             onClick = onClick,
             onLongPress = onLongPress,
             onMore = onMore ?: onLongPress,
-            modifier = if (onSwipeToQueue != null) Modifier.background(rowBackground) else modifier,
+            modifier = if (onSwipeToQueue != null) Modifier.background(rowBackground) else Modifier,
             trackNumber = trackNumber,
             subtitleColor = subtitleColor,
             downloadedTint = downloadedTint,
@@ -684,7 +684,7 @@ fun RowMoreButton(
         modifier = modifier
             .leftOutOfHeldPicture()
             .hangIntoGutter(ROW_MORE_OUTSET)
-            .size(36.dp)
+            .size(48.dp)
             .menuAnchor()
             .graphicsLayer {
                 scaleX = scale
@@ -710,7 +710,7 @@ fun RowMoreButton(
 }
 
 /** How far a row's [RowMoreButton] reaches past the content edge into the gutter. */
-val ROW_MORE_OUTSET = 14.dp
+val ROW_MORE_OUTSET = 20.dp
 
 /**
  * Lays a trailing control out [outset] narrower than it draws, so it overhangs
@@ -772,7 +772,8 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
     // below, so a frame of it redraws this canvas and never recomposes or
     // re-lays out the row it sits in.
     val elapsedNanos = remember { mutableLongStateOf(0L) }
-    val running = LocalPlayingBarsMotion.current
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val running = LocalPlayingBarsMotion.current && !reduced
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
         var last = Long.MIN_VALUE
@@ -1052,5 +1053,33 @@ fun PillTextField(
             keyboardActions = keyboardActions,
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+/**
+ * Subtle spring scale-down while a card or tile is pressed, skipped when Reduce Animations is enabled.
+ */
+@Composable
+fun Modifier.pressScale(
+    interactionSource: androidx.compose.foundation.interaction.InteractionSource,
+    targetScale: Float = 0.965f,
+): Modifier {
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reduced) targetScale else 1f,
+        animationSpec = if (reduced) {
+            snap()
+        } else {
+            spring(
+                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+            )
+        },
+        label = "cardPressScale",
+    )
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
     }
 }
