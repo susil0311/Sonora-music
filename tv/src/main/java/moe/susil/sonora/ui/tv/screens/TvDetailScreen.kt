@@ -328,7 +328,7 @@ private fun TvReleaseHeader(
         horizontalArrangement = Arrangement.spacedBy(32.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        val shape = RoundedCornerShape(10.dp)
+        val shape = RoundedCornerShape(moe.susil.sonora.ui.tv.theme.TvRadii.Thumb)
         TvArtwork(
             url = artworkUrl,
             px = 720,

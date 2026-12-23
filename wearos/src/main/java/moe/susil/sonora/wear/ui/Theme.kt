@@ -30,6 +30,12 @@ val AccentRed = Color(0xFFFA2D48)
 /** Secondary text on the mesh and on black: matches phone Midnight onSurfaceVariant. */
 val Secondary = Color(0xFFA6A6AD)
 
+/** Primary ivory ink on OLED black and dark cells: matches phone Midnight onSurface. */
+val Ivory = Color(0xFFF5F3EF)
+
+/** Dark ink placed on ivory primary pills: matches phone Midnight onPrimary. */
+val InkDark = Color(0xFF101012)
+
 /** Grouped cells on black: matches phone Midnight surfaceContainer. */
 val Cell = Color(0xFF1C1C20)
 
@@ -47,11 +53,11 @@ object WearType {
 fun SonoraWearTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = ColorScheme(
-            primary = Color(0xFFF5F3EF),
-            onPrimary = Color(0xFF101012),
+            primary = Ivory,
+            onPrimary = InkDark,
             background = Color.Black,
-            onBackground = Color(0xFFF5F3EF),
-            onSurface = Color(0xFFF5F3EF),
+            onBackground = Ivory,
+            onSurface = Ivory,
             onSurfaceVariant = Secondary,
             surfaceContainer = Cell,
         ),

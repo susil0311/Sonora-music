@@ -86,13 +86,13 @@ internal fun PartyOptions(room: WhisperRoom, social: PartySocial, host: Boolean,
             Text("Allow private chat", Modifier.weight(1f))
             Switch(social.privateChat, { ListenTogether.social(room, "privateChat", it.toString()) }, enabled = live)
         }
-        Text("Members can message each other. Turning this off clears private threads on connected devices.", fontSize = 12.sp)
+        Text("Members can message each other. Turning this off clears private threads on connected devices.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Democratic queue", Modifier.weight(1f))
             Switch(social.democracy, { ListenTogether.social(room, "democracy", it.toString()) }, enabled = live)
         }
-        Text("Upvotes reorder upcoming songs. The current song keeps playing.", fontSize = 12.sp)
+        Text("Upvotes reorder upcoming songs. The current song keeps playing.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
     } else if (!nearby) {
         Text(if (social.privateChat) "Open the Private tab to message a listener." else "Private chat is off. Only the host can enable it.")
     }
@@ -121,7 +121,7 @@ internal fun VotePanel(state: ListenTogether.State, room: WhisperRoom, social: P
             }
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
         }
-        Text("Advisory poll · The host decides what plays.", fontSize = 12.sp)
+        Text("Advisory poll · The host decides what plays.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
         if (host) TextButton(enabled = live, onClick = { ListenTogether.social(room, "poll", "close") }) { Text("End poll") }
     } else if (host) {
         Text("Start a poll", fontWeight = FontWeight.Bold)
@@ -139,7 +139,7 @@ internal fun VotePanel(state: ListenTogether.State, room: WhisperRoom, social: P
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(track.addedByName?.takeIf { it.isNotBlank() }?.let { "Added by $it" } ?: track.artist, fontSize = 12.sp)
+                Text(track.addedByName?.takeIf { it.isNotBlank() }?.let { "Added by $it" } ?: track.artist, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             }
             TextButton(enabled = live, onClick = { ListenTogether.social(room, "vote", track.videoId) }) {
                 Text((if (me.orEmpty() in votes) "✓ " else "↑ ") + votes.size)
@@ -211,7 +211,7 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
             IconButton(onClick = close) { Icon(SfIcons.ArrowBack, "Back to Whispers") }
             ListenerFace(peer, social, accent, 42.dp, reduced)
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Text(peer.displayName, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(peer.displayName, style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val status = when {
                     !state.canMessage -> "Reconnecting chat…"
                     !peer.connected -> "Offline"
@@ -219,7 +219,7 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
                     social?.presence?.get(peer.memberId) == "listening" -> "Listening · " + state.playback.track?.title.orEmpty()
                     else -> social?.presence?.get(peer.memberId) ?: "Online"
                 }
-                Text(status, color = accent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(status, color = accent, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = { searching = !searching; query = "" }) {
                 Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, if (searching) "Close search" else "Search private messages")
@@ -241,7 +241,7 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
             verticalAlignment = Alignment.CenterVertically) {
             Icon(SfIcons.Lock, null, Modifier.size(12.dp), tint = colors.onSurfaceVariant)
             Spacer(Modifier.width(5.dp))
-            Text("End-to-end encrypted · No offline delivery", color = colors.onSurfaceVariant, fontSize = 11.sp)
+            Text("End-to-end encrypted · No offline delivery", color = colors.onSurfaceVariant, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
             if (rows.isEmpty() && (searching || pending.isEmpty())) {
@@ -254,7 +254,7 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
                 itemsIndexed(if (searching) emptyList() else pending.asReversed(), key = { _, item -> item.id }) { _, item ->
                     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.End) {
                         Text(item.text, Modifier.widthIn(max = 290.dp)
-                            .background(lerp(colors.surfaceContainerHigh, accent, .20f), RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)).padding(12.dp))
+                            .background(lerp(colors.surfaceContainerHigh, accent, .20f), RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius, moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius, 6.dp, moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius)).padding(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (item.id in failed) {
                                 Text(stringResource(R.string.chat_failed), color = colors.error,
@@ -293,15 +293,15 @@ internal fun PrivateThread(room: WhisperRoom, state: ListenTogether.State, peer:
                                 else Portrait(peer.displayName, peer.avatarUrl, accent, 28.dp)
                                 Spacer(Modifier.width(7.dp))
                             }
-                            val shape = RoundedCornerShape(21.dp, 21.dp,
-                                if (mine && !grouped) 6.dp else 21.dp, if (!mine && !grouped) 6.dp else 21.dp)
+                            val shape = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius, moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius,
+                                if (mine && !grouped) 6.dp else moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius, if (!mine && !grouped) 6.dp else moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius)
                             var menu by remember(message.id) { mutableStateOf(false) }
                             Column(Modifier.widthIn(max = 290.dp).clip(shape).background(
                                 if (mine) lerp(colors.surfaceContainerHigh, accent, .20f) else colors.surfaceContainerHigh)
                                 .border(.5.dp, colors.outlineVariant.copy(alpha = .45f), shape)
                                 .combinedClickable(onClick = { menu = true }, onLongClick = { menu = true })
                                 .padding(horizontal = 13.dp, vertical = 9.dp)) {
-                                Text(message.text, color = colors.onSurface, fontSize = 16.sp, lineHeight = 22.sp)
+                                Text(message.text, color = colors.onSurface, style = androidx.compose.material3.MaterialTheme.typography.bodyLarge)
                                 if (!grouped) MessageTime(message, mine, !reduced && reversedIndex == 0, message.id in delivered)
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                     DropdownMenuItem(text = { Text("Copy text") }, onClick = {

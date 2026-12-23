@@ -415,7 +415,7 @@ private fun RowScope.PickAction(
     // The drawer's own base colour, so the label on the solid button reads as
     // cut out of it rather than as black paint laid over white.
     val foreground = if (accent) {
-        Color(0xFF121212).copy(alpha = if (enabled) 1f else 0.4f)
+        moe.susil.sonora.ui.theme.MidnightTokens.darkSurfaceElevated.copy(alpha = if (enabled) 1f else 0.4f)
     } else {
         Color.White.copy(alpha = if (enabled) 0.85f else 0.4f)
     }

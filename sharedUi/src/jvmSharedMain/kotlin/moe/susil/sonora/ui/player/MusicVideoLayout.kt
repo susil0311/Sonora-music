@@ -275,9 +275,10 @@ private fun VideoQualityBox(onClick: () -> Unit) {
             Text(
                 text = text,
                 color = Color.White.copy(alpha = 0.85f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.4.sp,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.4.sp,
+                ),
                 maxLines = 1,
             )
         }
