@@ -954,7 +954,7 @@ body:has(dialog[open]) { overflow: hidden; }
   background: var(--surface-2);
   text-align: center;
 }
-.upi-card img { display: block; margin: auto; border-radius: 12px; max-width: 100%; height: auto; background: #FFFFFF; padding: 10px; }
+.upi-card img { display: block; margin: auto; border-radius: 12px; max-width: 100%; height: auto; background: #FFFFFF; color: #222125; padding: 10px; }
 .upi-card figcaption { margin-top: 14px; font-size: 13px; color: var(--muted); line-height: 1.5; }
 
 /* FAQ */
