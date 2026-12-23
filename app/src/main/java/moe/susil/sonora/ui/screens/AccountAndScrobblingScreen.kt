@@ -2,11 +2,9 @@ package moe.susil.sonora.ui.screens
 
 import moe.susil.sonora.ui.icons.SfIcons
 import moe.susil.sonora.auth.clearSpotifyWebSession
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import moe.susil.sonora.sharedui.resources.Res
 import moe.susil.sonora.sharedui.resources.spotify_logo
@@ -23,20 +21,17 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import moe.susil.sonora.ui.components.IosSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.susil.sonora.R
 import moe.susil.sonora.data.model.Account
@@ -93,46 +88,41 @@ fun AccountAndScrobblingScreen(
     ) {
         SettingsPageTitle(stringResource(R.string.account_integrations))
 
-        // YouTube is the primary account. The local listener name lives in Settings.
+        // The account is one compact card: a profile, its channel chooser
+        // and sign-out. A guest gets the same profile row as a sign-in action.
         SettingsGroup(
-            header = stringResource(R.string.youtube_music_account),
             footer = if (signedIn) stringResource(R.string.account_profiles_help) else null,
-            headerTopSpacing = 4.dp,
+            topSpacing = 0.dp,
         ) {
+            AccountCard(
+                signedIn = signedIn,
+                account = account.takeIf { signedIn },
+                onSignIn = onSignIn,
+                onClick = onSwitchChannel.takeIf { signedIn },
+                grouped = true,
+            )
             if (signedIn) {
-                AccountCard(
-                    signedIn = true,
-                    account = account,
-                    onSignIn = onSignIn,
-                    onClick = onSwitchChannel,
-                    grouped = true,
-                )
                 FullWidthDivider()
                 SettingsRow(
                     icon = SfIcons.SwitchAccount,
                     title = stringResource(R.string.listen_as),
-                    subtitle = channelName ?: stringResource(R.string.default_youtube_profile),
+                    subtitle = channelName?.takeIf { it.isNotBlank() }
+                        ?: stringResource(R.string.default_youtube_profile),
                     onClick = onSwitchChannel,
                 )
-                // With the account because it is a claim about the account: only a
-                // signed-in Premium session is offered the higher Opus rung.
-                RowDivider()
-                SettingsRow(
-                    icon = SfIcons.AutoAwesome,
-                    title = stringResource(R.string.youtube_premium_audio),
-                    subtitle = stringResource(R.string.youtube_premium_audio_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = youtubePremiumAudio,
-                            onCheckedChange = AppSettings::setYoutubePremiumAudio,
-                        )
-                    },
-                    onClick = { AppSettings.setYoutubePremiumAudio(!youtubePremiumAudio) },
-                )
                 FullWidthDivider()
-                DestructiveRow(label = stringResource(R.string.sign_out), onClick = onSignOut)
-            } else {
-                YouTubeMusicSignInCard(onSignIn = onSignIn)
+                Box(
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable(onClick = onSignOut)
+                        .padding(vertical = 15.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.sign_out),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
         }
 
@@ -417,6 +407,23 @@ fun AccountAndScrobblingScreen(
             }
         }
 
+        if (signedIn) {
+            SettingsGroup(header = stringResource(R.string.youtube_music_account)) {
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = stringResource(R.string.youtube_premium_audio),
+                    subtitle = stringResource(R.string.youtube_premium_audio_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = youtubePremiumAudio,
+                            onCheckedChange = AppSettings::setYoutubePremiumAudio,
+                        )
+                    },
+                    onClick = { AppSettings.setYoutubePremiumAudio(!youtubePremiumAudio) },
+                )
+            }
+        }
+
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -424,41 +431,5 @@ fun AccountAndScrobblingScreen(
 /** A hairline across the whole card, for setting a destructive row apart from the rows above it. */
 @Composable
 private fun FullWidthDivider() {
-    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-}
-
-/** The signed-out state has a clear, full-width action instead of an anonymous account row. */
-@Composable
-private fun YouTubeMusicSignInCard(onSignIn: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.polish_youtube_signin_help),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-        )
-        Button(
-            onClick = onSignIn,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shape = MaterialTheme.shapes.large,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = colors.onBackground,
-                contentColor = colors.background,
-            ),
-        ) {
-            Icon(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_onboarding_youtube_music),
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.sign_in_youtube_music),
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-    }
+    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 }
