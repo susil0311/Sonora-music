@@ -1237,13 +1237,14 @@ class AddonSourceTest {
     @Test
     fun `a real Tidal Hi-Res answer routes to DASH on the strength of its format field`() = runBlocking {
         val url = "https://im-fa.manifest.tidal.com/1/manifests/Egk0MTc1OTQ2NzEYAigBMAJY3onUY2CHaGoIUExBWUJBQ0s"
+        val expiresAt = System.currentTimeMillis() / 1000L + 3600L
         route("/manifest.json", manifest())
         route(
             "/stream/t1",
             json(
                 """
                 {"url":"$url","format":"dash","quality":"Tidal · Hi-Res FLAC (DASH)",
-                 "streamQuality":"[Tidal] HI_RES_LOSSLESS","provider":"Tidal","expiresAt":1788633325}
+                 "streamQuality":"[Tidal] HI_RES_LOSSLESS","provider":"Tidal","expiresAt":$expiresAt}
                 """.trimIndent(),
             ),
         )

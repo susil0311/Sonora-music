@@ -73,10 +73,10 @@ class AudioPipelineTelemetryTest {
 
     @Test
     fun flacHighRes24Bit48kStereoCalculatesPcmRateSeparately() {
-        // Hi-Res FLAC: 24-bit, 48.0 kHz stereo
+        // 24-bit, 48.0 kHz stereo FLAC: remains Lossless under Sonora's > 48 kHz Hi-Res threshold
         // True PCM throughput: 24 * 48000 * 2 / 1000 = 2304 kbps
         // Actual encoded stream bitrate: 1540 kbps
-        val hiResSnapshot = NerdStats.Snapshot(
+        val snapshot48k = NerdStats.Snapshot(
             mimeType = "audio/flac",
             bitrateKbps = 1540,
             bitrateProvenance = TelemetryProvenance.AUTHORITATIVE,
@@ -87,11 +87,23 @@ class AudioPipelineTelemetryTest {
         )
 
         // Encoded bitrate must not be 2304 kbps
-        assertEquals(1540, hiResSnapshot.bitrateKbps)
-        assertNotEquals(2304, hiResSnapshot.bitrateKbps)
-        assertEquals(2304, hiResSnapshot.pcmDataRateKbps)
-        assertTrue(hiResSnapshot.isLossless)
-        assertTrue(hiResSnapshot.isHiRes)
+        assertEquals(1540, snapshot48k.bitrateKbps)
+        assertNotEquals(2304, snapshot48k.bitrateKbps)
+        assertEquals(2304, snapshot48k.pcmDataRateKbps)
+        assertTrue(snapshot48k.isLossless)
+        assertFalse(snapshot48k.isHiRes)
+
+        // Above 48 kHz (e.g. 24-bit / 96 kHz) qualifies for Hi-Res
+        val snapshot96k = NerdStats.Snapshot(
+            mimeType = "audio/flac",
+            bitrateKbps = 2900,
+            bitrateProvenance = TelemetryProvenance.AUTHORITATIVE,
+            pcmDataRateKbps = 4608,
+            sampleRateHz = 96000,
+            channels = 2,
+            bitDepth = 24,
+        )
+        assertTrue(snapshot96k.isHiRes)
     }
 
     @Test

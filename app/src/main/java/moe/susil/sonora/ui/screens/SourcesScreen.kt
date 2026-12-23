@@ -13,8 +13,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import moe.susil.sonora.playback.audio.LosslessOutput
 import moe.susil.sonora.playback.audio.bluetooth.CodecSettings
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bluetooth
@@ -963,13 +966,32 @@ private fun SourceRow(
                 .weight(1f)
                 .alpha(if (dimmed) 0.4f else 1f),
         ) {
-            Text(
-                text = config.displayName,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val statusDotColor = when {
+                awaitingOutput != null -> MaterialTheme.colorScheme.error
+                !config.enabled || skippedByQuality -> MaterialTheme.colorScheme.outlineVariant
+                health is SourceHealth.Rejected -> MaterialTheme.colorScheme.error
+                health is SourceHealth.Unreachable -> MaterialTheme.colorScheme.tertiary
+                health is SourceHealth.Ok -> MaterialTheme.colorScheme.primary
+                else -> null
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = config.displayName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (statusDotColor != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .background(statusDotColor, CircleShape),
+                    )
+                }
+            }
             // Read off the stored manifest, so it can still be set while the
             // addon is down or waiting on a lossless output. One line whatever
             // the label's length, so it adds the same height to every addon;
