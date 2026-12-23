@@ -6868,7 +6868,7 @@ class PlaybackService : MediaLibraryService() {
         activePlayer.replaceMediaItem(activePlayer.currentMediaItemIndex, rollback.previousItem)
         activePlayer.seekTo(activePlayer.currentMediaItemIndex, position)
         activePlayer.prepare()
-        launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
             delay(RECOVERY_DELAY_MS)
             AudioCache.discardRendition(Uri.parse(rollback.targetUri))
         }
