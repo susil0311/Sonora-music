@@ -627,60 +627,32 @@ private fun DeveloperProfileSheet(
     }
     var envelopeOpening by remember { mutableStateOf(false) }
 
-    val appContext = LocalContext.current.applicationContext
     val revealHaptics = rememberHaptics()
-    var refresh by remember { mutableIntStateOf(0) }
-    // The bundled/last published collection is usable immediately, including offline.
-    var session by remember { mutableStateOf(SecretMixtapeRepository.state.value) }
-    var refreshing by remember { mutableStateOf(true) }
+    // Open immediately with the built-in collection. A successful server
+    // response may replace it, but no saved custom tape or retry UI is needed
+    // when the backend cannot be reached.
+    var session by remember { mutableStateOf(SecretMixtapeState()) }
     var pendingCollection by remember { mutableStateOf<SecretMixtapeState?>(null) }
-    LaunchedEffect(appContext, refresh) {
-        var acceptRefresh = refresh > 0
-        var retryDelay = 5_000L
-        do {
-            var retry = false
-            refreshing = true
-            try {
-                SecretMixtapeRepository.preload(
-                    context = appContext,
-                    onCached = { cached ->
-                        if (page == DeveloperPage.Profile || acceptRefresh) {
-                            session = cached
-                            pendingCollection = null
-                        } else if (!session.hasSavedTracks) {
-                            pendingCollection = cached
-                        }
-                    },
-                    onReady = { updated ->
-                        retry = updated.refreshFailed && updated.hasSavedTracks
-                        val open = session
-                        if (page == DeveloperPage.Profile || acceptRefresh) {
-                            session = updated
-                            pendingCollection = null
-                        } else {
-                            // Do not replace a sleeve the listener is reading or playing.
-                            session = open.copy(refreshFailed = updated.refreshFailed)
-                            val latestContent = updated.copy(metadata = emptyMap(), source = "", refreshFailed = false)
-                            val openContent = open.copy(metadata = emptyMap(), source = "", refreshFailed = false)
-                            if (latestContent != openContent) pendingCollection = updated
-                            else pendingCollection = null
-                        }
-                        acceptRefresh = false
-                    },
-                )
-            } finally {
-                refreshing = false
-            }
-            if (!retry) break
-            delay(retryDelay)
-            retryDelay = (retryDelay * 2).coerceAtMost(60_000L)
-        } while (true)
+    LaunchedEffect(Unit) {
+        SecretMixtapeRepository.preload(
+            onReady = { updated ->
+                if (page == DeveloperPage.Profile || updated.source == "local") {
+                    session = updated
+                    pendingCollection = null
+                } else {
+                    // A live update should not interrupt an open sleeve.
+                    val latestContent = updated.copy(metadata = emptyMap(), source = "")
+                    val openContent = session.copy(metadata = emptyMap(), source = "")
+                    pendingCollection = updated.takeIf { latestContent != openContent }
+                }
+            },
+        )
     }
 
-    // Adopt a background refresh only after leaving the open sleeves and confirmation.
+    // Only adopt a successful pending collection after leaving the open sleeves.
     LaunchedEffect(page) {
         if (page == DeveloperPage.Profile) {
-            session = SecretMixtapeRepository.state.value
+            pendingCollection?.let { session = it }
             pendingCollection = null
         }
     }
@@ -755,16 +727,10 @@ private fun DeveloperProfileSheet(
                 DeveloperPage.Mixtape -> {
                     SecretMixtapeContent(
                         session = session,
-                        refreshing = refreshing,
                         newCollectionAvailable = pendingCollection != null,
-                        onRefresh = {
-                            val updated = pendingCollection
-                            if (updated != null) {
-                                session = updated
-                                pendingCollection = null
-                            } else {
-                                refresh++
-                            }
+                        onOpenNewCollection = {
+                            pendingCollection?.let { session = it }
+                            pendingCollection = null
                         },
                         player = player,
                         active = page == DeveloperPage.Mixtape && sheetState.targetValue == SheetValue.Expanded,

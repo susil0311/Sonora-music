@@ -145,11 +145,7 @@ internal data class SecretMixtapeState(
     val entries: List<MixtapeEntry> = DefaultMixtapeEntries,
     val metadata: Map<String, Song> = emptyMap(),
     val source: String = "local",
-    val refreshFailed: Boolean = false,
 )
-
-internal val SecretMixtapeState.hasSavedTracks: Boolean
-    get() = (source == "cache" || source == "server") && entries.isNotEmpty()
 
 private val soundtrackSuffix = Regex(
     """(?i)\s*(?:\(\s*from\s+[^()]+\)|\[\s*from\s+[^\[\]]+\])\s*$""",
@@ -332,18 +328,18 @@ internal suspend fun prepareMixtapeTrack(
     null
 }
 
+internal fun isLiveMixtapeResponse(successful: Boolean, source: String?): Boolean =
+    successful && source == "stored"
+
 internal object SecretMixtapeRepository {
     private val preloadMutex = Mutex()
     private var loadedEndpoint: String? = null
-    private var persistedRaw: String? = null
     private val _state = MutableStateFlow(SecretMixtapeState())
     val state: StateFlow<SecretMixtapeState> = _state.asStateFlow()
 
-    /** Refresh the profile and track list. Artwork is requested only when the tape opens. */
+    /** Try the published collection once; the built-in tape is the silent fallback. */
     suspend fun preload(
         endpointUrl: String = BuildConfig.SECRET_MIXTAPE_URL,
-        context: android.content.Context? = null,
-        onCached: (SecretMixtapeState) -> Unit = {},
         onReady: (SecretMixtapeState) -> Unit = {},
         fetchRemote: suspend (String) -> String? = ::fetchRemoteMixtapeJson,
     ) {
@@ -351,55 +347,22 @@ internal object SecretMixtapeRepository {
             val url = normalizeMixtapeEndpointUrl(endpointUrl)
             if (url != loadedEndpoint) {
                 loadedEndpoint = url
-                persistedRaw = null
                 _state.value = SecretMixtapeState()
             }
-            val preferences = if (url != null && context != null) withContext(Dispatchers.IO) {
-                context.getSharedPreferences("secret_mixtape", android.content.Context.MODE_PRIVATE)
-            } else null
-            fun publish(tape: SecretMixtapeState) {
-                val ids = tape.entries.mapTo(hashSetOf()) { it.song.videoId }
-                _state.value = tape.copy(metadata = _state.value.metadata.filterKeys { it in ids })
+            val raw = if (url == null) null else try {
+                fetchRemote(url)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
             }
-            if (url == null) {
-                publish(SecretMixtapeState())
-            } else {
-                // The current process already owns a valid copy after the
-                // first opening. Don't parse preferences or downgrade a warm
-                // server snapshot to "cache" on every visit.
-                if (_state.value.hasSavedTracks) {
-                    onCached(_state.value)
-                } else if (preferences != null) {
-                    val storedRaw = withContext(Dispatchers.IO) {
-                        if (preferences.getString("endpoint", null) == url)
-                            preferences.getString("published_v2", null)
-                        else null
-                    }
-                    val cached = storedRaw?.let { withContext(Dispatchers.Default) { parseRemoteMixtapeJson(it) } }
-                    if (cached != null) {
-                        persistedRaw = storedRaw
-                        publish(cached.copy(source = "cache"))
-                        onCached(_state.value)
-                    }
-                }
-                val raw = try {
-                    fetchRemote(url)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null
-                }
-                val valid = raw?.let { withContext(Dispatchers.Default) { parseRemoteMixtapeJson(it) } }
-                if (valid == null) {
-                    _state.value = _state.value.copy(refreshFailed = true)
-                } else {
-                    publish(valid)
-                    if (preferences != null && raw != persistedRaw) {
-                        preferences.edit().putString("endpoint", url).putString("published_v2", raw).apply()
-                        persistedRaw = raw
-                    }
-                }
-            }
+            val valid = raw?.let { withContext(Dispatchers.Default) { parseRemoteMixtapeJson(it) } }
+            // Unreachable, invalid, empty, or stale responses must not surface
+            // a previous custom collection or an error. Preserve only song art
+            // that belongs to the new collection.
+            val tape = valid ?: SecretMixtapeState()
+            val ids = tape.entries.mapTo(hashSetOf()) { it.song.videoId }
+            _state.value = tape.copy(metadata = _state.value.metadata.filterKeys { it in ids })
             onReady(_state.value)
         }
     }
@@ -447,6 +410,7 @@ internal object SecretMixtapeRepository {
 
     private val remoteClient by lazy {
         Http.transportClient.newBuilder()
+            .retryOnConnectionFailure(false)
             .callTimeout(REMOTE_FETCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
     }
@@ -458,9 +422,10 @@ internal object SecretMixtapeRepository {
             .get()
             .build()
         remoteClient.newCall(request).execute().use { response ->
-            // A successful HTTP response may still be Vercel's bundled example.
+            // HTTP 200 can still represent a server fallback or an expired copy.
+            // Only a live, explicitly published collection overrides the app.
             val source = response.header("X-Mixtape-Source")
-            if (!response.isSuccessful || (source != "stored" && source != "stored-stale")) {
+            if (!isLiveMixtapeResponse(response.isSuccessful, source)) {
                 return@withContext null
             }
             readBounded(response.body.byteStream(), 256 * 1024L).decodeToString()
@@ -545,9 +510,8 @@ private val PlayButtonFill = Brush.linearGradient(
 @Composable
 internal fun SecretMixtapeContent(
     session: SecretMixtapeState,
-    refreshing: Boolean,
     newCollectionAvailable: Boolean,
-    onRefresh: () -> Unit,
+    onOpenNewCollection: () -> Unit,
     player: PlayerState,
     active: Boolean,
     onBack: () -> Unit,
@@ -853,26 +817,10 @@ internal fun SecretMixtapeContent(
                         )
                     }
 
-                    if (newCollectionAvailable || mixtape.refreshFailed) {
-                        TextButton(onClick = onRefresh, enabled = canNavigate && !preparing && !refreshing) {
-                            Text(
-                                stringResource(
-                                    when {
-                                        refreshing -> R.string.polish_mixtape_refreshing
-                                        newCollectionAvailable -> R.string.polish_mixtape_new_collection
-                                        else -> R.string.polish_mixtape_retry
-                                    },
-                                ),
-                                color = if (refreshing) colors.secondary else colors.rose,
-                            )
+                    if (newCollectionAvailable) {
+                        TextButton(onClick = onOpenNewCollection, enabled = canNavigate && !preparing) {
+                            Text(stringResource(R.string.polish_mixtape_new_collection), color = colors.rose)
                         }
-                    } else if (refreshing) {
-                        Text(
-                            stringResource(R.string.polish_mixtape_refreshing),
-                            style = OnboardingType.ui(12),
-                            color = colors.secondary,
-                            modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                        )
                     }
                     if (party.inParty && !party.controlsLocked && entries.size > 1) {
                         val canIncludeRest = !isCurrent && page < entries.lastIndex

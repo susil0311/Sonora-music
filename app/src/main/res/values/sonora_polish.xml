@@ -9,9 +9,7 @@
     <string name="polish_remove_account_message">Remove %1$s and all its YouTube profiles from Sonora on this device? You can sign in again later. This does not delete your Google account.</string>
     <string name="polish_release_notes">What’s new</string>
     <string name="polish_release_notes_subtitle">Release notes and previous versions</string>
-    <string name="polish_mixtape_refreshing">Updating the collection…</string>
     <string name="polish_mixtape_new_collection">Another mix is ready · Open</string>
-    <string name="polish_mixtape_retry">Using a saved mix · Retry update</string>
     <string name="polish_youtube_accounts">YouTube Music accounts</string>
     <string name="polish_youtube_status">YouTube Music · %1$s</string>
     <string name="polish_youtube_signin_help">Connect your Google account to access your YouTube Music library, playlists and likes.</string>

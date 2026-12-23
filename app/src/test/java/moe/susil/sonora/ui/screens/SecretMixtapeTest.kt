@@ -3,6 +3,8 @@ package moe.susil.sonora.ui.screens
 import kotlinx.coroutines.runBlocking
 import moe.susil.sonora.data.model.Song
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -27,12 +29,12 @@ class SecretMixtapeTest {
     }
 
     @Test
-    fun `silent retry requires saved tracks`() {
-        val cached = SecretMixtapeState(source = "cache", refreshFailed = true)
-        assertEquals(true, cached.hasSavedTracks)
-        assertEquals(true, cached.copy(source = "server").hasSavedTracks)
-        assertEquals(false, cached.copy(entries = emptyList()).hasSavedTracks)
-        assertEquals(false, cached.copy(source = "local").hasSavedTracks)
+    fun `only a live published response may replace the built-in tape`() {
+        assertTrue(isLiveMixtapeResponse(true, "stored"))
+        for (source in listOf("stored-stale", "default", "fallback-error", "unconfigured", null)) {
+            assertFalse(isLiveMixtapeResponse(true, source))
+        }
+        assertFalse(isLiveMixtapeResponse(false, "stored"))
     }
 
     private fun defaultSongs(metadata: Map<String, Song> = emptyMap()): List<Song> {
@@ -186,7 +188,7 @@ class SecretMixtapeTest {
     }
 
     @Test
-    fun `failed refresh retains good data and new playlists prune old artwork`() = runBlocking {
+    fun `failed refresh returns defaults and new playlists prune old artwork`() = runBlocking {
         suspend fun refresh(json: String?) {
             SecretMixtapeRepository.preload(
                 endpointUrl = "https://example.org",
@@ -198,8 +200,10 @@ class SecretMixtapeTest {
         }
         refresh("""{"tracks":[{"videoId":"abc123def45"}]}""")
         refresh(null)
+        assertEquals(defaultSongs().map { it.videoId }, SecretMixtapeRepository.state.value.entries.map { it.song.videoId })
+        assertEquals("local", SecretMixtapeRepository.state.value.source)
         refresh("""{"tracks":[]}""")
-        assertEquals("abc123def45", SecretMixtapeRepository.state.value.entries.single().song.videoId)
+        assertEquals(defaultSongs().map { it.videoId }, SecretMixtapeRepository.state.value.entries.map { it.song.videoId })
         refresh("""{"tracks":[{"videoId":"xyz987uvw65"}]}""")
         assertEquals(setOf("xyz987uvw65"), SecretMixtapeRepository.state.value.metadata.keys)
     }
@@ -233,21 +237,31 @@ class SecretMixtapeTest {
     }
 
     @Test
-    fun `failed refresh signals retry and success clears it before artwork loads`() = runBlocking {
-        val events = mutableListOf<String>()
-        suspend fun refresh(raw: String?) {
+    fun `unreachable and malformed backend return defaults once and a later opening can load live tracks`() = runBlocking {
+        val endpoint = "https://fallback.example.org"
+        val snapshots = mutableListOf<SecretMixtapeState>()
+        var requests = 0
+        suspend fun refresh(fetch: suspend () -> String?) {
             SecretMixtapeRepository.preload(
-                endpointUrl = "https://retry.example.org",
-                fetchRemote = { raw },
-                onReady = { events += if (it.refreshFailed) "retry" else "ready" },
+                endpointUrl = endpoint,
+                fetchRemote = { requests++; fetch() },
+                onReady = { snapshots += it },
             )
-            SecretMixtapeRepository.loadArtwork(SecretMixtapeRepository.state.value, { events += "art"; null }) { }
         }
-        refresh(null)
-        assertEquals("retry", events.first())
-        events.clear()
-        refresh("""{"tracks":[{"videoId":"abc123def45"}]}""")
-        assertEquals(listOf("ready", "art"), events)
+        refresh { """{"title":"Custom tape","tracks":[{"videoId":"abc123def45"}]}""" }
+        refresh { throw java.io.IOException("offline") }
+        refresh { "not JSON" }
+        assertEquals(3, requests)
+        assertEquals("Custom tape", snapshots[0].title)
+        for (fallback in snapshots.drop(1)) {
+            assertEquals("local", fallback.source)
+            assertNull(fallback.title)
+            assertEquals(defaultSongs().map { it.videoId }, fallback.entries.map { it.song.videoId })
+            assertTrue(fallback.labels.isEmpty())
+        }
+        refresh { """{"tracks":[{"videoId":"abc123def45"}]}""" }
+        assertEquals(4, requests)
+        assertEquals("server", snapshots.last().source)
     }
 
     @Test

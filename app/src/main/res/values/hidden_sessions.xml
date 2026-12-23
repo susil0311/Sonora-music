@@ -38,7 +38,6 @@
     <string name="sessions_confirmation_closing">See you at the next secret listening session.</string>
     <string name="sessions_confirmation_signature">— Sonora</string>
     <string name="sessions_dismiss_confirmation">Dismiss confirmation</string>
-    <string name="sessions_refresh_failed">Couldn’t update the mix · Retry</string>
     <string name="sessions_party_tail">Play the rest of this mix before the room queue</string>
     <string name="sessions_avatar_ready">Interactive portrait</string>
     <string name="sessions_avatar_again">Tap once more to reveal the envelope</string>
