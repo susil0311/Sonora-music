@@ -468,6 +468,14 @@ object TvDimensions {
     val NavigationRailExpandedWidth = 176.dp
 }
 
+/** Shared corner radii scaled for 10-foot TV UI. */
+object TvRadii {
+    val Small = 6.dp
+    val Thumb = 10.dp
+    val Card = 14.dp
+    val Sheet = 20.dp
+}
+
 /**
  * tvOS "materials" on a dark canvas. Everything is white at an alpha so the same
  * values read correctly on every theme, and nothing here needs a theme lookup.

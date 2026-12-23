@@ -360,14 +360,14 @@ private fun TvLatestRelease(item: ShelfItem, onClick: () -> Unit, modifier: Modi
     Row(
         modifier = modifier
             .width(432.dp)
-            .tvLift(interaction, RoundedCornerShape(13.dp), focusedScale = 1.04f, elevation = 14.dp)
+            .tvLift(interaction, RoundedCornerShape(moe.susil.sonora.ui.tv.theme.TvRadii.Card), focusedScale = 1.04f, elevation = 14.dp)
             .tvPlatter(interaction, resting = TvGlass.Fill)
             .tvClick(interaction, onClick = onClick)
             .padding(11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        TvArtwork(url = item.thumbnailUrl, shape = RoundedCornerShape(8.dp), modifier = Modifier.size(106.dp))
+        TvArtwork(url = item.thumbnailUrl, shape = RoundedCornerShape(moe.susil.sonora.ui.tv.theme.TvRadii.Thumb), modifier = Modifier.size(106.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.title,
@@ -401,7 +401,7 @@ private fun TvAbout(text: String?, stats: List<String>, modifier: Modifier = Mod
         modifier = modifier
             .widthIn(max = 656.dp)
             .heightIn(min = 42.dp)
-            .tvLift(interaction, RoundedCornerShape(13.dp), focusedScale = 1.02f, elevation = 11.dp)
+            .tvLift(interaction, RoundedCornerShape(moe.susil.sonora.ui.tv.theme.TvRadii.Card), focusedScale = 1.02f, elevation = 11.dp)
             .tvPlatter(interaction, resting = Color.Transparent)
             .tvClick(interaction, onClick = { expanded = !expanded })
             .padding(13.dp),

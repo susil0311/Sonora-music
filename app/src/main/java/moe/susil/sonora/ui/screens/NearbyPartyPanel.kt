@@ -151,7 +151,7 @@ internal fun NearbyPartyLanding(scope: CoroutineScope, onBusy: (Boolean) -> Unit
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val heroShape = RoundedCornerShape(28.dp)
+        val heroShape = RoundedCornerShape(MidnightTokens.sheetRadius)
         Column(Modifier.fillMaxWidth().clip(heroShape).background(Brush.verticalGradient(listOf(
             lerp(colors.surfaceContainerHigh, colors.primary, .16f), colors.surfaceContainer)))
             .border(1.dp, colors.outlineVariant.copy(alpha = .5f), heroShape).padding(22.dp),
@@ -179,18 +179,18 @@ internal fun NearbyPartyLanding(scope: CoroutineScope, onBusy: (Boolean) -> Unit
         }
         OutlinedTextField(value = name, onValueChange = { name = it.take(80); error = null },
             leadingIcon = { Icon(Icons.Rounded.Person, null) }, label = { Text("Your name") }, singleLine = true,
-            enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(19.dp))
+            enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(MidnightTokens.chromeRadius))
         Button(onClick = { createRoom() }, enabled = !busy && networkReady && name.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(19.dp)) {
+            modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(MidnightTokens.chromeRadius)) {
             Icon(Icons.Rounded.GroupAdd, null, Modifier.size(21.dp))
             Spacer(Modifier.width(9.dp))
             Text("Create nearby room", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { codeOpen = true }, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                shape = RoundedCornerShape(17.dp)) { Icon(Icons.Rounded.Search, null, Modifier.size(19.dp)); Spacer(Modifier.width(7.dp)); Text("Room code") }
+                shape = RoundedCornerShape(MidnightTokens.fieldRadius)) { Icon(Icons.Rounded.Search, null, Modifier.size(19.dp)); Spacer(Modifier.width(7.dp)); Text("Room code") }
             OutlinedButton(onClick = { runCatching { scan.launch(null) }.onFailure { scanError = scanFailed } },
-                enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(17.dp)) {
+                enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(MidnightTokens.fieldRadius)) {
                 Icon(Icons.Rounded.QrCodeScanner, null, Modifier.size(19.dp)); Spacer(Modifier.width(7.dp)); Text("Scan QR")
             }
         }
@@ -199,7 +199,7 @@ internal fun NearbyPartyLanding(scope: CoroutineScope, onBusy: (Boolean) -> Unit
             Icon(Icons.Rounded.ContentPaste, null, Modifier.size(17.dp)); Spacer(Modifier.width(7.dp)); Text("Paste invite")
         }
         invite?.let { endpoint ->
-            Surface(shape = RoundedCornerShape(22.dp), color = colors.primaryContainer, modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(MidnightTokens.cardRadius), color = colors.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Invitation ready", style = MaterialTheme.typography.titleMedium, color = colors.onPrimaryContainer)
                     Text("Room " + endpoint.code + " · Compare the pairing code with the host.",
@@ -226,7 +226,7 @@ internal fun NearbyPartyLanding(scope: CoroutineScope, onBusy: (Boolean) -> Unit
                 Icon(Icons.Rounded.Close, "Show all rooms", tint = colors.onSurface)
             }
         }
-        if (visibleRooms.isEmpty()) Surface(shape = RoundedCornerShape(22.dp), color = colors.surfaceContainerLow,
+        if (visibleRooms.isEmpty()) Surface(shape = RoundedCornerShape(MidnightTokens.cardRadius), color = colors.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (networkReady && !rememberMixtapeReduceMotion()) CircularProgressIndicator(Modifier.size(23.dp), strokeWidth = 2.dp)
@@ -248,7 +248,7 @@ internal fun NearbyPartyLanding(scope: CoroutineScope, onBusy: (Boolean) -> Unit
         }
         visibleRooms.forEach { room ->
             Surface(onClick = { join(room) }, enabled = !busy && name.isNotBlank(), modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp), color = colors.surfaceContainerHigh) {
+                shape = RoundedCornerShape(MidnightTokens.cardRadius), color = colors.surfaceContainerHigh) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(46.dp).background(colors.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
                         Text(room.name.trim().take(1).uppercase().ifBlank { "♪" }, color = colors.onPrimaryContainer,
@@ -328,7 +328,7 @@ internal fun NearbyApprovalDialog() {
                     if (request.migration) Text(stringResource(R.string.party_nearby_handoff_prompt, request.name))
                     else {
                         Text(stringResource(R.string.party_nearby_pair_help, request.name))
-                        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer,
+                        Surface(shape = RoundedCornerShape(MidnightTokens.chromeRadius), color = MaterialTheme.colorScheme.primaryContainer,
                             modifier = Modifier.fillMaxWidth()) {
                             Text(request.code, Modifier.padding(20.dp), textAlign = TextAlign.Center,
                                 style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
@@ -361,7 +361,7 @@ internal fun NearbyInviteSheet(state: ListenTogether.State, send: () -> Unit) {
         Text("Invite friends nearby", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text("Connect to the same Wi-Fi or hotspot, then share this code or scan the QR.",
             style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
-        Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(MidnightTokens.cardRadius), color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Room code", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
@@ -371,7 +371,7 @@ internal fun NearbyInviteSheet(state: ListenTogether.State, send: () -> Unit) {
                     Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)); Text("Copy code")
                 }
                 if (addresses.isNotEmpty()) {
-                    Surface(shape = RoundedCornerShape(18.dp), color = androidx.compose.ui.graphics.Color.White) {
+                    Surface(shape = RoundedCornerShape(MidnightTokens.artworkRadius), color = androidx.compose.ui.graphics.Color(0xFFFCFAF7)) {
                         Box(Modifier.padding(12.dp)) { QrCode(content = addresses[selected.coerceIn(addresses.indices)], size = 172.dp) }
                     }
                     Text("Scan in Sonora → Listen Together → Nearby", style = MaterialTheme.typography.bodySmall,
@@ -383,7 +383,7 @@ internal fun NearbyInviteSheet(state: ListenTogether.State, send: () -> Unit) {
                     color = colors.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        Button(onClick = send, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(19.dp)) {
+        Button(onClick = send, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(MidnightTokens.chromeRadius)) {
             Icon(Icons.Rounded.Share, null); Spacer(Modifier.width(9.dp)); Text("Share invitation")
         }
         Text("Always compare the pairing code before accepting a new listener.", style = MaterialTheme.typography.bodySmall,
