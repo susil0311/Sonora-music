@@ -111,24 +111,6 @@ import moe.susil.sonora.ui.theme.rememberArtworkPalette
 import java.text.DateFormat
 import java.util.Date
 
-@Composable
-internal fun RecognitionSearchAction() {
-    val context = LocalContext.current
-    val focusManager = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    if (!remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE) }) return
-    IconButton(
-        onClick = {
-            focusManager.clearFocus(force = true)
-            keyboard?.hide()
-            RecognitionLaunch.open()
-        },
-        modifier = Modifier.size(44.dp),
-    ) {
-        Icon(Icons.Rounded.Mic, stringResource(R.string.recognition_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
 /**
  * Midnight-styled discovery card for the idle Search screen that launches
  * Sonora Recognition with one tap.

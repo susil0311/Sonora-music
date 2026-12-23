@@ -28,13 +28,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -114,6 +110,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -187,6 +184,7 @@ import moe.susil.sonora.ui.components.handleDacVolumeKey
 import moe.susil.sonora.ui.components.VolumeHud
 import moe.susil.sonora.ui.navigation.AppDestination
 import moe.susil.sonora.ui.navigation.AppRoute
+import moe.susil.sonora.ui.navigation.navigationTransition
 import moe.susil.sonora.ui.screens.EqualizerPresetPage
 import moe.susil.sonora.ui.screens.SettingsChoicePage
 import moe.susil.sonora.ui.components.SpotifyImportAlert
@@ -329,7 +327,6 @@ import moe.susil.sonora.ui.components.TopBarAccountButton
 import moe.susil.sonora.ui.screens.SegmentedControl
 import moe.susil.sonora.ui.components.SearchField
 import moe.susil.sonora.ui.components.RecognitionDiscoveryCard
-import moe.susil.sonora.ui.components.RecognitionSearchAction
 import moe.susil.sonora.ui.components.RecognitionHost
 import moe.susil.sonora.sharedui.resources.Res as SharedRes
 import moe.susil.sonora.sharedui.resources.search_hint
@@ -929,8 +926,8 @@ private fun SonoraApp(
     val autoplayEnabled = autoplayEnabledFor(partyState, autoplay)
     val partyServerStatus by ListenTogether.serverConnectionState.collectAsStateWithLifecycle()
     val listenBrainzToken by AppSettings.listenBrainzToken.collectAsStateWithLifecycle()
-    // Set each time the search tab is tapped, which SearchScreen uses as a
-    // signal to focus the input field.
+    // Explicit Search tab taps request focus in the header's text field;
+    // programmatic navigation can still show results without opening the IME.
     var searchFocusRequested by remember { mutableStateOf(false) }
     val searchFieldFocus = remember { FocusRequester() }
     // Invalidates an in-flight radio lookup when a later play request wins.
@@ -3461,50 +3458,13 @@ private fun SonoraApp(
                     // A route's entry is copied when the release pages under it
                     // change, which is not a different page.
                     contentKey = { it.key },
-                    // Tabs swap outright; everything else slides subtly and crossfades.
-                    //
-                    // A tab is not a place you travel to — the bar is the whole
-                    // navigation and it carries its own movement — so a fade
-                    // between two of them only ever reads as a stutter. And it
-                    // cannot read as anything else: neither page paints a
-                    // background, so a crossfade dissolves both through to the
-                    // window and the switch dips through a dimmer frame in the
-                    // middle. Pushing a page or raising Settings is a real
-                    // change of context and keeps the fade + directional slide.
-                    //
-                    // "Show all" swapping with the Library tab underneath it is
-                    // the same case as a tab swap, not a pushed page: it's still
-                    // that tab, just laid out as a grid instead of a row, sharing
-                    // its background rather than painting its own — so this one
-                    // pair gets the tab's no-fade swap too, in both directions, or
-                    // the dip through a dim frame shows up on every hold of a
-                    // card there. A card opened *from* the grid is a real page
-                    // and keeps the transition, same as one opened from the row.
                     transitionSpec = {
-                        val initial = initialState
-                        val target = targetState
-                        val tabSwap = initial is AppDestination.Tab && target is AppDestination.Tab
-                        val libraryTab = AppDestination.Tab(TAB_LIBRARY)
-                        fun AppDestination.isShowAll() =
-                            (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
-                        val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
-                            (target.isShowAll() && initial == libraryTab)
-                        val isPopToTab = initial !is AppDestination.Tab && target is AppDestination.Tab
-                        when {
-                            reducePlayerMotion || tabSwap || libraryShowAllSwap -> {
-                                EnterTransition.None togetherWith ExitTransition.None
-                            }
-                            isPopToTab -> {
-                                fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
-                                    (fadeOut(tween(180, easing = FastOutSlowInEasing)) +
-                                        slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { navSlideDir * (it / 18) })
-                            }
-                            else -> {
-                                (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                                    slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { navSlideDir * (it / 18) }) togetherWith
-                                    fadeOut(tween(160, easing = FastOutSlowInEasing))
-                            }
-                        }
+                        navigationTransition(
+                            livePageKeys = livePageKeys,
+                            libraryTab = TAB_LIBRARY,
+                            direction = navSlideDir,
+                            reducedMotion = reducePlayerMotion,
+                        )
                     },
                     modifier = Modifier
                         .hazeSource(hazeState)
@@ -4307,8 +4267,6 @@ private fun SonoraApp(
                                 onLoadMore = viewModel::loadMoreSearchResults,
                                 listState = searchListState,
                                 scrollResetTrigger = searchScrollReset,
-                                focusRequested = searchFocusRequested,
-                                onFocusHandled = { searchFocusRequested = false },
                                 // Search hits are alternatives to each other, not a running
                                 // order — play the one tapped and build a station from it.
                                 onSongClick = { songs, index ->
@@ -4655,7 +4613,11 @@ private fun SonoraApp(
                             val keyboard = LocalSoftwareKeyboardController.current
                             LaunchedEffect(searchFocusRequested) {
                                 if (searchFocusRequested) {
+                                    // Wait for the header's text field to attach, then
+                                    // for its text input session to start before showing IME.
+                                    withFrameNanos { }
                                     searchFieldFocus.requestFocus()
+                                    withFrameNanos { }
                                     keyboard?.show()
                                     searchFocusRequested = false
                                 }
@@ -4674,11 +4636,6 @@ private fun SonoraApp(
                                         SharedRes.string.search_hint
                                     },
                                 ),
-                                trailingContent = if (searchSource == SearchSource.YOUTUBE) {
-                                    {
-                                        RecognitionSearchAction()
-                                    }
-                                } else null,
                             )
                         }
                     } else null,
@@ -5016,6 +4973,7 @@ private fun SonoraApp(
                     navigator.clear()
                     viewModel.closeMoodGenre()
                     selectedTab = index
+                    searchFocusRequested = index == TAB_SEARCH
                 }
 
                 val haptics = rememberHaptics()
@@ -5025,11 +4983,8 @@ private fun SonoraApp(
                 val onActiveTabTap: () -> Unit = fun() {
                     // Capture overlay state at tap time, before any navigation handler clears it.
                     if (route != null || detail != null || selectedMoodGenre != null) return
-                    if (selectedTab == TAB_SEARCH) {
-                        viewModel.onQueryChange("")
-                        searchFocusRequested = true
-                        return
-                    }
+                    // The shared tab handler focuses Search even on a re-tap.
+                    if (selectedTab == TAB_SEARCH) return
                     haptics.play(Haptic.Select)
                     scrollJob?.cancel()
                     scrollJob = scrollScope.launch {

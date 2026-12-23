@@ -112,7 +112,14 @@ fun SearchField(
                 .fillMaxHeight()
                 .width(48.dp)
                 .clip(CircleShape)
-                .clickable(enabled = query.isNotBlank(), onClick = submit),
+                .clickable {
+                    if (query.isNotBlank()) {
+                        submit()
+                    } else {
+                        focusRequester.requestFocus()
+                        keyboardController?.show()
+                    }
+                },
             contentAlignment = Alignment.Center,
         ) {
             Icon(

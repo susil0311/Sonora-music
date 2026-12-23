@@ -102,8 +102,6 @@ fun SearchScreen(
     onLoadMore: () -> Unit,
     listState: LazyListState,
     scrollResetTrigger: Int,
-    focusRequested: Boolean,
-    onFocusHandled: () -> Unit,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onSongSwipe: (Song) -> Unit,
@@ -179,15 +177,6 @@ fun SearchScreen(
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    // Tapping the search tab from the nav bar sets focusRequested;
-    // respond by focusing the field and opening the keyboard.
-    LaunchedEffect(focusRequested) {
-        if (focusRequested && showField) {
-            focusRequester.requestFocus()
-            keyboardController?.show()
-            onFocusHandled()
-        }
-    }
     // Search keeps one list state while its contents change. Reset it for each
     // new request so choosing a recent search cannot inherit the history's
     // previous scroll position (or a previous result page's position).
