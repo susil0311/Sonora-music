@@ -2,6 +2,7 @@ package moe.susil.sonora.ui.onboarding
 
 import android.app.NotificationManager
 import android.media.AudioManager
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -79,6 +80,12 @@ class OnboardingWelcomeCueTest {
     @Test
     fun `does not interrupt existing music playback`() {
         assertFalse(shouldPlayOnboardingWelcomeCue(normalEnv().copy(otherMusicActive = true)))
+    }
+
+    @Test
+    fun `welcome music streams the requested track from eleven seconds`() {
+        assertEquals("dEppEN9N11E", ONBOARDING_WELCOME_VIDEO_ID)
+        assertEquals(11_000L, ONBOARDING_WELCOME_START_MS)
     }
 
     @Test

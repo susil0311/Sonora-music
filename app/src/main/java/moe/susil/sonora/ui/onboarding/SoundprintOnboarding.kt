@@ -177,7 +177,10 @@ internal fun SoundprintOnboarding(
         page = when (page) {
             SoundprintPage.WELCOME -> SoundprintPage.WELCOME
             SoundprintPage.TERMS -> SoundprintPage.WELCOME
-            SoundprintPage.NAME -> SoundprintPage.TERMS
+            SoundprintPage.NAME -> {
+                cue.stop()
+                SoundprintPage.TERMS
+            }
             SoundprintPage.READY -> {
                 cue.stop()
                 SoundprintPage.NAME
