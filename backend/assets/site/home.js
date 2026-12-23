@@ -548,9 +548,9 @@ function applyReleases(releases, links) {
     const note = document.createElement('p');
     note.textContent = (release.body || 'See GitHub for this release.')
       .replace(/^#+ +/gm, '')
-      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-      .replace(/[*`]+/g, '')
       .replace(/^\s*[-*] +/gm, '• ')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/(\*\*|\*|`)(.+?)\1/g, '$2')
       .slice(0, 900);
     details.append(summary,note);
     history.append(details);
