@@ -169,7 +169,7 @@ internal fun TopPicksShelf(
         snapshotFlow { rowState.isScrollInProgress to clipOwner(rowState.layoutInfo, hasClip) }
             .collect { (scrolling, next) -> if (!scrolling) owner = next }
     }
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
         SectionHeader(stringResource(Res.string.top_picks_for_you), large = true)
         BoxWithConstraints {
             val cardWidth = topPickWidth(maxWidth) * (if ((LocalHomeDisplay.current and 2) != 0) 0.82f else 1f)
@@ -204,7 +204,7 @@ internal fun TopPicksShelf(
 /** Stands in for the row while it is being built, at the same size, so the feed doesn't jump. */
 fun LazyListScope.topPicksSkeleton() {
     item(key = "skeleton:top-picks") {
-        Column(Modifier.padding(bottom = 26.dp)) {
+        Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
             SectionHeaderSkeleton()
             BoxWithConstraints {
                 val cardWidth = topPickWidth(maxWidth) * (if ((LocalHomeDisplay.current and 2) != 0) 0.82f else 1f)
@@ -1589,7 +1589,7 @@ internal fun FindYourMoodShelf(
     val rowState = rememberLazyListState()
     val moods = remember(seed) { TopPickMood.entries.filter { it.isCoreMood }.shuffled(Random(seed)) }
     LaunchedEffect(seed) { rowState.scrollToItem(0) }
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
         SectionHeader(stringResource(Res.string.find_your_mood), onShowAll = onShowAll, large = true)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),

@@ -1991,4 +1991,15 @@
     <string name="widget_artwork_style">Artwork</string>
     <string name="widget_midnight_style">Midnight</string>
     <string name="widget_crimson_style">Crimson</string>
+    <string name="room_playing_together">Playing together</string>
+    <string name="room_ready_to_listen">Ready to listen</string>
+    <string name="room_playback_paused">Room is paused</string>
+    <string name="room_host_play_prompt">Play a song in Sonora to begin.</string>
+    <string name="room_waiting_for_music">Waiting for music to start.</string>
+    <string name="room_whispers">Whispers</string>
+    <string name="room_queue">Party queue</string>
+    <string name="appearance_motion_effects">Motion &amp; effects</string>
+    <string name="appearance_player_layout">Player layout</string>
+    <string name="appearance_artwork_video">Artwork &amp; video</string>
+    <string name="appearance_lyrics">Lyrics</string>
 </resources>

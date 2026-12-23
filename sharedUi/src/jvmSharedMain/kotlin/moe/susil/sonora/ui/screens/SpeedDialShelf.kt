@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -119,7 +121,7 @@ internal fun SpeedDialShelf(
     currentSong: Song?,
     isPlaying: Boolean,
 ) {
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
         SectionHeader(title, large = true)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         val columns = remember(shelf.items) { shelf.items.chunked(SPEED_DIAL_ROWS) }
@@ -154,7 +156,7 @@ internal fun SpeedDialShelf(
  */
 fun LazyListScope.speedDialSkeleton() {
     item(key = "skeleton:speed-dial") {
-        Column(Modifier.padding(bottom = 26.dp)) {
+        Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
             SectionHeaderSkeleton()
             BoxWithConstraints {
                 val tile = speedDialTileSize(maxWidth)

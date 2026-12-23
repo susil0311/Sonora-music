@@ -353,7 +353,7 @@ private fun MixingLabel(pulse: MixPulse, modifier: Modifier = Modifier) {
 }
 
 /** How far "Upgrading quality" fades between breaths, and how long each half takes. */
-private const val UPGRADING_PULSE_LOW = 0.4f
+private const val UPGRADING_PULSE_LOW = 0.72f
 private const val UPGRADING_PULSE_MS = 900
 
 /** The label dips only to half between beats: text fading further stops reading as a word. */
@@ -468,7 +468,7 @@ private fun NerdStatsLines(song: Song) {
             Text(
                 text = stats,
                 style = nerdStyle,
-                color = Color.White.copy(alpha = 0.65f),
+                color = Color.White.copy(alpha = 0.80f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -1811,7 +1811,7 @@ internal fun OutputCaption(
         Text(
             text = if (badge.inParty) jamName else outputName,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-            color = chromeWhite(0.55f),
+            color = chromeWhite(0.72f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -2430,7 +2430,8 @@ private fun LosslessLabel(
     // Only while asked for, and not at all under "Reduce animation": the
     // label then just holds still, which says "waiting" well enough.
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val pulse = if (pulsing && !reduceAnimation) {
+    val reduceEffects by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val pulse = if (pulsing && !reduceAnimation && !reduceEffects) {
         rememberInfiniteTransition(label = "upgradingPulse").animateFloat(
             initialValue = 1f,
             targetValue = UPGRADING_PULSE_LOW,
@@ -2461,7 +2462,7 @@ private fun LosslessLabel(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tint = if (dodged) brightRowInk() else chromeWhite(if (animated) 0.7f else 0.45f)
+        val tint = if (dodged) brightRowInk() else chromeWhite(if (animated) 0.82f else 0.72f)
         // At the drawable's own size — the wave is wide, the double-D
         // nearly square, and one box squashed one of them.
         Icon(
@@ -2480,7 +2481,7 @@ private fun LosslessLabel(
                     fontWeight = FontWeight.Medium,
                     fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + BADGE_SIZE_BUMP).sp,
                 ),
-                color = if (dodged) brightRowInk() else chromeWhite(0.45f),
+                color = if (dodged) brightRowInk() else chromeWhite(0.72f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -2508,8 +2509,23 @@ private fun ShimmerText(
         fontWeight = FontWeight.Medium,
         fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + BADGE_SIZE_BUMP).sp,
     ),
-    baseAlpha: Float = 0.55f,
+    baseAlpha: Float = 0.78f,
 ) {
+    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val reduceEffects by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    // Reduced effects must stop the animation and the offscreen text layer,
+    // not just freeze the sweep. Both quality and output captions use this.
+    if (reduceMotion || reduceEffects) {
+        Text(
+            text = text,
+            style = style,
+            color = chromeWhite(baseAlpha),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = modifier,
+        )
+        return
+    }
     val transition = rememberInfiniteTransition(label = "lossless-shimmer")
     val progress = transition.animateFloat(
         initialValue = 0f,

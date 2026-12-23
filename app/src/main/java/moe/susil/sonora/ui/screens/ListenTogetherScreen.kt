@@ -958,7 +958,7 @@ private fun InAParty(
                 Text(if (state.you?.isHost == true) "You’re hosting" else "Listening with friends",
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Surface(onClick = onCopy, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Surface(onClick = onCopy, shape = RoundedCornerShape(MidnightTokens.artworkRadius), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(state.code.orEmpty(), fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
                     Spacer(Modifier.width(8.dp))
@@ -967,7 +967,7 @@ private fun InAParty(
             }
         }
         NowPlayingInTheParty(state, accent)
-        if (state.whispers != null) WhispersEntry(state, invite = onShare)
+        if (state.whispers != null) WhispersEntry(state, invite = onShare, roomAccent = accent)
         else OutlinedButton(onClick = onShare, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Text("Invite friends")
         }

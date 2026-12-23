@@ -142,6 +142,24 @@ fun rememberArtworkPalette(
     )
 }
 
+/** A room or compact control needs one colour, not seven animated palette fields. */
+@Composable
+fun rememberArtworkAccent(imageUrl: String?): Color {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < .5f
+    val reduceAnimation by PlayerPlatform.host.settings.reduceAnimation.collectAsStateWithLifecycle()
+    val seed = rememberArtworkSeed(imageUrl, CARD_ART_PX)
+    val knownUpFront = remember(imageUrl) { seed != null }
+    val target = remember(seed, dark, scheme.primary) {
+        seed?.toPalette(dark)?.accent ?: scheme.primary
+    }
+    return animateColorAsState(
+        targetValue = target,
+        animationSpec = if (reduceAnimation || knownUpFront) snap() else tween(MidnightTokens.paletteMotionMs),
+        label = "artworkAccent",
+    ).value
+}
+
 /**
  * Reads top-band relative luminance from the cached palette decode.
  * Returns raw artwork luminance without applying top scrim calculations.
@@ -191,7 +209,7 @@ private const val SEED_CACHE_ENTRIES = 128
 private const val PALETTE_PX = 128
 
 /** Short: this is a surface settling into its colour, not an effect in itself. */
-private const val TINT_FADE_MS = 260
+private const val TINT_FADE_MS = MidnightTokens.paletteMotionMs
 
 /**
  * The raw artwork colours: what the page is mostly made of, its brightest

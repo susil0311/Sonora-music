@@ -2,7 +2,7 @@ name: Android Release APK
 
 on:
   push:
-    branches: [main, sonora-experience, lan-listen-together, sonora-recognition, sonora-whispers]
+    branches: [main, sonora-experience, lan-listen-together, sonora-recognition, sonora-whispers, ui-midnight-polish]
   workflow_dispatch:
 
 # Keep only the latest development build; do not cancel production releases.
@@ -89,6 +89,8 @@ jobs:
     - name: Audio experience regression tests
       run: >-
         ./gradlew :app:testProdReleaseUnitTest
+        --tests 'moe.susil.sonora.MidnightThemeTest'
+        --tests 'moe.susil.sonora.LosslessReliabilityTest'
         --tests 'moe.susil.sonora.ModuleCodecResolutionTest'
         --tests 'moe.susil.sonora.QobuzExtensionTest'
         --tests 'moe.susil.sonora.SourcesTest.*deadline*'

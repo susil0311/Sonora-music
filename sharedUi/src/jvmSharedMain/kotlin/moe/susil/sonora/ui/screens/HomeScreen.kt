@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import moe.susil.sonora.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -221,7 +222,7 @@ fun HomeScreen(
     // Keep the fade outside the lazy item so scrolling back doesn't replay it.
     val greetingAlpha = remember { Animatable(if (animateGreeting) 0f else 1f) }
     LaunchedEffect(animateGreeting) {
-        if (animateGreeting) greetingAlpha.animateTo(1f, tween(320))
+        if (animateGreeting) greetingAlpha.animateTo(1f, tween(MidnightTokens.standardMotionMs))
         else greetingAlpha.snapTo(1f)
     }
 
@@ -412,16 +413,18 @@ private fun HomeChipRow(
 private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val brand = MidnightTokens.brandAccent(colors.background)
     val fill by animateColorAsState(if (selected) colors.primary else colors.surfaceContainerHigh,
-        animationSpec = if (reduced) snap() else tween(180), label = "chipFill")
+        animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs), label = "chipFill")
     val label by animateColorAsState(if (selected) colors.onPrimary else colors.onSurface,
-        animationSpec = if (reduced) snap() else tween(180), label = "chipLabel")
+        animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs), label = "chipLabel")
     Box(
         modifier = Modifier
             .heightIn(min = 44.dp)
             .clip(ChipShape)
             .semantics { this.selected = selected }
             .background(fill)
+            .border(1.dp, if (selected) brand else colors.outlineVariant.copy(alpha = .65f), ChipShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -570,7 +573,7 @@ private fun RecentShelf(
     currentSong: Song?,
     isPlaying: Boolean,
 ) {
-    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) 12.dp else 30.dp)) {
+    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
         RecentSectionHeader(title = localizeShelfTitle(shelf.title))
         val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
         val columns = remember(shelf.items) { shelf.items.chunked(RECENT_TRACKS_PER_COLUMN) }
@@ -727,7 +730,7 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
                 painter = painterResource(Res.drawable.ic_sonora_logo),
                 contentDescription = null,
                 modifier = logoModifier.size(logoSize),
-                colorFilter = ColorFilter.tint(brandColor),
+                colorFilter = ColorFilter.tint(MidnightTokens.brandAccent(MaterialTheme.colorScheme.background)),
             )
             Text(
                 text = title,
@@ -789,7 +792,7 @@ private fun HomeGreeting(
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
-            .padding(top = 12.dp, bottom = 20.dp),
+            .padding(top = 12.dp, bottom = 16.dp),
     ) {
         val maxWidthPx = constraints.maxWidth
         val resolvedName = resolveHomeGreetingName(greetingName) { full ->
@@ -810,7 +813,7 @@ private fun HomeGreeting(
             if ((LocalHomeDisplay.current and 8) == 0) Text(
                 text = line,
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -841,7 +844,7 @@ internal fun SectionHeader(
     val displaySubtitle = localizeShelfSubtitle(subtitle)
     Row(
         modifier = Modifier
-            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
+            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -870,7 +873,7 @@ internal fun SectionHeader(
                     )
                 }
             }
-            if (displaySubtitle.isNotBlank() && !large) {
+            if (displaySubtitle.isNotBlank() && !displaySubtitle.equals(displayTitle, ignoreCase = true)) {
                 Text(
                     text = displaySubtitle,
                     style = MaterialTheme.typography.bodyMedium,
@@ -1080,7 +1083,7 @@ internal fun Shelf(
     isPlaying: Boolean = false,
     largeHeader: Boolean = false,
 ) {
-    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) 12.dp else 30.dp)) {
+    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
         SectionHeader(shelf.title, shelf.subtitle, large = largeHeader)
         val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
         val cardKeys = remember(shelf.items) { shelfCardKeys(shelf.items) }

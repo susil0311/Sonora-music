@@ -57,24 +57,29 @@ import androidx.compose.animation.animateColorAsState
 import moe.susil.sonora.data.listentogether.*
 import moe.susil.sonora.ui.components.ListenTogetherAvatar
 import moe.susil.sonora.ui.icons.SfIcons
-import moe.susil.sonora.ui.theme.rememberArtworkPalette
+import moe.susil.sonora.ui.theme.rememberArtworkAccent
+import moe.susil.sonora.ui.theme.MidnightTokens
 import kotlin.math.sin
 
 private val reactions = listOf("❤️", "🔥", "😭", "🫶", "✨", "🎶", "😂")
 private val glass: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
 
 @Composable
-internal fun WhispersEntry(state: ListenTogether.State, player: Boolean = false, invite: (() -> Unit)? = null) {
+internal fun WhispersEntry(
+    state: ListenTogether.State,
+    player: Boolean = false,
+    invite: (() -> Unit)? = null,
+    roomAccent: Color? = null,
+) {
     val room = state.whispers ?: return
     val history by room.history.collectAsStateWithLifecycle()
     var open by remember(room) { mutableStateOf(false) }
     val direct by room.direct.collectAsStateWithLifecycle()
     val unread = history.unread + direct.unread
     val colors = MaterialTheme.colorScheme
-    val art = rememberArtworkPalette(state.playback.track?.thumbnailUrl).accent
-    val target = lerp(colors.primary, art, .22f)
+    val art = roomAccent ?: rememberArtworkAccent(state.playback.track?.thumbnailUrl)
+    val accent = lerp(colors.primary, art, .35f)
     val reduced = rememberMixtapeReduceMotion()
-    val accent by animateColorAsState(target, tween(if (reduced) 0 else 650), label = "party palette")
     if (player) {
         Box(
             Modifier.width(52.dp).fillMaxHeight()
@@ -100,9 +105,12 @@ internal fun WhispersEntry(state: ListenTogether.State, player: Boolean = false,
         val muted by room.muted.collectAsStateWithLifecycle()
         val last = history.entries.lastOrNull { it.by !in muted }
         if (last != null) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp)
+                .clip(RoundedCornerShape(MidnightTokens.cardRadius))
                 .background(lerp(colors.surfaceContainer, accent, .06f))
-                .clickable { open = true }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                .border(1.dp, colors.outlineVariant, RoundedCornerShape(MidnightTokens.cardRadius))
+                .clickable(role = androidx.compose.ui.semantics.Role.Button) { open = true }
+                .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Portrait(last.name, last.avatarUrl, accent, 32.dp)
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Text(last.name, style = MaterialTheme.typography.labelMedium, color = colors.onSurface,

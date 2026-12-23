@@ -478,7 +478,7 @@ internal fun LandscapeCredits(
             val song = infoSong
             Column {
                 var titleOverflowing by remember { mutableStateOf(false) }
-                val artistColor = chromeWhite(0.55f)
+                val artistColor = chromeWhite(0.72f)
                 MarqueeText(
                     text = song.title,
                     style = MaterialTheme.typography.titleLarge,

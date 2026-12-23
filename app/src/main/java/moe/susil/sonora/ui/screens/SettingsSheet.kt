@@ -1392,6 +1392,15 @@ fun SettingsScreen(
                     onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.appearance_motion_effects),
+            category = stringResource(R.string.appearance),
+            showHeaderOnPage = true,
+            topSpacing = 18.dp,
+        ) {
             val reduceAnimationTitle = stringResource(R.string.reduce_animation)
             row(reduceAnimationTitle, "motion") {
                 SettingsRow(
@@ -1482,6 +1491,15 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.appearance_player_layout),
+            category = stringResource(R.string.appearance),
+            showHeaderOnPage = true,
+            topSpacing = 18.dp,
+        ) {
             // Left out where the player won't honour it: a window too wide for
             // the player to fill and too narrow to stand a page beside it keeps
             // the sleeve either way. A docked pane is a phone's width, so it does
@@ -1563,6 +1581,15 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.appearance_artwork_video),
+            category = stringResource(R.string.appearance),
+            showHeaderOnPage = true,
+            topSpacing = 18.dp,
+        ) {
             val animatedCoverArtTitle = stringResource(R.string.animated_cover_art)
             // Carries the keywords of the rows that only appear once it is on,
             // so searching "spotify" with animated covers switched off turns up
@@ -1579,21 +1606,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setAnimatedCanvas(!animatedCanvas) },
-                )
-            }
-            val disableArtistVideoTitle = stringResource(R.string.disable_artist_video)
-            row(disableArtistVideoTitle, "artist", "video", "motion") {
-                SettingsRow(
-                    icon = SfIcons.Video,
-                    title = disableArtistVideoTitle,
-                    subtitle = stringResource(R.string.disable_artist_video_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = disableArtistVideo,
-                            onCheckedChange = AppSettings::setDisableArtistVideo,
-                        )
-                    },
-                    onClick = { AppSettings.setDisableArtistVideo(!disableArtistVideo) },
                 )
             }
             // Reads as part of the Animated cover art option above it, not
@@ -1632,6 +1644,21 @@ fun SettingsScreen(
                         Chevron()
                     }
                 }
+            }
+            val disableArtistVideoTitle = stringResource(R.string.disable_artist_video)
+            row(disableArtistVideoTitle, "artist", "video", "motion") {
+                SettingsRow(
+                    icon = SfIcons.Video,
+                    title = disableArtistVideoTitle,
+                    subtitle = stringResource(R.string.disable_artist_video_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = disableArtistVideo,
+                            onCheckedChange = AppSettings::setDisableArtistVideo,
+                        )
+                    },
+                    onClick = { AppSettings.setDisableArtistVideo(!disableArtistVideo) },
+                )
             }
             val artistSignaturesTitle = stringResource(R.string.artist_signatures)
             row(artistSignaturesTitle, "signature", "artist", "logo") {
@@ -1672,6 +1699,15 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.appearance_lyrics),
+            category = stringResource(R.string.appearance),
+            showHeaderOnPage = true,
+            topSpacing = 18.dp,
+        ) {
             // This row replaced the old "Synced lyrics" switch, which is still
             // the setting that turns the lookup itself off. Someone who switched
             // that off before the change would be left without lyrics and no
@@ -2912,6 +2948,7 @@ private class SettingsSearch(
 private class SettingsGroupScope(
     private val search: SettingsSearch,
     private val header: String?,
+    private val category: String? = null,
 ) {
     class Entry(val divided: Boolean, val content: @Composable () -> Unit)
 
@@ -2934,7 +2971,7 @@ private class SettingsGroupScope(
     ) {
         // The header counts for every row beneath it: searching "playback"
         // should turn up the playback group entire, not nothing at all.
-        if (search.matches(header, *keywords)) entries += Entry(divided, content)
+        if (search.matches(header, category, *keywords)) entries += Entry(divided, content)
     }
 }
 
@@ -2956,19 +2993,22 @@ private inline fun SearchableSettingsGroup(
     header: String? = null,
     footer: String? = null,
     topSpacing: Dp = 26.dp,
+    category: String? = null,
+    showHeaderOnPage: Boolean = false,
     content: @Composable SettingsGroupScope.() -> Unit,
 ) {
-    val scope = SettingsGroupScope(search, header)
+    val scope = SettingsGroupScope(search, header, category)
     scope.content()
     if (scope.entries.isEmpty()) return
     // A category's page is titled by its large heading; the header over its
     // first card would only say the same word again. The card takes the
     // header's place, straight under the heading, as on Account's page.
-    val inPageHeader = header != null && search.inPage
+    val inPageHeader = header != null && search.inPage && !showHeaderOnPage
     SettingsGroup(
         header = header.takeUnless { inPageHeader },
         footer = footer,
         topSpacing = if (inPageHeader) 0.dp else topSpacing,
+        headerTopSpacing = if (showHeaderOnPage) topSpacing else 26.dp,
     ) {
         scope.entries.forEachIndexed { index, entry ->
             when {

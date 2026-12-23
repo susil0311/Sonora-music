@@ -16,3 +16,26 @@ Top Picks verifies a bounded set of recent-release credits against the release h
 - Confirm online and nearby room creation/pairing, music playback, queue, chat and back navigation remain intact.
 
 No build or device test was run when this branch was created.
+
+## Midnight polish follow-up
+
+- Preserve the existing player geometry, artwork radii, font choices, and
+  dynamic sleeve colours. The Sound Orbit crimson has separate light and dark
+  shades; it appears on the Home mark, category selection and the ordinary
+  navigation bar without recolouring album-art controls.
+- Use shared normal/compact spacing across Home shelves and their loading
+  skeletons. Keep usable subtitles and the existing Home customisation.
+- Appearance keeps all setting values and search keywords, but separates
+  theme/font/widgets, motion and effects, player layout, artwork/video, and
+  lyrics into small labelled groups.
+- The audio-quality and artist labels are more legible. Reduced motion or
+  reduced dynamic blur stops quality and output shimmers and removes their
+  offscreen text effect.
+- The Listen Together hero uses light/dark theme roles, shares its single
+  artwork accent with Whispers, and draws cover loading pulses without
+  recomposing the image. The scrolling bottom-inset treatment is unchanged.
+
+Verification: check both themes, large fonts, compact Home, glass/ordinary
+navigation, all quality badge states, light/dark rooms with and without a
+track, unread Whispers, and both reduced-effects switches. Contrast unit tests
+cover the actual base palettes. The branch runs the signed Android workflow.

@@ -62,7 +62,7 @@ internal val DarkColors = darkColorScheme(
     inverseOnSurface = Color(0xFF202024),
 )
 
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
     primary = Color(0xFF222125),
     onPrimary = Color(0xFFFDFBF8),
     primaryContainer = Color(0xFFE7E2DB),
@@ -81,17 +81,17 @@ private val LightColors = lightColorScheme(
     surface = Color(0xFFFCFAF7),
     onSurface = Color(0xFF222125),
     surfaceVariant = Color(0xFFEDE9E3),
-    onSurfaceVariant = Color(0xFF625F63),
+    onSurfaceVariant = Color(0xFF565258),
     surfaceDim = Color(0xFFE4DFD8),
     surfaceBright = Color(0xFFFCFAF7),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF6F4F0),
+    surfaceContainerLow = Color(0xFFFCFAF7),
     surfaceContainer = Color(0xFFF0ECE6),
     surfaceContainerHigh = Color(0xFFEAE5DF),
     surfaceContainerHighest = Color(0xFFE2DDD6),
     surfaceTint = Color(0xFF222125),
     outline = Color(0xFF8F8A87),
-    outlineVariant = Color(0xFFD9D3CD),
+    outlineVariant = Color(0xFFD3CDC4),
     inverseSurface = Color(0xFF2B292B),
     inverseOnSurface = Color(0xFFF6F4F0),
 )
