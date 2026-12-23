@@ -422,7 +422,7 @@ private fun GlassNowPlaying(
                     .clip(RoundedCornerShape(ACCESSORY_ART_CORNER))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                MiniPlayerArtwork(song, autoMixArtwork)
+                MiniPlayerArtwork(song, autoMixArtwork, reduceMotion = reduceAnimation)
                 if (showsPicture) {
                     AndroidMusicVideo(
                         videoId = song.videoId,

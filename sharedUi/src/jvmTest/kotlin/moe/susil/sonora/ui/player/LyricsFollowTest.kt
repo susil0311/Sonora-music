@@ -9,6 +9,16 @@ import org.junit.Test
 class LyricsFollowTest {
 
     @Test
+    fun `reduced motion snaps while regular follow and resume animate`() {
+        assertTrue(shouldSnapLyricsFollow(reduceMotion = true, placed = true, resuming = true))
+        assertTrue(shouldSnapLyricsFollow(reduceMotion = true, placed = true, resuming = false))
+        assertTrue(shouldSnapLyricsFollow(reduceMotion = false, placed = false, resuming = false))
+        assertFalse(shouldSnapLyricsFollow(reduceMotion = false, placed = true, resuming = false))
+        assertFalse(shouldSnapLyricsFollow(reduceMotion = false, placed = false, resuming = true))
+        assertFalse(shouldSnapLyricsFollow(reduceMotion = false, placed = true, resuming = true))
+    }
+
+    @Test
     fun `manual scroll pauses follow only for synced non-picking lyrics`() {
         val initial = LyricsFollowState(trackKey = "song-1")
 

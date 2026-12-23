@@ -53,3 +53,10 @@ internal fun shouldShowBackToCurrentLine(
     currentLine: Int,
     lineCount: Int,
 ): Boolean = isSynced && pausedByUser && !picking && currentLine in 0 until lineCount
+
+/** Initial placement and reduced motion never travel through unrelated lyrics. */
+internal fun shouldSnapLyricsFollow(
+    reduceMotion: Boolean,
+    placed: Boolean,
+    resuming: Boolean,
+): Boolean = reduceMotion || (!placed && !resuming)
