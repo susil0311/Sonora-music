@@ -262,8 +262,6 @@ object ListenTogether {
         statsMembership = null
         return summary
     }
-    private val recap = MutableStateFlow<SessionRecap?>(null)
-    val lastSession = recap.asStateFlow()
     private val _nearbyHistory = MutableStateFlow<List<NearbyHistoryEntry>>(emptyList())
     internal val nearbyHistory = _nearbyHistory.asStateFlow()
     private val nearbyHistoryKey = "nearby_session_history"
@@ -278,7 +276,6 @@ object ListenTogether {
         _nearbyHistory.update { (listOf(entry) + it).take(10) }
         prefs.edit().putString(nearbyHistoryKey, json.encodeToString(kotlinx.serialization.builtins.ListSerializer(NearbyHistoryEntry.serializer()), _nearbyHistory.value)).apply()
     }
-    fun dismissRecap() { recap.value = null }
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
@@ -910,7 +907,6 @@ object ListenTogether {
                 clock.reset()
                 queueRequestAt = 0L
                 _activity.value = emptyList()
-                recap.value = null
                 token = held
                 activePartyServerBase = null
                 nearbySession = local
@@ -1258,8 +1254,7 @@ object ListenTogether {
                 socketJob?.cancel()
                 socketJob = null
                 clock.reset()
-                recap.value = finishStats()
-                saveNearbyHistory(recap.value)
+                saveNearbyHistory(finishStats())
                 _state.value = State()
                 if (expectedToken == null) local.leave() else local.close()
                 return@withContext
@@ -1275,7 +1270,7 @@ object ListenTogether {
             activePartyServerBase = null
             prefs.edit().remove(KEY_CODE).remove(KEY_PARTY_SERVER).apply()
             writeStoredToken(null)
-            recap.value = finishStats()
+            finishStats()
             _state.value = State()
             previousSocket?.cancel()
             if (expectedToken == null && code != null && held != null) {

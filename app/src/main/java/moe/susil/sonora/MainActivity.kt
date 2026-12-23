@@ -5845,13 +5845,6 @@ private fun SonoraApp(
             }
         }
 
-        val recap by ListenTogether.lastSession.collectAsStateWithLifecycle()
-        if (!partyState.inParty && queuePlaylistSongs == null) recap?.let { summary ->
-            moe.susil.sonora.ui.screens.SessionCard(summary, ListenTogether::dismissRecap) {
-                queuePlaylistCompletion = null
-                queuePlaylistSongs = summary.tracks.map { it.toSong() }
-            }
-        }
         queuePlaylistSongs?.let { targets ->
             val completion = queuePlaylistCompletion
             val finish: (Boolean) -> Unit = { completed ->
