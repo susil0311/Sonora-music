@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -114,10 +115,19 @@ fun ReplayYearButton(badge: ReplayYearBadge, height: Dp, modifier: Modifier = Mo
 
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 0.96f else 1f, tween(120), label = "replay-year-press")
+    val press by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) 0.96f else 1f,
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else tween(120),
+        label = "replay-year-press",
+    )
     val haptics = LocalHapticFeedback.current
     val fontSize = with(LocalDensity.current) { (height * 0.5f).toSp() }
-    val style = TextStyle(fontSize = fontSize, fontWeight = FontWeight.W900, color = Color.White, lineHeight = fontSize)
+    val style = MaterialTheme.typography.labelLarge.copy(
+        fontSize = fontSize,
+        fontWeight = FontWeight.W800,
+        color = Color.White,
+        lineHeight = fontSize,
+    )
 
     Row(
         modifier = modifier
@@ -216,7 +226,7 @@ private fun hsl(c: Color): Triple<Float, Float, Float> {
     return Triple(h, s, l)
 }
 
-private val FALLBACK_FILL = Color(0xFFE5243B)
+private val FALLBACK_FILL = moe.susil.sonora.ui.theme.MidnightTokens.crimsonLight
 private const val GLYPH_STAGGER = 45f
 private const val GLYPH_MS = 380f
 private const val PLAY_MS = 300f

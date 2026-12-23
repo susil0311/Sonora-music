@@ -302,7 +302,7 @@ private fun CoverWall(year: ReplayYear, start: Long, modifier: Modifier) {
                             url = url,
                             fallbackText = "",
                             size = WALL_COVER,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius),
                             px = CARD_ART_PX,
                         )
                     }
@@ -409,7 +409,7 @@ private fun ColumnScope.BusiestDay(year: ReplayYear, accent: Color) {
     year.data.busiestDaySong?.let { song ->
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.enter(clock, reveal + 850)) {
-            Cover(song.thumbnailUrl, song.title, 44.dp, RoundedCornerShape(5.dp), ROW_ART_PX)
+            Cover(song.thumbnailUrl, song.title, 44.dp, RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius), ROW_ART_PX)
             Spacer(Modifier.width(12.dp))
             Text(
                 stringResource(R.string.replay_year_busiest_song, song.title),
@@ -450,7 +450,7 @@ private fun YearGrid(year: ReplayYear, busiest: String, accent: Color, reveal: L
             monthLabels.forEachIndexed { m, label ->
                 Text(
                     label,
-                    style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.W700),
+                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.W700),
                     color = Color.White.copy(alpha = 0.6f),
                     modifier = Modifier.weight(1f).enter(clock, 200L + m * 70L, fromY = 0.dp, fromX = (-12).dp),
                 )
@@ -705,7 +705,7 @@ private fun ColumnScope.SongReveal(year: ReplayYear, accent: Color, confetti: Li
                         rotationZ = sin(t / 260f) * 3f
                     }
                 }
-                .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp)),
+                .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius)),
             contentAlignment = Alignment.Center,
         ) {
             Text("?", style = huge(110.sp), color = Color.White.copy(alpha = 0.75f))
@@ -716,7 +716,7 @@ private fun ColumnScope.SongReveal(year: ReplayYear, accent: Color, confetti: Li
             url = song.thumbnailUrl,
             fallbackText = song.title,
             size = 236.dp,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius),
             px = HEADER_ART_PX,
             elevated = true,
             modifier = Modifier
@@ -786,7 +786,7 @@ private fun ColumnScope.RankList(title: String, rows: List<ReplayRow>, circular:
                 url = row.artworkUrl,
                 fallbackText = row.title,
                 size = art,
-                shape = if (circular) CircleShape else RoundedCornerShape(6.dp),
+                shape = if (circular) CircleShape else RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius),
                 px = if (lead) CARD_ART_PX else ROW_ART_PX,
                 elevated = lead,
                 modifier = if (lead) Modifier.breathe(clock, reveal + 700) else Modifier,
@@ -803,7 +803,7 @@ private fun ColumnScope.RankList(title: String, rows: List<ReplayRow>, circular:
                 row.subtitle?.takeIf { it.isNotBlank() }?.let {
                     Text(
                         it,
-                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.W500),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.W500),
                         color = Color.White.copy(alpha = 0.7f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -854,11 +854,11 @@ private fun ColumnScope.Months(year: ReplayYear, accent: Color) {
                         color = accent,
                     )
                     Spacer(Modifier.height(6.dp))
-                    Cover(top.song.song.thumbnailUrl, top.song.song.title, card, RoundedCornerShape(8.dp), CARD_ART_PX, elevated = true)
+                    Cover(top.song.song.thumbnailUrl, top.song.song.title, card, RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius), CARD_ART_PX, elevated = true)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         top.song.song.title,
-                        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.W700),
+                        style = androidx.compose.material3.MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.W700),
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -917,7 +917,7 @@ private fun ColumnScope.Summary(year: ReplayYear, accent: Color) {
             url = artist?.artworkUrl ?: summary.songs.firstOrNull()?.song?.thumbnailUrl,
             fallbackText = artist?.title.orEmpty(),
             size = 112.dp,
-            shape = if (artist != null) CircleShape else RoundedCornerShape(8.dp),
+            shape = if (artist != null) CircleShape else RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius),
             px = CARD_ART_PX,
             elevated = true,
             modifier = Modifier.slam(clock, 200, from = 1.8f),
@@ -963,7 +963,7 @@ private fun SummaryColumn(title: String, names: List<String>, start: Long, accen
     Column(modifier) {
         Text(
             title,
-            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.W700),
+            style = androidx.compose.material3.MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.W700),
             color = Color.White.copy(alpha = 0.7f),
             modifier = Modifier.enter(clock, start),
         )
@@ -972,13 +972,13 @@ private fun SummaryColumn(title: String, names: List<String>, start: Long, accen
             Row(Modifier.padding(vertical = 3.dp).enter(clock, start + 120L + index * 110L, fromY = 18.dp)) {
                 Text(
                     "${index + 1}",
-                    style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.W900),
+                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.W800),
                     color = accent,
                     modifier = Modifier.width(20.dp),
                 )
                 Text(
                     name,
-                    style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.W700),
+                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.W700),
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -992,7 +992,7 @@ private fun SummaryColumn(title: String, names: List<String>, start: Long, accen
 private fun SummaryStat(label: String, value: String, start: Long, modifier: Modifier) {
     val clock = LocalSlideClock.current
     Column(modifier.enter(clock, start, fromScale = 0.7f)) {
-        Text(label, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.W700), color = Color.White.copy(alpha = 0.7f))
+        Text(label, style = androidx.compose.material3.MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.W700), color = Color.White.copy(alpha = 0.7f))
         Text(value, style = huge(30.sp).copy(letterSpacing = (-0.8).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

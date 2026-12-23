@@ -350,6 +350,8 @@ dependencies {
     // The scheduled check behind "Keep playlists updated"; see PlaylistSync.
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("androidx.core:core-ktx:1.15.0")
+    // TV reuses the phone's splash theme and SonoraSplash implementation.
+    implementation("androidx.core:core-splashscreen:1.2.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     // The app's shared sources include Spotify's WebView sign-in, which needs it.
     implementation("androidx.webkit:webkit:1.14.0")

@@ -35,6 +35,9 @@ import kotlinx.coroutines.flow.StateFlow
 interface PlayerHost {
     val settings: PlayerSettingsSource
 
+    /** Disable ordinary artwork fades and speculative cover loads on low-memory hardware. */
+    val allowArtworkCrossfade: Boolean get() = true
+
     /** Optional in-process feed; platforms without AutoMix leave it absent. */
     val autoMixVisualState: StateFlow<AutoMixVisualState?>? get() = null
 
@@ -295,7 +298,6 @@ interface PlayerSettingsSource {
     /** Crops the full-bleed still cover to a 3:4 portrait, as a portrait animated cover is shown. */
     val portraitCoverArt: StateFlow<Boolean>
     val showTotalDuration: StateFlow<Boolean>
-    val showPlayerActionLabels: StateFlow<Boolean>
     val hideSongStatus: StateFlow<Boolean>
     /** Hides the lyrics preview strip on the main and mini player screens. */
     val hideLyricsPreview: StateFlow<Boolean>
@@ -308,7 +310,6 @@ interface PlayerSettingsSource {
     val lastPlayerScreen: StateFlow<LastPlayerScreen>
     val playerTheme: StateFlow<PlayerTheme>
     val lyricsBlur: StateFlow<Boolean>
-    val smoothLyricsScrolling: StateFlow<Boolean>
     val lyricsOffsetMs: StateFlow<Int>
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
     val meteredConnection: StateFlow<Boolean?>

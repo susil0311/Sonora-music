@@ -80,12 +80,15 @@ internal fun MiniEqualizer(
     }
 }
 
-/** Soft red bloom behind a hero element. Tinted, never loud, works on light and dark. */
-internal fun Modifier.sonoraGlow(alpha: Float = 0.18f): Modifier = drawBehind {
+/** Soft bloom behind a hero element. Tinted to theme accent, never loud, works on light and dark. */
+internal fun Modifier.sonoraGlow(
+    alpha: Float = 0.14f,
+    color: Color = Color(0xFFDAC8B4),
+): Modifier = drawBehind {
     val radius = size.minDimension * 0.9f
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(AccentRed.copy(alpha = alpha), Color.Transparent),
+            colors = listOf(color.copy(alpha = alpha), Color.Transparent),
             center = center,
             radius = radius,
         ),
@@ -94,10 +97,11 @@ internal fun Modifier.sonoraGlow(alpha: Float = 0.18f): Modifier = drawBehind {
     )
 }
 
-/** Thin red rule beside a block of text, like a margin note in liner notes. */
+/** Thin rule beside a block of text, like a margin note in liner notes. */
 @Composable
 internal fun LinerNote(
     modifier: Modifier = Modifier,
+    ruleColor: Color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
     content: @Composable () -> Unit,
 ) {
     Row(modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -106,7 +110,7 @@ internal fun LinerNote(
                 .width(3.dp)
                 .fillMaxHeight()
                 .clip(CircleShape)
-                .drawBehind { drawRect(AccentRed) },
+                .drawBehind { drawRect(ruleColor) },
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }

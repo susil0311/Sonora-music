@@ -757,8 +757,8 @@ object PlaylistPosterLayoutEngine {
         }
 
         val remainingHeightReserve = if (v.showRemainingCount) 48f else 0f
-        val usableH = (area.height - remainingHeightReserve).coerceAtLeast(baseRowH)
-        val capacityByHeight = floor(usableH / baseRowH).toInt().coerceAtLeast(1)
+        val usableH = (area.height - remainingHeightReserve).coerceAtLeast(0f)
+        val capacityByHeight = floor(usableH / baseRowH).toInt().coerceAtLeast(0)
 
         val desiredLimit = when (config.trackCountMode) {
             PosterTrackCountMode.AUTO -> min(ratio.maxAutoTracks, capacityByHeight)
@@ -843,7 +843,7 @@ object PlaylistPosterLayoutEngine {
             )
         }
 
-        val remainingRect = if (remaining > 0 && v.showRemainingCount) {
+        val remainingRect = if (remaining > 0 && v.showRemainingCount && area.bottom - y >= 46f) {
             val top = (y + 8f).coerceAtMost(area.bottom - 34f)
             PosterRect(startX, top, endX, (top + 38f).coerceAtMost(area.bottom))
         } else null

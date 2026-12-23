@@ -184,6 +184,19 @@ data class PlaylistPosterData(
     }
 }
 
+
+// Even the largest 1920px canvas cannot fit 32 track rows at the layout's
+// minimum row height. Keep artwork loading bounded for custom selections.
+internal fun PlaylistPosterConfig.artworkCandidates(tracks: List<Song>): List<Song> {
+    if (!visibility.showTracklist || !visibility.showTrackThumbnails) return emptyList()
+    val limit = when (trackCountMode) {
+        PosterTrackCountMode.AUTO -> ratio.maxAutoTracks
+        PosterTrackCountMode.CUSTOM -> 32
+        else -> trackCountMode.fixedCount ?: 32
+    }
+    return tracks.take(limit)
+}
+
 sealed interface ShareLinkAvailability {
     data class Available(val url: String) : ShareLinkAvailability
     data class Unavailable(val reason: QrUnavailableReason) : ShareLinkAvailability
@@ -216,14 +229,18 @@ object ShareableLinkResolver {
         }
         if (trimmed.startsWith(SPOTIFY_PAGE_PREFIX)) {
             val spotifyId = trimmed.removePrefix(SPOTIFY_PAGE_PREFIX).trim()
-            return if (spotifyId.isNotEmpty() && !spotifyId.startsWith("sp_local_")) {
-                ShareLinkAvailability.Available("https://open.spotify.com/playlist/$spotifyId")
-            } else {
-                ShareLinkAvailability.Unavailable(QrUnavailableReason.LOCAL)
+            return when {
+                spotifyId.startsWith("sp_local_") -> ShareLinkAvailability.Unavailable(QrUnavailableReason.LOCAL)
+                spotifyId.matches(Regex("[A-Za-z0-9]{22}")) ->
+                    ShareLinkAvailability.Available("https://open.spotify.com/playlist/$spotifyId")
+                else -> ShareLinkAvailability.Unavailable(QrUnavailableReason.NO_LINK)
             }
         }
         val listId = trimmed.removePrefix("VL")
-        return if (listId.isNotEmpty()) {
+        return if (listId.matches(Regex("[A-Za-z0-9_-]+")) &&
+            (trimmed.startsWith("VL") || listId.startsWith("PL") ||
+                listId.startsWith("OLAK5uy_") || listId.startsWith("RD") ||
+                listId.startsWith("UU"))) {
             ShareLinkAvailability.Available("https://music.youtube.com/playlist?list=$listId")
         } else {
             ShareLinkAvailability.Unavailable(QrUnavailableReason.NO_LINK)
@@ -278,10 +295,13 @@ fun sanitizedPosterFilename(
     val cleaned = playlistTitle
         .trim()
         .replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_")
-        .replace(Regex("[^A-Za-z0-9._-]"), "")
+        .replace(Regex("[^\\p{L}\\p{M}\\p{N}._-]"), "")
         .trim('_', '.', '-')
-        .take(32)
+        .let { safe ->
+            // Limit by Unicode code points rather than cutting a surrogate pair.
+            safe.substring(0, safe.offsetByCodePoints(0, minOf(32, safe.codePointCount(0, safe.length))))
+        }
         .ifEmpty { "Playlist" }
-    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(timestampMs))
+    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date(timestampMs))
     return "Sonora_${cleaned}_${stamp}.${format.extension}"
 }

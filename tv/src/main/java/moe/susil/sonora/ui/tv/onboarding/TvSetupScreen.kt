@@ -305,7 +305,7 @@ private fun TvThemeSwatch(
                 .width(168.dp)
                 .aspectRatio(16f / 10f)
                 .tvInitialFocus(initialFocus)
-                .tvLift(interaction, RoundedCornerShape(11.dp), focusedScale = 1.08f, elevation = 18.dp)
+                .tvLift(interaction, RoundedCornerShape(moe.susil.sonora.ui.tv.theme.TvRadii.Card), focusedScale = 1.08f, elevation = 18.dp)
                 .tvClick(interaction, onClick = onClick)
                 .background(
                     Brush.verticalGradient(
@@ -325,7 +325,7 @@ private fun TvThemeSwatch(
                     Box(
                         modifier = Modifier
                             .size(34.dp)
-                            .clip(RoundedCornerShape(5.dp))
+                            .clip(RoundedCornerShape(moe.susil.sonora.ui.tv.theme.TvRadii.Small))
                             .background(Color.White.copy(alpha = 0.16f)),
                     )
                 }

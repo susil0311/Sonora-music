@@ -8,6 +8,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -58,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import moe.susil.sonora.R
 import moe.susil.sonora.data.model.ROW_ART_PX
+import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.data.model.artworkAt
 import moe.susil.sonora.download.DownloadProgress
 import moe.susil.sonora.download.DownloadSession
@@ -84,6 +88,7 @@ import moe.susil.sonora.ui.haptics.rememberHaptics
 @Composable
 fun TopBarDownloadButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val session by DownloadSession.state.collectAsStateWithLifecycle()
+    val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
 
     val haptics = rememberHaptics()
     // Animated, because the fraction lands in steps — one track at a time, plus
@@ -91,7 +96,7 @@ fun TopBarDownloadButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     // reads as a stutter rather than as progress.
     val progress by animateFloatAsState(
         targetValue = session.fraction,
-        animationSpec = tween(300),
+        animationSpec = if (reduceMotion) snap() else tween(300),
         label = "downloadRingProgress",
     )
     val failed = session.failed > 0
@@ -100,7 +105,7 @@ fun TopBarDownloadButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
             failed -> MaterialTheme.colorScheme.error
             else -> MaterialTheme.colorScheme.primary
         },
-        animationSpec = tween(220),
+        animationSpec = if (reduceMotion) snap() else tween(220),
         label = "downloadRingTint",
     )
 
@@ -110,13 +115,13 @@ fun TopBarDownloadButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         // Open the slot first; the glyph arrives as the pill approaches its
         // new width. Siblings move with the expanding slot and make room rather
         // than jumping directly to their final positions.
-        enter = expandHorizontally(
+        enter = if (reduceMotion) EnterTransition.None else expandHorizontally(
             animationSpec = tween(260),
             expandFrom = Alignment.End,
         ) + fadeIn(
             animationSpec = tween(durationMillis = 160, delayMillis = 100),
         ),
-        exit = fadeOut(
+        exit = if (reduceMotion) ExitTransition.None else fadeOut(
             animationSpec = tween(120),
         ) + shrinkHorizontally(
             animationSpec = tween(durationMillis = 220, delayMillis = 60),

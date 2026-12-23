@@ -2,14 +2,28 @@ name: Android Release APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, sonora-experience, lan-listen-together, sonora-recognition, ui-midnight-polish, ui-midnight-audit-polish]
   workflow_dispatch:
+
+# Keep only the latest development build; do not cancel production releases.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/sonora-experience' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/sonora-experience' }}
+
+permissions:
+  contents: read
 
 jobs:
   build-universal-release:
     runs-on: ubuntu-latest
     env:
       LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER || vars.LISTEN_TOGETHER_SERVER }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       SECRET_MIXTAPE_URL: ${{ secrets.SECRET_MIXTAPE_URL || vars.SECRET_MIXTAPE_URL }}
 
     steps:
@@ -30,21 +44,67 @@ jobs:
           exit 1
         fi
 
-    - name: Setup Secrets (Keystore & local.properties)
+    - name: Prepare release signing
       run: |
-        echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" > local.properties
-        echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
+        set -eu
+        python3 - <<'PY'
+        import base64
+        import os
+        from pathlib import Path
 
-        echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > sonora-release.jks
-        {
-          echo "storeFile=sonora-release.jks"
-          echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}"
-          echo "keyAlias=${{ secrets.KEY_ALIAS }}"
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}"
-        } > keystore.properties
+        required = ("KEYSTORE_BASE64", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+        missing = [k for k in required if not os.environ.get(k, "").strip()]
+        if missing:
+            raise SystemExit("Missing signing configuration: " + ", ".join(missing))
+        def prop(value):
+            return "".join(
+                "\\u%04x" % ord(c) if ord(c) < 32 or 127 <= ord(c) <= 65535 else
+                "".join("\\u%04x" % int.from_bytes(c.encode("utf-16-be")[i:i+2], "big") for i in (0, 2)) if ord(c) > 65535 else
+                "\\" + c if c in "\\ =:#!" else c
+                for c in value
+            )
+        os.umask(0o077)
+        key = base64.b64decode("".join(os.environ["KEYSTORE_BASE64"].split()), validate=True)
+        if not key:
+            raise SystemExit("Decoded keystore is empty.")
+        Path("sonora-release.jks").write_bytes(key)
+        signing = {
+            "storeFile": "sonora-release.jks",
+            "storePassword": os.environ["KEYSTORE_PASSWORD"],
+            "keyAlias": os.environ["KEY_ALIAS"],
+            "keyPassword": os.environ["KEY_PASSWORD"],
+        }
+        Path("keystore.properties").write_text(
+            "".join(k + "=" + prop(v) + "\n" for k, v in signing.items()), encoding="ascii"
+        )
+        PY
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
+
+    - name: Audio experience regression tests
+      run: >-
+        ./gradlew :app:testProdReleaseUnitTest
+        --tests 'moe.susil.sonora.MidnightThemeTest'
+        --tests 'moe.susil.sonora.LosslessReliabilityTest'
+        --tests 'moe.susil.sonora.ModuleCodecResolutionTest'
+        --tests 'moe.susil.sonora.QobuzExtensionTest'
+        --tests 'moe.susil.sonora.SourcesTest.*deadline*'
+        --tests 'moe.susil.sonora.playback.UpcomingPrefetchTest'
+        --tests 'moe.susil.sonora.playback.CrossfadeSelfTransitionTest'
+        --tests 'moe.susil.sonora.QueueBuilderTest'
+        --tests 'moe.susil.sonora.PlaylistFilterTest'
+        --tests 'moe.susil.sonora.ui.canvas.PlaylistPosterModelsTest'
+        --tests 'moe.susil.sonora.ui.player.LyricsCanvasModelsTest'
+        --tests 'moe.susil.sonora.playback.CacheCoverageTest'
+        --tests 'moe.susil.sonora.playback.ShortLivedCacheTest'
+        --tests 'moe.susil.sonora.data.listentogether.NearbyRoomTest'
+        --tests 'moe.susil.sonora.data.recognition.RecognitionTest'
+        --tests 'moe.susil.sonora.ringtone.RingtoneSelectionTest'
+        --tests 'moe.susil.sonora.ringtone.RingtoneTimelineTest'
+
+    - name: Discovery station regression tests
+      run: ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest'
 
     - name: Build Signed Prod Release APKs (mobile, TV, Wear OS)
       run: ./gradlew :app:assembleProdRelease :tv:assembleProdRelease :wearos:assembleProdRelease

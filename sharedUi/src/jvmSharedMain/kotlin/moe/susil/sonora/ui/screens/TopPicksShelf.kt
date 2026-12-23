@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -144,7 +146,7 @@ private const val TOP_PICK_FRACTION = 0.60f
 /** Held back on a tablet, so a card doesn't blow up into a poster. */
 private val TOP_PICK_MAX_WIDTH = 280.dp
 
-private val TopPickShape = RoundedCornerShape(12.dp)
+private val TopPickShape = RoundedCornerShape(MidnightTokens.cardRadius)
 
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
@@ -167,7 +169,7 @@ internal fun TopPicksShelf(
         snapshotFlow { rowState.isScrollInProgress to clipOwner(rowState.layoutInfo, hasClip) }
             .collect { (scrolling, next) -> if (!scrolling) owner = next }
     }
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
         SectionHeader(stringResource(Res.string.top_picks_for_you), large = true)
         BoxWithConstraints {
             val cardWidth = topPickWidth(maxWidth) * (if ((LocalHomeDisplay.current and 2) != 0) 0.82f else 1f)
@@ -177,7 +179,7 @@ internal fun TopPicksShelf(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     state = rowState,
                 ) {
-                    itemsIndexed(picks, key = { index, pick -> "$index:${pick.kind}:${pick.title}" }) { index, pick ->
+                    itemsIndexed(picks, key = { _, pick -> "${pick.kind}:${pick.browseId ?: pick.artistBrowseId ?: pick.watch?.playlistId ?: pick.mood?.name ?: pick.title}" }) { index, pick ->
                         CompositionLocalProvider(
                             LocalClipSlot provides ClipSlot(
                                 mayPlay = index == owner,
@@ -202,7 +204,7 @@ internal fun TopPicksShelf(
 /** Stands in for the row while it is being built, at the same size, so the feed doesn't jump. */
 fun LazyListScope.topPicksSkeleton() {
     item(key = "skeleton:top-picks") {
-        Column(Modifier.padding(bottom = 26.dp)) {
+        Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
             SectionHeaderSkeleton()
             BoxWithConstraints {
                 val cardWidth = topPickWidth(maxWidth) * (if ((LocalHomeDisplay.current and 2) != 0) 0.82f else 1f)
@@ -211,7 +213,7 @@ fun LazyListScope.topPicksSkeleton() {
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     userScrollEnabled = false,
                 ) {
-                    items(2) {
+                    items(2, key = { "skeleton:top-pick:$it" }) {
                         ShimmerBox(
                             modifier = Modifier.width(cardWidth).aspectRatio(TOP_PICK_RATIO),
                             shape = TopPickShape,
@@ -265,6 +267,16 @@ private fun cardText(pick: TopPick, listenerName: String?): CardText {
             title = pick.title,
             subtitle = pick.subtitle,
         )
+        TopPickKind.FAVOURITES -> CardText(
+            eyebrow = stringResource(Res.string.top_pick_made_for_you),
+            title = stringResource(Res.string.top_pick_favourites),
+            subtitle = stringResource(Res.string.top_pick_favourites_line),
+        )
+        TopPickKind.REDISCOVER -> CardText(
+            eyebrow = stringResource(Res.string.top_pick_made_for_you),
+            title = stringResource(Res.string.top_pick_rediscover),
+            subtitle = stringResource(Res.string.top_pick_rediscover_line),
+        )
         TopPickKind.DISCOVERY_STATION -> CardText(
             eyebrow = stringResource(Res.string.top_pick_made_for_you),
             title = stringResource(Res.string.top_pick_discovery_station),
@@ -296,6 +308,11 @@ private fun TopPickCard(
         val eyebrowColor: Color
         val branded: Boolean
         when (pick.kind) {
+            TopPickKind.FAVOURITES, TopPickKind.REDISCOVER -> {
+                FamiliarMixArt(pick.images, pick.kind == TopPickKind.REDISCOVER, Modifier.fillMaxSize())
+                eyebrowColor = Color(0xFFE0D5FF)
+                branded = true
+            }
             TopPickKind.PERSONAL_STATION -> {
                 PersonalStationArt(Modifier.fillMaxSize())
                 eyebrowColor = Color(0xFFFFD2DA)
@@ -333,10 +350,11 @@ private fun TopPickCard(
                 branded = false
             }
             TopPickKind.FEATURED_ARTIST -> {
-                AsyncImage(
-                    model = pick.images.firstOrNull().croppedAt(HEADER_ART_PX * 3 / 4, HEADER_ART_PX).whenArtworkReady(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                Box(Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(Color(0xFF403557), Color(0xFF15121D))),
+                ))
+                PickArtwork(
+                    url = pick.images.firstOrNull(), width = HEADER_ART_PX * 3 / 4, height = HEADER_ART_PX,
                     modifier = Modifier.fillMaxSize(),
                 )
                 val disableArtistVideo by PlayerPlatform.host.settings.disableArtistVideo.collectAsStateWithLifecycle()
@@ -412,7 +430,7 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
 }
 
 /** The line above the title on a photo card: white, let through, as on Apple Music's phone app. */
-private val PhotoEyebrow = Color.White.copy(alpha = 0.62f)
+private val PhotoEyebrow = Color.White.copy(alpha = 0.82f)
 
 /**
  * A release's card, as Apple Music draws one: the cover whole, as a square at
@@ -455,10 +473,8 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
                     ),
                 ),
         )
-        AsyncImage(
-            model = url.croppedAt(HEADER_ART_PX).whenArtworkReady(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
+        PickArtwork(
+            url = url, width = HEADER_ART_PX,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
@@ -518,7 +534,8 @@ private fun CardMotion(
     bottomFade: Float = 0f,
     onCover: (Float) -> Unit = {},
 ) {
-    if (source == null || !LocalArtworkImages.current) return
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    if (source == null || !LocalArtworkImages.current || reduced) return
     // Looked up whether or not the clip may play yet, so the answer is to hand
     // when it may, and the row knows which cards have one to give the slot to.
     val disableSpotifyCanvas by PlayerSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
@@ -1572,7 +1589,7 @@ internal fun FindYourMoodShelf(
     val rowState = rememberLazyListState()
     val moods = remember(seed) { TopPickMood.entries.filter { it.isCoreMood }.shuffled(Random(seed)) }
     LaunchedEffect(seed) { rowState.scrollToItem(0) }
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
         SectionHeader(stringResource(Res.string.find_your_mood), onShowAll = onShowAll, large = true)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -1623,8 +1640,8 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp)),
+                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+                .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius)),
         ) {
             // Still. A shelf of tiles each breathing on its own loop kept the
             // page under the glass bars redrawing — and the bars' blur with
@@ -1667,7 +1684,7 @@ private val CollagePalettes = listOf(
     CollagePalette(Color(0xFF8E1426), Color(0xFFF0364F), Color(0xFFFFC4CC)),
 )
 
-private fun collagePalette(name: String): CollagePalette = CollagePalettes[abs(name.hashCode()) % CollagePalettes.size]
+private fun collagePalette(name: String): CollagePalette = CollagePalettes[(name.hashCode() and Int.MAX_VALUE) % CollagePalettes.size]
 
 /**
  * The artist in a large circle, with up to two related artists in smaller
@@ -1702,10 +1719,8 @@ private fun ArtistCollageArt(
                 .offset(x = w * cx - diameter / 2, y = h * cy - diameter / 2)
                 .size(diameter)
                 .clip(CircleShape)
-            AsyncImage(
-                model = url.croppedAt(if (d > 0.5f) HEADER_ART_PX else CARD_ART_PX).whenArtworkReady(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+            PickArtwork(
+                url = url, width = if (d > 0.5f) HEADER_ART_PX else CARD_ART_PX,
                 modifier = circle.background(Color.Black.copy(alpha = 0.18f)),
             )
         }
@@ -1721,17 +1736,63 @@ private val GOOGLE_SIZE_SUFFIX = Regex("""=w\d+-h\d+[^/?]*$""")
  * centre crop of the banner does not. Anything else is sized as usual.
  */
 private fun String?.croppedAt(width: Int, height: Int = width): String? {
-    if (this == null) return null
+    if (this.isNullOrBlank()) return null
+    val host = substringAfter("://", "").substringBefore('/').substringBefore(':').lowercase()
     // Apple Music's photos: the last path segment is the size. Their artist
     // portraits are square, and asking for a portrait crop gets the square
     // back anyway, so the square is asked for and the card crops it.
-    if ("mzstatic.com/image/thumb/" in this) {
+    if ((host == "mzstatic.com" || host.endsWith(".mzstatic.com")) && "/image/thumb/" in this) {
         val side = maxOf(width, height)
         return substringBeforeLast('/') + "/${side}x${side}cc.jpg"
     }
-    return if (GOOGLE_SIZE_SUFFIX.containsMatchIn(this)) {
+    return if ((host == "googleusercontent.com" || host.endsWith(".googleusercontent.com") ||
+            host == "ggpht.com" || host.endsWith(".ggpht.com")) && GOOGLE_SIZE_SUFFIX.containsMatchIn(this)) {
         replace(GOOGLE_SIZE_SUFFIX, "=w$width-h$height-p-l90-rj")
-    } else {
+    } else if (host == "ytimg.com" || host.endsWith(".ytimg.com") ||
+        host == "googleusercontent.com" || host.endsWith(".googleusercontent.com") ||
+        host == "ggpht.com" || host.endsWith(".ggpht.com")) {
         artworkAt(maxOf(width, height))
+    } else this
+}
+
+/** A requested crop can be rejected by a CDN; retry the original URL once. */
+@Composable
+private fun PickArtwork(url: String?, width: Int, height: Int = width, modifier: Modifier) {
+    val cropped = remember(url, width, height) { url.croppedAt(width, height) }
+    var useOriginal by remember(url, width, height) { mutableStateOf(false) }
+    AsyncImage(
+        model = (if (useOriginal) url else cropped).whenArtworkReady(),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier,
+        onError = { if (url != cropped) useOriginal = true },
+    )
+}
+
+/** Real song covers, not unrelated artist photos, on the two familiar mixes. */
+@Composable
+private fun FamiliarMixArt(images: List<String>, rediscover: Boolean, modifier: Modifier) {
+    val palette = if (rediscover) listOf(Color(0xFF654126), Color(0xFF23151A))
+        else listOf(Color(0xFF42417C), Color(0xFF17152D))
+    Box(modifier.background(Brush.verticalGradient(palette))) {
+        val covers = images.filter(String::isNotBlank).distinct().take(4)
+        if (covers.size == 1) {
+            PickArtwork(covers.first(), HEADER_ART_PX, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
+        } else if (covers.size > 1) {
+            Column(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                covers.chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth().aspectRatio(2f)) {
+                        row.forEach { cover ->
+                            PickArtwork(cover, CARD_ART_PX, modifier = Modifier.weight(1f).fillMaxHeight())
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0.25f to Color.Transparent, 0.7f to palette.last().copy(alpha = 0.8f),
+            1f to palette.last(),
+        )))
     }
 }

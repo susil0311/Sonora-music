@@ -111,7 +111,8 @@ class NerdStatsRegressionTest {
         NerdStats.onStreamPicked("track", 160, "YouTube")
         NerdStats.onSourceStream("track", StreamFormat(codec = "flac", sampleRateHz = 96_000, bitDepth = 24), "Tidal")
 
-        assertNull(NerdStats.sourceBitrate("track") { 4_000 })
+        assertNull(NerdStats.sourceBitrate("track") { null })
+        assertEquals(4_000 to TelemetryProvenance.MEASURED, NerdStats.sourceBitrate("track") { 4_000 })
     }
 
     @Test
@@ -125,14 +126,11 @@ class NerdStatsRegressionTest {
     }
 
     @Test
-    fun statedBitrate_isAuthoritativeAndNotMeasured() {
+    fun statedBitrate_isReportedUntilMeasured() {
         NerdStats.onSourceStream("track", StreamFormat(codec = "mp3", kbps = 256), "Addon")
 
-        var measured = false
-        val result = NerdStats.sourceBitrate("track") { measured = true; 999 }
-
-        assertEquals(256 to TelemetryProvenance.AUTHORITATIVE, result)
-        assertFalse(measured)
+        assertEquals(256 to TelemetryProvenance.REPORTED, NerdStats.sourceBitrate("track") { null })
+        assertEquals(129 to TelemetryProvenance.MEASURED, NerdStats.sourceBitrate("track") { 129 })
     }
 
     @Test
@@ -145,11 +143,55 @@ class NerdStatsRegressionTest {
     }
 
     @Test
-    fun tierGuessedBitrate_isOnlyDerivedUntilMeasured() {
+    fun tierGuessedBitrate_isNotReportedUntilMeasured() {
         NerdStats.onStreamPicked("track", 160, "YouTube")
         NerdStats.onSourceStream("track", StreamFormat(codec = "mp3", kbps = 320, kbpsInferred = true), "Addon")
 
-        assertEquals(320 to TelemetryProvenance.DERIVED, NerdStats.sourceBitrate("track") { null })
+        assertNull(NerdStats.sourceBitrate("track") { null })
+    }
+
+    @Test
+    fun abandonedLosslessClaim_cannotDescribeAnOpusFallback() {
+        NerdStats.onSourceStream("track", StreamFormat(codec = "flac", kbps = 1500), "Addon")
+        assertNull(NerdStats.sourceBitrate("track", "audio/opus") { null })
+    }
+
+    @Test
+    fun providerClaim_doesNotConfirmHighQuality() {
+        val stats = NerdStats.Snapshot("audio/mp4a-latm", 320, 44_100, 2,
+            bitrateProvenance = TelemetryProvenance.REPORTED)
+        assertFalse(stats.isHiQuality)
+        assertEquals("320 kbps (reported)", stats.encodedBitrateLabel)
+    }
+
+    @Test
+    fun losslessSourceDepthAndPlaybackDepthAreIndependent() {
+        val stats = NerdStats.Snapshot("audio/flac", 382, 44_100, 2,
+            bitDepth = 24, pcmDataRateKbps = 2116,
+            playbackBitDepth = 16, playbackSampleRateHz = 44_100)
+        assertTrue(stats.isLossless)
+        assertFalse(stats.isHiRes)
+        assertTrue(stats.playbackReduced)
+        assertEquals("382 kbps", stats.qualityBitrateLabel)
+        assertEquals(2116, stats.pcmDataRateKbps)
+        assertEquals("382 kbps", stats.encodedBitrateLabel)
+    }
+
+    @Test
+    fun unknownFlacBitrate_doesNotSubstitutePcmThroughput() {
+        val stats = NerdStats.Snapshot("audio/flac", null, 44_100, 2,
+            bitDepth = 16, pcmDataRateKbps = 1411)
+        assertNull(stats.qualityBitrateLabel)
+        assertEquals(1411, stats.pcmDataRateKbps)
+    }
+
+    @Test
+    fun genuineHiResWithoutOutputReductionKeepsItsBadge() {
+        val stats = NerdStats.Snapshot("audio/flac", 1800, 96_000, 2,
+            bitDepth = 24, pcmDataRateKbps = 4608,
+            playbackBitDepth = 24, playbackSampleRateHz = 96_000)
+        assertTrue(stats.isHiRes)
+        assertFalse(stats.playbackReduced)
     }
 
     @Test

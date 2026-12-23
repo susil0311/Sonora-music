@@ -68,6 +68,8 @@ import moe.susil.sonora.ui.tv.components.TvDialog
 import moe.susil.sonora.ui.tv.components.TvListRow
 import moe.susil.sonora.ui.tv.components.TvSegmented
 import moe.susil.sonora.ui.tv.components.tvInitialFocus
+import moe.susil.sonora.ui.tv.components.tvLift
+import moe.susil.sonora.ui.tv.components.tvPlatter
 import moe.susil.sonora.ui.tv.theme.TvGlass
 import moe.susil.sonora.ui.tv.theme.TvType
 import androidx.compose.foundation.layout.heightIn
@@ -217,31 +219,24 @@ private fun TvBandFader(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val targetScale = when {
-        isPressed -> 0.94f
-        isFocused -> 1.08f
-        else -> 1.0f
-    }
-    val faderScale by animateFloatAsState(
-        targetValue = targetScale,
-        animationSpec = appleSpring(AppleSpringPreset.Snappy),
-        label = "bandFaderScale",
-    )
-
+    val faderShape = RoundedCornerShape(10.dp)
     val maxDb = EqLayout.MANUAL_RANGE_DB // 12 dB
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
-            .graphicsLayer {
-                scaleX = faderScale
-                scaleY = faderScale
-            }
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (isFocused) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+            .tvLift(
+                interactionSource = interactionSource,
+                shape = faderShape,
+                focusedScale = 1.08f,
+                elevation = 10.dp,
+            )
+            .tvPlatter(
+                interactionSource = interactionSource,
+                resting = Color.Transparent,
+                focused = Color.White.copy(alpha = 0.12f),
+            )
             .focusable(interactionSource = interactionSource)
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false

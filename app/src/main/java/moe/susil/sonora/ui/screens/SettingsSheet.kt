@@ -1,5 +1,9 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.components.PAGE_GUTTER
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.icons.SonoraIcons
 import moe.susil.sonora.ui.icons.SfIcons
 import moe.susil.sonora.wear.WatchInstaller
@@ -18,6 +22,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -121,6 +127,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import kotlin.math.abs
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -152,6 +159,8 @@ import moe.susil.sonora.ui.components.PillSegmentedControl
 import moe.susil.sonora.ui.components.isGlassSupported
 import moe.susil.sonora.ui.components.languageDisplayNameRes
 import moe.susil.sonora.ui.components.MessageState
+import moe.susil.sonora.ui.components.ListenerNameEditDialog
+import moe.susil.sonora.ui.soundprint.SoundprintDialog
 import moe.susil.sonora.ui.components.SearchField
 import moe.susil.sonora.ui.components.thumbnailBorder
 import moe.susil.sonora.ui.performance.resolvePerformanceRefreshRate
@@ -201,6 +210,7 @@ fun SettingsScreen(
     onAccountScrobbling: () -> Unit,
     onEqualizer: () -> Unit,
     onOpenReplay: () -> Unit,
+    onPlayEcho: (List<moe.susil.sonora.data.model.Song>) -> Unit = {},
     /** Opens [DriveBackupScreen], under Backup and Restore. */
     onDriveBackup: () -> Unit,
     onLyricsSources: () -> Unit,
@@ -244,11 +254,11 @@ fun SettingsScreen(
     if (showLyricsStyle && lyricsStyle != null) {
         AlertDialog(
             onDismissRequest = { showLyricsStyle = false },
-            title = { Text("Lyrics appearance") },
+            title = { Text(stringResource(R.string.lyrics_appearance_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Text size", style = MaterialTheme.typography.labelLarge)
-                    listOf(.85f to "Small", 1f to "Default", 1.15f to "Large").forEach { (size, label) ->
+                    Text(stringResource(R.string.lyrics_appearance_size), style = MaterialTheme.typography.labelLarge)
+                    listOf(.85f to R.string.lyrics_appearance_small, 1f to R.string.lyrics_appearance_default, 1.15f to R.string.lyrics_appearance_large).forEach { (size, label) ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onLyricsStyleChange(size, lyricsStyle.second) }.padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -257,21 +267,22 @@ fun SettingsScreen(
                                 selected = lyricsStyle.first == size,
                                 onClick = { onLyricsStyleChange(size, lyricsStyle.second) },
                             )
-                            Text(label)
+                            Text(stringResource(label))
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Center solo lyrics", Modifier.weight(1f))
+                        Text(stringResource(R.string.lyrics_appearance_center), Modifier.weight(1f))
                         IosSwitch(checked = lyricsStyle.second, onCheckedChange = { onLyricsStyleChange(lyricsStyle.first, it) })
                     }
-                    Text("These settings preserve the original layout of duet lyrics.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.lyrics_appearance_duet_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            confirmButton = { TextButton(onClick = { showLyricsStyle = false }) { Text("Done") } },
+            confirmButton = { TextButton(onClick = { showLyricsStyle = false }) { Text(stringResource(R.string.done)) } },
         )
     }
     val context = LocalContext.current
 
+    var widgetPalette by remember { mutableStateOf(moe.susil.sonora.widget.WidgetAppearance.get(context)) }
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
@@ -301,7 +312,6 @@ fun SettingsScreen(
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
-    val smoothLyricsScrolling by AppSettings.smoothLyricsScrolling.collectAsStateWithLifecycle()
     val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val disableArtistVideo by AppSettings.disableArtistVideo.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
@@ -315,7 +325,6 @@ fun SettingsScreen(
     val portraitCoverArt by AppSettings.portraitCoverArt.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
-    val showPlayerActionLabels by AppSettings.showPlayerActionLabels.collectAsStateWithLifecycle()
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
@@ -353,6 +362,36 @@ fun SettingsScreen(
     val showQueueHistory by AppSettings.showQueueHistory.collectAsStateWithLifecycle()
     val swipeToPlayNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
     val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
+    val recommendationExclusions by moe.susil.sonora.data.RecommendationPreferences.rules.collectAsStateWithLifecycle()
+    var showRecommendationExclusions by remember { mutableStateOf(false) }
+    if (showRecommendationExclusions) {
+        AlertDialog(
+            onDismissRequest = { showRecommendationExclusions = false },
+            title = { Text(stringResource(R.string.manage_recommendation_exclusions)) },
+            text = {
+                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    if (recommendationExclusions.count == 0) Text(stringResource(R.string.no_recommendation_exclusions))
+                    recommendationExclusions.artists.sorted().forEach { artist ->
+                        TextButton(onClick = { moe.susil.sonora.data.RecommendationPreferences.toggleArtist(artist) }) {
+                            Text(stringResource(R.string.unblock_recommendation_artist, artist))
+                        }
+                    }
+                    recommendationExclusions.songs.forEach { (id, title) ->
+                        TextButton(onClick = { moe.susil.sonora.data.RecommendationPreferences.removeSong(id) }) {
+                            Text(stringResource(R.string.recommend_track_again, title))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showRecommendationExclusions = false }) { Text(stringResource(R.string.done)) } },
+            dismissButton = {
+                if (recommendationExclusions.count > 0) {
+                    TextButton(onClick = { moe.susil.sonora.data.RecommendationPreferences.clear() }) { Text(stringResource(R.string.clear)) }
+                }
+            },
+        )
+    }
+
     val preferMusicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
     val squareVideoThumbnails by AppSettings.squareVideoThumbnails.collectAsStateWithLifecycle()
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
@@ -397,6 +436,16 @@ fun SettingsScreen(
     // Read here so the row can say "In a party · ABC123" rather than making
     // somebody open the screen to find out whether they are still in one.
     val party by ListenTogether.state.collectAsStateWithLifecycle()
+    val nickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
+    val listenerName = nickname.ifBlank { account?.name.orEmpty() }
+    var editingListenerName by rememberSaveable { mutableStateOf(false) }
+    var showingSoundprint by rememberSaveable { mutableStateOf(false) }
+    if (section == null && editingListenerName) {
+        ListenerNameEditDialog(listenerName) { editingListenerName = false }
+    }
+    if (section == null && showingSoundprint) {
+        SoundprintDialog(nickname = nickname, onDismiss = { showingSoundprint = false }, onPlayEcho = onPlayEcho)
+    }
 
     // Filters the rows below — see [SettingsSearch]. Blank shows everything,
     // exactly as if the field weren't there.
@@ -529,10 +578,14 @@ fun SettingsScreen(
                 // What the row opens is the scrobbling screen, so the services it
                 // signs into are worth typing at this field even though none of
                 // them is named on the row itself.
-                row(accountTitle, "scrobbling", "last.fm", "listenbrainz") {
+                row(
+                    accountTitle, stringResource(R.string.youtube_music_account),
+                    stringResource(R.string.sign_in_youtube_music), "google", "login", "sign in",
+                    "scrobbling", "last.fm", "listenbrainz",
+                ) {
                     val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
                     SettingsRow(
-                        icon = SfIcons.Person,
+                        iconPainter = painterResource(R.drawable.ic_onboarding_youtube_music),
                         iconContent = avatarUrl?.let { url ->
                             {
                                 AsyncImage(
@@ -544,8 +597,11 @@ fun SettingsScreen(
                             }
                         },
                         title = accountTitle,
-                        subtitle = account?.email?.takeIf { it.isNotBlank() }
-                            ?: stringResource(if (signedIn) R.string.signed_in else R.string.not_signed_in),
+                        subtitle = stringResource(
+                            R.string.polish_youtube_status,
+                            account?.email?.takeIf { signedIn && it.isNotBlank() }
+                                ?: stringResource(if (signedIn) R.string.connected else R.string.not_signed_in),
+                        ),
                         onClick = onAccountScrobbling,
                     )
                 }
@@ -572,6 +628,32 @@ fun SettingsScreen(
                 }
             }
 
+            SearchableSettingsGroup(
+                search,
+                header = stringResource(R.string.polish_listener_profile),
+                footer = stringResource(R.string.soundprint_card_profile_help),
+            ) {
+                val listenerTitle = stringResource(R.string.polish_listener_name)
+                row(listenerTitle, stringResource(R.string.polish_edit_name), "nickname", "name", "greeting") {
+                    SettingsRow(
+                        icon = SfIcons.Person,
+                        title = listenerTitle,
+                        subtitle = listenerName.ifBlank { stringResource(R.string.polish_guest_listener) },
+                        onClick = { editingListenerName = true },
+                    )
+                }
+                val soundprintTitle = stringResource(R.string.soundprint_signature_label)
+                val soundprintSubtitle = stringResource(R.string.soundprint_card_settings_subtitle)
+                row(soundprintTitle, soundprintSubtitle, "echo", "soundprint", "share", "identity", "listening mix") {
+                    SettingsRow(
+                        icon = SfIcons.Waves,
+                        title = soundprintTitle,
+                        subtitle = soundprintSubtitle,
+                        onClick = { showingSoundprint = true },
+                    )
+                }
+            }
+
             // The row that used to sit at the top of this group was called
             // "Lossless / HQ Audio" and toggled `SourceRegistry.setModuleEnabled` —
             // it switched the *module source* on and off, not lossless. Sources
@@ -581,7 +663,7 @@ fun SettingsScreen(
             SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
                 val sourceTitle = stringResource(R.string.source)
                 val sourceSubtitle = stringResource(R.string.sources_subtitle)
-                row(sourceTitle, sourceSubtitle, "addon", "lossless") {
+                row(sourceTitle, sourceSubtitle, stringResource(R.string.stream_search_timeout), "addon", "lossless", "qobuz", "timeout") {
                     SettingsRow(
                         icon = SfIcons.Extension,
                         title = sourceTitle,
@@ -1269,12 +1351,25 @@ fun SettingsScreen(
 
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
             val themeTitle = stringResource(R.string.theme)
-            row(themeTitle, "dark mode", "light mode") {
+            row(themeTitle, "dark mode", "light mode", "amoled", "oled", "pure black") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
                 SegmentedControl(
                     options = ThemeMode.entries.map { it.localizedLabel() },
                     selectedIndex = ThemeMode.entries.indexOf(theme),
                     onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val widgetTitle = stringResource(R.string.widget_appearance)
+            row(widgetTitle, "widget", "home screen", "palette") {
+                SettingsRow(icon = SfIcons.Apps, title = widgetTitle)
+                SegmentedControl(
+                    options = moe.susil.sonora.widget.WidgetPalette.entries.map { stringResource(it.label) },
+                    selectedIndex = widgetPalette.ordinal,
+                    onSelect = {
+                        widgetPalette = moe.susil.sonora.widget.WidgetPalette.entries[it]
+                        moe.susil.sonora.widget.WidgetAppearance.set(context, widgetPalette)
+                    },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
@@ -1288,6 +1383,15 @@ fun SettingsScreen(
                     onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.appearance_motion_effects),
+            category = stringResource(R.string.appearance),
+            showHeaderOnPage = true,
+            topSpacing = 18.dp,
+        ) {
             val reduceAnimationTitle = stringResource(R.string.reduce_animation)
             row(reduceAnimationTitle, "motion") {
                 SettingsRow(
@@ -1378,6 +1482,15 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.appearance_player_layout),
+            category = stringResource(R.string.appearance),
+            showHeaderOnPage = true,
+            topSpacing = 18.dp,
+        ) {
             // Left out where the player won't honour it: a window too wide for
             // the player to fill and too narrow to stand a page beside it keeps
             // the sleeve either way. A docked pane is a phone's width, so it does
@@ -1445,21 +1558,6 @@ fun SettingsScreen(
                     onClick = { AppSettings.setShowTotalDuration(!showTotalDuration) },
                 )
             }
-            val showPlayerActionLabelsTitle = stringResource(R.string.show_player_action_labels)
-            row(showPlayerActionLabelsTitle, "now playing", "lyrics", "queue", "labels") {
-                SettingsRow(
-                    icon = SfIcons.Font,
-                    title = showPlayerActionLabelsTitle,
-                    subtitle = stringResource(R.string.show_player_action_labels_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = showPlayerActionLabels,
-                            onCheckedChange = AppSettings::setShowPlayerActionLabels,
-                        )
-                    },
-                    onClick = { AppSettings.setShowPlayerActionLabels(!showPlayerActionLabels) },
-                )
-            }
             val playerThemeTitle = stringResource(R.string.player_theme)
             row(playerThemeTitle, "background", "player", "mesh", "gradient", "legacy", "simple", "blur") {
                 SettingsRow(
@@ -1474,6 +1572,15 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.appearance_artwork_video),
+            category = stringResource(R.string.appearance),
+            showHeaderOnPage = true,
+            topSpacing = 18.dp,
+        ) {
             val animatedCoverArtTitle = stringResource(R.string.animated_cover_art)
             // Carries the keywords of the rows that only appear once it is on,
             // so searching "spotify" with animated covers switched off turns up
@@ -1490,21 +1597,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setAnimatedCanvas(!animatedCanvas) },
-                )
-            }
-            val disableArtistVideoTitle = stringResource(R.string.disable_artist_video)
-            row(disableArtistVideoTitle, "artist", "video", "motion") {
-                SettingsRow(
-                    icon = SfIcons.Video,
-                    title = disableArtistVideoTitle,
-                    subtitle = stringResource(R.string.disable_artist_video_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = disableArtistVideo,
-                            onCheckedChange = AppSettings::setDisableArtistVideo,
-                        )
-                    },
-                    onClick = { AppSettings.setDisableArtistVideo(!disableArtistVideo) },
                 )
             }
             // Reads as part of the Animated cover art option above it, not
@@ -1543,6 +1635,21 @@ fun SettingsScreen(
                         Chevron()
                     }
                 }
+            }
+            val disableArtistVideoTitle = stringResource(R.string.disable_artist_video)
+            row(disableArtistVideoTitle, "artist", "video", "motion") {
+                SettingsRow(
+                    icon = SfIcons.Video,
+                    title = disableArtistVideoTitle,
+                    subtitle = stringResource(R.string.disable_artist_video_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = disableArtistVideo,
+                            onCheckedChange = AppSettings::setDisableArtistVideo,
+                        )
+                    },
+                    onClick = { AppSettings.setDisableArtistVideo(!disableArtistVideo) },
+                )
             }
             val artistSignaturesTitle = stringResource(R.string.artist_signatures)
             row(artistSignaturesTitle, "signature", "artist", "logo") {
@@ -1583,6 +1690,15 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.appearance_lyrics),
+            category = stringResource(R.string.appearance),
+            showHeaderOnPage = true,
+            topSpacing = 18.dp,
+        ) {
             // This row replaced the old "Synced lyrics" switch, which is still
             // the setting that turns the lookup itself off. Someone who switched
             // that off before the change would be left without lyrics and no
@@ -1612,30 +1728,17 @@ fun SettingsScreen(
             // sources are third-party services being reached on the user's
             // connection — which is the part worth being able to narrow.
             if (syncedLyrics) {
-                val scrollTitle = stringResource(R.string.smooth_lyrics_scrolling)
-                row(scrollTitle, "lyrics", "scroll", "animation", "motion") {
+                val lyricsAppearanceTitle = stringResource(R.string.lyrics_appearance_title)
+                if (lyricsStyle != null) row(lyricsAppearanceTitle, "lyrics", "size", "font", "alignment") {
+                    val sizeSummary = stringResource(when {
+                        lyricsStyle.first < 1f -> R.string.lyrics_appearance_small_summary
+                        lyricsStyle.first > 1f -> R.string.lyrics_appearance_large_summary
+                        else -> R.string.lyrics_appearance_default_summary
+                    })
                     SettingsRow(
                         icon = SfIcons.Notes,
-                        title = scrollTitle,
-                        subtitle = stringResource(R.string.smooth_lyrics_scrolling_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = smoothLyricsScrolling,
-                                onCheckedChange = AppSettings::setSmoothLyricsScrolling,
-                            )
-                        },
-                        onClick = { AppSettings.setSmoothLyricsScrolling(!smoothLyricsScrolling) },
-                    )
-                }
-                if (lyricsStyle != null) row("Lyrics appearance", "lyrics", "size", "font", "alignment") {
-                    SettingsRow(
-                        icon = SfIcons.Notes,
-                        title = "Lyrics appearance",
-                        subtitle = when {
-                            lyricsStyle.first < 1f -> "Small text"
-                            lyricsStyle.first > 1f -> "Large text"
-                            else -> "Default text size"
-                        } + if (lyricsStyle.second) " · Centered" else "",
+                        title = lyricsAppearanceTitle,
+                        subtitle = if (lyricsStyle.second) stringResource(R.string.lyrics_appearance_centered_summary, sizeSummary) else sizeSummary,
                         trailing = { Chevron() },
                         onClick = { showLyricsStyle = true },
                     )
@@ -1971,6 +2074,15 @@ fun SettingsScreen(
                     onClick = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
                 )
             }
+            val exclusionsTitle = stringResource(R.string.manage_recommendation_exclusions)
+            row(exclusionsTitle, "blocked artists", "hidden songs", "recommendations") {
+                SettingsRow(
+                    icon = SfIcons.MusicOff,
+                    title = exclusionsTitle,
+                    subtitle = stringResource(R.string.recommendation_exclusion_count, recommendationExclusions.count),
+                    onClick = { showRecommendationExclusions = true },
+                )
+            }
             val stopMusicOnCloseTitle = stringResource(R.string.stop_music_on_close)
             row(stopMusicOnCloseTitle, "notification", "background") {
                 SettingsRow(
@@ -2143,46 +2255,31 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
+                        .selectableGroup()
                         .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AppIcon.entries.forEach { option ->
                         val selected = option == selectedIcon
                         Column(
                             modifier = Modifier
-                                .width(84.dp)
+                                .weight(1f)
                                 .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    selectedIcon = option
-                                    AppIcon.apply(context, option)
-                                }
+                                .selectable(selected = selected, role = Role.RadioButton, onClick = {
+                                    if (option != selectedIcon) {
+                                        AppIcon.apply(context, option)
+                                        selectedIcon = option
+                                    }
+                                })
                                 .padding(vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            // A glass foreground holds the finished icon in its own shape on the
-                            // central 72 of 108 dp: scaled 1.5× it fills the tile as designed.
-                            // Only the default goes through an adaptive mask.
-                            val preview = option.previewRes
-                            if (preview == null) {
-                                AndroidView(
-                                    factory = { ctx ->
-                                        android.widget.ImageView(ctx).apply { setImageResource(option.iconRes) }
-                                    },
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .clip(RoundedCornerShape(22.dp)),
-                                )
-                            } else {
-                                Image(
-                                    painter = painterResource(preview),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .scale(1.5f),
-                                )
-                            }
+                            Image(
+                                painter = painterResource(option.previewRes),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(68.dp),
+                            )
                             Text(
                                 text = stringResource(option.labelRes),
                                 textAlign = TextAlign.Center,
@@ -2521,6 +2618,7 @@ private fun ThemeMode.localizedLabel(): String = stringResource(
         ThemeMode.SYSTEM -> R.string.system
         ThemeMode.LIGHT -> R.string.light
         ThemeMode.DARK -> R.string.dark
+        ThemeMode.AMOLED -> R.string.amoled
     },
 )
 
@@ -2639,29 +2737,31 @@ internal fun AccountCard(
                 model = account.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(52.dp).clip(CircleShape).thumbnailBorder(CircleShape),
+                modifier = Modifier.size(54.dp).clip(CircleShape).thumbnailBorder(CircleShape),
             )
         } else {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(54.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.outline),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     SfIcons.Person,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(26.dp),
                 )
             }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = account?.name
+                text = account?.name?.takeIf { it.isNotBlank() }
                     ?: stringResource(if (signedIn) R.string.signed_in else R.string.not_signed_in),
                 style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2797,8 +2897,8 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
 
 // ---- Building blocks --------------------------------------------------------
 
-internal val GroupShape = RoundedCornerShape(14.dp)
-internal val GROUP_INSET = 16.dp
+internal val GroupShape = RoundedCornerShape(MidnightTokens.cardRadius)
+internal val GROUP_INSET = PAGE_GUTTER
 internal val ROW_INSET = 16.dp
 internal val ICON_SIZE = 22.dp
 internal val ICON_GAP = 14.dp
@@ -2842,6 +2942,7 @@ private class SettingsSearch(
 private class SettingsGroupScope(
     private val search: SettingsSearch,
     private val header: String?,
+    private val category: String? = null,
 ) {
     class Entry(val divided: Boolean, val content: @Composable () -> Unit)
 
@@ -2864,7 +2965,7 @@ private class SettingsGroupScope(
     ) {
         // The header counts for every row beneath it: searching "playback"
         // should turn up the playback group entire, not nothing at all.
-        if (search.matches(header, *keywords)) entries += Entry(divided, content)
+        if (search.matches(header, category, *keywords)) entries += Entry(divided, content)
     }
 }
 
@@ -2886,19 +2987,22 @@ private inline fun SearchableSettingsGroup(
     header: String? = null,
     footer: String? = null,
     topSpacing: Dp = 26.dp,
+    category: String? = null,
+    showHeaderOnPage: Boolean = false,
     content: @Composable SettingsGroupScope.() -> Unit,
 ) {
-    val scope = SettingsGroupScope(search, header)
+    val scope = SettingsGroupScope(search, header, category)
     scope.content()
     if (scope.entries.isEmpty()) return
     // A category's page is titled by its large heading; the header over its
     // first card would only say the same word again. The card takes the
     // header's place, straight under the heading, as on Account's page.
-    val inPageHeader = header != null && search.inPage
+    val inPageHeader = header != null && search.inPage && !showHeaderOnPage
     SettingsGroup(
         header = header.takeUnless { inPageHeader },
         footer = footer,
         topSpacing = if (inPageHeader) 0.dp else topSpacing,
+        headerTopSpacing = if (showHeaderOnPage) topSpacing else 26.dp,
     ) {
         scope.entries.forEachIndexed { index, entry ->
             when {
@@ -2925,7 +3029,7 @@ internal fun SettingsPageTitle(text: String) {
         text = text,
         style = MaterialTheme.typography.displayLarge,
         color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
+        modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = 14.dp),
     )
 }
 
@@ -2944,8 +3048,9 @@ internal fun SettingsGroup(
 ) {
     if (header != null) {
         Text(
-            text = header.uppercase(Locale.ROOT),
-            style = MaterialTheme.typography.labelSmall,
+            text = header,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,
@@ -2962,7 +3067,8 @@ internal fun SettingsGroup(
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
             .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .75f), GroupShape),
     ) {
         content()
     }
@@ -2985,7 +3091,7 @@ internal fun RowDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = TEXT_INSET),
         thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outline,
+        color = MaterialTheme.colorScheme.outlineVariant,
     )
 }
 
@@ -3045,9 +3151,9 @@ internal fun SettingsRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
-            .heightIn(min = 52.dp)
+            .heightIn(min = 56.dp)
             .padding(horizontal = ROW_INSET, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3073,6 +3179,7 @@ internal fun SettingsRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
+                    modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = titleMaxLines,
@@ -3101,9 +3208,11 @@ internal fun SettingsRow(
             if (value != null) {
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.widthIn(max = 112.dp),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.width(4.dp))
             }
@@ -3537,7 +3646,7 @@ internal fun <T> ChoiceGroup(
                         onSelect(option)
                     }
                     .alpha(if (available) 1f else 0.45f)
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 56.dp)
                     .padding(horizontal = ROW_INSET, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

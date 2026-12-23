@@ -109,9 +109,9 @@ fun SongActionsMenu(
     likeStatus: LikeStatus,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
-    onRequestSong: (() -> Unit)? = null,
     onStartRadio: () -> Unit,
     onDownload: () -> Unit,
+    onSetRingtone: (() -> Unit)? = null,
     /**
      * Copies this track to the WebDAV server. Null hides the row — the caller
      * passes one only for a readable device file while a server is
@@ -142,8 +142,6 @@ fun SongActionsMenu(
      */
     onRemoveFromHistory: (() -> Unit)? = null,
     showSleepTimer: Boolean = false,
-    onSaveMoment: (() -> Unit)? = null,
-    onPassport: (() -> Unit)? = null,
     /**
      * Sends the playing track back to YouTube's own upload, and keeps it there.
      * Offered for any player item that has one behind it — a substituted copy
@@ -210,6 +208,8 @@ fun SongActionsMenu(
     val disliked = likeStatus == LikeStatus.DISLIKE
     // This is about the rating identity, not whether local bytes exist.
     val isOffline = song.usesDeviceLikes(signedIn)
+    val exclusions by moe.susil.sonora.data.RecommendationPreferences.rules.collectAsStateWithLifecycle()
+    val leadArtist = moe.susil.sonora.data.RecommendationPreferences.leadArtist(song)
 
     val rows: @Composable ColumnScope.() -> Unit = {
         // Groups are drawn as they turn out to have something in them, and the
@@ -246,6 +246,24 @@ fun SongActionsMenu(
                 shareAction?.let {
                     IosMenuQuickAction(icon = SfIcons.Share, label = stringResource(R.string.share), onClick = it)
                 }
+            }
+        }
+
+        if (song.localUri == null) {
+            if (startsGroup()) IosMenuSeparator()
+            ActionRow(
+                icon = SfIcons.MusicOff,
+                label = stringResource(if (song.videoId in exclusions.songs) R.string.recommend_song_again else R.string.dont_recommend_song),
+                accent = palette.accent,
+                onClick = { moe.susil.sonora.data.RecommendationPreferences.toggleSong(song) },
+            )
+            if (leadArtist.isNotBlank()) {
+                ActionRow(
+                    icon = SfIcons.Person,
+                    label = stringResource(if (exclusions.artistBlocked(leadArtist)) R.string.unblock_recommendation_artist else R.string.block_recommendation_artist, leadArtist),
+                    accent = palette.accent,
+                    onClick = { moe.susil.sonora.data.RecommendationPreferences.toggleArtist(leadArtist) },
+                )
             }
         }
 
@@ -359,10 +377,16 @@ fun SongActionsMenu(
                 onClick = onAddToQueue,
             )
         }
-        if (!isOffline && onRequestSong != null) {
-            ActionRow(icon = SfIcons.GraphicEq, label = "Request in Whispers", accent = palette.accent, onClick = onRequestSong)
-        }
+
         DownloadRow(song, palette, isOffline, onDownload)
+        onSetRingtone?.let {
+            ActionRow(
+                icon = SfIcons.MusicNote,
+                label = stringResource(R.string.ringtone_set),
+                accent = palette.accent,
+                onClick = it,
+            )
+        }
         onRemoveFromCache?.let {
             ActionRow(
                 icon = SfIcons.Trash,
@@ -399,8 +423,6 @@ fun SongActionsMenu(
                 description = song.artist.takeIf { it.isNotBlank() },
             ) { onOpenArtist(creditedArtists) }
         }
-        onSaveMoment?.let { ActionRow(SfIcons.History, "Save this moment", accent = palette.accent, onClick = it) }
-        onPassport?.let { ActionRow(SfIcons.MusicNote, "Sonora Passport", accent = palette.accent, onClick = it) }
         ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) {
             showingSongInfo = true
         }
@@ -1041,7 +1063,7 @@ internal fun SheetHeading(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 4.dp),
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 6.dp),
     )
 }

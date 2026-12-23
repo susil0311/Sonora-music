@@ -18,12 +18,24 @@ test('shares reads, falls back to the last good mix, and refreshes after publish
   const handler = require('../api/mixtape.js');
   let now = 1000;
   let reads = 0;
+  let metadataReads = 0;
   let offline = false;
   let stored = { title: 'Original', tracks: [{ videoId: '_Z6wxp-WPjw' }] };
   t.mock.method(Date, 'now', () => now);
-  t.mock.method(global, 'fetch', async (_url, options) => {
+  const history = [];
+  t.mock.method(global, 'fetch', async (url, options) => {
+    if (String(url).startsWith('https://www.youtube.com/oembed')) {
+      metadataReads++;
+      return {ok:true,json:async()=>({title:'Music title',author_name:'Example channel'})};
+    }
     if (options.method === 'POST') {
-      stored = JSON.parse(JSON.parse(options.body)[2]);
+      const cmd = JSON.parse(options.body);
+      if (cmd[0] === 'LRANGE') return {ok:true,json:async()=>({result:history})};
+      assert.equal(cmd[0], 'EVAL');
+      const revision = stored ? stored.revision || stored.updatedAt || 'legacy' : 'empty';
+      if (cmd[5] !== revision) return {ok:true,json:async()=>({result:'CONFLICT'})};
+      if (stored) history.unshift(JSON.stringify(stored));
+      stored = JSON.parse(cmd[6]);
       return { ok: true, json: async () => ({ result: 'OK' }) };
     }
     reads += 1;
@@ -31,14 +43,15 @@ test('shares reads, falls back to the last good mix, and refreshes after publish
     return { ok: true, json: async () => ({ result: JSON.stringify(stored) }) };
   });
 
-  const request = async (method = 'GET', body) => {
+  const request = async (method = 'GET', body, query = {}, authorization = 'Bearer test-secret') => {
     const response = {
       headers: {},
       setHeader(key, value) { this.headers[key] = value; },
       status(code) { this.statusCode = code; return this; },
       json(payload) { this.body = payload; },
     };
-    await handler({ method, body, headers: { authorization: 'Bearer test-secret' } }, response);
+    if (method !== 'GET' && body) body = {expectedRevision:stored?.revision || stored?.updatedAt || 'legacy', ...body};
+    await handler({ method, body, query, headers: { authorization } }, response);
     return response;
   };
 
@@ -80,4 +93,25 @@ test('shares reads, falls back to the last good mix, and refreshes after publish
   assert.deepEqual(saved.body.labels, edited.labels);
   assert.equal(saved.body.shuffleAfter, 1);
   assert.deepEqual(saved.body.tracks, [{ ...edited.tracks[0], videoId: 'CTQvEx3ajJA' }]);
+  assert.ok(saved.body.revision);
+  assert.equal(saved.headers['X-Mixtape-Revision'], saved.body.revision);
+  assert.equal((await request('POST', {...edited,expectedRevision:'legacy'})).statusCode,409);
+  assert.equal((await request('POST', {...edited,expectedRevision:undefined})).statusCode,428);
+  assert.equal((await request('POST', {...edited,tracks:[edited.tracks[0],edited.tracks[0]]})).statusCode,400);
+  assert.equal((await request('POST', {...edited,intro:'x'.repeat(1501)})).statusCode,400);
+  assert.equal((await request('GET',null,{history:'1'},'')).statusCode,401);
+  const previous = await request('GET',null,{history:'1'});
+  assert.equal(previous.statusCode,200);
+  assert.equal(previous.body.history[0].title,'New mix');
+  assert.equal((await request('GET',null,{metadata:'https://example.com'})).statusCode,400);
+  const [metadata, simultaneous] = await Promise.all([
+    request('GET',null,{metadata:'CTQvEx3ajJA'}),
+    request('GET',null,{metadata:'CTQvEx3ajJA'}),
+  ]);
+  assert.equal(metadataReads, 1);
+  assert.deepEqual(simultaneous.body, metadata.body);
+  await request('GET',null,{metadata:'CTQvEx3ajJA'});
+  assert.equal(metadataReads, 1);
+  assert.equal(metadata.body.title,'Music title');
+  assert.equal(metadata.body.channel,'Example channel');
 });

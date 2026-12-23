@@ -41,7 +41,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -49,6 +50,8 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * On-disk cache of the audio itself, and the read-ahead that fills it.
@@ -164,6 +167,10 @@ object AudioCache {
      * player's opening burst holding the cache entry alone — see [fetchWhole].
      */
     private const val PREFETCH_DELAY_MS = 8_000L
+
+    // Resolve only the next URL early, after the current track is audible.
+    // Keep actual preloading at the longer grace period to protect its buffer.
+    private const val NEXT_URL_WARM_DELAY_MS = 2_000L
 
     /** How long to leave the player alone with an entry before trying again. */
     private const val RETRY_DELAY_MS = 5_000L
@@ -512,8 +519,9 @@ object AudioCache {
      * plain entry would hand back a YouTube Opus copy in place of the better
      * one a source would resolve, and `#alt` against `#alt-noatmos` is the
      * Atmos setting itself. With nothing ranked above YouTube, the plain key
-     * would only ever resolve the same YouTube stream, so a kept YouTube or
-     * JioSaavn copy under `#alt` is taken online too. Measured: East Side Flow
+     * would only ever resolve the same YouTube stream, so a kept YouTube
+     * copy under `#alt` is taken online too. Disabled alternate sources,
+     * including JioSaavn, must not be chosen for new online playback. Measured: East Side Flow
      * cached under `#alt` while a source was ranked first, the source then
      * dropped — every online play re-resolved through InnerTubeX and wrote a
      * second, byte-identical 3.8 MB itag 251 file under the plain key, while
@@ -528,19 +536,12 @@ object AudioCache {
             .filter { it != preferred }
         if (isOffline()) return siblings.firstOrNull(::isComplete)
         if (preferred != videoId) return null
-        return siblings.firstOrNull { key -> isComplete(key) && isKeptOrigin(key) }
+        return siblings.firstOrNull { key -> isComplete(key) && isYouTubeOrigin(key) }
     }
 
-    /**
-     * Whether [key]'s bytes came from YouTube or JioSaavn — see [Origin]. An
-     * addon's file can sit under `#alt` too, as an Atmos or lossless rendition
-     * kept from an earlier play, and is not taken here: with nothing ranked
-     * above YouTube any more, the addon that served it is no longer one the
-     * listener has asked to hear.
-     */
-    private fun isKeptOrigin(key: String): Boolean = runCatching {
-        val origin = cache.getContentMetadata(key).get(META_ORIGIN, null as String?)
-        origin == Origin.YOUTUBE.name || origin == Origin.JIOSAAVN.name
+    /** Only a complete YouTube copy may replace the plain entry online. */
+    private fun isYouTubeOrigin(key: String): Boolean = runCatching {
+        cache.getContentMetadata(key).get(META_ORIGIN, null as String?) == Origin.YOUTUBE.name
     }.getOrDefault(false)
 
     /**
@@ -688,11 +689,11 @@ object AudioCache {
         val playable = songs.filter { it.localUri == null && it.videoId.isNotBlank() }
         if (playable.isEmpty()) return
         if (notedSongs.size > MAX_NOTED_SONGS) notedSongs.clear()
-        playable.forEach { notedSongs[it.videoId] = it }
-        if (!::cache.isInitialized) return
+        val changed = playable.filter { song -> notedSongs.put(song.videoId, song) != song }
+        if (!::cache.isInitialized || changed.isEmpty()) return
         scope.launch {
             val keys = cache.keys
-            playable.forEach { song ->
+            changed.forEach { song ->
                 val base = cacheKeyBaseOf(song.videoId)
                 keys.filter { it == base || it.startsWith("$base#") }.forEach { key ->
                     runCatching {
@@ -867,7 +868,7 @@ object AudioCache {
             if (bytes <= 0L) continue
             val touched = spans.maxOf { it.lastTouchTimestamp }
             val length = ContentMetadata.getContentLength(meta)
-            val complete = length > 0 && bytes >= length && cache.isCached(key, 0, length)
+            val complete = hasCompleteCacheCoverage(length, spans.map { it.position to it.length })
             byTrack.getOrPut(mediaId) { mutableListOf() } += Entry(origin, meta, bytes, touched, complete)
         }
         byTrack.map { (mediaId, entries) ->
@@ -875,8 +876,8 @@ object AudioCache {
                 entries.firstNotNullOfOrNull { it.meta.get(name, null as String?)?.takeIf(String::isNotBlank) }
             val bytes = entries.sumOf { it.bytes }
             val lastUsed = entries.maxOf { it.touched }
-            val origin = entries.maxBy { it.bytes }.origin
             val complete = entries.any { it.complete }
+            val origin = (entries.filter { it.complete }.ifEmpty { entries }).maxBy { it.bytes }.origin
             val noted = notedSongs[mediaId]
             val art = field(META_ART) ?: noted?.thumbnailUrl
                 ?: mediaId.takeIf { SourceRegistry.parseTrackKey(it) == null }
@@ -1002,6 +1003,8 @@ object AudioCache {
                 val length = runCatching { ContentMetadata.getContentLength(cache.getContentMetadata(key)) }
                     .getOrDefault(C.LENGTH_UNSET.toLong())
                 if (length <= 0 || !cache.isCached(key, 0, length)) return@mapNotNull null
+                val spans = cache.getCachedSpans(key).filter { it.isCached && it.file?.exists() == true }
+                if (!hasCompleteCacheCoverage(length, spans.map { it.position to it.length })) return@mapNotNull null
                 val (extension, mime) = containerOf(key) ?: return@mapNotNull null
                 CompleteCopy(key, length, extension, mime)
             }
@@ -1367,12 +1370,14 @@ object AudioCache {
     }
 
     private var job: Job? = null
+    @Volatile
     private var pendingQueue: List<String> = emptyList()
 
     /**
      * Gets the queue ahead of the one playing warmed up, in play order.
      *
-     * The first id gets the full treatment: its opening onto disk first, so
+     * When no optional source outranks YouTube, the first id gets the full
+     * treatment: its opening onto disk first, so
      * it can start the moment it's reached, then the rest of it, so that
      * seeking around it is a disk read from the first second it plays. Only
      * that one track — never the one playing, and never bytes for anything
@@ -1433,7 +1438,6 @@ object AudioCache {
         // race worth running at all.
         val substitutable = SourceResolver.canSubstituteForYouTube()
         job = videoIds.firstOrNull()?.let { next ->
-            val target = upcoming.firstOrNull { it.mediaId == next }?.target
             // A track the listener reverted plays from its own `#original`
             // rendition — see [OriginalVersion] — while read-ahead builds its
             // spec from an id alone and so writes under the plain key. Every
@@ -1443,59 +1447,44 @@ object AudioCache {
             // reverted track resolves through YouTube, which is what it warms.
             val pinnedToYouTube = OriginalVersion.isPinned(next)
             scope.launch {
-                // With substitution on, the *bytes* half above used to be
-                // switched off outright, and the paragraph explaining why is
-                // still correct as far as it goes: read-ahead resolving to
-                // YouTube on its own would write Opus into the entry a
-                // higher-ranked source is about to fill.
-                //
-                // What it treated as impossible was knowing the answer in
-                // advance. A quick source can be asked *here* — see
-                // [SourceResolver.prefetchSubstitute] — and once its stream is
-                // recorded in [StreamChoice], the question stops being open:
-                // every later resolve for this track, read-ahead's own included,
-                // is held to that one stream. Both writers then agree on the
-                // file and on the `#alt` key it lands under, which is exactly
-                // the condition the byte half was missing.
-                //
-                // A source that is disabled, doesn't have the track, or fails
-                // leaves nothing pinned, and this falls through to the same
-                // URL-only warm-up it did before — YouTube resolves the track at
-                // playback time as usual.
-                // Not over an entry YouTube's own bytes already fill, from an
-                // earlier play: the player reads that head straight off disk,
-                // and the pin would then stream the substitute after it. That
-                // track's way up is the second look — see [heldByYouTube].
-                val youTubeFilled = heldByYouTube(cacheKeyOf(Uri.parse("sonora://watch?v=$next")))
-                val warmed = if (substitutable && target != null && !pinnedToYouTube && !youTubeFilled) {
-                    runCatching { SourceResolver.prefetchSubstitute(target) }
-                        .onFailure { TrackLog.d(TAG, "warm-up substitute failed for $next: ${it.message}", about = next) }
-                        .getOrNull()
-                        ?.also { StreamChoice.remember(next, it, substituted = true) }
-                } else {
-                    null
+                // Warm the immediate next YouTube URL early without pinning
+                // an optional source or spending the current song's buffer.
+                val nextUrlWarm = launch(TrackLog.about(next)) {
+                    delay(NEXT_URL_WARM_DELAY_MS)
+                    if (!substitutable || !StreamChoice.isSubstitute(next)) {
+                        runCatching { StreamResolver.resolve(next) }
+                            .onFailure {
+                                if (it is kotlinx.coroutines.CancellationException) throw it
+                                TrackLog.d(TAG, "next URL warm-up skipped $next: ${it.message}", about = next)
+                            }
+                    }
                 }
-                // Safe to fill for the same reason in both cases: either nothing
-                // outranks YouTube and read-ahead is the only writer, or a
-                // source has been pinned and every writer now resolves to it.
-                val cacheBytes = (!substitutable || warmed != null) && !pinnedToYouTube
+                // With optional sources enabled, prefetch URLs only. Choosing
+                // a substitute here before the tap bypassed the live startup
+                // race and could leave the listener waiting on a slow CDN.
+                // The player will choose a source when this track is reached;
+                // a URL-only warm-up cannot mix audio bytes across renditions.
+                val cacheBytes = !substitutable && !pinnedToYouTube
                 if (cacheBytes) {
                     launch(TrackLog.about(next)) {
                         delay(PREFETCH_DELAY_MS)
                         fetch(next, 0, PRELOAD_BYTES)
-                        fetchWhole(next)
+                        // Keep the next opening on mobile data, but do not speculatively
+                        // download its entire file. Recheck inside every full-file pass.
+                        if (AppSettings.meteredConnection.value == false) fetchWhole(next)
                     }
                 }
                 launch {
                     delay(PREFETCH_DELAY_MS)
-                    for (id in videoIds.take(QUEUE_LOOKAHEAD + 1).let { if (cacheBytes) it.drop(1) else it }) {
-                        // A track already pinned to another source has no use
-                        // for a YouTube URL: nothing will ask for one, and
-                        // minting it spends a client walk to fill a cache entry
-                        // that is never read.
-                        if (id == next && warmed != null) continue
+                    nextUrlWarm.join()
+                    for (id in videoIds.take(QUEUE_LOOKAHEAD + 1).drop(1)) {
+                        // The immediate next URL has its own earlier warm-up.
+                        if (substitutable && StreamChoice.isSubstitute(id)) continue
                         runCatching { StreamResolver.resolve(id) }
-                            .onFailure { TrackLog.d(TAG, "queue warm-up skipped $id: ${it.message}", about = id) }
+                            .onFailure {
+                                if (it is kotlinx.coroutines.CancellationException) throw it
+                                TrackLog.d(TAG, "queue warm-up skipped $id: ${it.message}", about = id)
+                            }
                         delay(QUEUE_RESOLVE_STAGGER_MS)
                     }
                 }
@@ -1612,8 +1601,8 @@ object AudioCache {
             // [pendingQueue] actually wants read ahead, every further attempt
             // is spent on a track something else now owns, and asking again
             // in five seconds would only be wrong for longer.
-            if (pendingQueue.firstOrNull() != videoId) {
-                TrackLog.d(TAG, "$videoId is no longer the read-ahead target; stopping", about = videoId)
+            if (pendingQueue.firstOrNull() != videoId || AppSettings.meteredConnection.value != false) {
+                TrackLog.d(TAG, "$videoId is no longer the read-ahead target or network is not unmetered; stopping", about = videoId)
                 return
             }
             if (cacheWholeOnce(videoId)) return
@@ -1624,7 +1613,8 @@ object AudioCache {
 
     /** @return true once every range of [videoId] is on disk. */
     private suspend fun cacheWholeOnce(videoId: String): Boolean {
-        val total = runCatching { StreamResolver.contentLength(videoId) }.getOrNull()
+        val total = runCatching { StreamResolver.contentLength(videoId) }
+            .onFailure { if (it is CancellationException) throw it }.getOrNull()
             ?: return false
 
         var position = 0L
@@ -1633,7 +1623,7 @@ object AudioCache {
             // to need several chunks can lose the race partway through one,
             // and a queue change mid-pass is exactly the "the player has it
             // now" case the guard in [fetchWhole] exists for.
-            if (pendingQueue.firstOrNull() != videoId) return false
+            if (pendingQueue.firstOrNull() != videoId || AppSettings.meteredConnection.value != false) return false
             val length = minOf(CHUNK_BYTES, total - position)
             if (cache.getCachedBytes(videoId, position, length) < length) {
                 fetch(videoId, position, length)
@@ -2170,10 +2160,7 @@ object AudioCache {
      * read fresh every time.
      */
     private fun renditionKeysFor(videoId: String): List<String> {
-        val now = SystemClock.elapsedRealtime()
-        renditionKeys[videoId]?.let { (at, keys) ->
-            if (now - at < RENDITION_KEYS_TTL_MS) return keys
-        }
+        renditionKeys.get(videoId)?.let { return it }
         val keys = cache.keys.filter { it == videoId || it.startsWith("$videoId#") }
         // An empty answer is never remembered. The head round asks this
         // question a moment before it starts writing — to log `held=` — and
@@ -2186,14 +2173,18 @@ object AudioCache {
         // entry. Cold is the one state where the list is guaranteed to change
         // next, so cold is the one state that cannot be cached.
         if (keys.isNotEmpty()) {
-            renditionKeys[videoId] = now to keys
+            renditionKeys.put(videoId, keys)
         } else {
             renditionKeys.remove(videoId)
         }
         return keys
     }
 
-    private val renditionKeys = ConcurrentHashMap<String, Pair<Long, List<String>>>()
+    private val renditionKeys = ShortLivedCache<String, List<String>>(
+        ttlMs = RENDITION_KEYS_TTL_MS,
+        maxEntries = 128,
+        now = SystemClock::elapsedRealtime,
+    )
 
     /** The cache key [uri] itself resolves to right now — the rendition the player is using. */
     fun cacheKeyOf(uri: Uri): String = keyFactory.buildCacheKey(DataSpec(uri))
@@ -2391,6 +2382,7 @@ object AudioCache {
         // with the rest of the range.
         if (length > LOCK_PROBE_BYTES) {
             pull(cacheKey, uri, position, LOCK_PROBE_BYTES, pinKey)
+            coroutineContext.ensureActive()
             if (cache.getCachedBytes(cacheKey, position, LOCK_PROBE_BYTES) < LOCK_PROBE_BYTES) return
         }
         pull(cacheKey, uri, position, length, pinKey)
@@ -2425,16 +2417,22 @@ object AudioCache {
 
         runCatching {
             withContext(Dispatchers.IO) {
-                // CacheWriter blocks in a read loop and checks this flag between
-                // reads; cancelling the coroutine alone would leave it running.
-                val handle = coroutineContext.job.invokeOnCompletion { writer.cancel() }
-                try {
-                    writer.cache()
-                } finally {
-                    handle.dispose()
+                // Unlike a Job's completion handler, this handler runs as soon
+                // as cancellation is requested, even while cache() blocks on IO.
+                // CacheWriter checks the flag between reads and releases its lock.
+                suspendCancellableCoroutine<Unit> { continuation ->
+                    continuation.invokeOnCancellation { writer.cancel() }
+                    try {
+                        if (continuation.isActive) writer.cache()
+                        continuation.resume(Unit)
+                    } catch (e: Exception) {
+                        continuation.resumeWithException(e)
+                    }
                 }
             }
         }.onFailure {
+            if (it is CancellationException) throw it
+            coroutineContext.ensureActive()
             // Expected on a skip, and never worth failing playback over — see
             // [readAheadCacheFactory] for why this is now also the ordinary
             // shape of losing the race to the player.

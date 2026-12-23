@@ -1,5 +1,9 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.MidnightTokens
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.material3.OutlinedButton
 
 import androidx.compose.ui.layout.ContentScale
@@ -126,8 +130,8 @@ val PAGE_GUTTER = 16.dp
  */
 val BAR_GUTTER = PAGE_GUTTER
 
-/** Where a divider under a track row starts: clear of the 52dp of artwork. */
-val ROW_DIVIDER_INSET = PAGE_GUTTER + 68.dp
+/** Where a divider under a track row starts: clear of the 52dp artwork and 14dp gap. */
+val ROW_DIVIDER_INSET = PAGE_GUTTER + 66.dp
 
 /**
  * A numbered row's track-number column, the number centred in it: room for
@@ -347,7 +351,7 @@ fun SongRow(
             onClick = onClick,
             onLongPress = onLongPress,
             onMore = onMore ?: onLongPress,
-            modifier = if (onSwipeToQueue != null) Modifier.background(rowBackground) else modifier,
+            modifier = if (onSwipeToQueue != null) Modifier.background(rowBackground) else Modifier,
             trackNumber = trackNumber,
             subtitleColor = subtitleColor,
             downloadedTint = downloadedTint,
@@ -500,12 +504,15 @@ private fun SongRowContent(
     showSourceQuality: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
     val titleColor by animateColorAsState(
         targetValue = if (isCurrent && !searchPlayingStyle) activeTint else MaterialTheme.colorScheme.onBackground,
+        animationSpec = if (reduced) snap() else tween(180),
         label = "song row title",
     )
     val activeBackground by animateColorAsState(
         targetValue = if ((isCurrent && !searchPlayingStyle) || selected) activeTint.copy(alpha = 0.14f) else Color.Transparent,
+        animationSpec = if (reduced) snap() else tween(180),
         label = "song row background",
     )
     // A Spotify track still being matched to a YouTube Music song, or one that
@@ -560,8 +567,8 @@ private fun SongRowContent(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(8.dp))
-                        .thumbnailBorder(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                        .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 if (searchPlayingStyle && isCurrent && isPlaying) {
@@ -667,16 +674,17 @@ fun RowMoreButton(
     val haptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
-        animationSpec = spring(stiffness = 900f),
+        targetValue = if (pressed && !reduced) 0.88f else 1f,
+        animationSpec = if (reduced) snap() else spring(stiffness = 900f),
         label = "rowMoreScale",
     )
     Box(
         modifier = modifier
             .leftOutOfHeldPicture()
             .hangIntoGutter(ROW_MORE_OUTSET)
-            .size(36.dp)
+            .size(48.dp)
             .menuAnchor()
             .graphicsLayer {
                 scaleX = scale
@@ -702,7 +710,7 @@ fun RowMoreButton(
 }
 
 /** How far a row's [RowMoreButton] reaches past the content edge into the gutter. */
-val ROW_MORE_OUTSET = 14.dp
+val ROW_MORE_OUTSET = 20.dp
 
 /**
  * Lays a trailing control out [outset] narrower than it draws, so it overhangs
@@ -764,7 +772,8 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
     // below, so a frame of it redraws this canvas and never recomposes or
     // re-lays out the row it sits in.
     val elapsedNanos = remember { mutableLongStateOf(0L) }
-    val running = LocalPlayingBarsMotion.current
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val running = LocalPlayingBarsMotion.current && !reduced
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
         var last = Long.MIN_VALUE
@@ -889,7 +898,10 @@ fun SignInBanner(
     }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.98f else 1f, spring(stiffness = 900f), label = "signInScale")
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val moving = motion && !reduced
+    val scale by animateFloatAsState(if (pressed && !reduced) 0.98f else 1f,
+        if (reduced) snap() else spring(stiffness = 900f), label = "signInScale")
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -898,16 +910,16 @@ fun SignInBanner(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(MidnightTokens.cardRadius))
             .clickable(interactionSource = interaction, indication = null, onClick = onSignIn),
     ) {
         // A card is a few hundred dp the reader is looking straight at, which
         // is the case the mesh lets keep moving — see its `continuous` note.
         MeshGradientBackground(
-            palette = cyclingMeshPalette(WelcomeMeshPalettes, running = motion),
+            palette = cyclingMeshPalette(WelcomeMeshPalettes, running = moving),
             modifier = Modifier.matchParentSize(),
-            continuous = true,
-            paused = !motion,
+            continuous = moving,
+            paused = !moving,
             driftMillis = 6_000,
             blurRadius = 36.dp,
             colorFadeMillis = MESH_CYCLE_MILLIS,
@@ -952,21 +964,27 @@ fun MessageState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER + 6.dp, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    Box(
+        modifier = modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 24.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        if (actionLabel != null && onAction != null) {
-            Button(onClick = onAction) { Text(actionLabel) }
+        Column(
+            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                .clip(shape).background(colors.surfaceContainerLow)
+                .border(0.75.dp, colors.outlineVariant.copy(alpha = .8f), shape)
+                .padding(horizontal = 22.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(message, style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+            if (actionLabel != null && onAction != null) {
+                Button(onClick = onAction, shape = RoundedCornerShape(MidnightTokens.chromeRadius)) {
+                    Text(actionLabel)
+                }
+            }
         }
     }
 }
@@ -976,7 +994,7 @@ fun MessageState(
  * `OutlinedTextField` — the same box the alerts and the search bar are built
  * from.
  *
- * Flat `surfaceVariant`, an 11dp radius, no outline and no floating label. A
+ * Flat `surfaceVariant`, a 14dp radius (`MidnightTokens.fieldRadius`), no outline and no floating label. A
  * stock `OutlinedTextField` dropped onto one of these pages reads as a widget
  * borrowed from another app: it is the only thing on the screen wearing a
  * border, and its label reserves a band of empty space above every row it sits
@@ -1007,14 +1025,14 @@ fun PillTextField(
         modifier = modifier
             .fillMaxWidth()
             .height(40.dp)
-            .background(container, RoundedCornerShape(11.dp))
+            .background(container, RoundedCornerShape(MidnightTokens.fieldRadius))
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (value.isEmpty()) {
             Text(
                 text = placeholder,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1025,7 +1043,7 @@ fun PillTextField(
             onValueChange = onValueChange,
             enabled = enabled,
             singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = 15.sp,
                 color = MaterialTheme.colorScheme.onBackground,
             ),
@@ -1035,5 +1053,33 @@ fun PillTextField(
             keyboardActions = keyboardActions,
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+/**
+ * Subtle spring scale-down while a card or tile is pressed, skipped when Reduce Animations is enabled.
+ */
+@Composable
+fun Modifier.pressScale(
+    interactionSource: androidx.compose.foundation.interaction.InteractionSource,
+    targetScale: Float = 0.965f,
+): Modifier {
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reduced) targetScale else 1f,
+        animationSpec = if (reduced) {
+            snap()
+        } else {
+            spring(
+                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+            )
+        },
+        label = "cardPressScale",
+    )
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
     }
 }

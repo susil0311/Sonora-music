@@ -4,6 +4,8 @@ import moe.susil.sonora.data.TrackLog
 import moe.susil.sonora.data.settings.AppSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -74,13 +76,18 @@ object PlaybackTracker {
         var videoId: String,
         val cpn: String,
         val tracking: Innertube.PlaybackTracking,
+        val identity: String,
     ) {
-        var reportedSeconds = 0L
+        @Volatile var reportedSeconds = 0L
 
-        /** Set before the network call, so a slow flush can't stack up behind itself. */
-        var flushingTo = 0L
-
+        /** At most one non-final report can be queued or in flight. */
+        @Volatile var reporting = false
         var atrSent = false
+    }
+
+    private class Opening(val videoId: String, val identity: String) {
+        @Volatile var playingId = videoId
+        var job: Job? = null
     }
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -103,16 +110,28 @@ object PlaybackTracker {
 
     /** The track a session is being opened for, so repeat calls don't stack up. */
     @Volatile
-    private var opening: String? = null
+    private var opening: Opening? = null
+
+    private fun current(request: Opening): Boolean =
+        opening === request && Innertube.identity == request.identity
+
+    // Call under the monitor; clear first so a stale finally cannot erase
+    // a newer request for the same song.
+    private fun cancelOpening() {
+        val old = opening
+        opening = null
+        old?.job?.cancel()
+    }
 
     /**
      * Call when [videoId] becomes audible — both on play/resume and when the
      * queue moves on. A no-op while the same track is already being tracked, so
      * a pause/resume does not register a second play.
      */
+    @Synchronized
     fun onPlaying(videoId: String) {
         if (!VIDEO_ID.matches(videoId)) return
-        if (Innertube.cookie == null) return
+        val identity = Innertube.identity ?: return
         // A downloaded track plays perfectly well with the radio off — the
         // whole point of downloading it — so this is the one place that has
         // to ask before trying rather than let a request find out the hard
@@ -122,15 +141,21 @@ object PlaybackTracker {
         // for connectivity to return, and the play was still counted by
         // whichever surface reads local listening history.
         if (AppSettings.meteredConnection.value == null) return
-        if (session?.videoId == videoId || opening == videoId) return
-        opening = videoId
-        scope.launch(TrackLog.about(videoId)) {
+        if (session?.let { it.videoId == videoId && it.identity == identity } == true ||
+            opening?.let { it.playingId == videoId && it.identity == identity } == true) return
+        cancelOpening()
+        val request = Opening(videoId, identity)
+        opening = request
+        request.job = scope.launch(TrackLog.about(videoId), start = CoroutineStart.LAZY) {
             try {
-                openWithRetries(videoId)
+                openWithRetries(request)
             } finally {
-                if (opening == videoId) opening = null
+                synchronized(this@PlaybackTracker) {
+                    if (opening === request) opening = null
+                }
             }
         }
+        request.job?.start()
     }
 
     /**
@@ -138,9 +163,10 @@ object PlaybackTracker {
      * the same listen, so the session already open (or opening) carries over
      * to [toVideoId] instead of a second history entry being registered.
      */
+    @Synchronized
     fun onVersionSwapped(fromVideoId: String, toVideoId: String) {
         session?.takeIf { it.videoId == fromVideoId }?.videoId = toVideoId
-        if (opening == fromVideoId) opening = toVideoId
+        opening?.takeIf { it.playingId == fromVideoId }?.playingId = toVideoId
     }
 
     /**
@@ -148,7 +174,9 @@ object PlaybackTracker {
      * watched time is flushed before it is dropped, so a track skipped at the
      * two-minute mark is reported as two minutes rather than lost.
      */
+    @Synchronized
     fun onTrackChanged(positionSeconds: Long) {
+        cancelOpening()
         val closing = session ?: return
         session = null
         scope.launch(TrackLog.about(closing.videoId)) {
@@ -164,27 +192,36 @@ object PlaybackTracker {
      * Cheap to call often — it only hits the network every
      * [REPORT_INTERVAL_SECONDS] of new audio.
      */
+    @Synchronized
     fun onProgress(videoId: String, positionSeconds: Long) {
         val current = session ?: return
-        if (current.videoId != videoId) return
+        if (current.videoId != videoId || current.identity != Innertube.identity ||
+            AppSettings.meteredConnection.value == null) return
         if (!current.atrSent && positionSeconds >= current.tracking.atrAfterSeconds) {
             current.atrSent = true
             val atrUrl = current.tracking.atrUrl
             if (atrUrl != null) {
                 scope.launch(TrackLog.about(videoId)) {
+                    if (current.identity != Innertube.identity) return@launch
                     runCatching { Innertube.pingAtr(atrUrl, current.cpn) }
                         .onFailure { TrackLog.w(TAG, "atr ping failed for $videoId: ${it.message}") }
                 }
             }
         }
-        // Against `flushingTo`, not `reportedSeconds`. The sampler runs every
-        // five seconds and a ping takes longer than that on a bad connection,
-        // so gating on a value only written *after* the request returned fired
-        // the same report several times over.
-        if (positionSeconds - maxOf(current.reportedSeconds, current.flushingTo) < REPORT_INTERVAL_SECONDS) return
+        // Reserve the report before launching it, not after a worker happens
+        // to acquire the network lock. Failed reports can retry on a later tick.
+        if (current.reporting || positionSeconds - current.reportedSeconds < REPORT_INTERVAL_SECONDS) return
+        current.reporting = true
         scope.launch(TrackLog.about(videoId)) {
-            runCatching { flush(current, positionSeconds) }
-                .onFailure { TrackLog.w(TAG, "watchtime ping failed for $videoId: ${it.message}") }
+            try {
+                flush(current, positionSeconds)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                TrackLog.w(TAG, "watchtime ping failed for $videoId: ${e.message}")
+            } finally {
+                current.reporting = false
+            }
         }
     }
 
@@ -197,7 +234,9 @@ object PlaybackTracker {
      * says it finished. [withContext] `NonCancellable` because the usual caller
      * is a teardown that is about to cancel everything in sight.
      */
+    @Synchronized
     fun onPlaybackFinished(positionSeconds: Long) {
+        cancelOpening()
         val closing = session ?: return
         session = null
         scope.launch(TrackLog.about(closing.videoId)) {
@@ -218,16 +257,17 @@ object PlaybackTracker {
      * YouTube declining to issue a tracking block for this track at all. Only
      * genuine failures are repeated.
      */
-    private suspend fun openWithRetries(videoId: String) {
+    private suspend fun openWithRetries(request: Opening) {
+        val videoId = request.videoId
         repeat(OPEN_ATTEMPTS) { attempt ->
-            if (opening != videoId) return
+            if (!current(request) || AppSettings.meteredConnection.value == null) return
             val settled = try {
-                open(videoId)
+                open(request)
             } catch (e: CancellationException) {
                 // Not a failure, and not ours to swallow: the only thing that
                 // cancels this is the tracker's own scope going away.
                 throw e
-            } catch (e: Throwable) {
+            } catch (e: Exception) {
                 TrackLog.w(
                     TAG,
                     "history registration failed for $videoId " +
@@ -236,7 +276,7 @@ object PlaybackTracker {
                 false
             }
             if (settled) return
-            if (attempt < OPEN_ATTEMPTS - 1) delay(OPEN_RETRY_DELAY_MS)
+            if (attempt < OPEN_ATTEMPTS - 1) delay(OPEN_RETRY_DELAY_MS * (attempt + 1))
         }
     }
 
@@ -244,7 +284,9 @@ object PlaybackTracker {
      * @return whether there is anything left to try. False means the attempt is
      *   worth repeating — the answer was a failure, not a verdict.
      */
-    private suspend fun open(videoId: String): Boolean = lock.withLock {
+    private suspend fun open(request: Opening): Boolean = lock.withLock {
+        if (!current(request)) return@withLock true
+        val videoId = request.videoId
         // The one thing the tracking request cannot be answered without. Fetched
         // through [StreamResolver] so it is shared with — and usually already
         // warmed by — the resolve that is starting this very track.
@@ -253,6 +295,7 @@ object PlaybackTracker {
             TrackLog.w(TAG, "no signature timestamp yet; retrying history for $videoId")
             return@withLock false
         }
+        if (!current(request)) return@withLock true
         val tracking = Innertube.playbackTracking(videoId, signatureTimestamp)
         if (tracking == null) {
             TrackLog.d(TAG, "no playback tracking for $videoId (guest, or the player declined)")
@@ -260,11 +303,17 @@ object PlaybackTracker {
             // gets the same answer.
             return@withLock true
         }
-        val fresh = Session(videoId, Innertube.newCpn(), tracking)
+        if (!current(request)) return@withLock true
+        val fresh = Session(videoId, Innertube.newCpn(), tracking, request.identity)
         val status = Innertube.pingPlayback(tracking.playbackUrl, fresh.cpn)
-        session = fresh
-        _registeredPlays.value++
-        TrackLog.d(TAG, "history entry created for $videoId (HTTP $status)")
+        synchronized(this@PlaybackTracker) {
+            if (current(request)) {
+                fresh.videoId = request.playingId
+                session = fresh
+                _registeredPlays.value++
+                TrackLog.d(TAG, "history entry created for $videoId (HTTP $status)")
+            }
+        }
         true
     }
 
@@ -272,9 +321,9 @@ object PlaybackTracker {
         val url = target.tracking.watchtimeUrl ?: return
         // A final report is worth sending even at a position already covered:
         // it is the `final=1` that matters, not the number.
-        if (!final && positionSeconds <= target.reportedSeconds) return
-        target.flushingTo = maxOf(target.flushingTo, positionSeconds)
         lock.withLock {
+            if (target.identity != Innertube.identity || AppSettings.meteredConnection.value == null ||
+                (!final && (session !== target || positionSeconds <= target.reportedSeconds))) return@withLock
             val status = Innertube.pingWatchtime(url, target.cpn, positionSeconds, final)
             target.reportedSeconds = maxOf(target.reportedSeconds, positionSeconds)
             TrackLog.d(

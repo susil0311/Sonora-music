@@ -29,7 +29,9 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -761,6 +763,7 @@ private fun playerDeckSlideOut() = slideOutVertically(
 private fun SlidingPlayerDeck(
     visible: Boolean,
     reveal: Animatable<Float, AnimationVector1D>,
+    reduceMotion: Boolean,
     modifier: Modifier = Modifier,
     fadeIn: () -> Boolean = { false },
     content: @Composable () -> Unit,
@@ -768,7 +771,14 @@ private fun SlidingPlayerDeck(
     var mounted by remember { mutableStateOf(visible) }
     val alpha = remember { Animatable(1f) }
 
-    LaunchedEffect(visible) {
+    LaunchedEffect(visible, reduceMotion) {
+        if (reduceMotion) {
+            alpha.snapTo(1f)
+            if (visible) mounted = true
+            reveal.snapTo(if (visible) 1f else 0f)
+            if (!visible) mounted = false
+            return@LaunchedEffect
+        }
         if (visible) {
             if (fadeIn() && reveal.value < 1f) {
                 alpha.snapTo(0f)
@@ -987,10 +997,9 @@ fun NowPlayingScreen(
      * rather than a still of it.
      */
     onLiveCanvasChanged: (Boolean) -> Unit = {},
-    roomAction: (@Composable () -> Unit)? = null,
-    roomLyricAction: (@Composable (String) -> Unit)? = null,
-    roomReactions: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
+    playRequested: Boolean = isPlaying,
+    allowTransportWhileLoading: Boolean = false,
 ) {
     val density = LocalDensity.current
     val haptics = rememberHaptics()
@@ -1049,6 +1058,7 @@ fun NowPlayingScreen(
     val hideVolumeBar by PlayerSettings.hideVolumeBar.collectAsStateWithLifecycle()
     val hidePlayerHandle by PlayerSettings.hidePlayerHandle.collectAsStateWithLifecycle()
     val disableBlendEffects by PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle()
+    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     // The lyric slot above the scrubber: the tallest line it holds — titleMedium's
     // own line box — and the 4dp each of them is padded by above and below.
     val lyricSlotHeight = with(density) {
@@ -1452,9 +1462,13 @@ fun NowPlayingScreen(
     // [QUEUE_CARRY_FRACTION] has to fall back to 0 just as surely as one that
     // carried has to finish reaching 1.
     var queueReleased by remember { mutableIntStateOf(0) }
-    LaunchedEffect(queueOpen, queueDragging, queueReleased) {
+    LaunchedEffect(queueOpen, queueDragging, queueReleased, reduceMotion) {
         if (queueDragging) return@LaunchedEffect
         val target = if (queueOpen) 1f else 0f
+        if (reduceMotion) {
+            queueSlide.floatValue = target
+            return@LaunchedEffect
+        }
         val from = queueSlide.floatValue
         if (from == target) return@LaunchedEffect
         animate(
@@ -1482,12 +1496,13 @@ fun NowPlayingScreen(
     // draw-phase layers.
     val swipeSettle = remember { Animatable(0f) }
     val swipeTargets = remember { Channel<Float>(Channel.CONFLATED) }
-    LaunchedEffect(swipeTargets) {
+    LaunchedEffect(swipeTargets, reduceMotion) {
         for (target in swipeTargets) {
             val newest = swipeTargets.tryReceive().getOrNull() ?: target
             launch {
                 if (newest != swipeSettle.targetValue) {
-                    swipeSettle.animateTo(newest, spring(stiffness = Spring.StiffnessMediumLow))
+                    if (reduceMotion) swipeSettle.snapTo(newest)
+                    else swipeSettle.animateTo(newest, spring(stiffness = Spring.StiffnessMediumLow))
                 }
             }
         }
@@ -1497,7 +1512,7 @@ fun NowPlayingScreen(
     // Signature Apple Music touch: the sleeve shrinks back while paused.
     val artScale by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.86f,
-        animationSpec = spring(
+        animationSpec = if (reduceMotion) snap() else spring(
             dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessLow,
         ),
@@ -1532,11 +1547,19 @@ fun NowPlayingScreen(
     }
     // How collapsed the sleeve is, whichever surface asked for it — one 420ms
     // ease for the queue and the lyrics both.
-    val animatedCollapse = animateFloatAsState(
-        targetValue = if (lyricsOpen || queueOpen) 1f else 0f,
-        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
-        label = "sleeveCollapse",
+    val collapseTransition = updateTransition(
+        targetState = lyricsOpen to queueOpen,
+        label = "playerPanel",
     )
+    val animatedCollapse = collapseTransition.animateFloat(
+        transitionSpec = {
+            // Opening and closing lyrics still eases the sleeve and panel,
+            // even when the unrelated player/queue motion is reduced.
+            if (reduceMotion && !initialState.first && !targetState.first) snap()
+            else tween(durationMillis = 420, easing = FastOutSlowInEasing)
+        },
+        label = "sleeveCollapse",
+    ) { (lyrics, queue) -> if (lyrics || queue) 1f else 0f }
     // A queue tap/drag already owns a 420ms progress value. Reusing it avoids
     // driving this large layout from two independent animations on every frame.
     // Lyrics retain the ordinary collapse animation; switching queue -> lyrics
@@ -1628,25 +1651,31 @@ fun NowPlayingScreen(
     // third of the screen.
     //
     // Keyed on the artwork rather than on the track, because that is what it
-    // actually describes and because only Coil can set it back to true. Two
-    // tracks off one album share a cover, so skipping between them leaves the
-    // request below byte-identical: the painter keeps the Success it already
-    // had and never re-emits, so the `onState` that is the sole writer here
-    // never fires again. Keyed on the cover there is nothing to reset: the
-    // bitmap really is still loaded, so the state stays true.
-    val art = rememberPlayerArtwork(remoteArt)
+    // actually describes. Consecutive tracks sharing art keep the same
+    // decoded frame and don't replay the fade.
+    val allowArtworkCrossfade = PlayerPlatform.host.allowArtworkCrossfade
+    val art = rememberPlayerArtwork(remoteArt, reduceMotion || !allowArtworkCrossfade)
+    PrefetchNextPlayerArtwork(
+        currentUrl = art.url,
+        next = songInfoNeighbour(queue, queueIndex, next = true, available = hasNext && !queuePresentationPending),
+        enabled = allowArtworkCrossfade && !reduceMotion && isPlaying && !isLoading && !mixing && !videoMode &&
+            !audioVersionSwitching && (art.loaded || art.url == null),
+    )
     val autoMixCover = rememberAutoMixCover(coverEntry, art, artworkGate)
     val autoMixFrames = autoMixCover.framesFor(coverEntry, artworkGate)
     val heroIncomingStill = autoMixFrames?.incoming.takeIf {
         heroMode && pair?.liveOutgoing == true && !pair.liveIncoming
     }
     fun coverLoaded() = autoMixFrames != null || art.loaded
+    // Loading the next cover must not turn off the outgoing sleeve's shadow
+    // or put a note icon under it. Canvas visibility still uses coverLoaded.
+    fun coverVisible() = autoMixFrames != null || art.hasVisibleCover
     // Sticky, unlike [PlayerArtwork.loaded]: the banner is the shape of the player rather
     // than a property of the track in it. Waiting on each new cover would
     // collapse the banner into a card and blow it back out on every skip —
     // twice the length of the whole screen's worth of movement for a change the
     // artwork itself already announces. The frame stays; the cover arrives in
-    // it, fading in as Coil fades in everywhere else.
+    // it, with the ordinary retained-cover arrival transition.
     //
     // Latched off the clip as well as the still art, for a cover that never
     // arrives at all and leaves the banner standing on the clip alone: the clip
@@ -1749,7 +1778,7 @@ fun NowPlayingScreen(
                 !settlingToSquare
         ) 1f else 0f,
         // Keep the ordinary sleeve at the square endpoint after promotion, too.
-        animationSpec = if (settlingToSquare) snap() else tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        animationSpec = if (reduceMotion || settlingToSquare) snap() else tween(durationMillis = 420, easing = FastOutSlowInEasing),
         label = "heroCanvas",
     )
     val spotifyChromeAlpha by animateFloatAsState(
@@ -1951,7 +1980,6 @@ fun NowPlayingScreen(
             onOpenOutput = openAudioOutput,
             onListenTogether = onListenTogether,
             onOpenListenTogetherMembers = openListenTogetherMembers,
-            roomAction = roomAction,
         )
         // Keep the current output caption visible in every state, except on
         // a phone on its side: its left column is only a phone's width tall,
@@ -2358,7 +2386,7 @@ fun NowPlayingScreen(
                         PlayerScrubber(
                             shown = shown,
                             durationMs = durationMs,
-                            loading = versionAligning || audioVersionSwitching,
+                            loading = isLoading || versionAligning || audioVersionSwitching,
                             mixing = mixing && !scrub.scrubbing,
                             transitionWindow = transitionWindow
                                 ?.takeIf { !scrub.scrubbing && it.end > it.start }
@@ -2377,8 +2405,9 @@ fun NowPlayingScreen(
                     },
                     transport = {
                         TransportRow(
-                            isPlaying = isPlaying,
+                            isPlaying = playRequested,
                             isLoading = isLoading || audioVersionSwitching,
+                            allowWhileLoading = allowTransportWhileLoading,
                             previousEnabled = !controlsLocked && (hasPrevious || pastRestartPoint),
                             nextEnabled = !controlsLocked && hasNext,
                             onPrevious = onPrevious,
@@ -2398,7 +2427,7 @@ fun NowPlayingScreen(
                     scrub.scrubbing -> ARTWORK_DRAG_SHRINK_SCALE
                     else -> ARTWORK_EXPANDED_SCALE
                 },
-                animationSpec = tween(durationMillis = ARTWORK_SCALE_DURATION_MS, easing = ArtworkScaleEasing),
+                animationSpec = if (reduceMotion) snap() else tween(durationMillis = ARTWORK_SCALE_DURATION_MS, easing = ArtworkScaleEasing),
                 label = "landscapeArtworkScale",
             )
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
@@ -2636,7 +2665,7 @@ fun NowPlayingScreen(
                                 PlayerScrubber(
                                     shown = shown,
                                     durationMs = durationMs,
-                                    loading = versionAligning || audioVersionSwitching,
+                                    loading = isLoading || versionAligning || audioVersionSwitching,
                                     mixing = mixing && !scrub.scrubbing,
                                     transitionWindow = transitionWindow
                                         ?.takeIf { !scrub.scrubbing && it.end > it.start }
@@ -2655,8 +2684,9 @@ fun NowPlayingScreen(
                             },
                             transport = {
                                 TransportRow(
-                                    isPlaying = isPlaying,
+                                    isPlaying = playRequested,
                                     isLoading = isLoading || audioVersionSwitching,
+                                    allowWhileLoading = allowTransportWhileLoading,
                                     previousEnabled = !controlsLocked &&
                                         (hasPrevious || pastRestartPoint),
                                     nextEnabled = !controlsLocked && hasNext,
@@ -2697,7 +2727,6 @@ fun NowPlayingScreen(
                                         !lyricPicker.overBudget,
                                     onCancel = lyricPicker.cancel,
                                     onShare = lyricPicker.share,
-                                    roomAction = roomLyricAction,
                                     selectedText = lyricPicker.picks.sorted().mapNotNull { lyrics?.getOrNull(it)?.text }.joinToString("\n"),
                                     hazeState = queueHaze,
                                 )
@@ -2711,7 +2740,6 @@ fun NowPlayingScreen(
                         ) { panelModifier ->
                             LyricsTranslationMotion(
                                 trigger = lyricsTranslation.transition,
-                                reduceMotion = lyricsTranslation.reduceMotion,
                                 modifier = panelModifier,
                             ) { particleProgress ->
                                 // [controlsOpen] is a constant `true`: that flag
@@ -2811,7 +2839,7 @@ fun NowPlayingScreen(
                         (!spotifyCanvasPresentation || lyricsOpen || queueOpen) &&
                         (!artworkMeshBackdrop || lyricsOpen || queueOpen)
                     ) 1f else 0f,
-                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                    animationSpec = if (reduceMotion) snap() else tween(durationMillis = 360, easing = FastOutSlowInEasing),
                     label = "fullArtworkBackdropCrossfade",
                 )
                 // One layer for all three, recorded for a shared lyrics card.
@@ -3110,8 +3138,8 @@ fun NowPlayingScreen(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .fillMaxHeight(0.56f),
-                    enter = fadeIn(tween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS)) + playerDeckSlideIn(),
-                    exit = fadeOut(tween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS)) + playerDeckSlideOut(),
+                    enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else fadeIn(tween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS)) + playerDeckSlideIn(),
+                    exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS)) + playerDeckSlideOut(),
                 ) {
                     // Subscribe only while Spotify's glass layer exists. Static art and
                     // non-Spotify motion covers do not observe this new state at all.
@@ -3182,7 +3210,7 @@ fun NowPlayingScreen(
                 // beneath it never reached the glass and the deck stayed bright.
                 val spotifyCanvasDim = animateFloatAsState(
                     targetValue = if (spotifyCanvasPresentation && spotifyCanvasControlsOpen) 0.5f else 0f,
-                    animationSpec = tween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS),
+                    animationSpec = if (reduceMotion) snap() else tween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS),
                     label = "spotifyCanvasDim",
                 )
                 val spotifyCanvasDimShowing by remember { derivedStateOf { spotifyCanvasDim.value > 0f } }
@@ -3828,14 +3856,14 @@ fun NowPlayingScreen(
                                     // collapse, once the dissolve has all but gone. Let
                                     // go of on the way to the mini player, whose cover
                                     // sits flat in its bar.
-                                    shadowElevation = if (coverLoaded()) {
+                                    shadowElevation = if (coverVisible()) {
                                         10.dp.toPx() * (1f - 2f * shown).coerceAtLeast(0f) * dockT()
                                     } else {
                                         0f
                                     }
                                     shape = dockFrame.cornerShape(sleeveCorner())
                                     // What `.shadow` did: it clips only when it casts.
-                                    clip = coverLoaded()
+                                    clip = coverVisible()
                                 }
                                 .graphicsLayer {
                                     // Clipped a second time, as `.shadow` and then
@@ -3914,7 +3942,7 @@ fun NowPlayingScreen(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (!coverLoaded() && (!canvasRendered || gesturePair != null)) {
+                                if (!coverVisible() && (!canvasRendered || gesturePair != null)) {
                                     Icon(
                                         imageVector = SonoraIcons.MusicNote,
                                         contentDescription = null,
@@ -4111,11 +4139,6 @@ fun NowPlayingScreen(
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (roomReactions != null && !videoMode && !queueOpen && !lyricsOpen) {
-                                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp)) {
-                                    roomReactions()
-                                }
-                            }
                             // Measured stats stay on the sleeve's bottom centre. They
                             // fade away with Spotify's lower control deck rather than
                             // following the compact credits to the bottom edge.
@@ -4289,7 +4312,7 @@ fun NowPlayingScreen(
                                     // Stagger each block's artist only if its own title crawls.
                                     var titleOverflowing by remember { mutableStateOf(false) }
                                     val scrolling = scrolls()
-                                    val artistColor = chromeWhite(0.55f)
+                                    val artistColor = chromeWhite(0.72f)
                                     Column {
                                         MarqueeText(
                                             text = song.title,
@@ -4406,7 +4429,6 @@ fun NowPlayingScreen(
                         if (lyricsPanelVisible || playerPrewarmStage >= 2) {
                                 LyricsTranslationMotion(
                                     trigger = lyricsTranslation.transition,
-                                    reduceMotion = lyricsTranslation.reduceMotion,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(top = HEADER_HEIGHT)
@@ -4499,7 +4521,6 @@ fun NowPlayingScreen(
                                         !lyricPicker.overBudget,
                                     onCancel = lyricPicker.cancel,
                                     onShare = lyricPicker.share,
-                                    roomAction = roomLyricAction,
                                     selectedText = lyricPicker.picks.sorted().mapNotNull { lyrics?.getOrNull(it)?.text }.joinToString("\n"),
                                     hazeState = queueHaze,
                                     modifier = Modifier.align(Alignment.BottomCenter),
@@ -4614,6 +4635,7 @@ fun NowPlayingScreen(
                             (!queueOpen || (queueControlsOpen && !queueSelection.active)) &&
                             (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
                         reveal = playerDeckReveal,
+                        reduceMotion = reduceMotion && !lyricsOpen && !collapseTransition.currentState.first,
                         // Back to the main player from lyrics or the queue with the
                         // deck stood down: the sleeve is about to come back out, so
                         // the deck has to hold its full height from the first frame.
@@ -4706,7 +4728,7 @@ fun NowPlayingScreen(
                     PlayerScrubber(
                         shown = shown,
                         durationMs = durationMs,
-                        loading = versionSwitching,
+                        loading = isLoading || versionSwitching,
                         mixing = mixing && !scrub.scrubbing,
                         // Hidden while scrubbing: the planner is still describing
                         // where the transition *would* be, and a marker sitting under
@@ -4729,8 +4751,9 @@ fun NowPlayingScreen(
 
                     val transport: @Composable () -> Unit = {
                         TransportRow(
-                            isPlaying = isPlaying,
+                            isPlaying = playRequested,
                             isLoading = isLoading || audioVersionSwitching,
+                            allowWhileLoading = allowTransportWhileLoading,
                             previousEnabled = !controlsLocked &&
                                 (hasPrevious || pastRestartPoint),
                             nextEnabled = !controlsLocked && hasNext,

@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -108,7 +109,7 @@ private fun TvCircleAction(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (focused) TvGlass.OnPlatter else Color.White,
+            tint = if (focused || resting.luminance() > 0.5f) TvGlass.OnPlatter else TvGlass.TextPrimary,
             modifier = Modifier.size(size * iconScale),
         )
     }

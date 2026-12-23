@@ -1,5 +1,9 @@
 package moe.susil.sonora.ui.player
 
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -48,17 +52,17 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.susil.sonora.ui.utils.containSheetGestures
 import dev.chrisbanes.haze.HazeState
 import kotlin.math.roundToInt
 
-internal val DRAWER_SHAPE = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+internal val DRAWER_SHAPE = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius)
 
 /**
  * The widest the drawer itself gets, however wide the window behind it is.
@@ -73,7 +77,7 @@ internal val DRAWER_SHAPE = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
  * No effect on a phone, which is narrower than this everywhere it runs.
  */
 internal val DRAWER_MAX_WIDTH = 640.dp
-internal val ROW_SHAPE = RoundedCornerShape(16.dp)
+internal val ROW_SHAPE = RoundedCornerShape(MidnightTokens.artworkRadius)
 internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.5f)
 
 /**
@@ -109,16 +113,20 @@ fun PlayerDrawer(
      */
     maxHeight: Dp = 560.dp,
     scrollContent: Boolean = true,
+    /** The lyrics feature always retains its reading and drawer motion. */
+    lyricsMotion: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
 
     // How far the drawer has been dragged down, in pixels. Released, it either
     // springs back or goes — see [DISMISS_DRAG_FRACTION].
+    val appReduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val reduceMotion = appReduceMotion && !lyricsMotion
     var drag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(0) }
     val offset by animateFloatAsState(
         targetValue = drag,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (reduceMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow),
         label = "playerDrawerOffset",
     )
     // Fades with the drawer rather than staying at full strength under a sheet
@@ -194,8 +202,8 @@ fun PlayerDrawer(
     ) {
         AnimatedVisibility(
             visible = shown,
-            enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
-            exit = slideOutVertically(tween(180)) { it },
+            enter = if (reduceMotion) EnterTransition.None else slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
+            exit = if (reduceMotion) ExitTransition.None else slideOutVertically(tween(180)) { it },
         ) {
         Column(
             modifier = Modifier
@@ -247,10 +255,7 @@ fun PlayerDrawer(
             )
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
+                style = MaterialTheme.typography.titleLarge,
                 color = Color.White,
                 modifier = Modifier
                     .fillMaxWidth()

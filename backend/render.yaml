@@ -6,7 +6,7 @@
 # - Runtime: Go
 # - Build Command: go build -o server .
 # - Start Command: ./server
-# - Health Check Path: /healthz
+# - Health Check Path: /readyz
 # - Plan: Free
 # - Region: Singapore (or closest to you)
 # - Instances: 1 (Parties live in memory, so keep to 1 instance)
@@ -20,7 +20,7 @@ services:
     rootDir: backend
     buildCommand: go build -o server .
     startCommand: ./server
-    healthCheckPath: /healthz
+    healthCheckPath: /readyz
     numInstances: 1
     envVars:
       - key: JAM_MAX_MEMBERS

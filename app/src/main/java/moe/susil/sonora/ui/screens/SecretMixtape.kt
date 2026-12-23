@@ -1,9 +1,10 @@
 package moe.susil.sonora.ui.screens
 
-import android.provider.Settings
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -78,7 +79,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -117,13 +117,13 @@ import moe.susil.sonora.data.listentogether.ListenTogether
 import moe.susil.sonora.data.model.CARD_ART_PX
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.model.artworkAt
-import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.data.sources.readBounded
 import moe.susil.sonora.playback.PlayerState
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.icons.SfIcons
 import moe.susil.sonora.ui.onboarding.OnboardingType
+import moe.susil.sonora.ui.onboarding.rememberOnboardingReduceMotion
 import moe.susil.sonora.ui.theme.rememberArtworkPalette
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
@@ -132,6 +132,7 @@ import okhttp3.Request
 internal data class MixtapeEntry(
     val song: Song,
     val note: String? = null,
+    val message: String? = null,
 )
 
 internal data class SecretMixtapeState(
@@ -163,6 +164,7 @@ private data class RemoteMixtapeTrack(
     val title: String = "",
     val artist: String = "",
     val note: String? = null,
+    val message: String? = null,
 )
 
 @Serializable
@@ -301,6 +303,7 @@ internal fun parseRemoteMixtapeJson(raw: String): SecretMixtapeState? = runCatch
                 thumbnailUrl = null,
             ),
             note = track.note?.trim()?.takeIf { it.isNotEmpty() },
+            message = track.message?.trim()?.takeIf { it.isNotEmpty() },
         )
     }
     if (entries.isEmpty()) return@runCatching null
@@ -331,6 +334,7 @@ internal suspend fun prepareMixtapeTrack(
 internal object SecretMixtapeRepository {
     private val preloadMutex = Mutex()
     private var loadedEndpoint: String? = null
+    private var persistedRaw: String? = null
     private val _state = MutableStateFlow(SecretMixtapeState())
     val state: StateFlow<SecretMixtapeState> = _state.asStateFlow()
 
@@ -346,6 +350,7 @@ internal object SecretMixtapeRepository {
             val url = normalizeMixtapeEndpointUrl(endpointUrl)
             if (url != loadedEndpoint) {
                 loadedEndpoint = url
+                persistedRaw = null
                 _state.value = SecretMixtapeState()
             }
             val preferences = if (url != null && context != null) withContext(Dispatchers.IO) {
@@ -358,14 +363,23 @@ internal object SecretMixtapeRepository {
             if (url == null) {
                 publish(SecretMixtapeState())
             } else {
-                val cached = withContext(Dispatchers.IO) {
-                    if (preferences?.getString("endpoint", null) == url)
-                        preferences?.getString("published_v2", null)?.let(::parseRemoteMixtapeJson)
-                    else null
-                }
-                if (cached != null) {
-                    publish(cached.copy(source = "cache"))
+                // The current process already owns a valid copy after the
+                // first opening. Don't parse preferences or downgrade a warm
+                // server snapshot to "cache" on every visit.
+                if (_state.value.hasSavedTracks) {
                     onCached(_state.value)
+                } else if (preferences != null) {
+                    val storedRaw = withContext(Dispatchers.IO) {
+                        if (preferences.getString("endpoint", null) == url)
+                            preferences.getString("published_v2", null)
+                        else null
+                    }
+                    val cached = storedRaw?.let { withContext(Dispatchers.Default) { parseRemoteMixtapeJson(it) } }
+                    if (cached != null) {
+                        persistedRaw = storedRaw
+                        publish(cached.copy(source = "cache"))
+                        onCached(_state.value)
+                    }
                 }
                 val raw = try {
                     fetchRemote(url)
@@ -379,7 +393,10 @@ internal object SecretMixtapeRepository {
                     _state.value = _state.value.copy(refreshFailed = true)
                 } else {
                     publish(valid)
-                    preferences?.edit()?.putString("endpoint", url)?.putString("published_v2", raw)?.apply()
+                    if (preferences != null && raw != persistedRaw) {
+                        preferences.edit().putString("endpoint", url).putString("published_v2", raw).apply()
+                        persistedRaw = raw
+                    }
                 }
             }
             onReady(_state.value)
@@ -391,10 +408,15 @@ internal object SecretMixtapeRepository {
         fetchSong: suspend (String) -> Song? = { YtMusicRepository.trackLinks(it).getOrNull() },
         onBatch: (Map<String, Song>) -> Unit,
     ) {
-        val missingIds = session.entries
-            .map { it.song.videoId }
-            .filter { id -> session.metadata[id]?.videoId != id }
-            .distinct()
+        val ids = session.entries.map { it.song.videoId }.distinct()
+        val cached = _state.value.let { latest ->
+            if (latest.entries == session.entries) latest.metadata else emptyMap()
+        }
+        val reused = cached.filter { (id, song) ->
+            id in ids && song.videoId == id && session.metadata[id]?.videoId != id
+        }
+        if (reused.isNotEmpty()) onBatch(reused)
+        val missingIds = ids.filter { id -> session.metadata[id]?.videoId != id && id !in reused }
         if (missingIds.isEmpty()) return
 
         for (batch in missingIds.chunked(4)) {
@@ -422,16 +444,19 @@ internal object SecretMixtapeRepository {
         }
     }
 
-    private suspend fun fetchRemoteMixtapeJson(url: String): String? = withContext(Dispatchers.IO) {
-        val client = Http.transportClient.newBuilder()
+    private val remoteClient by lazy {
+        Http.transportClient.newBuilder()
             .callTimeout(REMOTE_FETCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
+    }
+
+    private suspend fun fetchRemoteMixtapeJson(url: String): String? = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(url)
             .header("Cache-Control", "no-cache")
             .get()
             .build()
-        client.newCall(request).execute().use { response ->
+        remoteClient.newCall(request).execute().use { response ->
             // A successful HTTP response may still be Vercel's bundled example.
             val source = response.header("X-Mixtape-Source")
             if (!response.isSuccessful || (source != "stored" && source != "stored-stale")) {
@@ -443,16 +468,7 @@ internal object SecretMixtapeRepository {
 }
 
 @Composable
-internal fun rememberMixtapeReduceMotion(): Boolean {
-    val context = LocalContext.current
-    val appReduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val systemAnimationsOff = remember(context) {
-        runCatching {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        }.getOrDefault(false)
-    }
-    return appReduceAnimation || systemAnimationsOff
-}
+internal fun rememberMixtapeReduceMotion(): Boolean = rememberOnboardingReduceMotion()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -474,7 +490,7 @@ internal fun AboutProfileModal(
         ModalBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+            shape = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius),
             containerColor = colors.paper,
             contentColor = colors.ink,
             tonalElevation = 0.dp,
@@ -489,8 +505,32 @@ internal fun AboutProfileModal(
     }
 }
 
+private val TrackMessageResources = mapOf(
+    "_Z6wxp-WPjw" to R.string.sessions_liner_intro,
+    "CTQvEx3ajJA" to R.string.sessions_message_ennamo_edho,
+    "VuhgLQUE0aQ" to R.string.sessions_message_hosanna,
+    "lkMHudxfO0M" to R.string.sessions_message_naan_un,
+    "-nBQFsq9UjQ" to R.string.sessions_message_mudhal_mazhai,
+)
+
+internal fun defaultTrackMessageResource(videoId: String): Int =
+    TrackMessageResources[videoId] ?: R.string.sessions_message_fallback
+
+/** A per-song edit wins; legacy collection introductions belong to the opening sleeve. */
+internal fun trackMessageOverride(entry: MixtapeEntry, collectionIntro: String?, first: Boolean): String? {
+    entry.message?.takeIf { it.isNotBlank() }?.let { return it }
+    if (!first) return null
+    return collectionIntro?.takeIf { it.isNotBlank() }?.takeUnless {
+        val old = it.removeSuffix(" 😉").replace("He is pretty strict", "He's pretty strict")
+        old == "My developer made me promise to keep his favourite songs a secret. He's pretty strict about that. But one song for you? I think I can risk it." ||
+            old == "I was supposed to keep these songs a secret. But I think I can trust you."
+    }
+}
+
 private val TrackNoteResources = mapOf(
     "_Z6wxp-WPjw" to R.string.sessions_note_munbe_vaa,
+    "CTQvEx3ajJA" to R.string.sessions_note_ennamo_edho,
+    "VuhgLQUE0aQ" to R.string.sessions_note_hosanna,
     "lkMHudxfO0M" to R.string.sessions_note_naan_un,
     "-nBQFsq9UjQ" to R.string.sessions_note_mudhal_mazhai,
 )
@@ -502,6 +542,8 @@ private val PlayButtonFill = Brush.linearGradient(
 @Composable
 internal fun SecretMixtapeContent(
     session: SecretMixtapeState,
+    refreshing: Boolean,
+    newCollectionAvailable: Boolean,
     onRefresh: () -> Unit,
     player: PlayerState,
     active: Boolean,
@@ -512,6 +554,7 @@ internal fun SecretMixtapeContent(
 ) {
     val scope = rememberCoroutineScope()
     val reduceMotion = rememberMixtapeReduceMotion()
+    val foreground = moe.susil.sonora.ui.rememberIsForeground()
     val haptics = rememberHaptics()
     val playTrack by rememberUpdatedState(onPlayTrack)
     val keepSecret by rememberUpdatedState(onKeepSecret)
@@ -526,6 +569,11 @@ internal fun SecretMixtapeContent(
     }
     val party by ListenTogether.state.collectAsStateWithLifecycle()
     val entries = mixtape.entries.ifEmpty { DefaultMixtapeEntries }
+    // Reserve text space for a small personal collection; very long remote
+    // descriptions or large tapes retain the scrollable, current-page layout.
+    val stableSleeveText = remember(entries, mixtape.intro, mixtape.caption, mixtape.title) {
+        shouldReserveSleeveText(entries, mixtape.intro, mixtape.caption, mixtape.title)
+    }
     val pageKeys = remember(entries) {
         val occurrences = mutableMapOf<String, Int>()
         entries.map { entry ->
@@ -572,6 +620,21 @@ internal fun SecretMixtapeContent(
     val isCurrent = currentPage == page
     var includeRest by remember(party.code) { mutableStateOf(false) }
     val playing = isCurrent && player.isPlaying
+    // One small sleeve accent on actual playback start, never on a buffering
+    // callback or pause/resume. No extra sound or automatic playback is started.
+    val playbackAccent = remember { Animatable(1f) }
+    var accentedEntry by remember { mutableStateOf<String?>(null) }
+    val playingEntry = player.song?.queueEntryId ?: player.song?.videoId
+    LaunchedEffect(playing, playingEntry, active, foreground, reduceMotion) {
+        if (!active || !foreground || reduceMotion || !playing || playingEntry == null) {
+            playbackAccent.snapTo(1f)
+        } else if (accentedEntry != playingEntry) {
+            accentedEntry = playingEntry
+            playbackAccent.snapTo(1f)
+            playbackAccent.animateTo(1.025f, tween(130, easing = FastOutSlowInEasing))
+            playbackAccent.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+        }
+    }
     val loading = preparing || (isCurrent && player.isLoading && player.error == null)
     val unavailable = unavailableId == song.videoId || (isCurrent && player.error != null)
     val canNavigate = active && !closing
@@ -583,6 +646,7 @@ internal fun SecretMixtapeContent(
 
     // Follow automatic advances only while the listener is looking at the playing sleeve.
     var lastPlayingPage by remember { mutableStateOf(currentPage) }
+    var automaticPage by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(currentPage) {
         val previousPage = lastPlayingPage
         lastPlayingPage = currentPage
@@ -591,15 +655,18 @@ internal fun SecretMixtapeContent(
         ) return@LaunchedEffect
         val next = currentPage ?: return@LaunchedEffect
         if (next >= 0 && next != page) {
-            if (reduceMotion) pagerState.scrollToPage(next) else pagerState.animateScrollToPage(next)
+            automaticPage = next
+            if (reduceMotion || !foreground) pagerState.scrollToPage(next)
+            else pagerState.animateScrollToPage(next, animationSpec = tween(MidnightTokens.standardMotionMs, easing = FastOutSlowInEasing))
         }
     }
 
-    LaunchedEffect(pagerState) {
+    LaunchedEffect(pagerState, foreground, active) {
         var previous = pagerState.settledPage
         snapshotFlow { pagerState.settledPage }.collect { settled ->
             if (settled != previous) {
-                haptics.play(Haptic.Tick)
+                if (settled != automaticPage && foreground && active) haptics.play(Haptic.Tick)
+                automaticPage = null
                 previous = settled
             }
         }
@@ -608,7 +675,7 @@ internal fun SecretMixtapeContent(
     // Size the sheet from the window, never from the selected track or playback state.
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val sheetHeight = minOf(maxHeight, 736.dp * fontScale)
+        val sheetHeight = minOf(maxHeight, 714.dp * fontScale.coerceAtMost(1.3f))
         val headingSize = if (sheetHeight < 720.dp) 25 else 29
         Column(
             Modifier.fillMaxWidth().height(sheetHeight)
@@ -679,7 +746,8 @@ internal fun SecretMixtapeContent(
                         AlbumSleeve(
                             song = track,
                             labelTint = if (displayed) labelTint else Color(0xFF962B45),
-                            spinning = displayed && playing && active && !closing && !reduceMotion,
+                            spinning = displayed && playing,
+                            motionActive = displayed && active && foreground && !closing && !reduceMotion,
                             progress = {
                                 if (displayed && isCurrent && player.durationMs > 0L)
                                     (player.position.positionMs.toFloat() / player.durationMs).coerceIn(0f, 1f)
@@ -692,7 +760,7 @@ internal fun SecretMixtapeContent(
                                     val distance = kotlin.math.abs(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
                                     val offset = distance.coerceIn(0f, 1f)
                                     alpha = 1f - offset
-                                    scaleX = 1f - offset * 0.06f
+                                    scaleX = (1f - offset * 0.06f) * (if (displayed) playbackAccent.value else 1f)
                                     scaleY = scaleX
                                 }
                             },
@@ -700,9 +768,12 @@ internal fun SecretMixtapeContent(
                     }
                 },
                 details = {
-                    TallestSessionBlock(page, entries.size, reduceMotion) { index ->
-                        val track = mixtape.displaySong(entries[index].song)
-                        Column(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    SessionPageText(page, entries.size, reduceMotion, stableSleeveText, centerVertically = true) { index ->
+                        val entry = entries.getOrNull(index) ?: return@SessionPageText
+                        val track = mixtape.displaySong(entry.song)
+                        Column(Modifier.fillMaxWidth().padding(top = 3.dp).then(
+                            if (index == page) Modifier else Modifier.clearAndSetSemantics { },
+                        ), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 sessionDisplayTitle(track.title), style = OnboardingType.ui(21, FontWeight.Bold), color = colors.ink,
                                 textAlign = TextAlign.Center,
@@ -732,37 +803,39 @@ internal fun SecretMixtapeContent(
                     }
 
                     SessionsRuledLabel(sessionText(R.string.sessions_between_us), centered = false)
-                    TallestSessionBlock(page, entries.size, reduceMotion, slide = true) { index ->
-                        val entry = entries[index]
-                        if (index == 0) {
-                            mixtape.title?.let { title ->
-                                Text(
-                                    title, style = OnboardingType.ui(13, FontWeight.SemiBold),
-                                    color = colors.ink, modifier = Modifier.padding(top = 6.dp),
-                                )
+                    SessionPageText(page, entries.size, reduceMotion, stableSleeveText, centerVertically = false) { index ->
+                        val entry = entries.getOrNull(index) ?: return@SessionPageText
+                        Column(if (index == page) Modifier else Modifier.clearAndSetSemantics { }) {
+                            if (index == 0) {
+                                mixtape.title?.let { title ->
+                                    Text(
+                                        title, style = OnboardingType.ui(13, FontWeight.SemiBold),
+                                        color = colors.ink, modifier = Modifier.padding(top = 6.dp),
+                                    )
+                                }
                             }
                             Text(
-                                mixtape.intro?.takeUnless {
-                                    it.removeSuffix(" 😉") == "My developer made me promise to keep his favourite songs a secret. He's pretty strict about that. But one song for you? I think I can risk it."
-                                }
-                                    ?: stringResource(R.string.sessions_liner_intro),
+                                trackMessageOverride(entry, mixtape.intro, first = index == 0)
+                                    ?: stringResource(defaultTrackMessageResource(entry.song.videoId)),
                                 style = OnboardingType.ui(13, lineHeight = 19),
                                 color = colors.secondary,
                                 modifier = Modifier.padding(top = 6.dp),
                             )
-                            mixtape.caption?.let { caption ->
-                                Text(caption, style = OnboardingType.ui(12), color = colors.mutedRose)
+                            if (index == 0) {
+                                mixtape.caption?.let { caption ->
+                                    Text(caption, style = OnboardingType.ui(12), color = colors.mutedRose)
+                                }
                             }
+                            val note = entry.note?.takeUnless {
+                                entry.song.videoId == "_Z6wxp-WPjw" && it == "He cares more than he shows. I have got proof."
+                            } ?: mixtape.labels["sessions_note_fallback"] ?: sessionText(
+                                TrackNoteResources[entry.song.videoId] ?: R.string.sessions_note_fallback,
+                            )
+                            Text(
+                                note, style = sessionsDisplay(16, 21, italic = true), color = colors.rose,
+                                modifier = Modifier.padding(top = 7.dp, bottom = 7.dp),
+                            )
                         }
-                        val note = entry.note?.takeUnless {
-                            entry.song.videoId == "_Z6wxp-WPjw" && it == "He cares more than he shows. I have got proof."
-                        } ?: mixtape.labels["sessions_note_fallback"] ?: sessionText(
-                            TrackNoteResources[entry.song.videoId] ?: R.string.sessions_note_fallback,
-                        )
-                        Text(
-                            note, style = sessionsDisplay(16, 21, italic = true), color = colors.rose,
-                            modifier = Modifier.padding(top = 9.dp, bottom = 7.dp),
-                        )
                     }
 
                     if (unavailable || party.controlsLocked) {
@@ -777,10 +850,26 @@ internal fun SecretMixtapeContent(
                         )
                     }
 
-                    if (mixtape.refreshFailed && !mixtape.hasSavedTracks) {
-                        TextButton(onClick = onRefresh, enabled = canNavigate && !preparing) {
-                            Text(stringResource(R.string.sessions_refresh_failed), color = colors.rose)
+                    if (newCollectionAvailable || mixtape.refreshFailed) {
+                        TextButton(onClick = onRefresh, enabled = canNavigate && !preparing && !refreshing) {
+                            Text(
+                                stringResource(
+                                    when {
+                                        refreshing -> R.string.polish_mixtape_refreshing
+                                        newCollectionAvailable -> R.string.polish_mixtape_new_collection
+                                        else -> R.string.polish_mixtape_retry
+                                    },
+                                ),
+                                color = if (refreshing) colors.secondary else colors.rose,
+                            )
                         }
+                    } else if (refreshing) {
+                        Text(
+                            stringResource(R.string.polish_mixtape_refreshing),
+                            style = OnboardingType.ui(12),
+                            color = colors.secondary,
+                            modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        )
                     }
                     if (party.inParty && !party.controlsLocked && entries.size > 1) {
                         val canIncludeRest = !isCurrent && page < entries.lastIndex
@@ -886,10 +975,33 @@ private fun SessionBody(
             val gap = height - top.height - bottom.height - art.height
             layout(bounds.maxWidth, height) {
                 top.placeRelative(0, 0)
-                art.placeRelative(0, top.height + gap * 3 / 5)
+                art.placeRelative(0, top.height + gap / 2)
                 bottom.placeRelative(0, height - bottom.height)
             }
         }
+    }
+}
+
+internal fun shouldReserveSleeveText(entries: List<MixtapeEntry>, intro: String?, caption: String?, title: String?): Boolean =
+    entries.size in 1..8 &&
+        entries.all { (it.message?.length ?: 0) <= 240 && (it.note?.length ?: 0) <= 180 } &&
+        listOfNotNull(intro, caption, title).sumOf { it.length } <= 240
+
+/** Keep navigation and artwork anchored through changes of title or message. */
+@Composable
+private fun SessionPageText(
+    page: Int,
+    count: Int,
+    reduceMotion: Boolean,
+    stable: Boolean,
+    centerVertically: Boolean,
+    content: @Composable (Int) -> Unit,
+) {
+    if (stable) {
+        TallestSessionBlock(page, count, reduceMotion, slide = true, centerVertically = centerVertically, content = content)
+    } else {
+        Crossfade(targetState = page, animationSpec = if (reduceMotion) snap() else tween(220),
+            label = "Sleeve text", content = content)
     }
 }
 
@@ -904,6 +1016,7 @@ internal fun TallestSessionBlock(
     count: Int,
     reduceMotion: Boolean,
     slide: Boolean = false,
+    centerVertically: Boolean = true,
     content: @Composable (Int) -> Unit,
 ) {
     val opacity = List(count) { index ->
@@ -929,7 +1042,7 @@ internal fun TallestSessionBlock(
             blocks.forEachIndexed { index, block ->
                 val fade = opacity[index].value
                 if (fade > 0f) {
-                    val y = (tallest - block.height) / 2
+                    val y = if (centerVertically) (tallest - block.height) / 2 else 0
                     block.placeRelativeWithLayer(0, y) {
                         alpha = fade
                         if (slide) translationY = (1f - fade) * 6.dp.toPx()
@@ -1009,7 +1122,7 @@ private fun SessionPlaybackButton(
     reduceMotion: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(17.dp)
+    val shape = RoundedCornerShape(MidnightTokens.artworkRadius)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(

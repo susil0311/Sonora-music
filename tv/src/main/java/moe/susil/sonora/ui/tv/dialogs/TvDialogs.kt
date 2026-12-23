@@ -112,6 +112,7 @@ import moe.susil.sonora.ui.tv.components.tvPlatter
 import moe.susil.sonora.ui.tv.display.TvRefreshRateController
 import moe.susil.sonora.ui.tv.display.TvRefreshRatePreference
 import moe.susil.sonora.ui.tv.personalization.AppThemeOption
+import moe.susil.sonora.ui.tv.theme.TvColors
 import moe.susil.sonora.ui.tv.theme.TvGlass
 import moe.susil.sonora.ui.tv.theme.TvType
 import kotlinx.coroutines.Dispatchers
@@ -350,7 +351,7 @@ private fun TvProfileSwitcher(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xF2111113)),
+                .background(TvColors.BackgroundElevated.copy(alpha = 0.95f)),
             contentAlignment = Alignment.Center,
         ) {
             Column(
@@ -818,7 +819,7 @@ private fun TvPinDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xF2111113))
+                .background(TvColors.BackgroundElevated.copy(alpha = 0.95f))
                 .onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
 
@@ -1135,7 +1136,7 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF141416)),
+                .background(TvColors.Surface),
         ) {
             Row(
                 modifier = Modifier

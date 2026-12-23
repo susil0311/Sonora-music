@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.MicExternalOn
 import androidx.compose.material.icons.rounded.Piano
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -216,8 +217,7 @@ private fun StemColumn(stems: Boolean, note: String?, onTouch: () -> Unit) {
             Text(
                 note,
                 color = Color.White.copy(alpha = 0.78f),
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
+                style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.End,
                 modifier = Modifier.widthIn(max = 240.dp),
             )

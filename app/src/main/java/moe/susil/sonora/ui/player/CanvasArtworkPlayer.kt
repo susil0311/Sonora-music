@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
@@ -647,7 +648,7 @@ internal fun AndroidCanvasArtworkPlayer(
             }
             if (nowPlaying) frame.setTextureOpacity(view, opacity) else view.alpha = opacity
         },
-        modifier = modifier.onSizeChanged { bounds = it },
+        modifier = modifier.graphicsLayer { clip = true }.onSizeChanged { bounds = it },
     )
 }
 

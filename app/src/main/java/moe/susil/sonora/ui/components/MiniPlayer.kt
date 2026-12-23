@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.R
 
 import androidx.compose.foundation.background
@@ -8,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -23,7 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,6 +54,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import androidx.compose.ui.platform.LocalContext
 import moe.susil.sonora.data.model.ROW_ART_PX
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.model.artworkAt
@@ -64,6 +69,8 @@ import moe.susil.sonora.ui.player.PlayerDock
 import moe.susil.sonora.ui.player.PlayerSkipGlyph
 import moe.susil.sonora.ui.player.PlayerSkipMotion
 import moe.susil.sonora.ui.player.rememberPlayerSkipMotion
+import moe.susil.sonora.ui.player.PlaybackLoadingGlyph
+import moe.susil.sonora.ui.player.shouldShowPlaybackLoading
 import moe.susil.sonora.ui.player.PlayerPlayPauseGlyph
 import moe.susil.sonora.ui.player.rememberPlayerPlayPauseMotion
 import moe.susil.sonora.ui.player.AndroidMusicVideo
@@ -82,41 +89,26 @@ import kotlin.math.sqrt
  * The transport buttons' touch target. Material's default 48dp is what a bar
  * this slim is really made of, so it sets the height on its own.
  */
-private val GLYPH_SLOT = 40.dp
+private val GLYPH_SLOT = 44.dp
 
 /**
  * The play and skip glyphs themselves.
  *
- * Deliberately grown inside [GLYPH_SLOT] rather than by growing the slot: the
- * slot is level with the 40dp artwork opposite it, and it is the taller of the
- * two that sets the row's height — so a bigger slot would make the whole bar
- * taller, which is not what a bigger glyph is being asked for. At 32 there is
- * still 4dp of clearance to the slot's edge on every side.
+ * Deliberately grown inside [GLYPH_SLOT] rather than by growing the bar: the
+ * artwork stays 40dp while the slot gains 4dp of touch area with no visual change.
  */
 private val GLYPH_SIZE = 32.dp
 
-/** The spinner that stands in for the play glyph, kept in proportion to it. */
-private val SPINNER_SIZE = 22.dp
-
 /**
  * The gap between the two transport controls.
- *
- * Material asks for at least 8dp between adjacent touch targets, and these had
- * none: two [GLYPH_SLOT] boxes sharing an edge, so the boundary between "pause"
- * and "skip" was a line with nothing either side of it. What space there looked
- * to be was only the margin each glyph keeps inside its own slot, and a thumb
- * lands on a target's edge far more often than it lands on a glyph's.
- *
- * Taken from the title's width rather than the bar's height, so nothing above
- * or below it moves.
  */
-private val TRANSPORT_GAP = 8.dp
+private val TRANSPORT_GAP = 4.dp
 
 /**
- * Vertical padding, which with the 40dp artwork sets the bar's height at 56dp
+ * Vertical padding, which with the 44dp touch slot keeps the bar's height at 56dp
  * and so its pill radius at 28.
  */
-private val ROW_PADDING_VERTICAL = 8.dp
+private val ROW_PADDING_VERTICAL = 6.dp
 
 /**
  * Horizontal padding, deliberately larger than the vertical.
@@ -138,7 +130,7 @@ private val ROW_PADDING_HORIZONTAL = 12.dp
  * height happens to be — so that constraint is gone and the artwork can go
  * back to matching [SongRow].
  */
-private val ART_CORNER = 8.dp
+private val ART_CORNER = MidnightTokens.thumbnailRadius
 
 /** Distance that makes a horizontal drag an intentional track change. */
 private val TRACK_SWIPE_THRESHOLD = 72.dp
@@ -222,6 +214,8 @@ internal fun Modifier.miniPlayerGestures(
     // Playback state updates can recompose the bar while a finger is down.
     // Keep the gesture coroutine alive through those updates while still
     // dispatching to the latest controller callbacks when the drag finishes.
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val currentReduceMotion by rememberUpdatedState(reduceAnimation)
     val currentPull by rememberUpdatedState(pull)
     val currentOnNext by rememberUpdatedState(onNext)
     val currentOnPrevious by rememberUpdatedState(onPrevious)
@@ -302,6 +296,10 @@ internal fun Modifier.miniPlayerGestures(
             // Let go, the bar springs home: under the player on its way up, or
             // in full view if the pull fell short and the player went back.
             val from = lift.floatValue
+            if (currentReduceMotion) {
+                lift.floatValue = 0f
+                return@awaitEachGesture
+            }
             settle[0] = scope.launch {
                 animate(
                     initialValue = from,
@@ -370,6 +368,7 @@ fun MiniPlayer(
     animationsActive: Boolean = true,
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
+    allowTransportWhileLoading: Boolean = true,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
@@ -413,7 +412,7 @@ fun MiniPlayer(
                     )
                 },
             )
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
             // its own confirmation. The glyphs on it still buzz.
@@ -433,6 +432,7 @@ fun MiniPlayer(
             val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
             val artWidth by animateDpAsState(
                 targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else 40.dp,
+                animationSpec = if (reduceAnimation || !animationsActive) snap() else spring(),
                 label = "miniArtWidth",
             )
             Box(
@@ -443,7 +443,7 @@ fun MiniPlayer(
                     .thumbnailBorder(RoundedCornerShape(ART_CORNER))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                MiniPlayerArtwork(song, autoMixArtwork)
+                MiniPlayerArtwork(song, autoMixArtwork, reduceMotion = reduceAnimation)
                 // A music video keeps playing in the cover's place, cropped to
                 // it, as the web player's mini player does — the full player,
                 // when it is up, takes the picture over.
@@ -475,30 +475,33 @@ fun MiniPlayer(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (isLoading) {
-                Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onBackground,
+            val showLoading = shouldShowPlaybackLoading(isLoading, isPlaying, allowTransportWhileLoading)
+            val transportEnabled = !isLoading || allowTransportWhileLoading
+            val actionLabel = stringResource(if (isPlaying) R.string.pause else R.string.play)
+            IconButton(
+                onClick = {
+                    haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                    if (!showLoading) playPauseMotion.onTap()
+                    onPlayPause()
+                },
+                enabled = transportEnabled,
+                modifier = Modifier.size(GLYPH_SLOT),
+            ) {
+                if (showLoading) {
+                    PlaybackLoadingGlyph(
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        size = 22.dp,
                         strokeWidth = 2.dp,
-                        modifier = Modifier.size(SPINNER_SIZE),
+                        actionLabel = actionLabel.takeIf { transportEnabled },
                     )
-                }
-            } else {
-                IconButton(
-                    onClick = {
-                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                        playPauseMotion.onTap()
-                        onPlayPause()
-                    },
-                    modifier = Modifier.size(GLYPH_SLOT),
-                ) {
+                } else {
                     PlayerPlayPauseGlyph(
                         motion = playPauseMotion,
                         play = Icons.Rounded.PlayArrow,
                         pause = Icons.Rounded.Pause,
                         playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
                         pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
-                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                        contentDescription = actionLabel,
                         tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(GLYPH_SIZE),
                     )
@@ -527,13 +530,23 @@ fun MiniPlayer(
 }
 
 @Composable
-internal fun MiniPlayerArtwork(song: Song, autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?) {
+internal fun MiniPlayerArtwork(
+    song: Song,
+    autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
+    reduceMotion: Boolean,
+) {
     val model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX)
     val modifier = Modifier.fillMaxSize()
     if (autoMixArtwork != null) {
         autoMixArtwork(model, modifier)
     } else {
-        AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+        // Respect the loader's low-memory policy, and don't change the
+        // image request just because the expanded player covers this bar.
+        val context = LocalContext.current
+        val request = remember(context, model, reduceMotion) {
+            if (reduceMotion) ImageRequest.Builder(context).data(model).crossfade(false).build() else model
+        }
+        AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
     }
 }
 

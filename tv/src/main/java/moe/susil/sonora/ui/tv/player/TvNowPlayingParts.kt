@@ -647,6 +647,7 @@ private fun TvQualityLine(showStats: Boolean, modifier: Modifier = Modifier) {
     val stats = snapshot ?: return
     val label = when {
         stats.isDolbyAtmos -> "Dolby Atmos"
+        stats.playbackReduced -> "Reduced playback quality"
         stats.isHiRes -> "Hi-Res Lossless"
         stats.isLossless -> "Lossless"
         else -> null
@@ -710,7 +711,7 @@ private fun streamDetail(s: NerdStats.Snapshot): String {
         rate != null -> khz(rate)
         else -> null
     }
-    val bitrate = s.bitrateKbps?.takeIf { it > 0 }?.let { "$it kbps" }
+    val bitrate = s.qualityBitrateLabel
     return listOfNotNull(codec, format, bitrate, s.sourceName).joinToString(" · ")
 }
 

@@ -11,6 +11,9 @@ import moe.susil.sonora.playback.AudioCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
@@ -267,6 +270,42 @@ object VersionAudioAligner {
      * the same order when it declares the head ready, so what the wait calls
      * ready is what gets opened here.
      */
+    /**
+     * Align two exact cached renditions of the same song near the handoff,
+     * never a different sibling picked by track ID. A weak match is ignored.
+     */
+    suspend fun alignRenditions(source: Uri, target: Uri, positionMs: Long): Long? =
+        withContext(Dispatchers.IO) {
+            val sourceDs = AudioCache.headMediaDataSource(source) ?: return@withContext null
+            val targetDs = AudioCache.headMediaDataSource(target)
+            if (targetDs == null) {
+                safeClose(sourceDs)
+                return@withContext null
+            }
+            try {
+                val start = (positionMs / 1000.0).coerceAtLeast(0.0)
+                val job = currentCoroutineContext()
+                val first = AudioDecoder.decodeRegion(sourceDs, start, start + 6.0) { !job.isActive }
+                    ?: return@withContext null
+                val second = AudioDecoder.decodeRegion(targetDs, start, start + 6.0) { !job.isActive }
+                    ?: return@withContext null
+                val a = computeEnergyEnvelope(first.first.samples, first.first.sampleRate)
+                val b = computeEnergyEnvelope(second.first.samples, second.first.sampleRate)
+                val match = crossCorrelate(a, b, maxLagSec = 2.0)
+                if (match.confidence < 0.72 || match.lagFrames == match.floor ||
+                    match.lagFrames == match.ceiling) return@withContext null
+                val offset = (match.lagFrames * HOP_MS + (second.second - first.second) * 1000).toLong()
+                offset.takeIf { kotlin.math.abs(it) <= 2_000L }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } finally {
+                safeClose(sourceDs)
+                safeClose(targetDs)
+            }
+        }
+
     private fun openDataSource(context: Context, song: Song): MediaDataSource? {
         song.localUri?.let { local ->
             val uri = Uri.parse(local)

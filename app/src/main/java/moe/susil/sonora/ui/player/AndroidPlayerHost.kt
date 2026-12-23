@@ -2,6 +2,7 @@ package moe.susil.sonora.ui.player
 
 import moe.susil.sonora.wear.WearBridge
 import moe.susil.sonora.connect.LanConnect
+import android.app.ActivityManager
 import android.content.Context
 import android.database.ContentObserver
 import android.media.AudioManager
@@ -61,6 +62,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val main = Handler(Looper.getMainLooper())
 
+    override val allowArtworkCrossfade: Boolean =
+        (app.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice != true
+
     override val autoMixVisualState get() = AutoMixVisualFeed.state
 
     override fun onAutoMixScrubIntent() = AutoMixVisualFeed.cancel()
@@ -85,7 +89,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val fullBleedArtwork get() = AppSettings.fullBleedArtwork
         override val portraitCoverArt get() = AppSettings.portraitCoverArt
         override val showTotalDuration get() = AppSettings.showTotalDuration
-        override val showPlayerActionLabels get() = AppSettings.showPlayerActionLabels
         override val hideSongStatus get() = AppSettings.hideSongStatus
         override val hideLyricsPreview get() = AppSettings.hideLyricsPreview
         override val showQueueHistory get() = AppSettings.showQueueHistory
@@ -95,7 +98,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val lastPlayerScreen get() = AppSettings.lastPlayerScreen
         override val playerTheme get() = AppSettings.playerTheme
         override val lyricsBlur get() = AppSettings.lyricsBlur
-        override val smoothLyricsScrolling get() = AppSettings.smoothLyricsScrolling
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder
         override val meteredConnection get() = AppSettings.meteredConnection

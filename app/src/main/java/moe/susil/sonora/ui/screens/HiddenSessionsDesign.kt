@@ -44,25 +44,25 @@ internal data class SessionsColors(
 )
 
 private val DarkSessions = SessionsColors(
-    paper = Color(0xFF151014),
-    panel = Color(0xFF21171D),
-    ink = Color(0xFFF8F3E9),
-    secondary = Color(0xFFB7A8AE),
+    paper = Color(0xFF0D0D0F),
+    panel = Color(0xFF1C1C20),
+    ink = Color(0xFFF5F3EF),
+    secondary = Color(0xFFB5B0B3),
     rose = Color(0xFFDDA5B4),
     mutedRose = Color(0xFFC48C9D),
-    rule = Color(0xFF3D2B35),
-    wash = Color(0xFF391923),
+    rule = Color(0xFF38383F),
+    wash = Color(0xFF30272B),
 )
 
 private val LightSessions = SessionsColors(
-    paper = Color(0xFFFAF5ED),
-    panel = Color(0xFFF0E3E4),
-    ink = Color(0xFF28181F),
-    secondary = Color(0xFF69535D),
+    paper = Color(0xFFF5F3EF),
+    panel = Color(0xFFEDE9E3),
+    ink = Color(0xFF222125),
+    secondary = Color(0xFF625F63),
     rose = Color(0xFF8F2945),
     mutedRose = Color(0xFF825165),
-    rule = Color(0xFFD9C5C8),
-    wash = Color(0xFFF1DCE2),
+    rule = Color(0xFFD9D3CD),
+    wash = Color(0xFFEDE1DF),
 )
 
 private val CollectionMono = FontFamily(Font(R.font.sessions_ibm_plex_mono_medium, FontWeight.Medium))

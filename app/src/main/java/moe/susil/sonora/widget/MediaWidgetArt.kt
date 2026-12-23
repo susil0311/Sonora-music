@@ -94,9 +94,10 @@ internal object MediaWidgetArt {
         bandPx: Int,
         key: String?,
         cornerRadiusPx: Float,
+        palette: WidgetPalette = WidgetPalette.ARTWORK,
     ): Bitmap {
-        peek(key, widthPx, heightPx, bandPx)?.let { return it }
-        val cacheKey = key?.let { cacheKey(it, widthPx, heightPx, bandPx) }
+        peek(key, widthPx, heightPx, bandPx, palette)?.let { return it }
+        val cacheKey = key?.let { cacheKey(it, widthPx, heightPx, bandPx, palette) }
 
         val cover = if (isCoolingOff(key)) null else loadArtwork(context, artworkUrl, maxOf(widthPx, heightPx))
         // A cover that was asked for and didn't arrive is a failure, not an
@@ -118,6 +119,7 @@ internal object MediaWidgetArt {
         // untouched.
         val blurRegion = (bandPx * BLUR_REGION_SCALE).coerceIn(1, heightPx)
         canvas.blurBottom(composed, blurRegion, bandPx)
+        canvas.drawColor(palette.tint)
         canvas.scrimBottom(bandPx)
 
         val rounded = composed.withRoundedCorners(cornerRadiusPx)
@@ -136,8 +138,8 @@ internal object MediaWidgetArt {
      * two shows: a play/pause tap — which changes one glyph and nothing else —
      * would blink the cover away and back again.
      */
-    fun peek(key: String?, widthPx: Int, heightPx: Int, bandPx: Int): Bitmap? =
-        key?.let { composites[cacheKey(it, widthPx, heightPx, bandPx)] }?.takeIf { !it.isRecycled }
+    fun peek(key: String?, widthPx: Int, heightPx: Int, bandPx: Int, palette: WidgetPalette = WidgetPalette.ARTWORK): Bitmap? =
+        key?.let { composites[cacheKey(it, widthPx, heightPx, bandPx, palette)] }?.takeIf { !it.isRecycled }
 
     /**
      * The cover cut to a [sizePx] circle, for the 4×1 widget.
@@ -182,8 +184,8 @@ internal object MediaWidgetArt {
      * this hard it has none, so sampling it up is invisible. Null key or a
      * failed cover gives the placeholder gradient, uncached.
      */
-    suspend fun pill(context: Context, artworkUrl: String?, widthPx: Int, heightPx: Int, key: String?): Bitmap {
-        key?.let { peekPill(it, widthPx, heightPx) }?.let { return it }
+    suspend fun pill(context: Context, artworkUrl: String?, widthPx: Int, heightPx: Int, key: String?, palette: WidgetPalette = WidgetPalette.ARTWORK): Bitmap {
+        key?.let { peekPill(it, widthPx, heightPx, palette) }?.let { return it }
         val cover = if (key == null || isCoolingOff(key)) null else loadArtwork(context, artworkUrl, ROW_ART_PX)
         val failed = cover == null && !artworkUrl.isNullOrBlank()
         if (failed && key != null) failures[key] = SystemClock.elapsedRealtime()
@@ -215,6 +217,7 @@ internal object MediaWidgetArt {
             )
             small.recycle()
         }
+        canvas.drawColor(palette.tint)
         // Heavier than the player's 6–30%: that backdrop carries large type,
         // this one a 16sp title and thin glyphs, over sleeves that can be white.
         canvas.drawRect(
@@ -234,15 +237,15 @@ internal object MediaWidgetArt {
         // the home screen rather than being pasted over it.
         val rounded = composed.withRoundedCorners(heightPx / 2f, PILL_ALPHA)
         composed.recycle()
-        if (!failed && key != null) composites.put(pillKey(key, widthPx, heightPx), rounded)
+        if (!failed && key != null) composites.put(pillKey(key, widthPx, heightPx, palette), rounded)
         return rounded
     }
 
     /** [pill]'s result if it has already been drawn. @see peek */
-    fun peekPill(key: String, widthPx: Int, heightPx: Int): Bitmap? =
-        composites[pillKey(key, widthPx, heightPx)]?.takeIf { !it.isRecycled }
+    fun peekPill(key: String, widthPx: Int, heightPx: Int, palette: WidgetPalette = WidgetPalette.ARTWORK): Bitmap? =
+        composites[pillKey(key, widthPx, heightPx, palette)]?.takeIf { !it.isRecycled }
 
-    private fun pillKey(key: String, widthPx: Int, heightPx: Int) = "pill|$key|$widthPx|$heightPx"
+    private fun pillKey(key: String, widthPx: Int, heightPx: Int, palette: WidgetPalette) = "pill|$key|$widthPx|$heightPx|${palette.name}"
 
     /** Drops every remembered composite — the last widget has just been removed. */
     fun clear() {
@@ -273,8 +276,8 @@ internal object MediaWidgetArt {
         return false
     }
 
-    private fun cacheKey(key: String, widthPx: Int, heightPx: Int, bandPx: Int) =
-        "$key|$widthPx|$heightPx|$bandPx"
+    private fun cacheKey(key: String, widthPx: Int, heightPx: Int, bandPx: Int, palette: WidgetPalette) =
+        "$key|$widthPx|$heightPx|$bandPx|${palette.name}"
 
     // ---- artwork ----
 

@@ -31,4 +31,12 @@ internal class ShortLivedCache<K, V>(
     fun put(key: K, value: V) {
         entries[key] = Entry(value, now())
     }
+
+    @Synchronized
+    fun remove(key: K) {
+        entries.remove(key)
+    }
+
+    @Synchronized
+    fun clear() = entries.clear()
 }

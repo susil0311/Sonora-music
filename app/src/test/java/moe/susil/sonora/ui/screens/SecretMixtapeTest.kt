@@ -10,6 +10,15 @@ import org.junit.Test
 
 class SecretMixtapeTest {
     @Test
+    fun `stable sleeves are bounded for long remote collections`() {
+        val entries = SecretMixtapeState().entries
+        assertEquals(true, shouldReserveSleeveText(entries, null, null, null))
+        assertEquals(false, shouldReserveSleeveText(List(9) { entries.first() }, null, null, null))
+        assertEquals(false, shouldReserveSleeveText(listOf(entries.first().copy(message = "a".repeat(241))), null, null, null))
+        assertEquals(false, shouldReserveSleeveText(entries, "a".repeat(241), null, null))
+    }
+
+    @Test
     fun `sleeve removes only trailing soundtrack credits`() {
         assertEquals("Song", sessionDisplayTitle("""Song (From "Bheema")"""))
         assertEquals("Song", sessionDisplayTitle("Song [from “Bheema”]"))
@@ -67,7 +76,7 @@ class SecretMixtapeTest {
               "intro": "Custom intro",
               "caption": "Custom caption",
               "tracks": [
-                { "videoId": "abc123def45", "title": "Track One", "artist": "Artist A", "note": "Track note" },
+                { "videoId": "abc123def45", "title": "Track One", "artist": "Artist A", "note": "Track note", "message": " A private message " },
                 { "videoId": "   ", "title": "Skipped", "artist": "Nobody" },
                 { "videoId": "xyz987uvw65", "title": "Track Two", "artist": "Artist B" }
               ]
@@ -80,7 +89,23 @@ class SecretMixtapeTest {
         assertEquals(2, parsed.entries.size)
         assertEquals("abc123def45", parsed.entries[0].song.videoId)
         assertEquals("Track note", parsed.entries[0].note)
+        assertEquals("A private message", parsed.entries[0].message)
         assertNull(parsed.entries[1].note)
+        assertNull(parsed.entries[1].message)
+    }
+
+    @Test
+    fun `every built-in song has a unique long message and custom edits win`() {
+        val tape = SecretMixtapeState()
+        val resources = tape.entries.map { defaultTrackMessageResource(it.song.videoId) }
+        assertEquals(5, resources.distinct().size)
+        val first = tape.entries.first()
+        val next = tape.entries[1]
+        assertEquals("Collection introduction", trackMessageOverride(first, "Collection introduction", true))
+        assertNull(trackMessageOverride(next, "Collection introduction", false))
+        assertEquals("Private message", trackMessageOverride(next.copy(message = "Private message"), "Collection introduction", false))
+        assertEquals("Private message", trackMessageOverride(first.copy(message = "Private message"), "Collection introduction", true))
+        assertNull(trackMessageOverride(first, "I was supposed to keep these songs a secret. But I think I can trust you.", true))
     }
 
     @Test
@@ -240,5 +265,31 @@ class SecretMixtapeTest {
         assertNull(profileUrl("http://example.com/portrait.jpg"))
         assertNull(profileUrl("https://example.org/sonora", "t.me"))
         assertNull(profileUrl("https://instagram.com/music/a", "instagram.com"))
+    }
+
+    @Test
+    fun `reopening reuses artwork but still fetches current remote text`() = runBlocking {
+        val endpoint = "https://warm-mixtape.example.org"
+        var reads = 0
+        var artworkReads = 0
+        val id = "abc123def45"
+        suspend fun refresh(title: String) {
+            SecretMixtapeRepository.preload(endpointUrl = endpoint, fetchRemote = {
+                reads++
+                """{"title":"$title","tracks":[{"videoId":"$id"}]}"""
+            })
+        }
+        refresh("First")
+        val snapshot = SecretMixtapeRepository.state.value
+        val cover = Song(id, "Song", "Artist", "cover")
+        SecretMixtapeRepository.loadArtwork(snapshot, { artworkReads++; cover }) { }
+        val batches = mutableListOf<Map<String, Song>>()
+        SecretMixtapeRepository.loadArtwork(snapshot, { artworkReads++; cover }) { batches += it }
+        assertEquals(1, artworkReads)
+        assertEquals(mapOf(id to cover), batches.single())
+        refresh("New text")
+        assertEquals(2, reads)
+        assertEquals("New text", SecretMixtapeRepository.state.value.title)
+        assertEquals(cover, SecretMixtapeRepository.state.value.metadata[id])
     }
 }

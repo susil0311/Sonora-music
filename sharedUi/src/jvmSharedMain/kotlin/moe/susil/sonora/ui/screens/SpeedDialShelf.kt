@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +45,7 @@ import moe.susil.sonora.ui.components.ShimmerBox
 import moe.susil.sonora.ui.components.ShelfRow
 import moe.susil.sonora.ui.components.contextClick
 import moe.susil.sonora.ui.components.longPressMenuClickable
+import moe.susil.sonora.ui.components.pressScale
 import moe.susil.sonora.ui.components.thumbnailBorder
 
 /** Tiles stacked in each column of the grid. */
@@ -55,7 +58,7 @@ private const val SPEED_DIAL_ROWS = 3
 private const val SPEED_DIAL_COLUMNS_IN_VIEW = 3.35f
 
 private val SPEED_DIAL_GAP = 8.dp
-private val SPEED_DIAL_TILE_SHAPE = RoundedCornerShape(10.dp)
+private val SPEED_DIAL_TILE_SHAPE = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius)
 
 /**
  * The largest a tile is let get. A phone in portrait never reaches it; on a
@@ -119,17 +122,25 @@ internal fun SpeedDialShelf(
     currentSong: Song?,
     isPlaying: Boolean,
 ) {
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
         SectionHeader(title, large = true)
-        val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
         val columns = remember(shelf.items) { shelf.items.chunked(SPEED_DIAL_ROWS) }
+        val columnKeys = remember(shelf.items) {
+            shelfCardKeys(shelf.items).chunked(SPEED_DIAL_ROWS).map { it.first() }
+        }
         BoxWithConstraints {
             val tile = speedDialTileSize(maxWidth)
             ShelfRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(SPEED_DIAL_GAP),
             ) {
-                items(columns, contentType = { "speed-dial-column" }) { column ->
+                items(
+                    count = columns.size,
+                    key = { columnKeys[it] },
+                    contentType = { "speed-dial-column" },
+                ) { index ->
+                    val column = columns[index]
                     Column(verticalArrangement = Arrangement.spacedBy(SPEED_DIAL_GAP)) {
                         column.forEach { item ->
                             SpeedDialTile(
@@ -154,7 +165,7 @@ internal fun SpeedDialShelf(
  */
 fun LazyListScope.speedDialSkeleton() {
     item(key = "skeleton:speed-dial") {
-        Column(Modifier.padding(bottom = 26.dp)) {
+        Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
             SectionHeaderSkeleton()
             BoxWithConstraints {
                 val tile = speedDialTileSize(maxWidth)
@@ -186,13 +197,19 @@ private fun SpeedDialTile(
     onLongPress: (() -> Unit)?,
     showPlaying: Boolean,
 ) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
         modifier = Modifier
             .size(size)
+            .pressScale(interaction)
             .clip(SPEED_DIAL_TILE_SHAPE)
             .thumbnailBorder(SPEED_DIAL_TILE_SHAPE)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+                interactionSource = interaction,
+            )
             .contextClick(onLongPress),
     ) {
         AsyncImage(

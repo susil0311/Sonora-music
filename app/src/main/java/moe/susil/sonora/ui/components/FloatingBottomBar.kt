@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.MidnightTokens
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,6 +45,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -79,10 +85,10 @@ data class BottomTab(
 internal val PILL_INSET = 4.dp
 
 /**
- * The tab bar's margin at either side of the screen: Apple's is 19pt, wider
- * than the page's own [BAR_GUTTER].
+ * The tab bar's margin at either side of the screen, matched to [BAR_GUTTER]
+ * so the MiniPlayer and tab pill share one crisp vertical edge.
  */
-internal val NAV_BAR_GUTTER = 19.dp
+internal val NAV_BAR_GUTTER = BAR_GUTTER
 
 /**
  * How far above [floatingBarInsets] the bar sits: on a gesture inset of 15dp
@@ -267,7 +273,7 @@ fun FloatingBottomBar(
                     )
                 },
             )
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, pillShape)
+            .border(GLASS_EDGE_WIDTH, if (useGlass && !reduceDynamicBlur) glassEdgeColor() else MaterialTheme.colorScheme.outlineVariant, pillShape)
             .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
     ) {
         if (tabWidthPx > 0f) {
@@ -381,13 +387,14 @@ private fun BottomBarItem(
         label = "tabScale",
     )
     val haptics = rememberHaptics()
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val tint by animateColorAsState(
         targetValue = if (selected) {
-            selectedTint ?: MaterialTheme.colorScheme.primary
+            selectedTint ?: MidnightTokens.brandAccent(MaterialTheme.colorScheme.surface)
         } else {
             unselectedTint ?: MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = tween(200),
+        animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs),
         label = "tabTint",
     )
 
@@ -395,6 +402,10 @@ private fun BottomBarItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .clip(RoundedCornerShape(percent = 50))
+            .semantics {
+                this.selected = selected
+                this.role = Role.Tab
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -410,7 +421,7 @@ private fun BottomBarItem(
     ) {
         Icon(
             imageVector = tab.icon,
-            contentDescription = tab.label,
+            contentDescription = null,
             tint = tint,
             modifier = Modifier
                 .size(TAB_ICON_SIZE)

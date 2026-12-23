@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
 
 /** Sonora's own colours, for when there is no cover to take them from. */
-val BrandMesh = listOf(Color(0xFFFA2D48), Color(0xFF7B2FF7), Color(0xFFFF7A45), Color(0xFF2E1A8A))
+val BrandMesh = listOf(Color(0xFF4A362C), Color(0xFF2E2A33), Color(0xFF6B5344), Color(0xFF1A191E))
 
 /**
  * The phone player's backdrop, sized for a watch.

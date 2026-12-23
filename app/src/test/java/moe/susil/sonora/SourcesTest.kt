@@ -668,6 +668,29 @@ class SourcesTest {
     }
 
     @Test
+    fun `YouTube-only playback does not search disabled alternate sources`() {
+        val youtube = SourceConfig(kind = SourceKind.YOUTUBE)
+        val jio = SourceConfig(kind = SourceKind.JIOSAAVN, enabled = false)
+        val addon = SourceConfig(kind = SourceKind.ADDON, baseUrl = "https://addon.example", enabled = false)
+        val configs = listOf(
+            addon, jio,
+            SourceConfig(kind = SourceKind.MORNYE_JIOSAAVN, enabled = false),
+            SourceConfig(kind = SourceKind.QOBUZ_EXTENSION, enabled = false),
+            SourceConfig(kind = SourceKind.LOSSLESS_FLAC_EXTENSION, enabled = false),
+            youtube,
+        )
+        fun hasAlternative(configs: List<SourceConfig>): Boolean =
+            SourceResolver.hasSourceAboveYouTube(
+                SourceRegistry.enabledConfigs(configs).sortedBy { it.kind.rank }.map { it.kind },
+            )
+
+        assertFalse(hasAlternative(configs))
+        assertFalse(hasAlternative(listOf(youtube)))
+        assertTrue(hasAlternative(listOf(addon, jio.copy(enabled = true), youtube)))
+        assertTrue(hasAlternative(listOf(addon.copy(enabled = true), jio, youtube)))
+    }
+
+    @Test
     fun `JioSaavn upgrades a parameterized 96kbps CDN URL without losing its query`() {
         val url = "https://aac.saavncdn.com/871/song_96.mp4?Expires=123&Signature=abc"
 
@@ -1161,7 +1184,9 @@ class SourcesTest {
         override val displayName: String,
         private val answerAfterMs: Long,
         private val format: StreamFormat?,
-        override val kind: SourceKind = SourceKind.JIOSAAVN,
+        override val kind: SourceKind = if (displayName.contains("JioSaavn", ignoreCase = true)) {
+            SourceKind.JIOSAAVN
+        } else SourceKind.ADDON,
         private val candidates: List<Song>? = null,
     ) : MusicSource {
         override val configId = displayName
@@ -1207,10 +1232,10 @@ class SourcesTest {
     /** A source holding several rows, each streaming its own format. */
     private class RowSource(
         private val rows: List<Pair<Song, StreamFormat>>,
+        override val kind: SourceKind = SourceKind.ADDON,
     ) : MusicSource {
         override val displayName = "Soundlink"
         override val configId = displayName
-        override val kind = SourceKind.ADDON
 
         override suspend fun health() = SourceHealth.Ok()
 
@@ -1241,6 +1266,25 @@ class SourcesTest {
                 StreamFormat("flac", sampleRateHz = 192_000, bitDepth = 24),
         ),
     )
+
+    @Test
+    fun `Saavn keeps searching for 320 after a matched 160 rendition`() = runBlocking {
+        val source = RowSource(
+            listOf(
+                song(RACE_TITLE, RACE_ARTIST, "2:00").copy(videoId = "standard") to
+                    StreamFormat("aac", kbps = 160),
+                song(RACE_TITLE, RACE_ARTIST, "2:00").copy(videoId = "high") to
+                    StreamFormat("aac", kbps = 320),
+            ),
+            kind = SourceKind.MORNYE_JIOSAAVN,
+        )
+        val (_, stream) = SourceResolver.bestAcross(
+            listOf(source), raceTarget(), StreamRequest.Lossless,
+            waitForAll = true, strictLength = true,
+        )!!
+        assertEquals(320, stream.format.kbps)
+        assertTrue(stream.belowRequest)
+    }
 
     private val takeOnMe = TrackMatcher.Target("Take on Me", "a-ha", durationSec = 225)
 
@@ -1387,6 +1431,19 @@ class SourcesTest {
             listOf(empty, holder), raceTarget(), StreamRequest.Lossless,
         )!!
         assertEquals("JioSaavn", source.displayName)
+    }
+
+    @Test
+    fun `patient deadline preserves available fallback and cancels slow source`() = runBlocking {
+        val slow = FakeSource("Slow FLAC", answerAfterMs = 5_000, format = StreamFormat("flac"))
+        val quick = FakeSource("Quick AAC", answerAfterMs = 5, format = StreamFormat("mp4", kbps = 320))
+        val (source, stream) = SourceResolver.bestAcross(
+            listOf(slow, quick), raceTarget(), StreamRequest.Lossless,
+            waitForAll = true, timeoutMs = 500,
+        )!!
+        assertEquals("Quick AAC", source.displayName)
+        assertEquals("mp4", stream.format.codec)
+        assertTrue(slow.cancelled)
     }
 
     /** Nobody has it: the race ends when the last source has said so. */

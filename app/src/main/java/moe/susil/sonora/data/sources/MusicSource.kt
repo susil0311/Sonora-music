@@ -52,7 +52,11 @@ data class SourceStream(
      * reproduces the stream already playing.
      */
     val sourceConfigId: String? = null,
-)
+    /** A provider-supplied expiration time, when known. */
+    val expiresAtMs: Long? = null,
+) {
+    fun freshAt(nowMs: Long): Boolean = expiresAtMs?.let { it > nowMs + 15_000L } != false
+}
 
 /**
  * How much of the stream the caller is willing to pay for.

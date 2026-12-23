@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.widget.Toast
@@ -18,6 +19,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import moe.susil.sonora.ui.startup.SonoraSplash
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.AnimatedVisibility
@@ -25,11 +28,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +80,8 @@ import androidx.compose.material.icons.rounded.Upgrade
 import moe.susil.sonora.data.listentogether.ServerConnectionState
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -107,6 +110,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -180,6 +184,7 @@ import moe.susil.sonora.ui.components.handleDacVolumeKey
 import moe.susil.sonora.ui.components.VolumeHud
 import moe.susil.sonora.ui.navigation.AppDestination
 import moe.susil.sonora.ui.navigation.AppRoute
+import moe.susil.sonora.ui.navigation.navigationTransition
 import moe.susil.sonora.ui.screens.EqualizerPresetPage
 import moe.susil.sonora.ui.screens.SettingsChoicePage
 import moe.susil.sonora.ui.components.SpotifyImportAlert
@@ -212,6 +217,15 @@ import moe.susil.sonora.ui.screens.SpotifyCanvasAuthScreen
 import moe.susil.sonora.ui.screens.SpotifyLibraryScreen
 import moe.susil.sonora.data.spotify.SPOTIFY_PAGE_PREFIX
 import moe.susil.sonora.playback.AudioCache
+import moe.susil.sonora.playback.BoundedContextRequests
+import moe.susil.sonora.playback.playbackQueueRequests
+import moe.susil.sonora.playback.cancelPendingPlaybackSelection
+import moe.susil.sonora.playback.StableSessionPlayer
+import moe.susil.sonora.playback.PrivateRoomPlayback
+import moe.susil.sonora.playback.isDeviceFile
+import moe.susil.sonora.playback.isDeviceFileId
+import moe.susil.sonora.playback.needsPrivatePlaybackConfirmation
+import moe.susil.sonora.playback.privateDeviceQueue
 import moe.susil.sonora.playback.LinkRequest
 import moe.susil.sonora.playback.MusicLink
 import moe.susil.sonora.playback.OriginalVersion
@@ -240,6 +254,7 @@ import moe.susil.sonora.playback.fromAutoplay
 import moe.susil.sonora.playback.hasYouTubeOriginal
 import moe.susil.sonora.playback.loadAutoplayTracks
 import moe.susil.sonora.playback.playSongs
+import moe.susil.sonora.playback.playbackRequested
 import moe.susil.sonora.playback.BoundedQueuePlanner
 import moe.susil.sonora.playback.playBoundedContext
 import moe.susil.sonora.playback.contextEntryKey
@@ -311,6 +326,8 @@ import moe.susil.sonora.ui.components.QueueActionNoticeHost
 import moe.susil.sonora.ui.components.TopBarAccountButton
 import moe.susil.sonora.ui.screens.SegmentedControl
 import moe.susil.sonora.ui.components.SearchField
+import moe.susil.sonora.ui.components.RecognitionDiscoveryCard
+import moe.susil.sonora.ui.components.RecognitionHost
 import moe.susil.sonora.sharedui.resources.Res as SharedRes
 import moe.susil.sonora.sharedui.resources.search_hint
 import moe.susil.sonora.sharedui.resources.search_addons_hint
@@ -386,6 +403,7 @@ import moe.susil.sonora.data.toGroup
 import moe.susil.sonora.data.settings.LibraryViewType
 import moe.susil.sonora.data.settings.LocalMusicSort
 import moe.susil.sonora.ui.screens.AboutScreen
+import moe.susil.sonora.ui.screens.SupportReminderHost
 import moe.susil.sonora.ui.screens.SupportScreen
 import moe.susil.sonora.ui.screens.HomeScreen
 import moe.susil.sonora.ui.screens.MixesScreen
@@ -468,8 +486,10 @@ internal fun <T> loadedWhole(songs: List<T>, continuation: String?): List<T> =
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        SonoraSplash.install(this, splashScreen, isRecreation = savedInstanceState != null)
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time SonoraApp first reads it.
         PlayerDeepLink.consume(intent)
@@ -487,6 +507,11 @@ class MainActivity : AppCompatActivity() {
                 .putInt("greetingSeed", seed).putInt("greetingHour", hour).apply()
         }
         setContent {
+            LaunchedEffect(Unit) {
+                withContext(Dispatchers.IO) {
+                    moe.susil.sonora.widget.RecognitionEntrypoints.publishShortcut(this@MainActivity)
+                }
+            }
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
@@ -500,9 +525,9 @@ class MainActivity : AppCompatActivity() {
             val darkTheme = when (theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
+                ThemeMode.DARK, ThemeMode.AMOLED -> true
             }
-            SonoraTheme(darkTheme = darkTheme, font = appFont) {
+            SonoraTheme(darkTheme = darkTheme, amoled = theme == ThemeMode.AMOLED, font = appFont) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for Sonora, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -655,7 +680,8 @@ private fun SonoraApp(
     // The Top Picks and mood artwork loop forever; nobody sees it with the
     // app in the background or Now Playing pulled up over the page.
     val appForeground = moe.susil.sonora.ui.rememberIsForeground()
-    val artworkMotion = appForeground && !showNowPlaying
+    val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val artworkMotion = appForeground && !showNowPlaying && !reducePlayerMotion
     // Top Picks turns over each hour; coming back to the app after a
     // turn-over is an open too.
     LaunchedEffect(appForeground) {
@@ -690,7 +716,6 @@ private fun SonoraApp(
     // player and no artwork flying between the two. Everything below that
     // takes part in the docking asks for [activeDock] / this, never for the
     // dock or the motion directly.
-    val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val activeDock = playerDock.takeIf { !reducePlayerMotion }
     playerSheetMotion.flingVelocity = with(LocalDensity.current) { PLAYER_PULL_FLING_VELOCITY.toPx() }
     // How the app takes the player down, whatever for: a back press, or a page
@@ -785,6 +810,8 @@ private fun SonoraApp(
     var showSpotifyLogin by remember { mutableStateOf(false) }
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
+    var ringtoneTarget by remember { mutableStateOf<Song?>(null) }
+    var ringtoneStartPosition by remember { mutableStateOf<Long?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
      * Whether the track menu that is up was opened from the player.
@@ -889,6 +916,7 @@ private fun SonoraApp(
     }
     val autoplay by AppSettings.autoplay.collectAsStateWithLifecycle()
     val partyState by ListenTogether.state.collectAsStateWithLifecycle()
+    val nearbyPartyMode by ListenTogether.nearbyMode.collectAsStateWithLifecycle()
     val savedNickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
     // The same answer the playback service acts on, rather than a second one
     // derived here — see [autoplayEnabledFor]. Drawing the local preference in
@@ -899,12 +927,13 @@ private fun SonoraApp(
     val autoplayEnabled = autoplayEnabledFor(partyState, autoplay)
     val partyServerStatus by ListenTogether.serverConnectionState.collectAsStateWithLifecycle()
     val listenBrainzToken by AppSettings.listenBrainzToken.collectAsStateWithLifecycle()
-    // Set each time the search tab is tapped, which SearchScreen uses as a
-    // signal to focus the input field.
+    // Explicit Search tab taps request focus in the header's text field;
+    // programmatic navigation can still show results without opening the IME.
     var searchFocusRequested by remember { mutableStateOf(false) }
     val searchFieldFocus = remember { FocusRequester() }
     // Invalidates an in-flight radio lookup when a later play request wins.
     var playRequestGeneration by remember { mutableIntStateOf(0) }
+    var topPickJob by remember { mutableStateOf<Job?>(null) }
     // Starting radio from the item already playing must not replace that media
     // item just to add UI metadata. This temporary label covers that seed; all
     // following radio items carry radioName in their MediaItem extras.
@@ -954,6 +983,7 @@ private fun SonoraApp(
     )
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
+    val recommendationRules by moe.susil.sonora.data.RecommendationPreferences.rules.collectAsStateWithLifecycle()
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
     val hideHomeVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
     val hideTopPicks by AppSettings.hideTopPicks.collectAsStateWithLifecycle()
@@ -964,10 +994,13 @@ private fun SonoraApp(
     val chipFailure by viewModel.chipPageFailure.collectAsStateWithLifecycle()
     val homeLayout by AppSettings.homeLayout.collectAsStateWithLifecycle()
     // Only what Home draws: Top Picks reads the unfiltered feed from the view model.
-    val visibleHomeState = remember(homeState, hideHomeVideos, hideRecents) {
+    val visibleHomeState = remember(homeState, hideHomeVideos, hideRecents, recommendationRules) {
         val loaded = homeState as? UiState.Success
-        if (loaded != null && (hideHomeVideos || hideRecents)) {
-            var shelves = loaded.data
+        if (loaded != null) {
+            var shelves = loaded.data.flatMap { shelf ->
+                if (shelf.title == YtMusicRepository.RECENT_TITLE) listOf(shelf)
+                else recommendationRules.filterShelves(listOf(shelf))
+            }
             if (hideRecents) shelves = shelves.filterNot { it.title == YtMusicRepository.RECENT_TITLE }
             if (hideHomeVideos) shelves = shelves.withoutVideos()
             UiState.Success(shelves)
@@ -986,12 +1019,18 @@ private fun SonoraApp(
     val homeChipFeed by viewModel.homeChipFeed.collectAsStateWithLifecycle()
     val homeChipLoadingMore by viewModel.homeChipLoadingMore.collectAsStateWithLifecycle()
     // A chip's feed goes through the same video filter as the whole one.
-    val visibleHomeChipFeed = remember(homeChipFeed, hideHomeVideos) {
+    val visibleHomeChipFeed = remember(homeChipFeed, hideHomeVideos, recommendationRules) {
         val loaded = homeChipFeed as? UiState.Success
-        if (loaded != null && hideHomeVideos) UiState.Success(loaded.data.withoutVideos()) else homeChipFeed
+        if (loaded != null) {
+            val filtered = recommendationRules.filterShelves(loaded.data)
+            UiState.Success(if (hideHomeVideos) filtered.withoutVideos() else filtered)
+        } else homeChipFeed
     }
     val homeRecentlyPlayedLoading by viewModel.homeRecentlyPlayedLoading.collectAsStateWithLifecycle()
-    val topPicks by viewModel.topPicks.collectAsStateWithLifecycle()
+    val rawTopPicks by viewModel.topPicks.collectAsStateWithLifecycle()
+    val topPicks = remember(rawTopPicks, recommendationRules) {
+        rawTopPicks?.filter { pick -> pick.artistName?.let(recommendationRules::artistBlocked) != true }
+    }
     val topPicksLoading by viewModel.topPicksLoading.collectAsStateWithLifecycle()
 
     // The top bar's icon is the quiet, always-there nudge; this is the
@@ -1060,16 +1099,8 @@ private fun SonoraApp(
         val key = android.net.Uri.encode("${activeAccountId ?: "guest"}:${activeProfileId.orEmpty()}")
         context.getSharedPreferences("passport_$key", android.content.Context.MODE_PRIVATE)
     }
-    var showPassport by remember(passportPrefs) { mutableStateOf(false) }
     var lyricScale by remember(passportPrefs) { mutableStateOf(passportPrefs.getFloat("lyricScale", 1f)) }
     var lyricCenter by remember(passportPrefs) { mutableStateOf(passportPrefs.getBoolean("lyricCenter", false)) }
-    LaunchedEffect(partyState.code, partyState.connection, passportPrefs) {
-        if (partyState.connection == ListenTogether.Connection.LIVE) {
-            partyState.code?.let { code ->
-                ListenTogether.activePartyServerBase()?.let { server -> passportPrefs.rememberRoom(code, server) }
-            }
-        }
-    }
     val historyState by viewModel.history.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val lyricsSource by viewModel.lyricsSource.collectAsStateWithLifecycle()
@@ -1187,14 +1218,20 @@ private fun SonoraApp(
     // Playlists imported without (or instead of) a YouTube Music account live
     // in the app's own store, and sit on the same shelf as the downloaded ones.
     val localPlaylists by moe.susil.sonora.data.spotify.LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
-    val localPlaylistItems = localPlaylists.map { playlist ->
-        ShelfItem(
-            title = playlist.title,
-            subtitle = stringResource(R.string.local_playlist_subtitle, playlist.songs.size),
-            thumbnailUrl = playlist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
-            videoId = null,
-            browseId = playlist.browseId,
-        )
+    // These projections feed the same shelf and playlist picker across the UI.
+    // Rebuild on library/locale changes, not unrelated player or settings updates.
+    val playlistResources = context.resources
+    val playlistConfiguration = androidx.compose.ui.platform.LocalConfiguration.current
+    val localPlaylistItems = remember(localPlaylists, playlistResources, playlistConfiguration) {
+        localPlaylists.map { playlist ->
+            ShelfItem(
+                title = playlist.title,
+                subtitle = playlistResources.getString(R.string.local_playlist_subtitle, playlist.songs.size),
+                thumbnailUrl = playlist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
+                videoId = null,
+                browseId = playlist.browseId,
+            )
+        }
     }
     val playlistOrderScope = remember(signedIn, activeAccountId, activeProfileId) {
         if (signedIn) {
@@ -1223,14 +1260,16 @@ private fun SonoraApp(
     } else {
         emptyList()
     }
-    val offlinePlaylistItems = offlinePlaylists.filterNot { it.isLiked }.map { playlist ->
-        ShelfItem(
-            title = playlist.title,
-            subtitle = stringResource(R.string.local_playlist_subtitle, playlist.songs.size),
-            thumbnailUrl = playlist.songs.firstNotNullOfOrNull { it.thumbnailUrl?.takeIf(String::isNotBlank) },
-            videoId = null,
-            browseId = playlist.browseId,
-        )
+    val offlinePlaylistItems = remember(offlinePlaylists, playlistResources, playlistConfiguration) {
+        offlinePlaylists.filterNot { it.isLiked }.map { playlist ->
+            ShelfItem(
+                title = playlist.title,
+                subtitle = playlistResources.getString(R.string.local_playlist_subtitle, playlist.songs.size),
+                thumbnailUrl = playlist.songs.firstNotNullOfOrNull { it.thumbnailUrl?.takeIf(String::isNotBlank) },
+                videoId = null,
+                browseId = playlist.browseId,
+            )
+        }
     }
     val downloadedPlaylists = remember(downloadedReleases) { downloadedReleases.filter { it.playlist } }
     val accountPlaylistIds = remember(accountPlaylists) {
@@ -1239,11 +1278,14 @@ private fun SonoraApp(
     val downloadedOnlyPlaylists = remember(downloadedPlaylists, accountPlaylistIds) {
         downloadedPlaylists.filter { it.id.removePrefix("VL") !in accountPlaylistIds }
     }
-    val playlistsShelf = HomeShelf(
-        title = YtMusicRepository.PLAYLISTS_SHELF,
-        items = (accountPlaylists + localPlaylistItems + offlinePlaylistItems + libraryDeviceItems(downloadedOnlyPlaylists))
-            .distinctBy { it.browseId ?: it },
-    )
+    val downloadedPlaylistItems = libraryDeviceItems(downloadedOnlyPlaylists)
+    val playlistsShelf = remember(accountPlaylists, localPlaylistItems, offlinePlaylistItems, downloadedPlaylistItems) {
+        HomeShelf(
+            title = YtMusicRepository.PLAYLISTS_SHELF,
+            items = (accountPlaylists + localPlaylistItems + offlinePlaylistItems + downloadedPlaylistItems)
+                .distinctBy { it.browseId ?: it },
+        )
+    }
 
     fun editPlaylistOrder() {
         val ordered = playlistsShelf.inLibraryOrder(
@@ -1305,6 +1347,11 @@ private fun SonoraApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+    val privateRoomPlayback = partyState.inParty && isDeviceFileId(player.song?.videoId)
+    var privatePlaybackConfirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    LaunchedEffect(partyState.code) {
+        if (privatePlaybackConfirmation?.first != partyState.code) privatePlaybackConfirmation = null
+    }
     val autoplayRequest by QueueAutoplayStatus.current.collectAsStateWithLifecycle()
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].
@@ -1318,19 +1365,11 @@ private fun SonoraApp(
     // Folded into the buffering flag every play button already answers to, since
     // to a listener the two are the same fact: it is coming, wait.
     val awaitingPartyStart by ListenTogether.awaitingStart.collectAsStateWithLifecycle()
-    val playPauseBusy = player.isLoading || awaitingPartyStart
-    val partyPresence = when {
-        player.isLoading -> "buffering"
-        player.isPlaying -> "listening"
-        else -> "paused"
-    }
-    LaunchedEffect(partyState.whispers, partyState.canMessage, partyPresence) {
-        val room = partyState.whispers ?: return@LaunchedEffect
-        if (partyState.canMessage) {
-            kotlinx.coroutines.delay(350)
-            ListenTogether.social(room, "presence", partyPresence)
-        }
-    }
+    val queueStartPending by playbackQueueRequests.hasPending.collectAsStateWithLifecycle()
+    val boundedStartPending by BoundedContextRequests.hasPending.collectAsStateWithLifecycle()
+    val selectionPending = queueStartPending || boundedStartPending
+    val playPauseBusy = player.isLoading || awaitingPartyStart || selectionPending
+    val playPauseRequested = player.playRequested || selectionPending
     // Listening in a party whose host has taken the controls. Read once here
     // and handed to every surface, so the player, the mini player and the glass
     // bar can never disagree about whether this device may drive the music.
@@ -1347,6 +1386,9 @@ private fun SonoraApp(
     val showQueueNotice: (String) -> Unit = { message ->
         queueNoticeId += 1
         queueNotice = QueueActionNotice(queueNoticeId, message)
+    }
+    LaunchedEffect(privateRoomPlayback) {
+        if (privateRoomPlayback) showQueueNotice(context.getString(R.string.listen_together_private_notice))
     }
     LaunchedEffect(appForeground, player.error, player.song?.videoId, player.queueIndex) {
         if (!appForeground) return@LaunchedEffect
@@ -1394,11 +1436,32 @@ private fun SonoraApp(
     val togglePlayPause: () -> Unit = {
         controller?.let { c ->
             val party = ListenTogether.state.value
-            if (party.controlsLocked && !party.playback.isPlaying && !c.isPlaying) {
+            // The same-process live deck can be ahead of the controller's
+            // asynchronous mirror during a queue handoff. Commands still go
+            // through MediaController so party/cast transport rules are retained.
+            val transport = StableSessionPlayer.running?.current ?: c
+            val requested = playbackRequested(transport.playWhenReady, transport.playbackState)
+            val playingDeviceFile = isDeviceFileId(transport.currentMediaItem?.mediaId)
+            if (ListenTogether.awaitingStart.value && !playingDeviceFile) {
+                // The party owns this scheduled start; do not send a second resume.
+                return@let
+            }
+            // The previously displayed item can still be paused while a new
+            // queue is being built. Cancel its local token rather than resume
+            // that old item or let the pending queue start after this tap.
+            if (cancelPendingPlaybackSelection()) {
+                playRequestGeneration++
+                topPickJob?.cancel()
+                c.pause()
+            } else if (party.controlsLocked && !party.playback.isPlaying && !requested && !playingDeviceFile) {
                 showHostOnlyNotice()
-            } else if (c.isPlaying) {
+            } else if (requested) {
+                playRequestGeneration++
+                topPickJob?.cancel()
                 c.pause()
             } else {
+                if (transport.playbackState == Player.STATE_IDLE) c.prepare()
+                if (transport.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
                 c.play()
             }
         }
@@ -1507,33 +1570,9 @@ private fun SonoraApp(
         MainViewModel.Feed.MIXES -> mixesPull
         null -> null
     }
-    val scrolled by remember(currentListState) {
-        derivedStateOf {
-            currentListState.firstVisibleItemIndex > 0 ||
-                currentListState.firstVisibleItemScrollOffset > 24
-        }
-    }
-
-    // A pushed album/artist/playlist page has a large header of its own — the
-    // sleeve, or an artist's photo running edge to edge — which owns the title
-    // until it is scrolled away, exactly as a tab's big heading does. The state
-    // is hoisted because the bar lives beside that page rather than inside it,
-    // and is rebuilt per page: pushing a second one must not inherit the
-    // first's scroll offset.
-    // As [detailListState], for Replay: its own large heading owns the title
-    // until it is scrolled away, and the bar lives out here rather than on the
-    // page. Rebuilt per opening so reopening starts at the top, but kept while
-    // that opening is on the stack, so back from a page opened off it returns
-    // to where it was.
+    // Replay keeps its scroll position while it is on the navigation stack.
     val replayEntryId = navigator.entries.lastOrNull { it.route == AppRoute.Replay }?.id
     val replayListState = remember(replayEntryId, replayLandingPage) { LazyListState() }
-    val replayScrolled by remember(replayListState) {
-        derivedStateOf {
-            replayListState.firstVisibleItemIndex > 0 ||
-                replayListState.firstVisibleItemScrollOffset > 24
-        }
-    }
-
     // AnimatedContent keeps the outgoing page composed during its fade. A
     // single state remembered from only the *current* detail id is therefore
     // handed to both the outgoing and incoming LazyColumns for that interval.
@@ -1543,9 +1582,6 @@ private fun SonoraApp(
     // while it is on the navigation stack instead.
     val detailListStates = remember { mutableMapOf<String, LazyListState>() }
     val libraryGridStates = remember { mutableMapOf<String, LazyGridState>() }
-    val detailListState = topDetail?.browseId?.let { browseId ->
-        detailListStates.getOrPut(browseId) { LazyListState() }
-    } ?: remember { LazyListState() }
     // A device folder's tab and selection, kept the same way and for the same
     // reason: an album opened from the folder replaces its page until Back.
     val localFolderStates = remember { mutableMapOf<String, LocalFolderState>() }
@@ -1566,21 +1602,6 @@ private fun SonoraApp(
         gone.forEach(pageStates::removeState)
         pageKeysSeen.removeAll(gone.toSet())
     }
-    val detailTitleDrop = with(LocalDensity.current) { DETAIL_TITLE_DROP.toPx() }
-    val detailScrolled by remember(detailListState, detailTitleDrop) {
-        derivedStateOf {
-            detailListState.firstVisibleItemIndex > 0 ||
-                detailListState.firstVisibleItemScrollOffset > detailTitleDrop
-        }
-    }
-
-    // Held, not rebuilt. `listOf` hands back a new instance on every pass, and a
-    // List is not a type the compiler can call stable, so under strong skipping
-    // the bar this is handed to compares it by identity, never matches, and so
-    // can never skip. This composable re-runs on every frame of a scroll — it
-    // reads [scrolled] — which made the whole floating bar, both of its states
-    // and every glass surface on them recompose once per frame for the length of
-    // a fold. Keyed on the labels so a locale change still rebuilds it.
     val homeLabel = stringResource(R.string.home)
     val playLabel = stringResource(R.string.play)
     val exploreLabel = stringResource(R.string.explore)
@@ -1781,7 +1802,21 @@ private fun SonoraApp(
         boundedContext: Boolean = false,
         continuationToken: String? = null,
         startAtMs: Long = 0L,
+        confirmedPrivate: Boolean = false,
     ) {
+        val requestedAtMs = SystemClock.elapsedRealtime()
+        val chosen = allSongs.getOrNull(allIndex) ?: return
+        val room = ListenTogether.state.value
+        val currentId = StableSessionPlayer.running?.current?.currentMediaItem?.mediaId
+            ?: controller?.currentMediaItem?.mediaId
+        if (!confirmedPrivate && needsPrivatePlaybackConfirmation(room.inParty, chosen.videoId, currentId)) {
+            if (refusedByHost()) return
+            val code = room.code ?: return
+            privatePlaybackConfirmation = code to {
+                playFrom(allSongs, allIndex, source, boundedContext, continuationToken, startAtMs, confirmedPrivate = true)
+            }
+            return
+        }
         // A Spotify page lists songs it has not found on YouTube Music yet (or
         // never will); those can't be queued, so play the rest in their order.
         if (allSongs.getOrNull(allIndex)?.isUnresolvedSpotify != false) return
@@ -1792,12 +1827,26 @@ private fun SonoraApp(
         scope.launch {
             if (refusedByHost()) return@launch
             val c = controller ?: return@launch
-            val currentTimeline = player.queue.takeIf { it.size == c.mediaItemCount }
-                ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
-            val currentIndex = c.currentMediaItemIndex
-
             if (ListenTogether.state.value.inParty) {
                 val selectedSong = songs.getOrNull(index) ?: return@launch
+                if (selectedSong.isDeviceFile()) {
+                    // Keep the device-only context separate from the room's queue.
+                    // Reaching its end must not move everyone to the room's next song.
+                    val (privateSongs, privateIndex) = privateDeviceQueue(songs, index)
+                    val result = QueueCoordinator.buildContextQueue(
+                        currentTimeline = emptyList(),
+                        currentIndex = -1,
+                        newContextSongs = privateSongs,
+                        selectedIndex = privateIndex,
+                        contextSource = source,
+                    )
+                    val duration = selectedSong.durationMillis()
+                    val start = if (duration > 0) startAtMs.coerceIn(0L, (duration - 1000L).coerceAtLeast(0L))
+                        else startAtMs.coerceAtLeast(0L)
+                    c.playSongs(result.timeline, result.startIndex, preserveOrder = false,
+                        startPositionMs = start, requestedAtMs = requestedAtMs)
+                    return@launch
+                }
                 val party = ListenTogether.state.value
                 val partyQueue = party.queue.items
                 val partyIndex = partyQueueIndexOf(party.queue, party.playback, party.playback.track?.videoId)
@@ -1823,8 +1872,13 @@ private fun SonoraApp(
                 // library re-sent to every media controller on each queue edit.
                 val bounded = startAtMs == 0L && (boundedContext || songs.size > BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT)
                 if (bounded && !CastController.state.value.casting) {
-                    c.playBoundedContext(songs, index, source, continuationToken)
+                    c.playBoundedContext(songs, index, source, continuationToken, requestedAtMs = requestedAtMs)
                 } else {
+                    // Bounded starts and party starts never use the old
+                    // timeline; avoid mapping it on the tap-to-play path.
+                    val currentTimeline = player.queue.takeIf { it.size == c.mediaItemCount }
+                        ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
+                    val currentIndex = c.currentMediaItemIndex
                     val result = QueueCoordinator.buildContextQueue(
                         currentTimeline = currentTimeline,
                         currentIndex = currentIndex,
@@ -1835,7 +1889,10 @@ private fun SonoraApp(
                     val duration = songs[index].durationMillis()
                     val start = if (duration > 0) startAtMs.coerceIn(0L, (duration - 1000L).coerceAtLeast(0L))
                         else startAtMs.coerceAtLeast(0L)
-                    c.playSongs(result.timeline, result.startIndex, preserveOrder = false, startPositionMs = start)
+                    c.playSongs(
+                        result.timeline, result.startIndex, preserveOrder = false,
+                        startPositionMs = start, requestedAtMs = requestedAtMs,
+                    )
                 }
             }
             // Start playback in the mini-player; the user opens the full view by tapping it.
@@ -1881,7 +1938,12 @@ private fun SonoraApp(
      * remixes of the same song. Album, artist and playlist pages keep [play],
      * where the surrounding list *is* the thing the user asked for.
      */
-    val playRadio: (Song, QueueSource) -> Unit = { song, source ->
+    val playRadio: (Song, QueueSource) -> Unit = radio@{ song, source ->
+        if (ListenTogether.state.value.inParty && song.isDeviceFile()) {
+            playFrom(listOf(song), 0, source)
+            return@radio
+        }
+        val requestedAtMs = SystemClock.elapsedRealtime()
         playRequestGeneration++
         activeRadioSeed = null
         scope.launch {
@@ -1896,9 +1958,42 @@ private fun SonoraApp(
                 tappedSong = song,
                 source = source,
             )
-            c.playSongs(oneOffQueue, 0)
+            c.playSongs(oneOffQueue, 0, preserveOrder = false, requestedAtMs = requestedAtMs)
             // Start radio in the mini-player; the user opens the full view by tapping it.
         }
+    }
+
+    // A root-level host also serves the private widget, tile and launcher
+    // shortcut, without forcing the user to navigate to Search first.
+    Isolated {
+        val recognitionLabel = stringResource(R.string.recognition_title)
+        RecognitionHost(
+            profileKey = "${activeAccountId ?: "guest"}:${activeProfileId.orEmpty()}",
+            enabled = !onboardingVisible,
+            foreground = appForeground,
+            reduceMotion = reducePlayerMotion,
+            controller = controller,
+            onSearch = { term ->
+                dismissPlayer()
+                navigator.clear()
+                viewModel.closeMoodGenre()
+                selectedTab = TAB_SEARCH
+                searchFocusRequested = false
+                viewModel.setSearchSource(SearchSource.YOUTUBE)
+                viewModel.searchRecognizedSong(term)
+            },
+            onPlay = { song ->
+                if (controller == null) {
+                    Toast.makeText(context, R.string.recognition_player_unavailable, Toast.LENGTH_SHORT).show()
+                    false
+                } else if (refusedByHost()) {
+                    false
+                } else {
+                    playRadio(song, QueueSource(recognitionLabel, PlaybackSourceType.SEARCH))
+                    true
+                }
+            },
+        )
     }
 
     /**
@@ -1969,6 +2064,9 @@ private fun SonoraApp(
                         activeController.removeMediaItems(oldTail, activeController.mediaItemCount)
                     }
                     if (currentIndex > 0) activeController.removeMediaItems(0, currentIndex)
+                    if (activeController.playbackState == Player.STATE_IDLE) activeController.prepare()
+                    if (activeController.playbackState == Player.STATE_ENDED) activeController.seekToDefaultPosition()
+                    activeController.play()
                     activeRadioSeed = song.videoId to song.title
                 } else {
                     activeRadioSeed = null
@@ -1995,8 +2093,10 @@ private fun SonoraApp(
      * does, and AutoPlay carries it on past its last track.
      */
     val openTopPick: (TopPick, String) -> Unit = { pick, label ->
+        topPickJob?.cancel()
         val browseId = pick.browseId
         if (pick.kind == TopPickKind.LATEST_RELEASE && browseId != null) {
+            playRequestGeneration++
             viewModel.openDetail(
                 browseId = browseId,
                 title = pick.title,
@@ -2005,8 +2105,10 @@ private fun SonoraApp(
             )
         } else if (controller != null && !refusedByHost()) {
             val request = ++playRequestGeneration
-            scope.launch {
+            topPickJob = scope.launch {
                 val songs = TopPicks.queue(pick).getOrNull().orEmpty()
+                    .filter { viewModel.likeStatusOf(it.videoId) != LikeStatus.DISLIKE &&
+                        moe.susil.sonora.data.RecommendationPreferences.rules.value.allows(it) }
                 if (request != playRequestGeneration) return@launch
                 val activeController = controller ?: return@launch
                 if (songs.isEmpty()) {
@@ -2800,9 +2902,20 @@ private fun SonoraApp(
     // under the status bar inset, and that inset varies by device and by window,
     // so a fixed number only ever lines up on the one device it was picked on.
     // See [topBarContentPadding].
+    val chromeDensity = LocalDensity.current
+    val chromeConfig = androidx.compose.ui.platform.LocalConfiguration.current
+    val hasMiniPlayer = player.song != null
+    // The glass tab bar folds on scroll. Keep the largest persistent measured
+    // height for this layout so folding does not remeasure every page each
+    // frame. Reset on player presence, orientation, font scale or material.
+    val persistentChromeHeight = remember(glassActive, hasMiniPlayer,
+        chromeConfig.screenWidthDp, chromeConfig.screenHeightDp,
+        chromeDensity.density, chromeDensity.fontScale) { mutableIntStateOf(0) }
+    val measuredChrome = with(chromeDensity) { persistentChromeHeight.intValue.toDp() }
     val listPadding = PaddingValues(
         top = topBarContentPadding(),
-        bottom = if (player.song != null) 210.dp else 140.dp,
+        bottom = if (measuredChrome > 0.dp) measuredChrome + 18.dp
+            else if (hasMiniPlayer) 210.dp else 140.dp,
     )
 
     // What colour the page currently under the bars is. The fades either end
@@ -2934,17 +3047,6 @@ private fun SonoraApp(
         NowPlayingScreen(
             song = displayedSong,
             playedBy = playedBy,
-            roomReactions = if (!reducePlayerMotion && partyState.canMessage) ({
-                partyState.whispers?.let { moe.susil.sonora.ui.screens.ArtworkReactions(it) }
-            }) else null,
-            roomAction = if (partyState.whispers != null) ({
-                moe.susil.sonora.ui.screens.WhispersEntry(partyState, player = true)
-            }) else null,
-            roomLyricAction = if (partyState.whispers != null && partyState.canSyncPlayback &&
-                partyState.playback.track?.videoId == displayedSong.videoId
-            ) ({ text ->
-                moe.susil.sonora.ui.screens.DedicateLyric(partyState, displayedSong.videoId, text)
-            }) else null,
             accountName = account?.name,
             windowWidth = windowWidth,
             windowHeight = windowHeight,
@@ -2954,6 +3056,8 @@ private fun SonoraApp(
             onLiveCanvasChanged = { playerLiveCanvas = it },
             isPlaying = player.isPlaying,
             isLoading = playPauseBusy,
+            playRequested = playPauseRequested,
+            allowTransportWhileLoading = !awaitingPartyStart,
             position = player.position,
             durationMs = player.durationMs,
             audioVersionSwitching = switchingAudioVersion,
@@ -3343,6 +3447,7 @@ private fun SonoraApp(
                 .fillMaxSize()
                 .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
         ) {
+            val navSlideDir = if (androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 AnimatedContent(
                     // Whatever is on top of the back stack — see [AppNavigator].
@@ -3354,39 +3459,13 @@ private fun SonoraApp(
                     // A route's entry is copied when the release pages under it
                     // change, which is not a different page.
                     contentKey = { it.key },
-                    // Tabs swap outright; everything else crossfades.
-                    //
-                    // A tab is not a place you travel to — the bar is the whole
-                    // navigation and it carries its own movement — so a fade
-                    // between two of them only ever reads as a stutter. And it
-                    // cannot read as anything else: neither page paints a
-                    // background, so a crossfade dissolves both through to the
-                    // window and the switch dips through a dimmer frame in the
-                    // middle. Pushing a page or raising Settings is a real
-                    // change of context and keeps the fade.
-                    //
-                    // "Show all" swapping with the Library tab underneath it is
-                    // the same case as a tab swap, not a pushed page: it's still
-                    // that tab, just laid out as a grid instead of a row, sharing
-                    // its background rather than painting its own — so this one
-                    // pair gets the tab's no-fade swap too, in both directions, or
-                    // the dip through a dim frame shows up on every hold of a
-                    // card there. A card opened *from* the grid is a real page
-                    // and keeps the fade, same as one opened from the row.
                     transitionSpec = {
-                        val initial = initialState
-                        val target = targetState
-                        val tabSwap = initial is AppDestination.Tab && target is AppDestination.Tab
-                        val libraryTab = AppDestination.Tab(TAB_LIBRARY)
-                        fun AppDestination.isShowAll() =
-                            (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
-                        val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
-                            (target.isShowAll() && initial == libraryTab)
-                        if (tabSwap || libraryShowAllSwap) {
-                            EnterTransition.None togetherWith ExitTransition.None
-                        } else {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(180))
-                        }
+                        navigationTransition(
+                            livePageKeys = livePageKeys,
+                            libraryTab = TAB_LIBRARY,
+                            direction = navSlideDir,
+                            reducedMotion = reducePlayerMotion,
+                        )
                     },
                     modifier = Modifier
                         .hazeSource(hazeState)
@@ -3654,11 +3733,22 @@ private fun SonoraApp(
                                     activeJamInviteServer = null
                                 },
                                 onSignIn = {
-                                    navigator.clear()
-                                    webSession = WebSessionRequest(WebSessionMode.SIGN_IN)
+                                    webSession = WebSessionRequest(
+                                        WebSessionMode.SIGN_IN,
+                                        fromListenTogether = true,
+                                    )
                                 },
                                 contentPadding = listPadding,
                                 onEditServer = { editingPartyServer = true },
+                                privatePlayback = privateRoomPlayback,
+                                onRejoinRoomPlayback = {
+                                    val code = ListenTogether.state.value.code
+                                    val current = StableSessionPlayer.running?.current?.currentMediaItem
+                                        ?: controller?.currentMediaItem
+                                    if (code != null && current != null && isDeviceFileId(current.mediaId)) {
+                                        PrivateRoomPlayback.requestRejoin(code, current.mediaId, current.queueEntryId)
+                                    }
+                                },
                             )
                         } else if (pageRoute == AppRoute.Equalizer) {
                             EqualizerScreen(
@@ -3697,6 +3787,9 @@ private fun SonoraApp(
                                 onOpenReplay = {
                                     replayLandingPage = ReplayStoryPage.INTRO
                                     navigator.push(AppRoute.Replay)
+                                },
+                                onPlayEcho = { songs ->
+                                    playFrom(songs, 0, QueueSource(context.getString(R.string.soundprint_signature_label), PlaybackSourceType.REPLAY), boundedContext = true)
                                 },
                                 onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
                                 onLyricsSources = { showLyricsSources = true },
@@ -4054,13 +4147,15 @@ private fun SonoraApp(
                                 artworkMotion = artworkMotion,
                                 greetingFontFamily = moe.susil.sonora.ui.onboarding.OnboardingType.Display,
                                 animateGreeting = !reducePlayerMotion,
-                                dailyPick = remember(replayYear, hideRecents, hideHomeVideos, homeGreetingHour) {
-                                    if (hideRecents) null else replayYear?.data?.summary?.songs
-                                        ?.filterNot { hideHomeVideos && it.song.isVideo }?.take(20)
-                                        ?.takeIf { it.isNotEmpty() }?.let { picks ->
-                                            picks[(java.time.LocalDate.now().dayOfYear + homeGreetingHour / 6) % picks.size].song
-                                        }
-                                },
+                                dailyPick = moe.susil.sonora.ui.screens.rememberDailyHomePick(
+                                    active = appForeground && !showNowPlaying && !onboardingVisible &&
+                                        selectedTab == TAB_HOME && route == null && detail == null,
+                                    enabled = selectedHomeChip == null && !hideRecents && !hideTopPicks &&
+                                        homeLayout.isVisible(HomeLayout.RECENTS) && homeLayout.isVisible(HomeLayout.TOP_PICKS),
+                                    profileKey = "${activeAccountId ?: "guest"}:${activeProfileId.orEmpty()}",
+                                    rules = recommendationRules,
+                                    hideVideos = hideHomeVideos,
+                                ),
                                 playPick = { track -> play(listOf(track), 0) },
                                 greetingName = savedNickname.ifBlank { account?.name.orEmpty() },
                                 greetingSeed = homeGreetingSeed,
@@ -4138,8 +4233,6 @@ private fun SonoraApp(
                                 onLoadMore = viewModel::loadMoreSearchResults,
                                 listState = searchListState,
                                 scrollResetTrigger = searchScrollReset,
-                                focusRequested = searchFocusRequested,
-                                onFocusHandled = { searchFocusRequested = false },
                                 // Search hits are alternatives to each other, not a running
                                 // order — play the one tapped and build a station from it.
                                 onSongClick = { songs, index ->
@@ -4271,6 +4364,9 @@ private fun SonoraApp(
                                         onSelect = { index -> onSearchSourceChange(SearchSource.entries[index]) },
                                     )
                                 },
+                                discoveryHeader = if (searchSource == SearchSource.YOUTUBE) {
+                                    { RecognitionDiscoveryCard() }
+                                } else null,
                                 searchingLibrary = searchSource == SearchSource.LIBRARY,
                                 libraryResults = libraryResults,
                                 searchingAddons = searchSource == SearchSource.ADDONS,
@@ -4349,7 +4445,6 @@ private fun SonoraApp(
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                 replay = {
                                     androidx.compose.foundation.layout.Column {
-                                        PassportLink { showPassport = true }
                                         LibraryReplayEntry(
                                             cards = replayCards,
                                             loading = replay.loading,
@@ -4382,7 +4477,7 @@ private fun SonoraApp(
                     // The playing bars hold still with the player up, the app in
                     // the background, or this page on its way out: each frame of
                     // them redraws the page under the glass, for nobody.
-                    val barsMotion = artworkMotion && transition.targetState == EnterExitState.Visible
+                    val barsMotion = artworkMotion && !reducePlayerMotion && transition.targetState == EnterExitState.Visible
                     CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
                         if (destination is AppDestination.Tab) {
                             pageContent()
@@ -4458,62 +4553,11 @@ private fun SonoraApp(
                 }
 
                 FrostedTopBar(
-                    title = when (route) {
-                        AppRoute.Spotify -> stringResource(R.string.spotify)
-                        AppRoute.Downloads -> stringResource(R.string.downloads)
-                        AppRoute.Discord -> "Discord"
-                        AppRoute.History -> stringResource(R.string.history)
-                        is AppRoute.LibraryShowAll -> when (route.shelf.title) {
-                            YtMusicRepository.PLAYLISTS_SHELF -> stringResource(R.string.playlists)
-                            YtMusicRepository.ARTISTS_SHELF -> stringResource(R.string.artists)
-                            else -> route.shelf.title
-                        }
-                        is AppRoute.ArtistShelf -> route.shelf.title
-                        AppRoute.Moods -> stringResource(R.string.find_your_mood)
-                        AppRoute.AccountScrobbling -> stringResource(R.string.account_scrobbling)
-                        AppRoute.Sources -> stringResource(R.string.sources)
-                        AppRoute.ListenTogether -> stringResource(R.string.listen_together)
-                        AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
-                        AppRoute.Connect -> stringResource(R.string.connect_to_pc)
-                        AppRoute.About -> stringResource(R.string.settings_about)
-                        AppRoute.Support -> stringResource(R.string.about_feed_developer)
-                        AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
-                        AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
-                        AppRoute.Equalizer -> stringResource(R.string.equalizer)
-                        AppRoute.Settings -> stringResource(R.string.settings)
-                        is AppRoute.SettingsSection -> stringResource(route.category.title)
-                        is AppRoute.SettingsChoice -> stringResource(route.choice.title)
-                        AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
-                        AppRoute.Replay -> stringResource(R.string.replay)
-                        null -> when {
-                            detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
-                            detail != null -> detail.title
-                            selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
-                            else -> tabs[selectedTab].let {
-                                if (it.label == "Play") stringResource(R.string.listen_now) else it.label
-                            }
-                        }
-                    },
                     // Every page, in either material, uses separated floating
                     // circles over the shared gradient — no full-width pane.
                     transparentBackdrop = true,
                     artworkPageChrome = true,
                     backButtonHazeState = hazeState,
-                    trailingTitle = if (detail != null && detailActiveShelf != null) detail.title else null,
-                    // Search has no large in-list header to hand the title back to —
-                    // the field takes that space — so its bar title is always up.
-                    scrolled = {
-                        when {
-                            // The page leads with its own large "Replay", so the bar
-                            // stays out of the way until that has been scrolled off.
-                            route == AppRoute.Replay -> replayScrolled
-                            route != null -> true
-                            detail != null && detailActiveShelf != null -> true
-                            detail != null -> detailScrolled
-                            selectedMoodGenre != null -> true
-                            else -> scrolled || selectedTab == TAB_SEARCH
-                        }
-                    },
                     refreshing = currentFeed != null && currentFeed in refreshing,
                     pullFraction = { currentPull?.distanceFraction ?: 0f },
                     // The same step the back gesture takes — see [goBack] —
@@ -4535,7 +4579,11 @@ private fun SonoraApp(
                             val keyboard = LocalSoftwareKeyboardController.current
                             LaunchedEffect(searchFocusRequested) {
                                 if (searchFocusRequested) {
+                                    // Wait for the header's text field to attach, then
+                                    // for its text input session to start before showing IME.
+                                    withFrameNanos { }
                                     searchFieldFocus.requestFocus()
+                                    withFrameNanos { }
                                     keyboard?.show()
                                     searchFocusRequested = false
                                 }
@@ -4561,7 +4609,7 @@ private fun SonoraApp(
                         // This is intentionally scoped to Listen together: the
                         // round-trip time is meaningful while coordinating a
                         // party, but would be noise in the rest of the app.
-                        if (route == AppRoute.ListenTogether && !partyState.inParty) {
+                        if (route == AppRoute.ListenTogether && !partyState.inParty && !nearbyPartyMode) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 8.dp),
@@ -4634,6 +4682,15 @@ private fun SonoraApp(
                             // a history is a record of what was played, which reads
                             // as that tab's business rather than every tab's.
                             if (route == null && detail == null && selectedTab == TAB_LIBRARY) {
+                                IconButton(
+                                    onClick = { creatingPlaylist = true },
+                                ) {
+                                    Icon(
+                                        SonoraIcons.Plus,
+                                        contentDescription = stringResource(R.string.new_playlist),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                                 IconButton(
                                     onClick = {
                                         navigator.push(AppRoute.History)
@@ -4842,7 +4899,7 @@ private fun SonoraApp(
                             // Not on a release page, whose pill already carries
                             // three of its own controls — Apple Music leaves the
                             // profile off its album pages too.
-                            if (!isReleaseDetail) TopBarAccountButton(
+                            if (detail == null) TopBarAccountButton(
                                 account = account,
                                 onClick = {
                                     if (signedIn) {
@@ -4859,6 +4916,7 @@ private fun SonoraApp(
                 // Drawn before the bars so their own glass reads on top of it.
                 BottomFadeScrim(
                     withMiniPlayer = player.song != null,
+                    chromeHeight = measuredChrome.takeIf { it > 0.dp },
                     // Not the wash: by the foot of the screen the page has finished
                     // easing out of it and into this, so this is what is actually
                     // under the tab bar.
@@ -4881,27 +4939,23 @@ private fun SonoraApp(
                     navigator.clear()
                     viewModel.closeMoodGenre()
                     selectedTab = index
-
-                    // Every search tab tap resets the field, focuses it, and opens
-                    // the keyboard through SearchScreen's focus request.
-                    if (index == TAB_SEARCH) {
-                        viewModel.onQueryChange("")
-                        searchFocusRequested = true
-                    }
+                    searchFocusRequested = index == TAB_SEARCH
                 }
 
                 val haptics = rememberHaptics()
                 val scrollScope = rememberCoroutineScope()
                 var scrollJob by remember { mutableStateOf<Job?>(null) }
-                /** Scroll the current tab's list back to top when the active tab is tapped (excludes Search). */
+                /** Scroll the current tab's list back to top, or focus Search when re-tapped. */
                 val onActiveTabTap: () -> Unit = fun() {
                     // Capture overlay state at tap time, before any navigation handler clears it.
                     if (route != null || detail != null || selectedMoodGenre != null) return
+                    // The shared tab handler focuses Search even on a re-tap.
                     if (selectedTab == TAB_SEARCH) return
                     haptics.play(Haptic.Select)
                     scrollJob?.cancel()
                     scrollJob = scrollScope.launch {
-                        currentListState.scrollToTopEased()
+                        if (reducePlayerMotion) currentListState.scrollToItem(0)
+                        else currentListState.scrollToTopEased()
                     }
                 }
 
@@ -4924,8 +4978,9 @@ private fun SonoraApp(
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
                         song = player.song,
-                        isPlaying = player.isPlaying,
+                        isPlaying = playPauseRequested,
                         isLoading = playPauseBusy,
+                        allowTransportWhileLoading = !awaitingPartyStart,
                         animationsActive = !showNowPlaying,
                         onPlayPause = {
                             togglePlayPause()
@@ -4941,7 +4996,9 @@ private fun SonoraApp(
                         onBlockedControl = showHostOnlyNotice,
                         dock = activeDock,
                         pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().onSizeChanged {
+                            if (it.height > persistentChromeHeight.intValue) persistentChromeHeight.intValue = it.height
+                        },
                         onActiveTabTap = onActiveTabTap,
                         autoMixArtwork = miniArtwork,
                     )
@@ -4960,39 +5017,44 @@ private fun SonoraApp(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     QueueActionNoticeHost(queueNotice)
-                    player.song?.let { song ->
-                        MiniPlayer(
-                            song = song,
-                            isPlaying = player.isPlaying,
-                            isLoading = playPauseBusy,
-                            animationsActive = !showNowPlaying,
+                    Column(Modifier.fillMaxWidth().onSizeChanged {
+                        persistentChromeHeight.intValue = it.height
+                    }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        player.song?.let { song ->
+                            MiniPlayer(
+                                song = song,
+                                isPlaying = playPauseRequested,
+                                isLoading = playPauseBusy,
+                                allowTransportWhileLoading = !awaitingPartyStart,
+                                animationsActive = !showNowPlaying,
+                                hazeState = hazeState,
+                                onPlayPause = {
+                                    togglePlayPause()
+                                },
+                                onNext = { controller?.seekToNextMediaItem() },
+                                onPrevious = { controller?.seekToPrevious() },
+                                onExpand = if (reducePlayerMotion) {
+                                    { showNowPlaying = true }
+                                } else {
+                                    playerSheetMotion::open
+                                },
+                                controlsLocked = controlsLocked,
+                                onBlockedControl = showHostOnlyNotice,
+                                dock = activeDock,
+                                pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                                modifier = Modifier.fillMaxWidth(),
+                                autoMixArtwork = miniArtwork,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        FloatingBottomBar(
+                            tabs = tabs,
+                            selectedIndex = selectedTab,
                             hazeState = hazeState,
-                            onPlayPause = {
-                                togglePlayPause()
-                            },
-                            onNext = { controller?.seekToNextMediaItem() },
-                            onPrevious = { controller?.seekToPrevious() },
-                            onExpand = if (reducePlayerMotion) {
-                                { showNowPlaying = true }
-                            } else {
-                                playerSheetMotion::open
-                            },
-                            controlsLocked = controlsLocked,
-                            onBlockedControl = showHostOnlyNotice,
-                            dock = activeDock,
-                            pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                            modifier = Modifier.fillMaxWidth(),
-                            autoMixArtwork = miniArtwork,
+                            onTabSelected = onTabSelected,
+                            onActiveTabTap = onActiveTabTap,
                         )
-                        Spacer(Modifier.height(8.dp))
                     }
-                    FloatingBottomBar(
-                        tabs = tabs,
-                        selectedIndex = selectedTab,
-                        hazeState = hazeState,
-                        onTabSelected = onTabSelected,
-                        onActiveTabTap = onActiveTabTap,
-                    )
                 }
             }
 
@@ -5214,16 +5276,12 @@ private fun SonoraApp(
                 likeStatus = likeStatusOf(song),
                 onPlayNext = { playNext(song); songActions = null },
                 onAddToQueue = { addToQueue(song); songActions = null },
-                onRequestSong = if (partyState.canSyncPlayback && partyState.whispers != null &&
-                    song.videoId.matches(Regex("[A-Za-z0-9_-]{11}"))
-                ) ({
-                    val sent = partyState.whispers?.let {
-                        ListenTogether.whisper(it, "request", trackId = song.videoId, title = song.title, artist = song.artist)
-                    } == true
-                    Toast.makeText(context, if (sent) "Sending request…" else "Chat unavailable", Toast.LENGTH_SHORT).show()
-                    songActions = null
-                }) else null,
                 onStartRadio = { startRadio(song); songActions = null },
+                onSetRingtone = {
+                    songActions = null
+                    ringtoneStartPosition = player.position.positionMs.takeIf { player.song?.videoId == song.videoId }
+                    ringtoneTarget = song
+                },
                 // Stays open: the row it replaces itself with is the
                 // progress, and closing the sheet would hide the only
                 // answer to "did that work?".
@@ -5342,17 +5400,6 @@ private fun SonoraApp(
                 // looked up as the menu opens — see `needsLinks` above.
                 resolvingLinks = if (fromPlayer && !fromQueue) linksLoading else needsLinks && menuLinksLoading,
                 showSleepTimer = fromPlayer && !fromQueue,
-                onSaveMoment = if (fromPlayer && !fromQueue && player.song?.videoId == song.videoId) ({
-                    player.song?.takeIf { it.videoId == song.videoId }?.let {
-                        passportPrefs.saveMoment(it, player.position.positionMs)
-                        Toast.makeText(context, "Saved in Library · Sonora Passport", Toast.LENGTH_SHORT).show()
-                    }
-                    songActions = null
-                }) else null,
-                onPassport = {
-                    songActions = null
-                    showPassport = true
-                },
                 // Offered for every playing track with a YouTube upload
                 // behind it, not only for one an upgrade visibly swapped:
                 // a source ranked above YouTube can be playing its own
@@ -5798,13 +5845,6 @@ private fun SonoraApp(
             }
         }
 
-        val recap by ListenTogether.lastSession.collectAsStateWithLifecycle()
-        if (!partyState.inParty && queuePlaylistSongs == null) recap?.let { summary ->
-            moe.susil.sonora.ui.screens.SessionCard(summary, ListenTogether::dismissRecap) {
-                queuePlaylistCompletion = null
-                queuePlaylistSongs = summary.tracks.map { it.toSong() }
-            }
-        }
         queuePlaylistSongs?.let { targets ->
             val completion = queuePlaylistCompletion
             val finish: (Boolean) -> Unit = { completed ->
@@ -5819,6 +5859,13 @@ private fun SonoraApp(
                     onComplete = { finish(true) },
                     onDismiss = { finish(false) },
                 )
+            }
+        }
+
+        ringtoneTarget?.let { target ->
+            moe.susil.sonora.ringtone.RingtoneDialog(target, initialPositionMs = ringtoneStartPosition) {
+                ringtoneTarget = null
+                ringtoneStartPosition = null
             }
         }
 
@@ -6334,55 +6381,6 @@ private fun SonoraApp(
             )
         }
 
-        if (showPassport) {
-            val blend = remember(partyState.queue.items) {
-                val groups = partyState.queue.items.groupBy { it.addedByName }.values
-                (0 until (groups.maxOfOrNull { it.size } ?: 0)).flatMap { i ->
-                    groups.mapNotNull { group -> group.getOrNull(i)?.let { Song(it.videoId, it.title, it.artist, it.thumbnailUrl) } }
-                }.distinctBy { it.videoId }
-            }
-            ListeningPassport(
-                prefs = passportPrefs,
-                name = savedNickname.ifBlank { account?.name.orEmpty() },
-                current = player.song, position = { player.position.positionMs },
-                roomSongs = blend, inRoom = partyState.inParty,
-                onPlay = { songs, index, at ->
-                    if (controller == null) {
-                        Toast.makeText(context, "Player is connecting. Try again in a moment.", Toast.LENGTH_SHORT).show()
-                    } else if (partyState.inParty && at > 0) {
-                        Toast.makeText(context, "Leave the room to replay a private timestamp", Toast.LENGTH_SHORT).show()
-                    } else {
-                        showPassport = false
-                        if (songs.size == 1 && player.song?.videoId == songs.first().videoId && !partyState.inParty) {
-                            controller?.let {
-                                val duration = it.duration
-                                val start = if (duration > 0) at.coerceIn(0L, (duration - 1000L).coerceAtLeast(0L)) else at.coerceAtLeast(0L)
-                                it.seekTo(start)
-                                it.play()
-                            }
-                        } else {
-                            playFrom(songs, index, QueueSource("Sonora Passport", PlaybackSourceType.QUEUE), startAtMs = at)
-                        }
-                    }
-                },
-                onQueue = { addSongsToQueue(it); showPassport = false },
-                onJoin = { code, server ->
-                    showPassport = false
-                    dismissPlayer()
-                    activeJamInviteCode = code
-                    activeJamInviteServer = server
-                    if (!signedIn) navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
-                },
-                scale = lyricScale, center = lyricCenter,
-                onLyrics = { scale, center ->
-                    lyricScale = scale
-                    lyricCenter = center
-                    passportPrefs.edit().putFloat("lyricScale", scale).putBoolean("lyricCenter", center).apply()
-                },
-                close = { showPassport = false },
-            )
-        }
-
         // ---- Welcome (once; under the sign-in WebView it can open) ----
         var onboardingSignInAccepted by rememberSaveable { mutableStateOf(false) }
         // Keep the controller through the exit transition, then release its lifecycle observers.
@@ -6435,7 +6433,7 @@ private fun SonoraApp(
                 capturedSession = null
                 if (accepted) {
                     webSession = null
-                    if (mode == WebSessionMode.SIGN_IN) {
+                    if (mode == WebSessionMode.SIGN_IN && !request.fromListenTogether) {
                         navigator.clear()
                         if (onboardingVisible) onboardingSignInAccepted = true
                         else selectedTab = TAB_LIBRARY
@@ -6520,6 +6518,39 @@ private fun SonoraApp(
         }
 
         Isolated {
+            SupportReminderHost(
+                foreground = appForeground,
+                onboardingComplete = onboardingComplete && !onboardingVisible,
+                canShow = selectedTab == TAB_HOME && route == null && detail == null &&
+                    selectedMoodGenre == null && !showNowPlaying && !player.isPlaying &&
+                    !partyState.inParty && incomingJamInvite == null && webSession == null &&
+                    !showUpdateDialog && privatePlaybackConfirmation == null &&
+                    songActions == null && browseActions == null && playlistTarget == null &&
+                    artistPickerTarget == null && albumPlaylistTarget == null &&
+                    offlinePlaylistTarget == null && !creatingPlaylist && !creatingOfflinePlaylist &&
+                    !showSpotifyImportDialog && ringtoneTarget == null &&
+                    replayStory == null && !showReplayShare,
+                onSupport = { navigator.push(AppRoute.Support) },
+            )
+
+            privatePlaybackConfirmation?.let { (roomCode, action) ->
+                AlertDialog(
+                    onDismissRequest = { privatePlaybackConfirmation = null },
+                    title = { Text(stringResource(R.string.listen_together_private_title)) },
+                    text = { Text(stringResource(R.string.listen_together_private_body)) },
+                    confirmButton = {
+                        Button(onClick = {
+                            privatePlaybackConfirmation = null
+                            if (ListenTogether.state.value.code == roomCode) action()
+                        }) { Text(stringResource(R.string.listen_together_play_privately)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { privatePlaybackConfirmation = null }) {
+                            Text(stringResource(R.string.listen_together_stay_in_sync))
+                        }
+                    },
+                )
+            }
             // ---- Update available (once per launch; held until the welcome is done) ----
             if (showUpdateDialog && onboardingComplete) {
                 updateNotice?.let { update ->
@@ -6666,99 +6697,11 @@ private fun SonoraApp(
             }
 
             if (showWebDavEditor) {
-                BackHandler { showWebDavEditor = false }
-                ServerEditorHost(
-                    hazeState = hazeState,
-                    title = stringResource(R.string.webdav),
-                    description = stringResource(R.string.webdav_description),
-                    fields = listOf(
-                        FieldConfig(
-                            initial = AppSettings.webdavUrl.value,
-                            placeholder = stringResource(R.string.webdav_server_url_hint),
-                            keyboardType = KeyboardType.Uri,
-                        ),
-                        FieldConfig(
-                            initial = AppSettings.webdavUsername.value,
-                            placeholder = stringResource(R.string.username),
-                        ),
-                        FieldConfig(
-                            initial = AppSettings.webdavPassword.value,
-                            placeholder = stringResource(R.string.password),
-                            keyboardType = KeyboardType.Password,
-                            isPassword = true,
-                        ),
-                    ),
-                    canSubmit = { it[0].isNotBlank() },
-                    testFailedRes = R.string.webdav_test_failed,
-                    onTest = { (url, username, password) ->
-                        moe.susil.sonora.data.webdav.WebDavRepository.testConnection(
-                            url.trim(),
-                            username.trim(),
-                            password,
-                        )
-                    },
-                    onSave = { (url, username, password) ->
-                        AppSettings.setWebDavUrl(url.trim())
-                        AppSettings.setWebDavUsername(username.trim())
-                        AppSettings.setWebDavPassword(password)
-                        showWebDavEditor = false
-                    },
-                    onDismiss = { showWebDavEditor = false },
-                )
+                WebDavSettingsOverlay(hazeState, onClose = { showWebDavEditor = false })
             }
 
             if (showSmbEditor) {
-                BackHandler { showSmbEditor = false }
-                ServerEditorHost(
-                    hazeState = hazeState,
-                    title = stringResource(R.string.smb),
-                    description = stringResource(R.string.smb_description),
-                    fields = listOf(
-                        FieldConfig(
-                            initial = AppSettings.smbHost.value,
-                            placeholder = stringResource(R.string.smb_server_hint),
-                            keyboardType = KeyboardType.Uri,
-                        ),
-                        FieldConfig(
-                            initial = AppSettings.smbShare.value,
-                            placeholder = stringResource(R.string.smb_share_hint),
-                        ),
-                        FieldConfig(
-                            initial = AppSettings.smbBasePath.value,
-                            placeholder = stringResource(R.string.smb_folder_hint),
-                        ),
-                        FieldConfig(
-                            initial = AppSettings.smbUsername.value,
-                            placeholder = stringResource(R.string.username),
-                        ),
-                        FieldConfig(
-                            initial = AppSettings.smbPassword.value,
-                            placeholder = stringResource(R.string.password),
-                            keyboardType = KeyboardType.Password,
-                            isPassword = true,
-                        ),
-                    ),
-                    canSubmit = { it[0].isNotBlank() && it[1].isNotBlank() },
-                    testFailedRes = R.string.smb_test_failed,
-                    onTest = { (host, share, folder, username, password) ->
-                        moe.susil.sonora.data.smb.SmbRepository.testConnection(
-                            host.trim(),
-                            share.trim(),
-                            folder.trim(),
-                            username.trim(),
-                            password,
-                        )
-                    },
-                    onSave = { (host, share, folder, username, password) ->
-                        AppSettings.setSmbHost(host.trim())
-                        AppSettings.setSmbShare(share.trim())
-                        AppSettings.setSmbBasePath(folder.trim())
-                        AppSettings.setSmbUsername(username.trim())
-                        AppSettings.setSmbPassword(password)
-                        showSmbEditor = false
-                    },
-                    onDismiss = { showSmbEditor = false },
-                )
+                SmbSettingsOverlay(hazeState, onClose = { showSmbEditor = false })
             }
 
             // A clash mid-upload, answered here so the scrim covers the tab bar
@@ -6788,77 +6731,13 @@ private fun SonoraApp(
             }
         }
 
-        // ---- Discord sign-in (full screen WebView) ----
         if (showDiscordLogin) {
-            BackHandler { showDiscordLogin = false }
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { showDiscordLogin = false }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                        Text(
-                            "Sign in to Discord",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    DiscordLoginScreen(
-                        onTokenCaptured = { token ->
-                            AppSettings.setDiscordToken(token)
-                            showDiscordLogin = false
-                        },
-                    )
-                }
-            }
+            DiscordSignInOverlay(onClose = { showDiscordLogin = false })
         }
 
-        // ---- Spotify sign-in (full screen WebView) ----
-        // Out here with Discord's rather than on the Spotify page itself: see
-        // SpotifyLoginScreen for what the blurred content tree does to a WebView.
+        // Keep the WebView outside the blurred content tree.
         if (showSpotifyLogin) {
-            BackHandler { showSpotifyLogin = false }
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { showSpotifyLogin = false }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                        Text(
-                            stringResource(R.string.spotify_sign_in),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    SpotifyLoginScreen(
-                        modifier = Modifier.navigationBarsPadding(),
-                        onConnected = { token ->
-                            AppSettings.setSpotifySpdcToken(token)
-                            showSpotifyLogin = false
-                        },
-                    )
-                }
-            }
+            SpotifySignInOverlay(onClose = { showSpotifyLogin = false })
         }
 
         if (showSpotifyCanvasAuth) {
@@ -7042,6 +6921,163 @@ private fun SonoraApp(
             )
         }
 
+    }
+}
+
+@Composable
+private fun WebDavSettingsOverlay(hazeState: HazeState, onClose: () -> Unit) {
+    BackHandler { onClose() }
+    ServerEditorHost(
+        hazeState = hazeState,
+        title = stringResource(R.string.webdav),
+        description = stringResource(R.string.webdav_description),
+        fields = listOf(
+            FieldConfig(
+                initial = AppSettings.webdavUrl.value,
+                placeholder = stringResource(R.string.webdav_server_url_hint),
+                keyboardType = KeyboardType.Uri,
+            ),
+            FieldConfig(
+                initial = AppSettings.webdavUsername.value,
+                placeholder = stringResource(R.string.username),
+            ),
+            FieldConfig(
+                initial = AppSettings.webdavPassword.value,
+                placeholder = stringResource(R.string.password),
+                keyboardType = KeyboardType.Password,
+                isPassword = true,
+            ),
+        ),
+        canSubmit = { it[0].isNotBlank() },
+        testFailedRes = R.string.webdav_test_failed,
+        onTest = { (url, username, password) ->
+            moe.susil.sonora.data.webdav.WebDavRepository.testConnection(
+                url.trim(),
+                username.trim(),
+                password,
+            )
+        },
+        onSave = { (url, username, password) ->
+            AppSettings.setWebDavUrl(url.trim())
+            AppSettings.setWebDavUsername(username.trim())
+            AppSettings.setWebDavPassword(password)
+            onClose()
+        },
+        onDismiss = { onClose() },
+    )
+}
+
+@Composable
+private fun SmbSettingsOverlay(hazeState: HazeState, onClose: () -> Unit) {
+    BackHandler { onClose() }
+    ServerEditorHost(
+        hazeState = hazeState,
+        title = stringResource(R.string.smb),
+        description = stringResource(R.string.smb_description),
+        fields = listOf(
+            FieldConfig(
+                initial = AppSettings.smbHost.value,
+                placeholder = stringResource(R.string.smb_server_hint),
+                keyboardType = KeyboardType.Uri,
+            ),
+            FieldConfig(
+                initial = AppSettings.smbShare.value,
+                placeholder = stringResource(R.string.smb_share_hint),
+            ),
+            FieldConfig(
+                initial = AppSettings.smbBasePath.value,
+                placeholder = stringResource(R.string.smb_folder_hint),
+            ),
+            FieldConfig(
+                initial = AppSettings.smbUsername.value,
+                placeholder = stringResource(R.string.username),
+            ),
+            FieldConfig(
+                initial = AppSettings.smbPassword.value,
+                placeholder = stringResource(R.string.password),
+                keyboardType = KeyboardType.Password,
+                isPassword = true,
+            ),
+        ),
+        canSubmit = { it[0].isNotBlank() && it[1].isNotBlank() },
+        testFailedRes = R.string.smb_test_failed,
+        onTest = { (host, share, folder, username, password) ->
+            moe.susil.sonora.data.smb.SmbRepository.testConnection(
+                host.trim(),
+                share.trim(),
+                folder.trim(),
+                username.trim(),
+                password,
+            )
+        },
+        onSave = { (host, share, folder, username, password) ->
+            AppSettings.setSmbHost(host.trim())
+            AppSettings.setSmbShare(share.trim())
+            AppSettings.setSmbBasePath(folder.trim())
+            AppSettings.setSmbUsername(username.trim())
+            AppSettings.setSmbPassword(password)
+            onClose()
+        },
+        onDismiss = { onClose() },
+    )
+}
+
+@Composable
+private fun DiscordSignInOverlay(onClose: () -> Unit) {
+    SignInOverlay(title = "Sign in to Discord", onClose = onClose) {
+        DiscordLoginScreen(
+            onTokenCaptured = { token ->
+                AppSettings.setDiscordToken(token)
+                onClose()
+            },
+        )
+    }
+}
+
+@Composable
+private fun SpotifySignInOverlay(onClose: () -> Unit) {
+    SignInOverlay(title = stringResource(R.string.spotify_sign_in), onClose = onClose) {
+        SpotifyLoginScreen(
+            modifier = Modifier.navigationBarsPadding(),
+            onConnected = { token ->
+                AppSettings.setSpotifySpdcToken(token)
+                onClose()
+            },
+        )
+    }
+}
+
+@Composable
+private fun SignInOverlay(
+    title: String,
+    onClose: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    BackHandler(onBack = onClose)
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onClose) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.close),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            content()
+        }
     }
 }
 
@@ -7309,16 +7345,6 @@ private fun formatDurationText(ms: Long): String {
 private const val SEEK_END_GUARD_MS = 1_000L
 
 /**
- * How far a detail page scrolls before its title moves up into the bar.
- *
- * Roughly the height of the sleeve and the credit stacked above the Play pair,
- * so the two titles hand over as the header one leaves rather than sitting on
- * screen together. The bar cross-fades over 220ms, which absorbs the difference
- * between that estimate and a particular page's real header.
- */
-private val DETAIL_TITLE_DROP = 320.dp
-
-/**
  * How fast, a second, a mini-player pull has to be moving when the finger
  * lifts to decide open or closed on its own, wherever it got to — see
  * [MiniPlayerPull]. A flick is a whole gesture; only a slow pull is judged by
@@ -7390,11 +7416,11 @@ private suspend fun LazyListState.scrollToTopEased() {
 
     if (firstIndex > FAR_LIST_THRESHOLD) {
         // Far list: jump to a bounded index near the top, then animate the remainder.
-        val targetIndex = firstIndex - FAR_LIST_THRESHOLD.coerceAtMost(firstIndex)
+        val targetIndex = FAR_LIST_THRESHOLD.coerceAtMost(firstIndex)
         this.scrollToItem(targetIndex)
         kotlinx.coroutines.delay(16L) // layout settle after scrollToItem
         val remainingOffset: Float = this.firstVisibleItemScrollOffset.toFloat() +
-            visibleItems.getOrNull(0)?.size?.toFloat().orZero()
+            this.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.toFloat().orZero()
         if (remainingOffset > 0) {
             this.animateScrollBy(
                 value = -remainingOffset,
@@ -7569,10 +7595,10 @@ private fun LastfmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
 @Composable
 private fun homeActionsInset(hasUpdate: Boolean): androidx.compose.ui.unit.Dp {
     val downloads by DownloadSession.state.collectAsStateWithLifecycle()
-    // Profile (44 dp), page gutter and an 8 dp gap. Additional actions
-    // each occupy 44 dp plus a 10 dp gap, with 3 dp of shared pill padding.
+    // Profile (44 dp), page gutter (16 dp) and an 8 dp gap = 68 dp base.
+    // Each additional action adds 44 dp plus a 10 dp gap (54 dp).
     val extra = (if (hasUpdate) 1 else 0) + (if (downloads.visible) 1 else 0)
-    return if (extra == 0) 68.dp else (71 + extra * 54).dp
+    return (68 + extra * 54).dp
 }
 
 /**
@@ -7662,4 +7688,8 @@ private fun homeSectionsFor(
     }
 }.distinctBy { it.key }
 
-private class WebSessionRequest(val mode: WebSessionMode, val fromOnboarding: Boolean = false)
+private class WebSessionRequest(
+    val mode: WebSessionMode,
+    val fromOnboarding: Boolean = false,
+    val fromListenTogether: Boolean = false,
+)

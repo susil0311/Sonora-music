@@ -3,6 +3,7 @@ package moe.susil.sonora.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,7 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import moe.susil.sonora.ui.icons.SfIcons
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +50,8 @@ import moe.susil.sonora.R
 import moe.susil.sonora.auth.GoogleAccountSession
 import moe.susil.sonora.auth.YouTubeProfile
 import moe.susil.sonora.data.settings.AppSettings
+import moe.susil.sonora.ui.haptics.Haptic
+import moe.susil.sonora.ui.haptics.rememberHaptics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -66,7 +74,9 @@ fun AccountProfileSelector(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var managing by remember { mutableStateOf(false) }
+    var managing by rememberSaveable { mutableStateOf(false) }
+    var pendingRemoval by rememberSaveable { mutableStateOf<String?>(null) }
+    val haptics = rememberHaptics()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val shape = MaterialTheme.shapes.extraLarge
     val surface = MaterialTheme.colorScheme.surface
@@ -88,7 +98,8 @@ fun AccountProfileSelector(
     }
     Column(
         modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = .48f))
-            .clickable(onClick = onDismiss),
+            .clickable(onClick = onDismiss)
+            .safeDrawingPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Surface(
@@ -96,8 +107,8 @@ fun AccountProfileSelector(
             contentColor = MaterialTheme.colorScheme.onSurface,
             shape = shape,
             modifier = Modifier
-                .padding(top = 56.dp, start = 20.dp, end = 20.dp)
-                .fillMaxWidth()
+                .padding(top = 16.dp, start = 20.dp, end = 20.dp, bottom = 16.dp)
+                .widthIn(max = 480.dp).fillMaxWidth()
                 .clip(shape)
                 .then(
                     if (reduceDynamicBlur) {
@@ -122,36 +133,84 @@ fun AccountProfileSelector(
             // Room under the last row to match the space between rows, so the
             // list doesn't stop short against the card's edge.
             LazyColumn(contentPadding = PaddingValues(bottom = 14.dp)) {
-                item { Text(stringResource(R.string.switch_account), style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(20.dp, 18.dp, 20.dp, 8.dp)) }
-                accounts.forEach { account ->
                 item {
-                    Text(account.email.ifBlank { account.name.ifBlank { stringResource(R.string.accounts) } },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(20.dp, 12.dp, 20.dp, 4.dp))
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(if (managing) R.string.manage_accounts else R.string.polish_youtube_accounts),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (managing) TextButton(onClick = { managing = false }) { Text(stringResource(R.string.done)) }
+                    }
                 }
-                items(account.profiles.size) { index ->
-                    val profile = account.profiles[index]
-                    ProfileRow(profile, account.accountId == activeAccountId && profile.profileId == activeProfileId,
-                        managing, { onSelect(account, profile); onDismiss() }, { onRemoveAccount(account) })
+                accounts.forEach { account ->
+                    item(key = "account:${account.accountId}") {
+                        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(account.email.ifBlank { account.name.ifBlank { stringResource(R.string.accounts) } },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            if (managing) TextButton(onClick = { pendingRemoval = account.accountId }) {
+                                Text(stringResource(R.string.polish_remove_account), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                    items(account.profiles.size, key = { index -> "profile:${account.accountId}:${account.profiles[index].profileId}" }) { index ->
+                        val profile = account.profiles[index]
+                        ProfileRow(
+                            profile,
+                            account.accountId == activeAccountId && profile.profileId == activeProfileId,
+                            managing,
+                            { haptics.play(Haptic.Select); onSelect(account, profile); onDismiss() },
+                        )
+                    }
                 }
+                if (!managing) {
+                    item {
+                        SelectorAction(
+                            SfIcons.Add,
+                            stringResource(if (accounts.isEmpty()) R.string.sign_in_youtube_music else R.string.add_account),
+                            onClick = onAddAccount,
+                        )
+                    }
+                    if (accounts.isNotEmpty()) item {
+                        SelectorAction(SfIcons.Settings, stringResource(R.string.manage_accounts)) { managing = true }
+                    }
+                    item { SelectorAction(SfIcons.Settings, stringResource(R.string.settings), onClick = onOpenSettings) }
                 }
-                item { SelectorAction(SfIcons.Add, stringResource(R.string.add_account), onClick = onAddAccount) }
-                item { SelectorAction(SfIcons.Close, stringResource(R.string.manage_accounts)) { managing = !managing } }
-                item { SelectorAction(SfIcons.Settings, stringResource(R.string.settings), onClick = onOpenSettings) }
             }
         }
+    }
+
+    accounts.firstOrNull { it.accountId == pendingRemoval }?.let { account ->
+        AlertDialog(
+            onDismissRequest = { pendingRemoval = null },
+            title = { Text(stringResource(R.string.polish_remove_account)) },
+            text = { Text(stringResource(R.string.polish_remove_account_message,
+                account.email.ifBlank { account.name.ifBlank { stringResource(R.string.accounts) } })) },
+            confirmButton = {
+                TextButton(onClick = { pendingRemoval = null; onRemoveAccount(account) }) {
+                    Text(stringResource(R.string.polish_remove_account), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoval = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 }
 
 @Composable private fun ProfileRow(profile: YouTubeProfile, selected: Boolean, managing: Boolean,
-    onClick: () -> Unit, onRemove: () -> Unit) {
-    val description = stringResource(if (selected) R.string.selected_account else R.string.switch_account)
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.RadioButton, onClick = if (managing) onRemove else onClick)
-        .semantics { contentDescription = description }
-        .padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        .padding(horizontal = 10.dp)
+        .clip(MaterialTheme.shapes.large)
+        .background(if (selected && !managing) MaterialTheme.colorScheme.primary.copy(alpha = 0.09f) else Color.Transparent)
+        .then(if (managing) Modifier else Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick))
+        .padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (profile.avatar != null) AsyncImage(profile.avatar, null, Modifier.size(38.dp).clip(MaterialTheme.shapes.extraLarge))
         else Icon(SfIcons.AccountPlaceholder, null, Modifier.size(38.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) {
@@ -160,7 +219,6 @@ fun AccountProfileSelector(
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (selected && !managing) Icon(Icons.Rounded.Check, stringResource(R.string.selected_account), tint = MaterialTheme.colorScheme.primary)
-        if (managing) Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error)
     }
 }
 

@@ -14,17 +14,23 @@ if (audio) {
     return bar;
   });
   function renderTime() {
-    const total = audio.duration || 0;
+    const total = Number.isFinite(audio.duration) ? audio.duration : 0;
     const position = audio.currentTime;
-    const remaining = Math.round(total - position);
+    const remaining = Math.max(0, Math.round(total - position));
     seek.value = position;
     time.textContent = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
     seek.setAttribute('aria-valuetext', Math.floor(position) + ' of ' + Math.round(total) + ' seconds');
-    bars.forEach((bar, i) => bar.classList.toggle('played', i / bars.length < position / total));
+    bars.forEach((bar, i) => bar.classList.toggle('played', total > 0 && i / bars.length < position / total));
   }
   function renderState() {
     stage.classList.toggle('playing', !audio.paused);
     play.setAttribute('aria-label', audio.paused ? 'Play Stan' : 'Pause Stan');
+  }
+  function fallbackToNative() {
+    play.hidden = wave.hidden = time.hidden = true;
+    const lyricPlay = document.querySelector('.lyric-play');
+    if (lyricPlay) lyricPlay.hidden = true;
+    audio.controls = true;
   }
   audio.controls = false;
   play.hidden = wave.hidden = time.hidden = false;
@@ -34,14 +40,14 @@ if (audio) {
       await audio.play();
     } catch (error) {
       if (error.name === 'AbortError') return;
-      play.hidden = wave.hidden = time.hidden = true;
-      audio.controls = true;
+      fallbackToNative();
     }
   });
   audio.addEventListener('play', renderState);
   audio.addEventListener('pause', renderState);
   audio.addEventListener('timeupdate', renderTime);
-  audio.addEventListener('loadedmetadata', () => { seek.max = audio.duration; renderTime(); });
+  audio.addEventListener('loadedmetadata', () => { seek.max = Number.isFinite(audio.duration) ? audio.duration : 0; renderTime(); });
+  audio.addEventListener('error', fallbackToNative);
   seek.addEventListener('input', () => { audio.currentTime = Number(seek.value); renderTime(); });
 }
 
@@ -123,7 +129,7 @@ function syncLyrics(media) {
     const times = stanLines[current][1];
     Array.from(rows[current].children).forEach((word, i) => {
       const duration = times[i + 1] - times[i];
-      const progress = Math.min(1, Math.max(0, (ms - times[i]) / duration));
+      const progress = duration > 0 ? Math.min(1, Math.max(0, (ms - times[i]) / duration)) : Number(ms >= times[i]);
       const fill = reduced.matches ? Number(ms >= times[i]) : progress;
       if (word.fill === fill) return;
       word.fill = fill;
@@ -144,6 +150,7 @@ function syncLyrics(media) {
       frame = requestAnimationFrame(update);
     }
   }
+  toggle.hidden = false;
   toggle.hidden = false;
   toggle.onclick = () => document.querySelector('.play').click();
   for (const event of ['play','pause','seeked','ended']) media.addEventListener(event, update);
@@ -180,17 +187,29 @@ const roomDemo = document.querySelector('.room-demo');
 const visible = new Set();
 const manual = new WeakSet();
 const startButtons = new WeakMap();
+const stills = new WeakMap();
 
+function ensureVideoSource(video) {
+  if (!video.getAttribute('src') && video.dataset.src) video.src = video.dataset.src;
+}
 function refreshVideo(video) {
   const shown = visible.has(video) && !document.hidden && !video.hidden;
   const suspended = conserve() && !manual.has(video);
   const start = startButtons.get(video);
+  const still = stills.get(video);
+  if (still) {
+    still.img.hidden = still.note.hidden = video.hidden;
+    still.sound.hidden = true;
+    if (start) start.hidden = true;
+    return;
+  }
   if (start) start.hidden = video.hidden || !suspended;
   if (!shown || suspended) {
     video.pause();
     video.muted = true;
     if (!shown) manual.delete(video);
   } else if (video.paused) {
+    ensureVideoSource(video);
     video.play().catch(() => {
       if (start && video.paused) start.hidden = video.hidden;
     });
@@ -203,31 +222,13 @@ function refreshPage() {
   refreshRoom();
 }
 
-const menu = document.querySelector('.menu-toggle');
-if (menu) {
-  const links = document.querySelector('#nav-links');
-  function openMenu(open) {
-    links.classList.toggle('open', open);
-    menu.setAttribute('aria-expanded', open);
-  }
-  menu.hidden = false;
-  menu.onclick = () => openMenu(!links.classList.contains('open'));
-  document.addEventListener('click', e => { if (!menu.contains(e.target) && !e.target.closest('[data-coming-soon]')) openMenu(false); });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && links.classList.contains('open')) {
-      openMenu(false);
-      menu.focus();
-    }
-  });
-}
-
 const tourScreen = document.querySelector('#tour-screen');
 if (tourScreen) {
   const phone = document.querySelector('.tour-phone');
   const previews = phone.querySelectorAll('video');
   const screens = [...document.querySelectorAll('[data-screen]')];
   const strip = screens[0].parentElement;
-  const tones = ['#265f76','#9b3a33','#235b74','#b95821','#676153','#4f5060','#735677','#405177','#91334f'];
+  const tones = ['#4C6B7C','#8B5E5A','#466473','#8C6D4E','#6B6862','#565864','#6C5D72','#4A5972','#745660'];
   const dots = document.querySelector('.page-dots');
   let selected = 0;
   function select(index) {
@@ -318,10 +319,10 @@ if (listener) {
   const category = listener.querySelector('strong + span');
   const detail = listener.querySelector('small');
   const cards = [
-    [value.textContent, category.textContent, detail.textContent, '#63206d'],
-    ['Munbe Vaa', 'Top song', 'A.R. Rahman · 186 plays', '#952257'],
-    ['A.R. Rahman', 'Top artist', '3,142 min · 812 plays', '#756536'],
-    ['Vaaranam Aayiram', 'Top album', 'Harris Jayaraj · 1,320 min', '#555963'],
+    [value.textContent, category.textContent, detail.textContent, '#3F3B4A'],
+    ['Munbe Vaa', 'Top song', 'A.R. Rahman · 186 plays', '#4A383E'],
+    ['A.R. Rahman', 'Top artist', '3,142 min · 812 plays', '#4E4438'],
+    ['Vaaranam Aayiram', 'Top album', 'Harris Jayaraj · 1,320 min', '#363C45'],
   ];
   let index = 0;
   function advance(step) {
@@ -367,6 +368,21 @@ audio?.addEventListener('play', () => muteDemos());
 for (const video of demos) {
   const button = video.nextElementSibling;
   if (!button?.matches('.sound')) continue;
+  video.addEventListener('error', () => {
+    if (stills.has(video)) return;
+    const img = document.createElement('img');
+    img.className = 'media-still';
+    img.src = video.poster;
+    img.alt = video.getAttribute('aria-label') + ' · still preview';
+    img.draggable = false;
+    const note = document.createElement('span');
+    note.className = 'media-note';
+    note.textContent = 'Still preview · video unavailable';
+    button.after(img,note);
+    stills.set(video,{img,note,sound:button});
+    video.classList.add('media-failed');
+    refreshVideo(video);
+  });
   // The app tour uses a single sound control. Keep the separate card preview unchanged.
   if (!video.closest('.tour-phone')) {
     const start = document.createElement('button');
@@ -378,6 +394,7 @@ for (const video of demos) {
     startButtons.set(video, start);
     start.onclick = () => {
       manual.add(video);
+      ensureVideoSource(video);
       video.play().catch(() => { start.hidden = false; });
     };
     video.addEventListener('playing', () => { start.hidden = true; });
@@ -393,6 +410,7 @@ for (const video of demos) {
     muteDemos(video);
     audio?.pause();
     video.muted = false;
+    ensureVideoSource(video);
     try {
       await video.play();
     } catch {
@@ -405,36 +423,12 @@ for (const video of demos) {
 
 // Local animation only. A demo never connects to the room server.
 let roomTimer, roomPaused = false, roomStarted = false, elapsed = 0;
-const conversation = [
-  ['Mira','This part gets me every time'],
-  ['Arjun','Turn it up 🎧'],
-  ['You','Straight back to college 🥹'],
-  ['Mira','Hosanna next?'],
-  ['You','Added it to the queue ❤️']
-];
-function heart() {
-  if (conserve()) return;
-  const note = document.createElement('span');
-  note.className = 'heart';
-  note.textContent = '❤️';
-  note.setAttribute('aria-hidden','true');
-  roomDemo.append(note);
-  setTimeout(() => note.remove(), 1500);
-}
 function tickRoom() {
   elapsed++;
   const seconds = (84 + elapsed) % 355;
   roomDemo.querySelector('time').textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0');
   roomDemo.style.setProperty('--progress', seconds / 355 * 100 + '%');
-  if (elapsed % 4 === 0) {
-    const [name, message] = conversation[elapsed / 4 % conversation.length];
-    const bubble = roomDemo.querySelector('.chat-line span');
-    const sender = document.createElement('b');
-    sender.textContent = name;
-    bubble.replaceChildren(sender, ' ' + message);
-    if (!conserve()) bubble.animate?.([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],250);
-  }
-  if (elapsed % 12 === 3) heart();
+
 }
 function refreshRoom() {
   if (!roomDemo) return;
@@ -447,19 +441,13 @@ function refreshRoom() {
 }
 if (roomDemo) {
   const toggle = roomDemo.querySelector('.demo-toggle');
-  const react = roomDemo.querySelector('.chat-line button');
-  toggle.hidden = react.hidden = false;
+  toggle.hidden = false;
   toggle.onclick = () => {
     roomPaused = !(roomPaused || (conserve() && !roomStarted));
     roomStarted = true;
     refreshRoom();
   };
-  react.onclick = () => {
-    heart();
-    react.textContent = '💖';
-    clearTimeout(react.reset);
-    react.reset = setTimeout(() => { react.textContent = '❤️'; }, 1400);
-  };
+
 }
 const observed = [...demos, roomDemo, document.querySelector('.devices'), document.querySelector('.lyrics')].filter(Boolean);
 if ('IntersectionObserver' in window) {
@@ -488,47 +476,91 @@ if (demos.length && navigator.getBattery) navigator.getBattery().then(status => 
 }).catch(() => {});
 refreshPage();
 
-// Production only. Retain the releases link when metadata or a matching build is unavailable.
-function applyRelease(release, links) {
-  if (release.draft || release.prerelease || !release.tag_name || !Array.isArray(release.assets)) return;
-  document.querySelector('#version').textContent = 'Latest stable · ' + release.tag_name;
-  const patterns = {
-    phone: /^Sonora[-_]/i, tv: /^Sonora[-_]?TV[-_]/i, watch: /^Sonora[-_]?Wear(?:OS)?[-_.]/i
-  };
+// One response provides device builds and real release notes. Never invent an APK URL.
+function stableRelease(release) {
+  return release && !release.draft && !release.prerelease && release.tag_name && Array.isArray(release.assets);
+}
+function deviceAsset(release, device) {
+  const patterns = {phone: /^Sonora[-_]/i, tv: /^Sonora[-_]?TV[-_]/i, watch: /^Sonora[-_]?Wear(?:OS)?[-_.]/i};
+  return release.assets.find(asset => patterns[device]?.test(asset.name) &&
+    /\.apk$/i.test(asset.name) && !/(?:debug|unsigned|arm64|armeabi|x86|beta)/i.test(asset.name) &&
+    !(device === 'phone' && /^Sonora[-_](?:TV|Wear)/i.test(asset.name)) &&
+    asset.browser_download_url?.startsWith('https://github.com/susil0311/Sonora-music/releases/download/'));
+}
+function applyReleases(releases, links) {
+  const version = document.querySelector('#version');
+  const hero = document.querySelector('#hero-version');
+  const available = releases.filter(stableRelease);
+  let count = 0;
   for (const link of links) {
-    const device = link.closest('.package').dataset.device;
-    const file = release.assets.find(asset => patterns[device].test(asset.name) &&
-      /\.apk$/i.test(asset.name) && !/(?:debug|unsigned|arm64|armeabi|x86|beta)/i.test(asset.name) &&
-      !(device === 'phone' && /^Sonora[-_](?:TV|Wear)/i.test(asset.name)) &&
-      asset.browser_download_url?.startsWith('https://github.com/susil0311/Sonora-music/releases/download/'));
-    if (!file) continue;
-    link.href = file.browser_download_url;
-    link.textContent = 'Download APK';
-    if (file.size > 0) link.closest('.package').querySelector('small').append(' · ' + (file.size / 1048576).toFixed(1) + ' MB');
+    const pkg = link.closest('.package');
+    const match = available.map(release => ({release, asset:deviceAsset(release,pkg.dataset.device)})).find(item => item.asset);
+    const detail = document.createElement('small');
+    detail.className = 'package-release';
+    if (match) {
+      count++;
+      link.href = match.asset.browser_download_url;
+      link.textContent = 'Download APK';
+      detail.textContent = match.release.tag_name + (match.asset.size > 0 ? ' · ' + (match.asset.size / 1048576).toFixed(1) + ' MB' : '');
+    } else {
+      link.textContent = 'View releases';
+      detail.textContent = available.length ? 'Check releases for architecture-specific APKs' : 'No public APK found for this device';
+    }
+    pkg.querySelector('[data-platform]').after(detail);
+  }
+  version.textContent = count ? 'Choose your device · latest published APKs' :
+    available.length ? 'Stable releases · no matching public APKs' : 'Public APK downloads coming soon';
+  hero.textContent = available.length ? 'Stable · ' + available[0].tag_name : 'Android · TV · Wear OS';
+  const history = document.querySelector('#release-history');
+  for (const release of available.slice(0, 4)) {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = release.tag_name + ' · ' + (release.published_at || '').slice(0,10);
+    const note = document.createElement('p');
+    note.textContent = (release.body || 'See GitHub for this release.')
+      .replace(/^#+ +/gm, '')
+      .replace(/^\s*[-*] +/gm, '• ')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/(\*\*|\*|`)(.+?)\1/g, '$2')
+      .slice(0, 900);
+    details.append(summary,note);
+    history.append(details);
+  }
+  if (!available.length) {
+    const note = document.createElement('p');
+    note.textContent = 'Release notes will appear here when the first stable version is published.';
+    history.append(note);
   }
 }
 const downloadLinks = document.querySelectorAll('.package a');
 if (downloadLinks.length) {
-  // One request supplies the version, device links and recent release notes.
   (async () => {
+    // Reuse only fresh public release metadata within this browser tab. A failed
+    // fetch deliberately falls back to the releases page, not stale APK URLs.
+    const key = 'sonora-public-releases-v1';
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(key) || 'null');
+      if (cached && Date.now() - cached.at >= 0 && Date.now() - cached.at < 300000 && Array.isArray(cached.releases)) {
+        applyReleases(cached.releases,downloadLinks);
+        return;
+      }
+    } catch {}
     try {
       const response = await fetch('https://api.github.com/repos/susil0311/Sonora-music/releases?per_page=20',
-        {credentials:'omit',referrerPolicy:'no-referrer'});
-      if (!response.ok) return;
-      const releases = (await response.json()).filter(r => !r.draft && !r.prerelease && r.tag_name);
-      if (!releases.length) return;
-      applyRelease(releases[0], downloadLinks);
-      document.querySelector('#hero-version').textContent = 'Stable · ' + releases[0].tag_name;
-      const history = document.querySelector('#release-history');
-      for (const release of releases.slice(0,4)) {
-        const details = document.createElement('details');
-        const summary = document.createElement('summary');
-        summary.textContent = release.tag_name + ' · ' + (release.published_at || '').slice(0,10);
-        const note = document.createElement('p');
-        note.textContent = (release.body || 'See GitHub for this release.').replace(/^#+ +/gm,'').slice(0,900);
-        details.append(summary,note);
-        history.append(details);
-      }
-    } catch { /* Static device links remain usable offline. */ }
+        {credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
+      if (!response.ok) throw Error('Release lookup failed');
+      const releases = await response.json();
+      if (!Array.isArray(releases)) throw Error('Invalid release data');
+      applyReleases(releases,downloadLinks);
+      try {
+        const compact = releases.filter(stableRelease).slice(0,20).map(r=>({
+          tag_name:r.tag_name,published_at:r.published_at,body:(r.body||'').slice(0,900),
+          draft:false,prerelease:false,assets:r.assets.map(a=>({name:a.name,size:a.size,browser_download_url:a.browser_download_url}))
+        }));
+        sessionStorage.setItem(key,JSON.stringify({at:Date.now(),releases:compact}));
+      } catch {}
+    } catch {
+      document.querySelector('#version').textContent = 'Could not check downloads · visit GitHub Releases';
+    }
   })();
 }

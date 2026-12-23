@@ -37,6 +37,20 @@ internal object PlaylistPosterRenderer {
     @Volatile
     private var grainShaderTile: Bitmap? = null
 
+    fun trackCapacity(context: Context, data: PlaylistPosterData, config: PlaylistPosterConfig, shareUrl: String?): Int {
+        if (!config.visibility.showTracklist || data.tracks.isEmpty()) return 0
+        return PlaylistPosterLayoutEngine.layout(
+            data = data,
+            config = config,
+            selectedTracks = data.tracks.take(1),
+            hasValidQrUrl = !shareUrl.isNullOrBlank(),
+            accurateDurationText = data.accurateDurationMillis()?.let { formatPosterDuration(context, it) },
+            metaTrackCountText = formatPosterTrackCountLabel(context, data),
+            ownerDisplayText = data.author?.let { context.getString(R.string.playlist_share_byline, it) },
+            measurer = StaticLayoutTextHeightMeasurer(Fonts(context)),
+        ).maxFittingTracks
+    }
+
     fun render(
         context: Context,
         data: PlaylistPosterData,
@@ -771,3 +785,4 @@ internal object PlaylistPosterRenderer {
         }
     }
 }
+

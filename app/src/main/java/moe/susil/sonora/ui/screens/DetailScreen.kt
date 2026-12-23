@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.components.trackArtSize
 import android.os.Build
 import moe.susil.sonora.R
@@ -25,6 +26,7 @@ import moe.susil.sonora.ui.components.liquidGlassRim
 import moe.susil.sonora.ui.components.continuous
 import moe.susil.sonora.ui.components.FadingText
 import moe.susil.sonora.ui.components.longPressMenuClickable
+import moe.susil.sonora.ui.components.pressScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -64,15 +66,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
 import moe.susil.sonora.data.model.LibraryState
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -229,7 +227,7 @@ private const val SLEEVE_FRACTION = 0.76f
 /** ...and of its height, so a landscape window still shows the title under it. */
 private const val SLEEVE_MAX_HEIGHT = 0.5f
 
-private val SLEEVE_SHAPE = RoundedCornerShape(12.dp)
+private val SLEEVE_SHAPE = RoundedCornerShape(MidnightTokens.artworkRadius)
 private val SLEEVE_SHADOW = 18.dp
 
 /**
@@ -252,7 +250,7 @@ private val RELEASE_ACTION_GAP = 14.dp
 
 /** Past this the Play pill stops growing, so a tablet doesn't get a bar. */
 private val RELEASE_ACTIONS_MAX_WIDTH = 420.dp
-private val PILL_SHAPE = RoundedCornerShape(12.dp)
+private val PILL_SHAPE = RoundedCornerShape(MidnightTokens.fieldRadius)
 
 /**
  * Where the search field sits once it is open — directly under the header,
@@ -574,7 +572,8 @@ fun DetailScreen(
     LaunchedEffect(searching) {
         if (searching) {
             focusSearch = true
-            listState.animateScrollToItem(SEARCH_ITEM_INDEX, -searchStop)
+            if (reduced) listState.scrollToItem(SEARCH_ITEM_INDEX, -searchStop)
+            else listState.animateScrollToItem(SEARCH_ITEM_INDEX, -searchStop)
         } else {
             query = ""
         }
@@ -583,7 +582,12 @@ fun DetailScreen(
     AnimatedContent(
         targetState = activeShelf,
         transitionSpec = {
-            fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(180))
+            if (reduced) {
+                androidx.compose.animation.EnterTransition.None togetherWith
+                    androidx.compose.animation.ExitTransition.None
+            } else {
+                fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(180))
+            }
         },
         label = "artist_shelf_transition",
         modifier = modifier.fillMaxSize(),
@@ -626,6 +630,11 @@ fun DetailScreen(
                     )
                 }
 
+                val headerCanvasActive by remember(listState, reduced) {
+                    derivedStateOf {
+                        !reduced && listState.firstVisibleItemIndex == 0 && !listState.isScrollInProgress
+                    }
+                }
                 if (reorder != null) {
                     reorder(palette)
                 } else LazyColumn(
@@ -646,6 +655,7 @@ fun DetailScreen(
                         sleeveSize = sleeveSize,
                         fullBleed = fullBleedSleeve,
                         canvas = visibleCanvas,
+                        canvasActive = headerCanvasActive,
                         songs = songs,
                         onPlay = { onPlay(playable) },
                         onShuffle = { onShuffle(playable) },
@@ -666,7 +676,6 @@ fun DetailScreen(
                         autoFocus = focusSearch,
                         onFocused = { focusSearch = false },
                         palette = palette,
-                        type = page.type,
                     )
                 }
             }
@@ -676,6 +685,7 @@ fun DetailScreen(
             if (songs.isNotEmpty() && isArtist) {
                 item(key = "actions") {
                     ActionRow(
+                        palette = palette,
                         onPlay = { onPlay(songs) },
                         onShuffle = { onShuffle(songs) },
                         subscription = page.subscription?.takeIf { onToggleSubscription != null },
@@ -777,7 +787,7 @@ fun DetailScreen(
                     item(key = "artist-top-songs") {
                         val allSongs = state.data
                         val canExpand = allSongs.size > SONGS_PER_COLUMN
-                        val isCurrentRow = playingRowMatcher(allSongs, currentSong)
+                        val isCurrentRow = remember(allSongs, currentSong) { playingRowMatcher(allSongs, currentSong) }
                         SectionHeading(
                             title = stringResource(R.string.top_songs),
                             palette = palette,
@@ -788,7 +798,8 @@ fun DetailScreen(
                             horizontalPadding = ARTIST_CONTENT_GUTTER,
                         )
                         if (!showAllArtistSongs) {
-                            val top = allSongs.take(MAX_ARTIST_SONGS)
+                            val top = remember(allSongs) { allSongs.take(MAX_ARTIST_SONGS) }
+                            val columns = remember(top) { top.withIndex().toList().chunked(SONGS_PER_COLUMN) }
                             BoxWithConstraints {
                                 val columnWidth = trackColumnWidth(maxWidth)
                                 val topSongsState = rememberLazyListState()
@@ -798,7 +809,10 @@ fun DetailScreen(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     flingBehavior = rememberSnapFlingBehavior(lazyListState = topSongsState),
                                 ) {
-                                    items(top.withIndex().toList().chunked(SONGS_PER_COLUMN)) { column ->
+                                    items(
+                                        items = columns,
+                                        key = { col -> "top-col-${col.first().index}-${col.first().value.videoId}" },
+                                    ) { column ->
                                         Column(Modifier.width(columnWidth)) {
                                             column.forEach { (position, song) ->
                                                 CompactSongRow(
@@ -819,11 +833,11 @@ fun DetailScreen(
                     }
                     if (showAllArtistSongs) {
                         val allSongs = state.data
-                        val isCurrentRow = playingRowMatcher(allSongs, currentSong)
                         itemsIndexed(
                             items = allSongs,
                             key = { index, song -> "artist-all-${index}-${song.videoId}" },
                         ) { index, song ->
+                            val isCurrentRow = remember(allSongs, currentSong) { playingRowMatcher(allSongs, currentSong) }
                             SongRow(
                                 song = song,
                                 onClick = { onSongClick(allSongs, index) },
@@ -841,10 +855,9 @@ fun DetailScreen(
                     }
                 } else {
                     // Every row on an album carries the same sleeve, which is
-                    // already the largest thing on the page — Apple Music
-                    // numbers those rows instead, and so does this.
+                    // already the largest thing on the page — numbers replace
+                    // duplicate artwork there.
                     val numbered = page.type == BrowseType.ALBUM
-                    val isCurrentRow = playingRowMatcher(queue, currentSong)
                     if (isPlaylist && state.data.isEmpty()) {
                         item(key = "empty-playlist") {
                             MessageState(stringResource(R.string.no_tracks_here))
@@ -862,6 +875,7 @@ fun DetailScreen(
                         items = matches,
                         key = { _, entry -> "${entry.index}_${entry.value.videoId}" },
                     ) { position, entry ->
+                        val isCurrentRow = remember(queue, currentSong) { playingRowMatcher(queue, currentSong) }
                         val song = entry.value
                         val isCurrent = isCurrentRow(song)
                         val original = originalPositions[entry.index]
@@ -927,26 +941,30 @@ fun DetailScreen(
             }
 
             // Tracks YouTube offers to round the playlist out, never folded
-            // into the list above ÔÇö see [DetailPage.suggestedSongs].
+            // into the list above — see [DetailPage.suggestedSongs].
             if (page.suggestedSongs.isNotEmpty() && (suggested.isNotEmpty() || query.isBlank())) {
                 item(key = "suggested-heading") {
-                    Column {
-                        SectionHeading(stringResource(R.string.suggested), palette)
-                        TextButton(enabled = !refreshingSuggestions, onClick = {
-                            refreshingSuggestions = true
-                            onRefreshSuggestions { ok ->
-                                refreshingSuggestions = false
-                                if (ok) dismissed = emptySet()
-                                else android.widget.Toast.makeText(context, R.string.release_failed, android.widget.Toast.LENGTH_SHORT).show()
+                    SectionHeading(
+                        title = stringResource(R.string.suggested),
+                        palette = palette,
+                        actionLabel = stringResource(R.string.release_refresh),
+                        onShowAll = if (!refreshingSuggestions) {
+                            {
+                                refreshingSuggestions = true
+                                onRefreshSuggestions { ok ->
+                                    refreshingSuggestions = false
+                                    if (ok) dismissed = emptySet()
+                                    else android.widget.Toast.makeText(context, R.string.release_failed, android.widget.Toast.LENGTH_SHORT).show()
+                                }
                             }
-                        }) { Text(stringResource(R.string.release_refresh), color = palette.accent) }
-                    }
+                        } else null,
+                    )
                 }
-                val isSuggestedCurrent = playingRowMatcher(suggested, currentSong)
                 itemsIndexed(
                     suggested,
                     key = { _, song -> "suggested-${song.videoId}" },
                 ) { index, song ->
+                    val isSuggestedCurrent = remember(suggested, currentSong) { playingRowMatcher(suggested, currentSong) }
                     SuggestedSongRow(
                         song = song,
                         palette = palette,
@@ -978,7 +996,10 @@ fun DetailScreen(
             }
 
             // Albums / Singles & EPs carousels (artist pages).
-            items(page.sections) { shelf ->
+            itemsIndexed(
+                items = page.sections,
+                key = { index, shelf -> "artist-section-$index-${shelf.title}" },
+            ) { _, shelf ->
                 val canShowAll = shelf.items.size > ARTIST_ROW_MAX_ITEMS
                 val displayItems = remember(shelf.items) {
                     if (canShowAll) shelf.items.take(ARTIST_ROW_MAX_ITEMS) else shelf.items
@@ -997,7 +1018,10 @@ fun DetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         flingBehavior = rememberSnapFlingBehavior(lazyListState = carouselState),
                     ) {
-                        items(displayItems) { item ->
+                        itemsIndexed(
+                            items = displayItems,
+                            key = { idx, item -> "sec-${item.browseId ?: item.videoId ?: item.title}-$idx" },
+                        ) { _, item ->
                             SectionCard(
                                 item = item,
                                 palette = palette,
@@ -1053,6 +1077,7 @@ private fun ReleaseHeader(
      */
     fullBleed: Boolean,
     canvas: CanvasArtwork?,
+    canvasActive: Boolean = true,
     songs: List<Song>,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
@@ -1062,7 +1087,7 @@ private fun ReleaseHeader(
     onDownloadAll: (() -> Unit)? = null,
 ) {
     val (credit, meta) = page.headerLines(songs.size, songs.playtime())
-    // Every row on a release carries the same credit ÔÇö see [pageCredit] ÔÇö so
+    // Every row on a release carries the same credit — see [pageCredit] — so
     // the first one speaks for the whole page, the same source the rows'
     // own long-press "Open artist" already reads from.
     val artist = songs.firstOrNull()
@@ -1131,7 +1156,7 @@ private fun ReleaseHeader(
                 canvas?.let { clip ->
                     CanvasArtworkPlayer(
                         canvas = clip,
-                        isPlaying = true,
+                        isPlaying = canvasActive,
                         bottomFade = FULL_BLEED_FADE_FRACTION,
                         onCoverChanged = { canvasCover = it },
                         modifier = Modifier.matchParentSize(),
@@ -1146,8 +1171,8 @@ private fun ReleaseHeader(
                 .background(palette.elevated)
                 .thumbnailBorder(SLEEVE_SHAPE),
         ) {
-            // A cover that isn't there, or wouldn't load ÔÇö a device folder, a
-            // playlist with nothing on it yet, files with no picture ÔÇö gets a
+            // A cover that isn't there, or wouldn't load — a device folder, a
+            // playlist with nothing on it yet, files with no picture — gets a
             // placeholder sleeve rather than an empty square. Not shown while a
             // real one is still on its way, so a loading cover doesn't flash
             // a glyph first.
@@ -1176,13 +1201,12 @@ private fun ReleaseHeader(
                 onState = { artFailed = it is AsyncImagePainter.State.Error },
                 modifier = Modifier.matchParentSize(),
             )
-            // Animated cover art, inside the same frame. Always running:
-            // unlike the player's sleeve there is no transport here to follow,
-            // and the page is only up while it's being read.
+            // Animated cover art, inside the same frame. Paused when scrolled
+            // away, during scroll, or under Reduce Animations.
             canvas?.let { clip ->
                 CanvasArtworkPlayer(
                     canvas = clip,
-                    isPlaying = true,
+                    isPlaying = canvasActive,
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -1218,7 +1242,7 @@ private fun ReleaseHeader(
                         if (page.type == BrowseType.PLAYLIST || id == null || onArtistClick == null) {
                             m
                         } else {
-                            m.clip(RoundedCornerShape(6.dp))
+                            m.clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                                 .clickable { onArtistClick(id, artist.artist) }
                         }
                     },
@@ -1248,15 +1272,15 @@ private fun ReleaseHeader(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (page.browseId.startsWith("local:")) {
-                    // Already on this device ÔÇö a folder, a download, a local
-                    // playlist ÔÇö so there is no library to add it to, and a
-                    // greyed-out plus would only promise one. Apple Music's
-                    // own pair for that case: Play and Shuffle, side by side.
+                    // Already on this device — a folder, a download, a local
+                    // playlist — so there is no library to add it to, and a
+                    // greyed-out plus would only promise one.
                     ActionPill(
                         icon = SonoraIcons.Play,
                         label = stringResource(R.string.play),
                         onClick = onPlay,
                         filled = true,
+                        palette = palette,
                         size = RELEASE_SIDE_BUTTON,
                         modifier = Modifier.weight(1f),
                     )
@@ -1265,16 +1289,18 @@ private fun ReleaseHeader(
                         label = stringResource(R.string.shuffle),
                         onClick = onShuffle,
                         filled = false,
+                        palette = palette,
                         size = RELEASE_SIDE_BUTTON,
                         modifier = Modifier.weight(1f),
                     )
-                    // The song cache's copies, saved to Downloads in one go ÔÇö
+                    // The song cache's copies, saved to Downloads in one go —
                     // from disk, so it works offline. See [LocalFolder.onDownload].
                     onDownloadAll?.let {
                         CircleIconButton(
-                            icon = Icons.Rounded.Download,
+                            icon = SonoraIcons.Download,
                             contentDescription = stringResource(R.string.download_all),
                             onClick = it,
+                            palette = palette,
                             size = RELEASE_SIDE_BUTTON,
                         )
                     }
@@ -1284,6 +1310,7 @@ private fun ReleaseHeader(
                     icon = SonoraIcons.Shuffle,
                     contentDescription = stringResource(R.string.shuffle),
                     onClick = onShuffle,
+                    palette = palette,
                     haptic = Haptic.Resume,
                     size = RELEASE_SIDE_BUTTON,
                 )
@@ -1292,6 +1319,7 @@ private fun ReleaseHeader(
                     label = stringResource(R.string.play),
                     onClick = onPlay,
                     filled = true,
+                    palette = palette,
                     size = RELEASE_SIDE_BUTTON,
                     modifier = Modifier.weight(1f),
                 )
@@ -1303,6 +1331,7 @@ private fun ReleaseHeader(
                         if (saved) R.string.remove_from_library else R.string.add_to_library,
                     ),
                     onClick = { onToggleLibrary?.invoke() },
+                    palette = palette,
                     haptic = if (saved) Haptic.ToggleOff else Haptic.ToggleOn,
                     size = RELEASE_SIDE_BUTTON,
                     enabled = library != null,
@@ -1321,6 +1350,7 @@ private fun ReleaseHeader(
 private fun PlaylistDescriptionBlock(description: String, palette: ArtworkPalette) {
     var expanded by rememberSaveable(description) { mutableStateOf(false) }
     var clipped by remember(description) { mutableStateOf(false) }
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Spacer(Modifier.height(12.dp))
     Column(
         modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth().padding(horizontal = HEADER_GUTTER),
@@ -1332,7 +1362,7 @@ private fun PlaylistDescriptionBlock(description: String, palette: ArtworkPalett
             maxLines = if (expanded) Int.MAX_VALUE else 3,
             overflow = TextOverflow.Ellipsis,
             onTextLayout = { if (!expanded) clipped = it.hasVisualOverflow },
-            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            modifier = Modifier.fillMaxWidth().then(if (reduced) Modifier else Modifier.animateContentSize()),
         )
         if (clipped || expanded) {
             TextButton(onClick = { expanded = !expanded }) {
@@ -1427,7 +1457,7 @@ internal fun EditPlaylistDescriptionSheet(
                     .fillMaxWidth()
                     .padding(horizontal = 22.dp, vertical = 16.dp)
                     .heightIn(min = 96.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
                     .background(colors.surfaceVariant)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
@@ -1530,7 +1560,6 @@ private fun DetailSearchField(
     autoFocus: Boolean,
     onFocused: () -> Unit,
     palette: ArtworkPalette,
-    type: BrowseType,
 ) {
     // Opened by a tap on a button, which is as clear a statement of intent as
     // the keyboard is going to get ÔÇö so it comes up with the field rather than
@@ -1551,7 +1580,7 @@ private fun DetailSearchField(
             .height(48.dp)
             .clip(PILL_SHAPE)
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), PILL_SHAPE)
+            .border(0.5.dp, palette.onBackground.copy(alpha = 0.10f), PILL_SHAPE)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1947,13 +1976,14 @@ private val SOFT_FOOT_BLUR = 48.dp
  */
 @Composable
 private fun ActionRow(
+    palette: ArtworkPalette,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     bottomSpace: Dp = 22.dp,
     /** The artist header's subscribe state, or null where it isn't offered. */
     subscription: SubscriptionState? = null,
     onToggleSubscription: (() -> Unit)? = null,
-    /** Apple's fill for the Play circle; null leaves it white. */
+    /** Apple's fill for the Play circle; null uses the page's primary ink. */
     playColor: Color? = null,
 ) {
     Row(
@@ -1967,6 +1997,7 @@ private fun ActionRow(
             icon = SonoraIcons.Shuffle,
             contentDescription = stringResource(R.string.shuffle),
             onClick = onShuffle,
+            palette = palette,
             haptic = Haptic.Resume,
             size = ARTIST_SIDE_BUTTON,
         )
@@ -1975,7 +2006,7 @@ private fun ActionRow(
             onClick = onPlay,
             size = ARTIST_PLAY_BUTTON,
             iconScale = ARTIST_PLAY_ICON_SCALE,
-            containerColor = playColor ?: Color.White,
+            containerColor = playColor ?: palette.onBackground,
         )
 
         if (subscription != null) {
@@ -1985,6 +2016,7 @@ private fun ActionRow(
                     if (subscription.subscribed) R.string.unsubscribe else R.string.subscribe,
                 ),
                 onClick = { onToggleSubscription?.invoke() },
+                palette = palette,
                 haptic = if (subscription.subscribed) Haptic.ToggleOff else Haptic.ToggleOn,
                 size = ARTIST_SIDE_BUTTON,
             )
@@ -1993,6 +2025,7 @@ private fun ActionRow(
                 icon = Icons.Rounded.StarBorder,
                 contentDescription = stringResource(R.string.subscribe),
                 onClick = {},
+                palette = palette,
                 size = ARTIST_SIDE_BUTTON,
                 enabled = false,
             )
@@ -2002,10 +2035,9 @@ private fun ActionRow(
 }
 
 /**
- * A labelled pill in the release page's action row. [filled] is Play: white
- * with black content, so the primary action survives every palette, filling
- * whatever width the row leaves it. Otherwise it wears the light veil and glass
- * rim of the circles beside it — Shuffle, on a page with no Add to sit opposite.
+ * A labelled pill in the release page's action row. [filled] is Play: uses
+ * [palette]'s foreground ink over its background so the primary action survives
+ * both Light and Dark palettes. Otherwise it wears a subtle tinted veil and rim.
  */
 @Composable
 private fun ActionPill(
@@ -2013,20 +2045,22 @@ private fun ActionPill(
     label: String,
     onClick: () -> Unit,
     filled: Boolean,
+    palette: ArtworkPalette,
     modifier: Modifier = Modifier,
     size: Dp = 50.dp,
 ) {
     // Resume rather than a flat tap: both start a queue, and the rising pair
     // says so.
     val haptics = rememberHaptics()
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = spring(stiffness = 900f),
+        targetValue = if (pressed && !reduced) 0.96f else 1f,
+        animationSpec = if (reduced) androidx.compose.animation.core.snap() else spring(stiffness = 900f),
         label = "actionPillScale",
     )
-    val content = if (filled) Color.Black else MaterialTheme.colorScheme.onSurface
+    val content = if (filled) palette.background else palette.onBackground
     Row(
         modifier = modifier
             .graphicsLayer {
@@ -2037,12 +2071,12 @@ private fun ActionPill(
             .clip(CircleShape)
             .then(
                 if (filled) {
-                    Modifier.background(Color.White)
+                    Modifier.background(palette.onBackground)
                 } else {
                     Modifier
-                        .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
+                        .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
                         .liquidGlassRim(CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+                        .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
                 },
             )
             .clickable(
@@ -2128,14 +2162,15 @@ private fun PlayCircle(
 
 /**
  * Small circular icon-only button — Shuffle and its partner either side of
- * Play, on both the release and the artist page. A light veil with a hairline
- * edge, Apple's look for these, rather than the dark glass.
+ * Play, on both the release and the artist page. Tinted from [palette] so
+ * Light and Dark release pages keep clean contrast.
  */
 @Composable
 private fun CircleIconButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
+    palette: ArtworkPalette,
     haptic: Haptic = Haptic.Tap,
     size: Dp = 50.dp,
     /**
@@ -2146,11 +2181,12 @@ private fun CircleIconButton(
     enabled: Boolean = true,
 ) {
     val haptics = rememberHaptics()
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.92f else 1f,
-        animationSpec = spring(stiffness = 900f),
+        targetValue = if (pressed && enabled && !reduced) 0.92f else 1f,
+        animationSpec = if (reduced) androidx.compose.animation.core.snap() else spring(stiffness = 900f),
         label = "circleButtonScale",
     )
     Box(
@@ -2162,11 +2198,11 @@ private fun CircleIconButton(
             }
             .alpha(if (enabled) 1f else DISABLED_ACTION_ALPHA)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
+            .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
             // The glass rim the floating bars wear, with Liquid Glass on. Rim
             // only: over the page's flat tint a blurred fill would look the same.
             .liquidGlassRim(CircleShape)
-            .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+            .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interaction,
@@ -2180,7 +2216,7 @@ private fun CircleIconButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onSurface,
+            tint = palette.onBackground,
             modifier = Modifier.size(size * 0.44f),
         )
     }
@@ -2325,7 +2361,7 @@ private fun AboutSignature(
             model = request,
             contentDescription = name,
             contentScale = ContentScale.Fit,
-            colorFilter = if (isSvg) ColorFilter.tint(Color.White) else null,
+            colorFilter = if (isSvg) ColorFilter.tint(palette.onBackground) else null,
             onState = { if (it is AsyncImagePainter.State.Success) loaded = true },
             modifier = Modifier
                 .padding(top = 20.dp, bottom = 6.dp)
@@ -2349,6 +2385,7 @@ private fun AboutSection(
 ) {
     var expanded by remember(text) { mutableStateOf(false) }
     var clipped by remember(text) { mutableStateOf(false) }
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column {
         Text(
             text = title,
@@ -2371,7 +2408,7 @@ private fun AboutSection(
             onTextLayout = { result -> if (!expanded) clipped = result.hasVisualOverflow },
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize()
+                .then(if (reduced) Modifier else Modifier.animateContentSize())
                 .padding(horizontal = horizontalPadding)
                 .let { m -> if (clipped || expanded) m.clickable { expanded = !expanded } else m },
         )
@@ -2421,15 +2458,20 @@ private fun SectionHeading(
             modifier = Modifier.weight(1f, fill = false),
         )
         if (onShowAll != null) {
-            Text(
-                text = actionLabel,
-                style = MaterialTheme.typography.titleSmall,
-                color = palette.accent,
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                     .clickable(onClick = onShowAll)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = palette.accent,
+                )
+            }
         }
     }
 }
@@ -2461,8 +2503,8 @@ private fun CompactSongRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(7.dp))
-                    .thumbnailBorder(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                    .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                     .background(palette.elevated),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -2527,8 +2569,8 @@ private fun SuggestedSongRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(8.dp))
-                    .thumbnailBorder(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                    .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                     .background(palette.elevated),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -2556,23 +2598,18 @@ private fun SuggestedSongRow(
         IconButton(onClick = onDismiss, enabled = !adding) {
             Icon(Icons.Rounded.Close, stringResource(R.string.release_dismiss), tint = palette.onBackgroundVariant)
         }
+        val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
         val addInteraction = remember { MutableInteractionSource() }
         val addPressed by addInteraction.collectIsPressedAsState()
         val addScale by animateFloatAsState(
-            targetValue = if (addPressed) 0.88f else 1f,
-            animationSpec = spring(stiffness = 700f),
+            targetValue = if (addPressed && !reduced) 0.88f else 1f,
+            animationSpec = if (reduced) androidx.compose.animation.core.snap() else spring(stiffness = 700f),
             label = "suggestedAddScale",
         )
-        Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .graphicsLayer {
-                    scaleX = addScale
-                    scaleY = addScale
-                }
+                .size(48.dp)
                 .clip(CircleShape)
-                .background(palette.accent.copy(alpha = 0.16f))
                 .clickable(
                     enabled = !adding,
                     interactionSource = addInteraction,
@@ -2583,13 +2620,25 @@ private fun SuggestedSongRow(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            if (adding) CircularProgressIndicator(Modifier.size(18.dp), color = palette.accent, strokeWidth = 2.dp)
-            else Icon(
-                Icons.Rounded.Add,
-                contentDescription = stringResource(R.string.add_to_playlist),
-                tint = palette.accent,
-                modifier = Modifier.size(20.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .graphicsLayer {
+                        scaleX = addScale
+                        scaleY = addScale
+                    }
+                    .clip(CircleShape)
+                    .background(palette.accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (adding) CircularProgressIndicator(Modifier.size(18.dp), color = palette.accent, strokeWidth = 2.dp)
+                else Icon(
+                    SonoraIcons.Plus,
+                    contentDescription = stringResource(R.string.add_to_playlist),
+                    tint = palette.accent,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -2660,18 +2709,18 @@ private fun TopReleaseCard(
             .fillMaxWidth()
             .padding(horizontal = ARTIST_CONTENT_GUTTER)
             .padding(bottom = 22.dp)
-            // A light veil rather than the dark glass: Apple's containers read
-            // slightly white against the page, and a dark panel reads as a hole.
+            // A subtle veil tinted from the page's foreground ink so both
+            // Dark and Light artist pages keep crisp card definition.
             .clip(shape)
-            .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), shape)
-            .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), shape)
+            .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), shape)
+            .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), shape)
             .clip(shape)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .padding(
                 start = TOP_RELEASE_INSET,
                 top = TOP_RELEASE_INSET,
                 bottom = TOP_RELEASE_INSET,
-                end = if (hasButton) 19.dp else TOP_RELEASE_INSET,
+                end = if (hasButton) 11.dp else TOP_RELEASE_INSET,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2681,7 +2730,7 @@ private fun TopReleaseCard(
             modifier = Modifier
                 .size(96.dp)
                 .clip(coverShape)
-                .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_COVER_EDGE_ALPHA), coverShape)
+                .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_COVER_EDGE_ALPHA), coverShape)
                 .background(palette.elevated),
         )
         Spacer(Modifier.width(12.dp))
@@ -2716,27 +2765,34 @@ private fun TopReleaseCard(
             )
         }
         if (onToggleSaved != null && saved != null) {
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(2.dp))
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-                    .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
                     .clickable {
                         haptics.play(if (saved) Haptic.ToggleOff else Haptic.ToggleOn)
                         onToggleSaved()
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = if (saved) Icons.Rounded.Check else Icons.Rounded.Add,
-                    contentDescription = stringResource(
-                        if (saved) R.string.remove_from_library else R.string.add_to_library,
-                    ),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(17.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
+                        .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (saved) SonoraIcons.Check else SonoraIcons.Plus,
+                        contentDescription = stringResource(
+                            if (saved) R.string.remove_from_library else R.string.add_to_library,
+                        ),
+                        tint = palette.onBackground,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
             }
         }
     }
@@ -2783,9 +2839,15 @@ private fun SectionCard(
         )
         return
     }
+    val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress),
+            .pressScale(interaction)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+                interactionSource = interaction,
+            ),
     ) {
         AsyncImage(
             model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
@@ -2793,8 +2855,8 @@ private fun SectionCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(10.dp))
-                .thumbnailBorder(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+                .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius))
                 .background(palette.elevated),
         )
         Spacer(Modifier.height(8.dp))
@@ -2879,26 +2941,23 @@ private fun DetailPage.headerLines(trackCount: Int, playtime: String? = null): P
         LocalGroups.isDirectory(browseId) -> stringResource(R.string.folder)
         else -> null
     }
+    val effectiveCount = trackCount.takeIf { it > 0 } ?: playlistTrackCount?.takeIf { type == BrowseType.PLAYLIST && it > 0 }
     val meta = listOfNotNull(
         (kind ?: localKind ?: type.localizedLabel())?.capitalizeWords(),
         year,
-        trackCount.takeIf { it > 0 }?.let {
-            pluralStringResource(R.plurals.track_count_plural, it, it).capitalizeWords()
+        effectiveCount?.let {
+            pluralStringResource(R.plurals.track_count_plural, it, it)
         },
         playtime,
     ).joinToString(" · ")
     val author = playlistAuthor?.takeIf { type == BrowseType.PLAYLIST && it.isNotBlank() }
-    val playlistCredit = author?.let {
-        val total = playlistTrackCount?.takeIf { count -> count > 0 }
-        if (total == null) it else "$it, ${pluralStringResource(R.plurals.track_count_plural, total, total)}"
-    }
-    return (playlistCredit ?: credit) to meta
+    return (author ?: credit) to meta
 }
 
 /** The glyph on a release page's placeholder sleeve: what kind of thing has no cover. */
 private fun DetailPage.placeholderIcon(): ImageVector = deviceFolderIcon(browseId) ?: when {
     LocalGroups.isArtist(browseId) -> Icons.Rounded.Person
-    OfflinePlaylists.isLikedPage(browseId) -> Icons.Rounded.Favorite
+    OfflinePlaylists.isLikedPage(browseId) -> SonoraIcons.HeartFilled
     LocalGroups.isDirectory(browseId) -> Icons.Rounded.Folder
     type == BrowseType.ALBUM -> Icons.Rounded.Album
     type == BrowseType.PLAYLIST -> Icons.AutoMirrored.Rounded.QueueMusic

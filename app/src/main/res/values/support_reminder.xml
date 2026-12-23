@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_reminder_eyebrow">Hey, good-looking. 👀</string>
+    <string name="support_reminder_title">So… are we a thing now?</string>
+    <string name="support_reminder_body">You bring the good taste, I bring the tunes. My developer is surviving on late nights and imaginary pizza. Wanna fix the pizza part? 🍕\n\nA free star on GitHub is a pretty cute love letter too. No pressure, cutie. ♡</string>
+    <string name="support_reminder_donate">Treat the dev 🍕</string>
+    <string name="support_reminder_star">Star on GitHub ⭐</string>
+    <string name="support_reminder_later">Maybe later, babe</string>
+    <string name="support_reminder_optout">Don’t ask me again</string>
+    <string name="support_reminder_link_failed">Oops, GitHub is playing hard to get. Try again from About.</string>
+</resources>

@@ -346,7 +346,6 @@ internal fun LyricsPickBar(
     shareEnabled: Boolean,
     onCancel: () -> Unit,
     onShare: () -> Unit,
-    roomAction: (@Composable (String) -> Unit)? = null,
     selectedText: String = "",
     /** What the bar frosts over: the queue's source, which holds the backdrop and the lyrics. */
     hazeState: HazeState? = null,
@@ -357,7 +356,7 @@ internal fun LyricsPickBar(
         modifier = modifier
             .padding(horizontal = 4.dp, vertical = 12.dp)
             .fillMaxWidth()
-            .playerBarSurface(RoundedCornerShape(18.dp), hazeState)
+            .playerBarSurface(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius), hazeState)
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -373,7 +372,6 @@ internal fun LyricsPickBar(
                 onCancel()
             },
         )
-        roomAction?.invoke(selectedText)
         PickAction(
             label = stringResource(Res.string.share),
             icon = Icons.Rounded.IosShare,
@@ -415,7 +413,7 @@ private fun RowScope.PickAction(
     // The drawer's own base colour, so the label on the solid button reads as
     // cut out of it rather than as black paint laid over white.
     val foreground = if (accent) {
-        Color(0xFF121212).copy(alpha = if (enabled) 1f else 0.4f)
+        moe.susil.sonora.ui.theme.MidnightTokens.darkSurfaceElevated.copy(alpha = if (enabled) 1f else 0.4f)
     } else {
         Color.White.copy(alpha = if (enabled) 0.85f else 0.4f)
     }

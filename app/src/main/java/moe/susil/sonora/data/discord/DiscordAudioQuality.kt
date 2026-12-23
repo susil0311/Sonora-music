@@ -15,6 +15,7 @@ fun discordAudioQualityLine(stats: NerdStats.Snapshot?): String? {
 
     val quality = when {
         stats.isDolbyAtmos -> "◗◖ Dolby Atmos"
+        stats.playbackReduced -> "Reduced playback quality"
         stats.isHiRes -> "Hi-Res Lossless"
         stats.isLossless -> "Lossless"
         else -> return null
@@ -23,7 +24,7 @@ fun discordAudioQualityLine(stats: NerdStats.Snapshot?): String? {
     return buildList {
         add(quality)
         NerdStats.codecLabel(stats.mimeType)?.let(::add)
-        stats.bitrateKbps?.takeIf { it > 0 }?.let { add("$it kbps") }
+        stats.qualityBitrateLabel?.let(::add)
         stats.bitDepth?.takeIf { it > 0 }?.let { add("$it-bit") }
         stats.sampleRateHz?.takeIf { it > 0 }?.let {
             val khz = String.format(Locale.ROOT, "%.1f", it / 1000f).removeSuffix(".0")

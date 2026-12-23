@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.haptics.Haptic
+import moe.susil.sonora.ui.haptics.rememberHaptics
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.graphics.lerp
 import moe.susil.sonora.ui.icons.SfIcons
@@ -29,6 +32,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.GroupAdd
+import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -39,8 +47,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -145,7 +151,6 @@ internal fun GlowingAvatar(
                     scaleY = scaleX
                     alpha = intensity?.value ?: .4f
                 }
-                .then(if (lightEffects) Modifier else Modifier.blur(28.dp, BlurredEdgeTreatment.Unbounded))
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
@@ -194,62 +199,49 @@ internal fun GlowingAvatar(
 @Composable
 internal fun PartyLanding(
     avatarUrl: String?,
+    signedIn: Boolean,
     enabled: Boolean,
+    onSignIn: () -> Unit,
     onCreate: () -> Unit,
     onJoin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.height(28.dp))
-        GlowingAvatar(url = avatarUrl)
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = stringResource(R.string.listen_together_landing_title),
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 30.sp,
-            ),
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.listen_together_landing_subtitle),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(28.dp))
-        Button(
-            onClick = onCreate,
-            enabled = enabled,
-            shape = RoundedCornerShape(percent = 50),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.listen_together_create_action),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val shape = RoundedCornerShape(MidnightTokens.sheetRadius)
+        Column(Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(
+            lerp(colors.surfaceContainerHigh, colors.primary, .16f), colors.surfaceContainer)))
+            .border(1.dp, colors.outlineVariant.copy(alpha = .5f), shape).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(54.dp).background(colors.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Headphones, null, Modifier.size(27.dp), tint = colors.onPrimaryContainer)
+                }
+                Spacer(Modifier.weight(1f))
+                if (avatarUrl != null && signedIn) ListenTogetherAvatar(url = avatarUrl, size = 46.dp)
+            }
+            Text("Listen from anywhere", style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+            Text("Play the same music with friends, wherever they are. Share a queue, chat and discover songs together.",
+                style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+            if (!signedIn) Text("Sign in to YouTube Music to create or join an online room.",
+                color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
         }
-        Spacer(Modifier.height(6.dp))
-        TextButton(
-            onClick = onJoin,
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.listen_together_join_existing),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Button(onClick = if (signedIn) onCreate else onSignIn, enabled = enabled,
+            shape = RoundedCornerShape(MidnightTokens.chromeRadius), modifier = Modifier.fillMaxWidth().height(56.dp)) {
+            Icon(if (signedIn) Icons.Rounded.GroupAdd else Icons.Rounded.Person, null, Modifier.size(21.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(if (signedIn) R.string.listen_together_create_action else R.string.sign_in_youtube_music),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        }
+        if (signedIn) OutlinedButton(onClick = onJoin, enabled = enabled, shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+            modifier = Modifier.fillMaxWidth().height(54.dp)) {
+            Text("Join with a room code", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Rounded.ArrowForward, null, Modifier.size(20.dp))
         }
     }
+
 }
 
 /** The shared head of every sheet here: a title, and an optional line under it. */
@@ -377,7 +369,7 @@ internal fun CreatePartySheet(
         Button(
             onClick = onCreate,
             enabled = enabled && !busy,
-            shape = RoundedCornerShape(percent = 50),
+            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -457,7 +449,7 @@ internal fun JoinPartySheet(
         Button(
             onClick = onSubmit,
             enabled = enabled && !busy && code.length == ListenTogether.CODE_LENGTH,
-            shape = RoundedCornerShape(percent = 50),
+            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -617,7 +609,7 @@ internal fun JoinConfirmSheet(
         Button(
             onClick = onJoin,
             enabled = !busy && !preview.isFull,
-            shape = RoundedCornerShape(percent = 50),
+            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -672,6 +664,8 @@ internal fun InviteSheet(
 ) {
     val code = state.code.orEmpty()
     val song = state.playback.track
+    val haptics = rememberHaptics()
+    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
     val accent = rememberArtworkPalette(song?.thumbnailUrl).accent
     Column(
         modifier = Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
@@ -679,8 +673,9 @@ internal fun InviteSheet(
     ) {
         SheetHeader(title = stringResource(R.string.listen_together_invite_title))
         Spacer(Modifier.height(16.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(lerp(Color.Black, accent, .45f), Color(0xFF18151B))))
+        Column(Modifier.fillMaxWidth().clip(shape)
+            .background(Brush.linearGradient(listOf(lerp(Color.Black, accent, .30f), Color(0xFF18151B))))
+            .border(1.dp, Color.White.copy(alpha = .15f), shape)
             .padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -688,16 +683,16 @@ internal fun InviteSheet(
                         state.members.size, faceSize = 28.dp, shown = 2)
                     Spacer(Modifier.height(4.dp))
                     Text(stringResource(R.string.listen_together_listening, state.members.size, state.maxMembers),
-                        fontSize = 11.sp, color = Color.White)
+                        style = MaterialTheme.typography.labelSmall, color = Color.White)
                 }
-                TextButton(onClick = onCopyCode) {
+                TextButton(onClick = { haptics.play(Haptic.Select); onCopyCode() }) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(code, color = Color.White, fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp, fontSize = 18.sp)
+                            style = MaterialTheme.typography.titleLarge.copy(letterSpacing = 2.sp, fontFeatureSettings = "tnum"))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(SfIcons.ContentCopy, null, Modifier.size(14.dp), tint = Color.White)
                             Text(stringResource(R.string.copy_code), Modifier.padding(start = 5.dp),
-                                fontSize = 12.sp, color = Color.White)
+                                style = MaterialTheme.typography.bodySmall, color = Color.White)
                         }
                     }
                 }
@@ -710,15 +705,15 @@ internal fun InviteSheet(
                         Text(song.title, color = Color.White, fontWeight = FontWeight.Bold,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(song.artist, color = Color.White.copy(alpha = .85f), maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
         Spacer(Modifier.height(14.dp))
         Button(
-            onClick = onShareLink,
-            shape = RoundedCornerShape(percent = 50),
+            onClick = { haptics.play(Haptic.Tap); onShareLink() },
+            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -756,3 +751,4 @@ internal fun InviteSheet(
 /** @see ListenTogether.myAvatarUrl */
 @Composable
 internal fun rememberMyAvatar(): String? = ListenTogether.myAvatarUrl()
+

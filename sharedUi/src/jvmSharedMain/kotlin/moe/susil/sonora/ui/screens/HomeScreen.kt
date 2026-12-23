@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.MidnightTokens
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.animation.core.snap
 import moe.susil.sonora.ui.components.trackArtSize
 import moe.susil.sonora.ui.components.contextClick
 import moe.susil.sonora.ui.AppUi
@@ -13,8 +16,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.semantics.Role
+import moe.susil.sonora.ui.haptics.Haptic
+import moe.susil.sonora.ui.haptics.rememberHaptics
+import androidx.compose.ui.draw.drawBehind
 import moe.susil.sonora.ui.components.longPressMenuClickable
+import moe.susil.sonora.ui.components.pressScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,14 +44,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlin.random.Random
-import moe.susil.sonora.ui.haptics.HapticsSettings
 import moe.susil.sonora.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -85,7 +92,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
 import moe.susil.sonora.ui.icons.SonoraIcons
@@ -191,7 +197,7 @@ fun HomeScreen(
     greetingName: String? = null,
     greetingFontFamily: FontFamily? = null,
     animateGreeting: Boolean = false,
-    dailyPick: Song? = null,
+    dailyPick: HomeDailyPick? = null,
     playPick: ((Song) -> Unit)? = null,
     greetingSeed: Int = 0,
     greetingHour: Int = rememberSaveable { java.time.LocalTime.now().hour },
@@ -216,9 +222,10 @@ fun HomeScreen(
     retryPage: () -> Unit = {},
 ) {
     // Keep the fade outside the lazy item so scrolling back doesn't replay it.
-    val greetingAlpha = remember { Animatable(if (animateGreeting) 0f else 1f) }
-    LaunchedEffect(animateGreeting) {
-        if (animateGreeting) greetingAlpha.animateTo(1f, tween(320))
+    val reduceMotion by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val greetingAlpha = remember { Animatable(if (animateGreeting && !reduceMotion) 0f else 1f) }
+    LaunchedEffect(animateGreeting, reduceMotion) {
+        if (animateGreeting && !reduceMotion) greetingAlpha.animateTo(1f, tween(MidnightTokens.standardMotionMs))
         else greetingAlpha.snapTo(1f)
     }
 
@@ -260,7 +267,10 @@ fun HomeScreen(
                                 seed = greetingSeed,
                                 hour = greetingHour,
                                 family = greetingFontFamily,
-                                modifier = Modifier.graphicsLayer { alpha = greetingAlpha.value },
+                                modifier = Modifier.graphicsLayer {
+                                    alpha = greetingAlpha.value
+                                    translationY = 6.dp.toPx() * (1f - greetingAlpha.value)
+                                },
                             )
                         }
                     }
@@ -281,34 +291,13 @@ fun HomeScreen(
                 }
             }
             if (!chipFeed && dailyPick != null && playPick != null) {
-                item(key = "passport-daily") {
-                    val scheme = MaterialTheme.colorScheme
-                    val tone = when (greetingHour) {
-                        in 5..11 -> scheme.tertiary
-                        in 12..17 -> scheme.primary
-                        else -> scheme.secondary
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
-                            .graphicsLayer { alpha = greetingAlpha.value }
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                listOf(tone.copy(alpha = .16f), scheme.surfaceVariant.copy(alpha = .32f))))
-                            .clickable { playPick(dailyPick) }
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        AsyncImage(dailyPick.thumbnailUrl, null, Modifier.size(54.dp).clip(RoundedCornerShape(12.dp)),
-                            contentScale = ContentScale.Crop)
-                        Column(Modifier.weight(1f)) {
-                            Text(if (greetingHour in 6..18) "From your Replay" else "After Dark · From your Replay",
-                                style = MaterialTheme.typography.labelMedium, color = tone)
-                            Text(dailyPick.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(dailyPick.artist, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Text("▶", color = tone)
-                    }
+                item(key = "daily-home-pick") {
+                    DailyPickCard(
+                        dailyPick,
+                        isCurrent = currentSong?.videoId == dailyPick.song.videoId,
+                        isPlaying = isPlaying,
+                        onClick = { playPick(dailyPick.song) },
+                    )
                 }
             }
             // Speed dial leads Home once the feed lands (see
@@ -388,19 +377,17 @@ fun HomeScreen(
 
     if (onLoadMore != null && state is UiState.Success && !pageFailed && !refreshing) {
         val loadMore by rememberUpdatedState(onLoadMore)
-        // Re-checked on every layout change, rather than on the rising edge of
-        // "the tail is in view". A page that appends only a shelf or two leaves
-        // the list still near its end, so an edge-triggered effect would never
-        // fire a second time: the feed dead-ended at the bottom with no
-        // skeleton and no request in flight to explain it. Restarting on
-        // [loadingMore] re-checks the moment a page settles, so the next one is
-        // asked for while the tail is still on screen to show it loading.
+        // Emit only on entering the tail zone or when its total changes.
+        // Restarting on loadingMore still rechecks after a short page arrives,
+        // without dispatching another callback on every scroll position.
         LaunchedEffect(listState, loadingMore) {
             snapshotFlow {
                 val layout = listState.layoutInfo
-                (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) to layout.totalItemsCount
-            }.collect { (lastVisible, total) ->
-                if (!loadingMore && total > 0 && lastVisible >= total - 3) loadMore()
+                val total = layout.totalItemsCount
+                val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
+                if (!loadingMore && total > 0 && lastVisible >= total - 3) total else 0
+            }.collect { nearTailTotal ->
+                if (nearTailTotal > 0) loadMore()
             }
         }
     }
@@ -417,20 +404,18 @@ private fun HomeChipRow(
     selected: HomeChip?,
     onSelect: (HomeChip?) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     LazyRow(
         modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(CHIP_SPACING),
     ) {
-        items(chips) { chip ->
+        items(chips, key = { it.title }) { chip ->
             HomeChipItem(
                 title = chip.title,
                 selected = chip == selected,
                 onClick = {
-                    if (HapticsSettings.enabled) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
+                    haptics.play(Haptic.Select)
                     onSelect(if (chip == selected) null else chip)
                 },
             )
@@ -440,16 +425,25 @@ private fun HomeChipRow(
 
 @Composable
 private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    val fill by animateColorAsState(if (selected) ink else ink.copy(alpha = CHIP_FILL_ALPHA), label = "chipFill")
-    val label by animateColorAsState(if (selected) MaterialTheme.colorScheme.surface else ink, label = "chipLabel")
+    val colors = MaterialTheme.colorScheme
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val fill by animateColorAsState(if (selected) colors.primary else colors.surfaceContainerHigh,
+        animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs), label = "chipFill")
+    val label by animateColorAsState(if (selected) colors.onPrimary else colors.onSurface,
+        animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs), label = "chipLabel")
     Box(
         modifier = Modifier
+            .heightIn(min = 44.dp)
             .clip(ChipShape)
             .semantics { this.selected = selected }
             .background(fill)
+            .border(
+                0.75.dp,
+                if (selected) Color.Transparent else colors.outlineVariant.copy(alpha = 0.55f),
+                ChipShape,
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -461,10 +455,8 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
     }
 }
 
-private val ChipShape = RoundedCornerShape(8.dp)
+private val ChipShape = RoundedCornerShape(MidnightTokens.fieldRadius)
 private val CHIP_SPACING = 8.dp
-/** The unselected chip's fill: the page's ink, faint enough to sit on the backdrop. */
-private const val CHIP_FILL_ALPHA = 0.1f
 
 /**
  * Home's rows in the listener's order.
@@ -598,16 +590,25 @@ private fun RecentShelf(
     currentSong: Song?,
     isPlaying: Boolean,
 ) {
-    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) 12.dp else 26.dp)) {
+    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
         RecentSectionHeader(title = localizeShelfTitle(shelf.title))
-        val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
+        val columns = remember(shelf.items) { shelf.items.chunked(RECENT_TRACKS_PER_COLUMN) }
+        val columnKeys = remember(shelf.items) {
+            shelfCardKeys(shelf.items).chunked(RECENT_TRACKS_PER_COLUMN).map { it.first() }
+        }
         BoxWithConstraints {
             val columnWidth = trackColumnWidth(maxWidth)
             ShelfRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(shelf.items.chunked(RECENT_TRACKS_PER_COLUMN)) { column ->
+                items(
+                    count = columns.size,
+                    key = { columnKeys[it] },
+                    contentType = { "recent-column" },
+                ) { index ->
+                    val column = columns[index]
                     Column(Modifier.width(columnWidth)) {
                         column.forEach { item ->
                             RecentTrackRow(
@@ -679,10 +680,16 @@ fun CompactTrackRow(
     /** A music video: its thumbnail at 16:9 rather than squared off. */
     isVideo: Boolean = false,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(MidnightTokens.fieldRadius)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .pressScale(interaction, targetScale = 0.985f)
+            .clip(shape)
+            .background(if (isCurrent) colors.primary.copy(alpha = 0.08f) else Color.Transparent)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress, interactionSource = interaction)
             .contextClick(onLongPress)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -694,8 +701,8 @@ fun CompactTrackRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(7.dp))
-                    .thumbnailBorder(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                    .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -705,7 +712,7 @@ fun CompactTrackRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = if (isCurrent) colors.primary else colors.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -736,6 +743,8 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
             style.fontSize.toDp().coerceAtMost(minOf(height * 0.65f, maxWidth / widthRatio))
         }
         val logoSize = size * 1.15f
+        // Scale just the wordmark so the logo and Replay badge retain their sizes.
+        val wordmarkSize = size * 0.9f
         Row(
             horizontalArrangement = Arrangement.spacedBy(size * 0.3f),
             verticalAlignment = Alignment.CenterVertically,
@@ -744,12 +753,12 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
                 painter = painterResource(Res.drawable.ic_sonora_logo),
                 contentDescription = null,
                 modifier = logoModifier.size(logoSize),
-                colorFilter = ColorFilter.tint(brandColor),
+                colorFilter = ColorFilter.tint(MidnightTokens.brandAccent(MaterialTheme.colorScheme.background)),
             )
             Text(
                 text = title,
                 style = with(LocalDensity.current) {
-                    style.copy(fontSize = size.toSp(), lineHeight = (size * 1.2f).toSp())
+                    style.copy(fontSize = wordmarkSize.toSp(), lineHeight = (wordmarkSize * 1.2f).toSp())
                 },
                 color = brandColor,
                 maxLines = 1,
@@ -758,6 +767,67 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
             )
             if (replayYear != null) {
                 ReplayYearButton(replayYear, height = logoSize * 0.68f)
+            }
+        }
+    }
+}
+
+data class HomeDailyPick(val song: Song, val playedOften: Boolean)
+
+/** One familiar favourite, not another endlessly animated shelf. */
+@Composable
+private fun DailyPickCard(pick: HomeDailyPick, isCurrent: Boolean, isPlaying: Boolean, onClick: () -> Unit) {
+    val song = pick.song
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val haptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(Res.string.daily_pick_title), style = largeSectionTitleStyle())
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .pressScale(interaction)
+                .clip(shape)
+                .background(colors.surfaceContainer)
+                .border(1.dp, if (isCurrent) colors.primary.copy(alpha = 0.55f) else colors.outlineVariant.copy(alpha = 0.45f), shape)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = androidx.compose.foundation.LocalIndication.current,
+                    role = Role.Button,
+                    onClick = { haptics.play(Haptic.Tap); onClick() },
+                )
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.size(68.dp).clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))) {
+                AsyncImage(
+                    model = song.thumbnailUrl.artworkAt(ROW_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize().background(colors.surfaceVariant),
+                )
+                if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(song.title, style = MaterialTheme.typography.titleMedium,
+                    color = if (isCurrent) colors.primary else colors.onSurface,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(when {
+                    isCurrent && isPlaying -> Res.string.now_playing
+                    pick.playedOften -> Res.string.daily_pick_repeat_reason
+                    else -> Res.string.daily_pick_reason
+                }), style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.size(42.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(SonoraIcons.Play, contentDescription = stringResource(Res.string.play), tint = colors.onPrimary,
+                    modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -772,8 +842,8 @@ private fun HomeGreeting(
     modifier: Modifier,
 ) {
     val greetingStyle = MaterialTheme.typography.headlineMedium.copy(
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
         fontFamily = family ?: MaterialTheme.typography.headlineMedium.fontFamily,
         fontWeight = if (family == null) FontWeight.Bold else FontWeight.Medium,
     )
@@ -786,7 +856,7 @@ private fun HomeGreeting(
         },
     )
     val greeting = greetings[Math.floorMod(seed, greetings.size)]
-    val namedTemplate = stringResource(Res.string.greeting_named, greeting, "__NAME__\u00A0❤️")
+    val namedTemplate = stringResource(Res.string.greeting_named, greeting, "__NAME__\u00A0♡")
     fun styledGreeting(name: String?): AnnotatedString {
         if (name == null) return AnnotatedString(greeting)
         val start = namedTemplate.indexOf("__NAME__")
@@ -806,7 +876,7 @@ private fun HomeGreeting(
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
-            .padding(top = 8.dp, bottom = 18.dp),
+            .padding(top = 12.dp, bottom = 16.dp),
     ) {
         val maxWidthPx = constraints.maxWidth
         val resolvedName = resolveHomeGreetingName(greetingName) { full ->
@@ -816,7 +886,7 @@ private fun HomeGreeting(
                 maxLines = 1,
             ).size.width <= maxWidthPx
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = styledGreeting(resolvedName),
                 style = greetingStyle,
@@ -827,7 +897,7 @@ private fun HomeGreeting(
             if ((LocalHomeDisplay.current and 8) == 0) Text(
                 text = line,
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -858,7 +928,7 @@ internal fun SectionHeader(
     val displaySubtitle = localizeShelfSubtitle(subtitle)
     Row(
         modifier = Modifier
-            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
+            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -887,7 +957,7 @@ internal fun SectionHeader(
                     )
                 }
             }
-            if (displaySubtitle.isNotBlank() && !large) {
+            if (displaySubtitle.isNotBlank() && !displaySubtitle.equals(displayTitle, ignoreCase = true)) {
                 Text(
                     text = displaySubtitle,
                     style = MaterialTheme.typography.bodyMedium,
@@ -1097,23 +1167,30 @@ internal fun Shelf(
     isPlaying: Boolean = false,
     largeHeader: Boolean = false,
 ) {
-    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) 12.dp else 26.dp)) {
+    Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
         SectionHeader(shelf.title, shelf.subtitle, large = largeHeader)
-        val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
+        val cardKeys = remember(shelf.items) { shelfCardKeys(shelf.items) }
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             leadingCard?.let { card -> item(key = "leading") { card() } }
-            items(shelf.items) { item ->
+            items(
+                count = shelf.items.size,
+                key = { cardKeys[it] },
+                contentType = { shelf.layout },
+            ) { index ->
+                val item = shelf.items[index]
+                val isCurrent = isCurrentItem(item)
                 if (shelf.layout == ShelfLayout.VIDEO) {
                     VideoShelfCard(
                         modifier = Modifier.width(if ((LocalHomeDisplay.current and 2) != 0) VIDEO_CARD_WIDTH * 0.82f else VIDEO_CARD_WIDTH),
                         item = item,
                         onClick = { onItemClick(item) },
                         onLongPress = onItemLongPress?.let { { it(item) } },
-                        isCurrent = isCurrentItem(item),
-                        isPlaying = isCurrentItem(item) && isPlaying,
+                        isCurrent = isCurrent,
+                        isPlaying = isCurrent && isPlaying,
                     )
                 } else {
                     ShelfCard(
@@ -1121,8 +1198,8 @@ internal fun Shelf(
                         modifier = Modifier.width(if ((LocalHomeDisplay.current and 2) != 0) SHELF_CARD_WIDTH * 0.82f else SHELF_CARD_WIDTH),
                         onClick = { onItemClick(item) },
                         onLongPress = onItemLongPress?.let { { it(item) } },
-                        isCurrent = isCurrentItem(item),
-                        isPlaying = isCurrentItem(item) && isPlaying,
+                        isCurrent = isCurrent,
+                        isPlaying = isCurrent && isPlaying,
                     )
                 }
             }
@@ -1157,8 +1234,8 @@ fun VideoShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
-                .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+                .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius))
                 .background(placeholderColor),
         ) {
             AsyncImage(
@@ -1210,15 +1287,41 @@ internal fun NewShelfCard(
     /** A full-colour mark drawn in place of [icon], for a card that stands for a brand. */
     logo: DrawableResource? = null,
 ) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val dashedStrokeColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .pressScale(interaction)
+            .clickable(
+                interactionSource = interaction,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick,
+            ),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .drawBehind {
+                    val radiusPx = MidnightTokens.artworkRadius.toPx()
+                    val strokePx = 1.25.dp.toPx()
+                    val inset = strokePx / 2f
+                    drawRoundRect(
+                        color = dashedStrokeColor,
+                        topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                        size = androidx.compose.ui.geometry.Size(size.width - strokePx, size.height - strokePx),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx - inset, radiusPx - inset),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = strokePx,
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                                floatArrayOf(6.dp.toPx(), 4.dp.toPx()),
+                                0f,
+                            ),
+                        ),
+                    )
+                },
             contentAlignment = Alignment.Center,
         ) {
             if (logo != null) {
@@ -1264,20 +1367,28 @@ internal fun NewShelfCard(
  */
 @Composable
 private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector) {
-    val palette = remember { MeshPalette(colors) }
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val reduceBlur by moe.susil.sonora.ui.player.PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val palette = remember(colors) { MeshPalette(colors) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp)),
+            .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+            .then(
+                if (reduceBlur) Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(colors))
+                else Modifier,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        MeshGradientBackground(
-            palette = palette,
-            trackKey = trackKey,
-            continuous = true,
-            blurRadius = 24.dp,
-        )
+        if (!reduceBlur) {
+            MeshGradientBackground(
+                palette = palette,
+                trackKey = trackKey,
+                continuous = !reduced,
+                blurRadius = 24.dp,
+            )
+        }
         Icon(
             imageVector = icon,
             contentDescription = null,
@@ -1299,39 +1410,30 @@ internal fun ShelfCard(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .pressScale(interaction)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+                interactionSource = interaction,
+            )
             .contextClick(onLongPress),
     ) {
         when (item.browseId) {
             "local:downloads" -> {
-                val palette = remember { MeshPalette(listOf(Color(0xFF1E3C72), Color(0xFF2A5298))) }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    MeshGradientBackground(
-                        palette = palette,
-                        trackKey = "local:downloads",
-                        continuous = true,
-                        blurRadius = 24.dp,
-                    )
-                    Icon(
-                        imageVector = SonoraIcons.Download,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(40.dp),
-                    )
-                }
+                val colors = remember { listOf(Color(0xFF1E3C72), Color(0xFF2A5298)) }
+                ServiceCard(
+                    colors = colors,
+                    trackKey = "local:downloads",
+                    icon = SonoraIcons.Download,
+                )
             }
             "local:all" -> ServiceCard(
                 colors = listOf(Color(0xFF134E5E), Color(0xFF71B280)),
                 trackKey = "local:all",
-                icon = Icons.Rounded.LibraryMusic,
+                icon = SonoraIcons.Library,
             )
             "local:cache" -> ServiceCard(
                 colors = listOf(Color(0xFF42275A), Color(0xFF734B6D)),
@@ -1353,8 +1455,8 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .thumbnailBorder(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+                        .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(
@@ -1367,7 +1469,7 @@ internal fun ShelfCard(
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

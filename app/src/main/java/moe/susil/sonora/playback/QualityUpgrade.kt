@@ -5,6 +5,8 @@ import android.util.Log
 import moe.susil.sonora.data.TrackLog
 import moe.susil.sonora.data.NerdStats
 import moe.susil.sonora.data.sources.SourceRegistry
+import moe.susil.sonora.data.sources.SourceKind
+import moe.susil.sonora.data.sources.StreamLengthProbe
 import moe.susil.sonora.data.sources.SourceResolver
 import moe.susil.sonora.data.sources.SourceStream
 import moe.susil.sonora.data.sources.StreamFormat
@@ -15,6 +17,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -94,9 +97,12 @@ object QualityUpgrade {
          * twice for a rejection it already gave the first time.
          */
         val servedBy: String? = null,
+        // Each pending request has identity even when its metadata is equal.
+        val generation: Any = Any(),
     )
 
     private val pending = ConcurrentHashMap<String, Pending>()
+    private val activeLookups = ConcurrentHashMap<String, Pending>()
     /**
      * A second pass to make after a worthwhile lossy upgrade.  The first pass
      * intentionally takes the first source that beats Opus so playback improves
@@ -108,7 +114,10 @@ object QualityUpgrade {
      * not an interim copy to search over and swap to again.
      */
     private val followUps = ConcurrentHashMap<String, Pending>()
-    private val forced = ConcurrentHashMap<String, SourceStream>()
+    // Every resolution and cache read needs the exact rendition, not merely
+    // the track ID. Two upgrades can coexist while the second is auditioned.
+    private data class RenditionKey(val mediaId: String, val tag: String)
+    private val forced = ConcurrentHashMap<RenditionKey, SourceStream>()
 
     internal fun needsLosslessFollowUp(format: StreamFormat): Boolean =
         SourceResolver.requestForNow() is StreamRequest.Lossless &&
@@ -128,18 +137,28 @@ object QualityUpgrade {
      * the old stream, and a badge that reads "Lossless" over it is describing
      * a swap that has not happened and might never.
      */
-    private val auditioning = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+    private val auditioning = ConcurrentHashMap.newKeySet<RenditionKey>()
+    private val preloading = ConcurrentHashMap.newKeySet<RenditionKey>()
 
-    fun beginAudition(mediaId: String) {
-        auditioning += mediaId
+    internal fun beginPreload(mediaId: String, tag: String) { preloading += RenditionKey(mediaId, tag) }
+    internal fun endPreload(mediaId: String, tag: String) { preloading -= RenditionKey(mediaId, tag) }
+
+    fun beginAudition(mediaId: String, tag: String) {
+        auditioning += RenditionKey(mediaId, tag)
     }
 
-    fun endAudition(mediaId: String) {
-        auditioning -= mediaId
+    fun endAudition(mediaId: String, tag: String) {
+        auditioning -= RenditionKey(mediaId, tag)
     }
 
-    /** Whether the fetch about to happen for [videoId] is an audition, not playback. */
-    fun isAuditioning(videoId: String?): Boolean = videoId != null && videoId in auditioning
+    /** Exact rendition check: keep reporting the outgoing stream during a proof. */
+    fun isAuditioning(mediaId: String?, tag: String?): Boolean =
+        mediaId != null && tag != null &&
+            (RenditionKey(mediaId, tag) in auditioning || RenditionKey(mediaId, tag) in preloading)
+
+    /** Whether this track has a proof in progress, for the cancellation policy. */
+    fun isAuditioning(mediaId: String?): Boolean =
+        mediaId != null && auditioning.any { it.mediaId == mediaId }
 
     /**
      * Upgrades that were found, proved and cached, and then never got to
@@ -220,12 +239,31 @@ object QualityUpgrade {
             inFlight?.cancel()
             return false
         }
-        pending[mediaId] = Pending(target, inFlight, playing, servedBy)
+        val replacement = Pending(target, inFlight, playing, servedBy)
+        var displaced: Pending? = null
+        pending.compute(mediaId) { _, previous ->
+            // Reopening identical audio must not invalidate a useful search
+            // merely because the new open has no separate startup lookup.
+            if (previous != null && previous.target == target &&
+                previous.playing == playing && previous.servedBy == servedBy &&
+                (inFlight == null || previous.inFlight === inFlight)) {
+                previous
+            } else {
+                displaced = previous
+                replacement
+            }
+        }
+        // Cancel only the lookup that was actually replaced.
+        if (displaced?.inFlight !== inFlight) displaced?.inFlight?.cancel()
+        if (mediaId in refused) {
+            pending.remove(mediaId)?.inFlight?.cancel()
+            return false
+        }
         NerdStats.onLosslessRaceStart(mediaId)
         TrackLog.d(
             TAG,
             if (inFlight != null) {
-                "'${target.title}' started on the fallback; its lookup is still running"
+                "'${target.title}' started on the fallback; preserving its startup lookup result"
             } else {
                 "below request for '${target.title}'; will look again during playback"
             },
@@ -257,6 +295,10 @@ object QualityUpgrade {
      */
     fun refuseUpgrades(mediaId: String) {
         refused += mediaId
+        pending.remove(mediaId)?.inFlight?.cancel()
+        followUps.remove(mediaId)?.inFlight?.cancel()
+        shelved.remove(mediaId)
+        NerdStats.onLosslessRaceEnd(mediaId)
         TrackLog.d(TAG, "$mediaId broke on its upgrade; no more swaps for it", about = mediaId)
     }
 
@@ -446,8 +488,20 @@ object QualityUpgrade {
     internal fun bufferCoversSwap(startedAtMs: Long, bufferedToMs: Long, positionMs: Long): Boolean =
         positionMs >= startedAtMs && bufferedToMs - positionMs >= SWAP_BUFFER_MARGIN_MS
 
+    /**
+     * Four seconds of encoded audio, bounded to reject manifest-only loads
+     * without requiring a full megabyte from a slow/low-bitrate recording.
+     * The decoded duration and buffer coverage checks are still mandatory.
+     */
+    internal fun proofByteFloor(kbps: Int?): Long =
+        kbps?.takeIf { it > 0 }?.let { (it.toLong() * 500L).coerceIn(64L * 1024, 1024L * 1024) }
+            ?: 1024L * 1024
+
     suspend fun lookAgain(mediaId: String, playingDurationSec: Int?): SourceStream? {
         val waiting = pending[mediaId] ?: return null
+        // Only one second look may own this media id. A reopened data source
+        // or repeated progress tick must not race another search or audition.
+        if (activeLookups.putIfAbsent(mediaId, waiting) != null) return null
         var found: SourceStream? = null
         /**
          * Whether the search got as far as an answer, as opposed to being
@@ -484,12 +538,16 @@ object QualityUpgrade {
             // against the length the decoder is reporting. Measured here, the
             // difference was a 189-second cut swapped into a 163-second song,
             // which played for five seconds of silence and was then put back.
-            val lateMatch = waiting.inFlight?.let { lookup ->
+            val lateMatch = (waiting.inFlight ?: LosslessPreloading.find(mediaId, waiting.target)
+                ?.let { kotlinx.coroutines.CompletableDeferred(it) })?.let { lookup ->
                 val late = withTimeoutOrNull(STARTUP_LOOKUP_GRACE_MS) {
                     try {
                         lookup.await()
                     } catch (_: CancellationException) {
                         currentCoroutineContext().ensureActive()
+                        null
+                    } catch (e: Exception) {
+                        TrackLog.w(TAG, "startup upgrade lookup failed: ${e.message}", about = mediaId)
                         null
                     }
                 }
@@ -508,23 +566,42 @@ object QualityUpgrade {
                         about = mediaId,
                     )
                 }
-                late?.takeIf {
+                val candidate = late?.takeIf {
                     sameLength && SourceResolver.worthSwapping(it.format, waiting.playing) &&
                         SourceRegistry.permitsForPlayback(it.sourceConfigId)
                 }
+                val sourceKind = candidate?.sourceConfigId?.let(SourceRegistry::config)?.kind
+                if (candidate != null &&
+                    (sourceKind == SourceKind.JIOSAAVN || sourceKind == SourceKind.MORNYE_JIOSAAVN) &&
+                    !StreamLengthProbe.verifySaavn(candidate, candidate.durationSec)
+                ) {
+                    TrackLog.w(TAG, "JioSaavn startup candidate unavailable or undersized; searching again", about = mediaId)
+                    null
+                } else candidate
             }
             val target = waiting.target.copy(durationSec = effectiveDurationSec)
             // Keep a worthwhile lossy match in reserve while looking for lossless.
-            val candidate = if (lateMatch != null && !needsLosslessFollowUp(lateMatch.format)) {
-                lateMatch
-            } else {
-                SourceResolver.upgradeFor(
-                    target,
-                    playing = lateMatch?.format ?: waiting.playing,
-                    servedBy = waiting.servedBy,
+            val candidate = when {
+                lateMatch == null -> SourceResolver.upgradeFor(
+                    target, playing = waiting.playing, servedBy = waiting.servedBy,
+                )
+                lateMatch.format.isDolbyAtmos -> lateMatch
+                lateMatch.format.isLossless == true -> lateMatch
+                needsLosslessFollowUp(lateMatch.format) -> SourceResolver.upgradeFor(
+                    target, playing = lateMatch.format,
+                    servedBy = lateMatch.sourceConfigId ?: waiting.servedBy,
                 ) ?: lateMatch
+                else -> lateMatch
+            }?.takeIf {
+                SourceRegistry.permitsForPlayback(it.sourceConfigId) &&
+                    SourceResolver.sameRecordingAs(it.durationSec, effectiveDurationSec, SourceResolver.upgradeSlackSec()) &&
+                    SourceResolver.worthSwapping(it.format, waiting.playing)
             }
-            if (pending[mediaId] !== waiting) return null
+            currentCoroutineContext().ensureActive()
+            // The player or quality setting can change while a source answers.
+            // Claim this exact request before publishing its result, so an
+            // obsolete lookup cannot consume a replacement request.
+            if (mediaId in refused || pending[mediaId] !== waiting || !pending.remove(mediaId, waiting)) return null
             found = candidate
             if (candidate != null && needsLosslessFollowUp(candidate.format)) {
                 followUps[mediaId] = waiting.copy(
@@ -537,14 +614,14 @@ object QualityUpgrade {
             answered = true
             candidate
         } finally {
-            if (answered && pending.remove(mediaId, waiting)) {
+            if (answered) {
                 // The question has now been asked, whatever the answer. Leaving
                 // it pending would re-run the whole search on every pause and
                 // resume, and leaving it out of [asked] would let
                 // [adoptUnresolved] offer the same track again at the next
                 // progress sample.
                 waiting.inFlight?.cancel()
-                asked += mediaId
+                if (!pending.containsKey(mediaId)) asked += mediaId
             }
             // Otherwise the search was cancelled — the queue moved on while it
             // was still running — and *nothing was learned*. The track is left
@@ -566,7 +643,8 @@ object QualityUpgrade {
             // Only a *no* ends the race here. A yes leaves the badge up for
             // the caller to close out when the swap it describes has actually
             // happened — see this function's own documentation.
-            if (found == null) NerdStats.onLosslessRaceEnd(mediaId)
+            activeLookups.remove(mediaId, waiting)
+            if (found == null && (pending[mediaId] == null || pending[mediaId] === waiting)) NerdStats.onLosslessRaceEnd(mediaId)
         }
     }
 
@@ -672,10 +750,12 @@ object QualityUpgrade {
     /** Abandons the second look for [mediaId] — the queue has moved on. */
     fun forget(mediaId: String) {
         pending.remove(mediaId)?.inFlight?.cancel()
+        activeLookups.remove(mediaId)
         followUps.remove(mediaId)?.inFlight?.cancel()
-        forced.remove(mediaId)
+        forced.keys.removeIf { it.mediaId == mediaId }
         shelved.remove(mediaId)
-        auditioning -= mediaId
+        auditioning.removeIf { it.mediaId == mediaId }
+        preloading.removeIf { it.mediaId == mediaId }
         // A request made by hand is about the track the listener was listening
         // to. Once the queue has moved off it there is nothing left to honour,
         // and an exemption that outlived its moment would let the next visit to
@@ -766,9 +846,11 @@ object QualityUpgrade {
         // Via [forget] rather than by clearing the maps, so a track still being
         // auditioned or still holding a live lookup is torn down properly — and
         // so the badge for it goes out with it.
-        (pending.keys + followUps.keys + forced.keys + shelved.keys + auditioning).forEach(::forget)
+        (pending.keys + followUps.keys + forced.keys.map { it.mediaId } + shelved.keys + auditioning.map { it.mediaId } + preloading.map { it.mediaId }).forEach(::forget)
+        activeLookups.clear()
         asked.clear()
         refused.clear()
+        handAsked.clear()
     }
 
     /**
@@ -790,19 +872,60 @@ object QualityUpgrade {
     fun onCeilingLowered(keep: Set<String>, permitted: (SourceStream) -> Boolean) {
         pending.replaceAll { _, waiting ->
             waiting.inFlight?.cancel()
-            waiting.copy(inFlight = null)
+            waiting.copy(inFlight = null, generation = Any())
         }
         followUps.values.forEach { it.inFlight?.cancel() }
         followUps.clear()
         shelved.entries.removeIf { !permitted(it.value) }
-        forced.entries.removeIf { (mediaId, stream) -> mediaId !in keep && !permitted(stream) }
+        forced.entries.removeIf { (key, stream) -> key.mediaId !in keep && !permitted(stream) }
     }
 
     // ── Handing the stream to the player ────────────────────────────────────
 
-    /** Parks [stream] for [mediaId], to be picked up when the item is reopened. */
-    fun force(mediaId: String, stream: SourceStream) {
-        forced[mediaId] = stream
+    /** Bind the URL to the same unique rendition key the disk cache uses. */
+    internal fun force(mediaId: String, tag: String, stream: SourceStream) {
+        require(isUpgradeRendition(tag))
+        forced[RenditionKey(mediaId, tag)] = stream
+    }
+
+    /** A failed candidate must not unbind the still-playing or rollback rendition. */
+    internal fun discardCandidate(mediaId: String, tag: String, stream: SourceStream) {
+        forced.remove(RenditionKey(mediaId, tag), stream)
+        shelved.remove(mediaId, stream)
+        followUps.remove(mediaId)?.inFlight?.cancel()
+    }
+
+    internal fun forcedStream(mediaId: String?, tag: String?): SourceStream? {
+        if (mediaId == null || tag == null || !isUpgradeRendition(tag)) return null
+        return forced[RenditionKey(mediaId, tag)]
+    }
+
+    internal fun isUpgradeRendition(tag: String?): Boolean =
+        tag == UPGRADED || tag?.startsWith("$UPGRADED-") == true
+
+    /** Supports legacy hifi/hifi-2 as well as hifi-1-<fingerprint>. */
+    internal fun upgradeStage(tag: String?): Int =
+        when {
+            tag == UPGRADED -> 1
+            tag?.startsWith("$UPGRADED-") == true ->
+                tag.removePrefix("$UPGRADED-").substringBefore('-').toIntOrNull() ?: 1
+            else -> 0
+        }
+
+    /**
+     * A new URL (including its request headers) gets a distinct cache key even
+     * on a replay of the same queue item. Never append a changed file to a
+     * partially cached replacement; older queue entries remain readable.
+     */
+    private fun renditionFingerprint(stream: SourceStream): String {
+        val identity = buildString {
+            append(stream.sourceConfigId).append('\u0000').append(stream.url)
+            stream.headers.toSortedMap().forEach { (name, value) ->
+                append('\u0000').append(name).append('\u0000').append(value)
+            }
+        }
+        return MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
+            .take(12).joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     /**
@@ -812,6 +935,7 @@ object QualityUpgrade {
      */
     fun continueAfterLossySwap(mediaId: String): Boolean {
         val next = followUps.remove(mediaId) ?: return false
+        if (mediaId in refused || !needsLosslessFollowUp(next.playing ?: return false)) return false
         pending[mediaId] = next
         asked -= mediaId
         NerdStats.onLosslessRaceStart(mediaId)
@@ -825,13 +949,11 @@ object QualityUpgrade {
      * over a track's life — a seek past the buffer, a resumed playback, a
      * cache miss — and each of those has to arrive at the same bytes.
      */
-    fun forcedStream(uri: Uri): SourceStream? {
-        if (uri.getQueryParameter(MARKER)?.startsWith(UPGRADED) != true) return null
-        return uri.getQueryParameter("v")?.let(forced::get)
-    }
+    fun forcedStream(uri: Uri): SourceStream? =
+        forcedStream(uri.getQueryParameter("v"), uri.getQueryParameter(MARKER))
 
     /** The same URI, marked so Media3 rebuilds it and each upgrade gets its own cache entry. */
-    fun upgradedUri(uri: String): String {
+    fun upgradedUri(uri: String, stream: SourceStream? = null): String {
         // This marker is always appended by this method, so retaining the URI
         // as text avoids reparsing an otherwise opaque custom URI and keeps
         // the generation logic usable in plain JVM tests.
@@ -845,11 +967,10 @@ object QualityUpgrade {
             // [PlaybackService.swapPointFor] refuses outright, so the lossless
             // pass that normally follows a lossy improvement could never run.
             ?.takeUnless { it == ORIGINAL }
-        val previousGeneration = previous
-            ?.removePrefix("$UPGRADED-")
-            ?.toIntOrNull()
-            ?: 1
-        val tag = if (previous == null) UPGRADED else "$UPGRADED-${previousGeneration + 1}"
+        val stage = upgradeStage(previous) + 1
+        val tag = if (stream != null) {
+            "$UPGRADED-$stage-${renditionFingerprint(stream)}"
+        } else if (stage == 1) UPGRADED else "$UPGRADED-$stage"
         // Upgrade markers are appended by this method and are always the final
         // parameter. Replacing rather than duplicating it matters: Android
         // returns the first duplicate, which would send the second stream back

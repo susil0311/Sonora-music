@@ -16,16 +16,20 @@ import java.util.Locale
 object RemoteArtwork {
 
     fun pick(siblingUrls: List<String>): String? {
-        if (siblingUrls.isEmpty()) return null
-        return siblingUrls.sortedWith(
-            compareBy(
-                { url ->
-                    preferredStems.indexOfFirst { stem(url).startsWith(it) }
-                        .takeIf { it >= 0 } ?: Int.MAX_VALUE
-                },
-                { stem(it) },
-            ),
-        ).first()
+        var best: String? = null
+        var bestRank = Int.MAX_VALUE
+        var bestStem = ""
+        for (url in siblingUrls) {
+            val name = stem(url)
+            val rank = preferredStems.indexOfFirst { name.startsWith(it) }
+                .takeIf { it >= 0 } ?: Int.MAX_VALUE
+            if (best == null || rank < bestRank || (rank == bestRank && name < bestStem)) {
+                best = url
+                bestRank = rank
+                bestStem = name
+            }
+        }
+        return best
     }
 
     private val preferredStems = listOf("cover", "folder", "front", "albumart", "album", "artwork")

@@ -2,7 +2,20 @@
 <resources>
     <!-- Compose owns all theming; this just gives an edge-to-edge, action-bar-free window. -->
     <style name="Theme.Sonora" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowBackground">#F6F4F0</item>
+    </style>
+
+    <!-- The native starting window is deliberately static: Sonora's motion preference
+         is not available to the system before the application starts. The short exit
+         transition is installed by SonoraSplash only when motion is enabled. -->
+    <style name="Theme.Sonora.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#F6F4F0</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_orbit</item>
+        <item name="postSplashScreenTheme">@style/Theme.Sonora</item>
+        <item name="android:statusBarColor">#F6F4F0</item>
+        <item name="android:navigationBarColor">#F6F4F0</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
     <!--
@@ -11,11 +24,11 @@
       Android Auto takes from each song's album artwork.
     -->
     <style name="Theme.Sonora.Car" parent="">
-        <item name="colorPrimary">@color/bitchord_red</item>
-        <item name="colorPrimaryDark">@color/bitchord_red</item>
-        <item name="colorAccent">@color/bitchord_red_light</item>
-        <item name="android:colorPrimary">@color/bitchord_red</item>
-        <item name="android:colorPrimaryDark">@color/bitchord_red</item>
-        <item name="android:colorAccent">@color/bitchord_red_light</item>
+        <item name="colorPrimary">@color/sonora_accent</item>
+        <item name="colorPrimaryDark">@color/sonora_accent</item>
+        <item name="colorAccent">@color/sonora_accent_light</item>
+        <item name="android:colorPrimary">@color/sonora_accent</item>
+        <item name="android:colorPrimaryDark">@color/sonora_accent</item>
+        <item name="android:colorAccent">@color/sonora_accent_light</item>
     </style>
 </resources>

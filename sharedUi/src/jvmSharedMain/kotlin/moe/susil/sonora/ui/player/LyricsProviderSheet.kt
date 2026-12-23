@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -71,6 +72,7 @@ internal fun LyricsProviderSheet(
         hazeState = hazeState,
         title = stringResource(Res.string.choose_lyrics_provider),
         onDismiss = onDismiss,
+        lyricsMotion = true,
         modifier = modifier,
     ) {
         Column(
@@ -173,6 +175,7 @@ private fun LyricsProviderRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = status,
                 style = MaterialTheme.typography.labelMedium,

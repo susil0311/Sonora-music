@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="listen_together_signed_out_title" tools:ignore="MissingTranslation">Sign in to listen together</string>
+    <string name="listen_together_signed_out_subtitle" tools:ignore="MissingTranslation">Sign in to YouTube Music to start or join a room and listen in sync with friends.</string>
+</resources>

@@ -14,7 +14,7 @@ class ShelfCardKeysTest {
     @Test
     fun `cards are keyed by browse id, then video id, then title`() {
         assertEquals(
-            listOf("card:VL1", "card:abc", "card:Folder"),
+            listOf("card:3:VL1:1", "card:3:abc:1", "card:6:Folder:1"),
             shelfCardKeys(listOf(item("Mix", browseId = "VL1"), item("Song", videoId = "abc"), item("Folder"))),
         )
     }
@@ -24,12 +24,15 @@ class ShelfCardKeysTest {
         val keys = shelfCardKeys(
             listOf(item("Mix", browseId = "VL1"), item("Mix", browseId = "VL1"), item("Hits"), item("Hits")),
         )
-        assertEquals(listOf("card:VL1", "card:VL1#2", "card:Hits", "card:Hits#2"), keys)
+        assertEquals(listOf("card:3:VL1:1", "card:3:VL1:2", "card:4:Hits:1", "card:4:Hits:2"), keys)
         assertEquals(keys.size, keys.toSet().size)
     }
 
     @Test
     fun `no card can take the leading or trailing card's key`() {
-        assertEquals(listOf("card:leading", "card:trailing"), shelfCardKeys(listOf(item("leading"), item("trailing"))))
+        assertEquals(
+            listOf("card:7:leading:1", "card:8:trailing:1"),
+            shelfCardKeys(listOf(item("leading"), item("trailing"))),
+        )
     }
 }

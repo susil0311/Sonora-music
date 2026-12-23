@@ -4,15 +4,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Lan
 import androidx.compose.material.icons.rounded.Storage
+import moe.susil.sonora.ui.icons.SonoraIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -58,8 +57,8 @@ fun libraryLinks(signedIn: Boolean): List<LibraryLink> {
     )
     val likedBrowseId = if (signedIn) YtMusicRepository.LIKED_MUSIC else OfflinePlaylists.PREFIX + OfflinePlaylists.LIKED_ID
     return listOfNotNull(
-        link(stringResource(R.string.auto_liked), "", likedBrowseId, Icons.Rounded.Favorite),
-        link(stringResource(R.string.playlists), "", PLAYLISTS_SHORTCUT_ID, Icons.Rounded.LibraryMusic),
+        link(stringResource(R.string.auto_liked), "", likedBrowseId, SonoraIcons.HeartFilled),
+        link(stringResource(R.string.playlists), "", PLAYLISTS_SHORTCUT_ID, SonoraIcons.Library),
         link(stringResource(R.string.artists), "", ARTISTS_SHORTCUT_ID, Icons.Rounded.Person),
         link(
             stringResource(R.string.downloads),
@@ -108,20 +107,22 @@ fun libraryLinks(signedIn: Boolean): List<LibraryLink> {
 @Composable
 fun libraryDeviceItems(downloadedReleases: List<SavedCollection>): List<ShelfItem> {
     val downloadedPlaylist = stringResource(R.string.downloaded_playlist)
-    return downloadedReleases.map { release ->
-        ShelfItem(
-            title = release.title,
-            // The credit the release was downloaded with, because this is also
-            // what the page it opens bills itself by — see `headerLines`, which
-            // reads the kind and the owner back out of it. Saying "Downloaded
-            // playlist" here instead would make that header read "Downloaded
-            // playlist" over "PLAYLIST • 12 SONGS", and the shelf this card is on
-            // already says where it lives.
-            subtitle = release.subtitle.ifBlank { if (release.playlist) downloadedPlaylist else "" },
-            thumbnailUrl = release.thumbnailUrl,
-            videoId = null,
-            browseId = Downloads.pageIdFor(release.id),
-        )
+    return remember(downloadedReleases, downloadedPlaylist) {
+        downloadedReleases.map { release ->
+            ShelfItem(
+                title = release.title,
+                // The credit the release was downloaded with, because this is also
+                // what the page it opens bills itself by — see `headerLines`, which
+                // reads the kind and the owner back out of it. Saying "Downloaded
+                // playlist" here instead would make that header read "Downloaded
+                // playlist" over "PLAYLIST • 12 SONGS", and the shelf this card is on
+                // already says where it lives.
+                subtitle = release.subtitle.ifBlank { if (release.playlist) downloadedPlaylist else "" },
+                thumbnailUrl = release.thumbnailUrl,
+                videoId = null,
+                browseId = Downloads.pageIdFor(release.id),
+            )
+        }
     }
 }
 
@@ -131,7 +132,7 @@ fun libraryDeviceItems(downloadedReleases: List<SavedCollection>): List<ShelfIte
  * one of the folders.
  */
 fun deviceFolderIcon(browseId: String): ImageVector? = when (browseId) {
-    "local:downloads" -> Icons.Rounded.Download
+    "local:downloads" -> SonoraIcons.Download
     "local:all" -> Icons.Rounded.Folder
     CACHE_FOLDER_BROWSE_ID -> Icons.Rounded.Storage
     moe.susil.sonora.data.webdav.WebDavConfig.BROWSE_ID -> Icons.Rounded.Cloud

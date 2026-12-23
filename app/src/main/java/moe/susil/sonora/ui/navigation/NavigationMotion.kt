@@ -1,0 +1,68 @@
+package moe.susil.sonora.ui.navigation
+
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+
+internal enum class NavigationMotion { TAB, FORWARD, BACK }
+
+internal fun navigationMotion(
+    initial: AppDestination,
+    target: AppDestination,
+    livePageKeys: List<String>,
+    libraryTab: Int,
+): NavigationMotion {
+    val library = AppDestination.Tab(libraryTab)
+    fun AppDestination.isShowAll() =
+        (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
+
+    return when {
+        initial is AppDestination.Tab && target is AppDestination.Tab -> NavigationMotion.TAB
+        (initial.isShowAll() && target == library) ||
+            (target.isShowAll() && initial == library) -> NavigationMotion.TAB
+        initial is AppDestination.Tab -> NavigationMotion.FORWARD
+        target is AppDestination.Tab || initial.key !in livePageKeys -> NavigationMotion.BACK
+        else -> NavigationMotion.FORWARD
+    }
+}
+
+/**
+ * Keep motion close to the content: the shared player and navigation chrome
+ * stay in place. Pages are transparent, so avoid fading both through zero.
+ */
+internal fun AnimatedContentTransitionScope<AppDestination>.navigationTransition(
+    livePageKeys: List<String>,
+    libraryTab: Int,
+    direction: Int,
+    reducedMotion: Boolean,
+): ContentTransform {
+    if (reducedMotion) return EnterTransition.None togetherWith ExitTransition.None
+
+    val motion = navigationMotion(initialState, targetState, livePageKeys, libraryTab)
+    return when (motion) {
+        NavigationMotion.TAB -> {
+            // A quick entrance without a second overlapping feed or a dark crossfade.
+            (fadeIn(tween(180, easing = FastOutSlowInEasing), initialAlpha = .86f) +
+                slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 100 }) togetherWith
+                ExitTransition.None
+        }
+        NavigationMotion.FORWARD, NavigationMotion.BACK -> {
+            val back = motion == NavigationMotion.BACK
+            val sign = if (back) -direction else direction
+            val duration = if (back) 210 else 240
+            (fadeIn(tween(duration, easing = FastOutSlowInEasing), initialAlpha = .7f) +
+                slideInHorizontally(tween(duration, easing = FastOutSlowInEasing)) { sign * (it / 16) }) togetherWith
+                (fadeOut(tween(135, easing = FastOutSlowInEasing)) +
+                    slideOutHorizontally(tween(135, easing = FastOutSlowInEasing)) { -sign * (it / 36) })
+        }
+    }
+}

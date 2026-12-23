@@ -139,7 +139,7 @@ internal suspend fun lyricsCardPainter(
         transparent = transparent,
         shareUrl = shareUrl,
     )
-    LyricsCardPainter(layout, displayLines)
+    LyricsCardPainter(layout, displayLines, extractArtworkColors(cover).displaySwatches)
 }
 
 private fun resolveLyricsPalette(
@@ -279,9 +279,9 @@ private fun layoutConfiguredCard(
         gapColor = withAlpha(palette.mutedText, 165),
     )
 
-    val cardH = targetFrameH
-        ?: (padTop + headerReserve + quoteReserve + plan.content + 44f + footerBlockH + padBottom)
-            .coerceAtMost(MAX_CARD_H)
+    val requiredHeight = padTop + headerReserve + quoteReserve + plan.content + 56f + footerBlockH + padBottom
+    val cardH = targetFrameH ?: requiredHeight.coerceAtMost(MAX_CARD_H)
+    requireLyricsCardFit(requiredHeight, cardH)
 
     val bitmap = Bitmap.createBitmap(CARD_W, cardH.roundToInt(), Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
@@ -425,7 +425,8 @@ private fun layoutGlassPanelFrame(
         gapColor = withAlpha(palette.mutedText, 165),
     )
 
-    val panelH = (panelPad + quoteReserve + plan.content + panelPad + bandH).coerceAtMost(maxPanelH)
+    val panelH = panelPad + quoteReserve + plan.content + panelPad + bandH
+    requireLyricsCardFit(panelH, maxPanelH)
     val top = (frameH - panelH) * 0.5f
     val panel = RectF(left, top, left + panelW, top + panelH)
 
@@ -757,6 +758,7 @@ private fun drawSingleLineFitted(
 internal class LyricsCardPainter internal constructor(
     private val layout: CardLayout,
     private val lines: List<LyricsShareLine>,
+    val artworkSwatches: List<Int> = emptyList(),
 ) {
     val width: Int get() = layout.width
     val height: Int get() = layout.height
@@ -778,8 +780,19 @@ internal class LyricsCardPainter internal constructor(
     fun render(positionMs: Long?, into: Bitmap? = null): Bitmap {
         val bitmap = into ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.TRANSPARENT)
-        drawOn(Canvas(bitmap), positionMs)
+        val canvas = Canvas(bitmap)
+        canvas.scale(bitmap.width.toFloat() / width, bitmap.height.toFloat() / height)
+        drawOn(canvas, positionMs)
         return bitmap
+    }
+
+    fun previewBitmap(maxSide: Int = 720): Bitmap {
+        val scale = (maxSide.toFloat() / maxOf(width, height)).coerceAtMost(1f)
+        return Bitmap.createBitmap(
+            (width * scale).roundToInt().coerceAtLeast(1),
+            (height * scale).roundToInt().coerceAtLeast(1),
+            Bitmap.Config.ARGB_8888,
+        )
     }
 
     /** Draws the card onto [canvas] at the card's own pixel size. */
@@ -1449,3 +1462,8 @@ private const val SUB_LEAD = 25f / 20f
 /** The sub-line against the words above it, and the white it is drawn in. */
 private const val SUB_RATIO = 20f / 34f
 private val SUB_COLOR = 0xD9FFFFFF.toInt()
+
+internal class LyricsCardOverflowException : IllegalArgumentException("Lyrics do not fit the selected frame")
+internal fun requireLyricsCardFit(required: Float, available: Float) {
+    if (required > available + 0.5f) throw LyricsCardOverflowException()
+}

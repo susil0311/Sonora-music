@@ -159,4 +159,47 @@ class QueueBuilderTest {
         val extra = QueueBuilder.extend(listOf(seed), candidates, limit = 10)
         assertEquals(listOf("v1", "v2"), extra.map { it.videoId })
     }
+
+    @Test
+    fun collaboratorRotationDoesNotBypassArtistCap() {
+        val candidates = listOf(
+            song("a", "One", "A, Z"),
+            song("b", "Two", "B, Z"),
+            song("c", "Three", "C, Z"),
+            song("d", "Four", "D"),
+        )
+        assertEquals(setOf("a", "b", "d"), QueueBuilder.extend(emptyList(), candidates, 10).map { it.videoId }.toSet())
+    }
+
+    @Test
+    fun seedArtistIsNotTheLastQueuedArtist() {
+        val seed = song("seed", "Seed", "Actual")
+        val existing = listOf(seed, song("queued", "Queued", "Other"))
+        val candidates = (1..5).map { song("a$it", "Song $it", "Actual") } +
+            (1..5).map { song("b$it", "Other $it", "Other") }
+        val result = QueueBuilder.extend(existing, candidates, 10, seed = seed)
+        assertEquals(4, result.count { it.artist == "Actual" })
+        assertEquals(2, result.count { it.artist == "Other" })
+    }
+
+    @Test
+    fun interleavingMaintainsAllTracksAndAvoidsAdjacentArtistWherePossible() {
+        val tracks = listOf(song("a", "One", "A"), song("b", "Two", "A"), song("c", "Three", "B"))
+        assertEquals(listOf("a", "c", "b"), QueueBuilder.spreadArtists(tracks).map { it.videoId })
+    }
+
+    @Test
+    fun bracketedRemixIsNotCollapsedButOfficialVideoIs() {
+        val original = song("a", "Kesariya")
+        val index = QueueBuilder.RecordingIndex(listOf(original))
+        assertFalse(index.contains(song("b", "Kesariya [Remix]")))
+        assertTrue(index.contains(song("c", "Kesariya [Official Video]")))
+        assertTrue(index.contains(original.copy(title = "Different title")))
+    }
+
+    @Test
+    fun tamilVowelsDistinguishRecordings() {
+        assertFalse(QueueBuilder.isSameRecording(song("a", "கால்"), song("b", "கில்")))
+        assertTrue(QueueBuilder.isSameRecording(song("a", "கால்"), song("b", "கால் (Official Audio)")))
+    }
 }

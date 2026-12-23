@@ -121,7 +121,7 @@ private val PreviewTabs = listOf(
  * it: feed, bounded top blur, bar, bottom scrim, pill.
  */
 @Composable
-private fun ChromeStack(scrolled: Boolean, withMiniPlayer: Boolean) {
+private fun ChromeStack(withMiniPlayer: Boolean) {
     val hazeState = remember { HazeState() }
     Box(
         Modifier
@@ -135,8 +135,6 @@ private fun ChromeStack(scrolled: Boolean, withMiniPlayer: Boolean) {
             modifier = Modifier.align(Alignment.TopCenter),
         )
         FrostedTopBar(
-            title = "Listen Now",
-            scrolled = { scrolled },
             modifier = Modifier.align(Alignment.TopCenter),
         )
 
@@ -180,20 +178,20 @@ private fun ChromeStack(scrolled: Boolean, withMiniPlayer: Boolean) {
 @Preview(name = "Chrome · dark", device = "id:pixel_8", showBackground = true)
 @Composable
 private fun ChromeDarkPreview() {
-    SonoraTheme(darkTheme = true) { ChromeStack(scrolled = true, withMiniPlayer = false) }
+    SonoraTheme(darkTheme = true) { ChromeStack(withMiniPlayer = false) }
 }
 
 @Preview(name = "Chrome · light", device = "id:pixel_8", showBackground = true)
 @Composable
 private fun ChromeLightPreview() {
-    SonoraTheme(darkTheme = false) { ChromeStack(scrolled = true, withMiniPlayer = false) }
+    SonoraTheme(darkTheme = false) { ChromeStack(withMiniPlayer = false) }
 }
 
 /** The taller scrim, which the mini player's arrival grows it into. */
 @Preview(name = "Chrome · mini player", device = "id:pixel_8", showBackground = true)
 @Composable
 private fun ChromeMiniPlayerPreview() {
-    SonoraTheme(darkTheme = true) { ChromeStack(scrolled = true, withMiniPlayer = true) }
+    SonoraTheme(darkTheme = true) { ChromeStack(withMiniPlayer = true) }
 }
 
 /**
@@ -298,13 +296,13 @@ private fun TopBarBackdropPreview() {
                 .background(MaterialTheme.colorScheme.background),
         ) {
             Box(Modifier.height(160.dp)) {
-                FrostedTopBar(title = "At rest", scrolled = { false })
+                FrostedTopBar()
             }
             Box(Modifier.height(160.dp)) {
-                FrostedTopBar(title = "Scrolled", scrolled = { true })
+                FrostedTopBar(artworkPageChrome = true)
             }
             Box(Modifier.height(160.dp)) {
-                FrostedTopBar(title = "Pushed page", scrolled = { true }, onBack = {})
+                FrostedTopBar(onBack = {})
             }
         }
     }

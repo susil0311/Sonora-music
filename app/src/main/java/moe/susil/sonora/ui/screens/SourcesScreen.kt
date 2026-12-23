@@ -13,8 +13,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import moe.susil.sonora.playback.audio.LosslessOutput
 import moe.susil.sonora.playback.audio.bluetooth.CodecSettings
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bluetooth
@@ -136,7 +139,13 @@ fun SourcesScreen(
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
+    val streamSearchTimeout by AppSettings.streamSearchTimeoutSeconds.collectAsStateWithLifecycle()
     val upgradeLengthSlackSeconds by AppSettings.upgradeLengthSlackSeconds.collectAsStateWithLifecycle()
+    val preloadWifi by AppSettings.losslessPreloadWifiSeconds.collectAsStateWithLifecycle()
+    val preloadMobile by AppSettings.losslessPreloadMobileSeconds.collectAsStateWithLifecycle()
+    val preloadWhole by AppSettings.losslessPreloadWholeWifi.collectAsStateWithLifecycle()
+    val preloadStatus by moe.susil.sonora.playback.LosslessPreloading.status.collectAsStateWithLifecycle()
+
     val webdavUrl by AppSettings.webdavUrl.collectAsStateWithLifecycle()
     val webdavUsername by AppSettings.webdavUsername.collectAsStateWithLifecycle()
     val webdavPassword by AppSettings.webdavPassword.collectAsStateWithLifecycle()
@@ -327,6 +336,19 @@ fun SourcesScreen(
             )
         }
 
+        SettingsGroup {
+            SliderRow(
+                icon = SfIcons.Clock,
+                title = stringResource(R.string.stream_search_timeout),
+                subtitle = stringResource(R.string.stream_search_timeout_subtitle),
+                value = stringResource(R.string.seconds_short, streamSearchTimeout),
+                sliderValue = streamSearchTimeout.toFloat(),
+                onSliderValue = { AppSettings.setStreamSearchTimeoutSeconds(it.roundToInt()) },
+                valueRange = 5f..30f,
+                steps = 24,
+            )
+        }
+
         // A personal library rather than a catalogue in the order above: it
         // holds the listener's own files instead of answering for YouTube's,
         // so it takes no part in the ranking and gets its own group. The
@@ -385,8 +407,46 @@ fun SourcesScreen(
         )
 
         SettingsGroup(
+            header = stringResource(R.string.lossless_preloading),
+            footer = stringResource(R.string.lossless_preloading_description),
+        ) {
+            SliderRow(
+                icon = SfIcons.Tune,
+                title = stringResource(R.string.preload_wifi),
+                value = if (preloadWifi == 0) stringResource(R.string.preload_off) else stringResource(R.string.seconds_short, preloadWifi),
+                sliderValue = preloadWifi.toFloat(),
+                onSliderValue = { AppSettings.setLosslessPreloadSeconds(true, it.roundToInt()) },
+                valueRange = 0f..30f, steps = 5,
+            )
+            SliderRow(
+                icon = SfIcons.Tune,
+                title = stringResource(R.string.preload_mobile),
+                value = if (preloadMobile == 0) stringResource(R.string.preload_off) else stringResource(R.string.seconds_short, preloadMobile),
+                sliderValue = preloadMobile.toFloat(),
+                onSliderValue = { AppSettings.setLosslessPreloadSeconds(false, it.roundToInt()) },
+                valueRange = 0f..30f, steps = 5,
+            )
+            SettingsRow(
+                icon = SfIcons.Storage,
+                title = stringResource(R.string.preload_whole_wifi),
+                subtitle = stringResource(R.string.preload_whole_wifi_description),
+                trailing = { IosSwitch(checked = preloadWhole, onCheckedChange = AppSettings::setLosslessPreloadWholeWifi) },
+                onClick = { AppSettings.setLosslessPreloadWholeWifi(!preloadWhole) },
+            )
+            SettingsRow(
+                icon = SfIcons.Tune,
+                title = stringResource(R.string.preload_diagnostics),
+                subtitle = listOfNotNull(preloadStatus.title.takeIf { it.isNotBlank() }, preloadStatus.source,
+                    preloadStatus.stage, preloadStatus.requestedBytes.takeIf { it > 0 }?.let {
+                        "${preloadStatus.bufferedBytes / 1024} / ${it / 1024} KiB"
+                    }).joinToString(" · "),
+                titleMaxLines = 2,
+            )
+        }
+
+        SettingsGroup(
             header = stringResource(R.string.source_matching),
-            footer = stringResource(R.string.upgrade_length_slack_footer),
+            footer = stringResource(R.string.upgrade_length_slack_footer, AppSettings.DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS),
         ) {
             SliderRow(
                 icon = SfIcons.Tune,
@@ -906,13 +966,32 @@ private fun SourceRow(
                 .weight(1f)
                 .alpha(if (dimmed) 0.4f else 1f),
         ) {
-            Text(
-                text = config.displayName,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val statusDotColor = when {
+                awaitingOutput != null -> MaterialTheme.colorScheme.error
+                !config.enabled || skippedByQuality -> MaterialTheme.colorScheme.outlineVariant
+                health is SourceHealth.Rejected -> MaterialTheme.colorScheme.error
+                health is SourceHealth.Unreachable -> MaterialTheme.colorScheme.tertiary
+                health is SourceHealth.Ok -> MaterialTheme.colorScheme.primary
+                else -> null
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = config.displayName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (statusDotColor != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .background(statusDotColor, CircleShape),
+                    )
+                }
+            }
             // Read off the stored manifest, so it can still be set while the
             // addon is down or waiting on a lossless output. One line whatever
             // the label's length, so it adds the same height to every addon;

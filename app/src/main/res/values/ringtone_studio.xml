@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ringtone_studio_title">Ringtone Studio</string>
+    <string name="ringtone_best_short">Best source</string>
+    <string name="ringtone_ultra">Ultra</string>
+    <string name="ringtone_bitrate_short">%1$d kbps AAC</string>
+    <string name="ringtone_custom">Custom</string>
+    <string name="ringtone_custom_seconds">Duration (seconds)</string>
+    <string name="ringtone_custom_hint">Use a duration of at least 1 second (or the whole short clip), up to %1$s.</string>
+    <string name="ringtone_use_duration">Use duration</string>
+    <string name="ringtone_save_only">Save without applying</string>
+    <string name="ringtone_loop">Loop preview</string>
+    <string name="ringtone_soft_fades">Soft fades</string>
+    <string name="ringtone_soft_fades_hint">Gentle beginning and ending</string>
+    <string name="ringtone_current_position">Start from playback position</string>
+    <string name="ringtone_estimated_size">Estimated size · %1$d KB</string>
+    <string name="ringtone_preview_position">%1$s / %2$s</string>
+    <string name="ringtone_close">Close</string>
+    <string name="ringtone_change_quality">Change</string>
+    <string name="ringtone_more_options">More options</string>
+    <string name="ringtone_hide_options">Hide options</string>
+</resources>

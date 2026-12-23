@@ -13,6 +13,8 @@ import java.util.concurrent.atomic.AtomicLong
 enum class TelemetryProvenance {
     AUTHORITATIVE,
     MEASURED,
+    /** Stated by the provider, not confirmed from this rendition. */
+    REPORTED,
     DERIVED,
     UNKNOWN,
 }
@@ -62,7 +64,34 @@ object NerdStats {
         val pcmDataRateKbps: Int? = null,
         /** The queue item this describes; see [publish]. */
         val mediaId: String? = null,
+        /** Lowest known PCM precision along the decoder/output path; not source depth. */
+        val playbackBitDepth: Int? = null,
+        val playbackSampleRateHz: Int? = null,
     ) {
+        /** A lossless file can still be truncated or downsampled during playback. */
+        val playbackReduced: Boolean
+            get() = isLossless && mimeType?.startsWith("audio/dsd") != true &&
+                ((bitDepth != null && playbackBitDepth != null && playbackBitDepth < bitDepth) ||
+                    (sampleRateHz != null && playbackSampleRateHz != null && playbackSampleRateHz < sampleRateHz))
+
+        /** Preserve the encoded stream rate, even on lossless tracks.
+         * PCM throughput is a separate Audio Pipeline measurement. */
+        val qualityBitrateLabel: String?
+            get() = encodedBitrateLabel
+
+        val encodedBitrateLabel: String?
+            get() = bitrateKbps?.let {
+                when (bitrateProvenance) {
+                    TelemetryProvenance.REPORTED -> "$it kbps (reported)"
+                    TelemetryProvenance.DERIVED -> if (isRawPcm(mimeType)) "$it kbps PCM" else "$it kbps (estimated)"
+                    else -> "$it kbps"
+                }
+            }
+
+        private val bitrateConfirmed: Boolean
+            get() = bitrateProvenance != TelemetryProvenance.REPORTED &&
+                bitrateProvenance != TelemetryProvenance.DERIVED
+
         /**
          * Whether what arrived is measurably worse than what was promised.
          *
@@ -75,7 +104,8 @@ object NerdStats {
             get() {
                 val wantedRate = claimed?.sampleRateHz
                 val wantedDepth = claimed?.bitDepth
-                return (wantedRate != null && sampleRateHz != null && sampleRateHz < wantedRate) ||
+                return (claimed?.isLossless == true && mimeType != null && !isLossless) ||
+                    (wantedRate != null && sampleRateHz != null && sampleRateHz < wantedRate) ||
                     (wantedDepth != null && bitDepth != null && bitDepth < wantedDepth)
             }
 
@@ -111,15 +141,12 @@ object NerdStats {
             get() = isDolbyAtmosMime(mimeType)
 
         /**
-         * Whether this is better than CD quality — the line Tidal, Qobuz and
-         * Apple Music all draw it at: past 16-bit or past 48kHz, not merely
-         * lossless. A 16-bit/44.1kHz FLAC is a bit-exact CD rip and gets
-         * called "Lossless"; a 24-bit/96kHz one is "Hi-Res Lossless", because
-         * calling both the same thing would flatten a distinction the
-         * listener can plausibly hear.
+         * Sonora reserves the Hi-Res badge for lossless streams above 48 kHz.
+         * A 24-bit/44.1 or 48 kHz source remains Lossless, with its depth shown.
+         * Source quality is independent of [playbackReduced].
          */
         val isHiRes: Boolean
-            get() = isLossless && ((bitDepth ?: 0) > 16 || (sampleRateHz ?: 0) > 48_000)
+            get() = isLossless && (sampleRateHz ?: 0) > 48_000
 
         /**
          * Whether this is lossy, but at the top of what lossy gets — a 320kbps
@@ -140,20 +167,20 @@ object NerdStats {
          * exotic one.
          */
         val isHiQuality: Boolean
-            get() = !isLossless && (bitrateKbps ?: 0) >= HI_QUALITY_KBPS
+            get() = !isLossless && bitrateConfirmed && (bitrateKbps ?: 0) >= HI_QUALITY_KBPS
 
         /**
          * Whether this is a medium quality stream (e.g. YouTube Opus ~160kbps, AAC 128-192kbps).
          * Sits strictly between low-quality (<= 80kbps) and high-quality (>= 256kbps).
          */
         val isMediumQuality: Boolean
-            get() = !isLossless && (bitrateKbps ?: 0) in (LOW_QUALITY_MAX_KBPS + 1) until HI_QUALITY_KBPS
+            get() = !isLossless && bitrateConfirmed && (bitrateKbps ?: 0) in (LOW_QUALITY_MAX_KBPS + 1) until HI_QUALITY_KBPS
 
         /**
          * Whether this is a low quality stream (e.g. YouTube Opus 50-70kbps).
          */
         val isLowQuality: Boolean
-            get() = !isLossless && (bitrateKbps ?: 0) in 1..LOW_QUALITY_MAX_KBPS
+            get() = !isLossless && bitrateConfirmed && (bitrateKbps ?: 0) in 1..LOW_QUALITY_MAX_KBPS
     }
 
     /**
@@ -351,35 +378,27 @@ object NerdStats {
     fun pickedBitrateKbps(videoId: String?): Int? = videoId?.let { picked[it] }
 
     /**
-     * The bitrate the stream behind [mediaId] is being served at, for when the
-     * decoder doesn't say, and how much that figure is worth.
-     *
-     * A declared format is the stream the player was handed, so when there is
-     * one the YouTube resolver's [picked] figure for the same id describes the
-     * stream it replaced. That is how an upgrade to a FLAC that states no
-     * bitrate used to read "160 kbps": the claim had none, and the lookup fell
-     * through to the Opus it upgraded from. A declared lossless stream gets no
-     * encoded bitrate here at all; its PCM rate is reported separately.
-     *
-     * A bitrate filled in from the tier an addon was asked for
-     * ([StreamFormat.kbpsInferred]) is a guess. [measuredKbps], the stream's
-     * real size over its length, gets the first word, and the guess is
-     * reported as [TelemetryProvenance.DERIVED] only when nothing better is
-     * known yet.
-     *
-     * @param measuredKbps only called when its answer would be used.
+     * Prefer the current rendition's measured size over provider metadata.
+     * A tier guess is useful to the resolver but must never become playback
+     * telemetry. A declared stream also fences off any old YouTube bitrate.
      */
-    fun sourceBitrate(mediaId: String?, measuredKbps: () -> Int?): Pair<Int, TelemetryProvenance>? {
+    fun sourceBitrate(
+        mediaId: String?,
+        actualMimeType: String? = null,
+        measuredKbps: () -> Int?,
+    ): Pair<Int, TelemetryProvenance>? {
         val declared = declaredFormat(mediaId)
-        declared?.takeUnless { it.kbpsInferred }?.kbps
-            ?.let { return it to TelemetryProvenance.AUTHORITATIVE }
-        if (declared?.isLossless == true) return null
+        measuredKbps()?.takeIf { it > 0 }?.let { return it to TelemetryProvenance.MEASURED }
         if (declared != null) {
-            measuredKbps()?.let { return it to TelemetryProvenance.MEASURED }
-            declared.kbps?.let { return it to TelemetryProvenance.DERIVED }
+            // A fallback can have the same queue id as the abandoned rendition.
+            val actualLossless = actualMimeType?.let(::isLosslessMime)
+            if (actualLossless != null && declared.isLossless != null &&
+                actualLossless != declared.isLossless) return null
+            return declared.kbps?.takeIf { it > 0 && !declared.kbpsInferred }
+                ?.let { it to TelemetryProvenance.REPORTED }
         }
-        pickedBitrateKbps(mediaId)?.let { return it to TelemetryProvenance.AUTHORITATIVE }
-        return measuredKbps()?.let { it to TelemetryProvenance.MEASURED }
+        if (isLosslessMime(actualMimeType)) return null
+        return pickedBitrateKbps(mediaId)?.let { it to TelemetryProvenance.AUTHORITATIVE }
     }
 
     /**

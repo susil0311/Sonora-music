@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -42,6 +43,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import moe.susil.sonora.data.settings.MixBlend
@@ -104,13 +109,18 @@ fun ThinSlider(
      * are — see [vibrantChrome]. The colours are then the dodge's ink.
      */
     vibrant: Boolean = false,
+    reduceMotion: Boolean = false,
 ) {
     var dragging by remember { mutableStateOf(false) }
+    // The gesture detector survives recomposition, but the track, output or
+    // editor callback may have changed since it was installed.
+    val change by rememberUpdatedState(onValueChange)
+    val finish by rememberUpdatedState(onValueChangeFinished)
     val height by animateDpAsState(
         targetValue = if (dragging) activeHeight else idleHeight,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
+        animationSpec = if (reduceMotion) snap() else spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
         ),
         label = "sliderHeight",
     )
@@ -122,13 +132,13 @@ fun ThinSlider(
     // so rapid toggling never blinks the bar out mid-morph.
     var shownLoading by remember { mutableStateOf(loading) }
     var sheenStart by remember { mutableStateOf(System.nanoTime()) }
-    LaunchedEffect(loading) {
+    LaunchedEffect(loading, reduceMotion) {
         if (loading) {
             sheenStart = System.nanoTime()
             shownLoading = true
         } else {
             val remaining = LOADING_MIN_MS - (System.nanoTime() - sheenStart) / 1_000_000L
-            if (remaining > 0) delay(remaining)
+            if (!reduceMotion && remaining > 0) delay(remaining)
             shownLoading = false
         }
     }
@@ -144,12 +154,12 @@ fun ThinSlider(
     }
     val windowAlpha by animateFloatAsState(
         targetValue = if (transitionWindow != null) 1f else 0f,
-        animationSpec = tween(durationMillis = WINDOW_FADE_MS, easing = FastOutSlowInEasing),
+        animationSpec = if (reduceMotion) snap() else tween(durationMillis = WINDOW_FADE_MS, easing = FastOutSlowInEasing),
         label = "transitionWindowAlpha",
     )
     val fillFactor by animateFloatAsState(
         targetValue = if (sheenVisible) 0f else 1f,
-        animationSpec = tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing),
+        animationSpec = if (reduceMotion) snap() else tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing),
         label = "fillFactor",
     )
 
@@ -158,30 +168,46 @@ fun ThinSlider(
             .fillMaxWidth()
             // Generous invisible touch target — the visible bar is only ~7dp.
             .height(activeHeight + 22.dp)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(if (value.isFinite()) value.coerceIn(0f, 1f) else 0f, 0f..1f)
+                setProgress { requested ->
+                    if (!requested.isFinite()) false else {
+                        change(requested.coerceIn(0f, 1f))
+                        finish?.invoke()
+                        true
+                    }
+                }
+            }
             // One gesture loop for both taps and drags. Two separate detectors
             // — a drag one plus a tap one — meant taps never landed: the drag
             // detector took the pointer and a tap has no drag to report.
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    val initial = sliderFractionAt(down.position.x, size.width) ?: return@awaitEachGesture
                     dragging = true
-                    onValueChange((down.position.x / size.width).coerceIn(0f, 1f))
-
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!pointer.pressed) {
-                            pointer.consume()
-                            break
+                    try {
+                        var last = initial
+                        change(initial)
+                        down.consume()
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!pointer.pressed || pointer.positionChanged()) {
+                                sliderFractionAt(pointer.position.x, size.width)?.let { next ->
+                                    if (next != last) {
+                                        last = next
+                                        change(next)
+                                    }
+                                }
+                                pointer.consume()
+                            }
+                            if (!pointer.pressed) break
                         }
-                        if (pointer.positionChanged()) {
-                            onValueChange((pointer.position.x / size.width).coerceIn(0f, 1f))
-                            pointer.consume()
-                        }
+                        finish?.invoke()
+                    } finally {
+                        dragging = false
                     }
-
-                    dragging = false
-                    onValueChangeFinished?.invoke()
                 }
             },
         contentAlignment = Alignment.Center,
@@ -268,19 +294,35 @@ fun ThinSlider(
             // capsule is full-bleed, so that slide started past the screen
             // edge and flew in from outside the display. Same duration and
             // curve as the fill's retraction, so the swap reads as one morph.
-            enter = fadeIn(tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing)) +
+            enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else fadeIn(tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing)) +
                 scaleIn(
                     animationSpec = tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing),
                     initialScale = 0f,
                     transformOrigin = TransformOrigin(0f, 0.5f),
                 ),
-            exit = fadeOut(tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing)),
+            exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing)),
         ) {
             // Outside the dodge, so in plain white rather than its grey ink.
-            MixSheen(height = height, color = if (vibrant) Color.White.copy(alpha = 0.92f) else activeColor)
+            if (reduceMotion) {
+                Canvas(Modifier.fillMaxWidth().height(height)) {
+                    val band = size.width * SHEEN_BAND_FRACTION
+                    drawRoundRect(
+                        color = activeColor.copy(alpha = 0.65f),
+                        topLeft = androidx.compose.ui.geometry.Offset((size.width - band) / 2f, 0f),
+                        size = Size(band, size.height),
+                        cornerRadius = CornerRadius(size.height / 2f),
+                    )
+                }
+            } else {
+                MixSheen(height = height, color = if (vibrant) Color.White.copy(alpha = 0.92f) else activeColor)
+            }
         }
     }
 }
+
+/** Clamp taps and drags beyond the track; ignore a transient zero-width layout. */
+internal fun sliderFractionAt(x: Float, width: Int): Float? =
+    if (width <= 0 || !x.isFinite()) null else (x / width).coerceIn(0f, 1f)
 
 private const val SHEEN_BAND_FRACTION = 0.34f
 

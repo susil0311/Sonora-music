@@ -1,6 +1,12 @@
 package moe.susil.sonora
 
 import moe.susil.sonora.playback.QualityUpgrade
+import moe.susil.sonora.data.sources.SourceResolver
+import moe.susil.sonora.data.sources.StreamFormat
+import moe.susil.sonora.data.sources.SourceStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,6 +39,52 @@ class QualityUpgradeScopeTest {
         assertFalse(QualityUpgrade.bufferCoversSwap(5_000, 17_000, 15_501))
         assertFalse(QualityUpgrade.bufferCoversSwap(5_000, 17_000, 4_999))
         assertFalse(QualityUpgrade.bufferCoversSwap(5_000, 17_000, 18_000))
+    }
+
+    @Test
+    fun `two successive upgrades keep independent source bindings and auditions`() {
+        val first = SourceStream("https://example.test/first", StreamFormat(codec = "aac"))
+        val second = SourceStream("https://example.test/second", StreamFormat(codec = "flac"))
+        val base = "sonora://stream?v=$mediaId&title=song"
+        val firstUri = QualityUpgrade.upgradedUri(base, first)
+        val secondUri = QualityUpgrade.upgradedUri(firstUri, second)
+        val firstTag = firstUri.substringAfter("&q=")
+        val secondTag = secondUri.substringAfter("&q=")
+        assertEquals(1, QualityUpgrade.upgradeStage(firstTag))
+        assertEquals(2, QualityUpgrade.upgradeStage(secondTag))
+        try {
+            QualityUpgrade.force(mediaId, firstTag, first)
+            QualityUpgrade.force(mediaId, secondTag, second)
+            QualityUpgrade.beginAudition(mediaId, secondTag)
+            assertFalse(QualityUpgrade.isAuditioning(mediaId, firstTag))
+            assertTrue(QualityUpgrade.isAuditioning(mediaId, secondTag))
+            assertEquals(first, QualityUpgrade.forcedStream(mediaId, firstTag))
+            assertEquals(second, QualityUpgrade.forcedStream(mediaId, secondTag))
+            QualityUpgrade.discardCandidate(mediaId, secondTag, second)
+            assertEquals(first, QualityUpgrade.forcedStream(mediaId, firstTag))
+            assertNull(QualityUpgrade.forcedStream(mediaId, secondTag))
+        } finally {
+            QualityUpgrade.forget(mediaId)
+        }
+    }
+
+    @Test
+    fun `different urls or headers cannot share the same upgrade cache key`() {
+        val base = "sonora://stream?v=$mediaId&title=song"
+        val first = SourceStream("https://example.test/one", headers = mapOf("X-Key" to "a"))
+        assertEquals(QualityUpgrade.upgradedUri(base, first), QualityUpgrade.upgradedUri(base, first.copy()))
+        assertNotEquals(QualityUpgrade.upgradedUri(base, first),
+            QualityUpgrade.upgradedUri(base, first.copy(url = "https://example.test/two")))
+        assertNotEquals(QualityUpgrade.upgradedUri(base, first),
+            QualityUpgrade.upgradedUri(base, first.copy(headers = mapOf("X-Key" to "b"))))
+    }
+
+    @Test
+    fun `proof bytes adapt to real bitrate with conservative bounds`() {
+        assertEquals(64L * 1024, QualityUpgrade.proofByteFloor(80))
+        assertEquals(160_000L, QualityUpgrade.proofByteFloor(320))
+        assertEquals(1024L * 1024, QualityUpgrade.proofByteFloor(5000))
+        assertEquals(1024L * 1024, QualityUpgrade.proofByteFloor(null))
     }
 
     @Test
@@ -87,4 +139,12 @@ class QualityUpgradeScopeTest {
         assertTrue(QualityUpgrade.hasAnsweredFor("other"))
     }
 
+    @Test
+    fun `only verified top tier formats shorten the source comparison window`() {
+        assertTrue(SourceResolver.isStrongUpgrade(StreamFormat(codec = "flac", bitDepth = 24, sampleRateHz = 192_000)))
+        assertTrue(SourceResolver.isStrongUpgrade(StreamFormat(codec = "eac3-joc")))
+        assertFalse(SourceResolver.isStrongUpgrade(StreamFormat(codec = "flac", bitDepth = 16, sampleRateHz = 44_100)))
+        assertFalse(SourceResolver.isStrongUpgrade(StreamFormat(codec = "aac", bitDepth = 24, sampleRateHz = 192_000)))
+        assertFalse(SourceResolver.isStrongUpgrade(StreamFormat(codec = "flac")))
+    }
 }

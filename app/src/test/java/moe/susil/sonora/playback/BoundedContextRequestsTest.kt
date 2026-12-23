@@ -47,6 +47,22 @@ class BoundedContextRequestsTest {
         assertEquals("last", BoundedContextRequests.snapshot.value?.continuationToken)
     }
 
+    @Test
+    fun pendingTransportTracksOnlyNewestUnconsumedRequest() {
+        val stale = BoundedContextRequests.put(request("first"))
+        assertTrue(BoundedContextRequests.hasPending.value)
+        val latest = BoundedContextRequests.put(request("second"))
+        BoundedContextRequests.discard(stale)
+        assertTrue(BoundedContextRequests.hasPending.value)
+        assertNull(BoundedContextRequests.take(stale))
+        assertTrue(BoundedContextRequests.hasPending.value)
+        assertEquals("second", BoundedContextRequests.take(latest)?.songs?.single()?.videoId)
+        assertFalse(BoundedContextRequests.hasPending.value)
+        BoundedContextRequests.put(request("third"))
+        BoundedContextRequests.cancelPending()
+        assertFalse(BoundedContextRequests.hasPending.value)
+    }
+
     private fun request(id: String, continuation: String? = null) =
         BoundedContextRequests.Request(
             songs = listOf(song(id)),

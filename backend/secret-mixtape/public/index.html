@@ -3,32 +3,46 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>The Hidden Sessions | Sonora</title>
-  <link rel="icon" type="image/svg+xml" href="/sonora-logo.svg" />
-  <link rel="stylesheet" href="/editor.css" />
-  <script src="/editor.js" defer></script>
+  <meta name="theme-color" content="#0D0D0F" />
+  <meta name="robots" content="noindex,nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Hidden Sessions Studio | Sonora</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=orbit" />
+  <link rel="stylesheet" href="/editor.css?v=midnight" />
+  <script src="/theme.js?v=3"></script>
+  <script src="/mixtape-format.js" defer></script>
+  <script src="/editor.js?v=2" defer></script>
+  <script src="/editor-enhancements.js" defer></script>
 </head>
 <body>
   <header class="masthead">
     <div class="shell masthead-inner">
       <div class="brand">
-        <span class="brand-mark"><img src="/sonora-logo.svg" alt="" width="17" height="22" /></span>
+        <span class="brand-mark"><img src="/favicon.svg?v=orbit" alt="" width="38" height="38" /></span>
         <span>Sonora</span>
       </div>
       <p class="publication" id="publication" role="status"></p>
+      <button id="theme" type="button" class="ghost" hidden aria-label="Use light theme">☼</button>
     </div>
   </header>
 
   <main class="shell">
     <div class="hero">
       <h1>The Hidden <em>Sessions.</em></h1>
-      <p>Manage the tracks and liner notes listeners see in Sonora.</p>
+      <p>Manage the collection, developer profile, and unlock experience listeners see in Sonora.</p>
     </div>
 
+    <div class="studio-tabs" id="studio-tabs" role="group" aria-label="Editor section" hidden>
+      <button type="button" data-editor-tab="mixtape" aria-pressed="true">Mixtape</button>
+      <button type="button" data-editor-tab="profile" aria-pressed="false">Profile</button>
+      <button type="button" data-editor-tab="unlock" aria-pressed="false">Unlock</button>
+      <button type="button" data-editor-tab="playback" aria-pressed="false">Playback</button>
+      <button type="button" data-editor-tab="confirmation" aria-pressed="false">Confirmation</button>
+    </div>
     <div class="workspace">
       <fieldset id="editor" disabled>
         <legend class="sr-only">Edit the mixtape</legend>
-        <section class="panel" aria-labelledby="copy-heading">
+        <section class="panel" data-panel="mixtape" aria-labelledby="copy-heading">
           <div class="section-heading">
             <h2 id="copy-heading">Collection copy</h2>
             <p>Empty subtitle and intro use app defaults. Leave the optional heading and caption blank to hide them.</p>
@@ -36,33 +50,30 @@
           <div class="details-grid">
             <label class="full-width" for="subtitle">
               Mixtape subtitle
-              <input id="subtitle" type="text" aria-describedby="subtitle-help" />
+              <input id="subtitle" placeholder="You weren’t supposed to find this, cutie." type="text" maxlength="180" aria-describedby="subtitle-help" />
               <span class="help" id="subtitle-help">Appears below The Hidden Sessions.</span>
             </label>
             <label for="title">
               Optional intro heading
-              <input id="title" type="text" aria-describedby="title-help" />
+              <input id="title" type="text" maxlength="120" aria-describedby="title-help" />
               <span class="help" id="title-help">Appears above the intro note.</span>
             </label>
             <label for="caption">
               Intro caption
-              <input id="caption" type="text" aria-describedby="caption-help" />
+              <input id="caption" type="text" maxlength="300" aria-describedby="caption-help" />
               <span class="help" id="caption-help">Appears below the intro note.</span>
             </label>
             <label class="full-width" for="intro">
               Intro note
-              <textarea id="intro" aria-describedby="intro-help" rows="3"></textarea>
-              <span class="help" id="intro-help">Appears on the first track.</span>
+              <textarea id="intro" placeholder="My developer told me to keep his favourites a secret. But your taste is immaculate, so I’ll make an exception." maxlength="1500" aria-describedby="intro-help" rows="3"></textarea>
+              <span class="help" id="intro-help">Appears on the first track unless it has a custom Between us message.</span>
             </label>
           </div>
         </section>
 
-        <section class="panel">
-          <h2>App text</h2>
-          <p>Leave fields blank to use Sonora’s localized text. The track counter adds the numbers automatically.</p>
-          <details>
-            <summary>Profile and unlock</summary>
-            <div class="details-grid">
+        <section class="panel" data-panel="profile">
+          <h2>Developer profile</h2><p class="field-help">Blank fields use Sonora’s localized default text.</p>
+          <div class="details-grid">
               <label>Behind music
                 <input data-label="sessions_behind_music" maxlength="500" placeholder="BEHIND THE MUSIC" />
               </label>
@@ -82,34 +93,38 @@
                 <input type="url" data-label="sessions_creator_instagram" maxlength="500" placeholder="https://www.instagram.com/susil.archive_" />
               </label>
               <label>Creator note
-                <input data-label="sessions_creator_note" maxlength="500" placeholder="I built Sonora for the songs we play on repeat, the late nights we never forget, and the feelings we can only explain through music." />
+                <input data-label="sessions_creator_note" maxlength="500" placeholder="I built Sonora for the songs we play on repeat and the feelings we can only explain through music." />
               </label>
               <label>Creator signature
                 <input data-label="sessions_creator_signature" maxlength="500" placeholder="— Susil" />
               </label>
-              <label>Unlock hint
-                <input data-label="sessions_unlock_hint" maxlength="500" placeholder="There's more behind the music." />
+              </div>
+        </section>
+        <section class="panel" data-panel="unlock">
+          <h2>Unlock experience</h2><p class="field-help">Blank fields use Sonora’s localized default text.</p>
+          <div class="details-grid"><label>Unlock hint
+                <input data-label="sessions_unlock_hint" maxlength="500" placeholder="There’s a little secret behind the music." />
               </label>
               <label>Unlock curious
-                <input data-label="sessions_unlock_curious" maxlength="500" placeholder="Curious, aren't you? 👀" />
+                <input data-label="sessions_unlock_curious" maxlength="500" placeholder="Curious? That’s cute. 👀" />
               </label>
               <label>Unlock intermediate
-                <input data-label="sessions_unlock_intermediate" maxlength="500" placeholder="Some things are better kept secret." />
+                <input data-label="sessions_unlock_intermediate" maxlength="500" placeholder="Oh, you really want the tea?" />
               </label>
               <label>Unlock found
-                <input data-label="sessions_unlock_found" maxlength="500" placeholder="You found my secret." />
+                <input data-label="sessions_unlock_found" maxlength="500" placeholder="Caught you snooping. ♡" />
               </label>
               <label>Unlock private
-                <input data-label="sessions_unlock_private" maxlength="500" placeholder="A little something for your ears only." />
+                <input data-label="sessions_unlock_private" maxlength="500" placeholder="Just between us. My developer is going to pretend he didn’t see this." />
               </label>
               <label>Open envelope
-                <input data-label="sessions_open_envelope" maxlength="500" placeholder="Open your little secret." />
+                <input data-label="sessions_open_envelope" maxlength="500" placeholder="Open our little secret" />
               </label>
             </div>
-          </details>
-          <details>
-            <summary>Mixtape headings</summary>
-            <div class="details-grid">
+        </section>
+        <section class="panel" data-panel="mixtape">
+          <h2>Collection headings</h2><p class="field-help">Blank fields use Sonora’s localized default text.</p>
+          <div class="details-grid">
               <label>Private collection
                 <input data-label="sessions_private_collection" maxlength="500" placeholder="PRIVATE COLLECTION" />
               </label>
@@ -126,13 +141,13 @@
                 <input data-label="sessions_between_us" maxlength="500" placeholder="BETWEEN US" />
               </label>
               <label>Note fallback
-                <input data-label="sessions_note_fallback" maxlength="500" placeholder="The kind of song you always come back to." />
+                <input data-label="sessions_note_fallback" maxlength="500" placeholder="The kind of song you never quite get over." />
               </label>
             </div>
-          </details>
-          <details>
-            <summary>Playback and navigation</summary>
-            <div class="details-grid">
+        </section>
+        <section class="panel" data-panel="playback">
+          <h2>Playback and navigation</h2><p class="field-help">Blank fields use Sonora’s localized default text.</p>
+          <div class="details-grid">
               <label>Play track
                 <input data-label="sessions_play_track" maxlength="500" placeholder="Play this track" />
               </label>
@@ -143,36 +158,10 @@
                 <input data-label="sessions_resume_track" maxlength="500" placeholder="Resume this track" />
               </label>
               <label>Loading track
-                <input data-label="sessions_loading_track" maxlength="500" placeholder="Getting your track ready…" />
+                <input data-label="sessions_loading_track" maxlength="500" placeholder="Cueing your little secret…" />
               </label>
-            </div>
-          </details>
-          <details>
-            <summary>Closing envelope</summary>
-            <div class="details-grid">
-              <label>Confirmation heading
-                <input data-label="sessions_confirmation_heading" maxlength="500" placeholder="Our little secret." />
-              </label>
-              <label>Confirmation message
-                <input data-label="sessions_confirmation_message" maxlength="500" placeholder="Deal. You're officially my favourite accomplice." />
-              </label>
-              <label>Confirmation closing
-                <input data-label="sessions_confirmation_closing" maxlength="500" placeholder="Until the next secret track." />
-              </label>
-              <label>Confirmation signature
-                <input data-label="sessions_confirmation_signature" maxlength="500" placeholder="— Sonora" />
-              </label>
-              <label>Dismiss confirmation
-                <input data-label="sessions_dismiss_confirmation" maxlength="500" placeholder="Dismiss confirmation" />
-              </label>
-            </div>
-          </details>
-          <details>
-            <summary>Buttons and messages</summary>
-            <div class="details-grid">
-              <label>Keep
-                <input data-label="secret_mixtape_keep" maxlength="500" placeholder="Keep our secret" />
-              </label>
+            
+              
               <label>Unavailable
                 <input data-label="secret_mixtape_unavailable" maxlength="500" placeholder="Couldn’t start the mixtape. Try again in a moment." />
               </label>
@@ -189,10 +178,30 @@
                 <input data-label="secret_mixtape_retry" maxlength="500" placeholder="Try again" />
               </label>
             </div>
-          </details>
         </section>
-
-        <section class="panel">
+        <section class="panel" data-panel="confirmation">
+          <h2>Closing envelope</h2><p class="field-help">Blank fields use Sonora’s localized default text.</p>
+          <div class="details-grid">
+              <label>Confirmation heading
+                <input data-label="sessions_confirmation_heading" maxlength="500" placeholder="Our little secret." />
+              </label>
+              <label>Confirmation message
+                <input data-label="sessions_confirmation_message" maxlength="500" placeholder="Deal. You’re my favourite partner in musical crime. 🤫" />
+              </label>
+              <label>Confirmation closing
+                <input data-label="sessions_confirmation_closing" maxlength="500" placeholder="See you at the next secret listening session." />
+              </label>
+              <label>Confirmation signature
+                <input data-label="sessions_confirmation_signature" maxlength="500" placeholder="— Sonora" />
+              </label>
+              <label>Dismiss confirmation
+                <input data-label="sessions_dismiss_confirmation" maxlength="500" placeholder="Dismiss confirmation" />
+              </label>
+            <label>Keep
+                <input data-label="secret_mixtape_keep" maxlength="500" placeholder="Keep our secret" />
+              </label></div>
+        </section>
+        <section class="panel" data-panel="playback">
           <h2>Playback order</h2>
           <label>Keep the opening tracks in order
             <select id="shuffleAfter">
@@ -215,11 +224,11 @@
           <p>The selected song always plays first. Only later tracks can shuffle. Listen Together follows the room queue.</p>
         </section>
 
-        <section class="panel" aria-labelledby="tracks-heading">
+        <section class="panel" data-panel="mixtape" aria-labelledby="tracks-heading">
           <div class="section-heading section-toolbar">
             <div>
               <h2 id="tracks-heading">Track list <span class="count" id="count"></span></h2>
-              <p>Use Move up and Move down to reorder songs. Blank titles and credits use music metadata.</p>
+              <p>Drag the reorder handle or use Move up and Move down. Enter your admin secret to fetch titles as you paste new tracks. Blank credits use app music metadata.</p>
             </div>
             <button type="button" class="secondary" id="addTrack">+ Add track</button>
           </div>
@@ -227,8 +236,14 @@
         </section>
       </fieldset>
 
+      <div class="studio-side">
+      <section class="preview-panel panel" aria-labelledby="preview-heading">
+        <h2 id="preview-heading">Live preview</h2><p class="field-help">Illustrative Android layout · not an exact screenshot.</p>
+        <label id="preview-track-label">Preview track<select id="preview-track"></select></label>
+        <div id="live-preview" class="preview-phone"><p>Load a mixtape to preview it.</p></div>
+      </section>
       <aside class="publish-panel" aria-labelledby="publish-heading">
-        <div class="record" aria-hidden="true"><img src="/sonora-logo.svg" width="22" height="28" alt="" /></div>
+        <div class="record" aria-hidden="true"><img src="/sonora-logo.svg?v=orbit" width="22" height="22" alt="" /></div>
         <h2 id="publish-heading">Publish changes</h2>
         <p>Changes appear when listeners reopen the developer profile.</p>
         <label for="secret">
@@ -238,7 +253,23 @@
         <button type="button" class="primary" id="save" disabled>Publish mixtape</button>
         <button type="button" class="secondary" id="reload">Reload published version</button>
         <p class="status" id="status" role="status"></p>
+        <div class="draft-actions"><button type="button" class="secondary" id="restore-draft" hidden>Restore local draft</button><button type="button" class="ghost" id="discard-draft" hidden>Discard local draft</button></div>
+        <section class="backup-panel" aria-labelledby="backup-heading">
+          <h3 id="backup-heading">Backup &amp; restore</h3>
+          <p class="field-help">Move your current mixtape, text and settings to another deployment. Credentials are never included.</p>
+          <div class="backup-actions">
+            <button type="button" class="secondary" id="export-backup" disabled>Download backup</button>
+            <button type="button" class="secondary" id="import-backup" disabled>Upload backup</button>
+            <input type="file" id="backup-file" accept=".json,application/json" hidden />
+          </div>
+          <p class="field-help">Uploads load as an unpublished draft. Review it, then publish.</p>
+          <p id="backup-status" class="field-help" role="status"></p>
+        </section>
+        <button type="button" class="secondary" id="history-button">Publication history</button>
+        <div id="history-list" aria-live="polite"></div>
+        <p class="field-help">Drafts stay on this browser. The admin secret is never saved in drafts.</p>
       </aside>
+      </div>
     </div>
   </main>
 </body>

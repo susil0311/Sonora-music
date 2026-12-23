@@ -309,7 +309,8 @@ internal fun LandscapeArtwork(
     shadowFraction: () -> Float = { 1f },
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
-    val casts = artLoaded || canvasRendered
+    val hasStill = artLoaded || art.hasVisibleCover
+    val casts = hasStill || canvasRendered
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
@@ -333,7 +334,7 @@ internal fun LandscapeArtwork(
                 .background(Color.Black.copy(alpha = 0.18f)),
             contentAlignment = Alignment.Center,
         ) {
-            if (!artLoaded && !canvasRendered) {
+            if (!hasStill && !canvasRendered) {
                 Icon(
                     imageVector = SonoraIcons.MusicNote,
                     contentDescription = null,
@@ -477,7 +478,7 @@ internal fun LandscapeCredits(
             val song = infoSong
             Column {
                 var titleOverflowing by remember { mutableStateOf(false) }
-                val artistColor = chromeWhite(0.55f)
+                val artistColor = chromeWhite(0.72f)
                 MarqueeText(
                     text = song.title,
                     style = MaterialTheme.typography.titleLarge,

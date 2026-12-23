@@ -52,7 +52,8 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
     private val manifests = SharedCalls<AddonManifest>(MANIFEST_TTL_MS, calls, ::logReuse)
     private val searches = SharedCalls<AddonSearchResponse>(SEARCH_TTL_MS, calls, ::logReuse)
-    private val streams = SharedCalls<AddonStream>(STREAM_TTL_MS, calls, ::logReuse)
+    private val streams = SharedCalls<AddonStream>(STREAM_TTL_MS, calls, ::logReuse,
+        isFresh = { it.usableAt(System.currentTimeMillis()) })
 
     private fun logReuse(line: String) = TrackLog.d(TAG, line)
 
@@ -190,12 +191,24 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
      */
     suspend fun stream(trackId: String, tier: String, stereoOnly: Boolean = false): Result<AddonStream> {
         val params = settingsFor(tier, stereoOnly)
-        return streams.get(
-            key = keyOf(trackId, params.toString()),
+        val key = keyOf(trackId, params.toString())
+        val result = streams.get(
+            key = key,
             describe = { "▶ addon stream(${redact(baseUrl)}) id=$trackId tier=$tier quality=${params[QUALITY_KEY]}" },
         ) {
             fetch<AddonStream>(endpoint(listOf("stream", trackId), params))
         }
+        // A stale catalogue ticket must not be reused for the next search.
+        // Keep in-flight calls shared and evict only answers referring to this ID.
+        val answer = result.getOrNull()
+        if (answer?.usableAt(System.currentTimeMillis()) != true) {
+            streams.forgetCompletedKey(key)
+            searches.forgetCompleted { response -> response.tracks.any { it.id == trackId } }
+            if (answer != null && answer.url.isNotBlank()) {
+                return Result.failure(AddonExpiredStream())
+            }
+        }
+        return result
     }
 
     // ── Settings passthrough ──────────────────────────────────────────────
@@ -254,7 +267,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
             val chosen = when {
                 tier != TIER_LOSSLESS -> matchTier(tier, options)
                 manifest == null -> pickedQuality
-                else -> pickedQuality?.takeIf { it in options } ?: options.firstOrNull()
+                else -> pickedQuality?.takeIf { it in options } ?: preferredLosslessOption(options)
             }
             params[QUALITY_KEY] = chosen ?: tier
         }
@@ -339,7 +352,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
             ?: throw AddonException("That is not a usable address")
         val builder = base.newBuilder()
         segments.forEach(builder::addPathSegment)
-        params.forEach { (key, value) -> builder.addQueryParameter(key, value) }
+        params.forEach { (key, value) -> builder.setQueryParameter(key, value) }
         return builder.build().toString()
     }
 
@@ -535,6 +548,15 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
         private val HIGH_WORDS = listOf("high", "320", "normal", "standard")
         private val LOW_WORDS = listOf("low", "96", "128", "min")
+        private val HI_RES_OPTION = Regex("""hi[-_ ]?res|24[-_ ]?bit|\buhd\b|\bmax\b""", RegexOption.IGNORE_CASE)
+        private val LOSSLESS_OPTION = Regex("""lossless|flac|alac|hi[-_ ]?fi|\bcd\b|\bhd\b|16[-_ ]?bit""", RegexOption.IGNORE_CASE)
+
+        internal fun preferredLosslessOption(options: List<String>): String? =
+            options.firstOrNull { HI_RES_OPTION.containsMatchIn(it) && !it.contains("auto", true) }
+                ?: options.firstOrNull { LOSSLESS_OPTION.containsMatchIn(it) && !it.contains("auto", true) }
+                ?: options.firstOrNull { HI_RES_OPTION.containsMatchIn(it) || LOSSLESS_OPTION.containsMatchIn(it) }
+                ?: options.firstOrNull()
+
 
         private const val MANIFEST_SUFFIX = "/manifest.json"
 
@@ -557,16 +579,24 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
          * to `…/addon.json/search`.
          */
         fun normalizeBase(raw: String): String {
-            val trimmed = AddonUrlCodec.resolve(raw).trim().trimEnd('/')
-            val lastSegment = trimmed.substringAfterLast('/', "")
-            return if (lastSegment.endsWith(".json", ignoreCase = true) && trimmed.contains("://")) {
-                trimmed.dropLast(lastSegment.length).trimEnd('/')
-            } else {
-                trimmed
+            val rawUrl = AddonUrlCodec.resolve(raw).trim()
+            val parsed = rawUrl.toHttpUrlOrNull() ?: return rawUrl.trimEnd('/')
+            val path = parsed.encodedPath.trimEnd('/').let {
+                if (it.substringAfterLast('/').endsWith(".json", ignoreCase = true)) {
+                    it.substringBeforeLast('/', "").trimEnd('/')
+                } else it
             }
+            val base = parsed.newBuilder().encodedPath(path.ifEmpty { "/" }).fragment(null).build()
+            // Preserve intentional query credentials, but never append a path
+            // after the query or a page fragment.
+            return base.toString().let { if (base.query == null) it.trimEnd('/') else it }
         }
 
-        fun manifestUrl(base: String): String = "$base$MANIFEST_SUFFIX"
+        fun manifestUrl(base: String): String {
+            val url = normalizeBase(base).toHttpUrlOrNull()
+                ?: return "$base$MANIFEST_SUFFIX"
+            return url.newBuilder().addPathSegment("manifest.json").build().toString()
+        }
 
         /**
          * An addon URL with its path hidden, for logging.
@@ -689,3 +719,4 @@ class AddonUnavailable(message: String) : Exception(message)
 
 /** The addon answered, and does not have what was asked for. A miss, not a fault. */
 class AddonNotFound : Exception("Not held by this addon")
+class AddonExpiredStream : Exception("Stream URL has expired")

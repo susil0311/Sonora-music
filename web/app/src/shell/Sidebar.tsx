@@ -152,8 +152,8 @@ export function Sidebar() {
       >
         <div className="mt-2 ml-2 flex h-18 items-center px-5">
           <PrefetchLink to="/home" className="inline-flex items-center gap-2 rounded-[6px]" aria-label="Sonora, Home" onClick={close}>
-            {/* White on dark, as Apple's own wordmark; it follows the label colour so it stays visible in light. */}
-            <LogoMark size={22} className="text-primary" />
+            {/* The crimson Sound Orbit mark is Sonora’s signature across both themes. */}
+            <LogoMark size={22} className="text-[#F0003C]" />
             <span className="type-[700_19px/24px] tracking-[-0.01em]">Sonora</span>
           </PrefetchLink>
         </div>

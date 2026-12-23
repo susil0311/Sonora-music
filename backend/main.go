@@ -1,7 +1,9 @@
 package main
 
 import (
-	"crypto/rand"
+	"bytes"
+	"context"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -13,9 +15,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"os/signal"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -35,12 +41,19 @@ var sonoraLogoPNG []byte
 //go:embed assets/server.html
 var serverPageHTML string
 
-var serverPage = template.Must(publicTemplate("server").Parse(serverPageHTML))
+var serverPage = template.Must(publicTemplate("server").ParseFS(landingFiles, "assets/site/site-chrome.html"))
+
+func init() {
+	template.Must(serverPage.Parse(serverPageHTML))
+}
 
 var (
 	store    = party.NewPartyStore()
 	hubInst  = hub.NewHub()
 	createLimiter = newIPRateLimiter(time.Minute, config.CreateRatePerMinute, config.RateLimitMaxEntries)
+	joinLimiter = newIPRateLimiter(time.Minute, config.JoinRatePerMinute, config.RateLimitMaxEntries)
+	previewLimiter = newIPRateLimiter(time.Minute, config.PreviewRatePerMinute, config.RateLimitMaxEntries)
+	draining atomic.Bool
 	presenceTracker = presence.NewTracker(
 		time.Duration(config.PresenceIntervalSec+config.PresenceGraceSec)*time.Second,
 		config.PresenceMaxEntries,
@@ -58,6 +71,7 @@ var (
 )
 
 func main() {
+	if err := config.Validate(); err != nil { log.Fatal(err) }
 	go logPerformance()
 	go startHeartbeatTicker()
 	go startPresenceSweeper()
@@ -87,7 +101,6 @@ func main() {
 
 	// WebSocket endpoint
 	mux.HandleFunc("GET /ws/parties/{code}", handleWebSocket)
-	mux.HandleFunc("GET /ws/parties/{code}/chat", handleWebSocket)
 
 	handler := corsMiddleware(mux)
 
@@ -101,13 +114,35 @@ func main() {
 		WriteTimeout:      20 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-	if err := server.ListenAndServe(); err != nil {
-		log.Fatalf("Server stopped: %v", err)
+	// Reject new rooms while draining. Shutdown waits for HTTP requests,
+	// then explicitly closes upgraded sockets, which net/http does not own.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	done := make(chan error, 1)
+	go func() { done <- server.ListenAndServe() }()
+	select {
+	case err := <-done:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) { log.Fatalf("Server stopped: %v", err) }
+	case <-ctx.Done():
+		draining.Store(true)
+		hubInst.CloseForRestart()
+		log.Printf("Sonora is draining connections")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil { _ = server.Close() }
+		for _, code := range hubInst.ActiveCodes() { hubInst.DropParty(code) }
 	}
 }
 
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		if r.URL.Path != "/control" && r.URL.Path != "/api/control" {
+			w.Header().Set("X-Frame-Options", "DENY")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; media-src 'self'; connect-src 'self' https://api.github.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+		}
 		origin := r.Header.Get("Origin")
 		if origin != "" && config.IsAllowedOrigin(origin) {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
@@ -299,12 +334,15 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		_, previewErr := fs.Stat(landingFiles, "assets/site/stan.mp3")
+		origin := requestOrigin(r)
 		_ = serverPage.Execute(w, struct {
 			Parties, Members int
 			Invalid          bool
 			HasPreview       bool
 			Listen           bool
-		}{store.Len(), store.MemberCount(), r.URL.Query().Get("invalid") == "code", previewErr == nil, listen})
+			Canonical        string
+			OGImage          string
+		}{store.Len(), store.MemberCount(), r.URL.Query().Get("invalid") == "code", previewErr == nil, listen, origin+r.URL.Path, origin+"/assets/site/screen-player.jpg"})
 		return
 	}
 	jsonResponse(w, http.StatusOK, map[string]interface{}{
@@ -320,6 +358,21 @@ func handleHealthz(w http.ResponseWriter, r *http.Request) {
 		"ok":       true,
 		"serverMs": clock.NowMs(),
 	})
+}
+
+func handleReadyz(w http.ResponseWriter, r *http.Request) {
+	ready := !draining.Load()
+	status := http.StatusOK
+	if !ready { status = http.StatusServiceUnavailable }
+	w.Header().Set("Cache-Control", "no-store")
+	jsonResponse(w, status, map[string]interface{}{"ok": ready, "parties": store.Len(), "members": store.MemberCount(), "serverMs": clock.NowMs()})
+}
+
+func acceptRoomTraffic(w http.ResponseWriter) bool {
+	if !draining.Load() { return true }
+	w.Header().Set("Retry-After", "15")
+	jsonError(w, http.StatusServiceUnavailable, "server_restarting", "Sonora is restarting. Try again shortly.")
+	return false
 }
 
 func handleApiHealth(w http.ResponseWriter, r *http.Request) {
@@ -409,8 +462,15 @@ func handleLiveBadge(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleCreateParty(w http.ResponseWriter, r *http.Request) {
+	if !acceptRoomTraffic(w) { return }
+	if roomMaintenance() {
+		w.Header().Set("Retry-After", "60")
+		jsonError(w,http.StatusServiceUnavailable,"maintenance","New online rooms are temporarily paused. Existing rooms can continue.")
+		return
+	}
 	if !createLimiter.Allow(clientIP(r)) {
-		jsonError(w, http.StatusTooManyRequests, "create_rate_limited", "You can create up to two parties per minute. Please try again shortly.")
+		w.Header().Set("Retry-After", "60")
+		jsonError(w, http.StatusTooManyRequests, "create_rate_limited", "Room creation limit reached. Please try again shortly.")
 		return
 	}
 	var req protocol.JoinRequest
@@ -422,7 +482,7 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	maxMembers := 5
+	maxMembers := config.MaxMembers
 	if req.MaxMembers != nil { maxMembers = *req.MaxMembers }
 	p, err := store.CreateWithLimits(config.MaxParties, maxMembers)
 	if err != nil {
@@ -468,6 +528,12 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleJoinParty(w http.ResponseWriter, r *http.Request) {
+	if !acceptRoomTraffic(w) { return }
+	if !joinLimiter.Allow(clientIP(r)) {
+		w.Header().Set("Retry-After", "60")
+		jsonError(w, http.StatusTooManyRequests, "join_rate_limited", "Too many join attempts. Try again shortly.")
+		return
+	}
 	code := r.PathValue("code")
 	var req protocol.JoinRequest
 	if !decodeJSONBody(w, r, &req) {
@@ -526,9 +592,14 @@ func handleJoinParty(w http.ResponseWriter, r *http.Request) {
 // can join. What it does not disclose is what the party is playing, its queue,
 // member or user ids, or anything that would let a caller act on the party.
 //
-// Not rate-limited beyond the service-wide limits: it takes no locks it does
-// not release, allocates a short slice, and creates nothing.
+// Public previews are read-only and rate-limited separately from joins.
 func handlePreviewParty(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !previewLimiter.Allow(clientIP(r)) {
+		w.Header().Set("Retry-After", "60")
+		jsonError(w, http.StatusTooManyRequests, "preview_rate_limited", "Too many invite previews. Try again shortly.")
+		return
+	}
 	code := r.PathValue("code")
 	p, err := store.Get(code)
 	if err != nil {
@@ -643,7 +714,6 @@ func handleLeaveParty(w http.ResponseWriter, r *http.Request) {
 
 	memberId := member.MemberId
 	p.Remove(memberId)
-	broadcastSocial(p)
 
 	// Notify room and drop leaving member socket
 	hubInst.SendAndClose(p.Code, memberId, map[string]interface{}{
@@ -664,10 +734,18 @@ type invitePageData struct {
 	CurrentSongTitle  string
 	CurrentSongArtist string
 	MemberCount       int
+	MaxMembers        int
+	HostName          string
+	IsFull            bool
+	InviteURL         string
+	StatusMessage     string
 	IsActive          bool
 }
 
-var inviteTemplate = template.Must(publicTemplate("invite.html").ParseFS(landingFiles, "assets/site/invite.html"))
+var (
+	inviteTemplate = template.Must(publicTemplate("invite.html").ParseFS(landingFiles, "assets/site/invite.html", "assets/site/site-chrome.html"))
+	sonoraLogoETag = fmt.Sprintf(`"%x"`, sha256.Sum256(sonoraLogoPNG))
+)
 
 func requestOrigin(r *http.Request) string {
 	if config.PublicOrigin != "" {
@@ -679,11 +757,13 @@ func requestOrigin(r *http.Request) string {
 	}
 	if config.TrustProxy {
 		if forwardedProto := r.Header.Get("X-Forwarded-Proto"); forwardedProto != "" {
-			proto = strings.TrimSpace(strings.Split(forwardedProto, ",")[0])
+			if forwarded := strings.TrimSpace(strings.Split(forwardedProto, ",")[0]); forwarded == "https" || forwarded == "http" {
+				proto = forwarded
+			}
 		}
 	}
 	host := r.Host
-	if host == "" {
+	if parsed, err := url.Parse(proto + "://" + host); err != nil || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
 		host = "localhost"
 	}
 	return fmt.Sprintf("%s://%s", proto, host)
@@ -691,9 +771,10 @@ func requestOrigin(r *http.Request) string {
 
 func handleSonoraLogo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("ETag", sonoraLogoETag)
 	w.Header().Set("Cache-Control", "public, max-age=86400")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(sonoraLogoPNG)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeContent(w, r, "sonora-logo.png", time.Time{}, bytes.NewReader(sonoraLogoPNG))
 }
 
 func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
@@ -702,7 +783,19 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
-	if len(code) != codes.CodeLength {
+	if !previewLimiter.Allow(clientIP(r)) {
+		w.Header().Set("Retry-After", "60")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_ = inviteTemplate.Execute(w, invitePageData{StatusMessage: "Too many invite previews. Try again in a minute."})
+		return
+	}
+	if draining.Load() {
+		w.Header().Set("Retry-After", "15")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_ = inviteTemplate.Execute(w, invitePageData{StatusMessage: "Sonora is restarting. Try opening this invite again shortly."})
+		return
+	}
+	if !codes.IsValid(code) {
 		w.WriteHeader(http.StatusBadRequest)
 		_ = inviteTemplate.Execute(w, invitePageData{
 			Code:     "",
@@ -731,6 +824,9 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 		currentSongArtist = p.Playback.Track.Artist
 	}
 	memberCount := len(p.Members)
+	maxMembers := p.MaxMembers
+	hostName := ""
+	if host := p.Host(); host != nil { hostName = host.DisplayName }
 	p.Unlock()
 
 	w.WriteHeader(http.StatusOK)
@@ -740,6 +836,10 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 		CurrentSongTitle:  currentSongTitle,
 		CurrentSongArtist: currentSongArtist,
 		MemberCount:       memberCount,
+		MaxMembers:        maxMembers,
+		HostName:          hostName,
+		IsFull:            maxMembers > 0 && memberCount >= maxMembers,
+		InviteURL:         origin + "/invite/" + url.PathEscape(code),
 		IsActive:          true,
 	})
 }
@@ -747,6 +847,7 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 // WebSocket Handler
 
 func handleWebSocket(w http.ResponseWriter, r *http.Request) {
+	if !acceptRoomTraffic(w) { return }
 	code := r.PathValue("code")
 	token := parseSocketToken(r)
 	if token == "" {
@@ -774,6 +875,11 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		log.Printf("WebSocket upgrade failed: %v", err)
 		return
 	}
+	if draining.Load() {
+		_ = conn.WriteControl(websocket.CloseMessage,websocket.FormatCloseMessage(websocket.CloseServiceRestart,"Sonora is restarting"),time.Now().Add(time.Second))
+		_ = conn.Close()
+		return
+	}
 	conn.SetReadLimit(config.WebSocketMaxBytes)
 	_ = conn.SetReadDeadline(time.Now().Add(time.Duration(config.ConnectionIdleMs) * time.Millisecond))
 
@@ -784,33 +890,6 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		_ = conn.Close()
 		return
 	}
-	if r.Pattern == "GET /ws/parties/{code}/chat" {
-		previous, epoch := member.ChatPublic, p.ChatEpoch
-		if !p.RegisterKey(member, r.Header.Get("X-Sonora-Key")) {
-			p.Unlock()
-			_ = conn.Close()
-			return
-		}
-		chat := hubInst.AttachChat(p.Code, member.MemberId, r.URL.Query().Get("generation"), conn, map[string]interface{}{
-			"receipts": p.ReceiptsFor(member.MemberId), "receiptSupport": true,
-			"type": "chatWelcome", "social": p.Social, "whispers": p.HistoryFor(member.MemberId),
-			"keys": p.ChatKeys(), "epoch": p.ChatEpoch,
-		})
-		if chat == nil {
-			member.ChatPublic, p.ChatEpoch = previous, epoch
-		} else if epoch != p.ChatEpoch {
-			broadcastSocial(p)
-		}
-		p.Unlock()
-		if chat == nil {
-			_ = conn.Close()
-			return
-		}
-		defer chat.Close()
-		defer hubInst.DetachChat(p.Code, member.MemberId, chat)
-		serveChat(p, member, chat, conn)
-		return
-	}
 	p.MarkConnected(member, true)
 	// Queue the welcome before publishing the socket to room broadcasts.
 	welcome := map[string]interface{}{
@@ -819,13 +898,7 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		"party":          p.ToWire(),
 		"serverMs":       clock.NowMs(),
 	}
-	key := ""
-	if r.URL.Query().Get("split") == "1" && r.URL.Query().Get("cipher") == "hpke1" {
-		key = rand.Text()
-		welcome["chatKey"] = key
-		welcome["cipher"] = "hpke1"
-	}
-	sc := hubInst.AttachPlayback(p.Code, member.MemberId, conn, r.URL.Query().Get("compact") == "1", key, welcome)
+	sc := hubInst.Attach(p.Code, member.MemberId, conn, welcome)
 	hubInst.Broadcast(p.Code, membersFrame(p), "")
 	p.Unlock()
 
@@ -845,21 +918,8 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		_ = conn.SetReadDeadline(time.Now().Add(time.Duration(config.ConnectionIdleMs) * time.Millisecond))
-		if kind, _ := raw["type"].(string); isSocial(kind) {
-			continue
-		}
 		handleSocketFrame(p, member, sc, raw)
 	}
-}
-
-func broadcastSocial(p *party.Party) {
-	sendSocial(p, nil)
-}
-
-func sendSocial(p *party.Party, patch interface{}) {
-	hubInst.BroadcastSocial(p.Code, map[string]interface{}{
-		"type": "social", "social": p.Social, "keys": p.ChatKeys(), "epoch": p.ChatEpoch,
-	}, patch, "")
 }
 
 func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, frame map[string]interface{}) {
@@ -873,20 +933,8 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 	if p.Members[member.MemberId] != member || !hubInst.Current(p.Code, member.MemberId, sc) {
 		return
 	}
-	if isSocial(kind) {
-		if !p.SpendSocialBudget(member) {
-			throttled.Add(1)
-			if now := clock.NowMs(); now-member.SocialNoticeMs >= 1000 {
-				member.SocialNoticeMs = now
-				id, _ := frame["clientId"].(string)
-				if len(id) > 64 {
-					id = ""
-				}
-				_ = sc.WriteSocial(map[string]string{"type": "whisperRejected", "id": id})
-			}
-			return
-		}
-	} else if !p.SpendFrameBudget(member) {
+	if !p.SpendFrameBudget(member) {
+		throttled.Add(1)
 		_ = sc.WriteJSON(map[string]interface{}{
 			"type": protocol.FrameError, "error": "rate_limited", "message": "Too many messages at once.",
 		})
@@ -896,82 +944,10 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 	member.LastSeenMs = clock.NowMs()
 
 	switch kind {
-	case "directAck":
-		sender, _ := frame["sender"].(string)
-		id, _ := frame["id"].(string)
-		if r, ok := p.ConfirmDirect(member.MemberId, sender, id); ok {
-			hubInst.SendTo(p.Code, sender, map[string]interface{}{"type": "directReceipt", "receipt": r})
-		}
-	case "social":
-		action, _ := frame["action"].(string)
-		value, _ := frame["value"].(string)
-		id := member.MemberId
-		if value != "" && ((action == "presence" && p.Social.Presence[id] == value) ||
-			(action == "ballot" && frame["pollId"] == p.Social.PollID && p.Social.Ballots[id] == value)) {
-			return
-		}
-		before := p.Playback.QueueSeq
-		if !p.SocialAction(member, frame) {
-			_ = sc.WriteSocial(map[string]string{"type": "whisperRejected"})
-			return
-		}
-		if before != p.Playback.QueueSeq {
-			hubInst.Broadcast(p.Code, queueFrame(p), "")
-			hubInst.Broadcast(p.Code, stateFrame(p), "")
-		}
-		switch action {
-		case "presence", "vote", "ballot":
-			patch := map[string]interface{}{"type": "socialPatch", "action": action, "by": id, "value": value}
-			if action == "vote" {
-				patch["enabled"] = p.Social.Votes[value][id]
-			} else if action == "ballot" {
-				patch["pollId"] = p.Social.PollID
-			}
-			sendSocial(p, patch)
-		default:
-			broadcastSocial(p)
-		}
-	case "whisper", "direct":
-		clientID, _ := frame["clientId"].(string)
-		if kind == "direct" {
-			for _, r := range p.ReceiptsFor(member.MemberId) {
-				if r.ClientID == clientID {
-					_ = sc.WriteSocial(map[string]interface{}{"type": "directReceipt", "receipt": r})
-					return
-				}
-			}
-		}
-		if clientID != "" && kind == "whisper" {
-			for _, previous := range p.Whispers {
-				if previous.By == member.MemberId && previous.ClientID == clientID {
-					_ = sc.WriteSocial(previous)
-					return
-				}
-			}
-		}
-		if event, ok := p.Whisper(member, frame, clock.NowMs()); ok {
-			if kind == "direct" {
-				if hubInst.SendTo(p.Code, event.Recipient, event) {
-					p.RememberDirect(event)
-					_ = sc.WriteSocial(event)
-				} else {
-					_ = sc.WriteSocial(map[string]string{"type": "whisperRejected", "id": clientID})
-				}
-				return
-			}
-			effect := ""
-			if event.Kind == "typing" || (event.Kind == "reaction" && event.Target == "") {
-				effect = event.Kind
-			}
-			hubInst.BroadcastSocial(p.Code, event, nil, effect)
-			if p.Social.Pin != "" && event.Kind != "typing" && event.Kind != "reaction" && p.PruneSocial() {
-				broadcastSocial(p)
-			}
-		} else {
-			_ = sc.WriteSocial(map[string]string{"type": "whisperRejected", "id": clientID})
-		}
-
 	case protocol.FramePing:
+		if rtt, ok := frame["rttMs"].(float64); ok {
+			p.RecordRTT(member, rtt, clock.NowMs())
+		}
 		_ = sc.WriteJSON(map[string]interface{}{
 			"type":     protocol.FramePong,
 			"clientMs": frame["clientMs"],
@@ -988,7 +964,9 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 		observeReport(frame, p.Playback.IsPlaying)
 
 	case protocol.FrameControl:
+		p.RefreshPlaybackLead(clock.NowMs())
 		if !p.SpendControlBudget(member) {
+			throttled.Add(1)
 			_ = sc.WriteJSON(map[string]interface{}{
 				"type":    protocol.FrameError,
 				"error":   "rate_limited",
@@ -997,24 +975,11 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 			return
 		}
 
-		trackBefore := p.Playback.Track
 		queueBefore := p.Playback.QueueSeq
 		action, _ := frame["action"].(string)
 		success, errCode, errMsg := applyControl(p, member, action, frame)
 		if success {
 			p.Touch()
-			if queueBefore != p.Playback.QueueSeq || trackBefore != p.Playback.Track || action == protocol.ActionKick {
-				changed := p.PruneSocial() || action == protocol.ActionKick
-				if trackBefore != p.Playback.Track && p.Social.Question != "" {
-					p.Social.Question = ""
-					p.Social.Options = nil
-					p.Social.Ballots = nil
-					changed = true
-				}
-				if changed {
-					broadcastSocial(p)
-				}
-			}
 			// If queue changed, broadcast queue first
 			if p.Playback.QueueSeq != queueBefore {
 				hubInst.Broadcast(p.Code, queueFrame(p), "")
@@ -1384,7 +1349,6 @@ func heartbeatPass() {
 	for _, p := range changed {
 		p.Lock()
 		mf := membersFrame(p)
-		broadcastSocial(p)
 		p.Unlock()
 		hubInst.Broadcast(p.Code, mf, "")
 	}
@@ -1401,3 +1365,4 @@ func heartbeatPass() {
 		}
 	}
 }
+

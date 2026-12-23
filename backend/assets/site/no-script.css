@@ -1,0 +1,7 @@
+@media (max-width: 1040px) {
+  .site-header { position: static; flex-wrap: wrap; border-radius: 22px; padding: 12px 14px; }
+  .site-header nav { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 8px 16px; order: 5; margin: 4px 0 0; }
+  .site-header nav a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+.card-example a[hidden] { display: block !important; }
+.card-example video[data-src]:not([src]) { display: none !important; }

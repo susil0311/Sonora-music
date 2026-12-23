@@ -62,5 +62,7 @@ class LyricsCanvasModelsTest {
 
         val fileTrack = Song(videoId = "file:///storage/song.flac", title = "File", artist = "A", thumbnailUrl = null)
         assertNull(ShareableTrackLinkResolver.resolve(fileTrack))
+        assertNull(ShareableTrackLinkResolver.resolve(youtube.copy(videoId = "fake&v=bad")))
+        assertNull(ShareableTrackLinkResolver.resolve(youtube.copy(videoId = "not-a-track-id")))
     }
 }

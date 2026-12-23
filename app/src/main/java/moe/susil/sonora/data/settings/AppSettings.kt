@@ -139,7 +139,7 @@ enum class DownloadQuality(
 }
 
 enum class ThemeMode(val label: String) {
-    SYSTEM("System"), LIGHT("Light"), DARK("Dark")
+    SYSTEM("System"), LIGHT("Light"), DARK("Dark"), AMOLED("AMOLED")
 }
 
 /**
@@ -244,7 +244,14 @@ object AppSettings {
         )
 
     /** Allowed duration difference when replacing a playing stream with one from a source. */
+    val losslessPreloadWifiSeconds = MutableStateFlow(12)
+    val losslessPreloadMobileSeconds = MutableStateFlow(0)
+    val losslessPreloadWholeWifi = MutableStateFlow(false)
     val upgradeLengthSlackSeconds = MutableStateFlow(DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS)
+
+    /** Maximum wait for optional online source lookups, never for the decoder itself. */
+    val streamSearchTimeoutSeconds = MutableStateFlow(DEFAULT_STREAM_SEARCH_TIMEOUT_SECONDS)
+    val streamSearchTimeoutMs: Long get() = streamSearchTimeoutSeconds.value * 1_000L
 
     /**
      * What a saved file should be, answered on its own terms.
@@ -523,7 +530,7 @@ object AppSettings {
     val showBestPart = MutableStateFlow(true)
 
     /** Show the output / Listen Together pill under the player's transport. */
-    val showListenTogetherButton = MutableStateFlow(false)
+    val showListenTogetherButton = MutableStateFlow(true)
 
     /** Keep the screen awake while the Now Playing sheet is open. */
     val keepScreenOn = MutableStateFlow(false)
@@ -537,6 +544,8 @@ object AppSettings {
      * had no onboarding, so they get it once too — they have no party name yet.
      */
     val onboardingComplete = MutableStateFlow(false)
+    const val ONBOARDING_TERMS_VERSION = 1
+    val acceptedOnboardingTermsVersion = MutableStateFlow(0)
 
     val onboardingWelcomeCuePlayed = MutableStateFlow(false)
 
@@ -659,9 +668,6 @@ object AppSettings {
     /** Blurs unfocused lyric lines, keeping the active line sharp. */
     val lyricsBlur = MutableStateFlow(true)
 
-    /** Follow synced lines independently of decorative player motion. */
-    val smoothLyricsScrolling = MutableStateFlow(true)
-
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
 
@@ -758,7 +764,6 @@ object AppSettings {
 
     /** Shows the track's total duration at the end of the player scrubber. */
     val showTotalDuration = MutableStateFlow(false)
-    val showPlayerActionLabels = MutableStateFlow(false)
 
     /**
      * What the main player stands on below the artwork.
@@ -1234,10 +1239,14 @@ object AppSettings {
         migrateSingleQuality()
         audioQualityWifi.value = readQuality(KEY_QUALITY_WIFI)
         audioQualityCellular.value = readQuality(KEY_QUALITY_CELLULAR)
+        losslessPreloadWifiSeconds.value = prefs.getInt("lossless_preload_wifi_seconds", 12).coerceIn(0, 30)
+        losslessPreloadMobileSeconds.value = prefs.getInt("lossless_preload_mobile_seconds", 0).coerceIn(0, 30)
+        losslessPreloadWholeWifi.value = prefs.getBoolean("lossless_preload_whole_wifi", false)
         upgradeLengthSlackSeconds.value = prefs.getInt(
             KEY_UPGRADE_LENGTH_SLACK_SECONDS,
             DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS,
         ).coerceIn(MIN_UPGRADE_LENGTH_SLACK_SECONDS, MAX_UPGRADE_LENGTH_SLACK_SECONDS)
+        streamSearchTimeoutSeconds.value = prefs.getInt(KEY_STREAM_SEARCH_TIMEOUT, DEFAULT_STREAM_SEARCH_TIMEOUT_SECONDS).coerceIn(5, 30)
         migrateDownloadQuality()
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
@@ -1306,10 +1315,11 @@ object AppSettings {
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
         showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
-        showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
+        showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, true)
         keepScreenOn.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
+        acceptedOnboardingTermsVersion.value = prefs.getInt(KEY_ONBOARDING_TERMS_VERSION, 0)
         onboardingWelcomeCuePlayed.value = prefs.getBoolean(KEY_ONBOARDING_WELCOME_CUE_PLAYED, false)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
@@ -1350,7 +1360,6 @@ object AppSettings {
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, lightEffects)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, !lightEffects)
-        smoothLyricsScrolling.value = prefs.getBoolean(KEY_SMOOTH_LYRICS_SCROLLING, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
@@ -1371,7 +1380,6 @@ object AppSettings {
         portraitCoverArt.value = prefs.getBoolean(KEY_PORTRAIT_COVER_ART, false)
         fullBleedDetailArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, false)
         showTotalDuration.value = prefs.getBoolean(KEY_SHOW_TOTAL_DURATION, false)
-        showPlayerActionLabels.value = prefs.getBoolean(KEY_SHOW_PLAYER_ACTION_LABELS, false)
         // The old legacy mesh switch answers until a theme has been picked.
         playerTheme.value = runCatching {
             PlayerTheme.valueOf(prefs.getString(KEY_PLAYER_THEME, null).orEmpty())
@@ -1589,6 +1597,23 @@ object AppSettings {
     fun setAudioQualityCellular(value: AudioQuality) {
         audioQualityCellular.value = value
         prefs.edit().putString(KEY_QUALITY_CELLULAR, value.name).apply()
+    }
+
+    fun setStreamSearchTimeoutSeconds(value: Int) {
+        val normalized = value.coerceIn(5, 30)
+        streamSearchTimeoutSeconds.value = normalized
+        prefs.edit().putInt(KEY_STREAM_SEARCH_TIMEOUT, normalized).apply()
+    }
+
+    fun setLosslessPreloadSeconds(wifi: Boolean, seconds: Int) {
+        val value = seconds.coerceIn(0, 30)
+        (if (wifi) losslessPreloadWifiSeconds else losslessPreloadMobileSeconds).value = value
+        prefs.edit().putInt(if (wifi) "lossless_preload_wifi_seconds" else "lossless_preload_mobile_seconds", value).apply()
+    }
+
+    fun setLosslessPreloadWholeWifi(enabled: Boolean) {
+        losslessPreloadWholeWifi.value = enabled
+        prefs.edit().putBoolean("lossless_preload_whole_wifi", enabled).apply()
     }
 
     fun setUpgradeLengthSlackSeconds(value: Int) {
@@ -1814,6 +1839,15 @@ object AppSettings {
         editor.apply()
     }
 
+    fun acceptOnboardingTerms() {
+        if (!::prefs.isInitialized) return
+        prefs.edit()
+            .putInt(KEY_ONBOARDING_TERMS_VERSION, ONBOARDING_TERMS_VERSION)
+            .putLong(KEY_ONBOARDING_TERMS_ACCEPTED_AT, System.currentTimeMillis())
+            .apply()
+        acceptedOnboardingTermsVersion.value = ONBOARDING_TERMS_VERSION
+    }
+
     fun setOnboardingComplete() {
         onboardingComplete.value = true
         prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETE, true).apply()
@@ -1999,11 +2033,6 @@ object AppSettings {
         prefs.edit().putInt(KEY_PERFORMANCE_REFRESH_RATE, normalized).apply()
     }
 
-    fun setSmoothLyricsScrolling(value: Boolean) {
-        smoothLyricsScrolling.value = value
-        prefs.edit().putBoolean(KEY_SMOOTH_LYRICS_SCROLLING, value).apply()
-    }
-
     fun setLyricsBlur(value: Boolean) {
         lyricsBlur.value = value
         prefs.edit().putBoolean(KEY_LYRICS_BLUR, value).apply()
@@ -2179,11 +2208,6 @@ object AppSettings {
     fun setShowTotalDuration(value: Boolean) {
         showTotalDuration.value = value
         prefs.edit().putBoolean(KEY_SHOW_TOTAL_DURATION, value).apply()
-    }
-
-    fun setShowPlayerActionLabels(value: Boolean) {
-        showPlayerActionLabels.value = value
-        prefs.edit().putBoolean(KEY_SHOW_PLAYER_ACTION_LABELS, value).apply()
     }
 
     fun setPlayerTheme(value: PlayerTheme) {
@@ -2792,6 +2816,8 @@ object AppSettings {
         KEY_LAST_VERSION_CODE,
         KEY_ONBOARDING_COMPLETE,
         KEY_ONBOARDING_WELCOME_CUE_PLAYED,
+        KEY_ONBOARDING_TERMS_VERSION,
+        KEY_ONBOARDING_TERMS_ACCEPTED_AT,
     )
 
     const val DEFAULT_RESONANCE_THRESHOLD_PERCENT = 45
@@ -2807,7 +2833,8 @@ object AppSettings {
     const val MIN_LYRICS_OFFSET_MS = -5_000
     const val MAX_LYRICS_OFFSET_MS = 5_000
 
-    const val DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS = 5
+    const val DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS = 7
+    private const val DEFAULT_STREAM_SEARCH_TIMEOUT_SECONDS = 7
     const val MIN_UPGRADE_LENGTH_SLACK_SECONDS = 0
     const val MAX_UPGRADE_LENGTH_SLACK_SECONDS = 10
 
@@ -2822,6 +2849,7 @@ object AppSettings {
     private const val KEY_QUALITY_LEGACY = "audio_quality"
     private const val KEY_QUALITY_WIFI = "audio_quality_wifi"
     private const val KEY_QUALITY_CELLULAR = "audio_quality_cellular"
+    private const val KEY_STREAM_SEARCH_TIMEOUT = "stream_search_timeout_seconds"
     private const val KEY_UPGRADE_LENGTH_SLACK_SECONDS = "upgrade_length_slack_seconds"
     private const val KEY_QUALITY_DOWNLOAD = "audio_quality_download"
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
@@ -2871,6 +2899,8 @@ object AppSettings {
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
+    private const val KEY_ONBOARDING_TERMS_VERSION = "onboarding_terms_version"
+    private const val KEY_ONBOARDING_TERMS_ACCEPTED_AT = "onboarding_terms_accepted_at"
     private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
     private const val KEY_ONBOARDING_WELCOME_CUE_PLAYED = "onboarding_welcome_cue_played"
     private const val KEY_HIGH_PERFORMANCE_MODE = "high_performance_mode"
@@ -2903,7 +2933,6 @@ object AppSettings {
     private const val KEY_LIQUID_GLASS = "liquid_glass"
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
-    private const val KEY_SMOOTH_LYRICS_SCROLLING = "smooth_lyrics_scrolling"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
@@ -2919,7 +2948,6 @@ object AppSettings {
     private const val KEY_PORTRAIT_COVER_ART = "portrait_cover_art"
     private const val KEY_FULL_BLEED_DETAIL_ARTWORK = "full_bleed_detail_artwork"
     private const val KEY_SHOW_TOTAL_DURATION = "show_total_duration"
-    private const val KEY_SHOW_PLAYER_ACTION_LABELS = "show_player_action_labels"
     private const val KEY_PLAYER_THEME = "player_theme"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
     private const val KEY_LAST_PLAYER_SCREEN = "last_player_screen"

@@ -3,6 +3,7 @@ package moe.susil.sonora.data.sources
 import android.net.Uri
 import android.util.Log
 import moe.susil.sonora.data.TrackLog
+import moe.susil.sonora.data.jiosaavn.saavnRequestedTier
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.data.settings.AudioQuality
@@ -217,31 +218,26 @@ object SourceResolver {
         // A row picked by hand is not up for substitution — see [MIX_PARAM].
         val picked = pickedMix != null && pinned is AddonSource
         if (!picked && request is StreamRequest.Lossless && pinned?.kind?.canServeLossless != true) {
-            for (source in rankedAbove(configId, active)) {
-                if (!source.kind.canServeLossless) continue
-                val upgraded = matchAndStream(source, target, request) ?: continue
-                // Only a genuinely lossless answer is an upgrade. A source that
-                // *can* serve lossless but settled for a transcode of this
-                // particular track has not beaten the pinned source at anything
-                // — and returning its settle-for here jumped ahead of the
-                // track's own source, which is the one the user picked and may
-                // well hold something better. It falls through to the pinned
-                // source instead, and to [bestAcross] below if that fails.
-                if (upgraded.format.isLossless != true) continue
-                TrackLog.d(TAG, "lossless upgrade: '${target.title}' served by ${source.displayName}")
-                return upgraded
+            val upgraded = bestAcross(
+                rankedAbove(configId, active).filter { it.kind.canServeLossless },
+                target, request, timeoutMs = AppSettings.streamSearchTimeoutMs,
+            ) { _, stream -> stream.format.isLossless == true }
+            if (upgraded != null) {
+                TrackLog.d(TAG, "lossless upgrade: '${target.title}' served by ${upgraded.first.displayName}")
+                return upgraded.second
             }
         }
 
         if (pinned != null) {
-            attempt(pinned) {
-                if (picked) {
-                    (pinned as AddonSource).stream(trackId, request, stereoOnly = pickedMix == MIX_STEREO)
-                } else {
-                    pinned.stream(trackId, request)
+            withTimeoutOrNull(AppSettings.streamSearchTimeoutMs) {
+                attempt(pinned) {
+                    if (picked) {
+                        (pinned as AddonSource).stream(trackId, request, stereoOnly = pickedMix == MIX_STEREO)
+                    } else {
+                        pinned.stream(trackId, request)
+                    }
                 }
-            }
-                ?.let { return it.copy(sourceConfigId = pinned.configId) }
+            }?.let { return it.copy(sourceConfigId = pinned.configId) }
         }
 
         // Last resort. A track whose own source is down is still a track the
@@ -255,7 +251,9 @@ object SourceResolver {
         val fallbacks = active.filterNot {
             it.configId == configId || (pickedMix != null && it.kind == SourceKind.YOUTUBE)
         }
-        val (fallbackSource, stream) = bestAcross(fallbacks, target, request) ?: return null
+        val (fallbackSource, stream) = bestAcross(
+            fallbacks, target, request, timeoutMs = AppSettings.streamSearchTimeoutMs,
+        ) ?: return null
         TrackLog.d(TAG, "fallback: '${target.title}' served by ${fallbackSource.displayName}")
         return stream
     }
@@ -469,6 +467,7 @@ object SourceResolver {
                 driftSec = upgradeSlackSec(),
                 lengthLater = length?.let { pending -> { pending.await() } },
                 checkFileLength = true,
+                timeoutMs = AppSettings.streamSearchTimeoutMs,
             )
         } finally {
             length?.cancel()
@@ -566,20 +565,10 @@ object SourceResolver {
      *    follows from the bullet above: once a lossy stream can win, a lossy
      *    *source* has to be allowed to offer one.
      *
-     * Where it matches [substituteForYouTube] exactly is in taking the first
-     * answer that clears the bar rather than the best of all of them — see
-     * [bestAcross]. The bar here is [worthSwapping] rather than "satisfies the
-     * request", and it is a high one: anything clearing it is lossless, or a
-     * gain of [UPGRADE_MIN_GAIN_KBPS] over what the listener is hearing. Holding
-     * such a stream back to see whether a slower source can do better trades a
-     * certain improvement now for a possible improvement later, and "later" here
-     * was measured at thirteen seconds.
-     *
-     * The cost of that choice is real and worth naming: a slow source holding a
-     * FLAC can lose to a fast one holding a 320kbps AAC, and the track then
-     * plays lossy for the rest of its length, because [QualityUpgrade][moe.susil.sonora.playback.QualityUpgrade]
-     * marks a track asked once the answer is yes. It is the same trade the live
-     * path makes, made for the same reason.
+     * The upgrade race collects the best verified recording while music is
+     * already playing. Once a top-tier immersive or hi-res answer is found,
+     * a short grace window collects near-ties without waiting for every slow
+     * source. Lower-quality answers still wait for the ordinary search budget.
      *
      * [target] must carry the runtime of the track *actually playing* — see
      * [matchAndStream]'s use of it. Swapping the audio under a listener is
@@ -601,6 +590,7 @@ object SourceResolver {
         target: TrackMatcher.Target,
         playing: StreamFormat? = null,
         servedBy: String? = null,
+        maxWaitMs: Long? = null,
     ): SourceStream? {
         if (target.title.isBlank() || target.durationSec == null || target.isVideo) return null
         val request = requestForNow()
@@ -642,9 +632,14 @@ object SourceResolver {
             strictLength = true,
             requireSharedArtist = true,
             driftSec = upgradeSlackSec(),
-            timeoutMs = UPGRADE_LOOKUP_MS,
+            timeoutMs = maxWaitMs?.let { minOf(it, AppSettings.streamSearchTimeoutMs) }
+                ?: AppSettings.streamSearchTimeoutMs,
+            // Once a requested top-tier rendition is found, collect near-ties
+            // for a short grace period rather than waiting on a hanging source.
+            settleAfter = { request is StreamRequest.Lossless && isStrongUpgrade(it) },
         ) { candidate, stream ->
-            worthSwapping(stream.format, playing).also { worth ->
+            (SourceRegistry.permitsForPlayback(stream.sourceConfigId) &&
+                worthSwapping(stream.format, playing)).also { worth ->
                 // Named rather than skipped silently. This is the one refusal
                 // in the upgrade path that discards a stream already found,
                 // matched and length-checked, and a silent skip reads in the log
@@ -957,6 +952,10 @@ object SourceResolver {
      * narrow enough to be codec-sensitive would be a margin that buys a seam
      * in the audio for nothing. 160 to 320 clears it; 128 to 192 does not.
      */
+    internal fun isStrongUpgrade(format: StreamFormat): Boolean =
+        format.isDolbyAtmos || (format.isLossless == true &&
+            (format.bitDepth ?: 0) >= 24 && (format.sampleRateHz ?: 0) >= 192_000)
+
     internal fun worthSwapping(candidate: StreamFormat, playing: StreamFormat?): Boolean {
         // Never away from an immersive mix. A FLAC is a better *copy* and a
         // worse *mix* once Atmos is what the listener chose, and cutting one in
@@ -1026,10 +1025,11 @@ object SourceResolver {
      * [AudioCache][moe.susil.sonora.playback.AudioCache] decide how to treat
      * a YouTube id before anyone has asked a source for it.
      */
-    fun canSubstituteForYouTube(): Boolean {
-        val active = SourceRegistry.activeForPlayback()
-        return active.indexOfFirst { it.kind == SourceKind.YOUTUBE } > 0
-    }
+    fun canSubstituteForYouTube(): Boolean =
+        hasSourceAboveYouTube(SourceRegistry.activeForPlayback().map { it.kind })
+
+    internal fun hasSourceAboveYouTube(rankedKinds: List<SourceKind>): Boolean =
+        rankedKinds.indexOf(SourceKind.YOUTUBE) > 0
 
     /**
      * The sources ranked above [configId], in order.
@@ -1120,9 +1120,11 @@ object SourceResolver {
         checkFileLength: Boolean = false,
         refine: suspend (MusicSource, SourceStream) -> SourceStream? = { _, stream -> stream },
         timeoutMs: Long? = null,
+        settleAfter: ((StreamFormat) -> Boolean)? = null,
         accept: (MusicSource, SourceStream) -> Boolean = { _, _ -> true },
     ): Pair<MusicSource, SourceStream>? = coroutineScope {
         val until = timeoutMs?.let { System.nanoTime() + it * 1_000_000 }
+        var settledUntil: Long? = null
         val rank = sources.withIndex().associate { (index, source) -> source to index }
         val running: MutableList<Deferred<Pair<MusicSource, SourceStream?>>> = sources
             .map { source ->
@@ -1150,10 +1152,13 @@ object SourceResolver {
                         running.forEach { candidate -> candidate.onAwait { candidate } }
                     }
                 }
-                val first = if (until == null) {
+                val deadline = listOfNotNull(until, settledUntil).minOrNull()
+                // A result already completed at the deadline should not be
+                // thrown away simply because the timeout is now zero.
+                val first = running.firstOrNull { it.isCompleted } ?: if (deadline == null) {
                     awaiting()
                 } else {
-                    withTimeoutOrNull(remainingMs(until)) { awaiting() } ?: break
+                    withTimeoutOrNull(remainingMs(deadline)) { awaiting() } ?: break
                 }
                 // Anything that crossed the line while that one was being waited
                 // on is already sitting there. Folding those in costs no time at
@@ -1176,6 +1181,9 @@ object SourceResolver {
                 // patient result. Let every source finish so a fast lower tier
                 // cannot cancel a later, better rendition.
                 if (best != null && !waitForAll) break
+                if (settledUntil == null && best?.second?.format?.let { settleAfter?.invoke(it) } == true) {
+                    settledUntil = System.nanoTime() + UPGRADE_SETTLE_GRACE_MS * 1_000_000
+                }
             }
         } finally {
             running.forEach { it.cancel() }
@@ -1313,6 +1321,7 @@ object SourceResolver {
                 // the same recording here; narrowing again to a fixed three
                 // seconds would quietly undo a setting of five.
                 sameLengthSec = if (strict) maxOf(SAME_RECORDING_SEC, driftSec) else SAME_RECORDING_SEC,
+                strictDurationSlackSec = if (strict) driftSec else null,
                 // Only the patient lookups can afford to open more than one row.
                 compareRows = waitForAll,
                 checkFileLength = checkFileLength,
@@ -1426,11 +1435,17 @@ object SourceResolver {
         request: StreamRequest,
         attemptedRows: MutableSet<String>,
         sameLengthSec: Int = SAME_RECORDING_SEC,
+        strictDurationSlackSec: Int? = null,
         compareRows: Boolean = false,
         checkFileLength: Boolean = false,
     ): SourceStream? {
         val wantsLossless = request is StreamRequest.Lossless
         val ordered = preferred(matches, target, wantsLossless, sameLengthSec)
+        val isSaavn = source.kind == SourceKind.JIOSAAVN || source.kind == SourceKind.MORNYE_JIOSAAVN
+        val saavnCeiling = if (isSaavn) {
+            val sourceCap = (source as? SourceRegistry.ConfigBacked)?.config?.activeQuality?.value?.toIntOrNull() ?: 320
+            saavnRequestedTier(request, sourceCap) ?: return null
+        } else null
         var settleFor: SourceStream? = null
         var best: SourceStream? = null
         for (match in ordered.take(STREAM_ATTEMPTS)) {
@@ -1445,14 +1460,43 @@ object SourceResolver {
             // The row this URL came from knows how long the recording is; the
             // URL itself doesn't. Carried along so a caller swapping this into
             // a track already playing can check it — see [SourceStream.durationSec].
+            val rowDuration = TrackMatcher.secondsOf(match.durationText)
+            // Keep the actual details response runtime when available: the
+            // search row must not overwrite contradictory evidence.
             val stream = opened.copy(
-                durationSec = TrackMatcher.secondsOf(match.durationText),
+                durationSec = opened.durationSec ?: rowDuration,
                 sourceConfigId = source.configId,
             )
+            if (strictDurationSlackSec != null &&
+                !sameRecordingAs(stream.durationSec, target.durationSec, strictDurationSlackSec)) {
+                continue
+            }
             // Dropped outright, not kept as a floor: a clip is not a lesser
             // copy of the recording, it is not the recording.
             if (checkFileLength && cutShort(source, match, stream, target)) continue
             val served = stream.format
+            if (saavnCeiling != null) {
+                val kbps = served.kbps
+                // Preserve the requested source ceiling and never substitute
+                // a thin or unknown stream for the known YouTube recording.
+                if (kbps == null || served.kbpsInferred || kbps < 160 || kbps > saavnCeiling) continue
+                // Production sources only: tests and other implementations do
+                // not have real CDN URLs. Keep first-note startup fast; the
+                // patient upgrade/download path can afford a one-byte probe.
+                if (compareRows && (source is JioSaavnSource || source is BundledExtensionSource) &&
+                    !StreamLengthProbe.verifySaavn(stream, stream.durationSec)) {
+                    TrackLog.w(TAG, "${source.displayName} returned an unavailable or undersized rendition")
+                    continue
+                }
+                val candidate = stream.copy(belowRequest = wantsLossless || kbps < saavnCeiling)
+                // 320 is the catalogue's ceiling. Do not walk more rows or
+                // delay the entire source race after a usable top-tier answer.
+                if (kbps >= saavnCeiling) return candidate
+                settleFor = betterOf(settleFor, candidate)
+                // Another matching row may have 320 even if this one only
+                // offers 160. Keep the good fallback while checking it.
+                continue
+            }
             if (!wantsLossless || served.isLossless == true || served.isDolbyAtmos || served.statesNothingLossy) {
                 TrackLog.d(
                     TAG,
@@ -1601,7 +1645,6 @@ object SourceResolver {
      * somewhere, and the extra rows cost one response body, not one request.
      */
     private const val MATCH_CANDIDATES = 15
-    private const val UPGRADE_LOOKUP_MS = 15_000L
 
     /**
      * How many of the matching rows are worth actually opening.
@@ -1658,5 +1701,6 @@ object SourceResolver {
      * which lands around 160, and a lossy module tier, which is 320. Anything
      * much smaller would start firing on differences no one can hear.
      */
+    private const val UPGRADE_SETTLE_GRACE_MS = 1_600L
     private const val UPGRADE_MIN_GAIN_KBPS = 96
 }

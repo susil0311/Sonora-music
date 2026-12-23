@@ -2,17 +2,37 @@ package moe.susil.sonora.ui.onboarding
 
 import android.app.NotificationManager
 import android.content.Context
-import android.media.AudioAttributes
 import android.media.AudioManager
-import android.media.MediaPlayer
 import android.os.Build
+import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import moe.susil.sonora.data.Http
+import moe.susil.sonora.data.innertube.StreamResolver
+import moe.susil.sonora.playback.ChunkedDataSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
-internal const val ONBOARDING_WELCOME_CUE_ASSET = "onboarding_welcome_cue.mp3"
+internal const val ONBOARDING_WELCOME_VIDEO_ID = "dEppEN9N11E"
+internal const val ONBOARDING_WELCOME_START_MS = 11_000L
+private const val WELCOME_CUE_RESOLVE_TIMEOUT_MS = 15_000L
+private const val WELCOME_CUE_CHUNK_BYTES = 1L * 1024 * 1024
 internal const val WELCOME_CUE_TARGET_VOLUME = 0.28f
 private const val WELCOME_CUE_FADE_IN_MILLIS = 120L
 private const val WELCOME_CUE_FADE_OUT_MILLIS = 240L
@@ -88,138 +108,170 @@ internal fun readWelcomeCueEnvironment(
 }
 
 /**
- * Self-contained MediaPlayer controller for the bundled onboarding welcome cue.
- * Never requests audio focus and never touches Sonora's playback queue.
+ * Streams the welcome song through Sonora's resolver and Media3 engine in a
+ * dedicated foreground preview player. It never enters the listening queue,
+ * Replay history, scrobbling, or the system media session.
+ * All player operations run on the composition's main-thread scope.
  */
+@OptIn(UnstableApi::class)
 internal class OnboardingWelcomeCueController(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val assetName: String = ONBOARDING_WELCOME_CUE_ASSET,
 ) {
+    private data class StartRequest(
+        val alreadyPlayed: () -> Boolean,
+        val onMarkPlayed: () -> Unit,
+    )
+
+    private var resolveJob: Job? = null
     private var playJob: Job? = null
-    private var activePlayer: MediaPlayer? = null
-    private var prepared = false
-    private var startWhenPrepared: ((MediaPlayer) -> Unit)? = null
+    private var activePlayer: ExoPlayer? = null
+    private var pendingStart: StartRequest? = null
     private var triggered = false
     private var fadingOut = false
-    private var volume = 0f
 
-    val isPlaying: Boolean
-        get() = runCatching { activePlayer?.isPlaying == true }.getOrDefault(false)
+    // Emitted when Media3 actually starts playing, not while resolving/buffering.
+    private val _startedAt = MutableStateFlow<Long?>(null)
+    val startedAt: StateFlow<Long?> = _startedAt.asStateFlow()
+
+    val isPlaying: Boolean get() = activePlayer?.isPlaying == true
 
     fun prepare(alreadyPlayed: Boolean) {
-        if (triggered || alreadyPlayed || activePlayer != null) return
-        val player = runCatching { MediaPlayer() }.getOrNull() ?: return
-        activePlayer = player
-        runCatching {
-            player.setOnPreparedListener { ready ->
-                if (activePlayer === ready) {
-                    prepared = true
-                    val start = startWhenPrepared
-                    startWhenPrepared = null
-                    start?.invoke(ready)
+        if (triggered || alreadyPlayed || activePlayer != null || resolveJob?.isActive == true) return
+        if (!shouldPlayOnboardingWelcomeCue(readWelcomeCueEnvironment(context, triggered, alreadyPlayed))) {
+            pendingStart = null
+            return
+        }
+        resolveJob = scope.launch {
+            try {
+                val stream = withTimeoutOrNull(WELCOME_CUE_RESOLVE_TIMEOUT_MS) {
+                    StreamResolver.resolveStream(ONBOARDING_WELCOME_VIDEO_ID)
                 }
+                if (stream == null) {
+                    stop()
+                    return@launch
+                }
+                if (!isActive) return@launch
+
+                val upstream = OkHttpDataSource.Factory(Http.client)
+                    .setDefaultRequestProperties(StreamResolver.mediaHeadersFor(stream.url))
+                val source = ProgressiveMediaSource.Factory(ChunkedDataSource.Factory(upstream, WELCOME_CUE_CHUNK_BYTES))
+                    .createMediaSource(MediaItem.fromUri(stream.url))
+                val player = ExoPlayer.Builder(context).build()
+                activePlayer = player
+                player.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                        .build(),
+                    false, // Never take focus away from another audio app.
+                )
+                player.setHandleAudioBecomingNoisy(true)
+                player.volume = 0f
+                player.playWhenReady = false
+                player.addListener(object : Player.Listener {
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        if (activePlayer !== player) return
+                        when (playbackState) {
+                            Player.STATE_READY -> startPrepared(player)
+                            Player.STATE_ENDED -> releasePlayer(player)
+                        }
+                    }
+
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (activePlayer !== player || !isPlaying || triggered) return
+                        val request = pendingStart ?: return
+                        pendingStart = null
+                        triggered = true
+                        _startedAt.value = SystemClock.elapsedRealtime()
+                        request.onMarkPlayed()
+                        ramp(player, WELCOME_CUE_TARGET_VOLUME, WELCOME_CUE_FADE_IN_MILLIS)
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        releasePlayer(player)
+                    }
+                })
+                player.setMediaSource(source, ONBOARDING_WELCOME_START_MS)
+                player.prepare()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Offline, unavailable or unseekable tracks must never block onboarding.
+                stop()
             }
-            player.setOnCompletionListener(::releasePlayer)
-            player.setOnErrorListener { failed, _, _ ->
-                releasePlayer(failed)
-                true
-            }
-            player.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build(),
-            )
-            context.assets.openFd(assetName).use { afd ->
-                player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-            }
-            player.setVolume(0f, 0f)
-            player.prepareAsync()
-        }.onFailure { releasePlayer(player) }
+        }
     }
 
     fun startOnce(alreadyPlayed: () -> Boolean, onMarkPlayed: () -> Unit) {
-        if (triggered || startWhenPrepared != null) return
+        if (triggered || pendingStart != null) return
         if (!shouldPlayOnboardingWelcomeCue(readWelcomeCueEnvironment(context, triggered, alreadyPlayed()))) {
             stop()
             return
         }
+        pendingStart = StartRequest(alreadyPlayed, onMarkPlayed)
         prepare(alreadyPlayed = false)
-        val player = activePlayer ?: return
-        if (prepared) {
-            playPrepared(player, alreadyPlayed, onMarkPlayed)
-        } else {
-            startWhenPrepared = { ready -> playPrepared(ready, alreadyPlayed, onMarkPlayed) }
-        }
+        activePlayer?.let(::startPrepared)
     }
 
-    private fun playPrepared(player: MediaPlayer, alreadyPlayed: () -> Boolean, onMarkPlayed: () -> Unit) {
-        if (activePlayer !== player) return
-        if (!shouldPlayOnboardingWelcomeCue(readWelcomeCueEnvironment(context, triggered, alreadyPlayed()))) {
+    private fun startPrepared(player: ExoPlayer) {
+        val request = pendingStart ?: return
+        if (activePlayer !== player || player.playbackState != Player.STATE_READY || player.playWhenReady) return
+        // Check again after buffering: music or DND may have changed in the meantime.
+        if (!shouldPlayOnboardingWelcomeCue(readWelcomeCueEnvironment(context, triggered, request.alreadyPlayed()))) {
             releasePlayer(player)
             return
         }
-
-        val firstLevel = WELCOME_CUE_TARGET_VOLUME / WELCOME_CUE_FADE_STEPS
-        if (runCatching {
-                player.setVolume(firstLevel, firstLevel)
-                player.start()
-            }.isFailure
+        // A seekable recording is required; don't play the wrong point on a live stream.
+        if (!player.isCurrentMediaItemSeekable ||
+            (player.duration != C.TIME_UNSET && player.duration <= ONBOARDING_WELCOME_START_MS)
         ) {
             releasePlayer(player)
             return
         }
-        triggered = true
-        volume = firstLevel
-        onMarkPlayed()
+        player.volume = WELCOME_CUE_TARGET_VOLUME / WELCOME_CUE_FADE_STEPS
+        player.play()
+    }
+
+    private fun ramp(player: ExoPlayer, target: Float, duration: Long, stopAfter: Boolean = false) {
+        playJob?.cancel()
+        val initial = player.volume
         playJob = scope.launch {
-            val stepDelay = WELCOME_CUE_FADE_IN_MILLIS / WELCOME_CUE_FADE_STEPS
-            for (step in 2..WELCOME_CUE_FADE_STEPS) {
-                delay(stepDelay)
-                if (!isActive || activePlayer !== player) break
-                val level = WELCOME_CUE_TARGET_VOLUME * (step.toFloat() / WELCOME_CUE_FADE_STEPS)
-                runCatching { player.setVolume(level, level) }.onSuccess { volume = level }
+            for (step in 1..WELCOME_CUE_FADE_STEPS) {
+                delay(duration / WELCOME_CUE_FADE_STEPS)
+                if (!isActive || activePlayer !== player) return@launch
+                player.volume = initial + (target - initial) * (step.toFloat() / WELCOME_CUE_FADE_STEPS)
             }
+            if (stopAfter) releasePlayer(player)
         }
     }
 
     fun fadeOutAndStop() {
-        val player = activePlayer ?: return
         if (fadingOut) return
-        if (!triggered) {
+        val player = activePlayer
+        if (!triggered || player == null || !player.isPlaying) {
             stop()
             return
         }
-
         fadingOut = true
-        playJob?.cancel()
-        val startVolume = volume
-        playJob = scope.launch {
-            val stepDelay = WELCOME_CUE_FADE_OUT_MILLIS / WELCOME_CUE_FADE_STEPS
-            for (step in 1..WELCOME_CUE_FADE_STEPS) {
-                delay(stepDelay)
-                if (!isActive || activePlayer !== player) return@launch
-                val level = startVolume * (1f - step.toFloat() / WELCOME_CUE_FADE_STEPS)
-                if (runCatching { player.setVolume(level, level) }.isFailure) break
-            }
-            releasePlayer(player)
-        }
+        ramp(player, 0f, WELCOME_CUE_FADE_OUT_MILLIS, stopAfter = true)
     }
 
     fun stop() {
+        resolveJob?.cancel()
+        resolveJob = null
         playJob?.cancel()
         playJob = null
+        pendingStart = null
         activePlayer?.let(::releasePlayer)
     }
 
-    private fun releasePlayer(player: MediaPlayer) {
+    private fun releasePlayer(player: ExoPlayer) {
         if (activePlayer !== player) return
         activePlayer = null
-        prepared = false
-        startWhenPrepared = null
+        pendingStart = null
         fadingOut = false
-        volume = 0f
+        _startedAt.value = null
         runCatching { player.release() }
     }
 }

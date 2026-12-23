@@ -19,31 +19,31 @@ import moe.susil.sonora.R
  */
 internal object OnboardingColors {
     // Ticket
-    val Paper = Color(0xFFFAF5ED)
-    val Stub = Color(0xFFF0E5D9)
-    val Ink = Color(0xFF21191D)
-    val Secondary = Color(0xFF75676D)
-    // Slightly darker than the brief's #85767C so placeholder text reaches 4.5:1 on the field fill.
-    val Muted = Color(0xFF7A6B71)
-    val Cherry = Color(0xFF962B45)
-    val DeepCherry = Color(0xFF731D34)
-    val SoftCherry = Color(0xFFC76B7D)
-    val Line = Color(0xFFD9C5C8)
-    val Field = Color(0xFFFFF9F4)
-    val FieldBorder = Color(0xFFDCCDD0)
-    val ButtonText = Color(0xFFFFF7F5)
-    val DisabledFill = Color(0xFFE6D8D2)
-    val DisabledText = Color(0xFF88777A)
-    val Perforation = Color(0xFFC6B0B2)
+    val Paper = Color(0xFFF5F3EF)
+    val Stub = Color(0xFFE7E1D9)
+    val Ink = Color(0xFF222125)
+    val Secondary = Color(0xFF625F63)
+    // Muted still meets normal-text contrast on the printed field.
+    val Muted = Color(0xFF696368)
+    val Cherry = Color(0xFF8F2945)
+    val DeepCherry = Color(0xFF5F1E31)
+    val SoftCherry = Color(0xFFDDA5B4)
+    val Line = Color(0xFFD2C8BE)
+    val Field = Color(0xFFFCFAF7)
+    val FieldBorder = Color(0xFFD9D0C6)
+    val ButtonText = Color(0xFFFDFBF8)
+    val DisabledFill = Color(0xFFE2DDD6)
+    val DisabledText = Color(0xFF756C66)
+    val Perforation = Color(0xFFB6A89C)
 
     // Atmosphere
-    val BlackCherry = Color(0xFF240B1B)
-    val DeepViolet = Color(0xFF24103D)
-    val Raspberry = Color(0xFF701D40)
-    val MidnightBlue = Color(0xFF15152D)
-    val WarmCopper = Color(0xFF79422D)
-    val DarkPlum = Color(0xFF3B1638)
-    val NearBlackPurple = Color(0xFF170D26)
+    val BlackCherry = Color(0xFF101012)
+    val DeepViolet = Color(0xFF262531)
+    val Raspberry = Color(0xFF4A222E)
+    val MidnightBlue = Color(0xFF191C26)
+    val WarmCopper = Color(0xFF70273B)
+    val DarkPlum = Color(0xFF302B36)
+    val NearBlackPurple = Color(0xFF0D0D0F)
 }
 
 internal object OnboardingType {

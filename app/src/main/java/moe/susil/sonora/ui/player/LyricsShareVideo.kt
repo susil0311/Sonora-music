@@ -151,78 +151,105 @@ internal suspend fun exportLyricsVideo(
     config: LyricsCardConfig = LyricsCardConfig(),
     appDarkTheme: Boolean = true,
     onProgress: (Float) -> Unit = {},
+    includeAudio: Boolean = true,
+    onAudioUnavailable: () -> Unit = {},
 ): File? {
     val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
-    val out = File(folder, VIDEO_FILE_NAME)
-    val timeline = shareTimeline(request.lines)
-    // H.264 wants even sides; the card's height is whatever its lines came to.
-    val width = painter.width and 1.inv()
-    val height = painter.height and 1.inv()
-    val overlay = SyncedOverlay(painter, timeline, width, height)
-    val lengthMs = timeline?.durationMs ?: MIN_LENGTH_MS
-    val portrait = config.ratio == LyricsCardRatio.STORY || config.ratio == LyricsCardRatio.PORTRAIT
-
-    // The still backdrop, as an image the export can hold for the video's length.
-    val backdrop = if (clip == null) {
-        val picture = runCatching {
-            renderLyricsShareBackdrop(context, request, config, height, appDarkTheme)
-        }.getOrNull() ?: return null
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val file = File(folder, BACKDROP_FILE_NAME)
-                file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                file
-            }.getOrNull()
-        } ?: return null
-    } else {
-        null
+    val id = java.util.UUID.randomUUID().toString()
+    val out = File(folder, "sonora-lyrics-$id.mp4")
+    val backdropFile = File(folder, "sonora-lyrics-$id.png")
+    withContext(Dispatchers.IO) {
+        val cutoff = System.currentTimeMillis() - 86_400_000L
+        folder.listFiles()?.filter { it.name.startsWith("sonora-lyrics-") && it.lastModified() < cutoff }
+            ?.forEach { it.delete() }
     }
-    val urls = clip?.let {
-        listOfNotNull(it.portraitUrl.takeIf { portrait }, it.url, it.fallbackUrl).distinct()
-    }
+    var success = false
+    try {
+        val timeline = shareTimeline(request.lines)
+        // H.264 wants even sides; the card's height is whatever its lines came to.
+        val width = painter.width and 1.inv()
+        val height = painter.height and 1.inv()
+        val overlay = SyncedOverlay(painter, timeline, width, height)
+        val lengthMs = timeline?.durationMs ?: MIN_LENGTH_MS
+        val portrait = config.ratio == LyricsCardRatio.STORY || config.ratio == LyricsCardRatio.PORTRAIT
 
-    // Looked up once: for an addon or JioSaavn row it is a YouTube search.
-    val opus = timeline?.let { shareOpusFor(request.song) }?.let { (factory, uri) ->
-        ShareAudio(factory, uri, timeline)
-    }
-
-    suspend fun attempt(withAudio: Boolean): Boolean {
-        val audio = if (withAudio) opus ?: return false else null
-        if (backdrop != null) {
-            val still = EditedMediaItem.Builder(
-                MediaItem.Builder()
-                    .setUri(Uri.fromFile(backdrop))
-                    .setMimeType(MimeTypes.IMAGE_PNG)
-                    .setImageDurationMs(lengthMs)
-                    .build(),
-            )
-                .setFrameRate(FRAME_RATE)
-                .setEffects(Effects(emptyList(), listOf(fit(width, height))))
-                .build()
-            return transform(context, EditedMediaItemSequence.Builder(still).build(), audio, overlay, out, onProgress)
+        // The still backdrop, as an image the export can hold for the video's length.
+        val backdrop = if (clip == null) {
+            val picture = runCatching {
+                withContext(Dispatchers.Default) { renderLyricsShareBackdrop(context, request, config, height, appDarkTheme) }
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull() ?: return null
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = backdropFile
+                    try {
+                        file.outputStream().use { check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                        file
+                    } finally { picture.recycle() }
+                }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+            } ?: return null
+        } else {
+            null
         }
-        for (url in urls.orEmpty()) {
-            val item = EditedMediaItem.Builder(MediaItem.fromUri(url))
-                .setFrameRate(FRAME_RATE)
-                .setRemoveAudio(true)
-                .setEffects(clipEffects(width, height))
-                .build()
-            val video = if (audio != null) {
-                // The song sets the length; the cover loops under it.
-                EditedMediaItemSequence.Builder(item).setIsLooping(true).build()
-            } else {
-                val length = probeLengthMs(context, url) ?: continue
-                if (length <= 0) continue
-                val repeats = ceil(lengthMs / length.toDouble()).toInt().coerceAtLeast(1)
-                EditedMediaItemSequence.Builder(List(repeats) { item }).build()
+        val urls = clip?.let {
+            listOfNotNull(it.portraitUrl.takeIf { portrait }, it.url, it.fallbackUrl).distinct()
+        }
+
+        // Looked up once: for an addon or JioSaavn row it is a YouTube search.
+        val opus = timeline?.takeIf { includeAudio }?.let { validTimeline ->
+            runCatching { shareOpusFor(request.song) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                .getOrNull()?.let { (factory, uri) -> ShareAudio(factory, uri, validTimeline) }
+        }
+
+        suspend fun attempt(withAudio: Boolean): Boolean {
+            val audio = if (withAudio) opus ?: return false else null
+            if (backdrop != null) {
+                val still = EditedMediaItem.Builder(
+                    MediaItem.Builder()
+                        .setUri(Uri.fromFile(backdrop))
+                        .setMimeType(MimeTypes.IMAGE_PNG)
+                        .setImageDurationMs(lengthMs)
+                        .build(),
+                )
+                    .setFrameRate(FRAME_RATE)
+                    .setEffects(Effects(emptyList(), listOf(fit(width, height))))
+                    .build()
+                return transform(context, EditedMediaItemSequence.Builder(still).build(), audio, overlay, out, onProgress)
             }
-            if (transform(context, video, audio, overlay, out, onProgress)) return true
+            for (url in urls.orEmpty()) {
+                val item = EditedMediaItem.Builder(MediaItem.fromUri(url))
+                    .setFrameRate(FRAME_RATE)
+                    .setRemoveAudio(true)
+                    .setEffects(clipEffects(width, height))
+                    .build()
+                val video = if (audio != null) {
+                    // The song sets the length; the cover loops under it.
+                    EditedMediaItemSequence.Builder(item).setIsLooping(true).build()
+                } else {
+                    val length = probeLengthMs(context, url) ?: continue
+                    if (length <= 0) continue
+                    val repeats = ceil(lengthMs / length.toDouble()).toInt().coerceAtLeast(1)
+                    EditedMediaItemSequence.Builder(List(repeats) { item }).build()
+                }
+                if (transform(context, video, audio, overlay, out, onProgress)) return true
+            }
+            return false
         }
-        return false
-    }
 
-    if (opus != null && attempt(withAudio = true)) return out
-    return if (attempt(withAudio = false)) out else null
+        if (opus != null && attempt(withAudio = true)) {
+            success = true
+            return out
+        }
+        if (attempt(withAudio = false)) {
+            success = true
+            if (includeAudio && timeline != null) onAudioUnavailable()
+            return out
+        }
+        return null
+    } finally {
+        backdropFile.delete()
+        if (!success) out.delete()
+    }
 }
 
 /** Scaled and cropped to fill the card's frame. */
@@ -490,7 +517,7 @@ private suspend fun transform(
  * Gentle linear PCM fade-in/fade-out on trimmed shared clips so audio never clicks or cuts sharply.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
-private class EdgeFadeAudioProcessor(
+internal class EdgeFadeAudioProcessor(
     private val durationMs: Long,
     private val fadeInMs: Long,
     private val fadeOutMs: Long,
@@ -599,7 +626,6 @@ internal suspend fun saveVideoToGallery(context: Context, video: File, label: St
     }
 
 private const val SHARE_FOLDER = "shared"
-private const val VIDEO_FILE_NAME = "lyrics.mp4"
 private const val VIDEO_MIME = "video/mp4"
 
 /** Long enough to read five lines in a story before it loops. */
@@ -612,7 +638,6 @@ private const val MAX_SHARE_MS = 180_000L
 private const val MIN_LINE_MS = 300L
 
 private const val FRAME_RATE = 30
-private const val BACKDROP_FILE_NAME = "lyrics-backdrop.png"
 private const val TAG = "LyricsShareVideo"
 private const val PROBE_TIMEOUT_MS = 10_000L
 
@@ -629,3 +654,4 @@ private const val DIM = 0.6f
 private const val VIDEO_BITRATE = 10_000_000
 private const val AUDIO_FADE_IN_MS = 280L
 private const val AUDIO_FADE_OUT_MS = 420L
+

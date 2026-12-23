@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.player
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
 import moe.susil.sonora.sharedui.resources.*
@@ -15,6 +16,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -113,6 +115,8 @@ import androidx.compose.ui.unit.Velocity
 import coil3.compose.AsyncImage
 import moe.susil.sonora.ui.components.thumbnailBorder
 import moe.susil.sonora.ui.icons.SonoraIcons
+import moe.susil.sonora.ui.haptics.Haptic
+import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.data.model.PlaybackSourceType
 import moe.susil.sonora.data.model.QueueEntryIdentity
 import moe.susil.sonora.data.model.QueueTier
@@ -260,6 +264,20 @@ internal class QueueTracks(
         QueueSection.USER -> user
         QueueSection.CONTEXT -> context
         QueueSection.AUTOPLAY -> autoplay
+    }
+
+    private val userByKey by lazy { user.associateBy { it.key } }
+    private val contextByKey by lazy { context.associateBy { it.key } }
+    private val autoplayByKey by lazy { autoplay.associateBy { it.key } }
+
+    /** A drag only trades within its section; index once per queue snapshot. */
+    fun rowFor(section: QueueSection, key: Any): QueueTrack? {
+        val id = key as? String ?: return null
+        return when (section) {
+            QueueSection.USER -> userByKey[id]
+            QueueSection.CONTEXT -> contextByKey[id]
+            QueueSection.AUTOPLAY -> autoplayByKey[id]
+        }
     }
 
     companion object {
@@ -481,9 +499,16 @@ internal fun InlineQueue(
     }
     val allTracks = remember(tracks) { tracks.rows }
     val latestTracks by rememberUpdatedState(tracks)
+    val haptics = rememberHaptics()
     val drag = rememberQueueDrag(listState, liveTracks, { from, to ->
-        if (!latestPresentationPending) onMove(from, to)
-    }, onDragActiveChange)
+        if (!latestPresentationPending && !controlsLocked) {
+            haptics.play(Haptic.Tick)
+            onMove(from, to)
+        }
+    }, { active ->
+        if (active) haptics.play(Haptic.Select)
+        onDragActiveChange(active)
+    })
     // Reorder still uses the visible edge, not the temporary scroll reserve.
     drag.bottomReservePx = with(density) {
         (footerHeight + scrollDeckInset).roundToPx() - (footerHeight + playerDeckInset).roundToPx()
@@ -695,6 +720,12 @@ internal fun InlineQueue(
     }
     Column(modifier.fillMaxWidth()) {
         playbackControls?.invoke()
+        // The embedded player already shows its current track above the queue.
+        // Standalone queues have no such header; keep it outside the lazy list
+        // so history anchors, reorder indices and selection remain unchanged.
+        if (!useSourceHeaders && !selectionState.active) {
+            nowPlaying?.song?.let { QueueCurrentTrackCard(it) }
+        }
         QueueSelectionHeading(!useSourceHeaders, selection, selectionState, allTracks, controlsLocked, reduceAnimation)
         Box(
             modifier = Modifier
@@ -798,6 +829,7 @@ internal fun InlineQueue(
                         onClick = {},
                         draggable = true,
                         lifted = true,
+                        interactive = false,
                         modifier = Modifier.offset { IntOffset(0, drag.heldTop.roundToInt()) },
                     )
                 }
@@ -994,7 +1026,7 @@ private fun QueueHeading(
     QueueHeadingLayout(modifier.fillMaxWidth(), reduceAnimation, actions = { animate ->
         QueueHeadingActions(clearAtEnd = clearAtEnd, animate = animate) { trailing(animate) }
     }) { width ->
-        QueueHeadingText(title, width, MaterialTheme.typography.titleMedium, Color.White.copy(alpha = 0.75f), reduceAnimation)
+        QueueHeadingText(title, width, MaterialTheme.typography.titleMedium, Color.White.copy(alpha = 0.88f), reduceAnimation)
     }
 }
 
@@ -1188,8 +1220,11 @@ private fun QueueAddAllButton(locked: Boolean, interactive: Boolean, onClick: ()
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = {
-            PlainTooltip(containerColor = Color(0xFF282828), contentColor = Color.White) {
-                Text(label, color = Color.White)
+            PlainTooltip(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Text(label)
             }
         },
         state = rememberTooltipState(),
@@ -1385,7 +1420,7 @@ private class QueueDrag(private val listState: LazyListState) {
     private var awaiting: Int? = null
 
     fun start(key: String, section: QueueSection) {
-        val track = tracks[section].firstOrNull { it.key == key } ?: return
+        val track = tracks.rowFor(section, key) ?: return
         val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return
         this.section = section
         heldSize = item.size
@@ -1410,7 +1445,8 @@ private class QueueDrag(private val listState: LazyListState) {
 
     private fun settle(deltaY: Float) {
         val key = held?.key ?: return
-        val rows = tracks[section]
+        val snapshot = tracks
+        val rows = snapshot[section]
         val info = listState.layoutInfo
         val items = info.visibleItemsInfo
         val half = heldSize / 2f
@@ -1440,8 +1476,8 @@ private class QueueDrag(private val listState: LazyListState) {
             if (dragged.index != it) return
             awaiting = null
         }
-        val target = items
-            .filter { item -> item.key != key && rows.any { it.key == item.key } }
+        val target = items.asSequence()
+            .filter { item -> item.key != key && snapshot.rowFor(section, item.key) != null }
             .minByOrNull { abs(it.offset + it.size / 2f - center) }
             ?: return
         // Half a row of overlap per swap, so a row isn't traded back and forth
@@ -1452,8 +1488,8 @@ private class QueueDrag(private val listState: LazyListState) {
         // along by a row. Waiting a few frames for the scroll to bring in the
         // next row up avoids it.
         if (target.index == listState.firstVisibleItemIndex && listState.canScrollBackward) return
-        val from = rows.firstOrNull { it.key == key }?.timelineIndex ?: return
-        val to = rows.firstOrNull { it.key == target.key }?.timelineIndex ?: return
+        val from = snapshot.rowFor(section, key)?.timelineIndex ?: return
+        val to = snapshot.rowFor(section, target.key)?.timelineIndex ?: return
         onMove(from, to)
         awaiting = target.index
     }
@@ -1488,6 +1524,36 @@ private class QueueDrag(private val listState: LazyListState) {
     }
 }
 
+/** The current track is informative, never draggable or part of a bulk selection. */
+@Composable
+private fun QueueCurrentTrackCard(song: Song) {
+    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PLAYER_GUTTER, vertical = 8.dp)
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.09f))
+            .border(1.dp, Color.White.copy(alpha = 0.15f), shape)
+            .padding(12.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = rememberRemoteArtworkUrl(song),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                .background(Color.White.copy(alpha = 0.08f)),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(Res.string.now_playing), style = MaterialTheme.typography.labelMedium,
+                color = MidnightTokens.crimsonDark)
+            ExplicitSongTitle(song = song, style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text(song.artist, style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 /** The held menu keeps the row's metadata, but not its queue editing controls. */
 @Composable
 fun QueueSongPreview(song: Song) {
@@ -1516,6 +1582,7 @@ private fun InlineQueueRow(
     interactive: Boolean = true,
 ) {
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val rowShape = RoundedCornerShape(MidnightTokens.fieldRadius)
 
     val handle: @Composable () -> Unit = {
         if (draggable) {
@@ -1549,8 +1616,13 @@ private fun InlineQueueRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (lifted || selectionChecked == true) Color.White.copy(alpha = 0.06f) else Color.Transparent)
+            .clip(rowShape)
+            .background(when {
+                lifted -> MidnightTokens.darkSurfaceHigh
+                selectionChecked == true -> Color.White.copy(alpha = 0.13f)
+                else -> Color.Transparent
+            })
+            .then(if (lifted) Modifier.border(1.dp, Color.White.copy(alpha = 0.20f), rowShape) else Modifier)
             // Disabled rather than ignored: a tap that ripples and then does
             // nothing reads as the app having missed it.
             .then(
@@ -1577,8 +1649,8 @@ private fun InlineQueueRow(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .trackArtSize(44.dp, song.isVideo)
-                .clip(RoundedCornerShape(6.dp))
-                .thumbnailBorder(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                 .background(Color.White.copy(alpha = 0.08f)),
         )
         Spacer(Modifier.width(12.dp))
@@ -1591,7 +1663,7 @@ private fun InlineQueueRow(
             Text(
                 text = song.artist,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.55f),
+                color = Color.White.copy(alpha = 0.72f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

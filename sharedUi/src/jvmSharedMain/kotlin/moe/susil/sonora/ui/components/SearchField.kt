@@ -1,5 +1,11 @@
 package moe.susil.sonora.ui.components
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
@@ -20,7 +26,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
+import moe.susil.sonora.ui.icons.SonoraIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,7 +68,11 @@ fun SearchField(
     /** What the empty field says it is for — the one part that changes per screen. */
     placeholder: String = stringResource(Res.string.search_hint),
     modifier: Modifier = Modifier,
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
+    val colors = MaterialTheme.colorScheme
+    var focused by remember { mutableStateOf(false) }
+    val fieldShape = RoundedCornerShape(MidnightTokens.fieldRadius)
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     // Both ways of saying "search this" do the same two things, so they're
@@ -80,8 +90,11 @@ fun SearchField(
                 } else {
                     // Fixed height prevents the row from growing when text is entered
                     Modifier
-                        .height(46.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp))
+                        .height(48.dp)
+                        .clip(fieldShape)
+                        .background(colors.surfaceContainerHigh)
+                        .border(if (focused) 1.dp else .75.dp,
+                            if (focused) colors.primary.copy(alpha = .72f) else colors.outlineVariant, fieldShape)
                 },
             )
             // Asymmetric: the magnifier is a button now and wants a real touch
@@ -94,16 +107,28 @@ fun SearchField(
         // text field is the search affordance on every platform — and now that
         // pressing it is the only thing that runs a search, leaving it
         // decorative would mean the keyboard's own key was the single way in.
-        Icon(
-            Icons.Rounded.Search,
-            contentDescription = stringResource(Res.string.search),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        Box(
             modifier = Modifier
-                .size(32.dp)
+                .fillMaxHeight()
+                .width(48.dp)
                 .clip(CircleShape)
-                .clickable(enabled = query.isNotBlank(), onClick = submit)
-                .padding(6.dp),
-        )
+                .clickable {
+                    if (query.isNotBlank()) {
+                        submit()
+                    } else {
+                        focusRequester.requestFocus()
+                        keyboardController?.show()
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                SonoraIcons.Search,
+                contentDescription = stringResource(Res.string.search),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         Spacer(Modifier.width(4.dp))
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
@@ -129,7 +154,8 @@ fun SearchField(
                 keyboardActions = KeyboardActions(onSearch = { submit() }),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(focusRequester),
+                    .focusRequester(focusRequester)
+                    .onFocusChanged { focused = it.isFocused },
             )
         }
         // Emptying the field is also how the recent searches are got back to,
@@ -137,7 +163,8 @@ fun SearchField(
         if (query.isNotEmpty()) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .fillMaxHeight()
+                    .width(48.dp)
                     .clip(CircleShape)
                     .clickable {
                         onQueryChange("")
@@ -156,5 +183,6 @@ fun SearchField(
                 )
             }
         }
+        trailingContent?.invoke()
     }
 }

@@ -3,18 +3,24 @@ package moe.susil.sonora.playback
 import moe.susil.sonora.data.NerdStats
 import moe.susil.sonora.data.TrackLog
 import moe.susil.sonora.data.YtMusicRepository
+import moe.susil.sonora.data.innertube.StreamResolver
 import moe.susil.sonora.data.listentogether.ListenTogether
 import moe.susil.sonora.data.settings.AppSettings
+import moe.susil.sonora.data.sources.SourceRegistry
 import moe.susil.sonora.data.sources.SourceResolver
 import moe.susil.sonora.data.sources.SourceStream
 import moe.susil.sonora.data.sources.StreamFormat
 import moe.susil.sonora.data.sources.TrackMatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -72,7 +78,10 @@ object DirectSourceGate {
      * client answers or gives up: a cold FLAC can take an addon longer than
      * this to produce.
      */
-    const val LOOKUP_TIMEOUT_MS = 15_000L
+    val lookupTimeoutMs: Long get() = directStartupWaitMs(AppSettings.streamSearchTimeoutMs)
+
+    // The fallback URL can be prepared without starting a second audio stream.
+    private const val FALLBACK_WARM_DELAY_MS = 1_500L
 
     /**
      * Whether Direct Source Stream is on *and* has an addon to stream from.
@@ -125,8 +134,17 @@ object DirectSourceGate {
     suspend fun awaitOpen(mediaId: String) {
         if (bypass.get() == true || !isActive() || open.value.admits(mediaId)) return
         TrackLog.d(TAG, "holding $mediaId until it is within ${WINDOW_MS / 1000}s of playing", about = mediaId)
-        combine(open, AppSettings.directSourceStream, ListenTogether.state) { state, on, party ->
-            !on || party.inParty || state.admits(mediaId)
+        // The active addon list is also filtered by effective quality. A change
+        // of Wi-Fi/cellular policy can switch the gate off without changing the
+        // source configs; waiting loaders must wake on that change too.
+        val ceilingChanges = combine(
+            AppSettings.audioQualityWifi,
+            AppSettings.audioQualityCellular,
+            AppSettings.meteredConnection,
+            AppSettings.streamCeilingOverride,
+        ) { _, _, _, _ -> Unit }
+        combine(open, AppSettings.directSourceStream, ListenTogether.state, SourceRegistry.configs, ceilingChanges) { state, _, _, _, _ ->
+            !isActive() || state.admits(mediaId)
         }
             .first { it }
         TrackLog.d(TAG, "released $mediaId", about = mediaId)
@@ -185,7 +203,7 @@ object DirectSourceGate {
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    private class Lookup(val work: Deferred<SourceStream?>, val startedAtMs: Long)
+    private class Lookup(val work: Deferred<SourceStream?>, val startedAtMs: Long, val budgetMs: Long)
 
     private val lookups = ConcurrentHashMap<String, Lookup>()
 
@@ -194,16 +212,18 @@ object DirectSourceGate {
      * once. Read-ahead opening the window and the player's own resolve arrive
      * together, and should cost one search, not two.
      *
-     * The wait is bounded by [LOOKUP_TIMEOUT_MS] from when the lookup started,
+     * The wait is bounded by [lookupTimeoutMs] from when the lookup started,
      * however late the caller joined it. Null means no addon had it in time,
      * and the caller falls back to YouTube and says so with [startedOnYouTube].
      */
     suspend fun lookup(videoId: String, target: TrackMatcher.Target): SourceStream? {
+        if (!isActive()) return null
         val fresh = Lookup(
             work = scope.async(TrackLog.about(videoId), start = CoroutineStart.LAZY) {
                 SourceResolver.directStream(target, lengthOf = { youTubeLength(videoId) })
             },
             startedAtMs = android.os.SystemClock.elapsedRealtime(),
+            budgetMs = lookupTimeoutMs,
         )
         val running = lookups.putIfAbsent(videoId, fresh)
         if (running != null) {
@@ -211,10 +231,48 @@ object DirectSourceGate {
         } else {
             fresh.work.invokeOnCompletion { lookups.remove(videoId, fresh) }
             fresh.work.start()
+            // Give quick addons their preferred start. If they are still busy,
+            // overlap the fallback URL resolution with the remainder of the
+            // configured wait instead of starting it only after the deadline.
+            // No audio bytes are prefetched here; the selected stream still wins.
+            scope.launch(TrackLog.about(videoId)) {
+                val finished = withTimeoutOrNull(FALLBACK_WARM_DELAY_MS) { fresh.work.join() } != null
+                if (!finished && fresh.work.isActive && isActive()) {
+                    try {
+                        StreamResolver.resolve(videoId)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        TrackLog.d(TAG, "direct fallback warm-up failed for $videoId: ${e.message}", about = videoId)
+                    }
+                }
+            }
         }
         val lookup = running ?: fresh
         val waited = android.os.SystemClock.elapsedRealtime() - lookup.startedAtMs
-        return withTimeoutOrNull(LOOKUP_TIMEOUT_MS - waited) { lookup.work.await() }
+        // A completed result is usable even if a caller arrives right at the deadline.
+        if (!isActive()) return null
+        if (lookup.work.isCompleted) return lookup.work.await().takeIf { isActive() }
+        return withTimeoutOrNull(directRemainingWaitMs(lookup.budgetMs, waited)) {
+            coroutineScope {
+                // Source settings can change while the lookup is in flight.
+                // Releasing the caller must not require the old addon server
+                // to answer or consume the rest of the configured timeout.
+                val disabled = async(start = CoroutineStart.UNDISPATCHED) {
+                    combine(AppSettings.directSourceStream, ListenTogether.state, SourceRegistry.configs) { _, _, _ ->
+                        !isActive()
+                    }.first { it }
+                }
+                try {
+                    select<SourceStream?> {
+                        disabled.onAwait { null }
+                        lookup.work.onAwait { stream -> stream.takeIf { isActive() } }
+                    }
+                } finally {
+                    disabled.cancel()
+                }
+            }
+        }
     }
 
     /**
@@ -258,7 +316,8 @@ object DirectSourceGate {
     private const val LENGTH_TIMEOUT_MS = 5_000L
 
     /** The lookup for [videoId] if it is still going, past the point anyone waits for it. */
-    fun stillLooking(videoId: String): Deferred<SourceStream?>? = lookups[videoId]?.work
+    fun stillLooking(videoId: String): Deferred<SourceStream?>? =
+        lookups[videoId]?.work?.takeIf { isActive() }
 
     /**
      * [videoId] is about to play from YouTube because the addons did not

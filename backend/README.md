@@ -4,8 +4,7 @@ The party server behind **Listen together**: create a six-character code, share
 it, and up to five signed-in devices listen to the same thing at the same time.
 Anyone in the party can control the music.
 
-Go + a WebSocket per device, no database, deployed as a single Render web
-service.
+Go with playback WebSockets and temporary in-memory rooms. Deploy as a single web service (Railway, Render or your own HTTPS host).
 
 ```bash
 go run .
@@ -116,7 +115,9 @@ matching Kotlin's naming keeps `@SerialName` off every field.
 | `GET /` | Sonora landing page for browsers requesting HTML. Other clients receive JSON server status. |
 | `GET /listen-together` | Join a room with a code or invite link and view room activity. |
 | `GET /join?code=ABC123` | Redirects to the normalized invite or back to the room form for invalid codes. |
-| `GET /healthz` | Render's health check. |
+| `GET /healthz` | Liveness check from the Go process. |
+| `GET /readyz` | Readiness check, active room/member counts; returns 503 while draining. |
+| `GET /status` | Theme-aware public service status page. |
 | `GET /api/time` | `{"serverMs":…}` — a clock sample before the socket exists. |
 | `POST /api/parties` | Create a party and join it as host. Body: `userId`, `deviceId`, `displayName`, `avatarUrl?`. → `201` with `code`, `token`, `you`, `party`. Creation is capped per IP and by the service-wide party limit. |
 | `POST /api/parties/{code}/join` | Same body. `404` unknown code, `409` full, `422` no identity. The code is normalised first, so lower case, spaces, and `O`/`I`/`L` typed for `0`/`1` all work. |
@@ -273,7 +274,14 @@ Caddy in front for HTTPS and WebSockets. Files are in `deploy/`.
    rule besides the security list, so both have to be opened. Re-run the same
    command to deploy a new build.
 
-Check it with `curl https://<domain>/healthz`. Logs are in
+Check readiness with `curl https://<domain>/readyz`. The Oracle deployment
+workflow requires the repository variable `ORACLE_PUBLIC_ORIGIN` to contain
+the Oracle VM's actual public HTTPS origin (for example,
+`https://jam.example.com`, no API path). It validates this setting before
+connecting to the VM, then checks that same origin's `/readyz` response after
+deployment. This is separate from the Render instance and avoids reporting a
+different server as healthy. Configure the variable before the next Oracle
+workflow run. Logs are in
 `journalctl -u sonora-jam` and `journalctl -u caddy`.
 
 ## Deploying to Render
@@ -287,7 +295,7 @@ service by hand — which is one screen:
 - **Runtime** Go
 - **Build Command** `go build -o server .`
 - **Start Command** `./server`
-- **Health check path** `/healthz`
+- **Health check path** `/readyz`
 - **Instances** 1
 
 Then point the app at `https://<service>.onrender.com`, by adding this to
@@ -326,14 +334,17 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 | `JAM_STATE_HEARTBEAT_MS` | `5000` | How often the truth is re-stated. |
 | `JAM_PLAY_LEAD_MS` | `350` | How far ahead a resume is scheduled. |
 | `JAM_MAX_UPCOMING_QUEUE` | `25` | Maximum upcoming tracks in shared queue. |
-| `JAM_MAX_QUEUE_LENGTH` | `26` | Hard limit on total queue length (`1 + MaxUpcomingQueue`). |
+| `JAM_MAX_QUEUE_LENGTH` | `26` | Initial queue limit when no current track is identified. |
+| `JAM_MAX_QUEUE_HISTORY` | `100` | Maximum already-played tracks retained during queue mutations. |
 | `JAM_DISCONNECT_GRACE_MS` | `45000` | How long a lost socket keeps its slot. |
 | `JAM_EMPTY_PARTY_TTL_MS` | `120000` | How long an empty party survives. |
 | `JAM_PARTY_MAX_AGE_MS` | `43200000` | Hard ceiling on a party's life. |
 | `JAM_CONTROL_RATE_PER_SECOND` | `25` | Per-member control ceiling. |
-| `JAM_FRAME_RATE_PER_SECOND` | `30` | Per-member transport limit including ping and sync. Social events have a separate 8/s budget with a burst of 12. |
+| `JAM_FRAME_RATE_PER_SECOND` | `30` | Per-member transport limit including ping and sync. |
 | `JAM_MAX_PARTIES` | `50` | Maximum concurrent parties. Conservative default for Render Free (250 sockets at five devices each). |
 | `JAM_CREATE_RATE_PER_MINUTE` | `2` | Maximum new parties per client IP per minute. |
+| `JAM_JOIN_RATE_PER_MINUTE` | `30` | Maximum join attempts per IP per minute. |
+| `JAM_PREVIEW_RATE_PER_MINUTE` | `120` | Maximum public room and invite previews per IP per minute. |
 | `JAM_RATE_LIMIT_MAX_ENTRIES` | `10000` | Maximum tracked client IPs before new creations are rejected, preventing the limiter itself from growing without bound. |
 | `JAM_REQUEST_MAX_BYTES` | `16384` | Maximum REST request size. |
 | `JAM_WEBSOCKET_MAX_BYTES` | `16384` | Maximum incoming WebSocket message size. |
@@ -360,44 +371,47 @@ party/party_test.go   Capacity limits, queue limits, delta moves, step
 
 ### Website development mode
 
-Set `DEVELOPMENT=true` in the backend service environment and restart the service to show “Coming soon” only when visitors activate GitHub or download links on the public pages. Unset it or set `DEVELOPMENT=false` to restore the links. Room invites and app deep links remain available.
+Set `DEVELOPMENT=true` in the backend service environment and restart the service to show “Coming soon” only when visitors activate GitHub or download links on the public pages. Unset it or set `DEVELOPMENT=false` to restore the links. Online room invites and app deep links remain available. The website labels the Sonora 2.0 development highlights separately from published stable releases; nearby rooms are discovered and joined in the Android app and do not appear in public server counts. In normal mode, the download section only links published stable APKs and clearly distinguishes development builds.
 
-### Whispers
+The status page and Caddy probes now reach the real Go process. On SIGTERM the service rejects new room connections, shuts down HTTP and closes sockets. Room state remains ephemeral; a restart is not a room migration. Numeric config values are validated at startup. The website accepts invite links for the configured public origin (or raw codes), so set `JAM_PUBLIC_ORIGIN` to your actual canonical HTTPS origin.
 
-Deploy the Go server first. Require TLS and forward the X-Sonora-Key header on chat upgrades. Updated clients and servers disable legacy chat. Playback remains available. No server decryption key is needed.
 
-Each membership generates an in-memory X25519 key pair. Registration changes and member removals rotate the roster epoch. Clients encrypt each payload with a fresh AES-256-GCM key and wrap it separately for each recipient using authenticated HPKE (X25519, HKDF-SHA256, AES-128-GCM). The wraps bind the encrypted body digest and routing header. Verify the device count and safety code out of band after changes. The relay distributes identities and can substitute keys if listeners skip verification. Compromise of a membership key can expose recorded messages for that membership.
 
-The relay validates audience, epoch and rate limits. It keeps up to 40 encrypted group messages for reconnects, indexed by recipient and deduplicated by sender and clientId. Reactions are transient. Text validation happens on receiving devices. Metadata, playback, presence, polls and votes remain visible. Test on multiple devices and review the protocol before a production rollout.
+## Website and Control Center
 
-### Party interactions
+The Railway deployment serves the public site at `/`, online joining at
+`/listen-together`, and public per-service status at `/status` and
+`GET /api/site/status`. The optional authenticated Control Center at `/control`
+and `/api/control` exposes aggregate metrics, never account names, room codes,
+private conversations, authentication secrets, storage URLs or file paths.
 
-The chat welcome includes a `social` snapshot. Deploy the Go service before
-the updated Android client. Hosts can enable private chat for the current
-room, pin a public message, start or close an advisory poll, and opt into
-ranking upcoming tracks by votes. The server checks host permissions.
-Votes and poll choices are visible to room members. Voting never skips a song.
+Set variables on **Sonora-music**:
 
-Private chat defaults to off. A `direct` frame carries the recipient member ID
-and the current chat generation. The service routes ciphertext to the recipient and sender.
-They are absent from room history and recaps, with no offline delivery.
-Turning private chat off invalidates the generation and clears client threads
-when clients receive the new snapshot. Public lyric dedications are visible
-to everyone. Recaps are computed locally from the part of the session observed
-by the device and show up after leaving a room with recorded playback.
+| Variable | Purpose |
+|---|---|
+| `SONORA_ADMIN_PASSWORD` | Unique password of at least 8 characters (a longer random password is strongly recommended); leave unset to disable both admin routes (404). Do not commit or share it. |
+| `JAM_PUBLIC_ORIGIN` | Canonical HTTPS website origin (e.g. `https://sonora-music-production.up.railway.app`). |
+| `JAM_TRUST_PROXY` | Set true only behind a proxy that replaces trusted forwarding headers; required for TLS-terminated HTTPS admin access. Never expose the Go port directly. |
+| `SONORA_ROOM_MAINTENANCE` | Optional true to refuse **new** online rooms while allowing existing membership and playback. Default false. Changing Railway variables normally creates a deployment, which may close current rooms. |
+| `DEVELOPMENT` | Keep true until public stable APK downloads are intended. |
 
-### Listen Together performance
+To open the dashboard after deploying this branch, visit
+`https://sonora-music-production.up.railway.app/control` over HTTPS and use
+username `admin` and the value of `SONORA_ADMIN_PASSWORD`. Browser HTTP Basic
+credentials are scoped to the origin and may last until the browser session ends;
+use a private window on shared devices. The dashboard is read-only, rate-limited
+and disabled without a sufficiently long secret. Manage Railway variables,
+deployments, backup schedules, CPU utilization and process RSS in Railway itself.
+Hidden Sessions keeps its separate authenticated editor; do not expose that editor
+or its privileged API through the public server.
 
-The WebSocket query parameter `compact=1` opts into absolute presence, vote and ballot patches and batches of up to 12 untargeted reactions over 45 ms. Each welcome restores full state. Older clients keep individual events and full snapshots. Playback and queue updates take priority over chat between writes. A full durable queue disconnects that client. Ephemeral typing and emoji can expire or be discarded.
+The updated website streams embedded media using seekable readers and conditional
+ETags instead of copying entire videos for every request, falls back to still
+previews on media errors, uses theme-aware branding and keeps stable APK metadata
+cached only briefly in the browser. Older app screenshots remain labeled as
+previews until fresh captures are available. No production deployment or database
+migration should be inferred from this branch alone.
 
-Active minute logs count transport frames waiting over 100 ms, expired or dropped effects, frames saved by batching and social throttling. RTT above 250 ms and absolute player drift above 1500 ms are counts over client samples. These measurements use existing reports and do not adjust playback. Compare similar room sizes and message rates before drawing conclusions about latency.
-
-### Independent chat transport
-
-Deploy the Go backend first, then update Android. Keep both routes on the same instance because membership lives in memory. Forward WebSocket upgrades and Authorization on both paths. No new service or environment variables are required.
-
-- Android requests `/ws/parties/{code}?compact=1&split=1&cipher=hpke1`. Without a negotiated cipher and chatKey, only playback is available.
-- With a key, the app opens `/ws/parties/{code}/chat?generation={chatKey}` using the same bearer token. The key binds chat to one playback connection. The separate chat welcome restores public history and settings. Direct messages remain live only.
-- Chat retries use jittered backoff. Disconnecting chat leaves playback, clock sync and membership intact. Replacing playback invalidates its chat socket.
-- Each chat reader feeds an ordered 16-entry queue. Concurrent workers are limited across rooms. Busy workers shed typing and untargeted reactions, while messages wait for capacity and remain subject to existing per-member rate limits.
-- Compare minute counters `chat_opens`, `chat_shed` and `chat_backlogs` with playback queue delay and drift. A chat open includes both initial connections and retries. Each updated party member uses two sockets.
+Before deployment, review `go test -race ./...`, public site smoke tests, and
+real phone-to-phone online/LAN reconnect tests on a staging service.
+Rotate the admin password if it is ever exposed.

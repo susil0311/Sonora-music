@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.player
 
+import androidx.compose.animation.core.snap
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -119,7 +121,6 @@ import org.jetbrains.compose.resources.vectorResource
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -135,6 +136,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.susil.sonora.ui.components.LINE_FADE
+import moe.susil.sonora.ui.components.pressScale
 import moe.susil.sonora.ui.graphics.fadingEdges
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
@@ -243,6 +245,7 @@ internal fun PlayerScrubber(
     val shown = shown()
     val showTotalDuration by PlayerSettings.showTotalDuration.collectAsStateWithLifecycle()
     val totalDuration = durationMs.takeIf { it > 0L }
+    val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
     // Held as a State and read only inside the bar's draw: the blend republishes
     // every fade tick, and collecting it by value here would recompose the
     // scrubber and its labels thirty times a second for a change only the
@@ -258,6 +261,7 @@ internal fun PlayerScrubber(
             onValueChange = onScrub,
             onValueChangeFinished = onScrubFinished,
             loading = loading,
+            reduceMotion = reduceAnimation,
             mixing = mixing,
             mixPulse = mixPulse,
             transitionWindow = transitionWindow,
@@ -276,7 +280,7 @@ internal fun PlayerScrubber(
             // Dodged like the bottom row's glyphs — see [SCRUBBER_LABELS_DODGED].
             val chrome = LocalPlayerChrome.current
             val dodged = chrome && SCRUBBER_LABELS_DODGED
-            val timeColor = if (dodged) brightRowInk() else chromeWhite(0.55f)
+            val timeColor = if (dodged) brightRowInk() else chromeWhite(0.72f)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -285,7 +289,7 @@ internal fun PlayerScrubber(
             ) {
                 Text(
                     text = formatTime((shown * durationMs).toLong()),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = timeStyle,
                     color = timeColor,
                 )
                 Text(
@@ -294,7 +298,7 @@ internal fun PlayerScrubber(
                     } else {
                         "-" + formatTime(durationMs - (shown * durationMs).toLong())
                     },
-                    style = MaterialTheme.typography.labelMedium,
+                    style = timeStyle,
                     color = timeColor,
                 )
             }
@@ -351,7 +355,7 @@ private fun MixingLabel(pulse: MixPulse, modifier: Modifier = Modifier) {
 }
 
 /** How far "Upgrading quality" fades between breaths, and how long each half takes. */
-private const val UPGRADING_PULSE_LOW = 0.4f
+private const val UPGRADING_PULSE_LOW = 0.72f
 private const val UPGRADING_PULSE_MS = 900
 
 /** The label dips only to half between beats: text fading further stops reading as a word. */
@@ -397,7 +401,7 @@ internal fun PlaybackQualityLabel(
         isLoading = isLoading,
         stillRacing = song.videoId in racingLossless,
         losslessRequested = effectiveQuality == AudioQuality.LOSSLESS,
-        nerdStats = nerdStats,
+        nerdStats = nerdStats?.takeIf { it.mediaId == song.videoId },
         modifier = modifier,
     )
 }
@@ -462,11 +466,11 @@ private fun NerdStatsLines(song: Song) {
         ),
     )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        nerdStats?.describe()?.let { stats ->
+        nerdStats?.takeIf { it.mediaId == song.videoId }?.describe()?.let { stats ->
             Text(
                 text = stats,
                 style = nerdStyle,
-                color = Color.White.copy(alpha = 0.65f),
+                color = Color.White.copy(alpha = 0.80f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -654,7 +658,7 @@ private const val GLASS_FLAT_ALPHA = 0.72f
 @Composable
 internal fun TransportRow(
     isPlaying: Boolean,
-    /** While the stream resolves and buffers, the play glyph would be a lie. */
+    /** Loading shows the spinner; the caller may permit transport during it. */
     isLoading: Boolean,
     /**
      * Lit whenever back has something to do — a track to step to, or enough
@@ -668,7 +672,9 @@ internal fun TransportRow(
     onNext: () -> Unit,
     compact: Boolean = false,
     animationsActive: Boolean = true,
+    allowWhileLoading: Boolean = false,
 ) {
+    val showLoading = shouldShowPlaybackLoading(isLoading, isPlaying, allowWhileLoading)
     val playSize = if (compact) 58.dp else 74.dp
     val playTouch = if (compact) 76.dp else 92.dp
     val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
@@ -701,27 +707,19 @@ internal fun TransportRow(
             skipMotion = previousMotion,
             skipPrevious = true,
         )
-        if (isLoading) {
-            // Same footprint as the play/pause target — a smaller box here
-            // would shunt everything below it on every load.
-            Box(Modifier.size(playTouch), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    color = Color.White,
-                    strokeWidth = 3.dp,
-                    modifier = Modifier.size(if (compact) 30.dp else 38.dp),
-                )
-            }
-        } else {
-            TransportGlyph(
-                icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
-                contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                size = playSize,
-                touchSize = playTouch,
-                onClick = onPlayPause,
-                haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
-                playPauseMotion = playPauseMotion,
-            )
-        }
+        TransportGlyph(
+            icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
+            contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+            size = playSize,
+            touchSize = playTouch,
+            onClick = onPlayPause,
+            enabled = !isLoading || allowWhileLoading,
+            haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
+            playPauseMotion = playPauseMotion.takeUnless { showLoading },
+            // Same spinner and footprint as the earlier player, with the
+            // pause action still available during buffering.
+            loadingSpinnerSize = if (showLoading) (if (compact) 30.dp else 38.dp) else null,
+        )
         TransportGlyph(
             icon = Res.drawable.ic_player_next,
             contentDescription = stringResource(Res.string.widget_next),
@@ -751,6 +749,7 @@ internal fun VolumeRow(
     onValueChangeFinished: () -> Unit,
 ) {
     val chrome = LocalPlayerChrome.current
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -770,6 +769,7 @@ internal fun VolumeRow(
             idleHeight = 6.dp,
             activeHeight = 10.dp,
             modifier = Modifier.weight(1f),
+            reduceMotion = reduceAnimation,
             vibrant = ink != null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
@@ -800,17 +800,13 @@ internal fun PlayerActionRow(
     onListenTogether: () -> Unit,
     /** Opens [ListenTogetherMembersSheet] rather than settings directly. */
     onOpenListenTogetherMembers: () -> Unit,
-    roomAction: (@Composable () -> Unit)? = null,
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
-    val showLabels by PlayerSettings.showPlayerActionLabels.collectAsStateWithLifecycle()
     val inParty = rememberPartyBadge().inParty
     // Just the output glyph in the middle.
     val compact = !showPartyButton && !inParty
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val segmentWidth = if (roomAction != null && inParty) {
-            ((maxWidth - BOTTOM_ACTION_SIZE * 2 - 54.dp) / 2).coerceIn(44.dp, PILL_SEGMENT_WIDTH)
-        } else PILL_SEGMENT_WIDTH
+        val segmentWidth = PILL_SEGMENT_WIDTH
         // Keep the original output/party spacing and the closer inset for a
         // lone output glyph. Only party visibility changes the spacing now.
         val edgeInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(3)) / 4).coerceAtLeast(0.dp)
@@ -844,19 +840,10 @@ internal fun PlayerActionRow(
                     vibrant = true,
                 )
             }
-            if (showLabels) {
-                Box(Modifier.align(Alignment.CenterStart).offset(y = BOTTOM_ACTION_SIZE / 2 + 7.dp).width(BOTTOM_ACTION_SIZE), contentAlignment = Alignment.Center) {
-                    PlayerActionLabel(stringResource(Res.string.player_lyrics_label))
-                }
-                Box(Modifier.align(Alignment.CenterEnd).offset(y = BOTTOM_ACTION_SIZE / 2 + 7.dp).width(BOTTOM_ACTION_SIZE), contentAlignment = Alignment.Center) {
-                    PlayerActionLabel(stringResource(Res.string.queue))
-                }
-            }
             OutputPartyPill(
                 onOutput = onOpenOutput,
                 onParty = onListenTogether,
                 onOpenMembers = onOpenListenTogetherMembers,
-                roomAction = roomAction,
                 segmentWidth = segmentWidth,
             )
             val (badgeIcon, badgeStatus) = when {
@@ -1007,18 +994,6 @@ private fun Modifier.queueRepeatDisc(
     }
 }
 
-@Composable
-private fun PlayerActionLabel(text: String) {
-    Text(
-        text = text,
-        color = Color.White,
-        style = MaterialTheme.typography.labelSmall,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.clearAndSetSemantics {},
-    )
-}
-
 /** The queue's playback modes; the caller keeps this above the list viewport. */
 @Composable
 internal fun QueuePlaybackControls(
@@ -1106,8 +1081,11 @@ private fun QueuePlaybackPill(
 ) {
     // Both fills tint the live player backdrop, so they follow its palette and
     // transitions without extracting a second color or introducing a fixed accent.
-    val fill by animateColorAsState(Color.White.copy(alpha = if (active) 0.76f else 0.14f), label = "queuePillFill")
-    val ink by animateColorAsState(if (active) Color.Black.copy(alpha = 0.9f) else Color.White, label = "queuePillInk")
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val fill by animateColorAsState(Color.White.copy(alpha = if (active) 0.76f else 0.14f),
+        animationSpec = if (reduceAnimation) snap() else tween(MidnightTokens.quickMotionMs), label = "queuePillFill")
+    val ink by animateColorAsState(if (active) Color.Black.copy(alpha = 0.9f) else Color.White,
+        animationSpec = if (reduceAnimation) snap() else tween(MidnightTokens.quickMotionMs), label = "queuePillInk")
     val haptics = rememberHaptics()
     val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
     val interaction = remember { MutableInteractionSource() }
@@ -1138,6 +1116,7 @@ private fun QueuePlaybackPill(
         Box(
             modifier = Modifier.fillMaxWidth()
                 .height(36.dp)
+                .pressScale(interaction, targetScale = 0.96f)
                 .clip(CircleShape)
                 .background(fill)
                 .indication(interaction, ripple(bounded = false, color = ink)),
@@ -1366,12 +1345,15 @@ private fun TransportGlyph(
     skipMotion: PlayerSkipMotion? = null,
     skipPrevious: Boolean = false,
     playPauseMotion: ExpandedPlayPauseMotion? = null,
+    loadingSpinnerSize: Dp? = null,
 ) {
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
+    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     // Faded rather than hidden: the row keeps its shape at the ends of a queue.
     val alpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0.3f,
+        animationSpec = if (reduceMotion) snap() else tween(150),
         label = "transportAlpha",
     )
     Box(
@@ -1397,6 +1379,7 @@ private fun TransportGlyph(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
+                role = Role.Button,
             ) {
                 haptics.play(haptic)
                 skipMotion?.onTap()
@@ -1405,7 +1388,14 @@ private fun TransportGlyph(
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (skipMotion != null) {
+        if (loadingSpinnerSize != null) {
+            PlaybackLoadingGlyph(
+                tint = Color.White,
+                size = loadingSpinnerSize,
+                strokeWidth = 3.dp,
+                actionLabel = contentDescription.takeIf { enabled },
+            )
+        } else if (skipMotion != null) {
             PlayerSkipGlyph(
                 motion = skipMotion,
                 contentDescription = contentDescription,
@@ -1462,7 +1452,7 @@ private val BOTTOM_ICON_SIZE = 26.dp
  * little over half strength so the artwork still colours it.
  */
 private val BOTTOM_ACTIVE_TILE_SIZE = 35.dp
-private val BOTTOM_ACTIVE_TILE_CORNER = 7.dp
+private val BOTTOM_ACTIVE_TILE_CORNER = MidnightTokens.thumbnailRadius
 private const val BOTTOM_ACTIVE_TILE_ALPHA = 0.62f
 
 /**
@@ -1569,7 +1559,6 @@ private fun OutputPartyPill(
     onParty: () -> Unit,
     /** Who's in it, before the settings page — see [ListenTogetherMembersSheet]. */
     onOpenMembers: () -> Unit,
-    roomAction: (@Composable () -> Unit)?,
     segmentWidth: Dp,
 ) {
     val badge = rememberPartyBadge()
@@ -1621,10 +1610,6 @@ private fun OutputPartyPill(
                     onParty()
                 })
             }
-        }
-        if (roomAction != null && badge.inParty) {
-            PillDivider()
-            roomAction()
         }
     }
 }
@@ -1761,8 +1746,9 @@ private fun PillSegment(
                         Text(
                             text = trailingLabel,
                             color = tint,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                            ),
                         )
                     }
                 }
@@ -1770,8 +1756,9 @@ private fun PillSegment(
                 Text(
                     text = label,
                     color = tint,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                    ),
                 )
             }
         }
@@ -1825,7 +1812,7 @@ internal fun OutputCaption(
         Text(
             text = if (badge.inParty) jamName else outputName,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-            color = chromeWhite(0.55f),
+            color = chromeWhite(0.72f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -1995,8 +1982,9 @@ private fun BottomGlyph(
             Text(
                 text = label,
                 color = tint,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                ),
                 modifier = glyphChrome,
             )
         }
@@ -2389,6 +2377,12 @@ private fun LosslessOrStats(
             animated = false,
             modifier = modifier,
         )
+        nerdStats?.playbackReduced == true -> LosslessLabel(
+            text = stringResource(Res.string.reduced_playback_quality),
+            iconPainter = painterResource(Res.drawable.ic_lossless),
+            animated = false,
+            modifier = modifier,
+        )
         nerdStats?.isLossless == true -> LosslessLabel(
             // Same line Tidal, Qobuz and Apple Music draw it at — see
             // [NerdStats.Snapshot.isHiRes].
@@ -2438,7 +2432,8 @@ private fun LosslessLabel(
     // Only while asked for, and not at all under "Reduce animation": the
     // label then just holds still, which says "waiting" well enough.
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val pulse = if (pulsing && !reduceAnimation) {
+    val reduceEffects by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val pulse = if (pulsing && !reduceAnimation && !reduceEffects) {
         rememberInfiniteTransition(label = "upgradingPulse").animateFloat(
             initialValue = 1f,
             targetValue = UPGRADING_PULSE_LOW,
@@ -2469,7 +2464,7 @@ private fun LosslessLabel(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tint = if (dodged) brightRowInk() else chromeWhite(if (animated) 0.7f else 0.45f)
+        val tint = if (dodged) brightRowInk() else chromeWhite(if (animated) 0.82f else 0.72f)
         // At the drawable's own size — the wave is wide, the double-D
         // nearly square, and one box squashed one of them.
         Icon(
@@ -2488,7 +2483,7 @@ private fun LosslessLabel(
                     fontWeight = FontWeight.Medium,
                     fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + BADGE_SIZE_BUMP).sp,
                 ),
-                color = if (dodged) brightRowInk() else chromeWhite(0.45f),
+                color = if (dodged) brightRowInk() else chromeWhite(0.72f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -2516,8 +2511,23 @@ private fun ShimmerText(
         fontWeight = FontWeight.Medium,
         fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + BADGE_SIZE_BUMP).sp,
     ),
-    baseAlpha: Float = 0.55f,
+    baseAlpha: Float = 0.78f,
 ) {
+    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val reduceEffects by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    // Reduced effects must stop the animation and the offscreen text layer,
+    // not just freeze the sweep. Both quality and output captions use this.
+    if (reduceMotion || reduceEffects) {
+        Text(
+            text = text,
+            style = style,
+            color = chromeWhite(baseAlpha),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = modifier,
+        )
+        return
+    }
     val transition = rememberInfiniteTransition(label = "lossless-shimmer")
     val progress = transition.animateFloat(
         initialValue = 0f,
@@ -2562,17 +2572,14 @@ private fun ShimmerText(
 }
 
 /**
- * "FLAC · 24-bit · 96.0 kHz · 4608 kbps · Stereo" — whichever of those the
+ * "FLAC · 24-bit · 96.0 kHz · 1800 kbps · Stereo" — whichever of those the
  * player has actually reported. A figure it hasn't is dropped rather than
  * filled in, so a short line means little was known, never that something was
  * invented.
  *
- * Bitrate is stated for a lossless stream too, and is the rate its samples
- * decode to — 1411 for 16-bit/44.1kHz, 4608 for 24-bit/96kHz. It is the same
- * figure Tidal, Qobuz and Apple Music print next to a lossless track, and the
- * one a listener can carry from track to track; a FLAC's compressed rate
- * cannot, because it says more about how compressible that recording was than
- * about the copy being played.
+ * The bitrate is the actual encoded rate if known (or explicitly reported).
+ * FLAC compression varies with the recording; PCM throughput is separate
+ * in Audio Pipeline and never substituted for the encoded stream rate.
  */
 @Composable
 private fun NerdStats.Snapshot.describe(): String? {
@@ -2580,7 +2587,7 @@ private fun NerdStats.Snapshot.describe(): String? {
         codecLabel(mimeType)?.let(::add)
         bitDepth?.let { add(stringResource(Res.string.bit_depth, it)) }
         sampleRateHz?.let { add(NerdStats.megahertzLabel(it) ?: "%.1f kHz".format(Locale.ROOT, it / 1000f)) }
-        bitrateKbps?.let { add("$it kbps") }
+        qualityBitrateLabel?.let(::add)
         channels?.let {
             add(
                 when (it) {

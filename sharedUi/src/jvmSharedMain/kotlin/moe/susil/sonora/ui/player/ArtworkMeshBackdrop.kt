@@ -237,13 +237,15 @@ internal fun FullArtworkBlurBackdrop(
     image: ImageBitmap?, modifier: Modifier, mix: AutoMixAmbientMix?, currentIsOutgoing: Boolean,
     immediate: Boolean = false,
 ) {
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val snapBackdrop = immediate || reduceAnimation || !PlayerPlatform.host.allowArtworkCrossfade
     Box(modifier = modifier.fillMaxSize().background(FallbackBackdrop)) {
         val history = remember { BlurLayers() }
         val heldTarget = remember(mix) {
             if (mix == null) null else history.target ?: cachedFullArtworkBlur(mix.outgoingUrl)
                 ?: image.takeIf { currentIsOutgoing }
         }
-        FullBlurTrackFade(if (mix == null) image else heldTarget, history, draw = mix == null, immediate = immediate)
+        FullBlurTrackFade(if (mix == null) image else heldTarget, history, draw = mix == null, immediate = snapBackdrop)
         if (mix != null) {
             val held = remember(mix) {
                 history.layers?.map { (bitmap, alpha) -> bitmap to alpha.value }
@@ -278,7 +280,12 @@ private fun FullBlurTrackFade(image: ImageBitmap?, history: BlurLayers, draw: Bo
     if (immediate || (fade.currentState == fade.targetState && visible.size > 1)) {
         visible.removeAll { it != fade.targetState }
     }
-    if (fade.targetState !in visible) visible.add(fade.targetState)
+    if (fade.targetState !in visible) {
+        // Rapid skips can produce many targets before the transition settles.
+        // Keep at most the two most recent visible layers plus the new one.
+        while (visible.size >= 3) visible.removeAt(0)
+        visible.add(fade.targetState)
+    }
     val layers = visible.mapNotNull { bitmap ->
         key(bitmap) {
             val alpha = fade.animateFloat(transitionSpec = { if (immediate) snap() else tween(320, easing = FastOutSlowInEasing) }) {
@@ -423,6 +430,7 @@ internal fun ArtworkMeshBackdrop(
     directSelection: Pair<Long, QueueEntryIdentity>? = null, directStill: Boolean = false,
 ) {
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val stillTransitions = reduceAnimation || !PlayerPlatform.host.allowArtworkCrossfade
 
     // The mesh on screen, and the one fading in over it. Two states rather than
     // one animated value because what crossfades here is a pair of bitmaps, not
@@ -435,7 +443,7 @@ internal fun ArtworkMeshBackdrop(
     var appliedDirect by remember { mutableStateOf<Pair<Long, QueueEntryIdentity>?>(null) }
     val immediate = directSelection != null && (appliedDirect != directSelection || directStill)
 
-    LaunchedEffect(mesh, mix, reduceAnimation, directSelection, directStill) {
+    LaunchedEffect(mesh, mix, stillTransitions, directSelection, directStill) {
         if (mix != null) return@LaunchedEffect
         val next = mesh
         if (immediate) {
@@ -457,7 +465,7 @@ internal fun ArtworkMeshBackdrop(
 
         // Nothing to fade *from* on the first read, and nothing to fade at all
         // when the user has asked for less motion.
-        if (current == null || reduceAnimation) {
+        if (current == null || stillTransitions) {
             shown = next
             return@LaunchedEffect
         }
@@ -568,7 +576,7 @@ private val FullArtworkScrim = Brush.verticalGradient(
 )
 
 /** Drawn only until an artwork has been read — never a colour anyone chose. */
-private val FallbackBackdrop = Color(0xFF121212)
+private val FallbackBackdrop = moe.susil.sonora.ui.theme.MidnightTokens.darkBackground
 
 /** A screen cannot recover detail discarded here; small is the performance feature. */
 private const val FULL_BLUR_SOURCE_PX = 128
@@ -734,7 +742,7 @@ private const val MESH_BLUR_PASSES = 3
  * lands, or every fade is cut off partway and the backdrop never settles where
  * a frame actually put it.
  */
-private const val MESH_FADE_MS = 900
+private const val MESH_FADE_MS = 620
 
 /**
  * The most rows and columns of [source] that are actually looked at.

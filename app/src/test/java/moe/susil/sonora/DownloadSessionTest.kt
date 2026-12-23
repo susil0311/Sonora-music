@@ -338,4 +338,12 @@ class DownloadSessionTest {
         // A prefix with nothing behind it names no record.
         assertNull(Downloads.recordIdOf(Downloads.PLAYLIST_PREFIX))
     }
+    @Test
+    fun `late progress does not revive a settled download`() {
+        DownloadSession.queued(song("finished"))
+        DownloadSession.done("finished")
+        DownloadSession.running("finished", 0.95f)
+        assertEquals(1, DownloadSession.state.value.finished)
+        assertEquals(0, DownloadSession.state.value.waiting)
+    }
 }

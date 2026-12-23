@@ -10,8 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -38,23 +37,26 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -80,7 +82,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -96,9 +97,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.susil.sonora.R
+import moe.susil.sonora.data.canvas.CanvasArtwork
 import moe.susil.sonora.data.canvas.CanvasRepository
 import moe.susil.sonora.data.canvas.CanvasSource
 import moe.susil.sonora.data.settings.AppSettings
@@ -106,13 +109,13 @@ import moe.susil.sonora.ui.canvas.PlaylistColorMode
 import moe.susil.sonora.ui.canvas.PlaylistPosterExportManager
 import moe.susil.sonora.ui.canvas.PosterExportFormat
 import moe.susil.sonora.ui.canvas.ShareEditorWorkspace
-import moe.susil.sonora.ui.canvas.argbToHsl
-import moe.susil.sonora.ui.canvas.hslToArgb
+import moe.susil.sonora.ui.canvas.StudioChoice
+import moe.susil.sonora.ui.canvas.StudioColorControls
+import moe.susil.sonora.ui.canvas.studioDarkTheme
 import moe.susil.sonora.ui.components.IosSwitch
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.replay.ShareAction
-import moe.susil.sonora.ui.screens.SegmentedControl
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -123,6 +126,7 @@ private enum class LyricsCustomizeTab {
     CONTENT,
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun AndroidLyricsShareSheet(
     hazeState: HazeState,
@@ -133,17 +137,17 @@ internal fun AndroidLyricsShareSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
-    val appDarkTheme = isSystemInDarkTheme()
+    val appDarkTheme = studioDarkTheme()
 
     val legacyLogo by AppSettings.lyricsCardLogo.collectAsStateWithLifecycle()
     val configJson by AppSettings.lyricsCanvasConfigJson.collectAsStateWithLifecycle()
-    var config by remember(configJson, legacyLogo) {
+    var config by remember(request) {
         mutableStateOf(LyricsCardConfig.fromJson(configJson, fallbackLogoVisible = legacyLogo))
     }
 
     val trackShareUrl = remember(request.song.videoId) { ShareableTrackLinkResolver.resolve(request.song) }
 
-    fun updateConfig(transform: (LyricsCardConfig) -> LyricsCardConfig) {
+    fun updateConfig(persist: Boolean = true, transform: (LyricsCardConfig) -> LyricsCardConfig) {
         val next = transform(config).validated()
         val adjusted = if (trackShareUrl == null && next.visibility.showQrCode) {
             next.copy(visibility = next.visibility.copy(showQrCode = false))
@@ -151,8 +155,8 @@ internal fun AndroidLyricsShareSheet(
             next
         }
         config = adjusted
-        AppSettings.setLyricsCanvasConfigJson(adjusted.toJson())
-        if (adjusted.visibility.showSonoraLogo != legacyLogo) {
+        if (persist) AppSettings.setLyricsCanvasConfigJson(adjusted.toJson())
+        if (persist && adjusted.visibility.showSonoraLogo != legacyLogo) {
             AppSettings.setLyricsCardLogo(adjusted.visibility.showSonoraLogo)
         }
     }
@@ -160,6 +164,7 @@ internal fun AndroidLyricsShareSheet(
     var image by remember(request) { mutableStateOf<Bitmap?>(null) }
     var painter by remember(request) { mutableStateOf<LyricsCardPainter?>(null) }
     var retryRender by remember(request) { mutableStateOf(0) }
+    var overflow by remember(request) { mutableStateOf(false) }
     var failed by remember(request) { mutableStateOf(false) }
     var saved by remember(request) { mutableStateOf(false) }
     var saving by remember(request) { mutableStateOf(false) }
@@ -168,6 +173,10 @@ internal fun AndroidLyricsShareSheet(
     var exportProgress by remember(request) { mutableFloatStateOf(0f) }
     var activeTab by rememberSaveable { mutableStateOf(LyricsCustomizeTab.STYLE) }
     var showZoomPreview by rememberSaveable { mutableStateOf(false) }
+    var includeAudio by rememberSaveable { mutableStateOf(true) }
+    var previewPlaying by rememberSaveable { mutableStateOf(true) }
+    var replayKey by remember { mutableStateOf(0) }
+    val busy = saving || sharing || exporting
 
     var clips by remember(request) {
         mutableStateOf(
@@ -175,10 +184,11 @@ internal fun AndroidLyricsShareSheet(
         )
     }
     LaunchedEffect(request) {
-        clips = clips + runCatching { CanvasRepository.shareClipsFor(request.song) }.getOrDefault(emptyMap())
+        clips = clips + runCatching { CanvasRepository.shareClipsFor(request.song) }
+            .onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyMap())
     }
     var background by rememberSaveable(request.song.videoId) { mutableStateOf(ShareBackground.GRADIENT) }
-    var asVideo by rememberSaveable(request.song.videoId) { mutableStateOf(true) }
+    var asVideo by rememberSaveable(request.song.videoId) { mutableStateOf(false) }
     val clip = background.source?.takeIf { asVideo }?.let(clips::get)?.let { found ->
         val vertical = config.ratio == LyricsCardRatio.STORY || config.ratio == LyricsCardRatio.PORTRAIT
         if (vertical) found.copy(url = found.portraitUrl ?: found.url) else found
@@ -188,11 +198,14 @@ internal fun AndroidLyricsShareSheet(
     val isVideo = asVideo && videoPossible
     var renderReady by remember(request, config, clip, appDarkTheme) { mutableStateOf(false) }
 
+    LaunchedEffect(isVideo, includeAudio, background) { saved = false }
     LaunchedEffect(request, config, clip, appDarkTheme, retryRender) {
         renderReady = false
         failed = false
+        overflow = false
         saved = false
         try {
+            delay(80)
             val paint = lyricsCardPainter(
                 context = context,
                 card = request,
@@ -200,11 +213,15 @@ internal fun AndroidLyricsShareSheet(
                 transparent = clip != null,
                 appDarkTheme = appDarkTheme,
             )
-            image = withContext(Dispatchers.Default) { paint.render(null) }
+            image = withContext(Dispatchers.Default) { paint.render(null, paint.previewBitmap()) }
             painter = paint
             renderReady = true
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: LyricsCardOverflowException) {
+            overflow = true
+            image = null
+            painter = null
         } catch (_: Exception) {
             failed = true
         }
@@ -212,7 +229,7 @@ internal fun AndroidLyricsShareSheet(
 
     var exported by remember(request) { mutableStateOf<Pair<Any, File>?>(null) }
     suspend fun videoFile(): File? {
-        val look = listOf(clip, config, appDarkTheme)
+        val look = listOf(clip, config, appDarkTheme, includeAudio)
         exported?.takeIf { it.first == look && it.second.exists() }?.let { return it.second }
         exporting = true
         exportProgress = 0f
@@ -221,7 +238,7 @@ internal fun AndroidLyricsShareSheet(
                 context = context,
                 card = request,
                 config = config,
-                transparent = true,
+                transparent = clip != null,
                 appDarkTheme = appDarkTheme,
             )
             exportLyricsVideo(
@@ -232,333 +249,364 @@ internal fun AndroidLyricsShareSheet(
                 config = config,
                 appDarkTheme = appDarkTheme,
                 onProgress = { exportProgress = it },
+                includeAudio = includeAudio,
+                onAudioUnavailable = { Toast.makeText(context, R.string.studio_video_no_audio, Toast.LENGTH_LONG).show() },
             )?.also { exported = look to it }
         } finally {
             exporting = false
         }
     }
 
-    PlayerDrawer(
-        hazeState = hazeState,
-        title = stringResource(R.string.lyrics_share_title),
-        onDismiss = onDismiss,
-        modifier = modifier,
-        titleGap = 2.dp,
-        maxHeight = (LocalConfiguration.current.screenHeightDp * DRAWER_SCREEN_SHARE).dp,
-        scrollContent = false,
+    suspend fun <T> fullImage(action: suspend (Bitmap) -> T): T {
+        val fullPainter = lyricsCardPainter(context, request, config, transparent = false, appDarkTheme = appDarkTheme)
+        val full = withContext(Dispatchers.Default) { fullPainter.render(null) }
+        return try { action(full) } finally { full.recycle() }
+    }
+
+    Dialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(
+                modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    SegmentedControl(
-                        options = listOf(
-                            stringResource(R.string.lyrics_share_video),
-                            stringResource(R.string.lyrics_share_image),
-                        ),
-                        selectedIndex = if (asVideo && videoPossible) 0 else 1,
-                        onSelect = {
-                            haptics.play(Haptic.Tap)
-                            asVideo = it == 0
-                        },
-                        disabled = if (videoPossible) emptySet() else setOf(0),
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        haptics.play(Haptic.Tap)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDismiss, enabled = !busy) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                    Text(stringResource(R.string.lyrics_share_title), modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = {
                         updateConfig { LyricsCardConfig() }
+                        background = ShareBackground.GRADIENT
+                        asVideo = false
+                        includeAudio = true
                         Toast.makeText(context, R.string.sonora_canvas_reset_done, Toast.LENGTH_SHORT).show()
-                    },
-                    modifier = Modifier
-                            .size(48.dp)
-                        .clip(CircleShape)
-                        .background(PlainFill),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.RestartAlt,
-                        contentDescription = stringResource(R.string.sonora_canvas_reset),
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-
-            if (isVideo) {
-                val choices = ShareBackground.entries.filter {
-                    it != ShareBackground.OTHER || CanvasSource.OTHER in clips
-                }
-                SegmentedControl(
-                    options = choices.map { stringResource(it.label) },
-                    selectedIndex = choices.indexOf(background).coerceAtLeast(0),
-                    onSelect = {
-                        haptics.play(Haptic.Tap)
-                        background = choices[it]
-                    },
-                    disabled = choices.withIndex()
-                        .filter { (_, choice) -> choice.source != null && choice.source !in clips }
-                        .mapTo(HashSet()) { it.index },
-                )
-            }
-
-            ShareEditorWorkspace(
-                tabs = LyricsCustomizeTab.entries,
-                selected = activeTab,
-                onSelect = { tab ->
-                    if (tab != activeTab) {
-                        haptics.play(Haptic.Tap)
-                        activeTab = tab
+                    }, enabled = !busy) {
+                        Icon(Icons.Rounded.RestartAlt, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.sonora_canvas_reset))
                     }
-                },
-                tabLabel = { tab ->
-                    stringResource(
-                        when (tab) {
-                            LyricsCustomizeTab.STYLE -> R.string.sonora_canvas_tab_style
-                            LyricsCustomizeTab.FORMAT -> R.string.lyrics_canvas_tab_format
-                            LyricsCustomizeTab.COLORS -> R.string.sonora_canvas_tab_colors
-                            LyricsCustomizeTab.CONTENT -> R.string.sonora_canvas_tab_content
-                        },
-                    )
-                },
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                dark = true,
-                compactPortrait = true,
-                preview = { previewModifier ->
-                    val bitmap = image
-                    val ratio = bitmap?.let { it.width.toFloat() / it.height }
-                        ?: config.ratio.aspectRatioOrNull
-                        ?: 9f / 16f
-                    val expandLabel = stringResource(R.string.sonora_canvas_fullscreen_preview)
-                    Box(
-                        modifier = previewModifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(PlainFill)
-                            .clickable(enabled = !isVideo && renderReady, onClickLabel = expandLabel) {
-                                haptics.play(Haptic.Tap)
-                                showZoomPreview = true
+                }
+                Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StudioChoice(stringResource(R.string.lyrics_share_image), !isVideo,
+                        { haptics.play(Haptic.Tap); asVideo = false }, Modifier.weight(1f), !busy)
+                    StudioChoice(stringResource(R.string.lyrics_share_video), isVideo,
+                        {
+                            haptics.play(Haptic.Tap)
+                            asVideo = true
+                            if (timeline == null && background.source == null) {
+                                background = ShareBackground.entries.firstOrNull { it.source?.let { source -> source in clips } == true } ?: ShareBackground.GRADIENT
+                            }
+                        }, Modifier.weight(1f), !busy && videoPossible)
+                }
+
+                ShareEditorWorkspace(
+                    tabs = LyricsCustomizeTab.entries,
+                    selected = activeTab,
+                    onSelect = { tab ->
+                        if (tab != activeTab) {
+                            haptics.play(Haptic.Tap)
+                            activeTab = tab
+                        }
+                    },
+                    tabLabel = { tab ->
+                        stringResource(
+                            when (tab) {
+                                LyricsCustomizeTab.STYLE -> R.string.sonora_canvas_tab_style
+                                LyricsCustomizeTab.FORMAT -> R.string.lyrics_canvas_tab_format
+                                LyricsCustomizeTab.COLORS -> R.string.sonora_canvas_tab_colors
+                                LyricsCustomizeTab.CONTENT -> R.string.sonora_canvas_tab_content
                             },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (bitmap != null) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .aspectRatio(ratio, matchHeightConstraintsFirst = true)
-                                    .clip(RoundedCornerShape(12.dp)),
-                            ) {
-                                if (clip != null) {
-                                    CanvasArtworkPlayer(
-                                        canvas = clip,
-                                        isPlaying = true,
-                                        modifier = Modifier.matchParentSize().blur(PREVIEW_BLUR),
-                                    )
-                                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = CLIP_SCRIM)))
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    enabled = !busy,
+                    preview = { previewModifier ->
+                        val bitmap = image
+                        val ratio = bitmap?.let { it.width.toFloat() / it.height }
+                            ?: config.ratio.aspectRatioOrNull
+                            ?: 9f / 16f
+                        val expandLabel = stringResource(R.string.sonora_canvas_fullscreen_preview)
+                        Box(
+                            modifier = previewModifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable(enabled = renderReady && !busy, onClickLabel = expandLabel) {
+                                    haptics.play(Haptic.Tap)
+                                    showZoomPreview = true
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (bitmap != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(8.dp)
+                                        .aspectRatio(ratio, matchHeightConstraintsFirst = true)
+                                        .clip(RoundedCornerShape(12.dp)),
+                                ) {
+                                    if (clip != null) {
+                                        key(replayKey) {
+                                            CanvasArtworkPlayer(
+                                                canvas = clip,
+                                                isPlaying = previewPlaying && !busy && !showZoomPreview,
+                                                modifier = Modifier.matchParentSize().blur(PREVIEW_BLUR),
+                                            )
+                                        }
+                                        Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = CLIP_SCRIM)))
+                                    }
+                                    CardPreview(painter, bitmap, timeline.takeIf { isVideo }, Modifier.fillMaxSize(),
+                                        playing = previewPlaying && !busy && !showZoomPreview, replayKey = replayKey)
                                 }
-                                CardPreview(painter, bitmap, timeline.takeIf { isVideo }, Modifier.fillMaxSize())
                             }
-                        }
-                        if (!failed && !renderReady) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(26.dp),
-                                strokeWidth = 2.5.dp,
-                                color = Color.White,
-                            )
-                        }
-                        if (exporting) ExportSpinner(exportProgress)
-                        if (!isVideo && renderReady) {
-                            Icon(
-                                imageVector = Icons.Rounded.ZoomOutMap,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(8.dp)
-                                    .size(34.dp)
-                                    .background(Color.Black.copy(alpha = 0.66f), CircleShape)
-                                    .padding(8.dp),
-                            )
-                        }
-                    }
-                },
-                controls = { tab ->
-                    when (tab) {
-                        LyricsCustomizeTab.STYLE -> LyricsStyleTab(
-                            selected = config.style,
-                            onSelect = { style ->
-                                haptics.play(Haptic.Tap)
-                                updateConfig { it.copy(style = style) }
-                            },
-                        )
-
-                        LyricsCustomizeTab.FORMAT -> LyricsFormatTab(
-                            config = config,
-                            isVideo = isVideo,
-                            onRatioSelect = { ratio ->
-                                haptics.play(Haptic.Tap)
-                                updateConfig { it.copy(ratio = ratio) }
-                            },
-                            onAlignmentSelect = { alignment ->
-                                haptics.play(Haptic.Tap)
-                                updateConfig { it.copy(alignment = alignment) }
-                            },
-                            onFormatSelect = { fmt ->
-                                haptics.play(Haptic.Tap)
-                                updateConfig { it.copy(exportFormat = fmt) }
-                            },
-                        )
-
-                        LyricsCustomizeTab.COLORS -> LyricsColorsTab(
-                            config = config,
-                            motionCanvasActive = clip != null,
-                            onModeSelect = { mode ->
-                                haptics.play(Haptic.Tap)
-                                updateConfig { it.copy(colorMode = mode) }
-                            },
-                            onCustomColorChange = { argb, liveDrag ->
-                                if (!liveDrag) haptics.play(Haptic.Tap)
-                                updateConfig { it.copy(colorMode = PlaylistColorMode.CUSTOM, customColorArgb = argb) }
-                            },
-                        )
-
-                        LyricsCustomizeTab.CONTENT -> LyricsContentTab(
-                            request = request,
-                            visibility = config.visibility,
-                            hasShareableQr = trackShareUrl != null,
-                            onChange = { transform ->
-                                haptics.play(Haptic.Tap)
-                                updateConfig { it.copy(visibility = transform(it.visibility)) }
-                            },
-                        )
-                    }
-                },
-            )
-
-            if (failed) {
-                androidx.compose.material3.TextButton(onClick = { retryRender++ }) { Text("Retry preview") }
-                Text(
-                    text = stringResource(R.string.couldnt_draw_picture),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center,
-                )
-            }
-
-            HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                val canExport = renderReady && image != null && !exporting && !saving && !sharing
-                val busyText = if (exporting && exportProgress > 0.02f) {
-                    stringResource(R.string.lyrics_canvas_export_progress, (exportProgress * 100).roundToInt())
-                } else {
-                    stringResource(R.string.lyrics_share_saving)
-                }
-                ShareAction(
-                    label = stringResource(R.string.save),
-                    icon = Icons.Rounded.Download,
-                    accent = false,
-                    enabled = canExport,
-                    plainFill = PlainFill,
-                    modifier = Modifier.weight(1f),
-                    saved = saved,
-                    savedLabel = stringResource(R.string.saved_bang),
-                    busy = saving,
-                    busyLabel = busyText,
-                    onClick = {
-                        val drawn = image ?: return@ShareAction
-                        if (!renderReady || saving || sharing || exporting) return@ShareAction
-                        val format = config.exportFormat
-                        haptics.play(Haptic.Tap)
-                        saved = false
-                        saving = true
-                        scope.launch {
-                            val done = try {
-                                if (isVideo) {
-                                    val video = videoFile()
-                                    video != null && saveVideoToGallery(context, video, request.song.title)
-                                } else {
-                                    PlaylistPosterExportManager.saveToGallery(
-                                        context = context,
-                                        bitmap = drawn,
-                                        playlistTitle = request.song.title,
-                                        format = format,
-                                    )
-                                }
-                            } finally {
-                                saving = false
+                            if (!failed && !overflow && !renderReady) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(26.dp),
+                                    strokeWidth = 2.5.dp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
                             }
-                            if (done) {
-                                haptics.play(Haptic.ToggleOn)
-                            } else {
-                                failed = true
-                            }
-                            saved = done
-                        }
-                    },
-                )
-                ShareAction(
-                    label = stringResource(R.string.share),
-                    icon = Icons.Rounded.IosShare,
-                    accent = true,
-                    enabled = canExport,
-                    modifier = Modifier.weight(1f),
-                    busy = sharing,
-                    busyLabel = busyText,
-                    onClick = {
-                        val drawn = image ?: return@ShareAction
-                        if (!renderReady || saving || sharing || exporting) return@ShareAction
-                        val format = config.exportFormat
-                        haptics.play(Haptic.Tap)
-                        sharing = true
-                        scope.launch {
-                            val send = try {
-                                if (isVideo) {
-                                    videoFile()?.let { shareVideoIntent(context, it) }
-                                } else {
-                                    PlaylistPosterExportManager.cacheForSharing(
-                                        context = context,
-                                        bitmap = drawn,
-                                        playlistTitle = request.song.title,
-                                        format = format,
-                                    )?.let { uri ->
-                                        PlaylistPosterExportManager.buildShareIntent(
-                                            uri = uri,
-                                            playlistTitle = request.song.title,
-                                            format = format,
-                                        )
+                            if (exporting) ExportSpinner(exportProgress)
+                            if (isVideo && renderReady && !busy) {
+                                Row(Modifier.align(Alignment.BottomEnd).padding(8.dp).clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.65f))) {
+                                    IconButton(onClick = { previewPlaying = !previewPlaying }) {
+                                        Icon(if (previewPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                            contentDescription = stringResource(if (previewPlaying) R.string.studio_pause_preview else R.string.studio_play_preview), tint = Color.White)
+                                    }
+                                    IconButton(onClick = { replayKey++ }) {
+                                        Icon(Icons.Rounded.RestartAlt, contentDescription = stringResource(R.string.studio_restart_preview), tint = Color.White)
                                     }
                                 }
-                            } finally {
-                                sharing = false
                             }
-                            if (send == null) {
-                                failed = true
-                                saved = false
-                            } else {
-                                context.startActivity(
-                                    Intent.createChooser(send, context.getString(R.string.share_your_lyrics)),
+                            if (renderReady && !busy) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ZoomOutMap,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(8.dp)
+                                        .size(34.dp)
+                                        .background(Color.Black.copy(alpha = 0.66f), CircleShape)
+                                        .padding(8.dp),
                                 )
                             }
                         }
                     },
+                    controls = { tab ->
+                        when (tab) {
+                            LyricsCustomizeTab.STYLE -> LyricsStyleTab(
+                                selected = config.style,
+                                onSelect = { style ->
+                                    haptics.play(Haptic.Tap)
+                                    updateConfig { it.copy(style = style) }
+                                },
+                            )
+
+                            LyricsCustomizeTab.FORMAT -> LyricsFormatTab(
+                                config = config,
+                                isVideo = isVideo,
+                                includeAudio = includeAudio,
+                                audioPossible = timeline != null,
+                                onAudioChange = { includeAudio = it },
+                                onRatioSelect = { ratio ->
+                                    haptics.play(Haptic.Tap)
+                                    updateConfig { it.copy(ratio = ratio) }
+                                },
+                                onAlignmentSelect = { alignment ->
+                                    haptics.play(Haptic.Tap)
+                                    updateConfig { it.copy(alignment = alignment) }
+                                },
+                                onFormatSelect = { fmt ->
+                                    haptics.play(Haptic.Tap)
+                                    updateConfig { it.copy(exportFormat = fmt) }
+                                },
+                            )
+
+                            LyricsCustomizeTab.COLORS -> LyricsColorsTab(
+                                config = config,
+                                motionCanvasActive = clip != null,
+                                isVideo = isVideo,
+                                background = background,
+                                availableSources = clips.keys,
+                                gradientAvailable = timeline != null,
+                                artworkSwatches = painter?.artworkSwatches.orEmpty(),
+                                onBackgroundSelect = { background = it },
+                                onModeSelect = { mode ->
+                                    haptics.play(Haptic.Tap)
+                                    updateConfig { it.copy(colorMode = mode) }
+                                },
+                                onCustomColorChange = { argb, liveDrag ->
+                                    if (!liveDrag) haptics.play(Haptic.Tap)
+                                    updateConfig(persist = !liveDrag) { it.copy(colorMode = PlaylistColorMode.CUSTOM, customColorArgb = argb) }
+                                },
+                            )
+
+                            LyricsCustomizeTab.CONTENT -> LyricsContentTab(
+                                request = request,
+                                visibility = config.visibility,
+                                hasShareableQr = trackShareUrl != null,
+                                onChange = { transform ->
+                                    haptics.play(Haptic.Tap)
+                                    updateConfig { it.copy(visibility = transform(it.visibility)) }
+                                },
+                            )
+                        }
+                    },
                 )
+
+                if (overflow) {
+                    Text(stringResource(R.string.studio_lyrics_overflow), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error)
+                    Row {
+                        if (config.ratio != LyricsCardRatio.FIT) TextButton(onClick = { updateConfig { it.copy(ratio = LyricsCardRatio.FIT) } }) {
+                            Text(stringResource(R.string.studio_use_fit))
+                        }
+                        if (config.visibility.showTranslation && request.lines.any { !it.subText.isNullOrBlank() }) {
+                            TextButton(onClick = { updateConfig { it.copy(visibility = it.visibility.copy(showTranslation = false)) } }) {
+                                Text(stringResource(R.string.studio_hide_translation))
+                            }
+                        }
+                    }
+                } else if (failed) {
+                    TextButton(onClick = { retryRender++ }) { Text(stringResource(R.string.studio_preview_retry)) }
+                    Text(
+                        text = stringResource(R.string.couldnt_draw_picture),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                HorizontalDivider()
+                if (renderReady) painter?.let { paint ->
+                    Text(if (isVideo && clip != null) "MP4"
+                        else if (isVideo) stringResource(R.string.studio_video_duration, ((timeline?.durationMs ?: 10_000L) / 1000f).roundToInt())
+                        else stringResource(R.string.studio_image_dimensions, paint.width, paint.height, config.exportFormat.label),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    val canExport = renderReady && image != null && !exporting && !saving && !sharing
+                    val busyText = if (exporting && exportProgress > 0.02f) {
+                        stringResource(R.string.lyrics_canvas_export_progress, (exportProgress * 100).roundToInt())
+                    } else {
+                        stringResource(R.string.lyrics_share_saving)
+                    }
+                    ShareAction(
+                        label = stringResource(R.string.save),
+                        icon = Icons.Rounded.Download,
+                        accent = false,
+                        enabled = canExport,
+                            modifier = Modifier.weight(1f),
+                        saved = saved,
+                        savedLabel = stringResource(R.string.saved_bang),
+                        busy = saving,
+                        busyLabel = busyText,
+                        onClick = {
+                            if (!renderReady || saving || sharing || exporting) return@ShareAction
+                            val format = config.exportFormat
+                            haptics.play(Haptic.Tap)
+                            saved = false
+                            saving = true
+                            scope.launch {
+                                val done = try {
+                                    if (isVideo) {
+                                        val video = videoFile()
+                                        video != null && saveVideoToGallery(context, video, request.song.title)
+                                    } else {
+                                        fullImage { full ->
+                                            PlaylistPosterExportManager.saveToGallery(
+                                                context = context, bitmap = full, playlistTitle = request.song.title, format = format,
+                                            )
+                                        }
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    false
+                                } finally {
+                                    saving = false
+                                }
+                                if (done) {
+                                    haptics.play(Haptic.ToggleOn)
+                                } else {
+                                    Toast.makeText(context, R.string.studio_export_failed, Toast.LENGTH_SHORT).show()
+                                }
+                                saved = done
+                            }
+                        },
+                    )
+                    ShareAction(
+                        label = stringResource(R.string.share),
+                        icon = Icons.Rounded.IosShare,
+                        accent = true,
+                        enabled = canExport,
+                        modifier = Modifier.weight(1f),
+                        busy = sharing,
+                        busyLabel = busyText,
+                        onClick = {
+                            if (!renderReady || saving || sharing || exporting) return@ShareAction
+                            val format = config.exportFormat
+                            haptics.play(Haptic.Tap)
+                            sharing = true
+                            scope.launch {
+                                val send = try {
+                                    if (isVideo) {
+                                        videoFile()?.let { shareVideoIntent(context, it) }
+                                    } else {
+                                        fullImage { full ->
+                                            PlaylistPosterExportManager.cacheForSharing(
+                                                context = context, bitmap = full, playlistTitle = request.song.title, format = format,
+                                            )?.let { uri ->
+                                                PlaylistPosterExportManager.buildShareIntent(uri, request.song.title, format)
+                                            }
+                                        }
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    null
+                                } finally {
+                                    sharing = false
+                                }
+                                if (send == null) {
+                                    Toast.makeText(context, R.string.studio_export_failed, Toast.LENGTH_SHORT).show()
+                                    saved = false
+                                } else {
+                                    try {
+                                        context.startActivity(Intent.createChooser(send, context.getString(R.string.share_your_lyrics)))
+                                    } catch (_: Exception) {
+                                        Toast.makeText(context, R.string.studio_export_failed, Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
             }
         }
     }
 
-    if (showZoomPreview && image != null && !isVideo) {
+    if (showZoomPreview && renderReady && image != null) {
         LyricsFullscreenZoomDialog(
             bitmap = image!!,
             ratio = image!!.width.toFloat() / image!!.height.coerceAtLeast(1),
             description = stringResource(R.string.your_lyrics_card),
+            painter = painter,
+            timeline = timeline.takeIf { isVideo },
+            clip = clip,
+            isVideo = isVideo,
+            playing = previewPlaying,
+            replayKey = replayKey,
+            onTogglePlay = { previewPlaying = !previewPlaying },
+            onRestart = { replayKey++ },
             onDismiss = { showZoomPreview = false },
         )
     }
@@ -594,10 +642,10 @@ private fun LyricsStyleTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(if (isSelected) Color.White.copy(alpha = 0.16f) else PlainFill)
+                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
                     .border(
                         width = if (isSelected) 1.6.dp else 1.dp,
-                        color = if (isSelected) Color.White else Color.White.copy(alpha = 0.14f),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                         shape = RoundedCornerShape(16.dp),
                     )
                     .selectable(
@@ -619,13 +667,13 @@ private fun LyricsStyleTab(
                     text = title,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                 )
                 Text(
                     text = desc,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.68f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -670,224 +718,73 @@ private fun LyricsStyleMiniGraphic(style: LyricsCardStyle, modifier: Modifier = 
 private fun LyricsFormatTab(
     config: LyricsCardConfig,
     isVideo: Boolean,
+    includeAudio: Boolean,
+    audioPossible: Boolean,
+    onAudioChange: (Boolean) -> Unit,
     onRatioSelect: (LyricsCardRatio) -> Unit,
     onAlignmentSelect: (LyricsTextAlignment) -> Unit,
     onFormatSelect: (PosterExportFormat) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.sonora_canvas_ratio_title),
-            style = MaterialTheme.typography.labelLarge,
-            color = Color.White.copy(alpha = 0.8f),
-        )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.sonora_canvas_ratio_title), style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LyricsCardRatio.entries.forEach { ratio ->
-                val selected = ratio == config.ratio
-                val label = if (ratio == LyricsCardRatio.FIT) {
-                    stringResource(R.string.lyrics_canvas_ratio_fit)
-                } else {
-                    ratio.label
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (selected) Color.White else PlainFill)
-                        .clickable { onRatioSelect(ratio) }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (selected) Color.Black else Color.White,
-                    )
-                }
+                StudioChoice(if (ratio == LyricsCardRatio.FIT) stringResource(R.string.lyrics_canvas_ratio_fit) else ratio.label,
+                    ratio == config.ratio, { onRatioSelect(ratio) }, Modifier.weight(1f))
             }
         }
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = stringResource(R.string.lyrics_canvas_alignment_title),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.72f),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LyricsTextAlignment.entries.forEach { align ->
-                        val selected = align == config.alignment
-                        val label = when (align) {
-                            LyricsTextAlignment.LEFT -> stringResource(R.string.lyrics_canvas_align_left)
-                            LyricsTextAlignment.CENTERED -> stringResource(R.string.lyrics_canvas_align_centered)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (selected) Color.White else PlainFill)
-                                .clickable { onAlignmentSelect(align) }
-                                .padding(vertical = 7.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (selected) Color.Black else Color.White,
-                            )
-                        }
-                    }
-                }
+        Text(stringResource(R.string.lyrics_canvas_alignment_title), style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LyricsTextAlignment.entries.forEach { align ->
+                StudioChoice(stringResource(if (align == LyricsTextAlignment.LEFT) R.string.lyrics_canvas_align_left else R.string.lyrics_canvas_align_centered),
+                    align == config.alignment, { onAlignmentSelect(align) }, Modifier.weight(1f))
             }
-
-            if (!isVideo) {
-                Column(modifier = Modifier.weight(0.75f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = stringResource(R.string.sonora_canvas_format_title),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.72f),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PosterExportFormat.entries.forEach { fmt ->
-                            val selected = fmt == config.exportFormat
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (selected) Color.White else PlainFill)
-                                    .clickable { onFormatSelect(fmt) }
-                                    .padding(vertical = 7.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = fmt.label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) Color.Black else Color.White,
-                                )
-                            }
-                        }
-                    }
+        }
+        if (isVideo) {
+            LyricsToggleRow(stringResource(R.string.studio_video_audio), includeAudio && audioPossible, enabled = audioPossible, onChecked = onAudioChange)
+        } else {
+            Text(stringResource(R.string.sonora_canvas_format_title), style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                PosterExportFormat.entries.forEach { fmt ->
+                    StudioChoice(fmt.label, fmt == config.exportFormat, { onFormatSelect(fmt) }, Modifier.weight(1f))
                 }
             }
         }
     }
 }
 
-private val LYRICS_CUSTOM_SWATCHES = listOf(
-    0xFFFA2D48.toInt(),
-    0xFF6366F1.toInt(),
-    0xFF0EA5E9.toInt(),
-    0xFF10B981.toInt(),
-    0xFFF59E0B.toInt(),
-    0xFFEC4899.toInt(),
-)
-
 @Composable
 private fun LyricsColorsTab(
     config: LyricsCardConfig,
     motionCanvasActive: Boolean,
+    isVideo: Boolean,
+    background: ShareBackground,
+    availableSources: Set<CanvasSource>,
+    gradientAvailable: Boolean,
+    artworkSwatches: List<Int>,
+    onBackgroundSelect: (ShareBackground) -> Unit,
     onModeSelect: (PlaylistColorMode) -> Unit,
     onCustomColorChange: (Int, Boolean) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (motionCanvasActive) {
-            Text(
-                text = stringResource(R.string.lyrics_canvas_video_color_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.7f),
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PlaylistColorMode.entries.forEach { mode ->
-                val selected = mode == config.colorMode
-                val label = when (mode) {
-                    PlaylistColorMode.ARTWORK -> stringResource(R.string.sonora_canvas_color_artwork)
-                    PlaylistColorMode.SONORA_THEME -> stringResource(R.string.sonora_canvas_color_theme)
-                    PlaylistColorMode.DARK -> stringResource(R.string.sonora_canvas_color_dark)
-                    PlaylistColorMode.LIGHT -> stringResource(R.string.sonora_canvas_color_light)
-                    PlaylistColorMode.MONOCHROME -> stringResource(R.string.sonora_canvas_color_monochrome)
-                    PlaylistColorMode.CUSTOM -> stringResource(R.string.sonora_canvas_color_custom)
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (selected) Color.White else PlainFill)
-                        .clickable { onModeSelect(mode) }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (selected) Color.Black else Color.White,
-                    )
-                }
-            }
-        }
-
-        if (config.colorMode == PlaylistColorMode.CUSTOM) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LYRICS_CUSTOM_SWATCHES.forEach { argb ->
-                    val chosen = (config.customColorArgb and 0x00FFFFFF) == (argb and 0x00FFFFFF)
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(Color(argb))
-                            .border(
-                                width = if (chosen) 2.dp else 1.dp,
-                                color = if (chosen) Color.White else Color.White.copy(alpha = 0.3f),
-                                shape = CircleShape,
-                            )
-                            .clickable { onCustomColorChange(argb, false) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (chosen) {
-                            Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (isVideo) {
+            val choices = ShareBackground.entries.filter { it.source == null || it.source in availableSources }
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                choices.chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { choice ->
+                            StudioChoice(stringResource(choice.label), choice == background, { onBackgroundSelect(choice) },
+                                Modifier.weight(1f), enabled = choice.source != null || gradientAvailable)
                         }
                     }
                 }
             }
-            var hue by remember(config.customColorArgb) {
-                mutableFloatStateOf(argbToHsl(config.customColorArgb)[0])
-            }
-            Slider(
-                value = hue,
-                onValueChange = { next ->
-                    hue = next
-                    onCustomColorChange(hslToArgb(next, 0.76f, 0.44f), true)
-                },
-                onValueChangeFinished = {
-                    onCustomColorChange(hslToArgb(hue, 0.76f, 0.44f), false)
-                },
-                valueRange = 0f..360f,
-                colors = SliderDefaults.colors(
-                    thumbColor = Color(hslToArgb(hue, 0.76f, 0.50f)),
-                    activeTrackColor = Color(hslToArgb(hue, 0.76f, 0.50f)),
-                    inactiveTrackColor = Color.White.copy(alpha = 0.22f),
-                ),
-            )
+        }
+        if (motionCanvasActive) {
+            Text(stringResource(R.string.lyrics_canvas_video_color_note), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            StudioColorControls(config.colorMode, config.customColorArgb, artworkSwatches, onModeSelect, onCustomColorChange)
         }
     }
 }
@@ -969,7 +866,7 @@ private fun LyricsToggleRow(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(PlainFill)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .alpha(if (enabled) 1f else 0.45f)
             .toggleable(
                 value = checked,
@@ -984,13 +881,13 @@ private fun LyricsToggleRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.65f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -1004,6 +901,14 @@ private fun LyricsFullscreenZoomDialog(
     bitmap: Bitmap,
     ratio: Float,
     description: String,
+    painter: LyricsCardPainter?,
+    timeline: ShareTimeline?,
+    clip: CanvasArtwork?,
+    isVideo: Boolean,
+    playing: Boolean,
+    replayKey: Int,
+    onTogglePlay: () -> Unit,
+    onRestart: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
@@ -1025,14 +930,10 @@ private fun LyricsFullscreenZoomDialog(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                bitmap = remember(bitmap) { bitmap.asImageBitmap() },
-                contentDescription = description,
-                contentScale = ContentScale.Fit,
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp)
-                    .aspectRatio(ratio)
+                    .padding(18.dp)
+                    .aspectRatio(ratio, matchHeightConstraintsFirst = true)
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
@@ -1040,7 +941,27 @@ private fun LyricsFullscreenZoomDialog(
                         translationY = offset.y
                     }
                     .clip(RoundedCornerShape(16.dp)),
-            )
+            ) {
+                if (clip != null) {
+                    key(replayKey) {
+                        CanvasArtworkPlayer(canvas = clip, isPlaying = playing, modifier = Modifier.matchParentSize().blur(PREVIEW_BLUR))
+                    }
+                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = CLIP_SCRIM)))
+                }
+                CardPreview(painter, bitmap, timeline, Modifier.fillMaxSize(), playing, replayKey)
+            }
+            if (isVideo) {
+                Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)
+                    .clip(CircleShape).background(Color.Black.copy(alpha = 0.65f))) {
+                    IconButton(onClick = onTogglePlay) {
+                        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = stringResource(if (playing) R.string.studio_pause_preview else R.string.studio_play_preview), tint = Color.White)
+                    }
+                    IconButton(onClick = onRestart) {
+                        Icon(Icons.Rounded.RestartAlt, contentDescription = stringResource(R.string.studio_restart_preview), tint = Color.White)
+                    }
+                }
+            }
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier
@@ -1100,6 +1021,8 @@ private fun CardPreview(
     card: Bitmap,
     timeline: ShareTimeline?,
     modifier: Modifier,
+    playing: Boolean = true,
+    replayKey: Int = 0,
 ) {
     val description = stringResource(R.string.your_lyrics_card)
     if (painter == null || timeline == null) {
@@ -1111,9 +1034,10 @@ private fun CardPreview(
         )
         return
     }
-    var elapsedNanos by remember(painter, timeline) { mutableLongStateOf(0L) }
-    LaunchedEffect(painter, timeline) {
-        val start = withFrameNanos { it }
+    var elapsedNanos by remember(painter, timeline, replayKey) { mutableLongStateOf(0L) }
+    LaunchedEffect(painter, timeline, playing, replayKey) {
+        if (!playing) return@LaunchedEffect
+        val start = withFrameNanos { it } - elapsedNanos
         val length = (timeline.durationMs + PREVIEW_REST_MS).coerceAtLeast(1L) * 1_000_000L
         // Rasterize only at preview cadence, even on 120 Hz displays.
         while (true) withFrameNanos {
@@ -1122,7 +1046,7 @@ private fun CardPreview(
         }
     }
     val previewBitmap = remember(painter) {
-        Bitmap.createBitmap(painter.width, painter.height, Bitmap.Config.ARGB_8888)
+        painter.previewBitmap()
     }
     val previewImage = remember(previewBitmap) { previewBitmap.asImageBitmap() }
     Canvas(modifier.semantics { contentDescription = description }) {
@@ -1135,8 +1059,7 @@ private fun CardPreview(
     }
 }
 
-private const val DRAWER_SCREEN_SHARE = 0.92f
 private const val PREVIEW_REST_MS = 1_200L
 private const val CLIP_SCRIM = 0.4f
 private val PREVIEW_BLUR = 10.dp
-private val PlainFill = Color.White.copy(alpha = 0.10f)
+

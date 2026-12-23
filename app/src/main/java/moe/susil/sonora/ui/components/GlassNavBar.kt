@@ -9,12 +9,14 @@
 
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +66,8 @@ import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.playback.MusicOnlyPlayback
 import moe.susil.sonora.ui.player.PlayerDock
 import moe.susil.sonora.ui.player.rememberPlayerSkipMotion
+import moe.susil.sonora.ui.player.PlaybackLoadingGlyph
+import moe.susil.sonora.ui.player.shouldShowPlaybackLoading
 import moe.susil.sonora.ui.player.PlayerPlayPauseGlyph
 import moe.susil.sonora.ui.player.rememberPlayerPlayPauseMotion
 import moe.susil.sonora.ui.player.AndroidMusicVideo
@@ -116,6 +119,7 @@ fun GlassNavBar(
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
+    allowTransportWhileLoading: Boolean = true,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
@@ -159,6 +163,7 @@ fun GlassNavBar(
                     isInline = true,
                     isPlaying = isPlaying,
                     isLoading = isLoading,
+                    allowTransportWhileLoading = allowTransportWhileLoading,
                     animationsActive = animationsActive,
                     contentColor = contentColor,
                     onPlayPause = onPlayPause,
@@ -181,6 +186,7 @@ fun GlassNavBar(
                     isInline = false,
                     isPlaying = isPlaying,
                     isLoading = isLoading,
+                    allowTransportWhileLoading = allowTransportWhileLoading,
                     animationsActive = animationsActive,
                     contentColor = contentColor,
                     onPlayPause = onPlayPause,
@@ -303,6 +309,7 @@ private fun GlassNowPlaying(
     isInline: Boolean,
     isPlaying: Boolean,
     isLoading: Boolean,
+    allowTransportWhileLoading: Boolean,
     animationsActive: Boolean,
     contentColor: Color,
     onPlayPause: () -> Unit,
@@ -327,8 +334,8 @@ private fun GlassNowPlaying(
     )
     val isPressed by pressSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 1.04f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (isPressed && animationsActive && !reduceAnimation) 1.04f else 1f,
+        animationSpec = if (reduceAnimation || !animationsActive) snap() else spring(stiffness = Spring.StiffnessMediumLow),
         label = "accessoryPressScale",
     )
 
@@ -403,6 +410,7 @@ private fun GlassNowPlaying(
             val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
             val artWidth by animateDpAsState(
                 targetValue = if (showsPicture && !VideoThumbnails.square) ACCESSORY_ART_SIZE * (16f / 9f) else ACCESSORY_ART_SIZE,
+                animationSpec = if (reduceAnimation || !animationsActive) snap() else spring(),
                 label = "glassMiniArtWidth",
             )
             Box(
@@ -414,7 +422,7 @@ private fun GlassNowPlaying(
                     .clip(RoundedCornerShape(ACCESSORY_ART_CORNER))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                MiniPlayerArtwork(song, autoMixArtwork)
+                MiniPlayerArtwork(song, autoMixArtwork, reduceMotion = reduceAnimation)
                 if (showsPicture) {
                     AndroidMusicVideo(
                         videoId = song.videoId,
@@ -445,30 +453,33 @@ private fun GlassNowPlaying(
                     color = secondary,
                 )
             }
-            if (isLoading) {
-                Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = contentColor,
+            val showLoading = shouldShowPlaybackLoading(isLoading, isPlaying, allowTransportWhileLoading)
+            val transportEnabled = !isLoading || allowTransportWhileLoading
+            val actionLabel = stringResource(if (isPlaying) R.string.pause else R.string.play)
+            IconButton(
+                onClick = {
+                    haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                    if (!showLoading) playPauseMotion.onTap()
+                    onPlayPause()
+                },
+                enabled = transportEnabled,
+                modifier = Modifier.size(glyphSlot),
+            ) {
+                if (showLoading) {
+                    PlaybackLoadingGlyph(
+                        tint = contentColor,
+                        size = if (isInline) 18.dp else 20.dp,
                         strokeWidth = 2.dp,
-                        modifier = Modifier.size(if (isInline) 18.dp else 20.dp),
+                        actionLabel = actionLabel.takeIf { transportEnabled },
                     )
-                }
-            } else {
-                IconButton(
-                    onClick = {
-                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                        playPauseMotion.onTap()
-                        onPlayPause()
-                    },
-                    modifier = Modifier.size(glyphSlot),
-                ) {
+                } else {
                     PlayerPlayPauseGlyph(
                         motion = playPauseMotion,
                         play = Icons.Rounded.PlayArrow,
                         pause = Icons.Rounded.Pause,
                         playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
                         pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
-                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                        contentDescription = actionLabel,
                         tint = contentColor,
                         modifier = Modifier.size(glyphSize),
                     )
@@ -530,7 +541,7 @@ private val ACCESSORY_ARTIST_TRACKING = 0.35.sp
 
 /** The accessory's artwork, about Apple's 30pt at both densities, and its corner. */
 private val ACCESSORY_ART_SIZE = 30.4.dp
-private val ACCESSORY_ART_CORNER = 5.7.dp
+private val ACCESSORY_ART_CORNER = MidnightTokens.thumbnailRadius * .7f
 
 /** The expanded play glyph: its triangle about Apple's 15pt tall. */
 private val EXPANDED_GLYPH_SIZE = 29.dp

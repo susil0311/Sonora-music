@@ -30,6 +30,17 @@ class ShortLivedCacheTest {
     }
 
     @Test
+    fun removalAndClearInvalidateCachedRenditionKeys() {
+        cache.put("a", "1")
+        cache.put("b", "2")
+        cache.remove("a")
+        assertNull(cache.get("a"))
+        assertEquals("2", cache.get("b"))
+        cache.clear()
+        assertNull(cache.get("b"))
+    }
+
+    @Test
     fun aMissIsNull() {
         assertNull(cache.get("nothing"))
     }

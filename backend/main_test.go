@@ -22,6 +22,8 @@ import (
 func setupTestServer() *httptest.Server {
 	// Each test server starts with its own party-creation allowance.
 	createLimiter = newIPRateLimiter(time.Minute, config.CreateRatePerMinute, config.RateLimitMaxEntries)
+	joinLimiter = newIPRateLimiter(time.Minute, config.JoinRatePerMinute, config.RateLimitMaxEntries)
+	previewLimiter = newIPRateLimiter(time.Minute, config.PreviewRatePerMinute, config.RateLimitMaxEntries)
 	mux := http.NewServeMux()
 	registerLanding(mux)
 	mux.HandleFunc("GET /healthz", handleHealthz)
@@ -30,6 +32,7 @@ func setupTestServer() *httptest.Server {
 	mux.HandleFunc("POST /api/parties", handleCreateParty)
 	mux.HandleFunc("POST /api/parties/{code}/join", handleJoinParty)
 	mux.HandleFunc("GET /api/parties/{code}", handleGetParty)
+	mux.HandleFunc("GET /api/parties/{code}/preview", handlePreviewParty)
 	mux.HandleFunc("POST /api/parties/{code}/leave", handleLeaveParty)
 	mux.HandleFunc("POST /api/presence", handlePresence)
 	mux.HandleFunc("GET /api/stats/live", handleLiveStats)
@@ -38,7 +41,6 @@ func setupTestServer() *httptest.Server {
 	mux.HandleFunc("GET /assets/sonora-logo.png", handleSonoraLogo)
 	mux.HandleFunc("GET /.well-known/assetlinks.json", handleAndroidAssetLinks)
 	mux.HandleFunc("GET /ws/parties/{code}", handleWebSocket)
-	mux.HandleFunc("GET /ws/parties/{code}/chat", handleWebSocket)
 
 	return httptest.NewServer(corsMiddleware(mux))
 }
@@ -616,7 +618,9 @@ func TestLandingJoin(t *testing.T) {
 		"abc":     "/listen-together?invalid=code#listen",
 		"abcu12": "/invite/ABCU12",
 		"abc1234": "/listen-together?invalid=code#listen",
-		"https://example.org/invite/abcu12?x=1": "/invite/ABCU12",
+		"http://example.com/invite/abcu12?x=1": "/invite/ABCU12",
+		"https://example.org/invite/abcu12?x=1": "/listen-together?invalid=code#listen",
+		"sonora://party/u12345?server=https%3A%2F%2Fexample.org": "/listen-together?invalid=code#listen",
 		"sonora://party/u12345": "/invite/U12345",
 	} {
 		res := httptest.NewRecorder()
@@ -630,13 +634,19 @@ func TestLandingJoin(t *testing.T) {
 func TestLandingAssets(t *testing.T) {
 	mux := http.NewServeMux()
 	registerLanding(mux)
-	for _, name := range []string{"mun-andhi.webp", "screen-home.webp", "screen-integrations.webp", "screen-library.webp", "screen-pipeline.webp", "screen-player.webp", "screen-together.webp", "screen-whispers.webp", "stan.webp", "apple-canvas.mp4", "mun-andhi.mp4", "lyrics-55.mp4", "lyrics-56.mp4", "screen-player.jpg", "screen-library.jpg", "screen-pipeline.jpg", "screen-integrations.jpg", "screen-together.jpg", "screen-whispers.jpg", "apple-canvas.jpg", "mun-andhi.jpg", "screen-home.jpg", "lyrics-55.jpg", "lyrics-56.jpg", "support.svg", "stan.mp3", "stan.jpg", "availability.js", "home.css", "home.js", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
+	for _, name := range []string{"mun-andhi.webp", "screen-home.webp", "screen-integrations.webp", "screen-library.webp", "screen-pipeline.webp", "screen-player.webp", "screen-together.webp", "stan.webp", "apple-canvas.mp4", "mun-andhi.mp4", "lyrics-55.mp4", "screen-player.jpg", "apple-canvas.jpg", "lyrics-55.jpg", "support.svg", "stan.mp3", "availability.js", "experience.js", "invite-qr.js", "operations.js", "home.css", "home.js", "theme.js", "site-polish.css", "premium.css", "status.js", "invite.js", "no-script.css", "plus-jakarta.ttf", "fraunces-semibold-italic.ttf"} {
 		req := httptest.NewRequest(http.MethodGet, "/assets/site/"+name, nil)
 		req.Header.Set("Range", "bytes=0-15")
 		res := httptest.NewRecorder()
 		mux.ServeHTTP(res, req)
 		if res.Code != http.StatusPartialContent || res.Body.Len() != 16 {
 			t.Errorf("%s: got %d, %d bytes", name, res.Code, res.Body.Len())
+		}
+		if strings.HasSuffix(name, ".css") && !strings.HasPrefix(res.Header().Get("Content-Type"), "text/css") {
+			t.Errorf("%s: Content-Type = %q, want text/css", name, res.Header().Get("Content-Type"))
+		}
+		if strings.HasSuffix(name, ".js") && !strings.HasPrefix(res.Header().Get("Content-Type"), "text/javascript") {
+			t.Errorf("%s: Content-Type = %q, want text/javascript", name, res.Header().Get("Content-Type"))
 		}
 	}
 }
@@ -651,18 +661,23 @@ func TestHomeTourAndPrivacy(t *testing.T) {
 		res := httptest.NewRecorder()
 		mux.ServeHTTP(res, req)
 		body := res.Body.String()
-		for _, key := range []string{"lyrics", "canvas", "library", "home", "player", "pipeline", "integrations", "together", "whispers"} {
+		for _, key := range []string{"lyrics", "canvas", "library", "home", "player", "pipeline", "integrations", "together"} {
 			if !strings.Contains(body, `data-screen="`+key+`"`) || !strings.Contains(body, `id="`+key+`-info"`) {
 				t.Errorf("Missing tour choice or caption for %s", key)
 			}
 		}
-		if strings.Count(body, `<details class="answer"><summary>`) != 5 ||
+		if strings.Count(body, `<details class="answer"><summary>`) != 6 ||
 			!strings.Contains(body, `href="/privacy">Privacy details`) {
-			t.Error("Expected five FAQ entries and a privacy link")
+			t.Error("Expected six FAQ entries and a privacy link")
 		}
-		for _, question := range []string{"What is Sonora?", "Is it free and ad-free?", "Does it work offline?", "Is my data private?", "How do I install or update it?"} {
+		for _, question := range []string{"What is Sonora?", "Is it free and ad-free?", "Does it work offline?", "Is my data private?", "Can I start a nearby room without signing in?", "How do I install or update it?"} {
 			if !strings.Contains(body, "<summary>"+question+"</summary>") {
 				t.Errorf("Missing FAQ question %q", question)
+			}
+		}
+		for _, feature := range []string{"Sonora Recognition", "Nearby rooms", "Sonora Echo &amp; Replay", "Ringtone Studio", "development highlights", "Optional offline retry"} {
+			if !strings.Contains(body, feature) {
+				t.Errorf("Missing development feature %q in mode %s", feature, mode)
 			}
 		}
 		if strings.Count(body, `class="package" data-device="`) != 3 ||
@@ -688,6 +703,13 @@ func TestLandingPolicyLinks(t *testing.T) {
 		if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "<h1>"+title+"</h1>") {
 			t.Errorf("Expected %s at %s, got HTTP %d", title, path, page.Code)
 		}
+		if path == "/privacy" {
+			for _, detail := range []string{"Song recognition", "your network address", "Nearby listening", "Nearby connections are encrypted", "Sonora Echo, Replay and backup"} {
+				if !strings.Contains(page.Body.String(), detail) {
+					t.Errorf("Missing privacy disclosure: %q", detail)
+				}
+			}
+		}
 	}
 }
 
@@ -698,7 +720,9 @@ func TestListenTogetherPage(t *testing.T) {
 	mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/listen-together?invalid=code", nil))
 	body := res.Body.String()
 	if res.Code != http.StatusOK || !strings.Contains(body, `action="/join"`) ||
-		!strings.Contains(body, "Enter a six-character room code") || strings.Contains(body, "screen-home.webp") {
+		!strings.Contains(body, "Enter a six-character room code") ||
+		!strings.Contains(body, `id="nearby-guide"`) || !strings.Contains(body, "Nearby invitations must be opened in the app") ||
+		strings.Contains(body, "screen-home.webp") {
 		t.Error("Expected a dedicated room form with validation feedback")
 	}
 }
@@ -823,3 +847,36 @@ func TestLeavingEndsTheSocketsControl(t *testing.T) {
 		t.Fatalf("a member who left still paused the party")
 	}
 }
+
+func TestReadinessAndStatus(t *testing.T) {
+	mux := http.NewServeMux()
+	registerLanding(mux)
+	draining.Store(false)
+	t.Cleanup(func(){ draining.Store(false) })
+	res := httptest.NewRecorder()
+	mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	if res.Code != 200 || !strings.Contains(res.Body.String(), `"ok":true`) { t.Fatal(res.Body.String()) }
+	res = httptest.NewRecorder()
+	mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/status", nil))
+	if res.Code != 200 || !strings.Contains(res.Body.String(), "Listen Together is available") { t.Fatal(res.Body.String()) }
+	draining.Store(true)
+	res = httptest.NewRecorder()
+	mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	if res.Code != 503 || !strings.Contains(res.Body.String(), `"ok":false`) { t.Fatal(res.Body.String()) }
+	res = httptest.NewRecorder()
+	handleCreateParty(res, httptest.NewRequest(http.MethodPost, "/api/parties", nil))
+	if res.Code != 503 { t.Fatalf("Expected HTTP 503 during shutdown, got %d", res.Code) }
+}
+
+func TestPublicPreviewRateLimit(t *testing.T) {
+	old := previewLimiter
+	previewLimiter = newIPRateLimiter(time.Minute, 1, 100)
+	t.Cleanup(func(){previewLimiter = old})
+	req := httptest.NewRequest(http.MethodGet, "/invite/ZZZZZZ", nil)
+	res := httptest.NewRecorder()
+	handleInviteLanding(res, req)
+	res = httptest.NewRecorder()
+	handleInviteLanding(res, req)
+	if res.Code != 429 || res.Header().Get("Retry-After") != "60" { t.Fatalf("Expected invite preview limit, got %d", res.Code) }
+}
+

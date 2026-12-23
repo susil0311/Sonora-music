@@ -385,7 +385,7 @@ private fun estimateAverageLuminance(bitmap: Bitmap): Double {
     return if (count == 0) 0.2 else total / count
 }
 
-private fun sampleSignature(bitmap: Bitmap): Long {
+internal fun sampleSignature(bitmap: Bitmap): Long {
     val w = bitmap.width
     val h = bitmap.height
     if (w <= 0 || h <= 0) return 0L

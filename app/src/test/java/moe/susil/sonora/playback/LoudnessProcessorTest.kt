@@ -102,4 +102,15 @@ class LoudnessProcessorTest {
         proc.process(settled)
         assertEquals(0.4f, peak(settled, fromFrame = 3000), 0.01f)
     }
+    @Test
+    fun invalidNormalizationGainOrTrimCannotPoisonSamples() {
+        for (invalid in listOf(Float.NaN, Float.POSITIVE_INFINITY, -1f, 0f)) {
+            val block = sine(0.8f)
+            val before = block.samples.copyOf()
+            val proc = processor(mapOf("a" to invalid)).apply { track("a", null) }
+            proc.setBlendTrim(Float.NaN)
+            proc.process(block)
+            assertArrayEquals(before, block.samples, 0f)
+        }
+    }
 }

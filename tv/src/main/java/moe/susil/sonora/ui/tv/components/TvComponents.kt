@@ -57,6 +57,7 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import moe.susil.sonora.data.model.artworkAt
+import moe.susil.sonora.ui.tv.theme.TvColors
 import moe.susil.sonora.ui.tv.theme.TvGlass
 import moe.susil.sonora.ui.tv.theme.TvType
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +75,7 @@ private val cardColorCache = androidx.collection.LruCache<String, Color>(300)
  * the app's shared loader, so the disk cache already holding the cover serves it.
  */
 @Composable
-fun rememberDominantCardColor(artworkUrl: String?, defaultColor: Color = Color(0xFF2C2D31)): Color {
+fun rememberDominantCardColor(artworkUrl: String?, defaultColor: Color = Color(0xFF232327)): Color {
     val context = LocalContext.current
     var color by remember(artworkUrl) {
         mutableStateOf(artworkUrl?.let { cardColorCache.get(it) } ?: defaultColor)
@@ -127,7 +128,7 @@ private fun sampleDominantColor(bitmap: Bitmap): Color {
             weight += w
         }
     }
-    if (weight == 0L) return Color(0xFF2C2D31)
+    if (weight == 0L) return Color(0xFF232327)
     val hsv = FloatArray(3)
     android.graphics.Color.RGBToHSV((r / weight).toInt(), (g / weight).toInt(), (b / weight).toInt(), hsv)
     hsv[1] = (hsv[1] * 1.3f).coerceIn(0.30f, 0.80f)
@@ -405,7 +406,7 @@ fun TvDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = progress }
-                .background(Color(0xF2111113)),
+                .background(TvColors.BackgroundElevated.copy(alpha = 0.95f)),
             contentAlignment = Alignment.Center,
         ) {
             Column(

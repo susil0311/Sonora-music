@@ -1,6 +1,8 @@
 package moe.susil.sonora
 
 import android.app.Application
+import android.app.ActivityManager
+import android.content.Context
 import androidx.annotation.OptIn
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -47,6 +49,7 @@ import moe.susil.sonora.download.Downloads
 import moe.susil.sonora.download.PlaylistSync
 import androidx.work.Configuration
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.concurrent.thread
@@ -68,6 +71,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        AppIcon.migrateLegacySelection(this)
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()
@@ -128,11 +132,8 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         val backgroundInit = thread(name = "startup-init") {
             SourceRegistry.init(this)
             AndroidStreamHooks.initInnerTubeX(this)
-            // Its own directory: canvas clips are looping video, not audio, and
-            // belong in a cache AudioCache's own limit and eviction policy were
-            // never sized for. See CanvasCache's doc for why this one exists at
-            // all — it is the fix for canvas clips re-fetching the same few
-            // seconds of video from the network on every loop.
+            // Register only the context; the video cache opens on its first
+            // data-source request, rather than competing with startup IO.
             CanvasCache.init(this)
         }
         // Migration-safe: an old single cookie becomes the first encrypted
@@ -157,6 +158,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        moe.susil.sonora.data.RecommendationPreferences.init(this, authStore)
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.
         ScrobbleRetry.install(this)
@@ -210,22 +212,10 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         // suspend call chain that reaches it (a track's canvas lookup) has
         // one to hand — see SpotifyToken's doc for why.
         SpotifyToken.init(this)
-        // A sideloaded update is just a new APK over the old one, so app data —
-        // including whatever the old build left in the image cache — survives
-        // it untouched. Wipe that on the first launch of a higher versionCode so
-        // a format change between builds can't serve stale bytes.
-        //
-        // The song cache is deliberately *not* wiped here any more. It is the
-        // Cached songs folder and what plays offline, and clearing it on every
-        // update is what made the whole folder disappear overnight whenever a
-        // new build was installed. A build that really does change its keys or
-        // its bytes says so through AudioCache's own cache format instead.
-        if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
-            SingletonImageLoader.get(this).let { loader ->
-                loader.memoryCache?.clear()
-                loader.diskCache?.clear()
-            }
-        }
+        // Record the installed version, but keep ordinary artwork across updates.
+        // Coil keys its cached content by request; if a future release changes
+        // the on-disk format it can explicitly migrate the image cache directory.
+        AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)
         recordInit.join()
         // Deliberately still on the main thread: init registers a lifecycle
         // observer, and Android refuses addObserver off it. The join above is
@@ -248,6 +238,9 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         // thread, because deleting files is not something the first frame should
         // wait for, and the age guard means nothing in flight can match.
         CoroutineScope(Dispatchers.IO).launch {
+            // Large libraries can enumerate directories and artwork files for
+            // seconds. Let the first screen and initial audio open settle first.
+            delay(5_000L)
             Downloads.reclaimOrphanedPackages(this@SonoraApplication)
             Downloads.reclaimOrphanedArtwork(this@SonoraApplication)
         }
@@ -294,6 +287,10 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
      * Naming a directory alongside it keeps that cache somewhere identifiable
      * rather than in the process's temp dir.
      */
+    private val lowRamDevice: Boolean by lazy {
+        (getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+    }
+
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             // Covers on the WebDAV server need the credential or every one
@@ -316,7 +313,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
             }
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizePercent(context, 0.20)
+                    .maxSizePercent(context, if (lowRamDevice) 0.10 else 0.20)
                     .build()
             }
             .diskCache {
@@ -327,7 +324,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
             }
             // Covers arriving with a hard cut read as the list flickering as
             // it scrolls; a short fade reads as them developing.
-            .crossfade(200)
+            .crossfade(if (lowRamDevice) 0 else 200)
             .allowHardware(!emulatedGpu)
             .build()
 

@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +29,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.toPath
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import moe.susil.sonora.ui.rememberIsForeground
 import kotlinx.coroutines.coroutineScope
@@ -34,6 +38,35 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sqrt
+
+/**
+ * Buffering after a play request (or while a scheduled room start owns the
+ * transport) shows the old spinner. Pausing restores the play glyph immediately,
+ * even if the media source is still filling its buffer.
+ */
+fun shouldShowPlaybackLoading(
+    isLoading: Boolean,
+    playRequested: Boolean,
+    transportAllowed: Boolean,
+): Boolean = isLoading && (playRequested || !transportAllowed)
+
+/** The same loading affordance at the different player control sizes. */
+@Composable
+fun PlaybackLoadingGlyph(
+    tint: Color,
+    size: Dp,
+    strokeWidth: Dp,
+    actionLabel: String? = null,
+) {
+    CircularProgressIndicator(
+        color = tint,
+        strokeWidth = strokeWidth,
+        modifier = Modifier.size(size).then(
+            if (actionLabel != null) Modifier.semantics { contentDescription = actionLabel }
+            else Modifier,
+        ),
+    )
+}
 
 /** Geometry precision, not Apple animation parameters. No optical recentering. */
 private object MorphGeometry {

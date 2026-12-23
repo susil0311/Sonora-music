@@ -73,6 +73,7 @@ internal fun AlbumSleeve(
     song: Song,
     labelTint: Color,
     spinning: Boolean,
+    motionActive: Boolean,
     progress: () -> Float?,
     revealProgress: () -> Float,
     closeProgress: () -> Float,
@@ -80,7 +81,7 @@ internal fun AlbumSleeve(
 ) {
     val colors = sessionsColors
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val sleeve = minOf(168.dp, maxWidth / 1.47f, maxHeight)
+        val sleeve = minOf(218.dp, maxWidth / 1.47f, maxHeight)
         val reveal = sleeve * 0.43f
         val shape = RoundedCornerShape(9.dp)
         Box(
@@ -92,7 +93,7 @@ internal fun AlbumSleeve(
             },
         ) {
             VinylRecord(
-                song.videoId, labelTint, spinning,
+                song.videoId, labelTint, spinning, motionActive,
                 Modifier.size(sleeve * 0.97f).align(Alignment.CenterStart).graphicsLayer {
                     val insertion = (closeProgress() / 0.67f).coerceIn(0f, 1f)
                     translationX = (reveal.toPx() + sleeve.toPx() * 0.03f) * revealProgress() * (1f - insertion)
@@ -115,7 +116,7 @@ internal fun AlbumSleeve(
                     .background(colors.panel),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(SfIcons.MusicNote, null, Modifier.size(30.dp), tint = colors.mutedRose)
+                Icon(SfIcons.MusicNote, null, Modifier.size(minOf(32.dp, sleeve * 0.24f)), tint = colors.mutedRose)
                 song.artworkAt(CARD_ART_PX)?.let { artwork ->
                     AsyncImage(
                         model = artwork,
@@ -130,13 +131,13 @@ internal fun AlbumSleeve(
 }
 
 @Composable
-private fun VinylRecord(id: String, tint: Color, spinning: Boolean, modifier: Modifier) {
+private fun VinylRecord(id: String, tint: Color, spinning: Boolean, motionActive: Boolean, modifier: Modifier) {
     var angle by rememberSaveable(id) { mutableFloatStateOf(0f) }
     val labelTint = rememberUpdatedState(tint)
     var speed by remember(id) { mutableFloatStateOf(0f) }
     val reduced = rememberMixtapeReduceMotion()
-    LaunchedEffect(id, spinning, reduced) {
-        if (reduced) {
+    LaunchedEffect(id, spinning, reduced, motionActive) {
+        if (reduced || !motionActive) {
             speed = 0f
             return@LaunchedEffect
         }
@@ -146,7 +147,9 @@ private fun VinylRecord(id: String, tint: Color, spinning: Boolean, modifier: Mo
             withFrameNanos { frame ->
                 val seconds = (frame - previous).coerceIn(0L, 50_000_000L) / 1_000_000_000f
                 speed = (speed + seconds * (if (spinning) 2.5f else -3f)).coerceIn(0f, 1f)
-                angle = (angle + seconds * 24f * speed) % 360f
+                // Slow enough for the sleeve to stay readable; visibly turns
+                // without the record becoming a distracting fast spinner.
+                angle = (angle + seconds * 48f * speed) % 360f
                 previous = frame
             }
         }
@@ -222,7 +225,7 @@ internal fun HiddenSessionsConfirmation(reduceMotion: Boolean, onDismiss: () -> 
             outline.join()
             fill.animateTo(1f, tween(160))
         }
-        val hold = 3_000L
+        val hold = 2_500L
         delay(accessibility?.calculateRecommendedTimeoutMillis(
             hold, containsIcons = true, containsText = true, containsControls = true,
         ) ?: hold)

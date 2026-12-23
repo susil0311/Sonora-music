@@ -230,8 +230,10 @@ object InnerTubeXResolver {
      * ask is then [AudioQuality.HIGH] — highest bitrate wins — since AUTO's
      * scoring would happily settle for 251. Signed out, InnerTubeX ignores it.
      *
-     * Signed in without Premium audio, an ordinary song is asked of the
-     * signed-in WEB_REMIX first: see [signedInFirst].
+     * Ordinary songs use InnerTubeX's normal client order, as on the main
+     * branch. Keep the account available for tracks that genuinely require
+     * login, but do not force a WEB_REMIX/PoToken request ahead of a direct
+     * stream for every signed-in listener.
      *
      * [anonymousOnly] keeps the ask to clients that can't carry the account
      * ([ACCOUNT_CLIENT_IDS]), for a second ask running beside one that may be
@@ -281,24 +283,9 @@ object InnerTubeXResolver {
             ) ?: return null
             return remember(videoId, named)
         }
-        if (signedInFirst(premiumOpus, uploaded, excludedClients)) {
-            val signedIn = try {
-                extractor.extract(
-                    videoId = videoId,
-                    hints = hints.copy(playbackClientOverrideId = SIGNED_IN_CLIENT),
-                    excludedClients = excludedClients,
-                    audioQuality = audioQuality,
-                    clientPlaybackNonce = generateClientPlaybackNonce(),
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                TrackLog.d(TAG, "signed-in $SIGNED_IN_CLIENT found nothing for $videoId: ${e.message}", about = videoId)
-                null
-            }
-            if (signedIn != null && signedIn.sabrBootstrap == null) return remember(videoId, signedIn)
-            onSignedInFirstFailed()
-        }
+        // No preliminary named-client request for normal playback. The
+        // extractor can pick its fast direct client immediately, while its
+        // hints still select the appropriate account client for Premium or uploads.
         val stream = extractor.extract(
             videoId = videoId,
             hints = hints,
@@ -325,58 +312,6 @@ object InnerTubeXResolver {
         if (minted.size >= MAX_REMEMBERED) minted.clear()
         minted[extracted.url] = extracted
         return extracted
-    }
-
-    // ---- Signed in first ----------------------------------------------------
-
-    /** Signed-in asks that found nothing or whose link was refused, in a row. */
-    @Volatile
-    private var signedInFailures = 0
-
-    /** Until when ([MonotonicClock]) ordinary songs skip the signed-in ask. */
-    @Volatile
-    private var signedInPausedUntil = 0L
-
-    /**
-     * Whether to ask the signed-in [SIGNED_IN_CLIENT] before InnerTubeX's usual
-     * order.
-     *
-     * Left alone, InnerTubeX asks for an ordinary song with the anonymous
-     * clients first (VISIONOS, ANDROID_VR, iOS), which can't carry an account
-     * at all, and reaches the web clients, which can, only when those fail.
-     * Premium audio, uploads and explicit or age-gated tracks already go
-     * signed in first; this does the same for everything else a signed-in
-     * listener plays. Naming the client is the only way to ask for that:
-     * InnerTubeX has no hint meaning "prefer the account".
-     *
-     * Not tried when the client has already been refused for this track. After
-     * [SIGNED_IN_FAILURE_LIMIT] failures in a row it is paused for
-     * [SIGNED_IN_PAUSE_MS]. A free account's WEB_REMIX links can be refused past
-     * the first megabyte, and every track shouldn't pay a request for that.
-     */
-    private fun signedInFirst(premiumOpus: Boolean, uploaded: Boolean, excludedClients: Set<String>): Boolean =
-        !premiumOpus && !uploaded &&
-            !Innertube.cookie.isNullOrBlank() &&
-            excludedClients.none(::isSignedInClient) &&
-            MonotonicClock.nowMs() >= signedInPausedUntil
-
-    private fun isSignedInClient(profileId: String): Boolean =
-        profileId == SIGNED_IN_CLIENT || profileId.startsWith("${SIGNED_IN_CLIENT}__")
-
-    /**
-     * How a probe of a link from [profileId] went, so the signed-in ask learns
-     * when the account's links are refused. Other clients' links say nothing about it.
-     */
-    fun onProbed(profileId: String, playable: Boolean) {
-        if (!isSignedInClient(profileId)) return
-        if (playable) signedInFailures = 0 else onSignedInFirstFailed()
-    }
-
-    private fun onSignedInFirstFailed() {
-        if (++signedInFailures < SIGNED_IN_FAILURE_LIMIT) return
-        signedInFailures = 0
-        signedInPausedUntil = MonotonicClock.nowMs() + SIGNED_IN_PAUSE_MS
-        TrackLog.w(TAG, "signed-in $SIGNED_IN_CLIENT failed $SIGNED_IN_FAILURE_LIMIT times in a row; anonymous first for a while")
     }
 
     /** A music video's picture: a video-only stream, and the identity its fetch has to wear. */
@@ -507,9 +442,6 @@ object InnerTubeXResolver {
     fun onSessionChanged() {
         excluded.clear()
         minted.clear()
-        // Another account, or none: what the last one's signed-in asks met says nothing of it.
-        signedInFailures = 0
-        signedInPausedUntil = 0L
         // A new cookie or visitor means a new player config and PoToken binding.
         if (prefs != null) warm(0)
         _sessionGeneration.update { it + 1 }
@@ -543,15 +475,10 @@ object InnerTubeXResolver {
      */
     const val VISIONOS_CLIENT = "VISIONOS_0_1"
 
-    /** The signed-in client an ordinary song is asked of first: YouTube Music's own web app. */
-    private const val SIGNED_IN_CLIENT = "WEB_REMIX"
-    private const val SIGNED_IN_FAILURE_LIMIT = 3
-
     /** Every client in InnerTubeX's catalog that sends the account's cookie when there is one. */
     private val ACCOUNT_CLIENT_IDS: Set<String> by lazy {
         PlaybackClientCatalog.manifests.filter { it.client.loginSupported }.mapTo(HashSet()) { it.id }
     }
-    private const val SIGNED_IN_PAUSE_MS = 30 * 60 * 1000L
     private const val MAX_REMEMBERED = 64
     /** Off the cold-start path; the first tap on a track is rarely sooner. */
     private const val WARM_DELAY_MS = 2_000L

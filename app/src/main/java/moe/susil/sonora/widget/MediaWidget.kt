@@ -188,7 +188,8 @@ abstract class MediaWidget : AppWidgetProvider() {
             fallbackWidthDp: Int,
         ) {
             val size = measure(context, manager, id, fallbackWidthDp)
-            val cached = MediaWidgetArt.peek(key, size.widthPx, size.heightPx, size.bandPx)
+            val palette = WidgetAppearance.get(context)
+            val cached = MediaWidgetArt.peek(key, size.widthPx, size.heightPx, size.bandPx, palette)
             if (cached == null) {
                 // The picture still has to be drawn, and that can mean a network
                 // fetch. Push the transport now so a tap is answered in a frame;
@@ -214,6 +215,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                 bandPx = size.bandPx,
                 key = key,
                 cornerRadiusPx = size.cornerRadiusPx,
+                palette = palette,
             )
             lastArt[id] = art
             manager.push(id, views(context, snapshot, size, art))

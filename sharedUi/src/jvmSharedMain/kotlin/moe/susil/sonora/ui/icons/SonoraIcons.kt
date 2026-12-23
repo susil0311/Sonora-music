@@ -237,6 +237,9 @@ object SonoraIcons {
             name = "bc_tab_radio",
             defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f,
+        ).addGroup(
+            pivotX = 12f, pivotY = 12f,
+            scaleX = 0.9f, scaleY = 0.9f,
         ).addPath(
             pathData = addPathNodes(
                 "M0,12C0,14.94 1.09,17.67 3.02,19.7C3.4,20.11 3.98,20.1 4.31,19.71C4.64,19.36 4.58,18.84 4.21,18.44C2.6,16.75 1.73,14.48 1.73,12C1.73,9.52 2.6,7.25 4.21,5.56C4.58,5.16 4.64,4.64 4.31,4.28C3.98,3.9 3.4,3.89 3.02,4.3C1.09,6.34 0,9.06 0,12Z" +
@@ -248,7 +251,7 @@ object SonoraIcons {
                     "M10.24,12.02C10.24,12.96 11.06,13.75 12.02,13.75C12.97,13.75 13.76,12.96 13.76,12C13.76,11.03 12.99,10.23 12.02,10.23C11.04,10.23 10.24,11.05 10.24,12.02Z",
             ),
             fill = stroke,
-        ).build()
+        ).clearGroup().build()
     }
 
     /** A filled glyph outline in the 512-unit em box — see [TabExplore]. */
