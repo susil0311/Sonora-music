@@ -104,7 +104,7 @@ import kotlin.math.sin
 
 private val PopupShape = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.cardRadius)
 private val ScrimColor = Color.Black.copy(alpha = 0.6f)
-private val PopupColor = Color(0xFF0D0D0D)
+private val PopupColor = moe.susil.sonora.ui.theme.MidnightTokens.darkBackground
 private val PopupMaxWidth = 480.dp
 
 /** The decks' geometry: the whole well, each deck, and the gap between them. */
@@ -125,8 +125,8 @@ private class WaveColors(val low: Color, val mid: Color, val high: Color)
 private val DefaultWaveColors = WaveColors(LowColor, MidColor, HighColor)
 private val FrameColor = Color(0xFF3A9BDC)
 private val FaderColor = Color(0xFFF2C230)
-private val PanelColor = Color(0xFF1E1E1E)
-private val ChipColor = Color(0xFF2A2A2A)
+private val PanelColor = moe.susil.sonora.ui.theme.MidnightTokens.darkSurfaceElevated
+private val ChipColor = moe.susil.sonora.ui.theme.MidnightTokens.darkSurfaceHigh
 private val SecondaryText = Color.White.copy(alpha = 0.55f)
 
 /**
@@ -338,8 +338,9 @@ private fun DeckHeader(deck: MixDeck, sweep: State<Float>, modifier: Modifier = 
                 Text(
                     text = deck.title,
                     color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -347,7 +348,7 @@ private fun DeckHeader(deck: MixDeck, sweep: State<Float>, modifier: Modifier = 
                 Text(
                     text = deck.artist,
                     color = SecondaryText,
-                    fontSize = 13.sp,
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -367,7 +368,7 @@ private fun DeckHeader(deck: MixDeck, sweep: State<Float>, modifier: Modifier = 
                         Text(
                             text = formatDeckDuration(deck.durationMs),
                             color = SecondaryText,
-                            fontSize = 13.sp,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                         )
                     }
                 }
@@ -386,8 +387,9 @@ private fun DeckNumbers(deck: MixDeck) {
             Text(
                 text = stringResource(Res.string.mix_view_bpm, deck.bpm.roundToInt()),
                 color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
+                style = androidx.compose.material3.MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Medium,
+                ),
             )
             Spacer(Modifier.height(5.dp))
         }
@@ -395,9 +397,10 @@ private fun DeckNumbers(deck: MixDeck) {
             camelotOf(deck.key)?.let { camelot ->
                 Text(
                     text = camelot.code,
-                    color = Color(0xFF151515),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    color = moe.susil.sonora.ui.theme.MidnightTokens.darkBackground,
+                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                    ),
                     modifier = Modifier
                         .clip(RoundedCornerShape(4.dp))
                         .background(camelot.color)
@@ -408,7 +411,7 @@ private fun DeckNumbers(deck: MixDeck) {
             Text(
                 text = formatDeckDuration(deck.durationMs),
                 color = SecondaryText,
-                fontSize = 13.sp,
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
             )
         }
     }
@@ -477,8 +480,9 @@ private fun MixDecks(view: MixTransitionView, progress: State<Float>, live: Bool
                         else -> stringResource(Res.string.mix_view_bars, bars)
                     },
                     color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    style = androidx.compose.material3.MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                    ),
                 )
             }
         }

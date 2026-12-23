@@ -63,9 +63,9 @@ fun QueueActionNoticeHost(
     ) { current ->
         if (current != null) {
             Surface(
-                color = if (hazeState != null) Color.Transparent else Color(0xFF282828),
+                color = if (hazeState != null) Color.Transparent else moe.susil.sonora.ui.theme.MidnightTokens.darkSurfaceFocused,
                 contentColor = Color.White,
-                shape = RoundedCornerShape(if (hazeState != null) 16.dp else 5.dp),
+                shape = RoundedCornerShape(if (hazeState != null) moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius else moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius),
                 shadowElevation = if (hazeState != null) 0.dp else 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()

@@ -148,7 +148,7 @@ fun Modifier.lightweightLiquidGlass(
     val glassTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
         Color(0xFFFAFAFA)
     } else {
-        Color(0xFF121212)
+        moe.susil.sonora.ui.theme.MidnightTokens.darkBackground
     }
     val shapeProvider = ShapeProvider { shape }
 
@@ -235,7 +235,7 @@ fun Modifier.liquidGlass(
     val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
         Color(0xFFFAFAFA)
     } else {
-        Color(0xFF121212)
+        moe.susil.sonora.ui.theme.MidnightTokens.darkBackground
     }
     val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
 

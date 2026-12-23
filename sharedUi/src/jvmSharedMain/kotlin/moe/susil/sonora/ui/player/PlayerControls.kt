@@ -1747,8 +1747,9 @@ private fun PillSegment(
                         Text(
                             text = trailingLabel,
                             color = tint,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                            ),
                         )
                     }
                 }
@@ -1756,8 +1757,9 @@ private fun PillSegment(
                 Text(
                     text = label,
                     color = tint,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                    ),
                 )
             }
         }
@@ -1981,8 +1983,9 @@ private fun BottomGlyph(
             Text(
                 text = label,
                 color = tint,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                ),
                 modifier = glyphChrome,
             )
         }
