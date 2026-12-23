@@ -396,10 +396,6 @@ fun DetailScreen(
      * [ArtworkPalette] so it reads as this page rather than a sheet over it.
      */
     reorder: (@Composable (ArtworkPalette) -> Unit)? = null,
-    /** Downloads the current online album or playlist straight from the hero header. */
-    onDownloadRelease: ((List<Song>) -> Unit)? = null,
-    /** Shares the current online album or playlist link straight from the hero header. */
-    onShareRelease: (() -> Unit)? = null,
 ) {
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
     // A folder keeps its own sort — the one its top bar menu sets — rather
@@ -667,8 +663,6 @@ fun DetailScreen(
                         onArtistClick = onArtistClick.takeIf { folder == null },
                         onToggleLibrary = onToggleLibrary,
                         onDownloadAll = folder?.onDownload?.let { download -> { download(songs) } },
-                        onDownloadRelease = onDownloadRelease?.let { download -> { download(playable) } },
-                        onShareRelease = onShareRelease,
                     )
                 }
             }
@@ -1091,10 +1085,6 @@ private fun ReleaseHeader(
     onToggleLibrary: (() -> Unit)?,
     /** The Cached songs folder's: saves every track on it to Downloads. Null hides it. */
     onDownloadAll: (() -> Unit)? = null,
-    /** Downloads the current online album or playlist straight from the hero header. */
-    onDownloadRelease: (() -> Unit)? = null,
-    /** Shares the current online album or playlist link straight from the hero header. */
-    onShareRelease: (() -> Unit)? = null,
 ) {
     val (credit, meta) = page.headerLines(songs.size, songs.playtime())
     // Every row on a release carries the same credit — see [pageCredit] — so
@@ -1348,99 +1338,10 @@ private fun ReleaseHeader(
                 )
             }
         }
-        val showDownloadChip = canPlay && onDownloadRelease != null && (!page.browseId.startsWith("local:") || page.browseId.startsWith("local:playlist:sp_local_"))
-        val showShareChip = onShareRelease != null && !page.browseId.startsWith("local:")
-        if (showDownloadChip || showShareChip) {
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier
-                    .widthIn(max = RELEASE_ACTIONS_MAX_WIDTH)
-                    .padding(horizontal = HEADER_GUTTER),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (showDownloadChip) {
-                    SecondaryHeaderChip(
-                        icon = SonoraIcons.Download,
-                        label = stringResource(R.string.download),
-                        palette = palette,
-                        onClick = onDownloadRelease!!,
-                    )
-                }
-                if (showShareChip) {
-                    SecondaryHeaderChip(
-                        icon = SonoraIcons.Share,
-                        label = stringResource(R.string.share),
-                        palette = palette,
-                        onClick = onShareRelease!!,
-                    )
-                }
-            }
-        }
         if (page.type == BrowseType.PLAYLIST) {
             page.description?.takeIf { it.isNotBlank() }?.let { description ->
                 PlaylistDescriptionBlock(description, palette)
             }
-        }
-    }
-}
-
-@Composable
-private fun SecondaryHeaderChip(
-    icon: ImageVector,
-    label: String,
-    palette: ArtworkPalette,
-    onClick: () -> Unit,
-) {
-    val haptics = rememberHaptics()
-    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && !reduced) 0.95f else 1f,
-        animationSpec = if (reduced) androidx.compose.animation.core.snap() else spring(stiffness = 700f),
-        label = "secondaryHeaderChipScale",
-    )
-    Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = {
-                    haptics.play(Haptic.Tap)
-                    onClick()
-                },
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier
-                .height(36.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clip(CircleShape)
-                .background(palette.onBackground.copy(alpha = 0.08f))
-                .border(0.75.dp, palette.onBackground.copy(alpha = 0.14f), CircleShape)
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = palette.onBackground,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = palette.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

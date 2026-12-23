@@ -4076,46 +4076,6 @@ private fun SonoraApp(
                                 } else {
                                     null
                                 },
-                                onDownloadRelease = if (
-                                    (page.type == BrowseType.ALBUM || page.type == BrowseType.PLAYLIST) &&
-                                    (!page.browseId.startsWith("local:") || page.browseId.startsWith("local:playlist:sp_local_"))
-                                ) {
-                                    { downloadSongs ->
-                                        if (downloadSongs.isNotEmpty()) {
-                                            startDownload(
-                                                downloadSongs,
-                                                DownloadTarget(
-                                                    id = page.browseId,
-                                                    title = page.title,
-                                                    subtitle = page.subtitle,
-                                                    thumbnailUrl = page.thumbnailUrl,
-                                                    playlist = page.type == BrowseType.PLAYLIST,
-                                                ),
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    null
-                                },
-                                onShareRelease = if (
-                                    !page.browseId.startsWith("local:") &&
-                                    (page.type == BrowseType.ALBUM || page.type == BrowseType.PLAYLIST)
-                                ) {
-                                    {
-                                        val url = if (page.type == BrowseType.PLAYLIST) {
-                                            "https://music.youtube.com/playlist?list=${page.browseId.removePrefix("VL")}"
-                                        } else {
-                                            "https://music.youtube.com/browse/${page.browseId}"
-                                        }
-                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, url)
-                                        }
-                                        context.startActivity(Intent.createChooser(sendIntent, page.title))
-                                    }
-                                } else {
-                                    null
-                                },
                             )
                         } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
                             TAB_HOME -> HomeScreen(
