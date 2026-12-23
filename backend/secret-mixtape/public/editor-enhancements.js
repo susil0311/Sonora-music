@@ -88,7 +88,7 @@
     } else {
       line(body,'small',label('sessions_private_collection'));
       line(body,'h3',label('sessions_heading_first')+' '+label('sessions_heading_second'));
-      line(body,'p',els.subtitle.value || 'A little piece of my playlist.');
+      line(body,'p',els.subtitle.value.trim() || els.subtitle.placeholder);
       const track = state.tracks[previewIndex];
       const id = videoIdOf(track?.videoId);
       const art = id ? image('https://i.ytimg.com/vi/'+id+'/mqdefault.jpg','preview-art') : null;
@@ -103,9 +103,12 @@
         line(body,'div',label('sessions_play_track'),'preview-action');
         line(body,'small',label('secret_mixtape_previous_track')+' · '+label('secret_mixtape_next_track'));
       } else {
-        line(body,'p',els.title.value);
-        line(body,'p',track?.note||els.intro.value||label('sessions_note_fallback'));
-        line(body,'small',els.caption.value);
+        if (previewIndex === 0) {
+          line(body,'p',els.title.value);
+          line(body,'p',els.intro.value.trim() || els.intro.placeholder);
+          line(body,'small',els.caption.value);
+        }
+        line(body,'p',track?.note?.trim() || defaultTrackNote(track));
         line(body,'div',label('secret_mixtape_keep'),'preview-action');
       }
     }

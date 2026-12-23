@@ -46,8 +46,8 @@ let readInFlight = null;
 
 const DEFAULT_MIXTAPE = {
   title: '',
-  subtitle: 'A little piece of my playlist.',
-  intro: 'I was supposed to keep these songs a secret. But I think I can trust you.',
+  subtitle: 'You weren’t supposed to find this, cutie.',
+  intro: 'My developer told me to keep his favourites a secret. But your taste is immaculate, so I’ll make an exception.',
   caption: '',
   labels: {},
   shuffleAfter: 3,

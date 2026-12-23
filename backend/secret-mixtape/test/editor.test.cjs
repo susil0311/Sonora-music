@@ -59,6 +59,11 @@ test('editor publishes all controls and reloads through the API', async t => {
   vm.runInContext(read('mixtape-format.js'), sandbox);
   await vm.runInContext(read('editor.js'), sandbox);
   assert.equal(elements.tracks.children.length, 5);
+  assert.equal(elements.subtitle.value, 'You weren’t supposed to find this, cutie.');
+  assert.equal(elements.intro.value, 'My developer told me to keep his favourites a secret. But your taste is immaculate, so I’ll make an exception.');
+  assert.match(html, /placeholder="Oh, you really want the tea\?"/);
+  assert.match(html, /placeholder="Deal\. You’re my favourite partner in musical crime\. 🤫"/);
+  assert.match(elements.tracks.children[0].innerHTML, /He has a soft spot\. I have the musical receipts\./);
   const links = {
     sessions_creator_telegram: 'https://t.me/sonora',
     sessions_creator_instagram: 'https://instagram.com/sonora.music/',

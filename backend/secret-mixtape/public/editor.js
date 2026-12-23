@@ -116,6 +116,18 @@ function setStatus(msg, isError = false) {
   els.status.className = isError ? 'status err' : 'status';
 }
 
+const DEFAULT_TRACK_NOTES = Object.freeze({
+  '_Z6wxp-WPjw': 'He has a soft spot. I have the musical receipts.',
+  'lkMHudxfO0M': 'Some melodies say more than words ever could.',
+  '-nBQFsq9UjQ': 'For the moments you wish would last a little longer.',
+});
+function defaultTrackNote(track) {
+  const fallback = labels.find(input => input.dataset.label === 'sessions_note_fallback');
+  const id = videoIdOf(track?.videoId);
+  const specific = Object.hasOwn(DEFAULT_TRACK_NOTES, id) ? DEFAULT_TRACK_NOTES[id] : '';
+  return fallback?.value.trim() || specific || fallback?.placeholder || 'The kind of song you never quite get over.';
+}
+
 function renderTracks() {
   els.tracks.innerHTML = '';
   state.tracks.forEach((track, i) => {
@@ -145,7 +157,7 @@ function renderTracks() {
           <input data-field="artist" data-i="${i}" value="${escapeAttr(track.artist || '')}" maxlength="250" />
         </label>
         <label class="full-width">Track liner note (optional)
-          <input data-field="note" data-i="${i}" value="${escapeAttr(track.note || '')}" maxlength="500" placeholder="Leave blank to use the default track note" />
+          <input data-field="note" data-i="${i}" value="${escapeAttr(track.note || '')}" maxlength="500" placeholder="${escapeAttr(defaultTrackNote(track))}" />
         </label>
       </div>
       <div class="metadata-row"><button type="button" class="ghost" data-meta="${i}">Fetch title</button><small class="metadata-status"></small></div>
