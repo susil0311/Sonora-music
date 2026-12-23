@@ -150,7 +150,7 @@ internal fun tabLabelStyle(): TextStyle =
  * Stiffness 320 puts the whole movement at roughly a third of a second, quick
  * enough that the tap and the arrival feel like one event.
  */
-internal val GlassSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 320f)
+internal val GlassSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 380f)
 
 /**
  * How far the indicator elongates along its travel, at full stride.
@@ -198,7 +198,12 @@ fun FloatingBottomBar(
     // The glass settle is exactly the motion "reduce animation" promises to
     // drop — snapping both the indicator's travel and the glyph's pop to
     // their target leaves the tap itself instant rather than eased.
-    val glassSpec: AnimationSpec<Float> = if (reduceAnimation) snap() else GlassSpring
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val glassSpec: AnimationSpec<Float> = when {
+        reduceAnimation -> snap()
+        lightweightMotion -> tween(145)
+        else -> GlassSpring
+    }
 
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val haptics = rememberHaptics()
@@ -230,22 +235,11 @@ fun FloatingBottomBar(
         selectedIndex * tabStepPx + dragOffset
     } else 0f
 
-    val animatedPillOffset by animateFloatAsState(
+    val animatedPillOffset = animateFloatAsState(
         targetValue = pillTargetPx,
         animationSpec = glassSpec,
         label = "pillOffset",
     )
-
-    // How much of a tab's stride is still ahead of the indicator: 0 at rest,
-    // toward 1 in the middle of a move or under a drag that has run away from
-    // it. The stretch below is a function of this and nothing else, which is
-    // what keeps it honest — the shape can only be deformed while it is
-    // actually behind where it is going.
-    val lag = if (tabStepPx > 0f) {
-        (abs(pillTargetPx - animatedPillOffset) / tabStepPx).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
 
     var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
 
@@ -282,7 +276,13 @@ fun FloatingBottomBar(
                     .width(with(density) { tabWidthPx.toDp() })
                     .height(with(density) { rowSize.height.toDp() })
                     .graphicsLayer {
-                        translationX = animatedPillOffset
+                        // Defer frame-by-frame reads to the layer instead of
+                        // recomposing the entire navigation bar during motion.
+                        val offset = animatedPillOffset.value
+                        translationX = offset
+                        val lag = if (!lightweightMotion && tabStepPx > 0f) {
+                            (abs(pillTargetPx - offset) / tabStepPx).coerceIn(0f, 1f)
+                        } else 0f
                         // Around its own centre, so the indicator draws out
                         // both ways rather than growing a tail off one edge —
                         // a leading edge that ran ahead of the glyph it is

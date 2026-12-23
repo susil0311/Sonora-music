@@ -65,6 +65,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override val allowArtworkCrossfade: Boolean =
         (app.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice != true
 
+    override val lightweightMotion get() = AppSettings.lightweightMotion
+
     override val autoMixVisualState get() = AutoMixVisualFeed.state
 
     override fun onAutoMixScrubIntent() = AutoMixVisualFeed.cancel()

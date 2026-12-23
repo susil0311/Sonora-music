@@ -4,6 +4,9 @@ import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.snap
 import moe.susil.sonora.ui.components.trackArtSize
+import moe.susil.sonora.ui.components.SantaCap
+import moe.susil.sonora.ui.components.Snowfall
+import moe.susil.sonora.ui.components.isHolidaySeason
 import moe.susil.sonora.ui.components.contextClick
 import moe.susil.sonora.ui.AppUi
 import moe.susil.sonora.sharedui.resources.*
@@ -39,6 +42,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -215,12 +219,24 @@ fun HomeScreen(
      * feed, which is YouTube's category page rather than the listener's Home.
      */
     homeLayout: HomeLayout = HomeLayout.Default,
+    onSantaCapTap: (() -> Unit)? = null,
     displayFlags: Int = 0,
     pageFailed: Boolean = false,
     retryPage: () -> Unit = {},
 ) {
     // Keep the fade outside the lazy item so scrolling back doesn't replay it.
     val reduceMotion by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val holiday = remember { isHolidaySeason() }
+    var snowBurst by remember { mutableIntStateOf(0) }
+    LaunchedEffect(artworkMotion, reduceMotion) {
+        if (!artworkMotion || reduceMotion) snowBurst = 0
+    }
+    val capTap = onSantaCapTap?.takeIf { holiday }?.let { tap ->
+        {
+            if (artworkMotion && !reduceMotion) snowBurst++
+            tap()
+        }
+    }
     val greetingAlpha = remember { Animatable(if (animateGreeting && !reduceMotion) 0f else 1f) }
     LaunchedEffect(animateGreeting, reduceMotion) {
         if (animateGreeting && !reduceMotion) greetingAlpha.animateTo(1f, tween(MidnightTokens.standardMotionMs, easing = FastOutSlowInEasing))
@@ -244,11 +260,12 @@ fun HomeScreen(
     // LocalArtworkScrolling for why that is asked rather than provided.
     PausedWhileScrolling(listState) {
 
+    Box(modifier) {
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
         state = pullState,
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
             state = listState,
@@ -258,7 +275,7 @@ fun HomeScreen(
             if (title != null) {
                 item(key = "home-header") {
                     Column {
-                        HomeBrand(title, replayYear, brandHeight, brandEndInset, brandStyle, brandLogoModifier)
+                        HomeBrand(title, replayYear, brandHeight, brandEndInset, brandStyle, brandLogoModifier, capTap)
                         if ((displayFlags and 4) == 0) {
                             HomeGreeting(
                                 greetingName = greetingName,
@@ -359,6 +376,9 @@ fun HomeScreen(
                 }
             }
         }
+    }
+    // Over the feed; draws only, so taps and scrolls pass through it.
+    if (artworkMotion && !reduceMotion) Snowfall(snowBurst)
     }
 
     }
@@ -748,7 +768,7 @@ fun CompactTrackRow(
 }
 
 @Composable
-private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, endInset: Dp, style: TextStyle, logoModifier: Modifier) {
+private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, endInset: Dp, style: TextStyle, logoModifier: Modifier, capTap: (() -> Unit)? = null) {
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(height).padding(start = PAGE_GUTTER, end = endInset),
         contentAlignment = Alignment.CenterStart,
@@ -766,12 +786,28 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
             horizontalArrangement = Arrangement.spacedBy(size * 0.3f),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                painter = painterResource(Res.drawable.ic_sonora_logo),
-                contentDescription = null,
-                modifier = logoModifier.size(logoSize),
-                colorFilter = ColorFilter.tint(MidnightTokens.brandAccent(MaterialTheme.colorScheme.background)),
-            )
+            val haptics = rememberHaptics()
+            val capLabel = stringResource(Res.string.santa_cap_play)
+            Box(Modifier.size(logoSize).then(
+                if (capTap != null) Modifier.clickable(onClickLabel = capLabel) {
+                    haptics.play(Haptic.Tap)
+                    capTap()
+                } else Modifier
+            )) {
+                Image(
+                    painter = painterResource(Res.drawable.ic_sonora_logo),
+                    contentDescription = null,
+                    modifier = logoModifier.fillMaxSize(),
+                    colorFilter = ColorFilter.tint(MidnightTokens.brandAccent(MaterialTheme.colorScheme.background)),
+                )
+                if (capTap != null) {
+                    SantaCap(Modifier
+                        .wrapContentSize(Alignment.TopStart, unbounded = true)
+                        .offset(x = -logoSize * 0.13f, y = -logoSize * 0.28f)
+                        .size(logoSize * 0.95f, logoSize * 0.64f)
+                        .graphicsLayer { rotationZ = -15f })
+                }
+            }
             Text(
                 text = title,
                 style = with(LocalDensity.current) {

@@ -452,6 +452,25 @@ object YtMusicRepository {
      * does it fall back to [Innertube.searchTypeahead], the anonymous search,
      * so the dropdown still has something to play.
      */
+    data class SearchCompletions(val suggestions: List<String>, val rows: List<SearchResult>)
+
+    /** One response provides both text completions and the ranked media cards. */
+    suspend fun searchCompletions(input: String): Result<SearchCompletions> =
+        call("completions:$input") {
+            val payload = Innertube.searchSuggestions(input)
+            SearchCompletions(
+                InnertubeParser.parseSearchSuggestions(payload),
+                InnertubeParser.parseSearchSuggestionEntities(payload).distinctBy { it.identityKey() },
+            )
+        }
+
+    /** Only call when the shared suggestion response did not contain media cards. */
+    suspend fun searchTypeaheadFallback(input: String): Result<SearchPage> =
+        call("typeahead-fallback:$input") {
+            InnertubeParser.parseSearchPage(Innertube.searchTypeahead(input), includeVideos = false)
+                .let { SearchPage(it.rows.distinctBy { row -> row.identityKey() }, it.continuation) }
+        }
+
     suspend fun searchTypeahead(input: String): Result<SearchPage> =
         call("typeahead:$input") {
             val cards = InnertubeParser.parseSearchSuggestionEntities(Innertube.searchSuggestions(input))

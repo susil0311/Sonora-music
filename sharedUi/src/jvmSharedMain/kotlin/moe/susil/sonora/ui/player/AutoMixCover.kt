@@ -348,9 +348,10 @@ internal fun AutoMixIncomingStill(
 @Composable
 private fun autoMixIncomingMask(eased: () -> Float, generation: Long, polish: Boolean, blur: Boolean): Modifier {
     val appReduced = PlayerSettings.reduceAnimation.collectAsState()
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsState()
     val systemMotion = rememberCoroutineScope().coroutineContext[MotionDurationScale]
     val reducedMotion = { appReduced.value || systemMotion?.scaleFactor == 0f }
-    return if (polish) PlayerPlatform.host.autoMixIncomingReveal(eased, reducedMotion, generation, blur)
+    return if (polish && !lightweightMotion) PlayerPlatform.host.autoMixIncomingReveal(eased, reducedMotion, generation, blur)
     else Modifier.graphicsLayer { alpha = eased() }
 }
 

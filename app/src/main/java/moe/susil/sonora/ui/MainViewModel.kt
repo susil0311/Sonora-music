@@ -15,6 +15,7 @@ import moe.susil.sonora.data.AppUpdateChecker
 import moe.susil.sonora.data.LocalMediaRepository
 import moe.susil.sonora.data.LikeState
 import moe.susil.sonora.data.YtMusicRepository
+import moe.susil.sonora.playback.ChristmasProgress
 import moe.susil.sonora.data.TopPicks
 import moe.susil.sonora.data.AppleArtistPhotos
 import moe.susil.sonora.data.model.ArtistRef
@@ -300,14 +301,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearAddonSearchHistory() = SearchHistory.clearAddonQueries()
 
-    /** Every track in the Local Music folder, read when the Library source is picked. */
+    /** Device files, downloads and complete audio cache, read when Library is picked. */
+    private var libraryLoadJob: Job? = null
     private val _librarySongs = MutableStateFlow<UiState<List<Song>>>(UiState.Loading)
 
     /**
-     * The Library source's answer for the current query: the Local Music
-     * folder narrowed by the same match its own filter box uses, so the two
-     * places never disagree about what is on the device. Null while the field
-     * is empty — there is nothing asked yet.
+     * Search the offline library with the same matching rules as its folders.
+     * Null while the field is empty — there is nothing asked yet.
      */
     val libraryResults: StateFlow<UiState<List<Song>>?> = combine(_librarySongs, _query, _searchSource) { state, query, source ->
         val term = query.trim()
@@ -373,6 +373,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     private val searchCache = LruCache<String, SearchCacheEntry>(SEARCH_CACHE_ENTRIES)
+    private val completionCache = LruCache<String, YtMusicRepository.SearchCompletions>(64)
     private var searchSession: SearchSession? = null
 
     /** Synced lyrics for whatever is playing; null while unknown or absent. */
@@ -1830,7 +1831,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         startSearchPipeline()
         startSuggestPipeline()
-        startTypeaheadMediaPipeline()
         loadHome()
         // Explore waits for its tab (see [onExploreShown]): its category list
         // and the dozen-odd artwork browses after it went out at launch with
@@ -2713,7 +2713,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // The Library source answers from the device on every keystroke (see
         // [libraryResults]); YouTube's completions have nothing to add to it.
         if (_searchSource.value != SearchSource.YOUTUBE) return
-        _suggestions.value = listOf(newValue)
+        val immediate = completionCache.get(completionKey(newValue))
+        _suggestions.value = completionRows(newValue, immediate?.suggestions.orEmpty())
+        _typeaheadResults.value = immediate?.rows.orEmpty().take(TYPEAHEAD_MAX_RESULTS)
         // While typing, surface text completions — the pipeline already feeds
         // them through [suggestRequests] and publishes results via typeahead.
         suggestRequests.tryEmit(newValue)
@@ -2800,18 +2802,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * are in the next answer; the last list stays up meanwhile.
      */
     fun loadLibrarySongs() {
-        viewModelScope.launch {
+        libraryLoadJob?.cancel()
+        libraryLoadJob = viewModelScope.launch {
             val context = getApplication<Application>()
-            _librarySongs.value = if (!LocalMediaRepository.hasStoragePermission(context)) {
-                UiState.Error(text(R.string.storage_required_read))
-            } else {
-                runCatching { LocalMediaRepository.getLocalMusic(context) }.fold(
-                    onSuccess = { songs ->
-                        if (songs.isEmpty()) UiState.Error(text(R.string.no_local_audio_found))
-                        else UiState.Success(songs)
-                    },
-                    onFailure = { UiState.Error(text(R.string.no_local_audio_found)) },
-                )
+            suspend fun readSongs(read: suspend () -> List<Song>): List<Song> =
+                try { read() } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { emptyList() }
+
+            val downloads = readSongs { Downloads.getDownloadedSongs(context) }
+            val local = if (LocalMediaRepository.hasStoragePermission(context)) {
+                readSongs { LocalMediaRepository.getLocalMusic(context) }
+            } else emptyList()
+            val cached = readSongs { AudioCache.cachedSongs().filter { it.complete }.map { it.song } }
+            val songs = (downloads + local + cached).distinctBy { it.videoId }
+            _librarySongs.value = when {
+                songs.isNotEmpty() -> UiState.Success(songs)
+                !LocalMediaRepository.hasStoragePermission(context) -> UiState.Error(text(R.string.storage_required_read))
+                else -> UiState.Error(text(R.string.no_local_audio_found))
             }
         }
     }
@@ -2846,16 +2853,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val refresh: Boolean = false,
     )
 
-    private fun cacheKey(query: String, filter: SearchFilter) = "${filter.name}:$query"
+    private fun normalizedSearch(query: String): String =
+        java.text.Normalizer.normalize(query, java.text.Normalizer.Form.NFC)
+            .trim().replace(Regex("\\s+"), " ")
+
+    private fun searchAccountPrefix(): String = "${listenerKey().orEmpty()}|"
+    private fun completionKey(query: String): String = searchAccountPrefix() + normalizedSearch(query).lowercase(Locale.ROOT)
+
+    private fun completionRows(input: String, rows: List<String>): List<String> =
+        (listOf(input) + rows).distinctBy { normalizedSearch(it).lowercase(Locale.ROOT) }.take(12)
+
+    private fun cacheKey(query: String, filter: SearchFilter) =
+        searchAccountPrefix() + "${filter.name}:" + normalizedSearch(query).lowercase(Locale.ROOT)
 
     /**
      * The results of the longest earlier query this one starts with — near
      * enough to leave up while the narrower search runs.
      */
     private fun prefixMatch(query: String, filter: SearchFilter): List<SearchResult>? {
-        val prefix = "${filter.name}:"
+        val prefix = searchAccountPrefix() + "${filter.name}:"
         return searchCache.snapshot()
-            .filterKeys { it.startsWith(prefix) && query.startsWith(it.removePrefix(prefix), true) }
+            .filterKeys { it.startsWith(prefix) && normalizedSearch(query).startsWith(it.removePrefix(prefix), true) }
             .maxByOrNull { it.key.length }
             ?.value
             ?.rows
@@ -2871,7 +2889,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun runSearch(refresh: Boolean = false) {
         val id = invalidateSearch()
-        val query = _query.value.trim()
+        val query = normalizedSearch(_query.value)
         if (query.isBlank()) {
             _results.value = null
             return
@@ -2935,13 +2953,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Signed in whenever there is an account: YouTube ranks a
                 // search by the listener's history, and an anonymous one is
                 // what filled results with songs the user never plays.
+                val identity = listenerKey()
                 val result = YtMusicRepository.searchPage(request.query, request.filter, anonymous = false)
                 // A search that has been superseded shouldn't land on screen,
                 // whether it succeeded or failed.
-                if (request.requestId != newestRequestId.get()) return@collectLatest
+                if (request.requestId != newestRequestId.get() || identity != listenerKey()) return@collectLatest
                 _results.value = result.fold(
                     onSuccess = { page -> published(page, key, request.requestId) },
-                    onFailure = { failure -> UiState.Error(failure.friendly()) },
+                    onFailure = { failure ->
+                        // Exact cached results are still useful offline; a broader
+                        // prefix is only a loading placeholder, not an exact answer.
+                        if (exact != null) {
+                            searchSession = SearchSession(key, request.requestId, request.filter, null)
+                            UiState.Success(exact.rows)
+                        } else UiState.Error(failure.friendly())
+                    },
                 )
             }
     }
@@ -2998,49 +3024,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     @OptIn(FlowPreview::class)
     private fun startSuggestPipeline() = viewModelScope.launch {
-        // Whether a list for [input] is still wanted. False once the field has
-        // moved on: typed further, or searched — which empties [_suggestions],
-        // and a late answer writing to it would reopen the suggestions over
-        // the results the user is by then reading.
-        suggestRequests
-            .debounce(SUGGEST_DEBOUNCE_MS)
-            .collectLatest { input ->
-                if (!wantsTypeahead(input)) return@collectLatest
-                val fetched = YtMusicRepository.searchSuggestions(input).getOrNull()
-                    ?: return@collectLatest
-                // Asked again on the way back; the field is live throughout.
-                if (!wantsTypeahead(input)) return@collectLatest
-                _suggestions.value = listOf(input) +
-                    fetched.filterNot { it.equals(input, ignoreCase = true) }
+        suggestRequests.debounce(SUGGEST_DEBOUNCE_MS).collectLatest { input ->
+            if (!wantsTypeahead(input)) return@collectLatest
+            val identity = listenerKey()
+            val key = completionKey(input)
+            val cached = completionCache.get(key)
+            if (cached != null) {
+                _suggestions.value = completionRows(input, cached.suggestions)
+                _typeaheadResults.value = cached.rows.take(TYPEAHEAD_MAX_RESULTS)
+                return@collectLatest
             }
+            val query = normalizedSearch(input)
+            val fetched = YtMusicRepository.searchCompletions(query).getOrNull()
+                ?: return@collectLatest
+            if (!wantsTypeahead(input) || identity != listenerKey()) return@collectLatest
+            _suggestions.value = completionRows(input, fetched.suggestions)
+            var completion = fetched
+            // Avoid a full anonymous search for very short inputs or while the
+            // phone is under load. The suggestions still answer immediately.
+            if (fetched.rows.isEmpty() && query.length >= 3 && !AppSettings.runtimeResourcePressure.value) {
+                delay((TYPEAHEAD_MEDIA_DEBOUNCE_MS - SUGGEST_DEBOUNCE_MS).coerceAtLeast(0L))
+                if (!wantsTypeahead(input) || identity != listenerKey()) return@collectLatest
+                val fallback = YtMusicRepository.searchTypeaheadFallback(query).getOrNull()
+                if (fallback != null) completion = fetched.copy(rows = fallback.rows)
+            }
+            if (!wantsTypeahead(input) || identity != listenerKey()) return@collectLatest
+            if (completion.rows.isNotEmpty()) completionCache.put(key, completion)
+            _typeaheadResults.value = completion.rows.take(TYPEAHEAD_MAX_RESULTS)
+        }
     }
 
     private fun wantsTypeahead(input: String): Boolean =
         _searchSource.value == SearchSource.YOUTUBE && _query.value == input && !searchSubmitted
-
-    /**
-     * Parallel pipeline that fetches live media results (tracks, artists,
-     * albums) for the current query text. Runs alongside [startSuggestPipeline]
-     * with its own debounce so a fast typist doesn't saturate the network.
-     */
-    @OptIn(FlowPreview::class)
-    private fun startTypeaheadMediaPipeline() = viewModelScope.launch {
-        suggestRequests
-            .debounce(TYPEAHEAD_MEDIA_DEBOUNCE_MS)
-            .collectLatest { input ->
-                // Only show media results while the user is still typing — not
-                // reading committed search results. The query-text check on its
-                // own isn't enough: a late suggestion callback can repopulate
-                // _suggestions after submission, and we must not re-open the
-                // typeahead dropdown under an already-committed search.
-                if (!wantsTypeahead(input)) return@collectLatest
-                val result = YtMusicRepository.searchTypeahead(input).getOrNull()
-                // If the field moved on, drop the result silently.
-                if (!wantsTypeahead(input)) return@collectLatest
-                // Cap results so the dropdown doesn't grow unbounded.
-                _typeaheadResults.value = result?.rows.orEmpty().take(TYPEAHEAD_MAX_RESULTS)
-            }
-    }
 
     /** Caches and publishes the initial result page without waiting for later pages. */
     private fun published(
@@ -3139,6 +3154,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** The most of a playlist the Santa cap reads to find where it got to and queue round to the start. */
+        private const val CHRISTMAS_MAX_TRACKS = 2_000
+
         /** Today's Top Picks row, kept so the next launch paints it before any request. */
         private const val TOP_PICKS_FILE = "top_picks_v4.json"
 
@@ -3892,6 +3910,119 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** What the Santa cap plays: a Christmas playlist's tracks, in queue order, and where to start. */
+    data class ChristmasPlaylist(
+        val browseId: String,
+        /** The tracks as far as they have been loaded, in the order they are to be queued. */
+        val songs: List<Song>,
+        /** The rest of the playlist, for the queue to page in as it plays; null once all of it is in [songs]. */
+        val continuation: String?,
+        /** Shuffled from a random track, or in order. */
+        val shuffle: Boolean,
+        /** The track to start at. */
+        val start: Int,
+    )
+
+    /**
+     * The playlist as loaded, in its own order, kept so a second tap of the
+     * Santa cap needs no first page. Never the rotated queue handed out.
+     */
+    private var christmasPlaylist: ChristmasPlaylist? = null
+    private var christmasLoad: Job? = null
+
+    /**
+     * The Christmas playlist for Home's Santa cap, ready to queue.
+     *
+     * The first of [ChristmasProgress.PLAYLISTS] that loads wins. A shuffled
+     * one starts anywhere. An in-order one starts at the track after the last
+     * of its tracks played (see [ChristmasProgress]), and at its first when
+     * none has been, or the last one played was its last, or it has since left
+     * the playlist. Starting part-way, the tracks before that point are queued
+     * after the playlist's last, so they are still there to come back round to;
+     * for that the whole playlist is read first. From the top, only the first
+     * page is waited for and the queue pages in the rest. A tap while a load is
+     * in flight is dropped rather than starting another.
+     */
+    fun christmasPlaylist(onResult: (Result<ChristmasPlaylist>) -> Unit) {
+        if (christmasLoad?.isActive == true) return
+        christmasLoad = viewModelScope.launch {
+            val result = runCatching {
+                val loaded = christmasPlaylist ?: loadChristmasPlaylist()
+                christmasPlaylist = loaded
+                if (loaded.shuffle) {
+                    loaded.copy(start = loaded.songs.indices.random())
+                } else {
+                    resumeChristmasPlaylist(loaded)
+                }
+            }
+            onResult(result)
+        }
+    }
+
+    private suspend fun loadChristmasPlaylist(): ChristmasPlaylist {
+        var failure: Throwable = IllegalStateException(text(R.string.no_tracks_here))
+        for (candidate in ChristmasProgress.PLAYLISTS) {
+            YtMusicRepository.browseSongs(candidate.browseId).fold(
+                onSuccess = { page ->
+                    val songs = page.songs.playableChristmas()
+                    if (songs.isNotEmpty()) {
+                        return ChristmasPlaylist(candidate.browseId, songs, page.continuation, candidate.shuffle, 0)
+                    }
+                },
+                onFailure = { failure = it },
+            )
+        }
+        throw failure
+    }
+
+    /**
+     * [playlist] from the track after the last one played: that track and on
+     * first, then the ones before it. Reads the rest of the playlist when it
+     * has to, and keeps what it read for the next tap.
+     */
+    private suspend fun resumeChristmasPlaylist(playlist: ChristmasPlaylist): ChristmasPlaylist {
+        val last = ChristmasProgress.lastPlayed(getApplication(), playlist.browseId)
+            ?: return playlist.copy(start = 0)
+        // Read on until the last one played is loaded, and the one after it
+        // too, or the playlist runs out.
+        var full = playlist
+        while (full.continuation != null && full.songs.none { it.videoId == last } ||
+            full.continuation != null && full.songs.last().videoId == last
+        ) {
+            full = readOn(full) ?: break
+        }
+        christmasPlaylist = full
+        val at = full.songs.indexOfFirst { it.videoId == last }
+        // Past the end, or no longer in the playlist: from the top, in order.
+        if (at < 0 || at + 1 >= full.songs.size) return full.copy(start = 0)
+        // Part-way in, the tracks before the start go after the last, so the
+        // whole playlist has to be in hand first.
+        while (full.continuation != null) {
+            full = readOn(full) ?: break
+        }
+        christmasPlaylist = full
+        val start = at + 1
+        return full.copy(
+            songs = full.songs.drop(start) + full.songs.take(start),
+            // All of it is queued here; nothing is left to page in after.
+            continuation = null,
+            start = 0,
+        )
+    }
+
+    /** [playlist] with its next page added, or null when that page will not load or the cap is reached. */
+    private suspend fun readOn(playlist: ChristmasPlaylist): ChristmasPlaylist? {
+        val token = playlist.continuation ?: return null
+        if (playlist.songs.size >= CHRISTMAS_MAX_TRACKS) return null
+        val page = YtMusicRepository.moreSongs(token).getOrNull() ?: return null
+        return playlist.copy(
+            songs = (playlist.songs + page.songs.playableChristmas()).distinctBy { it.videoId },
+            continuation = page.continuation,
+        )
+    }
+
+    private fun List<Song>.playableChristmas(): List<Song> = filter { it.videoId.isNotBlank() }
+
     /** Pops one page; returns false when there was nothing to pop. */
     fun closeDetail(): Boolean {
         val stack = _detailStack.value
@@ -4265,6 +4396,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun clearListenerState(restoreCached: Boolean = false) {
+        invalidateSearch()
+        searchCache.evictAll()
+        completionCache.evictAll()
+        _suggestions.value = emptyList()
+        _typeaheadResults.value = emptyList()
+        _results.value = null
         _account.value = null
         likedSyncJob?.cancel()
         LikeState.clear()

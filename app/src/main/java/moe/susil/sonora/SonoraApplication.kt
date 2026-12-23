@@ -55,6 +55,14 @@ import kotlinx.coroutines.launch
 import kotlin.concurrent.thread
 
 class SonoraApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider {
+    private var motionPressure: moe.susil.sonora.ui.navigation.RuntimeMotionPressure? = null
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        motionPressure?.onTrimMemory(level)
+    }
+
 
     init {
         // SLF4J (through Ktor) has no provider here and says so on System.err, which
@@ -158,6 +166,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        motionPressure = moe.susil.sonora.ui.navigation.RuntimeMotionPressure(this).also { it.install() }
         moe.susil.sonora.data.RecommendationPreferences.init(this, authStore)
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.

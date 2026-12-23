@@ -783,8 +783,10 @@ private fun Mascot(
         else reveal.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
     }
     val idle = remember(terms) { Animatable(0f) }
-    LaunchedEffect(animateIdle, reduceMotion) {
-        if (reduceMotion || !animateIdle) {
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val foreground = moe.susil.sonora.ui.rememberIsForeground()
+    LaunchedEffect(animateIdle, reduceMotion, lightweightMotion, foreground) {
+        if (reduceMotion || lightweightMotion || !foreground || !animateIdle) {
             idle.snapTo(0f)
         } else {
             while (true) {

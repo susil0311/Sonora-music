@@ -13,9 +13,8 @@ import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -326,16 +325,17 @@ private fun GlassNowPlaying(
     val haptics = rememberHaptics()
     val pressSource = remember { MutableInteractionSource() }
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation || lightweightMotion)
     val playPauseMotion = rememberPlayerPlayPauseMotion(
         isPlaying = isPlaying,
         active = animationsActive && !isLoading,
-        reduceMotion = reduceAnimation,
+        reduceMotion = reduceAnimation || lightweightMotion,
     )
     val isPressed by pressSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed && animationsActive && !reduceAnimation) 1.04f else 1f,
-        animationSpec = if (reduceAnimation || !animationsActive) snap() else spring(stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (isPressed && animationsActive && !reduceAnimation) 0.98f else 1f,
+        animationSpec = if (reduceAnimation || !animationsActive) snap() else tween(if (isPressed) 90 else 130),
         label = "accessoryPressScale",
     )
 
@@ -410,7 +410,7 @@ private fun GlassNowPlaying(
             val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
             val artWidth by animateDpAsState(
                 targetValue = if (showsPicture && !VideoThumbnails.square) ACCESSORY_ART_SIZE * (16f / 9f) else ACCESSORY_ART_SIZE,
-                animationSpec = if (reduceAnimation || !animationsActive) snap() else spring(),
+                animationSpec = if (reduceAnimation || !animationsActive) snap() else tween(if (lightweightMotion) 120 else 180),
                 label = "glassMiniArtWidth",
             )
             Box(
@@ -422,7 +422,7 @@ private fun GlassNowPlaying(
                     .clip(RoundedCornerShape(ACCESSORY_ART_CORNER))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                MiniPlayerArtwork(song, autoMixArtwork, reduceMotion = reduceAnimation)
+                MiniPlayerArtwork(song, autoMixArtwork, reduceMotion = reduceAnimation || lightweightMotion)
                 if (showsPicture) {
                     AndroidMusicVideo(
                         videoId = song.videoId,

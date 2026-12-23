@@ -38,6 +38,9 @@ interface PlayerHost {
     /** Disable ordinary artwork fades and speculative cover loads on low-memory hardware. */
     val allowArtworkCrossfade: Boolean get() = true
 
+    /** Optional adaptive profile, independent of accessibility reduced motion. */
+    val lightweightMotion: StateFlow<Boolean> get() = DefaultLightweightMotion
+
     /** Optional in-process feed; platforms without AutoMix leave it absent. */
     val autoMixVisualState: StateFlow<AutoMixVisualState?>? get() = null
 
@@ -199,6 +202,7 @@ interface PlayerHost {
     fun LyricsShareSheet(hazeState: HazeState, request: LyricsShareRequest, onDismiss: () -> Unit) = Unit
 }
 
+private val DefaultLightweightMotion: StateFlow<Boolean> = MutableStateFlow(false)
 private val NoCast = MutableStateFlow(CastUi())
 
 private val DefaultVideoAspect = MutableStateFlow(16f / 9f)
@@ -471,6 +475,8 @@ class CanvasVideoSpec(
     val onCoverChanged: (Float) -> Unit,
     val bottomFade: Float,
     val bottomFadeEndPx: Float?,
+    /** Share of the clip's width, in from its end edge, over which it dissolves; replaces [bottomFade]. */
+    val endFade: Float = 0f,
     val pausedForTransition: Boolean,
     val resumeDelayMs: Long,
     val startPositionMs: Long,
@@ -522,6 +528,12 @@ fun CanvasArtworkPlayer(
     onCoverChanged: (Float) -> Unit = {},
     bottomFade: Float = 0f,
     bottomFadeEndPx: Float? = null,
+    /**
+     * Share of the clip's width, measured in from its end edge (the right, left
+     * to right), over which it dissolves — the landscape full-bleed sleeve's
+     * feather. Takes the place of [bottomFade] when set: no caller asks for both.
+     */
+    endFade: Float = 0f,
     pausedForTransition: Boolean = false,
     /** How long the clip holds still after [pausedForTransition] lifts before it plays on. */
     resumeDelayMs: Long = 0L,
@@ -558,6 +570,7 @@ fun CanvasArtworkPlayer(
             onCoverChanged = onCoverChanged,
             bottomFade = bottomFade,
             bottomFadeEndPx = bottomFadeEndPx,
+            endFade = endFade,
             pausedForTransition = pausedForTransition,
             resumeDelayMs = resumeDelayMs,
             startPositionMs = startPositionMs,

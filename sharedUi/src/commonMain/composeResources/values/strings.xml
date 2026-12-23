@@ -391,5 +391,6 @@
     <string name="library_pin_count">Pinned %1$d/%2$d</string>
     <string name="library_save_pins">Save</string>
     <string name="library_playlist_no_matches">No matching playlists. Try a different search.</string>
+    <string name="santa_cap_play">Play Christmas music</string>
 </resources>
 

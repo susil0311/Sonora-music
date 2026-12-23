@@ -105,6 +105,7 @@ fun rememberArtworkPalette(
 ): ArtworkPalette {
     val scheme = MaterialTheme.colorScheme
     val reduceAnimation by PlayerPlatform.host.settings.reduceAnimation.collectAsStateWithLifecycle()
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     // Always asked, so the composable call is unconditional; handed nothing to
     // read when the colours are already in hand.
     val decoded = rememberArtworkSeed(if (keyColors == null) imageUrl else null, artPx)
@@ -124,7 +125,7 @@ fun rememberArtworkPalette(
         divider = scheme.outline,
     )
 
-    val spec: AnimationSpec<Color> = if (reduceAnimation || knownUpFront) {
+    val spec: AnimationSpec<Color> = if (reduceAnimation || lightweightMotion || knownUpFront) {
         snap()
     } else {
         tween(TINT_FADE_MS)
@@ -148,6 +149,7 @@ fun rememberArtworkAccent(imageUrl: String?): Color {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < .5f
     val reduceAnimation by PlayerPlatform.host.settings.reduceAnimation.collectAsStateWithLifecycle()
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     val seed = rememberArtworkSeed(imageUrl, CARD_ART_PX)
     val knownUpFront = remember(imageUrl) { seed != null }
     val target = remember(seed, dark, scheme.primary) {
@@ -155,7 +157,7 @@ fun rememberArtworkAccent(imageUrl: String?): Color {
     }
     return animateColorAsState(
         targetValue = target,
-        animationSpec = if (reduceAnimation || knownUpFront) snap() else tween(MidnightTokens.paletteMotionMs),
+        animationSpec = if (reduceAnimation || lightweightMotion || knownUpFront) snap() else tween(MidnightTokens.paletteMotionMs),
         label = "artworkAccent",
     ).value
 }

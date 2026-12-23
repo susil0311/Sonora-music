@@ -138,7 +138,8 @@ internal fun MeshGradientBackground(
     directStill: Boolean = false,
 ) {
     val reduced by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val reduceAnimation = reduced || !PlayerPlatform.host.allowArtworkCrossfade
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
+    val reduceAnimation = reduced || lightweightMotion || !PlayerPlatform.host.allowArtworkCrossfade
 
     val lastDrawn = remember { LastLegacyAmbientColors() }
     val held = remember(mix) {

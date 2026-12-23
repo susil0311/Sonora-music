@@ -55,6 +55,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import moe.susil.sonora.data.settings.AppSettings
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -136,8 +138,9 @@ private fun VinylRecord(id: String, tint: Color, spinning: Boolean, motionActive
     val labelTint = rememberUpdatedState(tint)
     var speed by remember(id) { mutableFloatStateOf(0f) }
     val reduced = rememberMixtapeReduceMotion()
-    LaunchedEffect(id, spinning, reduced, motionActive) {
-        if (reduced || !motionActive) {
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    LaunchedEffect(id, spinning, reduced, motionActive, lightweightMotion) {
+        if (reduced || lightweightMotion || !motionActive) {
             speed = 0f
             return@LaunchedEffect
         }

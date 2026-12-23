@@ -44,25 +44,38 @@ internal fun AnimatedContentTransitionScope<AppDestination>.navigationTransition
     libraryTab: Int,
     direction: Int,
     reducedMotion: Boolean,
+    lightweightMotion: Boolean = false,
 ): ContentTransform {
     if (reducedMotion) return EnterTransition.None togetherWith ExitTransition.None
 
     val motion = navigationMotion(initialState, targetState, livePageKeys, libraryTab)
+    if (lightweightMotion) {
+        // Avoid two overlapping full-screen compositions and alpha layers;
+        // keep a quick directional entrance with no outgoing-page animation.
+        val enter = when (motion) {
+            NavigationMotion.TAB -> slideInVertically(tween(130, easing = FastOutSlowInEasing)) { it / 120 }
+            NavigationMotion.FORWARD, NavigationMotion.BACK -> {
+                val sign = if (motion == NavigationMotion.BACK) -direction else direction
+                slideInHorizontally(tween(160, easing = FastOutSlowInEasing)) { sign * (it / 32) }
+            }
+        }
+        return enter togetherWith ExitTransition.None
+    }
     return when (motion) {
         NavigationMotion.TAB -> {
             // A quick entrance without a second overlapping feed or a dark crossfade.
-            (fadeIn(tween(180, easing = FastOutSlowInEasing), initialAlpha = .86f) +
-                slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 100 }) togetherWith
+            (fadeIn(tween(160, easing = FastOutSlowInEasing), initialAlpha = .86f) +
+                slideInVertically(tween(160, easing = FastOutSlowInEasing)) { it / 100 }) togetherWith
                 ExitTransition.None
         }
         NavigationMotion.FORWARD, NavigationMotion.BACK -> {
             val back = motion == NavigationMotion.BACK
             val sign = if (back) -direction else direction
-            val duration = if (back) 210 else 240
+            val duration = if (back) 180 else 210
             (fadeIn(tween(duration, easing = FastOutSlowInEasing), initialAlpha = .7f) +
                 slideInHorizontally(tween(duration, easing = FastOutSlowInEasing)) { sign * (it / 16) }) togetherWith
-                (fadeOut(tween(135, easing = FastOutSlowInEasing)) +
-                    slideOutHorizontally(tween(135, easing = FastOutSlowInEasing)) { -sign * (it / 36) })
+                (fadeOut(tween(115, easing = FastOutSlowInEasing)) +
+                    slideOutHorizontally(tween(115, easing = FastOutSlowInEasing)) { -sign * (it / 36) })
         }
     }
 }

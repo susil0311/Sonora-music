@@ -330,11 +330,17 @@ internal fun splitQueue(queue: List<Song>, currentIndex: Int, showHistory: Boole
 }
 
 /** Heading visibility is owned by its live slot, never a detached lazy exit layer. */
-private fun LazyItemScope.queueMotion(reduceAnimation: Boolean, animatePlacement: Boolean): Modifier =
+private fun LazyItemScope.queueMotion(
+    reduceAnimation: Boolean,
+    animatePlacement: Boolean,
+    lightweightMotion: Boolean,
+): Modifier =
     if (reduceAnimation) Modifier else Modifier.animateItem(
-        fadeInSpec = queueHeadingTween(),
+        fadeInSpec = if (lightweightMotion) null else queueHeadingTween(),
         fadeOutSpec = null,
-        placementSpec = if (animatePlacement) QUEUE_ROW_MOTION else null,
+        placementSpec = if (!animatePlacement) null else if (lightweightMotion) {
+            tween(140, easing = FastOutSlowInEasing)
+        } else QUEUE_ROW_MOTION,
     )
 
 /**
@@ -484,6 +490,7 @@ internal fun InlineQueue(
         onHide = onHidePlayer,
     )
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     val swipeToPlayNext by AppUi.host.swipeToPlayNext.collectAsStateWithLifecycle()
     // A host that hands in no selection gets no Select button; this one just stays inactive.
     val selectionState = selection ?: remember { QueueSelectionState() }
@@ -793,7 +800,7 @@ internal fun InlineQueue(
                             reduceAnimation = reduceAnimation,
                             canCommitSwipe = canCommitSwipe,
                             commitSwipe = commitSwipe,
-                            modifier = queueMotion(reduceAnimation, animateRowPlacement),
+                            modifier = queueMotion(reduceAnimation, animateRowPlacement, lightweightMotion),
                         )
                     }
                 }
@@ -810,7 +817,7 @@ internal fun InlineQueue(
                         sectionHeading(section, false, visible)
                     }
                     queueSection(sectionRows.getValue(section), section, drag, controlsLocked, jumpTo, onSongMenu,
-                        swipesEnabled, reduceAnimation, animateRowPlacement, canCommitSwipe, commitSwipe,
+                        swipesEnabled, reduceAnimation, animateRowPlacement, lightweightMotion, canCommitSwipe, commitSwipe,
                         selectionState, ready = !presentationPending)
                     hasPreviousSection = hasPreviousSection || visible
                 }
@@ -874,6 +881,7 @@ private fun LazyListScope.queueSection(
     swipesEnabled: Boolean,
     reduceAnimation: Boolean,
     animateRowPlacement: Boolean,
+    lightweightMotion: Boolean,
     canCommitSwipe: (QueueTrack, QueueSwipeAction) -> Boolean,
     commitSwipe: suspend (QueueTrack, QueueSwipeAction) -> Boolean,
     selection: QueueSelectionState,
@@ -917,7 +925,7 @@ private fun LazyListScope.queueSection(
             modifier = when {
                 held -> Modifier.alpha(0f)
                 rows.changing -> presence
-                else -> queueMotion(reduceAnimation, animateRowPlacement)
+                else -> queueMotion(reduceAnimation, animateRowPlacement, lightweightMotion)
             },
         )
     }

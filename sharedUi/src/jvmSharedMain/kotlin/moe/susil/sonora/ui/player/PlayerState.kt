@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
  * null — a miss is the normal answer.
  */
 @Composable
-internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
+fun rememberCanvasArtwork(song: Song, enabled: Boolean = true): CanvasArtwork? {
     val canvasEnabled by PlayerSettings.animatedCanvas.collectAsStateWithLifecycle()
     val canvasOverCellular by PlayerSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val disableSpotifyCanvas by PlayerSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
@@ -57,7 +57,8 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
     // The switch turns the feature off outright; this is the narrower "not
     // over cellular" case — see [PlayerSettings.canvasOverCellular] for why a
     // clip's own loop makes that worth guarding separately from a still image.
-    val canvasAllowedNow = canvasEnabled && (meteredConnection != true || canvasOverCellular)
+    val foreground = moe.susil.sonora.ui.rememberIsForeground()
+    val canvasAllowedNow = enabled && foreground && canvasEnabled && (meteredConnection != true || canvasOverCellular)
     // Keyed on the song's identity rather than its videoId: a version switch
     // swaps the videoId for another cut of the *same* song, and a canvas is
     // searched for by title and artist — resetting here threw the clip out
@@ -298,6 +299,13 @@ internal fun rememberPlayerArtwork(remoteArt: String?, reduceMotion: Boolean): P
         delay(ART_RETRY_DELAY_MS)
         art.retry()
     }
+    // Keep transitions seamless, but never leave another track's art on a stalled request.
+    LaunchedEffect(art, art.loaded) {
+        if (!art.loaded && art.previousFrame != null) {
+            delay(2_500L)
+            if (!art.loaded) art.releaseHoldOver()
+        }
+    }
     LaunchedEffect(art, art.loaded, art.previousFrame != null, reduceMotion) {
         if (!art.loaded || art.previousFrame == null) return@LaunchedEffect
         if (reduceMotion) art.reveal.snapTo(1f)
@@ -316,11 +324,12 @@ internal fun rememberPlayerArtwork(remoteArt: String?, reduceMotion: Boolean): P
 internal fun PrefetchNextPlayerArtwork(currentUrl: String?, next: Song?, enabled: Boolean) {
     val context = LocalPlatformContext.current
     val metered by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
+    val foreground = moe.susil.sonora.ui.rememberIsForeground()
     val nextUrl = remember(next?.thumbnailUrl) {
         next?.thumbnailUrl?.takeIf { it.isNotBlank() }?.artworkAt(ART_PX)
     }
-    LaunchedEffect(context, currentUrl, nextUrl, enabled, metered) {
-        if (!enabled || metered == true || nextUrl == null || nextUrl == currentUrl) return@LaunchedEffect
+    LaunchedEffect(context, currentUrl, nextUrl, enabled, metered, foreground) {
+        if (!foreground || !enabled || metered == true || nextUrl == null || nextUrl == currentUrl) return@LaunchedEffect
         delay(500L)
         try {
             SingletonImageLoader.get(context).execute(playerCoverRequest(context, nextUrl).build())

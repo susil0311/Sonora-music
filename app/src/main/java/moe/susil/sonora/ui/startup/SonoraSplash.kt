@@ -42,15 +42,15 @@ internal object SonoraSplash {
             ) {
                 provider.remove()
             } else {
-                animateExit(activity, provider)
+                animateExit(activity, provider, AppSettings.lightweightMotion.value)
             }
         }
     }
 
-    private fun animateExit(activity: AppCompatActivity, provider: SplashScreenViewProvider) {
+    private fun animateExit(activity: AppCompatActivity, provider: SplashScreenViewProvider, lightweight: Boolean) {
         // Some Android launchers/OS versions expose a non-ImageView icon. In that
         // case keep the native icon intact and use the same safe fade-only exit.
-        val iconMotion = (provider.iconView as? ImageView)?.let { image ->
+        val iconMotion = (provider.iconView as? ImageView)?.takeUnless { lightweight }?.let { image ->
             runCatching {
                 val animated = AppCompatResources.getDrawable(activity, R.drawable.avd_splash_orbit)
                 if (animated is Animatable) {
@@ -62,7 +62,7 @@ internal object SonoraSplash {
 
         // Draw two lightweight resonance rings inside the existing native splash window.
         // The exit duration is unchanged and never waits for a destination or data.
-        val container = provider.view as? ViewGroup
+        val container = (provider.view as? ViewGroup)?.takeUnless { lightweight }
         val resonance = container?.let { root ->
             runCatching {
                 ResonanceRings(activity, provider.iconView).also { rings ->
@@ -76,7 +76,7 @@ internal object SonoraSplash {
         // opening pulse visible, then reveals the first app frame smoothly.
         val exitEase = PathInterpolator(0.40f, 0f, 0.65f, 1f)
         val fade = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = EXIT_DURATION_MS
+            duration = if (lightweight) 150L else EXIT_DURATION_MS
             interpolator = LinearInterpolator()
             addUpdateListener { animator ->
                 val progress = animator.animatedFraction

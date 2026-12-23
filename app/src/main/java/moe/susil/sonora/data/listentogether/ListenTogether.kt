@@ -723,7 +723,7 @@ object ListenTogether {
     }
 
     @Volatile
-    private var session: DefaultClientWebSocketSession? = null
+    @Volatile private var session: DefaultClientWebSocketSession? = null
     @Volatile
     private var socketJob: Job? = null
 
@@ -771,7 +771,16 @@ object ListenTogether {
             runCatching {
                 manager.registerDefaultNetworkCallback(
                     object : ConnectivityManager.NetworkCallback() {
+                        private var lastNetwork: Network? = null
                         override fun onAvailable(network: Network) {
+                            val changed = lastNetwork != null && lastNetwork != network
+                            lastNetwork = network
+                            if (changed) {
+                                networkEpoch.incrementAndGet()
+                                // Stop reading from a socket bound to the previous default route.
+                                // The existing membership-scoped loop reconnects immediately.
+                                if (_state.value.inParty) session?.incoming?.cancel()
+                            }
                             // A real network switch is worth one recheck, unless
                             // it would be skipped as idle anyway (#788).
                             val snapshot = _state.value
@@ -787,6 +796,7 @@ object ListenTogether {
                             }
                         }
                         override fun onLost(network: Network) {
+                            if (lastNetwork != network) return
                             _serverConnectionState.value = ServerConnectionState.Offline
                             _serverStatus.value = ServerStatus(Health.OFFLINE)
                         }
@@ -1442,6 +1452,7 @@ object ListenTogether {
 
     // Only wake a loop currently in backoff. An unbuffered signal cannot
     // accidentally skip a future retry after a healthy connection.
+    private val networkEpoch = java.util.concurrent.atomic.AtomicLong()
     private val networkReturned = kotlinx.coroutines.channels.Channel<Unit>(0)
 
     private fun connect() {
@@ -1465,6 +1476,7 @@ object ListenTogether {
             val code = _state.value.code ?: return
             val held = token ?: return
             val base = resolveHttpBase(activePartyServerBase ?: effectiveIdleServerBase())
+            val attemptEpoch = networkEpoch.get()
             var welcomed = false
             try {
                 queueRequestAt = 0L
@@ -1535,6 +1547,10 @@ object ListenTogether {
                 }
             }
             if (!currentScopeActive() || token != held) return
+            if (networkEpoch.get() != attemptEpoch) {
+                backoffMs = 1_000L
+                continue
+            }
             if (!welcomed && confirmExpiredMembership(base, code, held)) {
                 leaveMembership(held)
                 return

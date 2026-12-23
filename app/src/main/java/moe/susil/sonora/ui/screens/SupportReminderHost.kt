@@ -29,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import moe.susil.sonora.BuildConfig
 import moe.susil.sonora.R
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
@@ -54,6 +54,7 @@ private fun SharedPreferences.readReminder() = SupportReminderPolicy(
     lastOpenAt = getLong("last_open", 0L),
     lastShownAt = getLong("last_shown", 0L),
     opensSincePrompt = getInt("open_count", 0),
+    lastShownInstall = getString("last_shown_install", null),
     disabled = getBoolean("disabled", false),
 )
 
@@ -62,11 +63,21 @@ private fun SharedPreferences.saveReminder(state: SupportReminderPolicy) {
         .putLong("last_open", state.lastOpenAt)
         .putLong("last_shown", state.lastShownAt)
         .putInt("open_count", state.opensSincePrompt)
+        .putString("last_shown_install", state.lastShownInstall)
         .putBoolean("disabled", state.disabled)
         .apply()
 }
 
-/** Only considers showing on entry to a new foreground visit, never on a later navigation. */
+/** Track the installed package, including APK updates that reuse a version code. */
+@Suppress("DEPRECATION")
+private fun Context.supportInstallId(): String {
+    val updatedAt = runCatching {
+        packageManager.getPackageInfo(packageName, 0).lastUpdateTime
+    }.getOrDefault(0L)
+    return "${BuildConfig.VERSION_CODE}:${BuildConfig.VERSION_NAME}:$updatedAt"
+}
+
+/** Show on installation, update, or a qualifying periodic visit, when Home is safe. */
 @Composable
 internal fun SupportReminderHost(
     foreground: Boolean,
@@ -78,34 +89,41 @@ internal fun SupportReminderHost(
     val prefs = remember(context) {
         context.applicationContext.getSharedPreferences("support_reminder", Context.MODE_PRIVATE)
     }
-    val canShowNow by rememberUpdatedState(canShow)
+    val installId = remember(context) { context.supportInstallId() }
     var visible by remember { mutableStateOf(false) }
+    // Null until this foreground visit has been recorded. Home/navigation
+    // changes may affect when we show, but never count as additional visits.
+    var distinctVisit by remember { mutableStateOf<Boolean?>(null) }
 
     LaunchedEffect(foreground, onboardingComplete) {
         if (!foreground || !onboardingComplete) {
+            distinctVisit = null
+            return@LaunchedEffect
+        }
+        val before = prefs.readReminder()
+        val recorded = before.recordOpen(System.currentTimeMillis())
+        if (recorded != before) prefs.saveReminder(recorded)
+        distinctVisit = recorded != before
+    }
+
+    LaunchedEffect(foreground, onboardingComplete, canShow, installId, distinctVisit) {
+        if (!foreground || !onboardingComplete || !canShow) {
             visible = false
             return@LaunchedEffect
         }
-        val now = System.currentTimeMillis()
-        val before = prefs.readReminder()
-        val recorded = before.recordOpen(now)
-        if (recorded == before) return@LaunchedEffect
-        prefs.saveReminder(recorded)
-        if (!recorded.isDue(now) || !canShowNow) return@LaunchedEffect
+        val allowPeriodic = distinctVisit ?: return@LaunchedEffect
+        if (!prefs.readReminder().isDue(installId, System.currentTimeMillis(), allowPeriodic)) {
+            return@LaunchedEffect
+        }
 
-        // Let startup navigation and player state settle. If the listener is
-        // already doing something else, wait for another distinct visit.
+        // Wait for startup or onboarding navigation to settle. Changes to the
+        // foreground or safe-screen state cancel this delay and defer the prompt.
         delay(1_200)
-        if (!canShowNow) return@LaunchedEffect
         val current = prefs.readReminder()
         val shownAt = System.currentTimeMillis()
-        if (!current.isDue(shownAt)) return@LaunchedEffect
-        prefs.saveReminder(current.markShown(shownAt))
+        if (!current.isDue(installId, shownAt, allowPeriodic)) return@LaunchedEffect
+        prefs.saveReminder(current.markShown(installId, shownAt, allowPeriodic))
         visible = true
-    }
-
-    LaunchedEffect(canShow) {
-        if (!canShow) visible = false
     }
 
     if (visible) {

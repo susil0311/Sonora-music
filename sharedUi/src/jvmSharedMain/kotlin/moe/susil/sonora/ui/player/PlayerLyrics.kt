@@ -1828,6 +1828,7 @@ internal fun LyricsPanel(
      * read from its top edge leaves most of the screen below the words.
      */
     centerFocus: Boolean = false,
+    focusTop: Dp? = null,
     hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -1896,9 +1897,10 @@ internal fun LyricsPanel(
     }
 
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     val lyricsBlur by PlayerSettings.lyricsBlur.collectAsStateWithLifecycle()
 
-    val glowing = !reduceDynamicBlur && lyricsBlur &&
+    val glowing = !lightweightMotion && !reduceDynamicBlur && lyricsBlur &&
         renderEffectBlurSupported
 
     LaunchedEffect(listState, trackKey, isSynced, picking, active) {
@@ -2112,7 +2114,7 @@ internal fun LyricsPanel(
                 // The return button samples this layer. Keep it outside the
                 // source so Haze never tries to draw the button into itself.
                 .then(
-                    if (hazeState != null && active && !reduceDynamicBlur) {
+                    if (hazeState != null && active && !reduceDynamicBlur && !lightweightMotion) {
                         Modifier.hazeSource(hazeState, zIndex = 1f)
                     } else {
                         Modifier
@@ -2136,7 +2138,7 @@ internal fun LyricsPanel(
             top = if (centered) {
                 with(LocalDensity.current) { viewportHeight.toDp() } * 0.5f
             } else {
-                40.dp - GLOW_ROOM
+                (focusTop ?: 40.dp) - GLOW_ROOM
             },
             bottom = with(LocalDensity.current) { viewportHeight.toDp() } * 0.8f,
             start = PLAYER_GUTTER - GLOW_ROOM,
@@ -2192,7 +2194,7 @@ internal fun LyricsPanel(
             // the same floor rather than fading to nothing.
             val falloff = if (centerFocus) LINE_FALLOFF_ALPHA else LINE_FALLOFF_ALPHA_PHONE
             val step = distance.coerceAtMost(falloff.lastIndex)
-            val allowRowBlur = active && renderEffectBlurSupported && !reduceDynamicBlur && lyricsBlur && !browsing && !reduceMotion
+            val allowRowBlur = active && renderEffectBlurSupported && !lightweightMotion && !reduceDynamicBlur && lyricsBlur && !browsing && !reduceMotion
             val blur = animateDpAsState(
                 targetValue = when {
                     !isSynced || !allowRowBlur || isActive -> 0.dp
@@ -2639,7 +2641,7 @@ internal fun LyricsPanel(
                 .padding(bottom = 12.dp, start = 52.dp, end = 52.dp),
         ) {
             BackToCurrentLineButton(
-                hazeState = hazeState.takeUnless { reduceDynamicBlur },
+                hazeState = hazeState.takeUnless { reduceDynamicBlur || lightweightMotion },
                 reduceMotion = reduceMotion,
                 onClick = {
                     haptics.play(Haptic.Tap)
@@ -3082,9 +3084,10 @@ private fun CurrentLyricLine(
     // produce for that paragraph.  LTR rows keep the chevron on the right; RTL
     // rows put it on the left (mirrored) and right-align the text.
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     val lyricsBlur by PlayerSettings.lyricsBlur.collectAsStateWithLifecycle()
     val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val glowing = !reduceDynamicBlur && lyricsBlur && !reduceMotion &&
+    val glowing = !lightweightMotion && !reduceDynamicBlur && lyricsBlur && !reduceMotion &&
         renderEffectBlurSupported
     val glow by animateFloatAsState(
         targetValue = if (glowing) GLOW_ALPHA else 0f,

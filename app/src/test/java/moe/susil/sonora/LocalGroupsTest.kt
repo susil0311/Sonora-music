@@ -1,6 +1,7 @@
 package moe.susil.sonora
 
 import moe.susil.sonora.data.LocalGroups
+import moe.susil.sonora.data.matchesSearch
 import moe.susil.sonora.data.model.BrowseType
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.download.DownloadedCollection
@@ -15,6 +16,16 @@ class LocalGroupsTest {
 
     private fun song(id: String, title: String, artist: String = "Artist", album: String? = "Album", track: Int? = null) =
         Song(videoId = id, title = title, artist = artist, thumbnailUrl = null, albumName = album, trackNumber = track)
+
+    @Test
+    fun search_handlesTamilCanonicalFormsAndMixedMetadata() {
+        val track = song("ta", "கோடை மழை", "A. R. Rahman", "Live Concert")
+        val decomposed = java.text.Normalizer.normalize("கோடை", java.text.Normalizer.Form.NFD)
+        assertTrue(track.matchesSearch(decomposed))
+        assertTrue(track.matchesSearch("rahman மழை"))
+        assertTrue(track.matchesSearch("A.R. live"))
+        assertFalse(track.matchesSearch("மலர்"))
+    }
 
     @Test
     fun pageIds_roundTripNamesWithColons() {

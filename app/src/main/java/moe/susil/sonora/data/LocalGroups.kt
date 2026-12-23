@@ -249,10 +249,18 @@ object LocalGroups {
  * into the Search tab with its Library source picked, which has to find the
  * same tracks a folder would.
  */
-fun Song.matchesSearch(query: String): Boolean =
-    title.contains(query, ignoreCase = true) ||
-        artist.contains(query, ignoreCase = true) ||
-        albumName?.contains(query, ignoreCase = true) == true
+internal fun normalizedLibrarySearch(value: String): String =
+    java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFC)
+        .lowercase(Locale.ROOT)
+        .replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), " ")
+        .trim()
+
+fun Song.matchesSearch(query: String): Boolean {
+    val needle = normalizedLibrarySearch(query)
+    if (needle.isBlank()) return query.isBlank()
+    val searchable = normalizedLibrarySearch(listOfNotNull(title, artist, albumName).joinToString(" "))
+    return needle.split(' ').all { searchable.contains(it) }
+}
 
 /** A device folder's running order, per the sort its top bar menu picked. */
 fun List<Song>.sortedForLibrary(order: LocalMusicSort): List<Song> = when (order) {

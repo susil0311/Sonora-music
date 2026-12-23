@@ -81,7 +81,9 @@ internal fun PartyCover(track: PartyTrack?, modifier: Modifier) {
         ?: track?.videoId?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{11}")) }?.let { "https://i.ytimg.com/vi/$it/mqdefault.jpg" }
     var loading by remember(url) { mutableStateOf(url != null) }
     val reduced = rememberMixtapeReduceMotion()
-    val lightEffects by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reducedBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val lightEffects = reducedBlur || lightweightMotion
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     val foreground = rememberIsForeground()
     val pulse = if (loading && foreground && !reduced && !lightEffects) rememberInfiniteTransition(label = "cover")
@@ -115,7 +117,9 @@ internal fun roomArtworkAccent(state: ListenTogether.State, active: Boolean): Co
 @Composable
 internal fun roomAtmosphere(accent: Color, active: Boolean): Modifier {
     val colors = MaterialTheme.colorScheme
-    val lightEffects by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reducedBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val lightEffects = reducedBlur || lightweightMotion
     if (!active) return Modifier
     // This modifier is placed outside the scrolling content; its size is the
     // visible screen, not the height of every member row and setting.
@@ -143,11 +147,12 @@ internal fun roomAtmosphere(accent: Color, active: Boolean): Modifier {
 @Composable
 internal fun partyArrival(identity: Any?, reduced: Boolean, distance: Dp = 9.dp,
     scale: Boolean = false, animate: Boolean = true): Modifier {
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val progress = remember(identity, reduced) { Animatable(if (reduced || !animate) 1f else 0f) }
-    LaunchedEffect(identity, reduced) {
+    LaunchedEffect(identity, reduced, lightweightMotion) {
         if (reduced) progress.snapTo(1f)
         else if (progress.value < 1f) progress.animateTo(1f,
-            tween(durationMillis = if (scale) MidnightTokens.standardMotionMs else MidnightTokens.quickMotionMs, easing = FastOutSlowInEasing))
+            tween(durationMillis = if (lightweightMotion) 130 else if (scale) MidnightTokens.standardMotionMs else MidnightTokens.quickMotionMs, easing = FastOutSlowInEasing))
     }
     return Modifier.graphicsLayer {
         val p = progress.value
@@ -167,7 +172,9 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
     val song = state.playback.track
     val foreground = rememberIsForeground()
     val reduced = rememberMixtapeReduceMotion()
-    val lightEffects by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reducedBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val lightEffects = reducedBlur || lightweightMotion
     // Use the already extracted palette, not a second image decode and a live blur.
     val shape = RoundedCornerShape(MidnightTokens.cardRadius)
     val colors = MaterialTheme.colorScheme

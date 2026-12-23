@@ -30,7 +30,6 @@ import kotlin.math.abs
  * spends most of its time settling, slower and slower, into place, which is
  * where the eye is following the artwork home.
  */
-private const val SLIDE_STIFFNESS = 195f
 
 /** Close enough to stop, in pixels — rather than a spring's whole long tail. */
 private const val SLIDE_SETTLED_PX = 0.5f
@@ -112,6 +111,9 @@ class PlayerSheetMotion(
 
     /** How fast a release has to be, in pixels a second, to be a flick. */
     var flingVelocity = 0f
+
+    /** Faster critically damped settling on memory-constrained devices. */
+    var lightweight = false
 
     private var settle: Job? = null
 
@@ -338,7 +340,7 @@ class PlayerSheetMotion(
             initialVelocity = velocity,
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = SLIDE_STIFFNESS,
+                stiffness = if (lightweight) 340f else 240f,
                 visibilityThreshold = SLIDE_SETTLED_PX,
             ),
         ) { value, _ ->

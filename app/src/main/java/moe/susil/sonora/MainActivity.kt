@@ -234,6 +234,7 @@ import moe.susil.sonora.playback.QueueBuilder
 import moe.susil.sonora.playback.QueueCoordinator
 import moe.susil.sonora.playback.QueueCoordinator.asQueueEntry
 import moe.susil.sonora.playback.QueueShuffle
+import moe.susil.sonora.playback.ChristmasProgress
 import moe.susil.sonora.ui.screens.isSpeedDialSource
 import moe.susil.sonora.playback.QueueSource
 import moe.susil.sonora.playback.cast.CastController
@@ -655,6 +656,7 @@ private fun SonoraApp(
     // with a different screen. What it drops is the sampling: the surfaces fill
     // solid (see [Modifier.liquidGlass]) and the whole-page layer recording
     // below goes with them, which is the part that costs a draw pass.
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
@@ -681,7 +683,7 @@ private fun SonoraApp(
     // app in the background or Now Playing pulled up over the page.
     val appForeground = moe.susil.sonora.ui.rememberIsForeground()
     val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val artworkMotion = appForeground && !showNowPlaying && !reducePlayerMotion
+    val artworkMotion = appForeground && !showNowPlaying && !reducePlayerMotion && !lightweightMotion
     // Top Picks turns over each hour; coming back to the app after a
     // turn-over is an open too.
     LaunchedEffect(appForeground) {
@@ -704,6 +706,7 @@ private fun SonoraApp(
         )
     }
     playerSheetMotion.windowInfo = LocalWindowInfo.current
+    playerSheetMotion.lightweight = lightweightMotion
     // Whether a portrait player fully up has the page covered. Derived, so the
     // page's draw below hears when that flips rather than on every frame of the
     // sheet's travel: read straight off the fraction, each of those frames
@@ -1803,6 +1806,7 @@ private fun SonoraApp(
         continuationToken: String? = null,
         startAtMs: Long = 0L,
         confirmedPrivate: Boolean = false,
+        fullQueue: Boolean = false,
     ) {
         val requestedAtMs = SystemClock.elapsedRealtime()
         val chosen = allSongs.getOrNull(allIndex) ?: return
@@ -1813,7 +1817,7 @@ private fun SonoraApp(
             if (refusedByHost()) return
             val code = room.code ?: return
             privatePlaybackConfirmation = code to {
-                playFrom(allSongs, allIndex, source, boundedContext, continuationToken, startAtMs, confirmedPrivate = true)
+                playFrom(allSongs, allIndex, source, boundedContext, continuationToken, startAtMs, confirmedPrivate = true, fullQueue = fullQueue)
             }
             return
         }
@@ -1870,7 +1874,7 @@ private fun SonoraApp(
                 // Any list too long to fit the window goes this way too, whatever
                 // page it came from: a whole library in the player is a whole
                 // library re-sent to every media controller on each queue edit.
-                val bounded = startAtMs == 0L && (boundedContext || songs.size > BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT)
+                val bounded = startAtMs == 0L && (boundedContext || (!fullQueue && songs.size > BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT))
                 if (bounded && !CastController.state.value.casting) {
                     c.playBoundedContext(songs, index, source, continuationToken, requestedAtMs = requestedAtMs)
                 } else {
@@ -2142,6 +2146,58 @@ private fun SonoraApp(
             if (hints != null) TopPicks.moodStation(mood, hints) else TopPicks.moodStation(mood),
             title,
         )
+    }
+    /**
+     * Home's Santa cap: a Christmas playlist, played as
+     * [MainViewModel.ChristmasPlaylist.shuffle] says.
+     *
+     * In order, it picks up after the last of the playlist's tracks played
+     * (the first, the first time) with shuffle off, and the queue pages in
+     * the rest of the playlist as it plays, as a playlist page's Play does. Shuffled, shuffle goes on before the queue is built, as a release
+     * page's Shuffle does, so the whole queue comes out shuffled, from a
+     * random track.
+     */
+    val playChristmas: () -> Unit = {
+        if (!refusedByHost()) {
+            viewModel.christmasPlaylist { result ->
+                result.fold(
+                    onSuccess = { playlist ->
+                        val label = context.getString(R.string.christmas_playlist)
+                        val queue = playlist.songs.map {
+                            it.copy(
+                                playbackSource = label,
+                                playbackSourceType = PlaybackSourceType.BROWSE,
+                                playbackSourceId = playlist.browseId,
+                            )
+                        }
+                        val source = QueueSource(label, PlaybackSourceType.BROWSE, playlist.browseId)
+                        if (playlist.shuffle) {
+                            QueueShuffle.enableForNextQueue()
+                            playFrom(queue, playlist.start, source)
+                        } else {
+                            QueueShuffle.disableForNextQueue()
+                            // All of a short playlist goes in the player, so the
+                            // tracks queued after its last — the ones already
+                            // heard — can be scrolled to and played again. A
+                            // longer one keeps the usual window.
+                            val whole = playlist.continuation == null &&
+                                queue.size <= ChristmasProgress.FULL_QUEUE_MAX
+                            playFrom(
+                                queue,
+                                playlist.start,
+                                source,
+                                boundedContext = playlist.continuation != null,
+                                continuationToken = playlist.continuation,
+                                fullQueue = whole,
+                            )
+                        }
+                    },
+                    onFailure = {
+                        Toast.makeText(context, context.getString(R.string.couldnt_load_tracks), Toast.LENGTH_SHORT).show()
+                    },
+                )
+            }
+        }
     }
     val addToQueue: (Song) -> Unit = { song ->
         scope.launch {
@@ -3465,6 +3521,7 @@ private fun SonoraApp(
                             libraryTab = TAB_LIBRARY,
                             direction = navSlideDir,
                             reducedMotion = reducePlayerMotion,
+                            lightweightMotion = lightweightMotion,
                         )
                     },
                     modifier = Modifier
@@ -4146,11 +4203,12 @@ private fun SonoraApp(
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
                                 greetingFontFamily = moe.susil.sonora.ui.onboarding.OnboardingType.Display,
-                                animateGreeting = !reducePlayerMotion,
+                                animateGreeting = !reducePlayerMotion && !lightweightMotion,
                                 greetingName = savedNickname.ifBlank { account?.name.orEmpty() },
                                 greetingSeed = homeGreetingSeed,
                                 greetingHour = homeGreetingHour,
                                 homeLayout = homeLayout,
+                                onSantaCapTap = playChristmas,
                                 displayFlags = homeDisplay,
                                 pageFailed = if (selectedHomeChip == null) homeFailure != null else chipFailure != null,
                                 retryPage = viewModel::retryHomePage,
@@ -4373,8 +4431,7 @@ private fun SonoraApp(
                                 },
                                 onAddonHistoryRemove = viewModel::removeAddonSearch,
                                 onAddonHistoryClear = viewModel::clearAddonSearchHistory,
-                                // The same queue opening the Local Music folder and
-                                // tapping the row there would give.
+                                // Search can mix downloads, local files and complete cache.
                                 onLibrarySongClick = { songs, index ->
                                     playFrom(
                                         songs,
@@ -4387,9 +4444,9 @@ private fun SonoraApp(
                                             )
                                         } else {
                                             QueueSource(
-                                                context.getString(R.string.local_music),
+                                                context.getString(R.string.library),
                                                 PlaybackSourceType.BROWSE,
-                                                "local:all",
+                                                "library:search",
                                             )
                                         },
                                     )
