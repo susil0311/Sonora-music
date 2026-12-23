@@ -43,6 +43,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import moe.susil.sonora.data.settings.MixBlend
@@ -108,11 +112,15 @@ fun ThinSlider(
     reduceMotion: Boolean = false,
 ) {
     var dragging by remember { mutableStateOf(false) }
+    // The gesture detector survives recomposition, but the track, output or
+    // editor callback may have changed since it was installed.
+    val change by rememberUpdatedState(onValueChange)
+    val finish by rememberUpdatedState(onValueChangeFinished)
     val height by animateDpAsState(
         targetValue = if (dragging) activeHeight else idleHeight,
         animationSpec = if (reduceMotion) snap() else spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
         ),
         label = "sliderHeight",
     )
@@ -160,30 +168,46 @@ fun ThinSlider(
             .fillMaxWidth()
             // Generous invisible touch target — the visible bar is only ~7dp.
             .height(activeHeight + 22.dp)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(if (value.isFinite()) value.coerceIn(0f, 1f) else 0f, 0f..1f)
+                setProgress { requested ->
+                    if (!requested.isFinite()) false else {
+                        change(requested.coerceIn(0f, 1f))
+                        finish?.invoke()
+                        true
+                    }
+                }
+            }
             // One gesture loop for both taps and drags. Two separate detectors
             // — a drag one plus a tap one — meant taps never landed: the drag
             // detector took the pointer and a tap has no drag to report.
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    val initial = sliderFractionAt(down.position.x, size.width) ?: return@awaitEachGesture
                     dragging = true
-                    onValueChange((down.position.x / size.width).coerceIn(0f, 1f))
-
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!pointer.pressed) {
-                            pointer.consume()
-                            break
+                    try {
+                        var last = initial
+                        change(initial)
+                        down.consume()
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!pointer.pressed || pointer.positionChanged()) {
+                                sliderFractionAt(pointer.position.x, size.width)?.let { next ->
+                                    if (next != last) {
+                                        last = next
+                                        change(next)
+                                    }
+                                }
+                                pointer.consume()
+                            }
+                            if (!pointer.pressed) break
                         }
-                        if (pointer.positionChanged()) {
-                            onValueChange((pointer.position.x / size.width).coerceIn(0f, 1f))
-                            pointer.consume()
-                        }
+                        finish?.invoke()
+                    } finally {
+                        dragging = false
                     }
-
-                    dragging = false
-                    onValueChangeFinished?.invoke()
                 }
             },
         contentAlignment = Alignment.Center,
@@ -295,6 +319,10 @@ fun ThinSlider(
         }
     }
 }
+
+/** Clamp taps and drags beyond the track; ignore a transient zero-width layout. */
+internal fun sliderFractionAt(x: Float, width: Int): Float? =
+    if (width <= 0 || !x.isFinite()) null else (x / width).coerceIn(0f, 1f)
 
 private const val SHEEN_BAND_FRACTION = 0.34f
 

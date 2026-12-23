@@ -222,9 +222,10 @@ fun HomeScreen(
     retryPage: () -> Unit = {},
 ) {
     // Keep the fade outside the lazy item so scrolling back doesn't replay it.
-    val greetingAlpha = remember { Animatable(if (animateGreeting) 0f else 1f) }
-    LaunchedEffect(animateGreeting) {
-        if (animateGreeting) greetingAlpha.animateTo(1f, tween(MidnightTokens.standardMotionMs))
+    val reduceMotion by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val greetingAlpha = remember { Animatable(if (animateGreeting && !reduceMotion) 0f else 1f) }
+    LaunchedEffect(animateGreeting, reduceMotion) {
+        if (animateGreeting && !reduceMotion) greetingAlpha.animateTo(1f, tween(MidnightTokens.standardMotionMs))
         else greetingAlpha.snapTo(1f)
     }
 
@@ -266,7 +267,10 @@ fun HomeScreen(
                                 seed = greetingSeed,
                                 hour = greetingHour,
                                 family = greetingFontFamily,
-                                modifier = Modifier.graphicsLayer { alpha = greetingAlpha.value },
+                                modifier = Modifier.graphicsLayer {
+                                    alpha = greetingAlpha.value
+                                    translationY = 6.dp.toPx() * (1f - greetingAlpha.value)
+                                },
                             )
                         }
                     }
@@ -288,7 +292,12 @@ fun HomeScreen(
             }
             if (!chipFeed && dailyPick != null && playPick != null) {
                 item(key = "daily-home-pick") {
-                    DailyPickCard(dailyPick, onClick = { playPick(dailyPick.song) })
+                    DailyPickCard(
+                        dailyPick,
+                        isCurrent = currentSong?.videoId == dailyPick.song.videoId,
+                        isPlaying = isPlaying,
+                        onClick = { playPick(dailyPick.song) },
+                    )
                 }
             }
             // Speed dial leads Home once the feed lands (see
@@ -671,10 +680,16 @@ fun CompactTrackRow(
     /** A music video: its thumbnail at 16:9 rather than squared off. */
     isVideo: Boolean = false,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(MidnightTokens.fieldRadius)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .pressScale(interaction, targetScale = 0.985f)
+            .clip(shape)
+            .background(if (isCurrent) colors.primary.copy(alpha = 0.08f) else Color.Transparent)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress, interactionSource = interaction)
             .contextClick(onLongPress)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -697,7 +712,7 @@ fun CompactTrackRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = if (isCurrent) colors.primary else colors.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -761,7 +776,7 @@ data class HomeDailyPick(val song: Song, val playedOften: Boolean)
 
 /** One familiar favourite, not another endlessly animated shelf. */
 @Composable
-private fun DailyPickCard(pick: HomeDailyPick, onClick: () -> Unit) {
+private fun DailyPickCard(pick: HomeDailyPick, isCurrent: Boolean, isPlaying: Boolean, onClick: () -> Unit) {
     val song = pick.song
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(MidnightTokens.cardRadius)
@@ -771,12 +786,13 @@ private fun DailyPickCard(pick: HomeDailyPick, onClick: () -> Unit) {
         Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(Res.string.daily_pick_title), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(Res.string.daily_pick_title), style = largeSectionTitleStyle())
         Row(
             modifier = Modifier.fillMaxWidth()
                 .pressScale(interaction)
                 .clip(shape)
                 .background(colors.surfaceContainer)
+                .border(1.dp, if (isCurrent) colors.primary.copy(alpha = 0.55f) else colors.outlineVariant.copy(alpha = 0.45f), shape)
                 .clickable(
                     interactionSource = interaction,
                     indication = androidx.compose.foundation.LocalIndication.current,
@@ -787,18 +803,26 @@ private fun DailyPickCard(pick: HomeDailyPick, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AsyncImage(
-                model = song.thumbnailUrl.artworkAt(ROW_ART_PX),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                    .background(colors.surfaceVariant),
-            )
-            Column(Modifier.weight(1f)) {
-                Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.size(68.dp).clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))) {
+                AsyncImage(
+                    model = song.thumbnailUrl.artworkAt(ROW_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize().background(colors.surfaceVariant),
+                )
+                if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(song.title, style = MaterialTheme.typography.titleMedium,
+                    color = if (isCurrent) colors.primary else colors.onSurface,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(stringResource(if (pick.playedOften) Res.string.daily_pick_repeat_reason else Res.string.daily_pick_reason), style = MaterialTheme.typography.labelSmall,
+                Text(stringResource(when {
+                    isCurrent && isPlaying -> Res.string.now_playing
+                    pick.playedOften -> Res.string.daily_pick_repeat_reason
+                    else -> Res.string.daily_pick_reason
+                }), style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.size(42.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {

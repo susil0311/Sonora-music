@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.player
 
+import moe.susil.sonora.ui.theme.MidnightTokens
+
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
 import moe.susil.sonora.playback.PlaybackPosition
@@ -299,7 +301,7 @@ internal fun rememberPlayerArtwork(remoteArt: String?, reduceMotion: Boolean): P
     LaunchedEffect(art, art.loaded, art.previousFrame != null, reduceMotion) {
         if (!art.loaded || art.previousFrame == null) return@LaunchedEffect
         if (reduceMotion) art.reveal.snapTo(1f)
-        else art.reveal.animateTo(1f, tween(durationMillis = 250, easing = FastOutSlowInEasing))
+        else art.reveal.animateTo(1f, tween(durationMillis = MidnightTokens.standardMotionMs, easing = FastOutSlowInEasing))
         art.releaseHoldOver()
     }
     return art
@@ -452,9 +454,11 @@ internal fun rememberPlayerVolume(): PlayerVolume {
 
     // Glide to the level the system reports, but never fight the finger — a
     // drag writes the level, which calls straight back through here.
-    LaunchedEffect(systemVolume) {
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    LaunchedEffect(systemVolume, reduceAnimation) {
         if (!volume.dragging) {
-            volume.level.animateTo(systemVolume, tween(durationMillis = 220, easing = FastOutSlowInEasing))
+            if (reduceAnimation) volume.level.snapTo(systemVolume)
+            else volume.level.animateTo(systemVolume, tween(durationMillis = MidnightTokens.quickMotionMs, easing = FastOutSlowInEasing))
         }
     }
 

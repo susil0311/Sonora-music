@@ -136,6 +136,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.susil.sonora.ui.components.LINE_FADE
+import moe.susil.sonora.ui.components.pressScale
 import moe.susil.sonora.ui.graphics.fadingEdges
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
@@ -244,6 +245,7 @@ internal fun PlayerScrubber(
     val shown = shown()
     val showTotalDuration by PlayerSettings.showTotalDuration.collectAsStateWithLifecycle()
     val totalDuration = durationMs.takeIf { it > 0L }
+    val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
     // Held as a State and read only inside the bar's draw: the blend republishes
     // every fade tick, and collecting it by value here would recompose the
     // scrubber and its labels thirty times a second for a change only the
@@ -287,7 +289,7 @@ internal fun PlayerScrubber(
             ) {
                 Text(
                     text = formatTime((shown * durationMs).toLong()),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = timeStyle,
                     color = timeColor,
                 )
                 Text(
@@ -296,7 +298,7 @@ internal fun PlayerScrubber(
                     } else {
                         "-" + formatTime(durationMs - (shown * durationMs).toLong())
                     },
-                    style = MaterialTheme.typography.labelMedium,
+                    style = timeStyle,
                     color = timeColor,
                 )
             }
@@ -747,6 +749,7 @@ internal fun VolumeRow(
     onValueChangeFinished: () -> Unit,
 ) {
     val chrome = LocalPlayerChrome.current
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -766,6 +769,7 @@ internal fun VolumeRow(
             idleHeight = 6.dp,
             activeHeight = 10.dp,
             modifier = Modifier.weight(1f),
+            reduceMotion = reduceAnimation,
             vibrant = ink != null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
@@ -1077,8 +1081,11 @@ private fun QueuePlaybackPill(
 ) {
     // Both fills tint the live player backdrop, so they follow its palette and
     // transitions without extracting a second color or introducing a fixed accent.
-    val fill by animateColorAsState(Color.White.copy(alpha = if (active) 0.76f else 0.14f), label = "queuePillFill")
-    val ink by animateColorAsState(if (active) Color.Black.copy(alpha = 0.9f) else Color.White, label = "queuePillInk")
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val fill by animateColorAsState(Color.White.copy(alpha = if (active) 0.76f else 0.14f),
+        animationSpec = if (reduceAnimation) snap() else tween(MidnightTokens.quickMotionMs), label = "queuePillFill")
+    val ink by animateColorAsState(if (active) Color.Black.copy(alpha = 0.9f) else Color.White,
+        animationSpec = if (reduceAnimation) snap() else tween(MidnightTokens.quickMotionMs), label = "queuePillInk")
     val haptics = rememberHaptics()
     val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
     val interaction = remember { MutableInteractionSource() }
@@ -1109,6 +1116,7 @@ private fun QueuePlaybackPill(
         Box(
             modifier = Modifier.fillMaxWidth()
                 .height(36.dp)
+                .pressScale(interaction, targetScale = 0.96f)
                 .clip(CircleShape)
                 .background(fill)
                 .indication(interaction, ripple(bounded = false, color = ink)),

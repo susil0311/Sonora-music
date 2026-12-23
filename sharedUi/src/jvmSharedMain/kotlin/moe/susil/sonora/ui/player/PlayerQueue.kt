@@ -16,6 +16,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -114,6 +115,8 @@ import androidx.compose.ui.unit.Velocity
 import coil3.compose.AsyncImage
 import moe.susil.sonora.ui.components.thumbnailBorder
 import moe.susil.sonora.ui.icons.SonoraIcons
+import moe.susil.sonora.ui.haptics.Haptic
+import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.data.model.PlaybackSourceType
 import moe.susil.sonora.data.model.QueueEntryIdentity
 import moe.susil.sonora.data.model.QueueTier
@@ -496,9 +499,16 @@ internal fun InlineQueue(
     }
     val allTracks = remember(tracks) { tracks.rows }
     val latestTracks by rememberUpdatedState(tracks)
+    val haptics = rememberHaptics()
     val drag = rememberQueueDrag(listState, liveTracks, { from, to ->
-        if (!latestPresentationPending) onMove(from, to)
-    }, onDragActiveChange)
+        if (!latestPresentationPending && !controlsLocked) {
+            haptics.play(Haptic.Tick)
+            onMove(from, to)
+        }
+    }, { active ->
+        if (active) haptics.play(Haptic.Select)
+        onDragActiveChange(active)
+    })
     // Reorder still uses the visible edge, not the temporary scroll reserve.
     drag.bottomReservePx = with(density) {
         (footerHeight + scrollDeckInset).roundToPx() - (footerHeight + playerDeckInset).roundToPx()
@@ -710,6 +720,12 @@ internal fun InlineQueue(
     }
     Column(modifier.fillMaxWidth()) {
         playbackControls?.invoke()
+        // The embedded player already shows its current track above the queue.
+        // Standalone queues have no such header; keep it outside the lazy list
+        // so history anchors, reorder indices and selection remain unchanged.
+        if (!useSourceHeaders && !selectionState.active) {
+            nowPlaying?.song?.let { QueueCurrentTrackCard(it) }
+        }
         QueueSelectionHeading(!useSourceHeaders, selection, selectionState, allTracks, controlsLocked, reduceAnimation)
         Box(
             modifier = Modifier
@@ -813,6 +829,7 @@ internal fun InlineQueue(
                         onClick = {},
                         draggable = true,
                         lifted = true,
+                        interactive = false,
                         modifier = Modifier.offset { IntOffset(0, drag.heldTop.roundToInt()) },
                     )
                 }
@@ -1507,6 +1524,36 @@ private class QueueDrag(private val listState: LazyListState) {
     }
 }
 
+/** The current track is informative, never draggable or part of a bulk selection. */
+@Composable
+private fun QueueCurrentTrackCard(song: Song) {
+    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PLAYER_GUTTER, vertical = 8.dp)
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.09f))
+            .border(1.dp, Color.White.copy(alpha = 0.15f), shape)
+            .padding(12.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = rememberRemoteArtworkUrl(song),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                .background(Color.White.copy(alpha = 0.08f)),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(Res.string.now_playing), style = MaterialTheme.typography.labelMedium,
+                color = MidnightTokens.crimsonDark)
+            ExplicitSongTitle(song = song, style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text(song.artist, style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 /** The held menu keeps the row's metadata, but not its queue editing controls. */
 @Composable
 fun QueueSongPreview(song: Song) {
@@ -1535,6 +1582,7 @@ private fun InlineQueueRow(
     interactive: Boolean = true,
 ) {
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val rowShape = RoundedCornerShape(MidnightTokens.fieldRadius)
 
     val handle: @Composable () -> Unit = {
         if (draggable) {
@@ -1568,8 +1616,13 @@ private fun InlineQueueRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
-            .background(if (lifted || selectionChecked == true) Color.White.copy(alpha = 0.13f) else Color.Transparent)
+            .clip(rowShape)
+            .background(when {
+                lifted -> MidnightTokens.darkSurfaceHigh
+                selectionChecked == true -> Color.White.copy(alpha = 0.13f)
+                else -> Color.Transparent
+            })
+            .then(if (lifted) Modifier.border(1.dp, Color.White.copy(alpha = 0.20f), rowShape) else Modifier)
             // Disabled rather than ignored: a tap that ripples and then does
             // nothing reads as the app having missed it.
             .then(
@@ -1596,8 +1649,8 @@ private fun InlineQueueRow(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .trackArtSize(44.dp, song.isVideo)
-                .clip(RoundedCornerShape(6.dp))
-                .thumbnailBorder(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                 .background(Color.White.copy(alpha = 0.08f)),
         )
         Spacer(Modifier.width(12.dp))
