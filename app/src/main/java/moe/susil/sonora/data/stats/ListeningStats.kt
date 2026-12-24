@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -93,22 +94,13 @@ object ListeningStats {
     // cannot overwrite the restored files even if they have not started yet.
     private var diskGeneration = 0L
 
-    /**
-     * Bumped by every completed write and every import, so [summary] can tell
-     * whether the answer it already has is still the answer.
-     */
-    @Volatile
-    private var version = 0L
+    /** Cache only a summary calculated against the revision it actually read. */
+    private val cached = RevisionedSnapshotCache<SummaryInputs, ReplaySummary>()
 
-    /** The last summary handed out, and what it was computed from. */
-    private var cached: Cached? = null
-
-    private class Cached(
+    private data class SummaryInputs(
         val period: ReplayPeriod,
-        val version: Long,
         val facts: Int,
         val day: LocalDate,
-        val summary: ReplaySummary,
     )
 
     fun init(context: Context) {
@@ -301,7 +293,7 @@ object ListeningStats {
                     temporary.delete()
                     error("Could not replace listening bucket $key")
                 }
-                version++
+                cached.invalidate()
             }.onFailure { Log.w(TAG, "Could not write listening bucket $key", it) }
         }
     }
@@ -333,15 +325,12 @@ object ListeningStats {
         flushAndAwait()
         val today = LocalDate.now()
         val facts = ArtistFacts.revision.value
-        // Every input to the merge, so the cache cannot be stale: which months
-        // are on disk and what is in them ([version]), what is known about the
-        // artists in them, which period was asked for, and — because "this
-        // month" and "this year" are relative — what day it is. Opening the
-        // Library tab asks for this, so it is asked often and usually for an
-        // answer that has not changed.
-        cached?.takeIf {
-            it.period == period && it.version == version && it.facts == facts && it.day == today
-        }?.let { return@withContext it.summary }
+        // Capture the revision before reading any files, not when the merge
+        // finishes: a concurrent write or peer update must not turn an older
+        // answer into a cache hit for the new revision.
+        val inputs = SummaryInputs(period, facts, today)
+        val readRevision = cached.captureRevision()
+        cached.get(inputs, readRevision)?.let { return@withContext it }
 
         val merged = MergedBucket()
         // This device's month first, then every other device's copy of it —
@@ -367,7 +356,7 @@ object ListeningStats {
             }
         }
         merged.toSummary(period, today).also {
-            cached = Cached(period, version, facts, today, it)
+            cached.putIfCurrent(inputs, readRevision, it)
         }
     }
 
@@ -449,9 +438,8 @@ object ListeningStats {
      * held is no longer the answer. See [PeerListening].
      */
     fun peersChanged() {
-        version++
-        cached = null
-        _peerRevision.value++
+        cached.invalidate()
+        _peerRevision.update { it + 1 }
     }
 
     private val _peerRevision = MutableStateFlow(0)
@@ -480,9 +468,11 @@ object ListeningStats {
     private fun prune() {
         val existing = months()
         if (existing.size > KEEP_MONTHS) {
+            var removed = false
             existing.take(existing.size - KEEP_MONTHS).forEach {
-                File(directory, "$it.json").delete()
+                if (File(directory, "$it.json").delete()) removed = true
             }
+            if (removed) cached.invalidate()
         }
         val bucket = open ?: return
         bucket.tracks.trimTo(MAX_TRACKS) { it.ms }
@@ -546,17 +536,21 @@ object ListeningStats {
                 diskGeneration++
                 open = null
                 dirty = false
-                directory.listFiles()?.forEach { it.delete() }
-                directory.mkdirs()
-                version++
-                cached = null
-                buckets.forEach { bucket ->
-                    val key = runCatching { YearMonth.parse(bucket.month).toString() }.getOrNull()
-                        ?: return@forEach
-                    runCatching {
-                        File(directory, "$key.json")
-                            .writeText(json.encodeToString(StoredBucket.serializer(), bucket))
-                    }.onFailure { Log.w(TAG, "Could not import bucket $key", it) }
+                try {
+                    directory.listFiles()?.forEach { it.delete() }
+                    directory.mkdirs()
+                    buckets.forEach { bucket ->
+                        val key = runCatching { YearMonth.parse(bucket.month).toString() }.getOrNull()
+                            ?: return@forEach
+                        runCatching {
+                            File(directory, "$key.json")
+                                .writeText(json.encodeToString(StoredBucket.serializer(), bucket))
+                        }.onFailure { Log.w(TAG, "Could not import bucket $key", it) }
+                    }
+                } finally {
+                    // Invalidate after the files change, including a partial
+                    // restore, so a mid-import merge cannot be cached as current.
+                    cached.invalidate()
                 }
             }
         }
