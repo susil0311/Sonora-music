@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="amoled">AMOLED</string>
+    <string name="christmas_playlist">Nhạc Giáng sinh</string>
+    <string name="lock_screen_player">Trình phát màn hình khóa</string>
+    <string name="lock_screen_player_subtitle">Hiển thị bài hát toàn màn hình phía trên màn hình khóa khi phát nhạc. Vuốt lên để mở khóa</string>
+    <string name="lock_screen_player_permission">Cho phép truy cập</string>
+    <string name="lock_screen_player_permission_subtitle">Cần quyền “Hiển thị trên ứng dụng khác” để xuất hiện khi màn hình tắt</string>
+    <string name="lock_screen_flashlight">Đèn pin</string>
+    <string name="lock_screen_open_app">Mở Sonora</string>
+    <string name="lock_screen">Màn hình khóa</string>
+    <string name="lock_screen_footer">Trình phát hiển thị phía trên màn hình khóa của điện thoại mà không thay thế nó. Mã PIN, hình vẽ và vân tay vẫn bảo vệ điện thoại. Vuốt lên hoặc nhấn Quay lại để đến màn hình khóa.</string>
+    <string name="lock_screen_when_paused">Hiển thị khi tạm dừng</string>
+    <string name="lock_screen_when_paused_subtitle">Cũng xuất hiện khi bài hát tạm dừng, không chỉ khi đang phát</string>
+    <string name="lock_screen_clock">Đồng hồ</string>
+    <string name="lock_screen_clock_subtitle">Một dòng gọn bên cạnh ngày hoặc đồng hồ lớn phía trên ảnh bìa</string>
+    <string name="lock_screen_clock_compact">Gọn</string>
+    <string name="lock_screen_clock_large">Lớn</string>
+    <string name="lock_screen_animated_artwork">Ảnh bìa động</string>
+    <string name="lock_screen_animated_artwork_subtitle">Phát Canvas và ảnh bìa động trên màn hình khóa. Spotify Canvas chiếm toàn màn hình</string>
+    <string name="lock_screen_tall_artwork">Ảnh bìa dọc</string>
+    <string name="lock_screen_tall_artwork_subtitle">Cắt ảnh bìa tĩnh thành tỷ lệ dọc 3:4 thay vì hình vuông</string>
+    <string name="lock_screen_quick_actions">Nút đèn pin và Sonora</string>
+    <string name="lock_screen_quick_actions_subtitle">Hai nút tròn bên dưới trình phát: đèn pin và mở Sonora</string>
+    <string name="lock_screen_keep_awake">Giữ màn hình sáng</string>
+    <string name="lock_screen_keep_awake_subtitle">Ngăn màn hình tắt khi trình phát đang hiển thị. Tiêu tốn nhiều pin hơn</string>
+</resources>

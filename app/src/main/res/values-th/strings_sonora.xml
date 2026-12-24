@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="amoled">AMOLED</string>
+    <string name="christmas_playlist">เพลงฮิตคริสต์มาส</string>
+    <string name="lock_screen_player">เครื่องเล่นบนหน้าจอล็อก</string>
+    <string name="lock_screen_player_subtitle">แสดงเพลงแบบเต็มหน้าจอเหนือหน้าจอล็อกขณะเล่นเพลง ปัดขึ้นเพื่อปลดล็อก</string>
+    <string name="lock_screen_player_permission">อนุญาตการเข้าถึง</string>
+    <string name="lock_screen_player_permission_subtitle">ต้องอนุญาตให้แสดงทับแอปอื่นเพื่อให้ปรากฏเมื่อหน้าจอดับ</string>
+    <string name="lock_screen_flashlight">ไฟฉาย</string>
+    <string name="lock_screen_open_app">เปิด Sonora</string>
+    <string name="lock_screen">หน้าจอล็อก</string>
+    <string name="lock_screen_footer">เครื่องเล่นจะแสดงเหนือหน้าจอล็อกของโทรศัพท์โดยไม่แทนที่หน้าจอนั้น PIN รูปแบบ และลายนิ้วมือยังคงปกป้องโทรศัพท์ ปัดขึ้นหรือกดย้อนกลับเพื่อไปยังหน้าจอล็อก</string>
+    <string name="lock_screen_when_paused">แสดงเมื่อหยุดชั่วคราว</string>
+    <string name="lock_screen_when_paused_subtitle">แสดงเมื่อเพลงหยุดชั่วคราวด้วย ไม่ใช่เฉพาะขณะเล่น</string>
+    <string name="lock_screen_clock">นาฬิกา</string>
+    <string name="lock_screen_clock_subtitle">แสดงแบบกะทัดรัดข้างวันที่หรือแสดงนาฬิกาขนาดใหญ่เหนือปก</string>
+    <string name="lock_screen_clock_compact">กะทัดรัด</string>
+    <string name="lock_screen_clock_large">ใหญ่</string>
+    <string name="lock_screen_animated_artwork">ปกภาพเคลื่อนไหว</string>
+    <string name="lock_screen_animated_artwork_subtitle">เล่น Canvas และปกภาพเคลื่อนไหวบนหน้าจอล็อก Spotify Canvas จะแสดงเต็มหน้าจอ</string>
+    <string name="lock_screen_tall_artwork">ปกแนวตั้ง</string>
+    <string name="lock_screen_tall_artwork_subtitle">ครอบตัดปกภาพนิ่งเป็นแนวตั้งอัตราส่วน 3:4 แทนสี่เหลี่ยมจัตุรัส</string>
+    <string name="lock_screen_quick_actions">ปุ่มไฟฉายและ Sonora</string>
+    <string name="lock_screen_quick_actions_subtitle">ปุ่มกลมสองปุ่มใต้เครื่องเล่น: ไฟฉายและเปิด Sonora</string>
+    <string name="lock_screen_keep_awake">เปิดหน้าจอค้างไว้</string>
+    <string name="lock_screen_keep_awake_subtitle">ป้องกันหน้าจอดับขณะเครื่องเล่นแสดงอยู่ ใช้แบตเตอรี่มากขึ้น</string>
+</resources>

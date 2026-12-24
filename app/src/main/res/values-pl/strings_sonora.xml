@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="amoled">AMOLED</string>
+    <string name="christmas_playlist">Świąteczne przeboje</string>
+    <string name="lock_screen_player">Odtwarzacz na ekranie blokady</string>
+    <string name="lock_screen_player_subtitle">Wyświetla utwór na pełnym ekranie nad ekranem blokady podczas odtwarzania. Przesuń w górę, aby odblokować</string>
+    <string name="lock_screen_player_permission">Zezwól na dostęp</string>
+    <string name="lock_screen_player_permission_subtitle">Wymaga uprawnienia „Wyświetlaj nad innymi aplikacjami”, aby pojawić się po wyłączeniu ekranu</string>
+    <string name="lock_screen_flashlight">Latarka</string>
+    <string name="lock_screen_open_app">Otwórz Sonora</string>
+    <string name="lock_screen">Ekran blokady</string>
+    <string name="lock_screen_footer">Odtwarzacz wyświetla się nad ekranem blokady telefonu, ale go nie zastępuje. PIN, wzór i odcisk palca nadal chronią telefon. Przesuń w górę lub naciśnij Wstecz, aby przejść do niego.</string>
+    <string name="lock_screen_when_paused">Pokazuj podczas pauzy</string>
+    <string name="lock_screen_when_paused_subtitle">Pojawia się również po wstrzymaniu utworu, nie tylko podczas odtwarzania</string>
+    <string name="lock_screen_clock">Zegar</string>
+    <string name="lock_screen_clock_subtitle">Kompaktowy wiersz obok daty lub duży zegar nad okładką</string>
+    <string name="lock_screen_clock_compact">Kompaktowy</string>
+    <string name="lock_screen_clock_large">Duży</string>
+    <string name="lock_screen_animated_artwork">Animowana okładka</string>
+    <string name="lock_screen_animated_artwork_subtitle">Odtwarza Canvas i animowane okładki na ekranie blokady. Spotify Canvas wypełnia ekran</string>
+    <string name="lock_screen_tall_artwork">Pionowa okładka</string>
+    <string name="lock_screen_tall_artwork_subtitle">Przycina statyczne okładki do pionowego formatu 3:4 zamiast kwadratu</string>
+    <string name="lock_screen_quick_actions">Przyciski latarki i Sonora</string>
+    <string name="lock_screen_quick_actions_subtitle">Dwa okrągłe przyciski pod odtwarzaczem: latarka i otwarcie Sonora</string>
+    <string name="lock_screen_keep_awake">Nie wygaszaj ekranu</string>
+    <string name="lock_screen_keep_awake_subtitle">Zapobiega wygaszaniu ekranu podczas wyświetlania odtwarzacza. Zużywa więcej baterii</string>
+</resources>

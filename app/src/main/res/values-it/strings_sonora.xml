@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="amoled">AMOLED</string>
+    <string name="christmas_playlist">Successi natalizi</string>
+    <string name="lock_screen_player">Lettore nella schermata di blocco</string>
+    <string name="lock_screen_player_subtitle">Mostra il brano a schermo intero sopra la schermata di blocco durante la riproduzione. Scorri verso l’alto per sbloccare</string>
+    <string name="lock_screen_player_permission">Consenti accesso</string>
+    <string name="lock_screen_player_permission_subtitle">Richiede l’autorizzazione «Mostra sopra altre app» per apparire quando lo schermo si spegne</string>
+    <string name="lock_screen_flashlight">Torcia</string>
+    <string name="lock_screen_open_app">Apri Sonora</string>
+    <string name="lock_screen">Schermata di blocco</string>
+    <string name="lock_screen_footer">Il lettore appare sopra la schermata di blocco del telefono senza sostituirla. PIN, sequenza e impronta digitale continuano a proteggere il telefono. Scorri verso l’alto o premi Indietro per raggiungerla.</string>
+    <string name="lock_screen_when_paused">Mostra in pausa</string>
+    <string name="lock_screen_when_paused_subtitle">Appare anche quando il brano è in pausa, non solo durante la riproduzione</string>
+    <string name="lock_screen_clock">Orologio</string>
+    <string name="lock_screen_clock_subtitle">Una riga compatta accanto alla data oppure un grande orologio sopra la copertina</string>
+    <string name="lock_screen_clock_compact">Compatto</string>
+    <string name="lock_screen_clock_large">Grande</string>
+    <string name="lock_screen_animated_artwork">Copertina animata</string>
+    <string name="lock_screen_animated_artwork_subtitle">Riproduce Canvas e copertine animate nella schermata di blocco. Spotify Canvas riempie lo schermo</string>
+    <string name="lock_screen_tall_artwork">Copertina verticale</string>
+    <string name="lock_screen_tall_artwork_subtitle">Ritaglia le copertine statiche in formato verticale 3:4 anziché quadrato</string>
+    <string name="lock_screen_quick_actions">Pulsanti torcia e Sonora</string>
+    <string name="lock_screen_quick_actions_subtitle">I due pulsanti rotondi sotto il lettore: torcia e apertura di Sonora</string>
+    <string name="lock_screen_keep_awake">Mantieni schermo acceso</string>
+    <string name="lock_screen_keep_awake_subtitle">Impedisce lo spegnimento dello schermo mentre il lettore è visibile. Consuma più batteria</string>
+</resources>

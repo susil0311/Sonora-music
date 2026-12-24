@@ -72,7 +72,11 @@ class LocaleStringsTest(private val tag: String) {
         val localeFile = File(resDir, "values-$qualifier/strings.xml")
         assertTrue("values-$qualifier/strings.xml must exist (for language tag $tag)", localeFile.exists())
 
-        val missingKeys = baseKeys - translatableKeys(parse(localeFile))
+        // Android merges same-qualifier resources from every XML file, not only
+        // strings.xml. Keep the completeness requirement across the whole locale.
+        val localizedKeys = localeFile.parentFile.listFiles { file -> file.isFile && file.extension == "xml" }
+            .orEmpty().flatMap { translatableKeys(parse(it)) }.toSet()
+        val missingKeys = baseKeys - localizedKeys
         assertTrue(
             "values-$qualifier/strings.xml (language $tag) is missing ${missingKeys.size} keys from values/strings.xml: $missingKeys",
             missingKeys.isEmpty(),
