@@ -4,4 +4,8 @@
     <string name="preview_local_hint">Swipe through 30-second previews of music on this device.</string>
     <string name="preview_busy">Pause other playback to preview.</string>
     <string name="preview_play_full">Play full song</string>
+    <string name="preview_import_video">Import videos</string>
+    <string name="preview_mute">Mute preview</string>
+    <string name="preview_unmute">Unmute preview</string>
+    <string name="preview_remove_video">Remove video from Preview</string>
 </resources>

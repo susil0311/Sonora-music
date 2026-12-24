@@ -4,4 +4,8 @@
     <string name="preview_local_hint">滑动浏览设备中音乐的 30 秒试听。</string>
     <string name="preview_busy">暂停其他播放后即可试听。</string>
     <string name="preview_play_full">播放完整歌曲</string>
+    <string name="preview_import_video">导入视频</string>
+    <string name="preview_mute">试听静音</string>
+    <string name="preview_unmute">取消试听静音</string>
+    <string name="preview_remove_video">从试听中移除视频</string>
 </resources>

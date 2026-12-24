@@ -4,4 +4,8 @@
     <string name="preview_local_hint">החליקו בין קטעים של 30 שניות מהמוזיקה במכשיר.</string>
     <string name="preview_busy">השהו נגינה אחרת כדי להאזין לקטע.</string>
     <string name="preview_play_full">נגינת השיר המלא</string>
+    <string name="preview_import_video">ייבוא סרטונים</string>
+    <string name="preview_mute">השתקת תצוגה מקדימה</string>
+    <string name="preview_unmute">ביטול השתקה</string>
+    <string name="preview_remove_video">הסרת סרטון מתצוגה מקדימה</string>
 </resources>

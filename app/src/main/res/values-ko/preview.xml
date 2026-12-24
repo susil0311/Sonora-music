@@ -4,4 +4,8 @@
     <string name="preview_local_hint">기기에 저장된 음악의 30초 미리 듣기를 넘겨 보세요.</string>
     <string name="preview_busy">미리 들으려면 다른 재생을 일시 정지하세요.</string>
     <string name="preview_play_full">전체 곡 재생</string>
+    <string name="preview_import_video">동영상 가져오기</string>
+    <string name="preview_mute">미리 듣기 음소거</string>
+    <string name="preview_unmute">미리 듣기 음소거 해제</string>
+    <string name="preview_remove_video">미리 듣기에서 동영상 제거</string>
 </resources>

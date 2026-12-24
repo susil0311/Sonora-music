@@ -1,24 +1,33 @@
 # Sonora Preview (Android)
 
-A vertical, on-device music discovery feed. It uses the existing Local Music
-repository and accessible content/file URIs, never the streaming URL resolver.
-It orders locally liked tracks and their artists first, rotates across artists,
-and removes duplicate file URIs. Preview has its own optional navigation tab
-(Appearance → Show Preview tab).
+A vertical, on-device music discovery feed with animated artwork, clip
+progress, pause/resume, mute and double-tap liking. Preview has its own optional
+navigation tab (Appearance → Show Preview tab).
+
+It reads the existing Local Music repository and lets the listener explicitly
+select local video documents using the Android picker. Only video documents with
+a persistent read grant are added; removing one from the Preview list does not
+delete it. The local video clip is displayed by the same temporary ExoPlayer.
 
 The first tap starts playback; swiping selects the next 30-second excerpt.
-Tap again to stop it, double-tap to like, or use the ordinary track menu to
-access other actions. Opening full playback hands the original song to Sonora's
-normal player. Preview never mutates the playback queue by itself.
+Double-tap to like with a brief heart response. Play full hands the original
+local file to the normal player. The menu offers the usual song actions.
 
-Only one temporary ExoPlayer exists while a settled card is actively playing.
-The neighbouring pager card precomposes artwork (not audio). Playback is
-blocked during existing playback, Cast and Listen Together, and cleans up
-when the screen is covered or the app is backgrounded. No stream is retrieved
-for a preview and no additional audio is included in the app.
+Ordering uses local likes, the existing on-device listening summary, and
+private bounded artist-affinity scores learned from Preview engagement and
+quick skips. Every fifth card explores a lower-ranked artist. Preview feedback
+does not upload history or create scrobbles.
 
-This is the local-media implementation; licensed catalogue preview URLs,
-music-video reels, and network-powered recommendations are not included.
-The unit tests cover eligibility, deduplication and the duration cap; verify
-swiping, permission refusal, player teardown, rotation, small screens,
-navigation and audio focus on a physical device before release.
+Only one temporary ExoPlayer exists while a settled card is playing.
+Neighbouring cards precompose artwork, not extra decoders. Pause or leaving
+the card preserves the current clip position within the session; foreground
+and player visibility gates prevent overlapping main playback, Cast or Listen
+Together. Animation reduces under the existing motion settings.
+
+No external music or copyrighted preview media is retrieved or included.
+Licensed catalogue preview feeds, remote videos and remote recommendation
+services would need separately authorized library access.
+
+Unit tests cover URI eligibility, deduplication, duration and taste ordering;
+verify on a device before release, including file permission revocation, video
+surfaces, audio focus changes, rapid swipes, rotation and small screens.

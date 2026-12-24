@@ -3,9 +3,17 @@ package moe.susil.sonora.ui.screens
 import android.Manifest
 import android.net.Uri
 import android.os.Build
+import android.view.TextureView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -13,57 +21,57 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import moe.susil.sonora.R
 import moe.susil.sonora.data.LocalMediaRepository
 import moe.susil.sonora.data.model.Song
+import moe.susil.sonora.data.settings.AppSettings
+import moe.susil.sonora.data.stats.ListeningStats
+import moe.susil.sonora.data.stats.ReplayPeriod
 import moe.susil.sonora.ui.icons.SonoraIcons
 
 internal const val PREVIEW_LIMIT_MS = 30_000L
 
-// The preview player must never resolve streaming URLs or use the normal
-// playback queue. Only files already accessible on this device qualify.
+// A preview never resolves remote streaming URLs. Content URIs come from
+// the local music library or documents explicitly selected by the listener.
 internal fun isLocalPreviewUri(value: String?): Boolean =
     value?.startsWith("content://", ignoreCase = true) == true ||
         value?.startsWith("file://", ignoreCase = true) == true
 
-// A stable, diverse session order, with local favourites and their artists
-// appearing earlier. No external recommendation service or history upload.
-internal fun orderLocalPreviews(songs: List<Song>, liked: (Song) -> Boolean): List<Song> {
-    val local = songs.filter { isLocalPreviewUri(it.localUri) }.distinctBy { it.localUri }
-    val favouriteArtists = local.filter(liked).map { it.artist }.toSet()
-    val groups = local.shuffled().sortedByDescending { liked(it) || it.artist in favouriteArtists }
-        .groupBy { it.artist }.values.map { ArrayDeque(it) }.toMutableList()
-    return buildList {
-        while (groups.isNotEmpty()) {
-            groups.forEach { add(it.removeFirst()) }
-            groups.removeAll { it.isEmpty() }
-        }
-    }
-}
-
-@OptIn(UnstableApi::class)
 @Composable
 internal fun LocalPreviewScreen(
     contentPadding: PaddingValues,
@@ -75,62 +83,118 @@ internal fun LocalPreviewScreen(
     onMore: (Song) -> Unit,
 ) {
     val context = LocalContext.current
+    val taste = remember(context) { PreviewTasteStore(context.applicationContext) }
     var reload by remember { mutableIntStateOf(0) }
     var permitted by remember { mutableStateOf(LocalMediaRepository.hasStoragePermission(context)) }
+    var videoUris by remember { mutableStateOf(taste.videoUris()) }
+    var listening by remember { mutableStateOf(false) }
+    var muted by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         permitted = LocalMediaRepository.hasStoragePermission(context)
         reload++
     }
+    val videos = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        videoUris = taste.addVideos(uris)
+    }
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val motion = !reduceAnimation && !lightweightMotion
     var music by remember { mutableStateOf<List<Song>?>(null) }
     var loadError by remember { mutableStateOf(false) }
     val currentLiked by rememberUpdatedState(liked)
-    LaunchedEffect(reload, permitted) {
+
+    LaunchedEffect(active) { if (!active) listening = false }
+    LaunchedEffect(reload, permitted, videoUris) {
+        listening = false
         music = null
         loadError = false
-        if (permitted) {
-            try {
-                music = orderLocalPreviews(LocalMediaRepository.getLocalMusic(context), currentLiked)
+        try {
+            val audio = if (permitted) LocalMediaRepository.getLocalMusic(context) else emptyList()
+            val imported = videoUris.mapNotNull { value ->
+                try {
+                    val uri = Uri.parse(value)
+                    // Do not inspect an inaccessible/revoked document.
+                    if (context.contentResolver.persistedUriPermissions.none {
+                            it.uri == uri && it.isReadPermission
+                        }) null
+                    else LocalMediaRepository.songFromUri(context, uri).copy(
+                        videoId = value, localUri = value, isVideo = false,
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) { null }
+            }
+            val historyAffinity = try {
+                ListeningStats.summary(ReplayPeriod.THIS_MONTH).artists.take(40)
+                    .mapIndexed { index, artist -> previewArtistKey(artist.title) to (8 - index / 5) }
+                    .toMap()
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                loadError = true
-                music = emptyList()
+            } catch (_: Exception) { emptyMap() }
+            val learned = taste.affinity()
+            val affinity = (historyAffinity.keys + learned.keys).associateWith {
+                (historyAffinity[it] ?: 0) + (learned[it] ?: 0)
             }
+            val candidates = imported + audio
+            val likedUris = candidates.filter(currentLiked).mapNotNull { it.localUri }.toHashSet()
+            music = withContext(Dispatchers.Default) {
+                orderLocalPreviews(candidates, affinity = affinity) { it.localUri?.let(likedUris::contains) == true }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            loadError = true
+            music = emptyList()
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 20.dp)) {
-        Text(stringResource(R.string.preview), style = MaterialTheme.typography.headlineLarge)
-        Text(
-            stringResource(R.string.preview_local_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+    Column(Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.preview), style = MaterialTheme.typography.headlineLarge)
+                Text(stringResource(R.string.preview_local_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (!permitted) IconButton(onClick = {
+                listening = false
+                permission.launch(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                else Manifest.permission.READ_EXTERNAL_STORAGE)
+            }) {
+                Icon(SonoraIcons.MusicNote, stringResource(R.string.auto_local_permission_title))
+            }
+            IconButton(onClick = { listening = false; reload++ }) {
+                Icon(SonoraIcons.Shuffle, stringResource(R.string.shuffle))
+            }
+            IconButton(onClick = {
+                listening = false
+                videos.launch(arrayOf("video/*"))
+            }) {
+                Icon(SonoraIcons.Plus, stringResource(R.string.preview_import_video))
+            }
+        }
         val songs = music
         when {
-            !permitted -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                FilledTonalButton(onClick = {
-                    permission.launch(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
-                    else Manifest.permission.READ_EXTERNAL_STORAGE)
-                }) { Text(stringResource(R.string.auto_local_permission_title)) }
-            }
             songs == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
             songs.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (!loadError) Text(stringResource(R.string.no_local_audio_found))
+                    if (!permitted) {
+                        FilledTonalButton(onClick = {
+                            permission.launch(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                            else Manifest.permission.READ_EXTERNAL_STORAGE)
+                        }) { Text(stringResource(R.string.auto_local_permission_title)) }
+                    } else if (!loadError) Text(stringResource(R.string.no_local_audio_found))
                     TextButton(onClick = { reload++ }) { Text(stringResource(R.string.retry)) }
+                    TextButton(onClick = { videos.launch(arrayOf("video/*")) }) {
+                        Text(stringResource(R.string.preview_import_video))
+                    }
                 }
             }
             else -> {
                 val pager = rememberPagerState { songs.size }
-                // Explicit opt-in each visit. Pager precomposes neighbouring
-                // artwork only; there is never more than one audio player.
-                var listening by remember { mutableStateOf(false) }
-                LaunchedEffect(active) { if (!active) listening = false }
                 VerticalPager(
                     state = pager,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -138,126 +202,272 @@ internal fun LocalPreviewScreen(
                     key = { songs[it].localUri ?: songs[it].videoId },
                 ) { index ->
                     val song = songs[index]
-                    val isCurrent = pager.settledPage == index && !pager.isScrollInProgress
-                    var ended by remember(song.localUri) { mutableStateOf(false) }
-                    var failed by remember(song.localUri) { mutableStateOf(false) }
-                    val shouldPlay = active && isCurrent && listening && !ended && !failed
-                    // The player is disposed synchronously as its card leaves
-                    // or is covered, on backgrounding, and before full playback.
-                    if (shouldPlay) {
-                        DisposableEffect(song.localUri) {
-                            val player = ExoPlayer.Builder(context.applicationContext).build()
-                            val listener = object : Player.Listener {
-                                override fun onPlaybackStateChanged(playbackState: Int) {
-                                    if (playbackState == Player.STATE_ENDED) ended = true
-                                }
-                                override fun onPlayerError(error: PlaybackException) { failed = true }
-                                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                                    if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
-                                        listening = false
-                                    }
-                                }
-                            }
-                            player.addListener(listener)
-                            try {
-                                player.setAudioAttributes(
-                                    AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
-                                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
-                                    true,
-                                )
-                                player.setHandleAudioBecomingNoisy(true)
-                                player.setMediaItem(
-                                    MediaItem.Builder().setUri(Uri.parse(requireNotNull(song.localUri)))
-                                        .setClippingConfiguration(
-                                            MediaItem.ClippingConfiguration.Builder()
-                                                .setEndPositionMs(PREVIEW_LIMIT_MS).build(),
-                                        ).build(),
-                                )
-                                player.prepare()
-                                player.play()
-                            } catch (_: Exception) {
-                                failed = true
-                            }
-                            onDispose {
-                                player.removeListener(listener)
-                                player.release()
-                            }
-                        }
+                    val current = pager.settledPage == index && !pager.isScrollInProgress
+                    val isVideo = song.localUri?.let { it in videoUris } == true
+                    PreviewCard(
+                        song = song,
+                        video = isVideo,
+                        allowed = active && current,
+                        current = current,
+                        listening = listening,
+                        setListening = { listening = it },
+                        muted = muted,
+                        setMuted = { muted = it },
+                        motion = motion,
+                        liked = liked(song),
+                        onLike = {
+                            if (!liked(song)) taste.record(song.artist, 5)
+                            onLike(song)
+                        },
+                        onEngaged = { taste.record(song.artist, 2) },
+                        onSkipped = { taste.record(song.artist, -1) },
+                        onPlayFull = { listening = false; onPlayFull(song) },
+                        onAdd = { listening = false; onAddToPlaylist(song) },
+                        onMore = { listening = false; onMore(song) },
+                        onRemoveVideo = {
+                            listening = false
+                            song.localUri?.let { videoUris = taste.removeVideo(it) }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun PreviewCard(
+    song: Song,
+    video: Boolean,
+    allowed: Boolean,
+    current: Boolean,
+    listening: Boolean,
+    setListening: (Boolean) -> Unit,
+    muted: Boolean,
+    setMuted: (Boolean) -> Unit,
+    motion: Boolean,
+    liked: Boolean,
+    onLike: () -> Unit,
+    onEngaged: () -> Unit,
+    onSkipped: () -> Unit,
+    onPlayFull: () -> Unit,
+    onAdd: () -> Unit,
+    onMore: () -> Unit,
+    onRemoveVideo: () -> Unit,
+) {
+    val context = LocalContext.current
+    var ended by remember(song.localUri) { mutableStateOf(false) }
+    var failed by remember(song.localUri) { mutableStateOf(false) }
+    var position by remember(song.localUri) { mutableLongStateOf(0L) }
+    var duration by remember(song.localUri) { mutableLongStateOf(PREVIEW_LIMIT_MS) }
+    var player by remember(song.localUri) { mutableStateOf<ExoPlayer?>(null) }
+    var videoRatio by remember(song.localUri) { mutableFloatStateOf(1f) }
+    var firstFrame by remember(song.localUri) { mutableStateOf(false) }
+    var credited by remember(song.localUri) { mutableStateOf(false) }
+    var started by remember(song.localUri) { mutableStateOf(false) }
+    var pop by remember { mutableIntStateOf(0) }
+    var showPop by remember { mutableStateOf(false) }
+    val reportEngaged by rememberUpdatedState(onEngaged)
+    val reportSkipped by rememberUpdatedState(onSkipped)
+    val setCurrentListening by rememberUpdatedState(setListening)
+    val shouldPlay = allowed && listening && !ended && !failed
+
+    if (shouldPlay) {
+        DisposableEffect(song.localUri) {
+            val owned = ExoPlayer.Builder(context.applicationContext).build()
+            player = owned
+            firstFrame = false
+            val listener = object : Player.Listener {
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == Player.STATE_READY) {
+                        duration = owned.duration.takeIf { it > 0 }?.coerceAtMost(PREVIEW_LIMIT_MS)
+                            ?: PREVIEW_LIMIT_MS
                     }
-                    val isLiked = liked(song)
-                    val togglePreview = {
-                        if (active && isCurrent) {
-                            if (shouldPlay) listening = false
-                            else {
-                                ended = false
-                                failed = false
-                                listening = true
-                            }
-                        }
+                    if (state == Player.STATE_ENDED) {
+                        position = duration
+                        if (!credited && duration >= 8_000) { credited = true; reportEngaged() }
+                        ended = true
                     }
-                    Column(
-                        Modifier.fillMaxSize().padding(vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            Modifier.weight(1f).fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .pointerInput(song.localUri, isLiked, shouldPlay, active, isCurrent) {
-                                    detectTapGestures(
-                                        onTap = { togglePreview() },
-                                        onDoubleTap = { if (!isLiked) onLike(song) },
-                                    )
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(SonoraIcons.MusicNote, null, modifier = Modifier.size(56.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            val art = song.thumbnailUrl?.takeIf(::isLocalPreviewUri)
-                            if (art != null) {
-                                AsyncImage(model = art, contentDescription = null,
-                                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                            }
-                        }
-                        Text(song.title, style = MaterialTheme.typography.titleLarge,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(song.artist, style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { onLike(song) }) {
-                                Icon(if (isLiked) SonoraIcons.StarFilled else SonoraIcons.Star,
-                                    stringResource(if (isLiked) R.string.remove_from_liked else R.string.like))
-                            }
-                            FilledTonalIconButton(onClick = togglePreview, enabled = active && isCurrent) {
-                                Icon(if (shouldPlay) Icons.Rounded.Pause else SonoraIcons.Play,
-                                    stringResource(if (shouldPlay) R.string.pause else R.string.play))
-                            }
-                            IconButton(onClick = { listening = false; onAddToPlaylist(song) }) {
-                                Icon(SonoraIcons.Plus, stringResource(R.string.add_to_playlist))
-                            }
-                            IconButton(onClick = { listening = false; onMore(song) }) {
-                                Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.more))
-                            }
-                        }
-                        if (!active) {
-                            Text(stringResource(R.string.preview_busy), style = MaterialTheme.typography.labelSmall,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        } else if (failed) {
-                            TextButton(onClick = togglePreview) { Text(stringResource(R.string.retry)) }
-                        }
-                        Button(
-                            onClick = { listening = false; onPlayFull(song) },
-                            enabled = isCurrent,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(R.string.preview_play_full), maxLines = 1,
-                                overflow = TextOverflow.Ellipsis)
-                        }
+                }
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (isPlaying) started = true
+                }
+                override fun onPlayerError(error: PlaybackException) { failed = true }
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+                        setCurrentListening(false)
+                    }
+                }
+                override fun onVideoSizeChanged(size: VideoSize) {
+                    if (size.width > 0 && size.height > 0) {
+                        videoRatio = (size.width * size.pixelWidthHeightRatio / size.height)
+                            .coerceIn(0.3f, 4f)
+                    }
+                }
+                override fun onRenderedFirstFrame() { firstFrame = true }
+            }
+            owned.addListener(listener)
+            try {
+                owned.setAudioAttributes(AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+                owned.setHandleAudioBecomingNoisy(true)
+                owned.volume = if (muted) 0f else 1f
+                owned.setMediaItem(
+                    MediaItem.Builder().setUri(Uri.parse(requireNotNull(song.localUri)))
+                        .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
+                            .setEndPositionMs(PREVIEW_LIMIT_MS).build()).build(),
+                    position.coerceIn(0, (duration - 1).coerceAtLeast(0)),
+                )
+                owned.prepare()
+                owned.play()
+            } catch (_: Exception) { failed = true }
+            onDispose {
+                if (!ended) position = owned.currentPosition.coerceIn(0, PREVIEW_LIMIT_MS)
+                owned.removeListener(listener)
+                if (video) owned.clearVideoSurface()
+                player = null
+                owned.release()
+            }
+        }
+    }
+    LaunchedEffect(player, muted) { player?.volume = if (muted) 0f else 1f }
+    LaunchedEffect(player) {
+        val owned = player ?: return@LaunchedEffect
+        while (player === owned) {
+            if (owned.isPlaying) {
+                position = owned.currentPosition.coerceIn(0, PREVIEW_LIMIT_MS)
+                if (position >= 8_000 && !credited) {
+                    credited = true
+                    reportEngaged()
+                }
+            }
+            delay(250)
+        }
+    }
+    // Update taste only after a real preview was played, not when a user
+    // merely browses the silent feed or leaves the screen for another reason.
+    LaunchedEffect(current) {
+        if (!current && started && !credited && position in 1L..3_000L) {
+            credited = true
+            reportSkipped()
+        }
+    }
+    LaunchedEffect(pop) {
+        if (pop > 0) {
+            showPop = true
+            delay(if (motion) 700 else 350)
+            showPop = false
+        }
+    }
+    val scale by animateFloatAsState(
+        targetValue = if (motion && shouldPlay && !video) 1.07f else 1f,
+        animationSpec = tween(if (motion && shouldPlay) 8_000 else 200),
+        label = "previewArtworkMotion",
+    )
+    val toggle = {
+        if (allowed) {
+            if (shouldPlay) setListening(false)
+            else {
+                if (ended || failed) position = 0L
+                ended = false
+                failed = false
+                setListening(true)
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier.weight(1f).fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xFF17181B))
+                .pointerInput(song.localUri, liked, shouldPlay, allowed) {
+                    detectTapGestures(
+                        onTap = { toggle() },
+                        onDoubleTap = {
+                            if (!liked) onLike()
+                            pop++
+                        },
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(SonoraIcons.MusicNote, null, Modifier.size(60.dp), tint = Color.White.copy(alpha = .38f))
+            song.thumbnailUrl?.takeIf(::isLocalPreviewUri)?.let { art ->
+                AsyncImage(model = art, contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale })
+            }
+            val rendering = player
+            if (video && rendering != null) {
+                key(rendering) {
+                    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        val width = minOf(maxWidth, maxHeight * videoRatio)
+                        val height = width / videoRatio
+                        AndroidView(
+                            factory = { ctx ->
+                                TextureView(ctx).apply { rendering.setVideoTextureView(this) }
+                            },
+                            modifier = Modifier.size(width, height).graphicsLayer {
+                                alpha = if (firstFrame) 1f else 0f
+                            },
+                        )
                     }
                 }
             }
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                listOf(Color.Black.copy(alpha = .38f), Color.Transparent, Color.Black.copy(alpha = .78f))
+            )))
+            Row(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { setMuted(!muted) }) {
+                    Icon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                        stringResource(if (muted) R.string.preview_unmute else R.string.preview_mute),
+                        tint = Color.White)
+                }
+                if (video) IconButton(onClick = onRemoveVideo) {
+                    Icon(Icons.Rounded.Close, stringResource(R.string.preview_remove_video), tint = Color.White)
+                }
+            }
+            AnimatedVisibility(
+                visible = showPop,
+                enter = if (motion) scaleIn(initialScale = .6f) + fadeIn() else fadeIn(tween(0)),
+                exit = if (motion) scaleOut(targetScale = 1.2f) + fadeOut() else fadeOut(tween(0)),
+            ) {
+                Icon(SonoraIcons.HeartFilled, null, modifier = Modifier.size(76.dp), tint = Color.White)
+            }
+            if (!shouldPlay && !showPop) {
+                FilledTonalIconButton(onClick = toggle, enabled = allowed) {
+                    Icon(SonoraIcons.Play, stringResource(R.string.play))
+                }
+            }
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp)) {
+                Text(song.title, style = MaterialTheme.typography.titleLarge, color = Color.White,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(song.artist, style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = .8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        LinearProgressIndicator(progress = { (position.toFloat() / duration.coerceAtLeast(1)).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(3.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onLike) {
+                Icon(if (liked) SonoraIcons.StarFilled else SonoraIcons.Star,
+                    stringResource(if (liked) R.string.remove_from_liked else R.string.like))
+            }
+            IconButton(onClick = toggle, enabled = allowed) {
+                Icon(if (shouldPlay) Icons.Rounded.Pause else SonoraIcons.Play,
+                    stringResource(if (shouldPlay) R.string.pause else R.string.play))
+            }
+            IconButton(onClick = onAdd) { Icon(SonoraIcons.Plus, stringResource(R.string.add_to_playlist)) }
+            IconButton(onClick = onMore) { Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.more)) }
+        }
+        if (!allowed && current) Text(stringResource(R.string.preview_busy),
+            style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (failed && allowed) TextButton(onClick = toggle) { Text(stringResource(R.string.retry)) }
+        Button(onClick = onPlayFull, enabled = current, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.preview_play_full), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

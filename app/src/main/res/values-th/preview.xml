@@ -4,4 +4,8 @@
     <string name="preview_local_hint">ปัดเพื่อฟังตัวอย่างเพลง 30 วินาทีจากเพลงในเครื่อง</string>
     <string name="preview_busy">หยุดการเล่นอื่นชั่วคราวเพื่อฟังตัวอย่าง</string>
     <string name="preview_play_full">เล่นเพลงเต็ม</string>
+    <string name="preview_import_video">นำเข้าวิดีโอ</string>
+    <string name="preview_mute">ปิดเสียงตัวอย่าง</string>
+    <string name="preview_unmute">เปิดเสียงตัวอย่าง</string>
+    <string name="preview_remove_video">นำวิดีโอออกจากตัวอย่าง</string>
 </resources>

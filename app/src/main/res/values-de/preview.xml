@@ -4,4 +4,8 @@
     <string name="preview_local_hint">Wische durch 30-Sekunden-Vorschauen deiner lokalen Musik.</string>
     <string name="preview_busy">Pausiere andere Wiedergabe für die Vorschau.</string>
     <string name="preview_play_full">Ganzen Titel abspielen</string>
+    <string name="preview_import_video">Videos importieren</string>
+    <string name="preview_mute">Vorschau stummschalten</string>
+    <string name="preview_unmute">Vorschau-Ton einschalten</string>
+    <string name="preview_remove_video">Video aus Vorschau entfernen</string>
 </resources>

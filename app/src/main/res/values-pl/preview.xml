@@ -4,4 +4,8 @@
     <string name="preview_local_hint">Przesuwaj 30-sekundowe fragmenty muzyki z urządzenia.</string>
     <string name="preview_busy">Wstrzymaj inne odtwarzanie, aby posłuchać fragmentu.</string>
     <string name="preview_play_full">Odtwórz cały utwór</string>
+    <string name="preview_import_video">Importuj filmy</string>
+    <string name="preview_mute">Wycisz podgląd</string>
+    <string name="preview_unmute">Włącz dźwięk podglądu</string>
+    <string name="preview_remove_video">Usuń film z podglądu</string>
 </resources>

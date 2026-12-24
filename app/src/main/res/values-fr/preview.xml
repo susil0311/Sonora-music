@@ -4,4 +4,8 @@
     <string name="preview_local_hint">Faites défiler des extraits de 30 secondes de votre musique locale.</string>
     <string name="preview_busy">Mettez les autres lectures en pause pour écouter un extrait.</string>
     <string name="preview_play_full">Écouter le titre entier</string>
+    <string name="preview_import_video">Importer des vidéos</string>
+    <string name="preview_mute">Couper le son de l’aperçu</string>
+    <string name="preview_unmute">Rétablir le son de l’aperçu</string>
+    <string name="preview_remove_video">Retirer la vidéo de l’aperçu</string>
 </resources>

@@ -4,4 +4,8 @@
     <string name="preview_local_hint">برای شنیدن پیش‌نمایش‌های ۳۰ ثانیه‌ای موسیقی دستگاه ورق بزنید.</string>
     <string name="preview_busy">برای پیش‌نمایش، پخش دیگر را متوقف کنید.</string>
     <string name="preview_play_full">پخش آهنگ کامل</string>
+    <string name="preview_import_video">وارد کردن ویدیوها</string>
+    <string name="preview_mute">بی‌صدا کردن پیش‌نمایش</string>
+    <string name="preview_unmute">فعال کردن صدای پیش‌نمایش</string>
+    <string name="preview_remove_video">حذف ویدیو از پیش‌نمایش</string>
 </resources>
