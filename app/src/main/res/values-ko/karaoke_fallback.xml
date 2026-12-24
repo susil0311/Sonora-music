@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="karaoke_setting_vocals_only">가사의 마이크로 보컬을 키우거나 줄입니다. 드럼, 베이스, 악기는 더 빠른 휴대전화가 필요합니다</string>
+    <string name="karaoke_reason_low_ram">Android가 이 휴대전화를 저메모리 기기로 분류합니다</string>
+    <string name="karaoke_reason_memory">메모리: %1$s GB(%2$d GB 필요)</string>
+    <string name="karaoke_reason_cores">CPU 코어: %1$d개(%2$d개 필요)</string>
+    <string name="karaoke_reason_32bit">32비트 전용(64비트 필요)</string>
+    <string name="karaoke_reason_too_slow">속도: 스레드 %2$d개로 재생 속도의 %1$s배(%3$s배 필요)</string>
+    <string name="karaoke_reason_too_slow_untimed">재생을 따라가기에는 너무 느림</string>
+</resources>

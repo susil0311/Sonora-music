@@ -107,6 +107,45 @@ internal class PcSpeaker(
         changed()
     }
 
+    /**
+     * The desktop is already playing music of its own: this phone becomes its
+     * remote without sending anything, its queue and track taking the place of
+     * the phone's, as though the phone had handed them over. Refused while the
+     * phone is playing itself, since that music is the one being listened to.
+     */
+    fun attach(peer: String, state: State, queue: Queue?) {
+        if (active) return
+        val track = state.track ?: return
+        if (!state.active || !isPortable(track.id)) return
+        val player = localPlayer() ?: return
+        val sounding = player.playWhenReady &&
+            player.playbackState != Player.STATE_IDLE &&
+            player.playbackState != Player.STATE_ENDED
+        if (sounding) return
+        val (tracks, index) = queue
+            ?.takeIf { it.tracks.getOrNull(it.index)?.id == track.id }
+            ?.let { it.tracks to it.index }
+            ?: (listOf(track) to 0)
+        // Set while still inactive, so this queue swap isn't taken for the
+        // listener picking something to send to the desktop.
+        player.pause()
+        player.stop()
+        player.repeatMode = Repeat.toPlayer(state.repeat)
+        player.setMediaItems(tracks.map { it.toSong().toMediaItem() }, index, state.positionMs.coerceAtLeast(0L))
+        peerId = peer
+        active = true
+        loading = false
+        status = state
+        statusAt = SystemClock.elapsedRealtime()
+        requestedAt = 0L
+        wantsPlay = state.playing
+        peerQueue = queue
+        sentIds = tracks.map { it.id } + "@$index"
+        sink?.onRemoteRouteChanged()
+        sink?.onRemotePlaybackChanged()
+        changed()
+    }
+
     /** Hands the music back to the phone at the desktop's place; [resumeHere] plays on here. */
     fun stop(resumeHere: Boolean) {
         if (!active) return
@@ -114,7 +153,10 @@ internal class PcSpeaker(
         val s = status
         val wasPlaying = wantsPlay
         val position = positionMs
-        if (peer != null) send(peer, Release(stop = true))
+        if (peer != null) {
+            send(peer, Control("pause"))
+            send(peer, Release(stop = true))
+        }
         active = false
         peerId = null
         status = null

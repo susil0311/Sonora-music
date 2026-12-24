@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="karaoke_setting_vocals_only">歌词中的麦克风可调高或调低人声。鼓、贝斯和乐器需要更快的手机</string>
+    <string name="karaoke_reason_low_ram">Android 将这台手机标记为低内存设备</string>
+    <string name="karaoke_reason_memory">内存：%1$s GB（需要 %2$d GB）</string>
+    <string name="karaoke_reason_cores">CPU 核心：%1$d（需要 %2$d）</string>
+    <string name="karaoke_reason_32bit">仅支持 32 位（需要 64 位）</string>
+    <string name="karaoke_reason_too_slow">速度：%2$d 个线程下为播放速度的 %1$s 倍（需要 %3$s 倍）</string>
+    <string name="karaoke_reason_too_slow_untimed">太慢，跟不上播放</string>
+</resources>

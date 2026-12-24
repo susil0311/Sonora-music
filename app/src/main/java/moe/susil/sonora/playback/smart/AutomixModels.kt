@@ -70,11 +70,15 @@ object AutomixModels {
     private val KARAOKE = listOf(STEMS)
     private val EVERY = AUTOMIX + KARAOKE
 
-    /** The models this phone has a use for: Karaoke's only once it is on in Settings, and only where it may run. */
+    private val stemsEngine: Boolean
+        get() = moe.susil.sonora.playback.karaoke.KaraokeDevice.engine.value ==
+            moe.susil.sonora.playback.karaoke.KaraokeDevice.Engine.Stems
+
+    private fun karaoke(): List<Model> = listOf(if (stemsEngine) STEMS else VOCALS)
+
+    /** Include stems only when the device can use them and Karaoke is enabled. */
     private fun wanted(): List<Model> =
-        if (moe.susil.sonora.data.settings.AppSettings.karaokeFeature.value &&
-            moe.susil.sonora.playback.karaoke.KaraokeDevice.mayRun
-        ) EVERY else AUTOMIX
+        if (AppSettings.karaokeFeature.value && stemsEngine) EVERY else AUTOMIX
 
     /** The wanted models together, for the settings line that says what is being fetched. */
     val totalBytes: Long get() = wanted().sumOf { it.bytes }
@@ -144,7 +148,11 @@ object AutomixModels {
     fun download() = request(wanted(), force = true)
 
     /** Karaoke switched on: its model now, whatever a recent failure says. */
-    fun downloadKaraoke() = request(KARAOKE, force = true)
+    fun downloadKaraoke() = request(karaoke(), force = true)
+
+    fun isReady(model: Model): Boolean = isPresent(model)
+
+    fun deleteStems() = deleteKaraoke()
 
     /**
      * Karaoke's model only, once this phone has turned out too slow for it: the space

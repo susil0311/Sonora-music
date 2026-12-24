@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.border
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.susil.sonora.data.settings.AppSettings
 import androidx.compose.foundation.background
@@ -27,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -37,7 +38,7 @@ import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 
 /**
- * Sonora Midnight's compact, theme-aware switch.
+ * Compact switch with the original green and white color palette.
  * A null callback leaves the enclosing row as the sole interactive target.
  * The interactive track retains a minimum 48dp touch target.
  */
@@ -50,7 +51,7 @@ fun IosSwitch(
     enabled: Boolean = true,
     @Suppress("UNUSED_PARAMETER") colors: SwitchColors? = null,
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -65,14 +66,13 @@ fun IosSwitch(
         label = "iosSwitchStretch",
     )
     val track by animateColorAsState(
-        targetValue = if (checked) scheme.primary else scheme.surfaceContainerHighest,
+        targetValue = when {
+            checked && dark -> Color(0xFF30D158)
+            checked -> Color(0xFF34C759)
+            else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
+        },
         animationSpec = if (reduceMotion) snap() else spring(),
         label = "midnightSwitchTrack",
-    )
-    val thumb by animateColorAsState(
-        targetValue = if (checked) scheme.onPrimary else scheme.onSurfaceVariant,
-        animationSpec = if (reduceMotion) snap() else spring(),
-        label = "midnightSwitchThumbColor",
     )
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
 
@@ -103,8 +103,7 @@ fun IosSwitch(
             )
             .size(TrackWidth, TrackHeight)
             .clip(CircleShape)
-            .background(track)
-            .border(1.dp, if (checked) scheme.primary else scheme.outline, CircleShape),
+            .background(track),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
@@ -120,7 +119,7 @@ fun IosSwitch(
                 }
                 .size(ThumbWidth, ThumbHeight)
                 .shadow(1.dp, CircleShape)
-                .background(thumb, CircleShape),
+                .background(Color.White, CircleShape),
         )
     }
 }

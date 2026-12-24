@@ -155,7 +155,7 @@ data class Load(
 @Serializable
 @kotlinx.serialization.SerialName("control")
 data class Control(
-    /** play, pause, seek, next, previous, jump, volume, repeat, shuffle, stop. */
+    /** play, pause, seek, next, previous, jump, volume, repeat, shuffle, stop; sync requests state and queue. */
     val action: String,
     val positionMs: Long? = null,
     /** jump: the track to move to, by id, as the last [Queue] listed it. */

@@ -938,13 +938,18 @@ class PlaybackService : MediaLibraryService() {
     private var karaokeSongId: String? = null
 
     /** The sliders in the stem separator's order. */
-    private fun moe.susil.sonora.ui.player.KaraokeMix.stemLevels(): FloatArray =
-        FloatArray(moe.susil.sonora.playback.karaoke.StemSeparator.STEMS).also {
-            it[moe.susil.sonora.playback.karaoke.StemSeparator.DRUMS] = drums
-            it[moe.susil.sonora.playback.karaoke.StemSeparator.BASS] = bass
-            it[moe.susil.sonora.playback.karaoke.StemSeparator.OTHER] = other
+    private fun moe.susil.sonora.ui.player.KaraokeMix.stemLevels(): FloatArray {
+        val vocalsOnly = moe.susil.sonora.playback.karaoke.KaraokeDevice.engine.value ==
+            moe.susil.sonora.playback.karaoke.KaraokeDevice.Engine.Vocals
+        return FloatArray(moe.susil.sonora.playback.karaoke.StemSeparator.STEMS) { 1f }.also {
+            if (!vocalsOnly) {
+                it[moe.susil.sonora.playback.karaoke.StemSeparator.DRUMS] = drums
+                it[moe.susil.sonora.playback.karaoke.StemSeparator.BASS] = bass
+                it[moe.susil.sonora.playback.karaoke.StemSeparator.OTHER] = other
+            }
             it[moe.susil.sonora.playback.karaoke.StemSeparator.VOCALS] = vocals
         }
+    }
 
     private fun MediaItem.karaokeItem(durationMs: Long): KaraokeMasks.Item? {
         val uri = localConfiguration?.uri ?: return null
@@ -1857,7 +1862,11 @@ class PlaybackService : MediaLibraryService() {
         // Karaoke on and off, its slider, and the lyrics view's word on the track; while
         // on, the masks are kept ahead of the playhead and the button told what is happening.
         scope.launch {
-            combine(AppSettings.karaokeEnabled, AppSettings.karaokeMix) { _, _ -> }.collectLatest {
+            combine(
+                AppSettings.karaokeEnabled,
+                AppSettings.karaokeMix,
+                moe.susil.sonora.playback.karaoke.KaraokeDevice.engine,
+            ) { _, _, _ -> }.collectLatest {
                 syncKaraoke()
                 while (AppSettings.karaokeEnabled.value) {
                     publishKaraoke()
@@ -1866,7 +1875,7 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.karaokeStatus.value = KaraokeStatus.Off
             }
         }
-        // A phone found too slow for Karaoke on its first song: off, and the button says why.
+        // If even the vocal model cannot run, turn Karaoke off.
         scope.launch {
             moe.susil.sonora.playback.karaoke.KaraokeDevice.unsupported.collect { unsupported ->
                 if (unsupported) AppSettings.karaokeEnabled.value = false

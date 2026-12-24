@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="karaoke_setting_vocals_only">Um microfone na letra aumenta ou diminui a voz. Bateria, baixo e instrumentos precisam de um celular mais rápido</string>
+    <string name="karaoke_reason_low_ram">O Android marca este celular como de pouca memória</string>
+    <string name="karaoke_reason_memory">Memória: %1$s GB (precisa de %2$d GB)</string>
+    <string name="karaoke_reason_cores">Núcleos de CPU: %1$d (precisa de %2$d)</string>
+    <string name="karaoke_reason_32bit">Só 32 bits (precisa de 64 bits)</string>
+    <string name="karaoke_reason_too_slow">Velocidade: %1$s× a reprodução com %2$d threads (precisa de %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Lento demais para acompanhar a reprodução</string>
+</resources>

@@ -90,6 +90,7 @@ object LanConnect {
 
     /** How far the computer's idea of the playhead may stray before it is corrected. */
     private const val DRIFT_MS = 250L
+    private const val FOLLOW_DELAY_MS = 400L
 
     /** A desktop that is connected right now. */
     data class Peer(
@@ -249,6 +250,36 @@ object LanConnect {
             return
         }
         s.start(id)
+    }
+
+    /** A paired desktop that starts playing can become the idle phone's remote session. */
+    private fun followPeerSoon(id: String) {
+        main.postDelayed({ followPeer(id) }, FOLLOW_DELAY_MS)
+    }
+
+    private fun canFollowPeer(): Boolean =
+        speaker?.active != true &&
+            !CastController.state.value.casting &&
+            !WearBridge.watchOutput.value.active &&
+            !moe.susil.sonora.data.listentogether.ListenTogether.state.value.inParty
+
+    private fun followPeer(id: String) {
+        if (!canFollowPeer()) return
+        val peer = _peers.value.firstOrNull { it.id == id } ?: return
+        val state = peer.state?.takeIf { it.active && it.playing } ?: return
+        val s = speaker
+        if (s != null) {
+            s.attach(id, state, peer.queue)
+        } else {
+            withController {
+                main.post {
+                    if (!canFollowPeer()) return@post
+                    val now = _peers.value.firstOrNull { it.id == id } ?: return@post
+                    val st = now.state?.takeIf { it.active && it.playing } ?: return@post
+                    speaker?.attach(id, st, now.queue)
+                }
+            }
+        }
     }
 
     /** Take the music back from the desktop onto this phone. */
@@ -646,6 +677,7 @@ object LanConnect {
         val name = store?.find(hello.id)?.name ?: hello.name
         _peers.update { list -> list.filterNot { it.id == hello.id } + Peer(hello.id, name, hello.platform, hello.form) }
         sessions[hello.id]?.send(AddonsRequest)
+        sessions[hello.id]?.send(Control("sync"))
         startPublishing()
     }
 
@@ -662,8 +694,11 @@ object LanConnect {
     private fun dispatch(from: String, message: ConnectMessage) {
         when (message) {
             is State -> {
+                val before = _peers.value.firstOrNull { it.id == from }?.state
                 updatePeer(from) { it.copy(state = message, stateAt = android.os.SystemClock.elapsedRealtime()) }
                 speaker?.takeIf { it.peerId == from }?.onState(message)
+                val wasPlaying = before?.active == true && before.playing
+                if (message.active && message.playing && !wasPlaying) followPeerSoon(from)
             }
             is Queue -> {
                 updatePeer(from) { it.copy(queue = message) }

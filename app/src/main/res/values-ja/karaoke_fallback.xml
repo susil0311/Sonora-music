@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="karaoke_setting_vocals_only">歌詞のマイクでボーカルの音量を上げ下げできます。ドラム、ベース、楽器にはより高速な端末が必要です</string>
+    <string name="karaoke_reason_low_ram">Android がこの端末を低メモリ端末と判定しています</string>
+    <string name="karaoke_reason_memory">メモリ：%1$s GB（%2$d GB 必要）</string>
+    <string name="karaoke_reason_cores">CPU コア：%1$d（%2$d 必要）</string>
+    <string name="karaoke_reason_32bit">32 ビットのみ（64 ビットが必要）</string>
+    <string name="karaoke_reason_too_slow">速度：%2$d スレッドで再生の %1$s 倍（%3$s 倍が必要）</string>
+    <string name="karaoke_reason_too_slow_untimed">再生に追いつけないほど遅い</string>
+</resources>

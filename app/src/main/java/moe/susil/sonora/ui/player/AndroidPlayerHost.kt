@@ -136,6 +136,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val karaokeMix get() = AppSettings.karaokeMix
         override val karaokeStatus get() = AppSettings.karaokeStatus
         override val karaokeUnsupported get() = moe.susil.sonora.playback.karaoke.KaraokeDevice.unsupported
+        override val karaokeVocalsOnly get() = moe.susil.sonora.playback.karaoke.KaraokeDevice.vocalsOnly
         override fun setKaraokeEnabled(on: Boolean) {
             // A phone that can't run it never switches it on; the button says why instead.
             AppSettings.karaokeEnabled.value = on && AppSettings.karaokeFeature.value &&
