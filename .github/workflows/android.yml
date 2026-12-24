@@ -7,8 +7,8 @@ on:
 
 # Keep only the latest development build; do not cancel production releases.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/sonora-experience' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/sonora-experience' }}
+  group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/sonora-experience' || (github.event_name == 'push' && github.ref == 'refs/heads/ui-midnight-audit-polish')) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/sonora-experience' || (github.event_name == 'push' && github.ref == 'refs/heads/ui-midnight-audit-polish') }}
 
 permissions:
   contents: read
@@ -85,7 +85,7 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
-    - name: Audio experience regression tests
+    - name: Audio and Sonora experience regression tests
       run: >-
         ./gradlew :app:testProdReleaseUnitTest
         --tests 'moe.susil.sonora.MidnightThemeTest'
@@ -105,6 +105,12 @@ jobs:
         --tests 'moe.susil.sonora.data.recognition.RecognitionTest'
         --tests 'moe.susil.sonora.ringtone.RingtoneSelectionTest'
         --tests 'moe.susil.sonora.ringtone.RingtoneTimelineTest'
+        --tests 'moe.susil.sonora.ui.navigation.MotionPressurePolicyTest'
+        --tests 'moe.susil.sonora.SupportReminderPolicyTest'
+        --tests 'moe.susil.sonora.ui.onboarding.OnboardingWelcomeCueTest'
+        --tests 'moe.susil.sonora.ui.screens.SecretMixtapeTest'
+        --tests 'moe.susil.sonora.NavigationMotionTest'
+        --tests 'moe.susil.sonora.SearchPagingTest'
 
     - name: Discovery station regression tests
       run: ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest'
