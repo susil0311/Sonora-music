@@ -4579,28 +4579,27 @@ fun NowPlayingScreen(
                                 }
                             }
                             Spacer(Modifier.width(10.dp))
-                            // Beside the credits rather than down in the toggle row:
-                            // liking is about *this song*, and the row below is about
-                            // how the queue plays. Guests get nothing to tap, since
-                            // there's no account to record it against — except on a
-                            // song using the device's Liked playlist, which needs no
-                            // account. YouTube downloads keep their account identity.
+                            // Keep the Like action beside the track credits for everyone.
+                            // The host handles sign-in when a streamed track needs an account.
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (signedIn || song.usesDeviceLikes(signedIn)) {
-                                    val liked = likeStatus == LikeStatus.LIKE
-                                    CircleGlyph(
-                                        icon = if (liked) SonoraIcons.StarFilled else SonoraIcons.Star,
-                                        contentDescription = stringResource(
-                                            if (liked) Res.string.remove_from_liked else Res.string.like,
-                                        ),
-                                        onClick = onToggleLike,
-                                        active = liked,
-                                        haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
-                                        showDisc = false,
-                                        iconSize = 25.dp,
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                }
+                                val canLike = signedIn || song.usesDeviceLikes(signedIn)
+                                val liked = canLike && likeStatus == LikeStatus.LIKE
+                                CircleGlyph(
+                                    icon = if (liked) SonoraIcons.StarFilled else SonoraIcons.Star,
+                                    contentDescription = stringResource(
+                                        if (liked) Res.string.remove_from_liked else Res.string.like,
+                                    ),
+                                    onClick = onToggleLike,
+                                    active = liked,
+                                    haptic = when {
+                                        !canLike -> Haptic.Tap
+                                        liked -> Haptic.ToggleOff
+                                        else -> Haptic.ToggleOn
+                                    },
+                                    showDisc = false,
+                                    iconSize = 25.dp,
+                                )
+                                Spacer(Modifier.width(8.dp))
                                 // While the lyrics are up the menu glyph becomes the share
                                 // entry: the same pick mode a long-press on a line opens,
                                 // only on phones where a card can actually be made. While

@@ -596,25 +596,26 @@ internal fun LandscapeCredits(
             }
         }
         Spacer(Modifier.width(10.dp))
-        // Same gate as the portrait player's: no account to like against for a
-        // guest — but a device file is liked on the device, which needs none.
-        // An in-app YouTube download keeps its account identity.
+        // Match portrait: the Like action stays visible even before sign-in.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (signedIn || song.usesDeviceLikes(signedIn)) {
-                val liked = likeStatus == LikeStatus.LIKE
-                CircleGlyph(
-                    icon = if (liked) SonoraIcons.StarFilled else SonoraIcons.Star,
-                    contentDescription = stringResource(
-                        if (liked) Res.string.remove_from_liked else Res.string.like,
-                    ),
-                    onClick = onToggleLike,
-                    active = liked,
-                    haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
-                    showDisc = false,
-                    iconSize = iconSize,
-                )
-                Spacer(Modifier.width(8.dp))
-            }
+            val canLike = signedIn || song.usesDeviceLikes(signedIn)
+            val liked = canLike && likeStatus == LikeStatus.LIKE
+            CircleGlyph(
+                icon = if (liked) SonoraIcons.StarFilled else SonoraIcons.Star,
+                contentDescription = stringResource(
+                    if (liked) Res.string.remove_from_liked else Res.string.like,
+                ),
+                onClick = onToggleLike,
+                active = liked,
+                haptic = when {
+                    !canLike -> Haptic.Tap
+                    liked -> Haptic.ToggleOff
+                    else -> Haptic.ToggleOn
+                },
+                showDisc = false,
+                iconSize = iconSize,
+            )
+            Spacer(Modifier.width(8.dp))
             CircleGlyph(
                 icon = if (showRevertCue) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.MoreHoriz,
                 contentDescription = stringResource(Res.string.more),
