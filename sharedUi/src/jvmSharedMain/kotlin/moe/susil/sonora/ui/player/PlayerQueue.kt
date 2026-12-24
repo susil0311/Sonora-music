@@ -107,6 +107,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
@@ -1034,7 +1035,10 @@ private fun QueueHeading(
     QueueHeadingLayout(modifier.fillMaxWidth(), reduceAnimation, actions = { animate ->
         QueueHeadingActions(clearAtEnd = clearAtEnd, animate = animate) { trailing(animate) }
     }) { width ->
-        QueueHeadingText(title, width, MaterialTheme.typography.titleMedium, Color.White.copy(alpha = 0.88f), reduceAnimation)
+        QueueHeadingText(
+            title, width, MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            Color.White, reduceAnimation,
+        )
     }
 }
 
@@ -1594,15 +1598,12 @@ private fun InlineQueueRow(
 
     val handle: @Composable () -> Unit = {
         if (draggable) {
-            Icon(
-                Icons.Rounded.DragHandle,
-                contentDescription = stringResource(Res.string.drag_to_reorder),
-                tint = Color.White.copy(alpha = 0.4f),
-                modifier = Modifier
-                    .size(20.dp)
+            // A 48dp drag region around the same small glyph, rather than
+            // requiring the listener to land precisely on a 20dp icon.
+            Box(
+                modifier = Modifier.size(48.dp)
                     .alpha(if (controlsVisible) 1f else 0f)
                     .then(if (controlsVisible) Modifier else Modifier.clearAndSetSemantics {})
-                    .offset(x = if (ltr) 4.dp else (-4).dp)
                     .pointerInput(controlsVisible, interactive) {
                         if (!controlsVisible || !interactive) return@pointerInput
                         detectDragGestures(
@@ -1615,10 +1616,18 @@ private fun InlineQueueRow(
                             },
                         )
                     },
-            )
+                contentAlignment = if (ltr) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                Icon(
+                    Icons.Rounded.DragHandle,
+                    contentDescription = stringResource(Res.string.drag_to_reorder),
+                    tint = Color.White.copy(alpha = 0.64f),
+                    modifier = Modifier.size(20.dp).offset(x = if (ltr) 4.dp else (-4).dp),
+                )
+            }
             Spacer(Modifier.width(4.dp))
         } else if (ltr) {
-            Spacer(Modifier.width(24.dp))
+            Spacer(Modifier.width(52.dp))
         }
     }
     Row(
@@ -1631,6 +1640,11 @@ private fun InlineQueueRow(
                 selectionChecked == true -> Color.White.copy(alpha = 0.13f)
                 else -> Color.Transparent
             })
+            .then(
+                if (selectionChecked == true) Modifier.border(1.dp, Color.White.copy(alpha = 0.36f), rowShape)
+                else Modifier,
+            )
+            .heightIn(min = 60.dp)
             // Disabled rather than ignored: a tap that ripples and then does
             // nothing reads as the app having missed it.
             .then(

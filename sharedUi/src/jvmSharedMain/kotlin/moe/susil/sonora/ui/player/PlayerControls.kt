@@ -242,10 +242,13 @@ internal fun PlayerScrubber(
     onScrubFinished: () -> Unit,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
-    val shown = shown()
+    val shown = normalizedScrubberProgress(shown())
     val showTotalDuration by PlayerSettings.showTotalDuration.collectAsStateWithLifecycle()
-    val totalDuration = durationMs.takeIf { it > 0L }
-    val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+    val times = scrubberTimeLabels(shown, durationMs, showTotalDuration)
+    val timeStyle = MaterialTheme.typography.labelMedium.copy(
+        fontFeatureSettings = "tnum",
+        fontWeight = FontWeight.Medium,
+    )
     // Held as a State and read only inside the bar's draw: the blend republishes
     // every fade tick, and collecting it by value here would recompose the
     // scrubber and its labels thirty times a second for a change only the
@@ -280,7 +283,7 @@ internal fun PlayerScrubber(
             // Dodged like the bottom row's glyphs — see [SCRUBBER_LABELS_DODGED].
             val chrome = LocalPlayerChrome.current
             val dodged = chrome && SCRUBBER_LABELS_DODGED
-            val timeColor = if (dodged) brightRowInk() else chromeWhite(0.72f)
+            val timeColor = if (dodged) brightRowInk() else chromeWhite(0.86f)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -288,16 +291,12 @@ internal fun PlayerScrubber(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = formatTime((shown * durationMs).toLong()),
+                    text = times.first,
                     style = timeStyle,
                     color = timeColor,
                 )
                 Text(
-                    text = if (showTotalDuration && totalDuration != null) {
-                        formatTime(totalDuration)
-                    } else {
-                        "-" + formatTime(durationMs - (shown * durationMs).toLong())
-                    },
+                    text = times.second,
                     style = timeStyle,
                     color = timeColor,
                 )
@@ -675,9 +674,12 @@ internal fun TransportRow(
     allowWhileLoading: Boolean = false,
 ) {
     val showLoading = shouldShowPlaybackLoading(isLoading, isPlaying, allowWhileLoading)
-    val playSize = if (compact) 58.dp else 74.dp
+    // A distinct control surface makes the primary action easy to find.
+    // Preserve the existing touch boxes and the row's measured footprint.
+    val playSize = if (compact) 44.dp else 56.dp
     val playTouch = if (compact) 76.dp else 92.dp
-    val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
+    val playPlate = if (compact) 64.dp else 80.dp
+    val skipSize = if (compact) 40.dp else 45.dp
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation || lightweightMotion)
@@ -717,6 +719,7 @@ internal fun TransportRow(
             enabled = !isLoading || allowWhileLoading,
             haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
             playPauseMotion = playPauseMotion.takeUnless { showLoading },
+            primaryPlateSize = playPlate,
             // Same spinner and footprint as the earlier player, with the
             // pause action still available during buffering.
             loadingSpinnerSize = if (showLoading) (if (compact) 30.dp else 38.dp) else null,
@@ -1347,6 +1350,7 @@ internal fun TransportGlyph(
     skipPrevious: Boolean = false,
     playPauseMotion: ExpandedPlayPauseMotion? = null,
     loadingSpinnerSize: Dp? = null,
+    primaryPlateSize: Dp? = null,
 ) {
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
@@ -1360,6 +1364,20 @@ internal fun TransportGlyph(
     Box(
         modifier = Modifier
             .size(touchSize)
+            .then(
+                if (primaryPlateSize != null) Modifier.drawWithCache {
+                    val radius = minOf(primaryPlateSize.toPx() / 2f, this.size.minDimension / 2f)
+                    val rim = 1.dp.toPx()
+                    onDrawBehind {
+                        drawCircle(Color.White.copy(alpha = 0.14f), radius)
+                        drawCircle(
+                            Color.White.copy(alpha = 0.22f),
+                            radius = (radius - rim / 2f).coerceAtLeast(0f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(rim),
+                        )
+                    }
+                } else Modifier,
+            )
             .then(
                 if (skipMotion != null) Modifier.playerSkipPressCircle(
                     motion = skipMotion,
@@ -2320,6 +2338,22 @@ internal fun Modifier.bleedHorizontally(gutter: Dp): Modifier = layout { measura
     val width = (placeable.width - extra).coerceAtLeast(0)
     layout(width, placeable.height) {
         placeable.place(-(placeable.width - width) / 2, 0)
+    }
+}
+
+internal fun normalizedScrubberProgress(value: Float): Float =
+    if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
+
+/** Unknown duration is not a zero-length track; never display negative time at the end. */
+internal fun scrubberTimeLabels(progress: Float, durationMs: Long, showTotal: Boolean): Pair<String, String> {
+    if (durationMs <= 0L) return "—" to "—"
+    val elapsed = (normalizedScrubberProgress(progress).toDouble() * durationMs)
+        .toLong().coerceIn(0L, durationMs)
+    val remaining = durationMs - elapsed
+    return formatTime(elapsed) to when {
+        showTotal -> formatTime(durationMs)
+        remaining <= 0L -> formatTime(0L)
+        else -> "-" + formatTime(remaining)
     }
 }
 
