@@ -299,6 +299,7 @@ fun SettingsScreen(
     val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
     val automixSameAlbum by AppSettings.automixSameAlbum.collectAsStateWithLifecycle()
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
+    val smartTrackBuffering by AppSettings.smartTrackBuffering.collectAsStateWithLifecycle()
     val sleepTimerFadeOut by AppSettings.sleepTimerFadeOut.collectAsStateWithLifecycle()
     val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
     val directSourceStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
@@ -1157,6 +1158,21 @@ fun SettingsScreen(
                         onClick = { onOpenChoice(SettingsChoiceKind.AUTOMIX_PERFORMANCE) },
                     )
                 }
+            }
+            val smartTrackBufferingTitle = stringResource(R.string.smart_track_buffering)
+            row(smartTrackBufferingTitle, "buffer", "buffering", "offline", "network", "storage") {
+                SettingsRow(
+                    icon = SfIcons.Download,
+                    title = smartTrackBufferingTitle,
+                    subtitle = stringResource(R.string.smart_track_buffering_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = smartTrackBuffering,
+                            onCheckedChange = AppSettings::setSmartTrackBuffering,
+                        )
+                    },
+                    onClick = { AppSettings.setSmartTrackBuffering(!smartTrackBuffering) },
+                )
             }
             val skipSilenceTitle = stringResource(R.string.skip_silence)
             row(skipSilenceTitle, "silence") {

@@ -1487,7 +1487,7 @@ object AudioCache {
                         fetch(next, 0, PRELOAD_BYTES)
                         // Keep the next opening on mobile data, but do not speculatively
                         // download its entire file. Recheck inside every full-file pass.
-                        if (AppSettings.meteredConnection.value == false) fetchWhole(next)
+                        if (AppSettings.meteredConnection.value == false && !SmartTrackBuffer.holdsBandwidthForCurrentTrack()) fetchWhole(next)
                     }
                 }
                 launch {

@@ -355,6 +355,7 @@ object AppSettings {
      */
     val automixSameAlbum = MutableStateFlow(false)
     val skipSilence = MutableStateFlow(false)
+    val smartTrackBuffering = MutableStateFlow(SmartBufferingPreference.DEFAULT)
 
     /** Requested PCM representation at the Android AudioTrack boundary. */
     val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)
@@ -898,6 +899,7 @@ object AppSettings {
     private val _playlistOrders = MutableStateFlow<Map<String, PlaylistOrderPreference>>(emptyMap())
     val playlistOrders = _playlistOrders.asStateFlow()
     val playlistsViewType = MutableStateFlow(LibraryViewType.GRID)
+    val albumsViewType = MutableStateFlow(LibraryViewType.GRID)
 
     /**
      * Each album/playlist page's track-list order, keyed by browse id —
@@ -1327,6 +1329,7 @@ object AppSettings {
             )
         }.getOrDefault(AutomixPerformanceMode.BALANCED)
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
+        smartTrackBuffering.value = SmartBufferingPreference.read(prefs)
         outputPcmMode.value = runCatching {
             OutputPcmMode.valueOf(
                 prefs.getString(KEY_OUTPUT_PCM_MODE, OutputPcmMode.PCM_16.name)
@@ -1499,6 +1502,7 @@ object AppSettings {
             ?: LibrarySort.DEFAULT
         _playlistOrders.value = readPlaylistOrders()
         playlistsViewType.value = readLibraryViewType(KEY_PLAYLISTS_VIEW_TYPE, LibraryViewType.GRID)
+        albumsViewType.value = readLibraryViewType(KEY_ALBUMS_VIEW_TYPE, LibraryViewType.GRID)
         detailSongSorts.value = readDetailSongSorts()
         localMusicFolderUri.value = prefs.getString(KEY_LOCAL_MUSIC_FOLDER_URI, "").orEmpty()
         webdavUrl.value = prefs.getString(KEY_WEBDAV_URL, "").orEmpty()
@@ -1763,6 +1767,11 @@ object AppSettings {
     fun setAutomixPerformanceMode(value: AutomixPerformanceMode) {
         automixPerformanceMode.value = value
         prefs.edit().putString(KEY_AUTOMIX_PERFORMANCE_MODE, value.name).apply()
+    }
+
+    fun setSmartTrackBuffering(value: Boolean) {
+        smartTrackBuffering.value = value
+        SmartBufferingPreference.write(prefs, value)
     }
 
     fun setSkipSilence(value: Boolean) {
@@ -2664,6 +2673,11 @@ object AppSettings {
         }
     }.getOrDefault(emptyMap())
 
+    fun setAlbumsViewType(value: LibraryViewType) {
+        albumsViewType.value = value
+        prefs.edit().putString(KEY_ALBUMS_VIEW_TYPE, value.name).apply()
+    }
+
     fun setPlaylistsViewType(value: LibraryViewType) {
         playlistsViewType.value = value
         prefs.edit().putString(KEY_PLAYLISTS_VIEW_TYPE, value.name).apply()
@@ -3082,6 +3096,7 @@ object AppSettings {
     private const val KEY_LIBRARY_SORT = "library_sort"
     private const val KEY_PLAYLIST_ORDERS = "playlist_collection_orders"
     private const val KEY_PLAYLISTS_VIEW_TYPE = "playlists_view_type"
+    private const val KEY_ALBUMS_VIEW_TYPE = "albums_view_type"
     private const val KEY_DETAIL_SONG_SORTS = "detail_song_sorts"
     private const val KEY_LOCAL_MUSIC_VIEW_TYPE = "local_music_view_type"
     private const val KEY_DOWNLOADED_MUSIC_VIEW_TYPE = "downloaded_music_view_type"

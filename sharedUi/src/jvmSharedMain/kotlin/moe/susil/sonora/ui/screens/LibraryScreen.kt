@@ -478,7 +478,8 @@ fun LibraryGridPage(
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val librarySort by AppUi.host.librarySort.collectAsStateWithLifecycle()
     val playlists = shelf.title == PLAYLISTS
-    val gridView = !playlists || viewType == LibraryViewType.GRID
+    val albums = shelf.title.equals("Albums", ignoreCase = true)
+    val gridView = (!playlists && !albums) || viewType == LibraryViewType.GRID
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
     val layoutReveal = remember { Animatable(1f) }
     var previousGridView by remember { mutableStateOf(gridView) }
@@ -497,7 +498,7 @@ fun LibraryGridPage(
     val ordered = remember(shelf, pinnedPlaylists, librarySort, customPlaylistIds) {
         shelf.inLibraryOrder(pinnedPlaylists, librarySort, customPlaylistIds).items
     }
-    val visible = if (playlists) {
+    val visible = if (playlists || albums) {
         rememberFilteredPlaylists(ordered, query) { "${it.title} ${it.subtitle}" }
     } else ordered
     val cardKeys = remember(visible) { shelfCardKeys(visible) }
@@ -524,6 +525,7 @@ fun LibraryGridPage(
                 LibraryFilterField(
                     query = query,
                     onQueryChange = { query = it },
+                    albums = albums,
                     modifier = Modifier.fillMaxWidth()
                         .padding(top = contentPadding.calculateTopPadding(), bottom = 8.dp)
                         .padding(horizontal = PAGE_GUTTER),
@@ -586,11 +588,11 @@ fun LibraryGridPage(
                         }
                     }
                 }
-                if (playlists && visible.isEmpty() && (shelf.items.isNotEmpty() || !canCreate)) {
+                if (visible.isEmpty() && ((playlists && (shelf.items.isNotEmpty() || !canCreate)) || (albums && query.isNotBlank()))) {
                     item(key = "no-matches", span = { GridItemSpan(maxLineSpan) }) {
                         if (query.isNotBlank()) {
                             MessageState(
-                                stringResource(Res.string.library_playlist_no_matches),
+                                stringResource(if (albums) Res.string.search_no_matches else Res.string.library_playlist_no_matches),
                                 actionLabel = stringResource(Res.string.clear_search),
                                 onAction = { query = "" },
                             )
@@ -615,7 +617,8 @@ fun LibraryGridPage(
                         LibraryGridEntry(
                             item = item,
                             gridView = gridView,
-                            isPinned = id != null && id in (pins ?: pinnedPlaylists),
+                            browseType = if (albums) BrowseType.ALBUM else BrowseType.PLAYLIST,
+                            isPinned = playlists && id != null && id in (pins ?: pinnedPlaylists),
                             onClick = { if (pins != null) toggle() else onItemClick(item) },
                             onLongPress = { if (pins != null) toggle() else onItemLongPress(item) },
                         )
@@ -642,6 +645,7 @@ fun LibraryGridPage(
 private fun LibraryGridEntry(
     item: ShelfItem,
     gridView: Boolean,
+    browseType: BrowseType,
     isPinned: Boolean,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
@@ -661,7 +665,7 @@ private fun LibraryGridEntry(
                 title = item.title,
                 subtitle = item.subtitle,
                 thumbnailUrl = item.thumbnailUrl,
-                type = BrowseType.PLAYLIST,
+                type = browseType,
             ),
             onClick = onClick,
             onLongPress = onLongPress,
@@ -674,6 +678,7 @@ private fun LibraryGridEntry(
 private fun LibraryFilterField(
     query: String,
     onQueryChange: (String) -> Unit,
+    albums: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -687,7 +692,7 @@ private fun LibraryFilterField(
         onQueryChange = onQueryChange,
         onSubmit = { keyboard?.hide() },
         focusRequester = focusRequester,
-        placeholder = stringResource(Res.string.filter_playlists_hint),
+        placeholder = stringResource(if (albums) Res.string.search else Res.string.filter_playlists_hint),
         modifier = modifier,
     )
 }
