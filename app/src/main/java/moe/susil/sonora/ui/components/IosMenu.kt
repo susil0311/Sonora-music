@@ -31,6 +31,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.Role
+import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -104,7 +108,7 @@ data class IosMenuColors(
 
 private val DarkMenu = IosMenuColors(
     dark = true,
-    fill = Color(0xFF1C1C1E),
+    fill = MidnightTokens.darkSurfaceElevated,
     rim = Color.White.copy(alpha = 0.10f),
     // Below full strength for [additiveChrome], which both panels draw their
     // rows through here: solid white would stay solid white under it.
@@ -145,10 +149,10 @@ fun iosMenuColors(): IosMenuColors {
 }
 
 /** The panel's silhouette: a large, continuously curved corner. */
-val IosMenuShape: Shape = RoundedCornerShape(30.dp).continuous()
+val IosMenuShape: Shape = RoundedCornerShape(MidnightTokens.cardRadius).continuous()
 
 /** [IosMenuShape]'s plain rounded-rect twin, for a shadow drawn while it scales. */
-private val IosMenuShadowShape: Shape = RoundedCornerShape(30.dp)
+private val IosMenuShadowShape: Shape = RoundedCornerShape(MidnightTokens.cardRadius)
 
 /** Wide enough for "Remove from listening history" on one line or two. */
 val IosMenuWidth = 256.dp
@@ -265,7 +269,8 @@ fun IosMenuQuickActions(content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(66.dp)
+            .heightIn(min = 76.dp)
+            .height(IntrinsicSize.Min)
             .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         content = content,
@@ -289,9 +294,9 @@ fun RowScope.IosMenuQuickAction(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
             .background(if (pressed) colors.pressed else Color.Transparent)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -309,7 +314,7 @@ fun RowScope.IosMenuQuickAction(
             fontSize = 12.sp,
             lineHeight = 15.sp,
             fontWeight = FontWeight.Medium,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -346,7 +351,7 @@ fun IosMenuRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
             .background(if (pressed) colors.pressed else Color.Transparent)
             .then(
                 if (onClick != null) {
@@ -354,13 +359,14 @@ fun IosMenuRow(
                         interactionSource = interaction,
                         indication = null,
                         enabled = enabled,
+                        role = Role.Button,
                         onClick = onClick,
                     )
                 } else {
                     Modifier
                 },
             )
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .padding(start = 12.dp, end = 14.dp, top = 11.dp, bottom = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -380,9 +386,8 @@ fun IosMenuRow(
                 text = label,
                 color = foreground.copy(alpha = foreground.alpha * alpha),
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 17.sp,
-                    lineHeight = 21.sp,
-                    letterSpacing = (-0.3).sp,
+                    fontSize = 16.sp,
+                    lineHeight = 22.sp,
                 ),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -403,8 +408,10 @@ fun IosMenuRow(
             Text(
                 text = value,
                 color = (valueColor ?: colors.secondaryLabel).let { it.copy(alpha = it.alpha * alpha) },
-                fontSize = 15.sp,
-                maxLines = 1,
+                fontSize = 14.sp,
+                modifier = Modifier.widthIn(max = 84.dp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         trailing?.invoke()

@@ -3,6 +3,10 @@ package moe.susil.sonora.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.border
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import moe.susil.sonora.data.settings.AppSettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -23,10 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
@@ -35,28 +37,9 @@ import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 
 /**
- * The iOS 26 switch: a wide green capsule and a white pill of a thumb, which
- * stretches a little toward where it is going while pressed.
- *
- * Plain drawing only — a track, a thumb, a shadow. Every settings page has a
- * column of these, and anything heavier per switch is paid that many times
- * over on every scroll frame.
- *
- * It takes Material3's `Switch` call shape so a settings row adopts it by name
- * alone. [thumbContent] and [colors] are accepted and ignored: on is iOS green
- * whatever the theme's accent — the one place the platform keeps its own
- * colour, and the reason it reads as a switch.
- *
- * A null [onCheckedChange] makes it a read-out, the way M3's does: the row
- * around it owns the tap.
- *
- * Interactive, it takes up M3's 48dp touch target around the drawn capsule, as
- * M3's does. The settings rows were spaced around that height — a sub-row has
- * no top padding of its own — and without it they close up on each other.
- *
- * It buzzes when [checked] flips rather than when it is tapped: most rows also
- * toggle from their own `onClick`, which never passes through here, and the
- * value changing is the one thing every path has in common.
+ * Sonora Midnight's compact, theme-aware switch.
+ * A null callback leaves the enclosing row as the sole interactive target.
+ * The interactive track retains a minimum 48dp touch target.
  */
 @Composable
 fun IosSwitch(
@@ -67,26 +50,29 @@ fun IosSwitch(
     enabled: Boolean = true,
     @Suppress("UNUSED_PARAMETER") colors: SwitchColors? = null,
 ) {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val scheme = MaterialTheme.colorScheme
+    val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val position by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 700f),
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.78f, stiffness = 700f),
         label = "iosSwitchThumb",
     )
     val stretch by animateFloatAsState(
-        targetValue = if (pressed) 1.18f else 1f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 900f),
+        targetValue = if (pressed && !reduceMotion) 1.08f else 1f,
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.7f, stiffness = 900f),
         label = "iosSwitchStretch",
     )
     val track by animateColorAsState(
-        targetValue = when {
-            checked && dark -> Color(0xFF30D158)
-            checked -> Color(0xFF34C759)
-            else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
-        },
-        label = "iosSwitchTrack",
+        targetValue = if (checked) scheme.primary else scheme.surfaceContainerHighest,
+        animationSpec = if (reduceMotion) snap() else spring(),
+        label = "midnightSwitchTrack",
+    )
+    val thumb by animateColorAsState(
+        targetValue = if (checked) scheme.onPrimary else scheme.onSurfaceVariant,
+        animationSpec = if (reduceMotion) snap() else spring(),
+        label = "midnightSwitchThumbColor",
     )
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
 
@@ -117,7 +103,8 @@ fun IosSwitch(
             )
             .size(TrackWidth, TrackHeight)
             .clip(CircleShape)
-            .background(track),
+            .background(track)
+            .border(1.dp, if (checked) scheme.primary else scheme.outline, CircleShape),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
@@ -132,14 +119,14 @@ fun IosSwitch(
                     scaleX = stretch
                 }
                 .size(ThumbWidth, ThumbHeight)
-                .shadow(2.dp, CircleShape)
-                .background(Color.White, CircleShape),
+                .shadow(1.dp, CircleShape)
+                .background(thumb, CircleShape),
         )
     }
 }
 
-private val TrackWidth = 64.dp
+private val TrackWidth = 52.dp
 private val TrackHeight = 28.dp
-private val ThumbWidth = 40.dp
-private val ThumbHeight = 24.dp
-private val ThumbPadding = 2.dp
+private val ThumbWidth = 22.dp
+private val ThumbHeight = 22.dp
+private val ThumbPadding = 3.dp

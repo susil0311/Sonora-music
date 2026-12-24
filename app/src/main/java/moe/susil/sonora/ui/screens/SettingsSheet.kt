@@ -24,6 +24,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,6 +129,8 @@ import kotlin.math.abs
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -254,6 +257,8 @@ fun SettingsScreen(
     var showLyricsStyle by remember { mutableStateOf(false) }
     if (showLyricsStyle && lyricsStyle != null) {
         AlertDialog(
+            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showLyricsStyle = false },
             title = { Text(stringResource(R.string.lyrics_appearance_title)) },
             text = {
@@ -375,6 +380,8 @@ fun SettingsScreen(
     var showRecommendationExclusions by remember { mutableStateOf(false) }
     if (showRecommendationExclusions) {
         AlertDialog(
+            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showRecommendationExclusions = false },
             title = { Text(stringResource(R.string.manage_recommendation_exclusions)) },
             text = {
@@ -2520,6 +2527,8 @@ fun SettingsScreen(
     // Everything in the Cached songs folder goes with it, so say so first.
     if (confirmClearSongCache) {
         AlertDialog(
+            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmClearSongCache = false },
             title = { Text(stringResource(R.string.clear_song_cache_title)) },
             text = { Text(stringResource(R.string.clear_song_cache_warning)) },
@@ -2545,6 +2554,8 @@ fun SettingsScreen(
     // download their models again.
     if (confirmDeleteAutomixModel) {
         AlertDialog(
+            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmDeleteAutomixModel = false },
             title = { Text(stringResource(R.string.automix_model_delete_title)) },
             text = {
@@ -2578,6 +2589,8 @@ fun SettingsScreen(
     // thrown away, and that is true whichever file gets picked.
     if (confirmImport) {
         AlertDialog(
+            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmImport = false },
             title = { Text(stringResource(R.string.import_backup_title)) },
             text = {
@@ -2601,6 +2614,8 @@ fun SettingsScreen(
 
     if (showPerformanceWarning) {
         AlertDialog(
+            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPerformanceWarning = false },
             title = { Text(stringResource(R.string.high_performance_before_enabling)) },
             text = { Text(stringResource(R.string.high_performance_battery_warning)) },
@@ -2630,6 +2645,8 @@ fun SettingsScreen(
 
     if (showPerformanceConfirmation) {
         AlertDialog(
+            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPerformanceConfirmation = false },
             title = { Text(stringResource(R.string.enable_high_performance_title)) },
             text = { Text(stringResource(R.string.enable_high_performance_confirmation)) },
@@ -2654,6 +2671,8 @@ fun SettingsScreen(
     if (showListenBrainzTokenDialog) {
         var tokenInput by remember { mutableStateOf(listenBrainzToken) }
         AlertDialog(
+            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showListenBrainzTokenDialog = false },
             title = { Text(stringResource(R.string.listenbrainz_token)) },
             text = {
@@ -2687,6 +2706,8 @@ fun SettingsScreen(
         var lastfmError by remember { mutableStateOf<String?>(null) }
         var lastfmLoading by remember { mutableStateOf(false) }
         AlertDialog(
+            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { if (!lastfmLoading) showLastfmLoginDialog = false },
             title = { Text(stringResource(R.string.lastfm_login)) },
             text = {
@@ -3201,9 +3222,10 @@ private inline fun SearchableSettingsGroup(
 internal fun SettingsPageTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.displayLarge,
+        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold),
         color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = 14.dp),
+        modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = 14.dp)
+            .semantics { heading() },
     )
 }
 
@@ -3223,10 +3245,10 @@ internal fun SettingsGroup(
     if (header != null) {
         Text(
             text = header,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(
+            modifier = Modifier.semantics { heading() }.padding(
                 start = GROUP_INSET + 4.dp,
                 end = GROUP_INSET,
                 top = headerTopSpacing,
@@ -3319,7 +3341,7 @@ internal fun SettingsRow(
     iconContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    titleMaxLines: Int = 1,
+    titleMaxLines: Int = 2,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
@@ -3385,7 +3407,7 @@ internal fun SettingsRow(
                     modifier = Modifier.widthIn(max = 112.dp),
                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.width(4.dp))
@@ -3419,14 +3441,20 @@ internal fun SettingsSubRow(
     subtitle: String? = null,
     enabled: Boolean = true,
     indent: Dp = 0.dp,
-    titleMaxLines: Int = 1,
+    titleMaxLines: Int = 2,
     subtitleEndPadding: Dp = 0.dp,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
             .alpha(if (enabled) 1f else 0.45f)
+            .heightIn(min = 48.dp)
             .padding(
                 start = ROW_INSET + indent,
                 end = ROW_INSET,
@@ -3439,6 +3467,7 @@ internal fun SettingsSubRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
+                    modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = titleMaxLines,
@@ -3459,9 +3488,10 @@ internal fun SettingsSubRow(
                 )
             }
         }
+        Spacer(Modifier.width(12.dp))
         IosSwitch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             enabled = enabled,
         )
     }
@@ -3815,12 +3845,21 @@ internal fun <T> ChoiceGroup(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = available) {
-                        if (HapticsSettings.enabled) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onSelect(option)
-                    }
+                    .background(
+                        if (option == selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                        else Color.Transparent,
+                    )
+                    .selectable(
+                        selected = option == selected,
+                        enabled = available,
+                        role = Role.RadioButton,
+                        onClick = {
+                            if (HapticsSettings.enabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onSelect(option)
+                        },
+                    )
                     .alpha(if (available) 1f else 0.45f)
                     .heightIn(min = 56.dp)
                     .padding(horizontal = ROW_INSET, vertical = 12.dp),
@@ -3840,14 +3879,12 @@ internal fun <T> ChoiceGroup(
                         )
                     }
                 }
-                if (option == selected) {
-                    Spacer(Modifier.width(12.dp))
-                    Icon(
-                        SfIcons.Check,
-                        contentDescription = stringResource(R.string.selected),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
+                Spacer(Modifier.width(12.dp))
+                Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                    if (option == selected) {
+                        Icon(SfIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }
