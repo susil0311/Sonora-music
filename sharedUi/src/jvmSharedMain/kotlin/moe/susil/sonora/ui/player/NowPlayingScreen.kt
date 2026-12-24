@@ -4542,7 +4542,9 @@ fun NowPlayingScreen(
                                         MarqueeText(
                                             text = song.title,
                                             style = MaterialTheme.typography.titleLarge.copy(
-                                                fontSize = 20.sp,
+                                                fontSize = 22.sp,
+                                                lineHeight = 28.sp,
+                                                fontWeight = FontWeight.SemiBold,
                                             ),
                                             color = Color.White,
                                             enabled = scrolling,
@@ -4563,9 +4565,10 @@ fun NowPlayingScreen(
                                             credits = remember(song.artist, song.artists, song.artistId) {
                                                 artistCredits(song.artist, song.artists, song.artistId)
                                             },
-                                            style = MaterialTheme.typography.titleLarge.copy(
-                                                fontWeight = FontWeight.W500,
-                                                fontSize = 20.sp,
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 16.sp,
+                                                lineHeight = 22.sp,
                                             ),
                                             color = artistColor,
                                             enabled = scrolling,

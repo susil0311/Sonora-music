@@ -2736,12 +2736,28 @@ private fun PanelVoice(
     rise: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    // Leave room for stacked vowel marks in Indic scripts in every panel voice.
+    // Resolve the same style before either the timed sweep or the plain Text
+    // measures it, so the highlight cannot drift away from the glyphs.
+    val spacedStyle = remember(style, line.text) {
+        if (needsIndicLyricSpacing(line.text)) {
+            style.copy(
+                lineHeight = readableLyricLineHeight(
+                    line.text, style.fontSize.value, style.lineHeight.value,
+                ).sp,
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.None,
+                ),
+            )
+        } else style
+    }
     // Vazirmatn for Persian/Arabic-script lines; Latin lines keep the player's font.
     val arabicScript = remember(line.text) { usesArabicScript(line.text) }
     val lyricStyle = if (arabicScript) {
         val vazirmatn = Font(Res.font.vazirmatn_regular)
-        remember(style, vazirmatn) { style.copy(fontFamily = FontFamily(vazirmatn)) }
-    } else style
+        remember(spacedStyle, vazirmatn) { spacedStyle.copy(fontFamily = FontFamily(vazirmatn)) }
+    } else spacedStyle
     if (line.isWordSynced && !browsing) {
         // Every word-synced line goes through the sweep, not just the playing
         // one — a line that has already been sung is fully revealed and one
