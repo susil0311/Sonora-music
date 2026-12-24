@@ -396,7 +396,12 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         var authAllowed = true
         var rejectedToken: String? = null
         while (true) {
-            (quietUntilMs - System.currentTimeMillis()).takeIf { it > 0 }?.let { delay(it) }
+            while (true) {
+                val waitMs = quietUntilMs - System.currentTimeMillis()
+                if (waitMs <= 0) break
+                if (waitMs > MAX_CALL_WAIT_MS) throw AddonUnavailable("This addon is rate limiting Sonora")
+                delay(waitMs)
+            }
 
             val auth = if (authRequired && authAllowed) authHeaders(currentUrl, rejectedToken) else emptyMap()
             val request = Request.Builder().url(currentUrl)
@@ -440,7 +445,10 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
                         response.code == 404 -> throw AddonNotFound()
                         response.code >= 500 -> throw AddonUnavailable("HTTP ${response.code}")
                         response.code != 429 -> throw AddonException("HTTP ${response.code}")
-                        attempt >= MAX_RETRIES -> throw AddonUnavailable("This addon is rate limiting Sonora")
+                        attempt >= MAX_RETRIES -> {
+                            extendCooldown(retryAfterMs(response.header("Retry-After"), attempt))
+                            throw AddonUnavailable("This addon is rate limiting Sonora")
+                        }
                         else -> retryAfterMs(response.header("Retry-After"), attempt)
                     }
                 }
@@ -453,7 +461,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
                 continue
             }
             if (wait == RETRY_NOW) continue
-            quietUntilMs = System.currentTimeMillis() + wait
+            extendCooldown(wait)
             attempt++
         }
         @Suppress("UNREACHABLE_CODE")
@@ -485,11 +493,14 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         runCatching { authHeaders(baseUrl, rejectedToken = null); Unit }
             .onFailure { if (it is CancellationException) throw it }
 
-    /** How long to wait after a 429, from the header when it sent one. */
-    private fun retryAfterMs(header: String?, attempt: Int): Long {
-        val stated = header?.trim()?.toDoubleOrNull()?.times(1000)?.toLong()
-        return (stated ?: (BACKOFF_BASE_MS shl attempt)).coerceIn(BACKOFF_BASE_MS, BACKOFF_CAP_MS)
+    /** Concurrent requests must not shorten a cooldown already set by the server. */
+    @Synchronized
+    private fun extendCooldown(waitMs: Long) {
+        quietUntilMs = maxOf(quietUntilMs, System.currentTimeMillis() + waitMs)
     }
+
+    private fun retryAfterMs(header: String?, attempt: Int): Long =
+        addonRetryAfterMs(header, attempt, System.currentTimeMillis())
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
@@ -643,8 +654,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
         /** The `error="..."` parameter of a `WWW-Authenticate: BitChord` challenge. */
         private val AUTH_ERROR = Regex("""error="([^"]*)"""")
-        private const val BACKOFF_BASE_MS = 500L
-        private const val BACKOFF_CAP_MS = 8_000L
+        private const val MAX_CALL_WAIT_MS = 8_000L
 
         private val USER_AGENT = "BitChord/v${moe.susil.sonora.BuildConfig.VERSION_NAME}"
 
@@ -685,6 +695,25 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
                 .build()
         }
     }
+}
+
+private const val BACKOFF_BASE_MS = 500L
+private const val BACKOFF_CAP_MS = 60_000L
+
+/** Parse Retry-After without a live request or a dependency on the system clock. */
+internal fun addonRetryAfterMs(header: String?, attempt: Int, nowMs: Long): Long {
+    val trimmed = header?.trim()
+    val delta = trimmed?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }?.times(1000)?.toLong()
+    val httpDate = if (delta == null && !trimmed.isNullOrEmpty()) {
+        runCatching {
+            java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", java.util.Locale.US)
+                .apply { timeZone = java.util.TimeZone.getTimeZone("GMT"); isLenient = false }
+                .parse(trimmed)?.time?.minus(nowMs)
+        }.getOrNull()
+    } else null
+    val stated = delta ?: httpDate
+    if (stated != null && stated >= 0) return stated.coerceAtMost(BACKOFF_CAP_MS)
+    return (BACKOFF_BASE_MS shl attempt.coerceIn(0, 7)).coerceIn(BACKOFF_BASE_MS, BACKOFF_CAP_MS)
 }
 
 /** Resolve a redirect against the URL that produced it; null when unusable. */

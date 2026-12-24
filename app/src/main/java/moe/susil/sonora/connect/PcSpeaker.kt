@@ -145,6 +145,8 @@ internal class PcSpeaker(
 
     override fun play() {
         if (!active) return
+        // A pending load already requests playback; a second play can cancel it remotely.
+        if (loading && wantsPlay) return
         wantsPlay = true
         control(Control("play"))
     }
@@ -197,7 +199,8 @@ internal class PcSpeaker(
         }
         val window = sentWindow()
         val at = window.indexOf(item.mediaId)
-        if (at >= 0 && !loading) {
+        val newQueue = reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
+        if (at >= 0 && !loading && !newQueue) {
             requestedPositionMs = 0L
             requestedAt = SystemClock.elapsedRealtime()
             control(Control("jump", id = item.mediaId, index = at))
@@ -214,6 +217,10 @@ internal class PcSpeaker(
             status = status?.copy(shuffle = shuffle)
             control(Control("shuffle", shuffle = shuffle))
         }
+        // The ensuing item transition sends a complete load when this queue replaces the old one.
+        val current = localPlayer()?.currentMediaItem?.mediaId
+        val remote = sentWindow().getOrNull(sentIndex())
+        if (current != null && remote != null && current != remote) return
         sendQueue()
     }
 

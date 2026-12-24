@@ -1828,12 +1828,26 @@ fun SettingsScreen(
                 // Read again on every return to the app: the switch it needs is
                 // turned on in the system's settings, not here.
                 var lockAccess by remember { mutableStateOf(LockScreenAccess.granted(context)) }
+                var enableOnReturn by rememberSaveable { mutableStateOf(false) }
                 androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                     lockAccess = LockScreenAccess.granted(context)
+                    if (enableOnReturn) {
+                        enableOnReturn = false
+                        if (lockAccess) AppSettings.setLockScreenPlayer(true)
+                    }
                 }
                 val setLockScreenPlayer: (Boolean) -> Unit = { on ->
-                    AppSettings.setLockScreenPlayer(on)
-                    if (on && !lockAccess) LockScreenAccess.openNextMissing(context)
+                    when {
+                        !on -> {
+                            enableOnReturn = false
+                            AppSettings.setLockScreenPlayer(false)
+                        }
+                        lockAccess -> AppSettings.setLockScreenPlayer(true)
+                        else -> {
+                            enableOnReturn = true
+                            LockScreenAccess.openNextMissing(context)
+                        }
+                    }
                 }
                 SettingsRow(
                     icon = SfIcons.Lock,

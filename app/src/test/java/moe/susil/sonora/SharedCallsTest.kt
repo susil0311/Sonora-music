@@ -77,6 +77,14 @@ class SharedCallsTest {
     }
 
     @Test
+    fun `a thrown producer failure is returned and does not poison the next request`() = runBlocking {
+        val shared = shared<String>(ttlMs = 60_000)
+        val failed = shared.get("q", { "" }) { error("temporary failure") }
+        assertTrue(failed.isFailure)
+        assertEquals("recovered", shared.get("q", { "" }) { Result.success("recovered") }.getOrThrow())
+    }
+
+    @Test
     fun `an explicit refresh drops a completed answer`() = runBlocking {
         val calls = AtomicInteger()
         val shared = shared<String>(ttlMs = 60_000)

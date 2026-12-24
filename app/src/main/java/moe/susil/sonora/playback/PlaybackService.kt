@@ -6789,7 +6789,12 @@ class PlaybackService : MediaLibraryService() {
             // Measured: "buffered through 23466ms" with 2.7kB actually cached, and the swap then looped.
             val kbps = audition.audioFormat?.bitrate?.takeIf { it > 0 }
                 ?.let { it / 1000 } ?: stream.format.kbps
-            if (bytesLoaded < QualityUpgrade.proofByteFloor(kbps)) return Audition.Waiting("transferred_bytes")
+            val remainingMs = if (audition.bufferedPercentage >= 100) {
+                (length - playingPositionMs).coerceAtLeast(0L)
+            } else null
+            if (bytesLoaded < QualityUpgrade.proofByteFloor(kbps, remainingMs)) {
+                return Audition.Waiting("transferred_bytes")
+            }
             return Audition.Ready(buffered)
         }
         return Audition.Waiting("buffer_coverage")

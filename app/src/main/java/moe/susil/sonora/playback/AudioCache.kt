@@ -1563,7 +1563,11 @@ object AudioCache {
                     if (addon == null) DirectSourceGate.startedOnYouTube(id, upcoming.target)
                 }
             }
-            fetch(id, 0, PRELOAD_BYTES)
+            // A manifest is not an audio byte stream; let the media source open its segments.
+            val chosen = StreamChoice.of(id)
+            if (chosen == null || !StreamContainer.isManifest(chosen.url)) {
+                fetch(id, 0, PRELOAD_BYTES)
+            }
         }
     }
 

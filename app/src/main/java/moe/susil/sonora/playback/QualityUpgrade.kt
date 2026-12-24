@@ -493,9 +493,15 @@ object QualityUpgrade {
      * without requiring a full megabyte from a slow/low-bitrate recording.
      * The decoded duration and buffer coverage checks are still mandatory.
      */
-    internal fun proofByteFloor(kbps: Int?): Long =
-        kbps?.takeIf { it > 0 }?.let { (it.toLong() * 500L).coerceIn(64L * 1024, 1024L * 1024) }
+    internal fun proofByteFloor(kbps: Int?, fullyBufferedRemainingMs: Long? = null): Long {
+        val normal = kbps?.takeIf { it > 0 }
+            ?.let { (it.toLong() * 500L).coerceIn(64L * 1024, 1024L * 1024) }
             ?: 1024L * 1024
+        // Only a fully buffered short tail may use a smaller byte floor.
+        val remaining = fullyBufferedRemainingMs ?: return normal
+        val shortFloor = remaining.coerceIn(0L, 300_000L) * 4L
+        return shortFloor.coerceIn(16L * 1024, normal)
+    }
 
     suspend fun lookAgain(mediaId: String, playingDurationSec: Int?): SourceStream? {
         val waiting = pending[mediaId] ?: return null

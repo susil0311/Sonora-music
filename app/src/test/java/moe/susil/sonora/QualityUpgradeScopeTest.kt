@@ -88,6 +88,14 @@ class QualityUpgradeScopeTest {
     }
 
     @Test
+    fun `fully buffered short recordings use a lower bounded proof floor`() {
+        assertEquals(16L * 1024, QualityUpgrade.proofByteFloor(320, 1_000))
+        assertEquals(40_000L, QualityUpgrade.proofByteFloor(320, 10_000))
+        assertEquals(160_000L, QualityUpgrade.proofByteFloor(320, 90_000))
+        assertEquals(160_000L, QualityUpgrade.proofByteFloor(320))
+    }
+
+    @Test
     fun `a fresh play re-opens a verdict reached on the previous one`() {
         QualityUpgrade.markAnsweredForTest(mediaId)
         assertTrue(QualityUpgrade.hasAnsweredFor(mediaId))

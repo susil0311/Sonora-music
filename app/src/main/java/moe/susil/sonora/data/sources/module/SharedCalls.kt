@@ -1,5 +1,6 @@
 package moe.susil.sonora.data.sources.module
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -96,13 +97,30 @@ internal class SharedCalls<T>(
                 live
             } else {
                 if (entries.size >= MAX_ENTRIES) prune()
-                Pending(scope.async { produce() }, now()).also { entries[key] = it }
+                Pending(
+                    scope.async {
+                        try {
+                            produce()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Result.failure(error)
+                        }
+                    },
+                    now(),
+                ).also { entries[key] = it }
             }
         }
-        return entry.work.await().also { result ->
-            // By identity, so a retry that has already replaced this entry is
-            // not thrown away along with the failure it replaced.
-            if (result.getOrNull()?.let(isFresh) != true) entries.remove(key, entry)
+        return try {
+            entry.work.await().also { result ->
+                // By identity, so a retry that has already replaced this entry is
+                // not thrown away along with the failure it replaced.
+                if (result.getOrNull()?.let(isFresh) != true) entries.remove(key, entry)
+            }
+        } catch (error: Throwable) {
+            // A cancelled waiter must not discard another caller's live work.
+            if (entry.work.isCompleted && entry.work.isCancelled) entries.remove(key, entry)
+            throw error
         }
     }
 
