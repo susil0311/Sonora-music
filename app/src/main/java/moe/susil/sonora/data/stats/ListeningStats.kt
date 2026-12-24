@@ -10,8 +10,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -84,12 +82,16 @@ object ListeningStats {
      * Where every write to this folder happens.
      *
      * Its own scope rather than the caller's, because the caller is the
-     * playback service and its scope is the main thread. [writeLock] serialises
-     * them so a flush and a month rollover cannot be halfway into the same file
-     * at once.
+     * playback service and its scope is the main thread. Snapshots are submitted
+     * under [lock] in capture order; the disk lock also excludes synchronous
+     * backup imports from the writer.
      */
     private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val writeLock = Mutex()
+    private val writes = OrderedSnapshotWriter(writer)
+    private val diskLock = Any()
+    // Incremented under both locks on restore, so queued pre-import snapshots
+    // cannot overwrite the restored files even if they have not started yet.
+    private var diskGeneration = 0L
 
     /**
      * Bumped by every completed write and every import, so [summary] can tell
@@ -249,23 +251,29 @@ object ListeningStats {
      * than re-serialising a month every time a track ticks over.
      */
     fun flush() {
-        pending()?.let { (key, snapshot) -> writer.launch { write(key, snapshot) } }
+        if (!ready) return
+        synchronized(lock) { enqueuePendingLocked() }
     }
 
-    /** As [flush], for a caller that is about to read back what it wrote. */
+    /** Wait for all writes submitted before this read, even when nothing is dirty. */
     private suspend fun flushAndAwait() {
-        pending()?.let { (key, snapshot) -> writer.launch { write(key, snapshot) }.join() }
+        if (!ready) return
+        val pending = synchronized(lock) {
+            enqueuePendingLocked()
+            writes.tail()
+        }
+        pending?.join()
     }
 
-    /** The open month as bytes-to-be, or null when nothing has changed. */
-    private fun pending(): Pair<String, StoredBucket>? {
-        if (!ready) return null
-        return synchronized(lock) {
-            if (!dirty) return null
-            val bucket = open ?: return null
-            dirty = false
-            bucket.key to bucket.snapshot()
-        }
+    /** Called under [lock], so capture and submission cannot be reordered. */
+    private fun enqueuePendingLocked() {
+        if (!dirty) return
+        val bucket = open ?: return
+        val key = bucket.key
+        val snapshot = bucket.snapshot()
+        val generation = diskGeneration
+        writes.submit { write(key, snapshot, generation) }
+        dirty = false
     }
 
     /**
@@ -280,19 +288,22 @@ object ListeningStats {
      * Written aside and renamed, so a kill mid-write leaves the previous
      * month rather than a truncated one.
      */
-    private suspend fun write(key: String, snapshot: StoredBucket) = writeLock.withLock {
-        runCatching {
-            directory.mkdirs()
-            val file = File(directory, "$key.json")
-            val temporary = File(directory, "$key.json.tmp")
-            temporary.writeText(json.encodeToString(StoredBucket.serializer(), snapshot))
-            if (!temporary.renameTo(file)) {
-                // renameTo will not replace on some filesystems; the delete is
-                // the only thing standing between that and a .tmp per flush.
-                if (file.delete() && temporary.renameTo(file)) Unit else temporary.delete()
-            }
-            version++
-        }.onFailure { Log.w(TAG, "Could not write listening bucket $key", it) }
+    private fun write(key: String, snapshot: StoredBucket, generation: Long) {
+        synchronized(diskLock) {
+            if (generation != diskGeneration) return
+            runCatching {
+                directory.mkdirs()
+                val file = File(directory, "$key.json")
+                val temporary = File(directory, "$key.json.tmp")
+                temporary.writeText(json.encodeToString(StoredBucket.serializer(), snapshot))
+                if (!temporary.renameTo(file)) {
+                    // Do not delete a valid previous snapshot on a failed replacement.
+                    temporary.delete()
+                    error("Could not replace listening bucket $key")
+                }
+                version++
+            }.onFailure { Log.w(TAG, "Could not write listening bucket $key", it) }
+        }
     }
 
     /** The bucket for [month], loading or creating it and retiring the last one. */
@@ -301,10 +312,7 @@ object ListeningStats {
         open?.takeIf { it.key == key }?.let { return it }
         // The month rolled over mid-session. Whatever the last one still held
         // has to reach disk before it is dropped on the floor.
-        open?.let { previous ->
-            val stale = previous.snapshot()
-            writer.launch { write(previous.key, stale) }
-        }
+        enqueuePendingLocked()
         val loaded = read(key) ?: StoredBucket(month = key)
         return OpenBucket.of(key, loaded).also {
             open = it
@@ -534,19 +542,22 @@ object ListeningStats {
     fun importAll(buckets: List<StoredBucket>) {
         if (!ready) return
         synchronized(lock) {
-            open = null
-            dirty = false
-            directory.listFiles()?.forEach { it.delete() }
-            directory.mkdirs()
-            version++
-            cached = null
-            buckets.forEach { bucket ->
-                val key = runCatching { YearMonth.parse(bucket.month).toString() }.getOrNull()
-                    ?: return@forEach
-                runCatching {
-                    File(directory, "$key.json")
-                        .writeText(json.encodeToString(StoredBucket.serializer(), bucket))
-                }.onFailure { Log.w(TAG, "Could not import bucket $key", it) }
+            synchronized(diskLock) {
+                diskGeneration++
+                open = null
+                dirty = false
+                directory.listFiles()?.forEach { it.delete() }
+                directory.mkdirs()
+                version++
+                cached = null
+                buckets.forEach { bucket ->
+                    val key = runCatching { YearMonth.parse(bucket.month).toString() }.getOrNull()
+                        ?: return@forEach
+                    runCatching {
+                        File(directory, "$key.json")
+                            .writeText(json.encodeToString(StoredBucket.serializer(), bucket))
+                    }.onFailure { Log.w(TAG, "Could not import bucket $key", it) }
+                }
             }
         }
     }

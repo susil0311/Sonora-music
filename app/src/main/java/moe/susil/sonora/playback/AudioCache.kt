@@ -684,14 +684,14 @@ object AudioCache {
      * up and become current. Bounded: only tracks near the playhead are ever
      * being written.
      */
-    private val notedSongs = ConcurrentHashMap<String, Song>()
+    private val notedSongs = BoundedMetadataCache<String, Song>(MAX_NOTED_SONGS)
 
     /**
      * Tracks that have become current this session — the ones playback has
      * really played. Read by [recordServed] for entries whose first bytes
      * arrive after the track became current.
      */
-    private val playedIds = ConcurrentHashMap.newKeySet<String>()
+    private val playedIds = BoundedMetadataCache<String, Unit>(MAX_NOTED_SONGS)
 
     /**
      * Remembers [songs]' metadata for the cache entries they are about to
@@ -700,7 +700,6 @@ object AudioCache {
     fun noteSongs(songs: List<Song>) {
         val playable = songs.filter { it.localUri == null && it.videoId.isNotBlank() }
         if (playable.isEmpty()) return
-        if (notedSongs.size > MAX_NOTED_SONGS) notedSongs.clear()
         val changed = playable.filter { song -> notedSongs.put(song.videoId, song) != song }
         if (!::cache.isInitialized || changed.isEmpty()) return
         scope.launch {
@@ -739,8 +738,7 @@ object AudioCache {
      */
     fun notePlayed(song: Song, uri: Uri?) {
         if (song.localUri != null || song.videoId.isBlank()) return
-        if (playedIds.size > MAX_NOTED_SONGS) playedIds.clear()
-        playedIds += song.videoId
+        playedIds.put(song.videoId, Unit)
         noteSongs(listOf(song))
         if (!::cache.isInitialized || uri?.scheme != "sonora") return
         scope.launch {
