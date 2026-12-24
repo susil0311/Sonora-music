@@ -7,6 +7,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -15,7 +18,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -36,6 +43,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -175,45 +184,38 @@ private fun SupportReminderSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+                .padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Keep the existing Sonora mascot, but give the actions more of
+            // the available height on smaller screens.
             Image(
                 painter = painterResource(R.drawable.support_developer_sticker),
                 contentDescription = null,
-                modifier = Modifier.widthIn(max = 270.dp).fillMaxWidth(0.86f).aspectRatio(844f / 564f),
+                modifier = Modifier.widthIn(max = 200.dp).fillMaxWidth().aspectRatio(844f / 564f),
             )
             Text(
-                stringResource(R.string.support_reminder_eyebrow),
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.onSurfaceVariant,
-            )
-            Text(
-                stringResource(R.string.support_reminder_title),
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
+                text = stringResource(R.string.support_reminder_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
             )
             Text(
-                stringResource(R.string.support_reminder_body),
-                style = MaterialTheme.typography.bodyLarge,
+                text = stringResource(R.string.support_reminder_body),
+                style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 420.dp),
+                modifier = Modifier.widthIn(max = 360.dp),
             )
-            Row(
+
+            Column(
                 modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // The free action comes first; supporting development is optional.
                 Button(
-                    onClick = { close(onSupport) },
-                    enabled = !closing,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) {
-                    Text(stringResource(R.string.support_reminder_donate), textAlign = TextAlign.Center)
-                }
-                OutlinedButton(
                     onClick = {
                         close {
                             onDismiss()
@@ -223,16 +225,43 @@ private fun SupportReminderSheet(
                         }
                     },
                     enabled = !closing,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(MidnightTokens.fieldRadius),
                 ) {
+                    Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.support_reminder_star), textAlign = TextAlign.Center)
                 }
-            }
-            TextButton(onClick = { close(onDismiss) }, enabled = !closing, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.support_reminder_later), color = colors.onSurface)
-            }
-            TextButton(onClick = { haptics.play(Haptic.Tap); onOptOut() }, enabled = !closing) {
-                Text(stringResource(R.string.support_reminder_optout), color = colors.onSurfaceVariant)
+                OutlinedButton(
+                    onClick = { close(onSupport) },
+                    enabled = !closing,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(MidnightTokens.fieldRadius),
+                ) {
+                    Text(stringResource(R.string.support_reminder_donate), textAlign = TextAlign.Center)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = { close(onDismiss) },
+                        enabled = !closing,
+                        colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurface),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(R.string.support_reminder_later), textAlign = TextAlign.Center)
+                    }
+                    TextButton(
+                        onClick = { haptics.play(Haptic.Tap); onOptOut() },
+                        enabled = !closing,
+                        colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(R.string.support_reminder_optout), textAlign = TextAlign.Center)
+                    }
+                }
             }
         }
     }
