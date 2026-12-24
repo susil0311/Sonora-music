@@ -53,9 +53,16 @@ import java.util.Locale
 private val queueSnapshotRefreshRevision = mutableLongStateOf(0L)
 private val queueTierOverrides = mutableStateMapOf<Pair<String, String>, QueueTier>()
 
-private class QueueSnapshotRefreshListener : MediaController.Listener {
+private class QueueSnapshotRefreshListener(
+    private val onDisconnect: () -> Unit,
+) : MediaController.Listener {
     var lastQueueRefreshRevision = Long.MIN_VALUE
     var ready = false
+
+    override fun onDisconnected(controller: MediaController) {
+        ready = false
+        onDisconnect()
+    }
 
     override fun onExtrasChanged(controller: MediaController, extras: Bundle) {
         if (!ready) return
@@ -119,29 +126,35 @@ internal fun resolveQueueRepeatMode(previous: Int, controller: Int, confirmed: I
 @Composable
 fun rememberMediaController(): MediaController? {
     val context = LocalContext.current
-    var controller by remember { mutableStateOf<MediaController?>(null) }
-    val listener = remember(context) { QueueSnapshotRefreshListener() }
+    var controller by remember(context) { mutableStateOf<MediaController?>(null) }
 
     DisposableEffect(context) {
+        // Each binding owns its listener and its publication lifetime. A future
+        // may finish on the main executor after this effect has been disposed.
+        val lifetime = ControllerConnectionLifetime<MediaController> { controller = it }
+        val listener = QueueSnapshotRefreshListener { lifetime.close() }
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token)
             .setListener(listener)
             .buildAsync()
         future.addListener(
             {
+                if (!lifetime.isOpen) return@addListener
                 val connected = runCatching { future.get() }.getOrNull()
                 if (connected != null) {
                     listener.lastQueueRefreshRevision = connected.sessionExtras
                         .getLong(EXTRA_QUEUE_REFRESH_REVISION, Long.MIN_VALUE)
                     listener.ready = true
                 }
-                controller = connected
+                lifetime.publish(connected)
             },
             ContextCompat.getMainExecutor(context),
         )
         onDispose {
+            // Suppress late extras and completion before releasing the future.
+            listener.ready = false
+            lifetime.close()
             MediaController.releaseFuture(future)
-            controller = null
         }
     }
     return controller

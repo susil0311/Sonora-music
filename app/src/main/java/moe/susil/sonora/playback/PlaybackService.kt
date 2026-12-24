@@ -9903,21 +9903,25 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun loadLyricsForCurrentTrack() {
-        val currentSong = player?.currentMediaItem?.toSong() ?: run {
-            serviceLyrics = null
-            stopLyricsTicker()
-            return
-        }
-
-        if (!AppSettings.syncedLyrics.value) {
-            serviceLyrics = null
-            stopLyricsTicker()
-            return
-        }
-
-        val trackDurationMs = (player?.duration ?: 0L).takeIf { it > 0 } ?: 0L
-
+        // Cancel before any early return: disabling this feature or emptying
+        // the queue must not leave a provider request owned by the old track.
         serviceLyricsJob?.cancel()
+        serviceLyricsJob = null
+        val currentSong = player?.currentMediaItem?.toSong()
+        if (currentSong == null || !AppSettings.syncedLyrics.value) {
+            serviceLyrics = null
+            serviceLyricsFor = null
+            stopLyricsTicker()
+            return
+        }
+
+        if (serviceLyricsFor != currentSong.videoId) {
+            serviceLyrics = null
+            serviceLyricsFor = null
+        }
+        val trackDurationMs = (player?.duration ?: 0L).takeIf { it > 0 } ?: 0L
+        if (player?.isPlaying == true) startLyricsTicker()
+
         serviceLyricsJob = scope.launch(Dispatchers.IO) {
             val localUri = currentSong.localUri
             val embedded = localUri?.let { EmbeddedLyrics.forUri(this@PlaybackService, it) }
@@ -9938,6 +9942,9 @@ class PlaybackService : MediaLibraryService() {
                 lines = found?.lines?.takeIf(EmbeddedLyrics::isSynced) ?: embedded ?: found?.lines
             }
             withContext(Dispatchers.Main) {
+                if (!AppSettings.syncedLyrics.value ||
+                    player?.currentMediaItem?.toSong()?.videoId != currentSong.videoId
+                ) return@withContext
                 serviceLyrics = lines
                 serviceLyricsFor = currentSong.videoId
                 // Paused too: a track chosen while paused shows its own first line now, not on Play.
@@ -9947,6 +9954,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun startLyricsTicker() {
+        if (!AppSettings.syncedLyrics.value || player?.isPlaying != true) return
         if (lyricsTickerJob?.isActive == true) return
         lyricsTickerJob = scope.launch(Dispatchers.Main) {
             while (isActive) {
