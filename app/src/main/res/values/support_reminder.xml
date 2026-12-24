@@ -2,7 +2,7 @@
 <resources>
     <string name="support_reminder_eyebrow">Support Sonora</string>
     <string name="support_reminder_title">Your taste? Impeccable.</string>
-    <string name="support_reminder_body">Sonora runs on code, good music and a suspicious amount of pizza. A GitHub star is free. The pizza is entirely optional. 🍕</string>
+    <string name="support_reminder_body">Hey, I’m Susil, the student behind Sonora. I turn ideas into code and occasionally code into bugs. A GitHub star is free; pizza is optional. 🍕</string>
     <string name="support_reminder_donate">Support the dev 🍕</string>
     <string name="support_reminder_star">Star on GitHub</string>
     <string name="support_reminder_later">Maybe later</string>
