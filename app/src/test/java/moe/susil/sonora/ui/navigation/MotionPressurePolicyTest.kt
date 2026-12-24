@@ -21,4 +21,32 @@ class MotionPressurePolicyTest {
         assertTrue(policy.sample(false))
         assertFalse(policy.sample(false))
     }
+    @Test fun unavailableProbeDoesNotCountAsHealthyRecovery() {
+        val policy = MotionPressurePolicy()
+        assertTrue(policy.sample(true))
+        assertTrue(policy.sample(false))
+        assertTrue(policy.sample(false))
+        assertTrue(policy.sample(null))
+        assertTrue(policy.sample(false))
+        assertTrue(policy.sample(false))
+        assertFalse(policy.sample(false))
+    }
+
+    @Test fun bothSystemProbesMustConfirmHealthyState() {
+        assertEquals(true, combineResourcePressure(true, null))
+        assertEquals(true, combineResourcePressure(null, true))
+        assertNull(combineResourcePressure(null, false))
+        assertNull(combineResourcePressure(false, null))
+        assertNull(combineResourcePressure(null, null))
+        assertEquals(false, combineResourcePressure(false, false))
+    }
+
+    @Test fun trimInvalidatesAnOlderInFlightProbe() {
+        val policy = MotionPressurePolicy(recoverySamples = 1)
+        val beforeTrim = policy.trimEpoch
+        assertTrue(policy.trim())
+        assertNull(policy.sampleIfCurrent(beforeTrim, false))
+        assertTrue(policy.constrained)
+        assertEquals(false, policy.sampleIfCurrent(policy.trimEpoch, false))
+    }
 }
