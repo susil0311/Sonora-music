@@ -11,6 +11,7 @@ import moe.susil.sonora.data.sources.SourceResolver
 import moe.susil.sonora.data.sources.SourceStream
 import moe.susil.sonora.data.sources.StreamFormat
 import moe.susil.sonora.data.sources.TrackMatcher
+import moe.susil.sonora.playback.audio.LosslessOutput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -18,9 +19,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -134,21 +134,37 @@ object DirectSourceGate {
     suspend fun awaitOpen(mediaId: String) {
         if (bypass.get() == true || !isActive() || open.value.admits(mediaId)) return
         TrackLog.d(TAG, "holding $mediaId until it is within ${WINDOW_MS / 1000}s of playing", about = mediaId)
-        // The active addon list is also filtered by effective quality. A change
-        // of Wi-Fi/cellular policy can switch the gate off without changing the
-        // source configs; waiting loaders must wake on that change too.
+        combine(open, eligibilityChanges()) { state, _ ->
+            !isActive() || state.admits(mediaId)
+        }.first { it }
+        TrackLog.d(TAG, "released $mediaId", about = mediaId)
+    }
+
+    /**
+     * A lookup can become ineligible without the source list changing:
+     * connection quality ceilings, a manual ceiling override or a connected
+     * lossless output can enable/disable direct addons.
+     */
+    private fun eligibilityChanges(): Flow<Unit> {
         val ceilingChanges = combine(
             AppSettings.audioQualityWifi,
             AppSettings.audioQualityCellular,
             AppSettings.meteredConnection,
             AppSettings.streamCeilingOverride,
         ) { _, _, _, _ -> Unit }
-        combine(open, AppSettings.directSourceStream, ListenTogether.state, SourceRegistry.configs, ceilingChanges) { state, _, _, _, _ ->
-            !isActive() || state.admits(mediaId)
-        }
-            .first { it }
-        TrackLog.d(TAG, "released $mediaId", about = mediaId)
+        return combine(
+            AppSettings.directSourceStream,
+            ListenTogether.state,
+            SourceRegistry.configs,
+            ceilingChanges,
+            LosslessOutput.state,
+        ) { _, _, _, _, _ -> Unit }
     }
+
+    /** Do not pin a late answer from a source removed, disabled or demoted during the lookup. */
+    private fun isEligible(stream: SourceStream): Boolean =
+        SourceRegistry.permitsForPlayback(stream.sourceConfigId) &&
+            SourceResolver.directAddons().any { it.configId == stream.sourceConfigId }
 
     /** How much of the next track has to be on disk before it counts as ready to blend into. */
     private const val READY_BYTES = 512L * 1024
@@ -252,26 +268,14 @@ object DirectSourceGate {
         val waited = android.os.SystemClock.elapsedRealtime() - lookup.startedAtMs
         // A completed result is usable even if a caller arrives right at the deadline.
         if (!isActive()) return null
-        if (lookup.work.isCompleted) return lookup.work.await().takeIf { isActive() }
+        if (lookup.work.isCompleted) return lookup.work.await()?.takeIf { isActive() && isEligible(it) }
         return withTimeoutOrNull(directRemainingWaitMs(lookup.budgetMs, waited)) {
-            coroutineScope {
-                // Source settings can change while the lookup is in flight.
-                // Releasing the caller must not require the old addon server
-                // to answer or consume the rest of the configured timeout.
-                val disabled = async(start = CoroutineStart.UNDISPATCHED) {
-                    combine(AppSettings.directSourceStream, ListenTogether.state, SourceRegistry.configs) { _, _, _ ->
-                        !isActive()
-                    }.first { it }
-                }
-                try {
-                    select<SourceStream?> {
-                        disabled.onAwait { null }
-                        lookup.work.onAwait { stream -> stream.takeIf { isActive() } }
-                    }
-                } finally {
-                    disabled.cancel()
-                }
-            }
+            awaitDirectLookupResult(
+                work = lookup.work,
+                eligibilityChanges = eligibilityChanges(),
+                isActive = ::isActive,
+                isEligible = ::isEligible,
+            )
         }
     }
 
