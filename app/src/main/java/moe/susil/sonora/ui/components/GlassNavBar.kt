@@ -63,7 +63,6 @@ import moe.susil.sonora.ui.components.floatingtabbar.FloatingTabBarScrollConnect
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.playback.MusicOnlyPlayback
-import moe.susil.sonora.playback.PlaybackPosition
 import moe.susil.sonora.ui.player.PlayerDock
 import moe.susil.sonora.ui.player.rememberPlayerSkipMotion
 import moe.susil.sonora.ui.player.PlaybackLoadingGlyph
@@ -120,14 +119,11 @@ fun GlassNavBar(
     onActiveTabTap: () -> Unit = {},
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
     allowTransportWhileLoading: Boolean = true,
-    position: PlaybackPosition? = null,
-    durationMs: Long = 0L,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
-    val accessoryShape = remember { RoundedCornerShape(MidnightTokens.chromeRadius) }
     val contentColor = glassContentColor()
     val selectedColor = contentColor
     val unselectedColor = contentColor.copy(alpha = 0.65f)
@@ -149,7 +145,6 @@ fun GlassNavBar(
     // the three surfaces gets its own glass modifier and so its own shape cache.
     // The theme's own glass tint, as the liquid top bar has it — no white wash.
     val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape) }
-    val transportSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = accessoryShape) }
 
     FloatingTabBar(
         selectedTabKey = selectedIndex,
@@ -178,10 +173,8 @@ fun GlassNavBar(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
-                    modifier = accessoryModifier.then(transportSurface()),
+                    modifier = accessoryModifier.then(glassSurface()),
                     autoMixArtwork = autoMixArtwork,
-                    position = position,
-                    durationMs = durationMs,
                 )
             }
         },
@@ -203,10 +196,8 @@ fun GlassNavBar(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
-                    modifier = accessoryModifier.fillMaxWidth().then(transportSurface()),
+                    modifier = accessoryModifier.fillMaxWidth().then(glassSurface()),
                     autoMixArtwork = autoMixArtwork,
-                    position = position,
-                    durationMs = durationMs,
                 )
             }
         },
@@ -217,7 +208,6 @@ fun GlassNavBar(
             accessoryBackgroundColor = Color.Transparent,
             indicatorColor = glassIndicatorColor(),
         ),
-        shapes = FloatingTabBarDefaults.shapes(accessoryShape = accessoryShape),
         // Flat, because the glass is not. Every surface here already draws its
         // own [Shadow.Default] as part of the backdrop pass, and the library's
         // Modifier.shadow on top of that is a second offscreen layer and a
@@ -331,8 +321,6 @@ private fun GlassNowPlaying(
     pull: MiniPlayerPull?,
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
-    position: PlaybackPosition?,
-    durationMs: Long,
 ) {
     val haptics = rememberHaptics()
     val pressSource = remember { MutableInteractionSource() }
@@ -517,14 +505,6 @@ private fun GlassNowPlaying(
                     )
                 }
             }
-        }
-        if (!isInline && animationsActive && position != null && durationMs > 0L) {
-            MiniPlayerProgressRail(
-                position = position,
-                durationMs = durationMs,
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .padding(horizontal = 16.dp, vertical = 1.dp),
-            )
         }
     }
 }

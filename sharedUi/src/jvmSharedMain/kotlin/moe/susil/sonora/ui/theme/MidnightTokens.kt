@@ -14,7 +14,6 @@ object MidnightTokens {
     val sheetRadius = 28.dp
     val miniPlayerArtworkSize = 40.dp
     val miniPlayerControlSize = 48.dp
-    val miniPlayerProgressHeight = 2.dp
 
     // A small brand accent, never a replacement for the artwork palette or
     // neutral transport. Both shades are readable on their base surfaces.

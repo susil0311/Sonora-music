@@ -5067,8 +5067,6 @@ private fun SonoraApp(
                         },
                         onActiveTabTap = onActiveTabTap,
                         autoMixArtwork = miniArtwork,
-                        position = player.position,
-                        durationMs = player.durationMs,
                     )
                 } else Column(
                     modifier = Modifier
@@ -5112,8 +5110,6 @@ private fun SonoraApp(
                                 pull = playerSheetMotion.takeIf { !reducePlayerMotion },
                                 modifier = Modifier.fillMaxWidth(),
                                 autoMixArtwork = miniArtwork,
-                                position = player.position,
-                                durationMs = player.durationMs,
                             )
                             Spacer(Modifier.height(8.dp))
                         }

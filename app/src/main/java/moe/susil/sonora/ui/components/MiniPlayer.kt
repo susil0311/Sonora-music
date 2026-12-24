@@ -66,7 +66,6 @@ import moe.susil.sonora.ui.components.thumbnailBorder
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.playback.MusicOnlyPlayback
-import moe.susil.sonora.playback.PlaybackPosition
 import moe.susil.sonora.ui.player.PlayerDock
 import moe.susil.sonora.ui.player.PlayerSkipGlyph
 import moe.susil.sonora.ui.player.PlayerSkipMotion
@@ -98,7 +97,7 @@ private val GLYPH_SIZE = 32.dp
  */
 private val TRANSPORT_GAP = 4.dp
 
-/** The expanded card's breathing room, including its bottom progress rail. */
+/** Vertical space around the transport controls. */
 private val ROW_PADDING_VERTICAL = 6.dp
 
 /** Room for the artwork and trailing transport near the rounded card edges. */
@@ -344,8 +343,6 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
     allowTransportWhileLoading: Boolean = true,
-    position: PlaybackPosition? = null,
-    durationMs: Long = 0L,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
@@ -357,8 +354,8 @@ fun MiniPlayer(
         active = animationsActive && !isLoading,
         reduceMotion = reduceAnimation || lightweightMotion,
     )
-    // Midnight transport has its own card silhouette, distinct from navigation.
-    val shape = RoundedCornerShape(MidnightTokens.chromeRadius)
+    // Restore the original adaptive capsule radius.
+    val shape = RoundedCornerShape(percent = 50)
     Box(
         modifier = modifier
             .padding(horizontal = BAR_GUTTER)
@@ -500,14 +497,6 @@ fun MiniPlayer(
                         .copy(alpha = if (controlsLocked) 0.3f else 1f),
                 )
             }
-        }
-        if (animationsActive && position != null && durationMs > 0L) {
-            MiniPlayerProgressRail(
-                position = position,
-                durationMs = durationMs,
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-            )
         }
     }
 }

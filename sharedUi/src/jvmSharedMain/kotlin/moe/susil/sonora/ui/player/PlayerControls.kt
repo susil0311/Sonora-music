@@ -335,7 +335,7 @@ private fun ScrubberTimestamps(shown: () -> Float, durationMs: Long) {
     val chrome = LocalPlayerChrome.current
     val dodged = chrome && SCRUBBER_LABELS_DODGED
     val timeColor = if (dodged) brightRowInk() else chromeWhite(0.86f)
-    // Seeking always runs from left to right, as does the mini-player rail.
+    // Seeking always runs from left to right.
     // Keep elapsed and remaining next to their respective timeline endpoints.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
@@ -703,11 +703,9 @@ internal fun TransportRow(
     allowWhileLoading: Boolean = false,
 ) {
     val showLoading = shouldShowPlaybackLoading(isLoading, isPlaying, allowWhileLoading)
-    // A distinct control surface makes the primary action easy to find.
-    // Preserve the existing touch boxes and the row's measured footprint.
-    val playSize = if (compact) 44.dp else 56.dp
+    // The original free-standing glyph, with the same generous touch bounds.
+    val playSize = if (compact) 58.dp else 74.dp
     val playTouch = if (compact) 76.dp else 92.dp
-    val playPlate = if (compact) 64.dp else 80.dp
     val skipSize = if (compact) 40.dp else 45.dp
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
@@ -748,7 +746,6 @@ internal fun TransportRow(
             enabled = !isLoading || allowWhileLoading,
             haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
             playPauseMotion = playPauseMotion.takeUnless { showLoading },
-            primaryPlateSize = playPlate,
             // Same spinner and footprint as the earlier player, with the
             // pause action still available during buffering.
             loadingSpinnerSize = if (showLoading) (if (compact) 30.dp else 38.dp) else null,
@@ -1379,7 +1376,6 @@ internal fun TransportGlyph(
     skipPrevious: Boolean = false,
     playPauseMotion: ExpandedPlayPauseMotion? = null,
     loadingSpinnerSize: Dp? = null,
-    primaryPlateSize: Dp? = null,
 ) {
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
@@ -1393,20 +1389,6 @@ internal fun TransportGlyph(
     Box(
         modifier = Modifier
             .size(touchSize)
-            .then(
-                if (primaryPlateSize != null) Modifier.drawWithCache {
-                    val radius = minOf(primaryPlateSize.toPx() / 2f, this.size.minDimension / 2f)
-                    val rim = 1.dp.toPx()
-                    onDrawBehind {
-                        drawCircle(Color.White.copy(alpha = 0.14f), radius)
-                        drawCircle(
-                            Color.White.copy(alpha = 0.22f),
-                            radius = (radius - rim / 2f).coerceAtLeast(0f),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(rim),
-                        )
-                    }
-                } else Modifier,
-            )
             .then(
                 if (skipMotion != null) Modifier.playerSkipPressCircle(
                     motion = skipMotion,
