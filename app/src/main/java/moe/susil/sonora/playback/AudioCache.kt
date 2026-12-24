@@ -216,9 +216,9 @@ object AudioCache {
     /** How many upcoming tracks are worth gathering for [prefetchQueue] — the caller doesn't need to know why. */
     const val QUEUE_DEPTH = QUEUE_LOOKAHEAD + 1
 
-    private lateinit var cache: SimpleCache
+    @Volatile private lateinit var cache: SimpleCache
 
-    private lateinit var appContext: Context
+    @Volatile private lateinit var appContext: Context
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 

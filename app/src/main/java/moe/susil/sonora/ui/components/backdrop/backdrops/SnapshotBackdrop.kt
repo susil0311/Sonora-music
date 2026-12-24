@@ -25,7 +25,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import moe.susil.sonora.ui.components.backdrop.Backdrop
 import moe.susil.sonora.ui.components.backdrop.internal.InverseLayerScope
-import kotlinx.coroutines.launch
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlin.math.roundToInt
 
 /**
@@ -136,21 +137,41 @@ fun Modifier.snapshotBackdropSource(backdrop: SnapshotBackdrop, floor: Color = C
             if (request == backdrop.handled) return@drawWithContent
             backdrop.handled = request
             if (size.width < 1f || size.height < 1f) return@drawWithContent
-            val layer = graphicsContext.createGraphicsLayer()
+            val layer = try {
+                graphicsContext.createGraphicsLayer()
+            } catch (error: RuntimeException) {
+                Log.w("Sonora", "Could not allocate menu backdrop", error)
+                return@drawWithContent
+            }
             val width = (size.width * SNAPSHOT_SCALE).roundToInt().coerceAtLeast(1)
             val height = (size.height * SNAPSHOT_SCALE).roundToInt().coerceAtLeast(1)
-            layer.record(size = IntSize(width, height)) {
-                drawRect(floor)
-                scale(SNAPSHOT_SCALE, pivot = Offset.Zero) { this@drawWithContent.drawContent() }
+            try {
+                layer.record(size = IntSize(width, height)) {
+                    drawRect(floor)
+                    scale(SNAPSHOT_SCALE, pivot = Offset.Zero) { this@drawWithContent.drawContent() }
+                }
+            } catch (error: RuntimeException) {
+                graphicsContext.releaseGraphicsLayer(layer)
+                Log.w("Sonora", "Could not record menu backdrop", error)
+                return@drawWithContent
             }
             val generation = backdrop.generation
-            scope.launch {
+            scope.launchSnapshotReadback(release = { graphicsContext.releaseGraphicsLayer(layer) }) {
                 try {
-                    // Only if nothing asked again, or let go, in the meantime.
+                    if (!snapshotCaptureIsCurrent(request, generation, backdrop.requests, backdrop.handled, backdrop.generation)) {
+                        return@launchSnapshotReadback
+                    }
                     val still = layer.toImageBitmap()
-                    if (backdrop.handled == request && backdrop.generation == generation) backdrop.image = still
-                } finally {
-                    graphicsContext.releaseGraphicsLayer(layer)
+                    // A newer request can exist even before its next draw is handled.
+                    if (snapshotCaptureIsCurrent(request, generation, backdrop.requests, backdrop.handled, backdrop.generation)) {
+                        backdrop.image = still
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: RuntimeException) {
+                    // The menu already has its solid fallback; a failed optional
+                    // readback must not crash the screen.
+                    Log.w("Sonora", "Could not read menu backdrop", error)
                 }
             }
         }

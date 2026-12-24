@@ -166,6 +166,12 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        // Cache index opening, directory migration and metadata invalidation are
+        // disk work. Start them alongside the remaining independent setup, with
+        // the settings already loaded and a join at the old readiness boundary.
+        val audioCacheInit = thread(name = "startup-audio-cache") {
+            AudioCache.init(this)
+        }
         motionPressure = moe.susil.sonora.ui.navigation.RuntimeMotionPressure(this).also { it.install() }
         moe.susil.sonora.data.RecommendationPreferences.init(this, authStore)
         // The durable scrobble queue: it has to be open before the first listen
@@ -213,9 +219,9 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         ListeningStats.init(this)
         // After AppSettings, whose switch decides whether half of it runs.
         ArtistFacts.init(this)
-        // One cache directory can only be opened once per process, and
-        // PlaybackService shares this one — so it's opened here, not there.
-        AudioCache.init(this)
+        // PlaybackService and the app share this single cache. Keep the
+        // previous readiness boundary: nothing below sees a half-open index.
+        audioCacheInit.join()
         // The offscreen WebView that mints a Spotify access token from the
         // listener's own session cookie needs a Context, and nothing in the
         // suspend call chain that reaches it (a track's canvas lookup) has
