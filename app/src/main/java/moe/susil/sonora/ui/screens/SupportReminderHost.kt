@@ -5,11 +5,10 @@ import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,11 +17,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -40,13 +36,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -141,7 +141,6 @@ internal fun SupportReminderHost(
             onSupport = { visible = false; onSupport() },
             onOptOut = {
                 prefs.saveReminder(prefs.readReminder().copy(disabled = true))
-                visible = false
             },
         )
     }
@@ -184,9 +183,9 @@ private fun SupportReminderSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Keep the existing Sonora mascot, but give the actions more of
             // the available height on smaller screens.
@@ -211,12 +210,13 @@ private fun SupportReminderSheet(
             )
 
             Column(
-                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(top = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // The free action comes first; supporting development is optional.
-                Button(
-                    onClick = {
+                SupportReminderActions(
+                    enabled = !closing,
+                    onStar = {
                         close {
                             onDismiss()
                             if (runCatching { uriHandler.openUri(REPO_URL) }.isFailure) {
@@ -224,22 +224,8 @@ private fun SupportReminderSheet(
                             }
                         }
                     },
-                    enabled = !closing,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(MidnightTokens.fieldRadius),
-                ) {
-                    Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.support_reminder_star), textAlign = TextAlign.Center)
-                }
-                OutlinedButton(
-                    onClick = { close(onSupport) },
-                    enabled = !closing,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(MidnightTokens.fieldRadius),
-                ) {
-                    Text(stringResource(R.string.support_reminder_donate), textAlign = TextAlign.Center)
-                }
+                    onSupport = { close(onSupport) },
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -254,7 +240,12 @@ private fun SupportReminderSheet(
                         Text(stringResource(R.string.support_reminder_later), textAlign = TextAlign.Center)
                     }
                     TextButton(
-                        onClick = { haptics.play(Haptic.Tap); onOptOut() },
+                        onClick = {
+                            if (!closing) {
+                                onOptOut()
+                                close(onDismiss)
+                            }
+                        },
                         enabled = !closing,
                         colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -262,6 +253,91 @@ private fun SupportReminderSheet(
                         Text(stringResource(R.string.support_reminder_optout), textAlign = TextAlign.Center)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Keep equal action sizes and switch to a column when the translated labels need more room. */
+@Composable
+private fun SupportReminderActions(
+    enabled: Boolean,
+    onStar: () -> Unit,
+    onSupport: () -> Unit,
+) {
+    val starLabel = stringResource(R.string.support_reminder_star)
+    val supportLabel = stringResource(R.string.support_reminder_donate)
+    val labelStyle = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val sizes = remember(measurer, density, starLabel, supportLabel, labelStyle) {
+        listOf(starLabel, supportLabel).map { label ->
+            measurer.measure(
+                text = AnnotatedString(label),
+                style = labelStyle,
+                softWrap = false,
+                maxLines = 1,
+            ).size
+        }
+    }
+    val minWidth = with(density) { sizes.maxOf { it.width }.toDp() } + 28.dp
+    val buttonHeight = maxOf(48.dp, with(density) { sizes.maxOf { it.height }.toDp() } + 22.dp)
+    val shape = RoundedCornerShape(percent = 50)
+    val padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val primary: @Composable (Modifier) -> Unit = { modifier ->
+            Button(
+                onClick = onStar,
+                enabled = enabled,
+                modifier = modifier.heightIn(min = buttonHeight),
+                shape = shape,
+                contentPadding = padding,
+            ) {
+                Text(
+                    text = starLabel,
+                    style = labelStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        val secondary: @Composable (Modifier) -> Unit = { modifier ->
+            OutlinedButton(
+                onClick = onSupport,
+                enabled = enabled,
+                modifier = modifier.heightIn(min = buttonHeight),
+                shape = shape,
+                contentPadding = padding,
+            ) {
+                Text(
+                    text = supportLabel,
+                    style = labelStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+
+        if (maxWidth >= minWidth * 2 + 8.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                primary(Modifier.weight(1f))
+                secondary(Modifier.weight(1f))
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                primary(Modifier.fillMaxWidth())
+                secondary(Modifier.fillMaxWidth())
             }
         }
     }

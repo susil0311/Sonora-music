@@ -3,9 +3,9 @@
     <string name="support_reminder_eyebrow">Support Sonora</string>
     <string name="support_reminder_title">Good music, tired dev!</string>
     <string name="support_reminder_body">My dev works late at night fixing bugs and making Sonora better. If you enjoy the app, you can treat my dev to a pizza or give Sonora a free star on GitHub. 🍕 No pressure!</string>
-    <string name="support_reminder_donate">Support the dev 🍕</string>
-    <string name="support_reminder_star">Star on GitHub</string>
+    <string name="support_reminder_donate">Treat the dev 🍕</string>
+    <string name="support_reminder_star">Star on GitHub ★</string>
     <string name="support_reminder_later">Maybe later</string>
-    <string name="support_reminder_optout">Don’t ask again</string>
+    <string name="support_reminder_optout">Don’t ask me again</string>
     <string name="support_reminder_link_failed">GitHub missed the cue. Try again from About.</string>
 </resources>
