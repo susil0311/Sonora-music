@@ -1,5 +1,34 @@
 package moe.susil.sonora.ui.screens
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import coil3.compose.AsyncImage
+import moe.susil.sonora.data.model.artworkAt
+import moe.susil.sonora.ui.components.contextClick
+import moe.susil.sonora.ui.components.longPressMenuClickable
+import moe.susil.sonora.ui.components.thumbnailBorder
+import org.jetbrains.compose.resources.pluralStringResource
+
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.theme.MidnightTokens
@@ -458,6 +487,8 @@ internal fun shelfCardKeys(items: List<ShelfItem>): List<String> {
     }
 }
 
+// Collection page layout adapted from GPL-3.0 BitChord's
+// SpotifyStyleLibraryPage, with Sonora's pin editing and custom sort retained.
 @Composable
 fun LibraryGridPage(
     shelf: HomeShelf,
@@ -468,90 +499,104 @@ fun LibraryGridPage(
     modifier: Modifier = Modifier,
     onNewPlaylist: (() -> Unit)? = null,
     searching: Boolean = false,
-    viewType: LibraryViewType = LibraryViewType.GRID,
+    viewType: LibraryViewType = LibraryViewType.LIST,
     customPlaylistIds: List<String>? = null,
     playlistScope: String? = null,
     onSetPins: ((List<String>) -> Unit)? = null,
     pinLimit: Int = 5,
+    onSortChange: ((LibrarySort) -> Unit)? = null,
+    onToggleView: (() -> Unit)? = null,
+    customOrderLabel: String = "",
+    editOrderLabel: String = "",
+    onUseCustomOrder: (() -> Unit)? = null,
+    onEditCustomOrder: (() -> Unit)? = null,
 ) {
-    var draftPins by remember(shelf.title, playlistScope, searching) { mutableStateOf<List<String>?>(null) }
+    var draftPins by remember(shelf.title, playlistScope) { mutableStateOf<List<String>?>(null) }
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val librarySort by AppUi.host.librarySort.collectAsStateWithLifecycle()
-    val playlists = shelf.title == PLAYLISTS
-    val albums = shelf.title.equals("Albums", ignoreCase = true)
-    val gridView = (!playlists && !albums) || viewType == LibraryViewType.GRID
-    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
-    val layoutReveal = remember { Animatable(1f) }
-    var previousGridView by remember { mutableStateOf(gridView) }
-    LaunchedEffect(gridView, reduced) {
-        val changed = previousGridView != gridView
-        previousGridView = gridView
-        if (reduced) layoutReveal.snapTo(1f)
-        else if (changed) {
-            // Keep one grid and its scroll state. Crossfading two grids would
-            // compose two sets of image requests and briefly duplicate actions.
-            layoutReveal.snapTo(0f)
-            layoutReveal.animateTo(1f, tween(MidnightTokens.quickMotionMs))
-        }
-    }
-    var query by rememberSaveable(shelf.title, playlistScope, searching) { mutableStateOf("") }
+    val playlists = shelf.title.trim().equals(PLAYLISTS, ignoreCase = true)
+    val albums = shelf.title.trim().equals("Albums", ignoreCase = true)
+    val collections = playlists || albums
+    val gridView = !collections || viewType == LibraryViewType.GRID
+    var query by rememberSaveable(shelf.title, playlistScope) { mutableStateOf("") }
     val ordered = remember(shelf, pinnedPlaylists, librarySort, customPlaylistIds) {
         shelf.inLibraryOrder(pinnedPlaylists, librarySort, customPlaylistIds).items
     }
-    val visible = if (playlists || albums) {
+    val visible = if (collections) {
         rememberFilteredPlaylists(ordered, query) { "${it.title} ${it.subtitle}" }
     } else ordered
     val cardKeys = remember(visible) { shelfCardKeys(visible) }
     val canCreate = onNewPlaylist != null && query.isBlank()
+    val manageAvailable = playlists && onSetPins != null && ordered.isNotEmpty()
+    val pins = draftPins
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val grid = libraryGrid(maxWidth - PAGE_GUTTER * 2)
-        Column {
-            val manage = playlists && onSetPins != null && !searching && ordered.isNotEmpty()
-            if (manage) {
-                Row(Modifier.fillMaxWidth().padding(top = contentPadding.calculateTopPadding())
-                    .padding(horizontal = PAGE_GUTTER), verticalAlignment = Alignment.CenterVertically) {
-                    val pins = draftPins
-                    if (pins == null) {
-                        androidx.compose.material3.TextButton(onClick = { draftPins = pinnedPlaylists }) { Text(stringResource(Res.string.library_manage_pins)) }
-                    } else {
-                        Text(stringResource(Res.string.library_pin_count, pins.size, pinLimit), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        androidx.compose.material3.TextButton(onClick = { draftPins = null }) { Text(stringResource(Res.string.cancel)) }
-                        androidx.compose.material3.TextButton(onClick = { onSetPins?.invoke(pins); draftPins = null }) { Text(stringResource(Res.string.library_save_pins)) }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(if (gridView) grid.columns else 1),
+            state = gridState,
+            contentPadding = contentPadding,
+            horizontalArrangement = Arrangement.spacedBy(if (gridView) LIBRARY_GRID_SPACING else 0.dp),
+            verticalArrangement = Arrangement.spacedBy(if (!collections && gridView) 20.dp else 0.dp),
+            modifier = if (gridView) Modifier.padding(horizontal = PAGE_GUTTER) else Modifier,
+        ) {
+            if (collections && pins == null) {
+                item(key = "library-search", span = { GridItemSpan(maxLineSpan) }) {
+                    LibrarySearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        placeholder = stringResource(Res.string.library_page_search_in, localizeShelfTitle(shelf.title)),
+                        modifier = Modifier.padding(
+                            horizontal = if (gridView) 0.dp else PAGE_GUTTER,
+                            vertical = 8.dp,
+                        ),
+                    )
+                }
+                item(key = "library-controls", span = { GridItemSpan(maxLineSpan) }) {
+                    LibrarySortViewRow(
+                        sort = librarySort,
+                        onSortChange = onSortChange,
+                        count = visible.size,
+                        gridView = gridView,
+                        onToggleView = onToggleView,
+                        custom = playlists && customPlaylistIds != null,
+                        customOrderLabel = customOrderLabel,
+                        editOrderLabel = editOrderLabel,
+                        onUseCustomOrder = onUseCustomOrder,
+                        onEditCustomOrder = onEditCustomOrder,
+                        onManagePins = if (manageAvailable) {
+                            { query = ""; draftPins = pinnedPlaylists }
+                        } else null,
+                        modifier = Modifier.padding(horizontal = if (gridView) 0.dp else PAGE_GUTTER),
+                    )
+                }
+            }
+            if (pins != null) {
+                item(key = "library-pins", span = { GridItemSpan(maxLineSpan) }) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = if (gridView) 0.dp else PAGE_GUTTER),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(Res.string.library_pin_count, pins.size, pinLimit),
+                            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.material3.TextButton(onClick = { draftPins = null }) {
+                            Text(stringResource(Res.string.cancel))
+                        }
+                        androidx.compose.material3.TextButton(onClick = { onSetPins?.invoke(pins); draftPins = null }) {
+                            Text(stringResource(Res.string.library_save_pins))
+                        }
                     }
                 }
             }
-            if (searching) {
-                LibraryFilterField(
-                    query = query,
-                    onQueryChange = { query = it },
-                    albums = albums,
-                    modifier = Modifier.fillMaxWidth()
-                        .padding(top = contentPadding.calculateTopPadding(), bottom = 8.dp)
-                        .padding(horizontal = PAGE_GUTTER),
-                )
-            }
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(if (gridView) grid.columns else 1),
-                state = gridState,
-                contentPadding = if (searching || manage) PaddingValues(bottom = contentPadding.calculateBottomPadding()) else contentPadding,
-                horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
-                verticalArrangement = Arrangement.spacedBy(if (gridView) 20.dp else 0.dp),
-                modifier = Modifier.graphicsLayer {
-                    alpha = 0.78f + layoutReveal.value * 0.22f
-                    translationY = 4.dp.toPx() * (1f - layoutReveal.value)
-                }.then(if (gridView) Modifier.padding(horizontal = PAGE_GUTTER) else Modifier),
-            ) {
-                if (playlists && ordered.isEmpty() && canCreate && draftPins == null) {
-                    item(key = "first-playlist-hint", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(stringResource(Res.string.library_first_playlist_hint),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = if (gridView) 0.dp else PAGE_GUTTER, vertical = 8.dp),
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+            if (playlists && ordered.isEmpty() && canCreate && pins == null) {
+                item(key = "first-playlist-hint", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(stringResource(Res.string.library_first_playlist_hint),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = if (gridView) 0.dp else PAGE_GUTTER, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (canCreate && onNewPlaylist != null && draftPins == null) {
-                    item(key = "leading") {
-                        if (gridView) {
+            }
+            if (canCreate && onNewPlaylist != null && pins == null) {
+                item(key = "leading") {
+                    if (gridView) {
+                        Box(Modifier.padding(top = COLLECTION_GRID_ROW_GAP)) {
                             NewShelfCard(
                                 icon = SonoraIcons.Plus,
                                 label = stringResource(Res.string.new_playlist),
@@ -559,143 +604,333 @@ fun LibraryGridPage(
                                 onClick = onNewPlaylist,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                        } else {
-                            val haptics = rememberHaptics()
-                            val interaction = remember { MutableInteractionSource() }
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .pressScale(interaction, targetScale = 0.985f)
-                                    .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
-                                    .clickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current,
-                                        onClick = { haptics.play(Haptic.Tap); onNewPlaylist() })
-                                    .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    modifier = Modifier.size(52.dp)
-                                        .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(MidnightTokens.thumbnailRadius)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(SonoraIcons.Plus, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                                }
-                                Spacer(Modifier.width(14.dp))
-                                Text(
-                                    text = stringResource(Res.string.new_playlist),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                )
-                            }
                         }
+                    } else {
+                        LibraryNewPlaylistRow(onClick = onNewPlaylist)
                     }
                 }
-                if (visible.isEmpty() && ((playlists && (shelf.items.isNotEmpty() || !canCreate)) || (albums && query.isNotBlank()))) {
-                    item(key = "no-matches", span = { GridItemSpan(maxLineSpan) }) {
-                        if (query.isNotBlank()) {
-                            MessageState(
-                                stringResource(if (albums) Res.string.search_no_matches else Res.string.library_playlist_no_matches),
-                                actionLabel = stringResource(Res.string.clear_search),
-                                onAction = { query = "" },
-                            )
-                        } else {
-                            MessageState(stringResource(Res.string.no_playlists_in_filter))
-                        }
+            }
+            if (visible.isEmpty() && query.isNotBlank()) {
+                item(key = "no-matches", span = { GridItemSpan(maxLineSpan) }) { LibraryNoMatches(query) }
+            } else if (visible.isEmpty() && playlists && !canCreate) {
+                item(key = "empty-playlists", span = { GridItemSpan(maxLineSpan) }) {
+                    MessageState(stringResource(Res.string.no_playlists_in_filter))
+                }
+            }
+            items(visible.size, key = { cardKeys[it] }) { index ->
+                val item = visible[index]
+                val id = item.browseId
+                fun toggle() {
+                    val draft = draftPins ?: return
+                    if (id == null) return
+                    draftPins = when {
+                        id in draft -> draft - id
+                        draft.size < pinLimit -> draft + id
+                        else -> draft
                     }
                 }
-                items(visible.size, key = { cardKeys[it] }) { index ->
-                    val item = visible[index]
-                    val id = item.browseId
-                    val pins = draftPins
-                    fun toggle() {
-                        if (pins == null || id == null) return
-                        draftPins = when {
-                            id in pins -> pins - id
-                            pins.size < pinLimit -> pins + id
-                            else -> pins
-                        }
-                    }
-                    Box {
-                        LibraryGridEntry(
+                val isPinned = playlists && id != null && id in (pins ?: pinnedPlaylists)
+                val click = { if (pins != null) toggle() else onItemClick(item) }
+                val longPress = { if (pins != null) toggle() else onItemLongPress(item) }
+                Box(Modifier.padding(top = if (collections && gridView) COLLECTION_GRID_ROW_GAP else 0.dp)) {
+                    if (gridView) {
+                        ShelfCard(item = item, onClick = click, onLongPress = longPress,
+                            modifier = Modifier.fillMaxWidth(), isPinned = isPinned)
+                    } else {
+                        LibraryCollectionRow(
                             item = item,
-                            gridView = gridView,
-                            browseType = if (albums) BrowseType.ALBUM else BrowseType.PLAYLIST,
-                            isPinned = playlists && id != null && id in (pins ?: pinnedPlaylists),
-                            onClick = { if (pins != null) toggle() else onItemClick(item) },
-                            onLongPress = { if (pins != null) toggle() else onItemLongPress(item) },
-                        )
-                        if (!gridView && index < visible.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.align(Alignment.BottomCenter).padding(start = moe.susil.sonora.ui.components.ROW_DIVIDER_INSET),
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                            )
-                        }
-                        if (pins != null && id != null) androidx.compose.material3.Checkbox(
-                            checked = id in pins, onCheckedChange = { toggle() },
-                            enabled = id in pins || pins.size < pinLimit,
-                            modifier = Modifier.align(Alignment.TopEnd).background(MaterialTheme.colorScheme.surface, CircleShape),
+                            kindLabel = stringResource(if (albums) Res.string.library_page_kind_album else Res.string.library_page_kind_playlist),
+                            isPinned = isPinned,
+                            onClick = click,
+                            onLongPress = longPress,
                         )
                     }
+                    if (pins != null && id != null) androidx.compose.material3.Checkbox(
+                        checked = id in pins, onCheckedChange = { toggle() },
+                        enabled = id in pins || pins.size < pinLimit,
+                        modifier = Modifier.align(Alignment.TopEnd).background(MaterialTheme.colorScheme.surface, CircleShape),
+                    )
                 }
             }
         }
     }
 }
 
+/** A pill-shaped search field, as at the top of Spotify's library. */
 @Composable
-private fun LibraryGridEntry(
-    item: ShelfItem,
-    gridView: Boolean,
-    browseType: BrowseType,
-    isPinned: Boolean,
-    onClick: () -> Unit,
-    onLongPress: () -> Unit,
+private fun LibrarySearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
 ) {
-    if (gridView) {
-        ShelfCard(
-            item = item,
-            onClick = onClick,
-            onLongPress = onLongPress,
-            modifier = Modifier.fillMaxWidth(),
-            isPinned = isPinned,
+    val focus = LocalFocusManager.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Icon(
+            Icons.Rounded.Search,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
         )
-    } else {
-        BrowseRow(
-            item = BrowseItem(
-                browseId = item.browseId.orEmpty(),
-                title = item.title,
-                subtitle = item.subtitle,
-                thumbnailUrl = item.thumbnailUrl,
-                type = browseType,
-            ),
-            onClick = onClick,
-            onLongPress = onLongPress,
-            isPinned = isPinned,
-        )
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) {
+                Text(
+                    text = placeholder,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (query.isNotEmpty()) {
+            IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = stringResource(Res.string.clear),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun LibraryFilterField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    albums: Boolean,
+private fun LibrarySortViewRow(
+    sort: LibrarySort,
+    onSortChange: ((LibrarySort) -> Unit)?,
+    count: Int,
+    gridView: Boolean,
+    onToggleView: (() -> Unit)?,
+    custom: Boolean,
+    customOrderLabel: String,
+    editOrderLabel: String,
+    onUseCustomOrder: (() -> Unit)?,
+    onEditCustomOrder: (() -> Unit)?,
+    onManagePins: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val focusRequester = remember { FocusRequester() }
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        keyboard?.show()
+    var menuOpen by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+        Box {
+            Row(verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                    .clickable(enabled = onSortChange != null || onManagePins != null) { menuOpen = true }
+                    .padding(vertical = 6.dp, horizontal = 2.dp)) {
+                Icon(Icons.Rounded.SwapVert, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (custom && customOrderLabel.isNotBlank()) customOrderLabel else sort.libraryPageLabel(),
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 160.dp))
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                LibrarySort.entries.forEach { option ->
+                    DropdownMenuItem(text = {
+                        Text(option.libraryPageLabel(), color = if (!custom && option == sort)
+                            MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                    }, onClick = { onSortChange?.invoke(option); menuOpen = false })
+                }
+                if (onUseCustomOrder != null) DropdownMenuItem(
+                    text = { Text(customOrderLabel, color = if (custom) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) },
+                    onClick = { menuOpen = false; onUseCustomOrder() },
+                )
+                if (onEditCustomOrder != null) DropdownMenuItem(text = { Text(editOrderLabel) },
+                    onClick = { menuOpen = false; onEditCustomOrder() })
+                if (onManagePins != null) DropdownMenuItem(text = { Text(stringResource(Res.string.library_manage_pins)) },
+                    onClick = { menuOpen = false; onManagePins() })
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(pluralStringResource(Res.plurals.library_page_item_count, count, count),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (onToggleView != null) Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                .clickable(role = Role.Button, onClick = onToggleView)
+                .padding(vertical = 6.dp, horizontal = 2.dp),
+        ) {
+            Icon(if (gridView) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
+                stringResource(if (gridView) Res.string.library_page_view_list else Res.string.library_page_view_grid),
+                tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+        }
     }
-    moe.susil.sonora.ui.components.SearchField(
-        query = query,
-        onQueryChange = onQueryChange,
-        onSubmit = { keyboard?.hide() },
-        focusRequester = focusRequester,
-        placeholder = stringResource(if (albums) Res.string.search else Res.string.filter_playlists_hint),
-        modifier = modifier,
-    )
 }
+
+@Composable
+private fun LibrarySort.libraryPageLabel(): String = when (this) {
+    LibrarySort.DEFAULT -> stringResource(Res.string.library_page_sort_recents)
+    LibrarySort.TITLE_ASC -> stringResource(Res.string.library_page_sort_alphabetical)
+    LibrarySort.TITLE_DESC -> stringResource(Res.string.library_page_sort_alphabetical_desc)
+}
+private val ROW_ART = 64.dp
+
+/** The gap above each row of grid cards, which the grid itself no longer adds. */
+private val COLLECTION_GRID_ROW_GAP = 20.dp
+
+/** One Spotify-style library row: square art, bold title, "Playlist • owner" beneath. */
+@Composable
+private fun LibraryCollectionRow(
+    item: ShelfItem,
+    kindLabel: String,
+    isPinned: Boolean,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+                liftPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            )
+            .contextClick(onLongPress)
+            .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(ROW_ART)
+                .clip(RoundedCornerShape(4.dp))
+                .thumbnailBorder(RoundedCornerShape(4.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            AsyncImage(
+                model = item.thumbnailUrl.artworkAt(ROW_ART_PX_LIB),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isPinned) {
+                    Icon(
+                        Icons.Rounded.PushPin,
+                        contentDescription = stringResource(Res.string.pinned),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
+                val sub = localizeCardSubtitle(item.subtitle)
+                val alreadyTyped = sub.startsWith(kindLabel, ignoreCase = true)
+                Text(
+                    text = when {
+                        sub.isBlank() -> kindLabel
+                        alreadyTyped -> sub
+                        else -> "$kindLabel • $sub"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+private const val ROW_ART_PX_LIB = 226
+
+@Composable
+private fun LibraryNewPlaylistRow(onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(ROW_ART)
+                .clip(RoundedCornerShape(4.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Icon(
+                Icons.Rounded.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(30.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(Res.string.new_playlist),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = stringResource(Res.string.saved_to_youtube_music),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryNoMatches(query: String) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.library_page_search_no_matches, query.trim()),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(Res.string.library_page_search_no_matches_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
 
 /**
  * Moves whichever of this shelf's cards are in [pinned] to the front, in the

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="library_page_item_count">
+        <item quantity="other">%1$d item</item>
+    </plurals>
+    <string name="library_page_kind_album">Album</string>
+    <string name="library_page_kind_playlist">Playlist</string>
+    <string name="library_page_search_in">Cari di %1$s</string>
+    <string name="library_page_sort_alphabetical">Abjad</string>
+    <string name="library_page_sort_alphabetical_desc">Abjad (Z–A)</string>
+    <string name="library_page_sort_recents">Terbaru</string>
+    <string name="library_page_view_grid">Tampilan petak</string>
+    <string name="library_page_view_list">Tampilan daftar</string>
+    <string name="library_page_search_no_matches">Tidak ada hasil untuk \"%1$s\"</string>
+    <string name="library_page_search_no_matches_hint">Coba cari lagi dengan ejaan atau kata kunci lain.</string>
+</resources>

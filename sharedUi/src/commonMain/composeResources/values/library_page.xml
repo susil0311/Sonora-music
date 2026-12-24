@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="library_page_item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="library_page_kind_album">Album</string>
+    <string name="library_page_kind_playlist">Playlist</string>
+    <string name="library_page_search_in">Search in %1$s</string>
+    <string name="library_page_sort_alphabetical">Alphabetical</string>
+    <string name="library_page_sort_alphabetical_desc">Alphabetical (Z–A)</string>
+    <string name="library_page_sort_recents">Recents</string>
+    <string name="library_page_view_grid">Grid view</string>
+    <string name="library_page_view_list">List view</string>
+    <string name="library_page_search_no_matches">No results for “%1$s”</string>
+    <string name="library_page_search_no_matches_hint">Try searching again using a different spelling or keyword.</string>
+</resources>

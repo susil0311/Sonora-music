@@ -1262,7 +1262,6 @@ private fun SonoraApp(
     val onPlaylistsPage = (route as? AppRoute.LibraryShowAll)?.shelf?.title == YtMusicRepository.PLAYLISTS_SHELF
     val onAlbumsPage = (route as? AppRoute.LibraryShowAll)?.shelf?.title.equals("Albums", ignoreCase = true)
     val searchableLibraryPage = onPlaylistsPage || onAlbumsPage
-    var playlistSearching by rememberSaveable(playlistOrderScope, onPlaylistsPage, onAlbumsPage) { mutableStateOf(false) }
     LaunchedEffect(onPlaylistsPage) {
         if (!onPlaylistsPage) playlistOrderDraft = null
     }
@@ -3491,9 +3490,6 @@ private fun SonoraApp(
         // and dialog further down registers its own handler as it opens, and
         // so outranks all of these while it is up.
         BackHandler(enabled = canGoBack, onBack = goBack)
-        BackHandler(enabled = searchableLibraryPage && playlistSearching && playlistOrderDraft == null) {
-            playlistSearching = false
-        }
         // Replay's stories and its share sheet are drawn over everything, and
         // unwind in the order they were opened. Only while there is a summary
         // to draw them from — otherwise back would spend a step closing
@@ -3679,7 +3675,33 @@ private fun SonoraApp(
                                         else -> LibraryViewType.GRID
                                     },
                                     customPlaylistIds = customPlaylistIds.takeIf { isPlaylists },
-                                    searching = (isPlaylists || isAlbums) && playlistSearching,
+                                    onSortChange = { option ->
+                                        if (isPlaylists && playlistOrderScope != null && playlistOrder?.enabled == true) {
+                                            AppSettings.setPlaylistOrder(playlistOrderScope, playlistOrder.ids, enabled = false)
+                                        }
+                                        AppSettings.setLibrarySort(option)
+                                    },
+                                    onToggleView = if (isPlaylists || isAlbums) {
+                                        {
+                                            val current = if (isAlbums) albumsViewType else playlistsViewType
+                                            val next = if (current == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
+                                            if (isAlbums) AppSettings.setAlbumsViewType(next)
+                                            else AppSettings.setPlaylistsViewType(next)
+                                        }
+                                    } else null,
+                                    customOrderLabel = stringResource(R.string.library_playlist_custom_order),
+                                    editOrderLabel = stringResource(R.string.edit_library_playlist_order),
+                                    onUseCustomOrder = if (isPlaylists && playlistOrderScope != null &&
+                                        (playlistsShelf.items.count { !it.browseId.isNullOrBlank() } > 1 || playlistOrder != null)
+                                    ) {
+                                        {
+                                            if (playlistOrder == null) editPlaylistOrder()
+                                            else AppSettings.setPlaylistOrder(playlistOrderScope, playlistOrder.ids, enabled = true)
+                                        }
+                                    } else null,
+                                    onEditCustomOrder = if (isPlaylists && playlistOrderScope != null && playlistOrder != null &&
+                                        playlistsShelf.items.count { !it.browseId.isNullOrBlank() } > 1
+                                    ) { { editPlaylistOrder() } } else null,
                                     playlistScope = playlistOrderScope,
                                     onSetPins = AppSettings::setPinnedPlaylists,
                                     pinLimit = AppSettings.MAX_PINNED_PLAYLISTS,
@@ -4661,7 +4683,6 @@ private fun SonoraApp(
                     // offered on anything pushed over a tab.
                     onBack = when {
                         onPlaylistsPage && playlistOrderDraft != null -> { { playlistOrderDraft = null } }
-                        searchableLibraryPage && playlistSearching -> { { playlistSearching = false } }
                         route != null || detail != null || selectedMoodGenre != null -> goBack
                         else -> null
                     },
@@ -4801,86 +4822,29 @@ private fun SonoraApp(
                                     )
                                 }
                             }
-                            if (route is AppRoute.LibraryShowAll && playlistOrderDraft == null) {
-                                if (searchableLibraryPage) {
-                                    IconButton(onClick = { playlistSearching = !playlistSearching }) {
-                                        Icon(
-                                            if (playlistSearching) Icons.Rounded.Close else SonoraIcons.Search,
-                                            contentDescription = stringResource(
-                                                if (playlistSearching) R.string.close_search else R.string.search_this_list,
-                                            ),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                    val grid = (if (onAlbumsPage) albumsViewType else playlistsViewType) == LibraryViewType.GRID
-                                    IconButton(
-                                        onClick = {
-                                            val next = if (grid) LibraryViewType.LIST else LibraryViewType.GRID
-                                            if (onAlbumsPage) AppSettings.setAlbumsViewType(next)
-                                            else AppSettings.setPlaylistsViewType(next)
-                                        },
-                                    ) {
-                                        Icon(
-                                            if (grid) SonoraIcons.ListView else SonoraIcons.GridView,
-                                            contentDescription = stringResource(
-                                                if (grid) R.string.switch_to_list_view else R.string.switch_to_grid_view,
-                                            ),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                }
+                            // Collections own the inline sort/view controls.
+                            if (route is AppRoute.LibraryShowAll && !searchableLibraryPage) {
                                 Box {
                                     IconButton(onClick = { librarySortMenuOpen = true }) {
-                                        Icon(
-                                            Icons.Rounded.Sort,
+                                        Icon(Icons.Rounded.Sort,
                                             contentDescription = stringResource(R.string.sort_library),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
+                                            tint = MaterialTheme.colorScheme.onSurface)
                                     }
                                     DropdownMenu(
                                         expanded = librarySortMenuOpen,
                                         onDismissRequest = { librarySortMenuOpen = false },
                                     ) {
                                         LibrarySort.entries.forEach { option ->
-                                            val checked = option == librarySort && (!onPlaylistsPage || customPlaylistIds == null)
                                             DropdownMenuItem(
                                                 text = { Text(option.localizedLabel()) },
-                                                trailingIcon = if (checked) {
+                                                trailingIcon = if (option == librarySort) {
                                                     { Icon(Icons.Rounded.Check, contentDescription = null) }
                                                 } else null,
                                                 onClick = {
-                                                    if (onPlaylistsPage && playlistOrderScope != null && playlistOrder?.enabled == true) {
-                                                        AppSettings.setPlaylistOrder(playlistOrderScope, playlistOrder.ids, enabled = false)
-                                                    }
                                                     AppSettings.setLibrarySort(option)
                                                     librarySortMenuOpen = false
                                                 },
                                             )
-                                        }
-                                        if (onPlaylistsPage && playlistOrderScope != null) {
-                                            val canReorder = playlistsShelf.items.count { !it.browseId.isNullOrBlank() } > 1
-                                            if (canReorder || playlistOrder != null) {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.library_playlist_custom_order)) },
-                                                    trailingIcon = if (customPlaylistIds != null) {
-                                                        { Icon(Icons.Rounded.Check, contentDescription = null) }
-                                                    } else null,
-                                                    onClick = {
-                                                        librarySortMenuOpen = false
-                                                        if (playlistOrder == null) editPlaylistOrder()
-                                                        else AppSettings.setPlaylistOrder(playlistOrderScope, playlistOrder.ids, enabled = true)
-                                                    },
-                                                )
-                                            }
-                                            if (canReorder && playlistOrder != null) {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.edit_library_playlist_order)) },
-                                                    onClick = {
-                                                        librarySortMenuOpen = false
-                                                        editPlaylistOrder()
-                                                    },
-                                                )
-                                            }
                                         }
                                     }
                                 }

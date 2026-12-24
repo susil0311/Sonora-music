@@ -899,8 +899,8 @@ object AppSettings {
     data class PlaylistOrderPreference(val ids: List<String>, val enabled: Boolean)
     private val _playlistOrders = MutableStateFlow<Map<String, PlaylistOrderPreference>>(emptyMap())
     val playlistOrders = _playlistOrders.asStateFlow()
-    val playlistsViewType = MutableStateFlow(LibraryViewType.GRID)
-    val albumsViewType = MutableStateFlow(LibraryViewType.GRID)
+    val playlistsViewType = MutableStateFlow(LibraryViewType.LIST)
+    val albumsViewType = MutableStateFlow(LibraryViewType.LIST)
 
     /**
      * Each album/playlist page's track-list order, keyed by browse id —
@@ -1503,8 +1503,8 @@ object AppSettings {
             ?.let { saved -> LibrarySort.entries.firstOrNull { it.name == saved } }
             ?: LibrarySort.DEFAULT
         _playlistOrders.value = readPlaylistOrders()
-        playlistsViewType.value = readLibraryViewType(KEY_PLAYLISTS_VIEW_TYPE, LibraryViewType.GRID)
-        albumsViewType.value = readLibraryViewType(KEY_ALBUMS_VIEW_TYPE, LibraryViewType.GRID)
+        playlistsViewType.value = readLibraryViewType(KEY_PLAYLISTS_VIEW_TYPE, LibraryViewType.LIST)
+        albumsViewType.value = readLibraryViewType(KEY_ALBUMS_VIEW_TYPE, LibraryViewType.LIST)
         detailSongSorts.value = readDetailSongSorts()
         localMusicFolderUri.value = prefs.getString(KEY_LOCAL_MUSIC_FOLDER_URI, "").orEmpty()
         webdavUrl.value = prefs.getString(KEY_WEBDAV_URL, "").orEmpty()
