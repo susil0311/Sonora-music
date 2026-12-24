@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.unit.LayoutDirection
 import moe.susil.sonora.playback.PlaybackPosition
 import moe.susil.sonora.ui.theme.MidnightTokens
 
@@ -33,10 +32,10 @@ internal fun MiniPlayerProgressRail(
         drawRoundRect(track, cornerRadius = radius)
         val progressWidth = size.width * fraction
         if (progressWidth > 0f) {
-            val start = if (layoutDirection == LayoutDirection.Rtl) size.width - progressWidth else 0f
+            // Match the expanded seekbar's left-to-right time axis in every locale.
             drawRoundRect(
                 color = played,
-                topLeft = Offset(start, 0f),
+                topLeft = Offset.Zero,
                 size = Size(progressWidth, size.height),
                 cornerRadius = radius,
             )

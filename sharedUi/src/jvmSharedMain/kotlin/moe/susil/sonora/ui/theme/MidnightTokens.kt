@@ -20,8 +20,16 @@ object MidnightTokens {
     // neutral transport. Both shades are readable on their base surfaces.
     val crimsonDark = Color(0xFFE46B85)
     val crimsonLight = Color(0xFF9B264A)
-    fun brandAccent(background: Color): Color =
-        if (background.luminance() >= .5f) crimsonLight else crimsonDark
+    fun brandAccent(background: Color): Color {
+        val lightSurface = background.luminance() >= .5f
+        val preferred = if (lightSurface) crimsonLight else crimsonDark
+        val alternate = if (lightSurface) crimsonDark else crimsonLight
+        if (midnightContrast(preferred, background) >= 4.5f) return preferred
+        if (midnightContrast(alternate, background) >= 4.5f) return alternate
+        // Mixed or artwork-tinted surfaces sometimes need neutral ink for legibility.
+        return if (midnightContrast(Color.White, background) >= midnightContrast(Color.Black, background))
+            Color.White else Color.Black
+    }
 
     // Neutral Midnight surfaces shared by dark-only player chrome and drawers.
     val darkBackground = Color(0xFF0D0D0F)
@@ -35,4 +43,11 @@ object MidnightTokens {
     const val quickMotionMs = 180
     const val standardMotionMs = 280
     const val paletteMotionMs = 260
+}
+
+/** Contrast of opaque UI colors in linear relative luminance. */
+internal fun midnightContrast(foreground: Color, background: Color): Float {
+    val a = foreground.luminance()
+    val b = background.luminance()
+    return (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
 }

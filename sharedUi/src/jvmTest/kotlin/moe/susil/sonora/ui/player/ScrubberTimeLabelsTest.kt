@@ -23,4 +23,16 @@ class ScrubberTimeLabelsTest {
         assertEquals("2:00" to "0:00", scrubberTimeLabels(1.1f, 120_000L, false))
         assertEquals("0:00" to "-2:00", scrubberTimeLabels(-0.1f, 120_000L, false))
     }
+    @Test
+    fun `subsecond updates share the same display sample`() {
+        assertEquals(scrubberTimeSample(.251f, 100_000L, true),
+            scrubberTimeSample(.254f, 100_000L, true))
+        assertEquals(scrubberTimeSample(.251f, 100_000L, false),
+            scrubberTimeSample(.254f, 100_000L, false))
+    }
+
+    @Test
+    fun `the last fraction of a second never displays negative zero`() {
+        assertEquals("1:59" to "0:00", scrubberTimeLabels(.999f, 120_000L, false))
+    }
 }

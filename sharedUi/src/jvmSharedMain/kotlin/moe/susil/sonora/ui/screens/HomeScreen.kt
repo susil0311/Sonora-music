@@ -23,6 +23,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import androidx.compose.ui.draw.drawBehind
@@ -929,6 +930,7 @@ internal fun SectionHeader(
         ) {
             Text(
                 text = displayTitle,
+                modifier = Modifier.semantics { heading() },
                 style = if (large) largeSectionTitleStyle() else MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,

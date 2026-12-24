@@ -92,6 +92,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -149,7 +150,6 @@ import moe.susil.sonora.data.settings.AudioQuality
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.playback.AutoMixVisualPhase
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 /**
@@ -228,8 +228,8 @@ internal val SCRUBBER_LABEL_LIFT = 9.dp
 @Composable
 internal fun PlayerScrubber(
     /**
-     * Where the handle is, read in here so the playhead's tick recomposes the
-     * bar and its two times rather than the player the bar sits in.
+     * Where the handle is; only the track and the derived time sample read it.
+     * The quality badge and surrounding player never observe the playhead.
      */
     shown: () -> Float,
     durationMs: Long,
@@ -242,13 +242,6 @@ internal fun PlayerScrubber(
     onScrubFinished: () -> Unit,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
-    val shown = normalizedScrubberProgress(shown())
-    val showTotalDuration by PlayerSettings.showTotalDuration.collectAsStateWithLifecycle()
-    val times = scrubberTimeLabels(shown, durationMs, showTotalDuration)
-    val timeStyle = MaterialTheme.typography.labelMedium.copy(
-        fontFeatureSettings = "tnum",
-        fontWeight = FontWeight.Medium,
-    )
     // Held as a State and read only inside the bar's draw: the blend republishes
     // every fade tick, and collecting it by value here would recompose the
     // scrubber and its labels thirty times a second for a change only the
@@ -258,20 +251,15 @@ internal fun PlayerScrubber(
     // One clock for the bar and the "Mixing" label, so they breathe on the same beat.
     val mixPulse = rememberMixPulse({ mixBlend.value }, enabled = !reduceAnimation)
     Column(Modifier.fillMaxWidth()) {
-        val ink = sliderInk()
-        ThinSlider(
-            value = shown,
-            onValueChange = onScrub,
-            onValueChangeFinished = onScrubFinished,
+        ScrubberTrack(
+            shown = shown,
+            onScrub = onScrub,
+            onScrubFinished = onScrubFinished,
             loading = loading,
-            reduceMotion = reduceAnimation,
+            reduceAnimation = reduceAnimation,
             mixing = mixing,
             mixPulse = mixPulse,
             transitionWindow = transitionWindow,
-            vibrant = ink != null,
-            activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
-            inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
-            markerColor = ink?.marker ?: Color.White.copy(alpha = 0.5f),
         )
         Box(
             modifier = Modifier
@@ -280,27 +268,7 @@ internal fun PlayerScrubber(
                 // so pull the labels back up under it.
                 .offset(y = -SCRUBBER_LABEL_LIFT),
         ) {
-            // Dodged like the bottom row's glyphs — see [SCRUBBER_LABELS_DODGED].
-            val chrome = LocalPlayerChrome.current
-            val dodged = chrome && SCRUBBER_LABELS_DODGED
-            val timeColor = if (dodged) brightRowInk() else chromeWhite(0.86f)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (dodged) Modifier.brightRowChrome(true) else Modifier.additiveChrome(chrome)),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = times.first,
-                    style = timeStyle,
-                    color = timeColor,
-                )
-                Text(
-                    text = times.second,
-                    style = timeStyle,
-                    color = timeColor,
-                )
-            }
+            ScrubberTimestamps(shown, durationMs)
             // Pinned to the box's own centre rather than squeezed into the gap
             // between the two timestamps: that gap's width changes by a digit's
             // worth every time a minute rolls over. Cross-faded with "Mixing"
@@ -316,6 +284,67 @@ internal fun PlayerScrubber(
             if (mixingShown) {
                 MixingLabel(mixPulse, Modifier.align(Alignment.Center))
             }
+        }
+    }
+}
+
+/** Isolate the frequent progress read from the badge and timestamp layout. */
+@Composable
+private fun ScrubberTrack(
+    shown: () -> Float,
+    onScrub: (Float) -> Unit,
+    onScrubFinished: () -> Unit,
+    loading: Boolean,
+    reduceAnimation: Boolean,
+    mixing: Boolean,
+    mixPulse: MixPulse,
+    transitionWindow: ClosedFloatingPointRange<Float>?,
+) {
+    val ink = sliderInk()
+    ThinSlider(
+        value = normalizedScrubberProgress(shown()),
+        onValueChange = onScrub,
+        onValueChangeFinished = onScrubFinished,
+        loading = loading,
+        reduceMotion = reduceAnimation,
+        mixing = mixing,
+        mixPulse = mixPulse,
+        transitionWindow = transitionWindow,
+        vibrant = ink != null,
+        activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
+        inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
+        markerColor = ink?.marker ?: Color.White.copy(alpha = 0.5f),
+    )
+}
+
+@Composable
+private fun ScrubberTimestamps(shown: () -> Float, durationMs: Long) {
+    val currentShown by rememberUpdatedState(shown)
+    val showTotal by PlayerSettings.showTotalDuration.collectAsStateWithLifecycle()
+    // Compare numeric display seconds before formatting strings or recomposing.
+    val sample by remember(durationMs, showTotal) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            scrubberTimeSample(currentShown(), durationMs, showTotal)
+        }
+    }
+    val times = remember(sample) { formatScrubberTimeSample(sample) }
+    val timeStyle = MaterialTheme.typography.labelMedium.copy(
+        fontFeatureSettings = "tnum",
+        fontWeight = FontWeight.Medium,
+    )
+    val chrome = LocalPlayerChrome.current
+    val dodged = chrome && SCRUBBER_LABELS_DODGED
+    val timeColor = if (dodged) brightRowInk() else chromeWhite(0.86f)
+    // Seeking always runs from left to right, as does the mini-player rail.
+    // Keep elapsed and remaining next to their respective timeline endpoints.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .then(if (dodged) Modifier.brightRowChrome(true) else Modifier.additiveChrome(chrome)),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(text = times.first, style = timeStyle, color = timeColor)
+            Text(text = times.second, style = timeStyle, color = timeColor)
         }
     }
 }
@@ -2344,25 +2373,33 @@ internal fun Modifier.bleedHorizontally(gutter: Dp): Modifier = layout { measura
 internal fun normalizedScrubberProgress(value: Float): Float =
     if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
 
-/** Unknown duration is not a zero-length track; never display negative time at the end. */
-internal fun scrubberTimeLabels(progress: Float, durationMs: Long, showTotal: Boolean): Pair<String, String> {
-    if (durationMs <= 0L) return "—" to "—"
+/** The values that actually change the displayed labels, not the raw playhead. */
+internal data class ScrubberTimeSample(
+    val elapsedSeconds: Long,
+    val endSeconds: Long,
+    val showRemaining: Boolean,
+)
+
+internal fun scrubberTimeSample(progress: Float, durationMs: Long, showTotal: Boolean): ScrubberTimeSample? {
+    if (durationMs <= 0L) return null
     val elapsed = (normalizedScrubberProgress(progress).toDouble() * durationMs)
         .toLong().coerceIn(0L, durationMs)
-    val remaining = durationMs - elapsed
-    return formatTime(elapsed) to when {
-        showTotal -> formatTime(durationMs)
-        remaining <= 0L -> formatTime(0L)
-        else -> "-" + formatTime(remaining)
-    }
+    val end = if (showTotal) durationMs else durationMs - elapsed
+    return ScrubberTimeSample(elapsed / 1000L, end / 1000L, !showTotal)
 }
 
-private fun formatTime(ms: Long): String {
-    if (ms <= 0) return "0:00"
-    val minutes = TimeUnit.MILLISECONDS.toMinutes(ms)
-    val seconds = TimeUnit.MILLISECONDS.toSeconds(ms) % 60
-    return "%d:%02d".format(Locale.ROOT, minutes, seconds)
+internal fun scrubberTimeLabels(progress: Float, durationMs: Long, showTotal: Boolean): Pair<String, String> =
+    formatScrubberTimeSample(scrubberTimeSample(progress, durationMs, showTotal))
+
+private fun formatScrubberTimeSample(sample: ScrubberTimeSample?): Pair<String, String> {
+    if (sample == null) return "—" to "—"
+    val end = formatTime(sample.endSeconds)
+    return formatTime(sample.elapsedSeconds) to
+        if (sample.showRemaining && sample.endSeconds > 0L) "-$end" else end
 }
+
+private fun formatTime(seconds: Long): String =
+    "%d:%02d".format(Locale.ROOT, seconds / 60L, seconds % 60L)
 
 /**
  * The gap between the two timestamps under the seek bar: just the "Lossless"
