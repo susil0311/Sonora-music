@@ -1296,6 +1296,7 @@ class PlaybackService : MediaLibraryService() {
     private val playbackListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             val activePlayer = this@PlaybackService.player ?: return
+            if (player === activePlayer && events.wakeIdlePlaybackPolling()) directWindowWakeup.signal()
             if (player === activePlayer) updateAudioEffectSession(activePlayer)
             if (player === activePlayer) {
                 queueUndoMutationSettled?.complete(Unit)
@@ -8348,12 +8349,25 @@ class PlaybackService : MediaLibraryService() {
     /** When the listener last seeked, so [driveDirectWindow] can tell a scrub from playback. */
     private var lastSeekAt = 0L
 
-    /** Ticks [driveDirectWindow] for as long as the service runs. */
+    private val directWindowWakeup = IdlePollingWakeup()
+
+    /** Keep the active cadence; a paused deck needs only occasional maintenance. */
     private fun watchDirectWindow() {
         scope.launch {
+            launch { AppSettings.directSourceStream.collect { directWindowWakeup.signal() } }
             while (isActive) {
                 driveDirectWindow()
-                delay(DIRECT_WINDOW_STEP_MS)
+                val active = player
+                if (canSlowIdlePlaybackPolling(
+                        isPlaying = active?.isPlaying == true,
+                        playRequested = active?.playWhenReady == true,
+                        timeSensitiveWork = crossfade?.isTransitioning() == true,
+                    )
+                ) {
+                    directWindowWakeup.await(DIRECT_WINDOW_IDLE_MS)
+                } else {
+                    delay(DIRECT_WINDOW_STEP_MS)
+                }
             }
         }
     }
@@ -12381,6 +12395,7 @@ class PlaybackService : MediaLibraryService() {
 
         /** How often [driveDirectWindow] checks whether the next track's window has opened. */
         const val DIRECT_WINDOW_STEP_MS = 500L
+        const val DIRECT_WINDOW_IDLE_MS = 2_000L
 
         /**
          * How long the playhead has to run on its own after a seek before the

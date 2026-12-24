@@ -34,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -297,6 +298,7 @@ class CrossfadeController(
     /** Which player this class's own listener is currently attached to. */
     private var listeningTo: ExoPlayer? = null
     private var tickerJob: Job? = null
+    private val idleWakeup = IdlePollingWakeup()
 
     /** Length of the transition in flight, in ms. Fixed when it begins. */
     private var fadeMs = 0L
@@ -681,6 +683,10 @@ class CrossfadeController(
     }
 
     private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.wakeIdlePlaybackPolling()) idleWakeup.signal()
+        }
+
         override fun onPositionDiscontinuity(
             oldPosition: Player.PositionInfo,
             newPosition: Player.PositionInfo,
@@ -784,23 +790,40 @@ class CrossfadeController(
         listeningTo?.removeListener(listener)
         target.addListener(listener)
         listeningTo = target
+        idleWakeup.signal()
     }
 
     fun start() {
         listenTo(active())
         tickerJob?.cancel()
         tickerJob = scope.launch {
+            // These flows wake a paused planner without another polling loop.
+            launch { AppSettings.mixViewOpen.collect { idleWakeup.signal() } }
+            launch { AppSettings.smartFadeEnabled.collect { idleWakeup.signal() } }
             while (isActive) {
                 tick()
-                delay(
-                    when (phase) {
-                        Phase.IDLE -> IDLE_STEP_MS
-                        Phase.ARMING -> ARM_STEP_MS
-                        Phase.FADING -> FADE_STEP_MS
-                        Phase.SLEEP_FADE -> FADE_STEP_MS
-                        Phase.BAILING -> BAIL_STEP_MS
-                    },
-                )
+                val player = active()
+                if (canSlowIdlePlaybackPolling(
+                        isPlaying = player.isPlaying,
+                        playRequested = player.playWhenReady,
+                        timeSensitiveWork = phase != Phase.IDLE || easing != null ||
+                            visualGeneration != null || AppSettings.mixViewOpen.value,
+                    )
+                ) {
+                    // The paused marker already has a one-second refresh cadence.
+                    // A play, seek, queue edit or popup opening wakes this sooner.
+                    idleWakeup.await(PAUSED_MARKER_STEP_MS)
+                } else {
+                    delay(
+                        when (phase) {
+                            Phase.IDLE -> IDLE_STEP_MS
+                            Phase.ARMING -> ARM_STEP_MS
+                            Phase.FADING -> FADE_STEP_MS
+                            Phase.SLEEP_FADE -> FADE_STEP_MS
+                            Phase.BAILING -> BAIL_STEP_MS
+                        },
+                    )
+                }
             }
         }
     }
