@@ -668,6 +668,10 @@ private fun SonoraApp(
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val showPreviewTab by AppSettings.showPreviewTab.collectAsStateWithLifecycle()
+    LaunchedEffect(showPreviewTab) {
+        if (!showPreviewTab && selectedTab == TAB_PREVIEW) selectedTab = TAB_HOME
+    }
     // Explore loads the first time it's shown, not at launch beside Home.
     LaunchedEffect(selectedTab) {
         if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
@@ -1622,14 +1626,20 @@ private fun SonoraApp(
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
+    val previewLabel = stringResource(R.string.preview)
+    // Keep the logical tab IDs stable and Search last (its glass circle).
+    val visibleTabIds = remember(showPreviewTab) {
+        listOf(TAB_HOME, TAB_EXPLORE, TAB_RADIO, TAB_LIBRARY) +
+            (if (showPreviewTab) listOf(TAB_PREVIEW) else emptyList()) + TAB_SEARCH
+    }
+    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel, previewLabel, showPreviewTab) {
         listOf(
             BottomTab(homeLabel, SonoraIcons.Home),
             BottomTab(exploreLabel, SonoraIcons.TabExplore),
             BottomTab(radioLabel, SonoraIcons.TabRadio),
             BottomTab(libraryLabel, SonoraIcons.TabLibrary),
-            BottomTab(searchLabel, SonoraIcons.TabSearch),
-        )
+        ) + (if (showPreviewTab) listOf(BottomTab(previewLabel, SonoraIcons.Play)) else emptyList()) +
+            BottomTab(searchLabel, SonoraIcons.TabSearch)
     }
 
     val scope = rememberCoroutineScope()
@@ -4287,6 +4297,28 @@ private fun SonoraApp(
                                 pullState = explorePull,
                                 contentPadding = listPadding,
                             )
+                            TAB_PREVIEW -> {
+                                val previewCast by CastController.state.collectAsStateWithLifecycle()
+                                moe.susil.sonora.ui.screens.LocalPreviewScreen(
+                                    contentPadding = listPadding,
+                                    active = selectedTab == TAB_PREVIEW && route == null && detail == null &&
+                                        appForeground && !showNowPlaying && !onboardingVisible &&
+                                        songActions == null && playlistTarget == null &&
+                                        !partyState.inParty && !previewCast.casting &&
+                                        !player.isPlaying && !playPauseRequested,
+                                    liked = { song -> likeStatusOf(song) == LikeStatus.LIKE },
+                                    onLike = toggleLikeOf,
+                                    onPlayFull = { song ->
+                                        selectedTab = TAB_LIBRARY
+                                        playFrom(listOf(song), 0, QueueSource(previewLabel, PlaybackSourceType.BROWSE))
+                                    },
+                                    onAddToPlaylist = { song ->
+                                        viewModel.loadPlaylists()
+                                        playlistTarget = song
+                                    },
+                                    onMore = openSongMenu,
+                                )
+                            }
                             TAB_SEARCH -> SearchScreen(
                                 query = query,
                                 onQueryChange = viewModel::onQueryChange,
@@ -5000,7 +5032,8 @@ private fun SonoraApp(
                 // One tab handler, whichever bar is drawing it.
                 // A tab is a fresh start: everything pushed over the old one —
                 // routes and release pages alike — goes with it.
-                val onTabSelected: (Int) -> Unit = { index ->
+                val onTabSelected: (Int) -> Unit = { tabPosition ->
+                    val index = visibleTabIds[tabPosition]
                     // Entering Search from another tab or page starts with an
                     // empty field and recents. Re-tapping the already visible
                     // Search only focuses it, and Back from a result keeps
@@ -5024,7 +5057,7 @@ private fun SonoraApp(
                     // Capture overlay state at tap time, before any navigation handler clears it.
                     if (route != null || detail != null || selectedMoodGenre != null) return
                     // The shared tab handler focuses Search even on a re-tap.
-                    if (selectedTab == TAB_SEARCH) return
+                    if (selectedTab == TAB_SEARCH || selectedTab == TAB_PREVIEW) return
                     haptics.play(Haptic.Select)
                     scrollJob?.cancel()
                     scrollJob = scrollScope.launch {
@@ -5048,7 +5081,7 @@ private fun SonoraApp(
                     // and the pair folds together on scroll. See [GlassNavBar].
                     GlassNavBar(
                         tabs = tabs,
-                        selectedIndex = selectedTab,
+                        selectedIndex = visibleTabIds.indexOf(selectedTab).coerceAtLeast(0),
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
                         song = player.song,
@@ -5123,7 +5156,7 @@ private fun SonoraApp(
                         }
                         FloatingBottomBar(
                             tabs = tabs,
-                            selectedIndex = selectedTab,
+                            selectedIndex = visibleTabIds.indexOf(selectedTab).coerceAtLeast(0),
                             hazeState = hazeState,
                             onTabSelected = onTabSelected,
                             onActiveTabTap = onActiveTabTap,
@@ -7469,6 +7502,7 @@ private const val TAB_EXPLORE = 1
 private const val TAB_RADIO = 2
 private const val TAB_LIBRARY = 3
 private const val TAB_SEARCH = 4
+private const val TAB_PREVIEW = 5
 
 /**
  * Smoothly scroll a LazyList back to the top with eased deceleration.

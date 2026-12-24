@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tab_title">Mostrar pestaña Vista previa</string>
+    <string name="preview_local_hint">Desliza para escuchar avances de 30 segundos de tu música local.</string>
+    <string name="preview_busy">Pausa otra reproducción para escuchar el avance.</string>
+    <string name="preview_play_full">Reproducir canción completa</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tab_title">Visa fliken Förhandslyssning</string>
+    <string name="preview_local_hint">Svep mellan 30 sekunder långa smakprov från din lokala musik.</string>
+    <string name="preview_busy">Pausa annan uppspelning för att förhandslyssna.</string>
+    <string name="preview_play_full">Spela hela låten</string>
+</resources>

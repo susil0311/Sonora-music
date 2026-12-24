@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tab_title">Önizleme sekmesini göster</string>
+    <string name="preview_local_hint">Cihazındaki müziğin 30 saniyelik önizlemeleri arasında kaydır.</string>
+    <string name="preview_busy">Önizlemek için diğer oynatmayı duraklat.</string>
+    <string name="preview_play_full">Şarkının tamamını oynat</string>
+</resources>

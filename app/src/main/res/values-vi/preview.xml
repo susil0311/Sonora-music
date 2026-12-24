@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tab_title">Hiện thẻ Nghe thử</string>
+    <string name="preview_local_hint">Vuốt để nghe thử 30 giây nhạc trên thiết bị.</string>
+    <string name="preview_busy">Tạm dừng phát nhạc khác để nghe thử.</string>
+    <string name="preview_play_full">Phát toàn bộ bài hát</string>
+</resources>

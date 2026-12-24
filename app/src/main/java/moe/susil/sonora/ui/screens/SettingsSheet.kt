@@ -346,6 +346,7 @@ fun SettingsScreen(
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val showPreviewTab by AppSettings.showPreviewTab.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -1430,6 +1431,21 @@ fun SettingsScreen(
                     selectedIndex = ThemeMode.entries.indexOf(theme),
                     onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val previewTabTitle = stringResource(R.string.preview_tab_title)
+            row(previewTabTitle, "preview", "navigation") {
+                SettingsRow(
+                    icon = SonoraIcons.Play,
+                    title = previewTabTitle,
+                    subtitle = stringResource(R.string.preview_local_hint),
+                    trailing = {
+                        IosSwitch(
+                            checked = showPreviewTab,
+                            onCheckedChange = AppSettings::setShowPreviewTab,
+                        )
+                    },
+                    onClick = { AppSettings.setShowPreviewTab(!showPreviewTab) },
                 )
             }
             val widgetTitle = stringResource(R.string.widget_appearance)

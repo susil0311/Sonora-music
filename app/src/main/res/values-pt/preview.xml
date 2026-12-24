@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tab_title">Mostrar separador Prévia</string>
+    <string name="preview_local_hint">Deslize para ouvir prévias de 30 segundos da música no dispositivo.</string>
+    <string name="preview_busy">Pause outras reproduções para ouvir a prévia.</string>
+    <string name="preview_play_full">Reproduzir música completa</string>
+</resources>

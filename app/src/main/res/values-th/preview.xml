@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tab_title">แสดงแท็บตัวอย่าง</string>
+    <string name="preview_local_hint">ปัดเพื่อฟังตัวอย่างเพลง 30 วินาทีจากเพลงในเครื่อง</string>
+    <string name="preview_busy">หยุดการเล่นอื่นชั่วคราวเพื่อฟังตัวอย่าง</string>
+    <string name="preview_play_full">เล่นเพลงเต็ม</string>
+</resources>

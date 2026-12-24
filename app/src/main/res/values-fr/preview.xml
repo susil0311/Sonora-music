@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tab_title">Afficher l’onglet Aperçu</string>
+    <string name="preview_local_hint">Faites défiler des extraits de 30 secondes de votre musique locale.</string>
+    <string name="preview_busy">Mettez les autres lectures en pause pour écouter un extrait.</string>
+    <string name="preview_play_full">Écouter le titre entier</string>
+</resources>

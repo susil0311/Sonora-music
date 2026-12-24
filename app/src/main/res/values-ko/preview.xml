@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tab_title">미리 듣기 탭 표시</string>
+    <string name="preview_local_hint">기기에 저장된 음악의 30초 미리 듣기를 넘겨 보세요.</string>
+    <string name="preview_busy">미리 들으려면 다른 재생을 일시 정지하세요.</string>
+    <string name="preview_play_full">전체 곡 재생</string>
+</resources>

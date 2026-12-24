@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tab_title">Tampilkan tab Pratinjau</string>
+    <string name="preview_local_hint">Geser untuk mendengar pratinjau 30 detik musik di perangkat ini.</string>
+    <string name="preview_busy">Jeda pemutaran lain untuk mendengar pratinjau.</string>
+    <string name="preview_play_full">Putar lagu penuh</string>
+</resources>

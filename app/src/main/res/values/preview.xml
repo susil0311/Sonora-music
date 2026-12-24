@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tab_title">Show Preview tab</string>
+    <string name="preview_local_hint">Swipe through 30-second previews of music on this device.</string>
+    <string name="preview_busy">Pause other playback to preview.</string>
+    <string name="preview_play_full">Play full song</string>
+</resources>

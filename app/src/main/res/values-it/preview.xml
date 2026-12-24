@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tab_title">Mostra scheda Anteprima</string>
+    <string name="preview_local_hint">Scorri le anteprime di 30 secondi della musica sul dispositivo.</string>
+    <string name="preview_busy">Metti in pausa le altre riproduzioni per ascoltare.</string>
+    <string name="preview_play_full">Riproduci brano intero</string>
+</resources>

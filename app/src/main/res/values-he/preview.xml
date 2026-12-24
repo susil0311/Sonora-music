@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tab_title">הצגת לשונית תצוגה מקדימה</string>
+    <string name="preview_local_hint">החליקו בין קטעים של 30 שניות מהמוזיקה במכשיר.</string>
+    <string name="preview_busy">השהו נגינה אחרת כדי להאזין לקטע.</string>
+    <string name="preview_play_full">נגינת השיר המלא</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_tab_title">Показывать вкладку предпрослушивания</string>
+    <string name="preview_local_hint">Листайте 30-секундные фрагменты музыки на устройстве.</string>
+    <string name="preview_busy">Приостановите другое воспроизведение для предпрослушивания.</string>
+    <string name="preview_play_full">Воспроизвести весь трек</string>
+</resources>
