@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="support_reminder_eyebrow">Support Sonora</string>
-    <string name="support_reminder_title">Your taste? Impeccable.</string>
-    <string name="support_reminder_body">My dev works late fixing bugs. Unfortunately, the bugs work overtime too. A GitHub star is free; pizza is optional but appreciated. 🍕</string>
+    <string name="support_reminder_title">Good music, tired dev!</string>
+    <string name="support_reminder_body">My dev works late fixing bugs and making Sonora better. If you enjoy the app, you can treat my dev to a pizza or give Sonora a free star on GitHub. 🍕 No pressure!</string>
     <string name="support_reminder_donate">Support the dev 🍕</string>
     <string name="support_reminder_star">Star on GitHub</string>
     <string name="support_reminder_later">Maybe later</string>
