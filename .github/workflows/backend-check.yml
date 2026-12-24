@@ -1,6 +1,7 @@
 name: Listen Together backend checks
 on:
   push:
+    branches-ignore: [ui-midnight-audit-polish]
     paths: ['backend/**', '.github/workflows/backend-check.yml']
   pull_request:
     paths: ['backend/**', '.github/workflows/backend-check.yml']

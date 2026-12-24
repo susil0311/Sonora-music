@@ -2,13 +2,14 @@ name: Android Release APK
 
 on:
   push:
-    branches: [main, sonora-experience, lan-listen-together, sonora-recognition, ui-midnight-polish, ui-midnight-audit-polish]
+    # Active development builds are manual via workflow_dispatch.
+    branches: [main, sonora-experience, lan-listen-together, sonora-recognition, ui-midnight-polish]
   workflow_dispatch:
 
 # Keep only the latest development build; do not cancel production releases.
 concurrency:
-  group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/sonora-experience' || (github.event_name == 'push' && github.ref == 'refs/heads/ui-midnight-audit-polish')) && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/sonora-experience' || (github.event_name == 'push' && github.ref == 'refs/heads/ui-midnight-audit-polish') }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/sonora-experience' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/sonora-experience' }}
 
 permissions:
   contents: read

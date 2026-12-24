@@ -2,8 +2,9 @@ name: Check
 
 on:
   push:
-    branches: [main, ui-midnight-audit-polish]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: check-${{ github.workflow }}-${{ github.ref }}
@@ -50,14 +51,10 @@ jobs:
       - name: Tests
         run: ./gradlew testDevDebugUnitTest
 
-      # Active-branch pushes already build signed APKs in android.yml.
-      # Keep comprehensive tests here without packaging an extra debug APK.
       - name: Build the dev APK
-        if: github.event_name != 'push' || github.ref != 'refs/heads/ui-midnight-audit-polish'
         run: ./gradlew assembleDevDebug
 
       - name: Upload the dev APK
-        if: github.event_name != 'push' || github.ref != 'refs/heads/ui-midnight-audit-polish'
         uses: actions/upload-artifact@v4
         with:
           name: sonora-dev-debug
@@ -71,8 +68,6 @@ jobs:
           path: app/build/reports/tests/
 
   backend:
-    # Active-branch backend changes already run backend-check.yml (with -race).
-    if: github.event_name != 'push' || github.ref != 'refs/heads/ui-midnight-audit-polish'
     name: Backend · Go
     runs-on: ubuntu-latest
     defaults:

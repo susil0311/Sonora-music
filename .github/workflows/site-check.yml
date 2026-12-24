@@ -1,6 +1,7 @@
 name: Sonora website
 on:
   push:
+    branches-ignore: [ui-midnight-audit-polish]
     paths: ['backend/**', '.github/workflows/site-check.yml']
   pull_request:
     paths: ['backend/**', '.github/workflows/site-check.yml']
