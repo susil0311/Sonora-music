@@ -195,6 +195,12 @@ private fun SupportReminderSheet(
                 modifier = Modifier.widthIn(max = 200.dp).fillMaxWidth().aspectRatio(844f / 564f),
             )
             Text(
+                text = stringResource(R.string.support_reminder_eyebrow),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Text(
                 text = stringResource(R.string.support_reminder_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
