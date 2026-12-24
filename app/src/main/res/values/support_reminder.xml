@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="support_reminder_eyebrow">Support Sonora</string>
-    <string name="support_reminder_title">Enjoying Sonora?</string>
-    <string name="support_reminder_body">A GitHub star helps more people discover Sonora. You can also support development if you choose.</string>
-    <string name="support_reminder_donate">Support development</string>
+    <string name="support_reminder_title">Your taste? Impeccable.</string>
+    <string name="support_reminder_body">Sonora runs on code, good music and a suspicious amount of pizza. A GitHub star is free. The pizza is entirely optional. 🍕</string>
+    <string name="support_reminder_donate">Support the dev 🍕</string>
     <string name="support_reminder_star">Star on GitHub</string>
     <string name="support_reminder_later">Maybe later</string>
     <string name="support_reminder_optout">Don’t ask again</string>
-    <string name="support_reminder_link_failed">Could not open GitHub. Try again from About.</string>
+    <string name="support_reminder_link_failed">GitHub missed the cue. Try again from About.</string>
 </resources>
