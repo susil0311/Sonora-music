@@ -28,6 +28,9 @@ class TvActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (moe.susil.sonora.auth.EncryptedPrefs.takeTemporaryStorageWarning()) {
+            android.widget.Toast.makeText(this, R.string.credential_storage_temporary, android.widget.Toast.LENGTH_LONG).show()
+        }
 
         // Attach TV Refresh Rate and Display Controller
         TvRefreshRateController.attach(this)

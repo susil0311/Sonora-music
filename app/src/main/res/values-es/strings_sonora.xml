@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">Los dos botones redondos bajo el reproductor: linterna y abrir Sonora</string>
     <string name="lock_screen_keep_awake">Mantener pantalla encendida</string>
     <string name="lock_screen_keep_awake_subtitle">Evita que la pantalla se apague mientras se muestra el reproductor. Consume más batería</string>
+    <string name="credential_storage_temporary">El almacenamiento seguro no está disponible. Los cambios de cuenta y fuentes son temporales. Reinicia para reintentar.</string>
 </resources>

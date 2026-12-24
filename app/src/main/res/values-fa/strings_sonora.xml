@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">دو دکمه گرد زیر پخش‌کننده: چراغ‌قوه و باز کردن Sonora</string>
     <string name="lock_screen_keep_awake">روشن نگه داشتن صفحه</string>
     <string name="lock_screen_keep_awake_subtitle">هنگام نمایش پخش‌کننده از خاموش شدن صفحه جلوگیری می‌کند. باتری بیشتری مصرف می‌کند</string>
+    <string name="credential_storage_temporary">ذخیره‌سازی امن در دسترس نیست. تغییرات حساب و منابع موقتی هستند. برای تلاش دوباره، برنامه را راه‌اندازی مجدد کنید.</string>
 </resources>

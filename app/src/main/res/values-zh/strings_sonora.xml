@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">播放器下方的两个圆形按钮：手电筒和打开 Sonora</string>
     <string name="lock_screen_keep_awake">保持屏幕亮起</string>
     <string name="lock_screen_keep_awake_subtitle">播放器显示时防止屏幕自动关闭。会消耗更多电量</string>
+    <string name="credential_storage_temporary">安全存储不可用。账户和音源更改仅暂时有效。请重启后重试。</string>
 </resources>

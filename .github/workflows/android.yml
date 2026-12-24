@@ -111,6 +111,9 @@ jobs:
         --tests 'moe.susil.sonora.ui.screens.SecretMixtapeTest'
         --tests 'moe.susil.sonora.NavigationMotionTest'
         --tests 'moe.susil.sonora.SearchPagingTest'
+        --tests 'moe.susil.sonora.auth.VolatileCredentialPreferencesTest'
+        --tests 'moe.susil.sonora.auth.LegacyCredentialMigrationTest'
+        --tests 'moe.susil.sonora.CredentialBackupPolicyTest'
 
     - name: Discovery station regression tests
       run: ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest'

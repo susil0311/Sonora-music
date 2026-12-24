@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">Die zwei runden Tasten unter dem Player: Taschenlampe und Sonora öffnen</string>
     <string name="lock_screen_keep_awake">Bildschirm eingeschaltet lassen</string>
     <string name="lock_screen_keep_awake_subtitle">Verhindert, dass der Bildschirm beim Anzeigen des Players ausgeht. Verbraucht mehr Akku</string>
+    <string name="credential_storage_temporary">Sicherer Speicher nicht verfügbar. Konto- und Quellenänderungen sind vorübergehend. Zum erneuten Versuch neu starten.</string>
 </resources>

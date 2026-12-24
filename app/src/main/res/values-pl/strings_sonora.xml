@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">Dwa okrągłe przyciski pod odtwarzaczem: latarka i otwarcie Sonora</string>
     <string name="lock_screen_keep_awake">Nie wygaszaj ekranu</string>
     <string name="lock_screen_keep_awake_subtitle">Zapobiega wygaszaniu ekranu podczas wyświetlania odtwarzacza. Zużywa więcej baterii</string>
+    <string name="credential_storage_temporary">Bezpieczna pamięć jest niedostępna. Zmiany konta i źródeł są tymczasowe. Uruchom ponownie, aby spróbować jeszcze raz.</string>
 </resources>

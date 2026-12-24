@@ -19,8 +19,8 @@ import moe.susil.sonora.data.DebugLog as Log
  * are unreadable either way, so it is deleted and recreated, and whatever the
  * plain fallback collected meanwhile is moved back in.
  *
- * A Keystore that can't be used at all, which a handful of OEM builds ship,
- * still degrades to the plain file rather than failing launch.
+ * If Keystore is unavailable, new credentials are process-local only. Legacy
+ * plaintext files are migrated only after encrypted storage becomes available.
  */
 internal object EncryptedPrefs {
 
@@ -31,6 +31,14 @@ internal object EncryptedPrefs {
 
     /** One store per file per process; every failed open was a Keystore round trip. */
     private val opened = HashMap<String, SharedPreferences>()
+    private var warningShown = false
+
+    @Synchronized
+    fun takeTemporaryStorageWarning(): Boolean {
+        if (warningShown || opened.values.none { it is VolatileCredentialPreferences }) return false
+        warningShown = true
+        return true
+    }
 
     @Synchronized
     fun open(context: Context, name: String, plainName: String): SharedPreferences =
@@ -49,21 +57,26 @@ internal object EncryptedPrefs {
             create(context, name)
         } catch (e: Throwable) {
             val staleKeyset = isUnverifiable(e) &&
-                context.getSharedPreferences(name, Context.MODE_PRIVATE).contains(KEYSET_ENTRY)
+                runCatching { context.getSharedPreferences(name, Context.MODE_PRIVATE).contains(KEYSET_ENTRY) }.getOrDefault(false)
             if (!staleKeyset) {
-                Log.w(TAG, "EncryptedSharedPreferences unavailable for $name, falling back: ${describe(e)}")
-                return context.getSharedPreferences(plainName, Context.MODE_PRIVATE)
+                Log.w(TAG, "Encrypted preferences unavailable for $name; using temporary storage")
+                return VolatileCredentialPreferences()
             }
-            Log.w(TAG, "$name's keyset no longer matches this device's Keystore (${describe(e)}); recreating it")
-            context.deleteSharedPreferences(name)
+            Log.w(TAG, "$name's keyset no longer matches this device's Keystore; recreating it")
             try {
+                context.deleteSharedPreferences(name)
                 create(context, name)
             } catch (retry: Throwable) {
-                Log.w(TAG, "$name could not be recreated, falling back: ${describe(retry)}")
-                return context.getSharedPreferences(plainName, Context.MODE_PRIVATE)
+                Log.w(TAG, "$name could not be recreated; using temporary storage")
+                return VolatileCredentialPreferences()
             }
         }
-        moveIn(context, plainName, encrypted, name)
+        // Preserve the existing stores if migration cannot be verified.
+        val migrated = runCatching { moveIn(context, plainName, encrypted, name) }.getOrDefault(false)
+        if (!migrated) {
+            Log.w(TAG, "$name credential migration not verified; using temporary storage")
+            return VolatileCredentialPreferences()
+        }
         return encrypted
     }
 
@@ -76,41 +89,18 @@ internal object EncryptedPrefs {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
         )
 
-    /**
-     * Moves what an earlier fallback wrote into the encrypted store, then
-     * deletes the plain file.
-     *
-     * Plain values win over encrypted ones: while the fallback was in use it
-     * was the only store being written. The plain file is deleted only after
-     * every value reads back from the encrypted store, so a failure part-way
-     * leaves it as the source of truth and the next launch tries again.
-     */
-    private fun moveIn(context: Context, plainName: String, encrypted: SharedPreferences, name: String) {
+    /** Never remove the legacy file until the encrypted contents and marker are durable. */
+    private fun moveIn(context: Context, plainName: String, encrypted: SharedPreferences, name: String): Boolean {
         val entries = context.getSharedPreferences(plainName, Context.MODE_PRIVATE).all
-        if (entries.isEmpty()) return
-        val edit = encrypted.edit()
-        for ((key, value) in entries) {
-            when (value) {
-                is String -> edit.putString(key, value)
-                is Boolean -> edit.putBoolean(key, value)
-                is Int -> edit.putInt(key, value)
-                is Long -> edit.putLong(key, value)
-                is Float -> edit.putFloat(key, value)
-                is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
-            }
+        if (entries.isEmpty()) return true
+        if (!migrateLegacyCredentialEntries(entries, encrypted)) return false
+        if (context.deleteSharedPreferences(plainName)) {
+            Log.d(TAG, "Removed legacy credential file after verified migration into $name")
+        } else {
+            // The marker prevents stale plaintext replacing newer encrypted accounts.
+            Log.w(TAG, "Could not remove legacy credential file for $name")
         }
-        if (!edit.commit()) {
-            Log.w(TAG, "could not write $plainName into $name; keeping the plain copy")
-            return
-        }
-        val stored = encrypted.all
-        val unmatched = entries.keys.filter { stored[it] != entries[it] }
-        if (unmatched.isNotEmpty()) {
-            Log.w(TAG, "${unmatched.size} of ${entries.size} entries from $plainName did not read back; keeping the plain copy")
-            return
-        }
-        context.deleteSharedPreferences(plainName)
-        Log.d(TAG, "moved ${entries.size} entries from $plainName into $name")
+        return true
     }
 
     /**
@@ -125,9 +115,34 @@ internal object EncryptedPrefs {
                 it.message.orEmpty().contains("VERIFICATION_FAILED", ignoreCase = true))
     }
 
-    private fun describe(e: Throwable): String =
-        causes(e).joinToString(" <- ") { "${it.javaClass.name}: ${it.message}" }
-
     private fun causes(e: Throwable): List<Throwable> =
         generateSequence(e) { it.cause?.takeIf { cause -> cause !== it } }.take(8).toList()
+}
+
+private const val LEGACY_MIGRATION_DONE = "__sonora_legacy_credentials_migrated_v1"
+
+/** A durable marker prevents a failed legacy-file deletion from restoring stale credentials. */
+internal fun migrateLegacyCredentialEntries(
+    entries: Map<String, *>,
+    encrypted: SharedPreferences,
+): Boolean {
+    if (encrypted.getBoolean(LEGACY_MIGRATION_DONE, false)) return true
+    val edit = encrypted.edit()
+    for ((key, value) in entries) {
+        when (value) {
+            is String -> edit.putString(key, value)
+            is Boolean -> edit.putBoolean(key, value)
+            is Int -> edit.putInt(key, value)
+            is Long -> edit.putLong(key, value)
+            is Float -> edit.putFloat(key, value)
+            is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
+            else -> return false
+        }
+    }
+    if (!edit.commit()) return false
+    val stored = encrypted.all
+    if (entries.any { (key, value) -> stored[key] != value }) return false
+    val markerEdit = encrypted.edit()
+    markerEdit.putBoolean(LEGACY_MIGRATION_DONE, true)
+    return markerEdit.commit() && encrypted.getBoolean(LEGACY_MIGRATION_DONE, false)
 }

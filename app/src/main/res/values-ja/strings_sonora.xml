@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">プレーヤーの下にある2つの丸いボタン：懐中電灯とSonoraを開く</string>
     <string name="lock_screen_keep_awake">画面を点灯したままにする</string>
     <string name="lock_screen_keep_awake_subtitle">プレーヤーの表示中に画面が消えるのを防ぎます。バッテリーの消費が増えます</string>
+    <string name="credential_storage_temporary">安全なストレージを利用できません。アカウントとソースの変更は一時的です。再起動してやり直してください。</string>
 </resources>

@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">Две круглые кнопки под плеером: фонарик и открытие Sonora</string>
     <string name="lock_screen_keep_awake">Не выключать экран</string>
     <string name="lock_screen_keep_awake_subtitle">Не даёт экрану погаснуть, пока отображается плеер. Расходует больше заряда</string>
+    <string name="credential_storage_temporary">Защищённое хранилище недоступно. Изменения аккаунтов и источников временные. Перезапустите приложение, чтобы повторить попытку.</string>
 </resources>

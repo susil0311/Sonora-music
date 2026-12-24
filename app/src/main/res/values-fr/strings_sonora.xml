@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">Les deux boutons ronds sous le lecteur : lampe torche et ouverture de Sonora</string>
     <string name="lock_screen_keep_awake">Garder l’écran allumé</string>
     <string name="lock_screen_keep_awake_subtitle">Empêche l’écran de s’éteindre lorsque le lecteur est affiché. Consomme davantage de batterie</string>
+    <string name="credential_storage_temporary">Stockage sécurisé indisponible. Les modifications de compte et de sources sont temporaires. Redémarrez pour réessayer.</string>
 </resources>

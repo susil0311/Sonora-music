@@ -13,10 +13,9 @@ import android.content.SharedPreferences
  * full access to their account, so they don't go in the plain prefs the
  * scrobbler tokens use.
  *
- * A restored file whose keyset this device can't unwrap is recreated, and a
- * Keystore that can't be used at all degrades to plain prefs rather than
- * crashing on launch; see [EncryptedPrefs]. Kept out of backups for the first
- * reason, in backup_rules.xml and data_extraction_rules.xml.
+ * A restored file whose keyset this device can't unwrap is recreated. A
+ * temporarily unusable Keystore keeps new credentials only in memory, without
+ * overwriting saved accounts. Credential files are excluded from Android backups.
  */
 class AuthStore(context: Context) {
 
@@ -134,6 +133,16 @@ class AuthStore(context: Context) {
     }
 
     fun hasSettingSecret(key: String): Boolean = prefs.contains(SETTING_PREFIX + key)
+
+    /** Removes a legacy settings value only after the encrypted copy is durable. */
+    internal fun migrateSettingSecret(key: String, value: String): Boolean {
+        if (prefs is VolatileCredentialPreferences) return false
+        val prefKey = SETTING_PREFIX + key
+        return runCatching {
+            if (prefs.contains(prefKey)) true // A newer encrypted value wins.
+            else prefs.edit().putString(prefKey, value).commit() && prefs.getString(prefKey, null) == value
+        }.getOrDefault(false)
+    }
 
     /**
      * The WebDAV server password. Encrypted like every other credential here:

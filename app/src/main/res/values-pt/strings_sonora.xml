@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">Os dois botões redondos abaixo do reprodutor: lanterna e abrir Sonora</string>
     <string name="lock_screen_keep_awake">Manter tela ligada</string>
     <string name="lock_screen_keep_awake_subtitle">Impede que a tela desligue enquanto o reprodutor é exibido. Consome mais bateria</string>
+    <string name="credential_storage_temporary">Armazenamento seguro indisponível. As alterações de conta e fontes são temporárias. Reinicie para tentar novamente.</string>
 </resources>

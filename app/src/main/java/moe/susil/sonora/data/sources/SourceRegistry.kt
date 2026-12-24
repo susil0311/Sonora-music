@@ -178,7 +178,7 @@ object SourceRegistry {
 
     fun init(context: Context) {
         extensionAssets = context.applicationContext.assets
-        // Same repair and degradation as AuthStore; see EncryptedPrefs.
+        // Same secure repair and process-local fallback as AuthStore; see EncryptedPrefs.
         prefs = EncryptedPrefs.open(context, "sonora_sources", "sonora_sources_plain")
 
         val stored = prefs.getString(KEY_SOURCES, null)?.let(::decodeStored) ?: emptyList()

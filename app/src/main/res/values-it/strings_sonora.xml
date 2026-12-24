@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">I due pulsanti rotondi sotto il lettore: torcia e apertura di Sonora</string>
     <string name="lock_screen_keep_awake">Mantieni schermo acceso</string>
     <string name="lock_screen_keep_awake_subtitle">Impedisce lo spegnimento dello schermo mentre il lettore è visibile. Consuma più batteria</string>
+    <string name="credential_storage_temporary">Archiviazione sicura non disponibile. Le modifiche agli account e alle fonti sono temporanee. Riavvia per riprovare.</string>
 </resources>

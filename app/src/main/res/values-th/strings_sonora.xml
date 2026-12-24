@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">ปุ่มกลมสองปุ่มใต้เครื่องเล่น: ไฟฉายและเปิด Sonora</string>
     <string name="lock_screen_keep_awake">เปิดหน้าจอค้างไว้</string>
     <string name="lock_screen_keep_awake_subtitle">ป้องกันหน้าจอดับขณะเครื่องเล่นแสดงอยู่ ใช้แบตเตอรี่มากขึ้น</string>
+    <string name="credential_storage_temporary">ไม่สามารถใช้พื้นที่จัดเก็บแบบปลอดภัยได้ การเปลี่ยนบัญชีและแหล่งที่มาเป็นการชั่วคราว เริ่มแอปใหม่เพื่อลองอีกครั้ง</string>
 </resources>

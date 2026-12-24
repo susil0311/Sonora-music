@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">Dua tombol bulat di bawah pemutar: senter dan membuka Sonora</string>
     <string name="lock_screen_keep_awake">Jaga layar tetap menyala</string>
     <string name="lock_screen_keep_awake_subtitle">Mencegah layar mati saat pemutar ditampilkan. Menggunakan lebih banyak baterai</string>
+    <string name="credential_storage_temporary">Penyimpanan aman tidak tersedia. Perubahan akun dan sumber bersifat sementara. Mulai ulang untuk mencoba lagi.</string>
 </resources>

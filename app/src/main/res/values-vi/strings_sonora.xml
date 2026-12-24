@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">Hai nút tròn bên dưới trình phát: đèn pin và mở Sonora</string>
     <string name="lock_screen_keep_awake">Giữ màn hình sáng</string>
     <string name="lock_screen_keep_awake_subtitle">Ngăn màn hình tắt khi trình phát đang hiển thị. Tiêu tốn nhiều pin hơn</string>
+    <string name="credential_storage_temporary">Bộ nhớ bảo mật không khả dụng. Thay đổi tài khoản và nguồn chỉ là tạm thời. Khởi động lại để thử lại.</string>
 </resources>

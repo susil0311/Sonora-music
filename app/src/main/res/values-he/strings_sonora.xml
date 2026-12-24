@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">שני הכפתורים העגולים מתחת לנגן: פנס ופתיחת Sonora</string>
     <string name="lock_screen_keep_awake">השארת המסך דולק</string>
     <string name="lock_screen_keep_awake_subtitle">מונע את כיבוי המסך בזמן הצגת הנגן. צורך יותר סוללה</string>
+    <string name="credential_storage_temporary">האחסון המאובטח אינו זמין. שינויים בחשבון ובמקורות הם זמניים. יש להפעיל מחדש כדי לנסות שוב.</string>
 </resources>

@@ -1253,13 +1253,15 @@ object AppSettings {
     private fun moveSecretsOutOfSettings() {
         val stale = SECRETS.filter { prefs.contains(it) }
         if (stale.isEmpty()) return
-        stale.forEach { key ->
+        val migrated = stale.filter { key ->
             val value = prefs.getString(key, null)
-            if (!value.isNullOrEmpty() && !authStore.hasSettingSecret(key)) {
-                authStore.setSettingSecret(key, value)
-            }
+            value.isNullOrEmpty() || authStore.migrateSettingSecret(key, value)
         }
-        prefs.edit().apply { stale.forEach { remove(it) } }.apply()
+        // Preserve old values on a temporary Keystore/disk failure rather
+        // than silently losing integrations.
+        if (migrated.isNotEmpty()) {
+            prefs.edit().apply { migrated.forEach { remove(it) } }.apply()
+        }
     }
 
     private fun secret(key: String): String = authStore.settingSecret(key).orEmpty()

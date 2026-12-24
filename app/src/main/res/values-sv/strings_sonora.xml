@@ -24,4 +24,5 @@
     <string name="lock_screen_quick_actions_subtitle">De två runda knapparna under spelaren: ficklampa och öppna Sonora</string>
     <string name="lock_screen_keep_awake">Håll skärmen tänd</string>
     <string name="lock_screen_keep_awake_subtitle">Hindrar skärmen från att släckas när spelaren visas. Använder mer batteri</string>
+    <string name="credential_storage_temporary">Säker lagring är inte tillgänglig. Konto- och källändringar är tillfälliga. Starta om för att försöka igen.</string>
 </resources>

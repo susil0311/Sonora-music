@@ -489,6 +489,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (moe.susil.sonora.auth.EncryptedPrefs.takeTemporaryStorageWarning()) {
+            Toast.makeText(this, R.string.credential_storage_temporary, Toast.LENGTH_LONG).show()
+        }
         enableEdgeToEdge()
         SonoraSplash.install(this, splashScreen, isRecreation = savedInstanceState != null)
         // Before the composition, so a cold launch from a widget's artwork has
