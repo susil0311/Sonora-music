@@ -115,6 +115,7 @@ jobs:
         --tests 'moe.susil.sonora.auth.LegacyCredentialMigrationTest'
         --tests 'moe.susil.sonora.CredentialBackupPolicyTest'
         --tests 'moe.susil.sonora.playback.DirectLookupPolicyTest'
+        --tests 'moe.susil.sonora.playback.StreamChoiceExpiryTest'
 
     - name: Discovery station regression tests
       run: ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest'

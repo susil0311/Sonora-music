@@ -59,12 +59,8 @@ object StreamChoice {
      * worth trusting.
      */
     fun of(videoId: String): SourceStream? {
-        val choice = chosen[videoId] ?: return null
-        if (SystemClock.elapsedRealtime() - choice.at > TTL_MS) {
-            chosen.remove(videoId)
-            return null
-        }
-        return choice.stream
+        val now = SystemClock.elapsedRealtime()
+        return chosen.getUnexpired(videoId) { now - it.at > TTL_MS }?.stream
     }
 
     /**
@@ -77,7 +73,7 @@ object StreamChoice {
      *   that fails has not.
      */
     fun remember(videoId: String, stream: SourceStream, substituted: Boolean) {
-        if (chosen.size >= MAX_REMEMBERED) {
+        if (chosen.size >= MAX_REMEMBERED && !chosen.containsKey(videoId)) {
             // Drop what can no longer be honoured, and only then the oldest of
             // what can. This used to `clear()`, which is the one eviction
             // capable of causing the corruption this class exists to prevent:
@@ -92,9 +88,11 @@ object StreamChoice {
             // pin, so a promise can outlive several other tracks' worth of
             // entries, and the blunt version became reachable.
             val now = SystemClock.elapsedRealtime()
-            chosen.entries.removeIf { now - it.value.at > TTL_MS }
+            for ((id, choice) in chosen.entries) {
+                if (now - choice.at > TTL_MS) chosen.remove(id, choice)
+            }
             if (chosen.size >= MAX_REMEMBERED) {
-                chosen.minByOrNull { it.value.at }?.let { chosen.remove(it.key) }
+                chosen.minByOrNull { it.value.at }?.let { chosen.remove(it.key, it.value) }
             }
         }
         chosen[videoId] = Choice(stream, SystemClock.elapsedRealtime(), substituted)
@@ -135,7 +133,9 @@ object StreamChoice {
      * is why the caller passes the tracks around the playhead in [keep].
      */
     fun forgetWhere(keep: Set<String>, drop: (SourceStream) -> Boolean) {
-        chosen.entries.removeIf { (videoId, choice) -> videoId !in keep && drop(choice.stream) }
+        for ((videoId, choice) in chosen.entries) {
+            if (videoId !in keep && drop(choice.stream)) chosen.remove(videoId, choice)
+        }
     }
 
     /**
@@ -177,16 +177,22 @@ object StreamChoice {
      * [PlaybackService.recoverFrom].
      */
     fun refuseSubstitutes(videoId: String) {
-        if (refusedSubstitutes.size >= MAX_REMEMBERED) refusedSubstitutes.clear()
-        refusedSubstitutes[videoId] = SystemClock.elapsedRealtime()
+        val now = SystemClock.elapsedRealtime()
+        if (refusedSubstitutes.size >= MAX_REMEMBERED && !refusedSubstitutes.containsKey(videoId)) {
+            for ((id, at) in refusedSubstitutes.entries) {
+                if (now - at > REFUSAL_MS) refusedSubstitutes.remove(id, at)
+            }
+            if (refusedSubstitutes.size >= MAX_REMEMBERED) {
+                refusedSubstitutes.minByOrNull { it.value }?.let { refusedSubstitutes.remove(it.key, it.value) }
+            }
+        }
+        refusedSubstitutes[videoId] = now
     }
 
     /** Whether a substitution has broken [videoId] recently enough to still count. */
     fun substitutesRefused(videoId: String): Boolean {
-        val at = refusedSubstitutes[videoId] ?: return false
-        if (SystemClock.elapsedRealtime() - at <= REFUSAL_MS) return true
-        refusedSubstitutes.remove(videoId)
-        return false
+        val now = SystemClock.elapsedRealtime()
+        return refusedSubstitutes.getUnexpired(videoId) { now - it > REFUSAL_MS } != null
     }
 
     /** Long enough to outlast any one play, far short of any signed URL's life. */
