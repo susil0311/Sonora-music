@@ -66,6 +66,7 @@ import moe.susil.sonora.ui.components.thumbnailBorder
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.playback.MusicOnlyPlayback
+import moe.susil.sonora.playback.PlaybackPosition
 import moe.susil.sonora.ui.player.PlayerDock
 import moe.susil.sonora.ui.player.PlayerSkipGlyph
 import moe.susil.sonora.ui.player.PlayerSkipMotion
@@ -86,18 +87,10 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-/**
- * The transport buttons' touch target. Material's default 48dp is what a bar
- * this slim is really made of, so it sets the height on its own.
- */
-private val GLYPH_SLOT = 44.dp
+/** Standard touch targets for the expanded transport card. */
+private val GLYPH_SLOT = MidnightTokens.miniPlayerControlSize
 
-/**
- * The play and skip glyphs themselves.
- *
- * Deliberately grown inside [GLYPH_SLOT] rather than by growing the bar: the
- * artwork stays 40dp while the slot gains 4dp of touch area with no visual change.
- */
+/** Keep the glyphs smaller than their 48dp touch targets. */
 private val GLYPH_SIZE = 32.dp
 
 /**
@@ -105,32 +98,13 @@ private val GLYPH_SIZE = 32.dp
  */
 private val TRANSPORT_GAP = 4.dp
 
-/**
- * Vertical padding, which with the 44dp touch slot keeps the bar's height at 56dp
- * and so its pill radius at 28.
- */
+/** The expanded card's breathing room, including its bottom progress rail. */
 private val ROW_PADDING_VERTICAL = 6.dp
 
-/**
- * Horizontal padding, deliberately larger than the vertical.
- *
- * A pill's ends are semicircles, so the edge nearest the artwork is not the
- * one beside it but the one curving away above and below it. At the artwork's
- * top corner that edge has already come 8.4dp in from the left — level with
- * where square corners would have put the whole side. Padding the ends by the
- * vertical figure would leave the artwork touching the curve; 12 clears it
- * with room, and reads as centred rather than jammed into the round.
- */
+/** Room for the artwork and trailing transport near the rounded card edges. */
 private val ROW_PADDING_HORIZONTAL = 12.dp
 
-/**
- * The artwork's corner, on the 8dp every other thumbnail in the app carries.
- *
- * It used to be 7, picked so the bar's corner could sit concentric with it.
- * A pill has no corner to be concentric with — its radius is whatever half the
- * height happens to be — so that constraint is gone and the artwork can go
- * back to matching [SongRow].
- */
+/** Match the shared artwork treatment. */
 private val ART_CORNER = MidnightTokens.thumbnailRadius
 
 /** Distance that makes a horizontal drag an intentional track change. */
@@ -370,6 +344,8 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
     allowTransportWhileLoading: Boolean = true,
+    position: PlaybackPosition? = null,
+    durationMs: Long = 0L,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
@@ -381,11 +357,8 @@ fun MiniPlayer(
         active = animationsActive && !isLoading,
         reduceMotion = reduceAnimation || lightweightMotion,
     )
-    // percent rather than a dp figure, so the corner stays exactly half the
-    // height if the row's contents ever change it — which is what keeps a pill
-    // a pill instead of a rounded rectangle. Same idiom as [FloatingBottomBar]
-    // directly below it, so the two shapes are the same family.
-    val shape = RoundedCornerShape(percent = 50)
+    // Midnight transport has its own card silhouette, distinct from navigation.
+    val shape = RoundedCornerShape(MidnightTokens.chromeRadius)
     Box(
         modifier = modifier
             .padding(horizontal = BAR_GUTTER)
@@ -433,13 +406,13 @@ fun MiniPlayer(
             // mini player does, rather than cropped into the square cover.
             val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
             val artWidth by animateDpAsState(
-                targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else 40.dp,
+                targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else MidnightTokens.miniPlayerArtworkSize,
                 animationSpec = if (reduceAnimation || !animationsActive) snap() else tween(if (lightweightMotion) 120 else 180),
                 label = "miniArtWidth",
             )
             Box(
                 modifier = Modifier
-                    .size(width = artWidth, height = 40.dp)
+                    .size(width = artWidth, height = MidnightTokens.miniPlayerArtworkSize)
                     .playerDockArt(dock, ART_CORNER)
                     .clip(RoundedCornerShape(ART_CORNER))
                     .thumbnailBorder(RoundedCornerShape(ART_CORNER))
@@ -527,6 +500,14 @@ fun MiniPlayer(
                         .copy(alpha = if (controlsLocked) 0.3f else 1f),
                 )
             }
+        }
+        if (animationsActive && position != null && durationMs > 0L) {
+            MiniPlayerProgressRail(
+                position = position,
+                durationMs = durationMs,
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+            )
         }
     }
 }

@@ -63,6 +63,7 @@ import moe.susil.sonora.ui.components.floatingtabbar.FloatingTabBarScrollConnect
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.playback.MusicOnlyPlayback
+import moe.susil.sonora.playback.PlaybackPosition
 import moe.susil.sonora.ui.player.PlayerDock
 import moe.susil.sonora.ui.player.rememberPlayerSkipMotion
 import moe.susil.sonora.ui.player.PlaybackLoadingGlyph
@@ -119,11 +120,14 @@ fun GlassNavBar(
     onActiveTabTap: () -> Unit = {},
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
     allowTransportWhileLoading: Boolean = true,
+    position: PlaybackPosition? = null,
+    durationMs: Long = 0L,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
+    val accessoryShape = remember { RoundedCornerShape(MidnightTokens.chromeRadius) }
     val contentColor = glassContentColor()
     val selectedColor = contentColor
     val unselectedColor = contentColor.copy(alpha = 0.65f)
@@ -145,6 +149,7 @@ fun GlassNavBar(
     // the three surfaces gets its own glass modifier and so its own shape cache.
     // The theme's own glass tint, as the liquid top bar has it — no white wash.
     val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape) }
+    val transportSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = accessoryShape) }
 
     FloatingTabBar(
         selectedTabKey = selectedIndex,
@@ -173,8 +178,10 @@ fun GlassNavBar(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
-                    modifier = accessoryModifier.then(glassSurface()),
+                    modifier = accessoryModifier.then(transportSurface()),
                     autoMixArtwork = autoMixArtwork,
+                    position = position,
+                    durationMs = durationMs,
                 )
             }
         },
@@ -196,8 +203,10 @@ fun GlassNavBar(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
-                    modifier = accessoryModifier.fillMaxWidth().then(glassSurface()),
+                    modifier = accessoryModifier.fillMaxWidth().then(transportSurface()),
                     autoMixArtwork = autoMixArtwork,
+                    position = position,
+                    durationMs = durationMs,
                 )
             }
         },
@@ -208,6 +217,7 @@ fun GlassNavBar(
             accessoryBackgroundColor = Color.Transparent,
             indicatorColor = glassIndicatorColor(),
         ),
+        shapes = FloatingTabBarDefaults.shapes(accessoryShape = accessoryShape),
         // Flat, because the glass is not. Every surface here already draws its
         // own [Shadow.Default] as part of the backdrop pass, and the library's
         // Modifier.shadow on top of that is a second offscreen layer and a
@@ -321,6 +331,8 @@ private fun GlassNowPlaying(
     pull: MiniPlayerPull?,
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
+    position: PlaybackPosition?,
+    durationMs: Long,
 ) {
     val haptics = rememberHaptics()
     val pressSource = remember { MutableInteractionSource() }
@@ -340,16 +352,20 @@ private fun GlassNowPlaying(
     )
 
     val titleStyle = MaterialTheme.typography.titleMedium.copy(
-        fontSize = ACCESSORY_TITLE_SIZE,
+        fontSize = if (isInline) ACCESSORY_TITLE_SIZE else 15.sp,
+        lineHeight = if (isInline) 18.sp else 20.sp,
         fontWeight = ACCESSORY_TITLE_WEIGHT,
         letterSpacing = ACCESSORY_TITLE_TRACKING,
     )
     val artistStyle = MaterialTheme.typography.bodyMedium.copy(
-        fontSize = ACCESSORY_ARTIST_SIZE,
+        fontSize = if (isInline) ACCESSORY_ARTIST_SIZE else 13.sp,
+        lineHeight = if (isInline) 16.sp else 18.sp,
         letterSpacing = ACCESSORY_ARTIST_TRACKING,
     )
-    val glyphSlot = if (isInline) 32.dp else 40.dp
+    val glyphSlot = if (isInline) 40.dp else MidnightTokens.miniPlayerControlSize
     val glyphSize = if (isInline) 24.dp else EXPANDED_GLYPH_SIZE
+    val artSize = if (isInline) ACCESSORY_ART_SIZE else MidnightTokens.miniPlayerArtworkSize
+    val artCorner = if (isInline) ACCESSORY_ART_CORNER else MidnightTokens.thumbnailRadius
 
     Box(
         // Inline, the accessory is stretched to the row's height by the tab bar
@@ -387,6 +403,7 @@ private fun GlassNowPlaying(
             .clickable(
                 interactionSource = pressSource,
                 indication = null,
+                onClickLabel = stringResource(R.string.open_now_playing),
                 onClick = onExpand,
             ),
     ) {
@@ -395,12 +412,8 @@ private fun GlassNowPlaying(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    // The artwork sits in the end of a capsule, which curves
-                    // away from it; at 8dp its corner met the curve.
-                    start = 16.dp,
+                    start = if (isInline) 10.dp else 12.dp,
                     end = if (isInline) 8.dp else 12.dp,
-                    // Expanded, the 40dp play button and these come to the 48dp
-                    // Apple's accessory is.
                     top = 4.dp,
                     bottom = 4.dp,
                 ),
@@ -409,17 +422,17 @@ private fun GlassNowPlaying(
             // the floating mini player; the full player takes it over when up.
             val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
             val artWidth by animateDpAsState(
-                targetValue = if (showsPicture && !VideoThumbnails.square) ACCESSORY_ART_SIZE * (16f / 9f) else ACCESSORY_ART_SIZE,
+                targetValue = if (showsPicture && !VideoThumbnails.square) artSize * (16f / 9f) else artSize,
                 animationSpec = if (reduceAnimation || !animationsActive) snap() else tween(if (lightweightMotion) 120 else 180),
                 label = "glassMiniArtWidth",
             )
             Box(
                 modifier = Modifier
-                    .size(width = artWidth, height = ACCESSORY_ART_SIZE)
-                    // Whichever of the two densities is on screen is the one
-                    // the player flies to: only one is composed at rest.
-                    .playerDockArt(dock, ACCESSORY_ART_CORNER)
-                    .clip(RoundedCornerShape(ACCESSORY_ART_CORNER))
+                    .size(width = artWidth, height = artSize)
+                    // Whichever density is visible is the one the player flies to.
+                    .playerDockArt(dock, artCorner)
+                    .clip(RoundedCornerShape(artCorner))
+                    .thumbnailBorder(RoundedCornerShape(artCorner))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 MiniPlayerArtwork(song, autoMixArtwork, reduceMotion = reduceAnimation || lightweightMotion)
@@ -434,12 +447,10 @@ private fun GlassNowPlaying(
                 }
             }
             Spacer(Modifier.width(if (isInline) 8.dp else 9.dp))
-            // Title and artist at both densities, as Apple Music has them, in its
-            // small, openly spaced type (see [ACCESSORY_TITLE_SIZE]). The inline
-            // row shares its width with the tab pill and the Search circle, so
-            // a long line fades out at its end, as Apple's does.
+            // Keep the compact title readable; the expanded card has room for
+            // more prominent type. Long metadata fades at the end.
             Column(Modifier.weight(1f)) {
-                val secondary = contentColor.copy(alpha = 0.7f)
+                val secondary = contentColor.copy(alpha = 0.85f)
                 ExplicitSongTitle(
                     song = song,
                     style = titleStyle,
@@ -489,7 +500,7 @@ private fun GlassNowPlaying(
             // tab pill and the Search circle, and the title is what has to
             // survive that, not a second transport button.
             if (!isInline) {
-                // Glyph centres 44dp apart, as Apple's are.
+                // Leave a small gap between full-size transport targets.
                 Spacer(Modifier.width(4.dp))
                 IconButton(
                     onClick = {
@@ -506,6 +517,14 @@ private fun GlassNowPlaying(
                     )
                 }
             }
+        }
+        if (!isInline && animationsActive && position != null && durationMs > 0L) {
+            MiniPlayerProgressRail(
+                position = position,
+                durationMs = durationMs,
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp, vertical = 1.dp),
+            )
         }
     }
 }
@@ -539,8 +558,8 @@ private val ACCESSORY_TITLE_TRACKING = 0.15.sp
 private val ACCESSORY_ARTIST_SIZE = 12.sp
 private val ACCESSORY_ARTIST_TRACKING = 0.35.sp
 
-/** The accessory's artwork, about Apple's 30pt at both densities, and its corner. */
-private val ACCESSORY_ART_SIZE = 30.4.dp
+/** Compact artwork; the expanded card uses the shared 40dp size. */
+private val ACCESSORY_ART_SIZE = 32.dp
 private val ACCESSORY_ART_CORNER = MidnightTokens.thumbnailRadius * .7f
 
 /** The expanded play glyph: its triangle about Apple's 15pt tall. */

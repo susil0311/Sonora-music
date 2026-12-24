@@ -60,6 +60,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
@@ -899,20 +902,12 @@ private fun HomeGreeting(
     }
 }
 
-/** Home's section headings, big and bold as on Apple Music's Home. */
+/** Editorial shelf headings from the Midnight type scale. */
 @Composable
 private fun largeSectionTitleStyle(): TextStyle =
-    MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold)
+    MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
 
-/**
- * The heading's chevron: its stroke about the title's cap height. The glyph
- * sits ~11dp into its box, so it is pulled back to leave ~9dp of air after the
- * title, a touch more than Apple Music's.
- */
-private val HEADER_CHEVRON_SIZE = 28.dp
-private val HEADER_CHEVRON_PULL = (-2).dp
-
-/** Home uses larger titles and a chevron for headings that open another page. */
+/** Consistent shelf hierarchy, with a separate labeled action when available. */
 @Composable
 internal fun SectionHeader(
     title: String,
@@ -928,50 +923,42 @@ internal fun SectionHeader(
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            val chevron = large && onShowAll != null
-            Row(
-                modifier = if (chevron) Modifier.clickable(onClick = onShowAll!!) else Modifier,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = displayTitle,
-                    style = if (large) largeSectionTitleStyle() else MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (chevron) {
-                    Icon(
-                        imageVector = SonoraIcons.ChevronRight,
-                        contentDescription = stringResource(Res.string.show_all),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .offset(x = HEADER_CHEVRON_PULL)
-                            .size(HEADER_CHEVRON_SIZE),
-                    )
-                }
-            }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = displayTitle,
+                style = if (large) largeSectionTitleStyle() else MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (displaySubtitle.isNotBlank() && !displaySubtitle.equals(displayTitle, ignoreCase = true)) {
                 Text(
                     text = displaySubtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        if (onShowAll != null && !large) {
-            Text(
-                text = stringResource(Res.string.show_all),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clickable(onClick = onShowAll)
-                    .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
-            )
+        if (onShowAll != null) {
+            TextButton(
+                onClick = onShowAll,
+                modifier = Modifier.padding(start = 4.dp).widthIn(max = 140.dp),
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MidnightTokens.brandAccent(MaterialTheme.colorScheme.background),
+                ),
+            ) {
+                Text(
+                    text = stringResource(Res.string.show_all),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
