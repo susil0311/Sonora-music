@@ -65,6 +65,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.susil.sonora.data.YtMusicRepository
@@ -158,9 +161,10 @@ fun LibraryScreen(
                 item(key = "library-title") {
                     Text(
                         text = stringResource(Res.string.library),
-                        style = MaterialTheme.typography.displayLarge,
+                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
+                            .semantics { heading() },
                     )
                 }
             }
@@ -312,11 +316,11 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                 }
                 Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(link.item.title, style = MaterialTheme.typography.bodyLarge,
-                        color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(link.item.title, style = MaterialTheme.typography.titleMedium,
+                        color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (link.item.subtitle.isNotBlank()) {
-                        Text(link.item.subtitle, style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(link.item.subtitle, style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Icon(SonoraIcons.ChevronRight, contentDescription = null,
@@ -567,10 +571,10 @@ fun LibraryGridPage(
                             ) {
                                 Box(
                                     modifier = Modifier.size(52.dp)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(MidnightTokens.thumbnailRadius)),
+                                        .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(MidnightTokens.thumbnailRadius)),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(SonoraIcons.Plus, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(SonoraIcons.Plus, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                                 }
                                 Spacer(Modifier.width(14.dp))
                                 Text(

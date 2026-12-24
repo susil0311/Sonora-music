@@ -114,6 +114,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -1215,7 +1216,7 @@ private fun ReleaseHeader(
         Spacer(Modifier.height(20.dp))
         Text(
             text = page.title,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
             color = palette.onBackground,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -1226,10 +1227,7 @@ private fun ReleaseHeader(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = credit,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 19.sp,
-                ),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal),
                 color = palette.onBackgroundVariant,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -1565,6 +1563,8 @@ private fun DetailSearchField(
     // the keyboard is going to get ÔÇö so it comes up with the field rather than
     // making the tap land twice. Once only: see [autoFocus]'s owner.
     val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val hint = stringResource(R.string.search_this_list)
     LaunchedEffect(autoFocus) {
         if (autoFocus) {
             focus.requestFocus()
@@ -1580,7 +1580,11 @@ private fun DetailSearchField(
             .height(48.dp)
             .clip(PILL_SHAPE)
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
-            .border(0.5.dp, palette.onBackground.copy(alpha = 0.10f), PILL_SHAPE)
+            .border(
+                if (focused) 1.dp else 0.75.dp,
+                if (focused) palette.accent else palette.onBackground.copy(alpha = 0.18f),
+                PILL_SHAPE,
+            )
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1594,7 +1598,7 @@ private fun DetailSearchField(
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
                 Text(
-                    text = stringResource(R.string.search_this_list),
+                    text = hint,
                     style = MaterialTheme.typography.bodyLarge,
                     color = palette.onBackgroundVariant,
                     maxLines = 1,
@@ -1609,7 +1613,9 @@ private fun DetailSearchField(
                 cursorBrush = SolidColor(palette.accent),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(focus),
+                    .focusRequester(focus)
+                    .onFocusChanged { focused = it.isFocused }
+                    .semantics { contentDescription = hint },
             )
         }
         Box(

@@ -17,6 +17,8 @@ import androidx.compose.foundation.clickable
 import moe.susil.sonora.ui.components.PillSegmentedControl
 import moe.susil.sonora.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -59,6 +61,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.susil.sonora.ui.AppUi
@@ -392,8 +397,9 @@ fun SearchScreen(
                                             top = 20.dp,
                                             bottom = 8.dp,
                                         )
-                                        .then(if (reduced) Modifier else Modifier.animateItem()),
-                                    style = MaterialTheme.typography.titleLarge,
+                                        .then(if (reduced) Modifier else Modifier.animateItem())
+                                        .semantics { heading() },
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onBackground,
                                 )
                             }
@@ -572,7 +578,7 @@ private fun LazyListScope.librarySearchResults(
 }
 
 /** The All response carries its highest-confidence music hit as a promoted card. */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun TopResultCard(
     song: Song,
@@ -593,8 +599,9 @@ private fun TopResultCard(
     ) {
         Text(
             text = stringResource(Res.string.top_result),
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
             color = colors.onBackground,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(10.dp))
         Column(
@@ -629,7 +636,7 @@ private fun TopResultCard(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = song.title,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = if (isCurrent) colors.primary else colors.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -650,7 +657,11 @@ private fun TopResultCard(
                 )
             }
             Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Let long localized action labels wrap onto a second row.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 androidx.compose.material3.Button(
                     onClick = onPlay,
                     shape = CircleShape,
@@ -922,9 +933,9 @@ private fun LazyListScope.recentSearches(
         ) {
             Text(
                 text = stringResource(Res.string.recent_searches),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
             Box(
                 modifier = Modifier
@@ -974,9 +985,9 @@ private fun LazyListScope.recentAddonSearches(
         ) {
             Text(
                 text = stringResource(Res.string.recent_searches),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
             Box(
                 modifier = Modifier

@@ -38,6 +38,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
@@ -112,7 +115,7 @@ fun SearchField(
                 .fillMaxHeight()
                 .width(48.dp)
                 .clip(CircleShape)
-                .clickable {
+                .clickable(role = Role.Button) {
                     if (query.isNotBlank()) {
                         submit()
                     } else {
@@ -125,7 +128,7 @@ fun SearchField(
             Icon(
                 SonoraIcons.Search,
                 contentDescription = stringResource(Res.string.search),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (focused) colors.primary else colors.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -147,7 +150,7 @@ fun SearchField(
                 onValueChange = onQueryChange,
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = colors.onSurface,
                 ),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -155,7 +158,8 @@ fun SearchField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
-                    .onFocusChanged { focused = it.isFocused },
+                    .onFocusChanged { focused = it.isFocused }
+                    .semantics { contentDescription = placeholder },
             )
         }
         // Emptying the field is also how the recent searches are got back to,
@@ -166,7 +170,7 @@ fun SearchField(
                     .fillMaxHeight()
                     .width(48.dp)
                     .clip(CircleShape)
-                    .clickable {
+                    .clickable(role = Role.Button) {
                         onQueryChange("")
                         // Clearing is an edit, not a dismissal: leave the user
                         // ready to immediately type their next search.
