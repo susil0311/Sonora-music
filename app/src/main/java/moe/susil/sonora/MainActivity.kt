@@ -5006,8 +5006,33 @@ private fun SonoraApp(
                             // below is left with just the sleeve, the title and
                             // Shuffle / Play / Add.
                             if ((isReleaseDetail || isLocalDetail) && detail != null) {
+                                val songsLoaded = detail.songs is UiState.Success
                                 val releaseSongs = (detail.songs as? UiState.Success)?.data.orEmpty()
-                                if (releaseSongs.isNotEmpty()) {
+                                val showSearchAction = releaseSongs.isNotEmpty()
+                                val showMoreAction = isReleaseDetail &&
+                                    songsLoaded &&
+                                    (releaseSongs.isNotEmpty() || detail.type == BrowseType.PLAYLIST)
+                                val actionEnter = if (reducePlayerMotion) {
+                                    androidx.compose.animation.EnterTransition.None
+                                } else {
+                                    androidx.compose.animation.expandHorizontally(
+                                        animationSpec = tween(220),
+                                        expandFrom = Alignment.End,
+                                    ) + androidx.compose.animation.fadeIn(tween(180))
+                                }
+                                val actionExit = if (reducePlayerMotion) {
+                                    androidx.compose.animation.ExitTransition.None
+                                } else {
+                                    androidx.compose.animation.shrinkHorizontally(
+                                        animationSpec = tween(180),
+                                        shrinkTowards = Alignment.End,
+                                    ) + fadeOut(tween(120))
+                                }
+                                AnimatedVisibility(
+                                    visible = showSearchAction,
+                                    enter = actionEnter,
+                                    exit = actionExit,
+                                ) {
                                     IconButton(onClick = { detailSearching = !detailSearching }) {
                                         Icon(
                                             if (detailSearching) Icons.Rounded.Close else SonoraIcons.Search,
@@ -5033,7 +5058,11 @@ private fun SonoraApp(
                                         tint = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
-                                if (isReleaseDetail && (releaseSongs.isNotEmpty() || detail.type == BrowseType.PLAYLIST)) {
+                                AnimatedVisibility(
+                                    visible = showMoreAction,
+                                    enter = actionEnter,
+                                    exit = actionExit,
+                                ) {
                                     // The page's own tracks, in the order the page
                                     // shows them, so the sheet has them already and
                                     // Play, Shuffle and Open are the buttons beside
