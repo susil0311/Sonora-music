@@ -262,39 +262,42 @@ internal val BrutalistDarkColors = darkColorScheme(
     onSecondary = Color(0xFF0B0B0B),
     secondaryContainer = Color(0xFF1F1F1F),
     onSecondaryContainer = Color(0xFFF4F2EC),
-    tertiary = Color(0xFFB6FF3B),
+    tertiary = Color(0xFFA8CBA7),
     onTertiary = Color(0xFF0B0B0B),
-    tertiaryContainer = Color(0xFF1C260C),
-    onTertiaryContainer = Color(0xFFD8FF94),
-    background = Color(0xFF0B0B0B),
+    tertiaryContainer = Color(0xFF28362A),
+    onTertiaryContainer = Color(0xFFDAE9D8),
+    // Separate page, card, and elevated surfaces instead of using nearly identical black.
+    background = Color(0xFF101110),
     onBackground = Color(0xFFF4F2EC),
-    surface = Color(0xFF131313),
+    surface = Color(0xFF1C1D1B),
     onSurface = Color(0xFFF4F2EC),
-    surfaceVariant = Color(0xFF1A1A1A),
-    onSurfaceVariant = Color(0xFF9C998F),
-    surfaceDim = Color(0xFF0B0B0B),
-    surfaceBright = Color(0xFF262626),
-    surfaceContainerLowest = Color(0xFF0B0B0B),
-    surfaceContainerLow = Color(0xFF131313),
-    surfaceContainer = Color(0xFF161616),
-    surfaceContainerHigh = Color(0xFF1E1E1E),
-    surfaceContainerHighest = Color(0xFF282828),
+    surfaceVariant = Color(0xFF272825),
+    onSurfaceVariant = Color(0xFFB6B8AE),
+    surfaceDim = Color(0xFF101110),
+    surfaceBright = Color(0xFF323330),
+    surfaceContainerLowest = Color(0xFF101110),
+    surfaceContainerLow = Color(0xFF1A1B19),
+    surfaceContainer = Color(0xFF20211E),
+    surfaceContainerHigh = Color(0xFF2B2C29),
+    surfaceContainerHighest = Color(0xFF323330),
     surfaceTint = BrutalistDesignTokens.accentDark,
-    outline = Color(0xFFF4F2EC),
-    outlineVariant = Color(0xFF52504A),
+    outline = Color(0xFF82837A),
+    outlineVariant = Color(0xFF464741),
     inverseSurface = Color(0xFFF4F2EC),
     inverseOnSurface = Color(0xFF0B0B0B),
 )
 
 internal val BrutalistAmoledColors = BrutalistDarkColors.copy(
     background = Color.Black,
-    surface = Color(0xFF090909),
+    surface = Color(0xFF151613),
+    surfaceVariant = Color(0xFF20211E),
     surfaceDim = Color.Black,
+    surfaceBright = Color(0xFF2B2C29),
     surfaceContainerLowest = Color.Black,
-    surfaceContainerLow = Color(0xFF0A0A0A),
-    surfaceContainer = Color(0xFF0F0F0F),
-    surfaceContainerHigh = Color(0xFF161616),
-    surfaceContainerHighest = Color(0xFF1F1F1F),
+    surfaceContainerLow = Color(0xFF111210),
+    surfaceContainer = Color(0xFF191A17),
+    surfaceContainerHigh = Color(0xFF232421),
+    surfaceContainerHighest = Color(0xFF2B2C29),
 )
 
 internal val BrutalistLightColors = lightColorScheme(
@@ -350,7 +353,12 @@ fun SonoraTheme(
 ) {
     val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
     val isBrutalist = designStyle == DesignStyle.BRUTALIST
-    val tokens = if (isBrutalist) BrutalistDesignTokens else MidnightDesignTokens
+    val tokens = when {
+        isBrutalist && darkTheme && amoled -> BrutalistAmoledDesignTokens
+        isBrutalist && darkTheme -> BrutalistDarkDesignTokens
+        isBrutalist -> BrutalistDesignTokens
+        else -> MidnightDesignTokens
+    }
     CompositionLocalProvider(LocalDesignTokens provides tokens) {
         MaterialTheme(
             colorScheme = when {

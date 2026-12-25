@@ -10,6 +10,7 @@ import moe.susil.sonora.ui.theme.MidnightDesignTokens
 import moe.susil.sonora.ui.theme.DarkColors
 import moe.susil.sonora.ui.theme.LightColors
 import moe.susil.sonora.ui.theme.MidnightTokens
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -52,6 +53,23 @@ class MidnightThemeTest {
                     assertTrue(contrast(BrutalistDesignTokens.brutalistOnAccent(accent), accent) >= 4.5f)
                     assertTrue(contrast(BrutalistDesignTokens.brutalistReadableAccent(accent, surface), surface) >= 4.5f)
                 }
+            }
+        }
+    }
+
+    @Test
+    fun industrialSurfacesSeparateWithReadableGrayOutlines() {
+        assertEquals(Color.Black, BrutalistAmoledColors.background)
+        assertEquals(Color(0xFFF5F0E6), BrutalistLightColors.background)
+        assertEquals(Color(0xFF111111), BrutalistLightColors.outline)
+        for (scheme in listOf(BrutalistDarkColors, BrutalistAmoledColors)) {
+            assertTrue(scheme.surface.luminance() > scheme.background.luminance())
+            assertTrue(scheme.surfaceContainerHighest.luminance() > scheme.surface.luminance())
+            for (surface in listOf(scheme.background, scheme.surface, scheme.surfaceContainer,
+                scheme.surfaceContainerHigh, scheme.surfaceContainerHighest)) {
+                assertTrue(contrast(scheme.onSurface, surface) >= 4.5f)
+                assertTrue(contrast(scheme.onSurfaceVariant, surface) >= 4.5f)
+                assertTrue(contrast(scheme.outline, surface) >= 3f)
             }
         }
     }

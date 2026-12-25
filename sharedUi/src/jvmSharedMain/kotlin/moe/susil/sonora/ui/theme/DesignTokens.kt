@@ -46,6 +46,8 @@ data class SonoraDesignTokens(
     val shadowLight: Color,
     val quickMotionMs: Int,
     val standardMotionMs: Int,
+    /** The dark-only industrial treatment; paper and Midnight retain their existing accents. */
+    val mutedBrutalistAccents: Boolean = false,
 ) {
     val isBrutalist: Boolean get() = style == DesignStyle.BRUTALIST
 
@@ -74,7 +76,11 @@ data class SonoraDesignTokens(
 
     /** Rotating Dribbble Neo-Brutalist accent color for color-coded tiles, badges, and shadows. */
     fun brutalistAccentAt(index: Int, background: Color): Color {
-        val palette = if (background.luminance() >= 0.5f) BrutalistAccentsLight else BrutalistAccentsDark
+        val palette = when {
+            background.luminance() >= 0.5f -> BrutalistAccentsLight
+            mutedBrutalistAccents -> BrutalistIndustrialAccents
+            else -> BrutalistAccentsDark
+        }
         return palette[Math.floorMod(index, palette.size)]
     }
 
@@ -83,12 +89,15 @@ data class SonoraDesignTokens(
         if (background.luminance() >= 0.5f) {
             BrutalistPastelFillsLight[Math.floorMod(index, BrutalistPastelFillsLight.size)]
         } else {
-            BrutalistDarkCardSurface
+            if (mutedBrutalistAccents) BrutalistIndustrialCardSurface else BrutalistDarkCardSurface
         }
 
-    /** Color-coded neon offset shadow in dark mode (*Bacancy* style); solid ink shadow in light paper mode. */
-    fun brutalistShadowAt(index: Int, background: Color): Color =
-        if (background.luminance() >= 0.5f) shadowLight else brutalistAccentAt(index, background)
+    /** Paper keeps its hard ink shadow; Industrial uses a restrained colour seam. */
+    fun brutalistShadowAt(index: Int, background: Color): Color = when {
+        background.luminance() >= 0.5f -> shadowLight
+        mutedBrutalistAccents -> brutalistAccentAt(index, background).copy(alpha = 0.16f)
+        else -> brutalistAccentAt(index, background)
+    }
 
     /** Readable ink on saturated fills, using actual contrast rather than luminance alone. */
     fun brutalistOnAccent(accent: Color): Color {
@@ -110,15 +119,22 @@ data class SonoraDesignTokens(
     /** Folding is a layout, not a glass effect. Keep it on for the flat Brutalist chrome. */
     fun foldingNavigationEnabled(glassActive: Boolean): Boolean = glassActive || isBrutalist
 
-    /** Vibrant Dribbble Neo-Brutalist button pop colors (shared across buttons & pills). */
-    val brutalistPink: Color get() = Color(0xFFFF5CA8)
-    val brutalistSky: Color get() = Color(0xFF38BDF8)
-    val brutalistYellow: Color get() = Color(0xFFFFE600)
-    fun brutalistMint(background: Color): Color =
-        if (background.luminance() >= 0.5f) Color(0xFF37E58E) else Color(0xFFB6FF3B)
+    /** Paper keeps its punchy colours; Industrial uses soft highlights sparingly. */
+    val brutalistPink: Color
+        get() = if (mutedBrutalistAccents) Color(0xFFD8A7BB) else Color(0xFFFF5CA8)
+    val brutalistSky: Color
+        get() = if (mutedBrutalistAccents) Color(0xFF9DC5DD) else Color(0xFF38BDF8)
+    val brutalistYellow: Color
+        get() = if (mutedBrutalistAccents) Color(0xFFE5D28D) else Color(0xFFFFE600)
+    fun brutalistMint(background: Color): Color = when {
+        background.luminance() >= 0.5f -> Color(0xFF37E58E)
+        mutedBrutalistAccents -> Color(0xFFA8CBA7)
+        else -> Color(0xFFB6FF3B)
+    }
 }
 
 private val BrutalistDarkCardSurface = Color(0xFF151515)
+private val BrutalistIndustrialCardSurface = Color(0xFF20211E)
 
 private val BrutalistAccentsLight = listOf(
     Color(0xFFFFE600), // Canary yellow
@@ -147,6 +163,16 @@ private val BrutalistAccentsDark = listOf(
     Color(0xFFA78BFA), // Electric violet
 )
 
+/** Quiet but distinct accents for dark surfaces and active navigation tabs. */
+private val BrutalistIndustrialAccents = listOf(
+    Color(0xFFF4F2EC), // Warm white
+    Color(0xFFA8CBA7), // Sage
+    Color(0xFFE5D28D), // Butter
+    Color(0xFF9DC5DD), // Soft sky
+    Color(0xFFD8A7BB), // Dusty rose
+    Color(0xFFBCB2DB), // Lavender
+)
+
 val MidnightDesignTokens = SonoraDesignTokens(
     style = DesignStyle.MIDNIGHT,
     artworkRadius = MidnightTokens.artworkRadius,
@@ -168,9 +194,8 @@ val MidnightDesignTokens = SonoraDesignTokens(
 )
 
 /**
- * Chunky Dribbble-style Neo-Brutalism:
- * - Light mode: raw cream paper, heavy ink borders, flat pastel cards, solid black offset shadows.
- * - Dark mode: matte black, bone ink borders, vivid neon accents & color-coded offset shadows.
+ * The original paper treatment: cream surfaces, heavy ink outlines, pastel
+ * cards, hard black shadows. Dark and AMOLED use the variant below.
  * Zero live blur everywhere.
  */
 val BrutalistDesignTokens = SonoraDesignTokens(
@@ -192,6 +217,19 @@ val BrutalistDesignTokens = SonoraDesignTokens(
     shadowLight = Color(0xFF111111),
     quickMotionMs = 90,
     standardMotionMs = 120,
+)
+
+/** Keep the shape language and behavior, but avoid inverting paper's heavy ink outlines. */
+val BrutalistDarkDesignTokens = BrutalistDesignTokens.copy(
+    borderWidth = 1.dp,
+    hardShadowOffset = 2.dp,
+    shadowDark = Color(0xFF050605).copy(alpha = 0.75f),
+    mutedBrutalistAccents = true,
+)
+
+/** A true-black page gets its depth from charcoal surfaces, not a white drop shadow. */
+val BrutalistAmoledDesignTokens = BrutalistDarkDesignTokens.copy(
+    hardShadowOffset = 1.dp,
 )
 
 val LocalDesignTokens = compositionLocalOf { MidnightDesignTokens }

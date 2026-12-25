@@ -1,6 +1,7 @@
 package moe.susil.sonora.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,6 +22,34 @@ class BrutalistDesignTokensTest {
         assertEquals(Color(0xFF111111), tokens.accentLight)
         for (surface in surfaces) {
             assertTrue(midnightContrast(tokens.brandAccent(surface), surface) >= 4.5f)
+        }
+    }
+
+    @Test
+    fun darkVariantsSoftenChromeWithoutChangingPaperOrPlaybackTokens() {
+        val paper = Color(0xFFF5F0E6)
+        assertEquals(2.dp, tokens.borderWidth)
+        assertEquals(4.dp, tokens.hardShadowOffset)
+        assertEquals(Color(0xFFFFE600), tokens.brutalistAccentAt(0, paper))
+        assertFalse(tokens.mutedBrutalistAccents)
+
+        for (dark in listOf(BrutalistDarkDesignTokens, BrutalistAmoledDesignTokens)) {
+            assertTrue(dark.isBrutalist)
+            assertTrue(dark.mutedBrutalistAccents)
+            assertEquals(1.dp, dark.borderWidth)
+            assertTrue(dark.hardShadowOffset < tokens.hardShadowOffset)
+            assertEquals(tokens.accentDark, dark.accentDark)
+            assertEquals(tokens.cardRadius, dark.cardRadius)
+            assertTrue(dark.reduceDynamicBlur(false))
+            for (surface in listOf(Color.Black, Color(0xFF101110), Color(0xFF20211E))) {
+                val fills = (0..5).map { dark.brutalistAccentAt(it, surface) } +
+                    listOf(dark.brutalistPink, dark.brutalistSky, dark.brutalistYellow, dark.brutalistMint(surface))
+                for (fill in fills) {
+                    assertTrue(midnightContrast(dark.brutalistOnAccent(fill), fill) >= 4.5f)
+                    assertTrue(midnightContrast(dark.brutalistReadableAccent(fill, surface), surface) >= 4.5f)
+                }
+                assertTrue(dark.brutalistShadowAt(0, surface).alpha < 0.25f)
+            }
         }
     }
 
