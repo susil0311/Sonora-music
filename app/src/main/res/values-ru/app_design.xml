@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">Дизайн приложения</string>
+    <string name="app_design_midnight_description">Мягкие углы, атмосферные поверхности</string>
+    <string name="app_design_brutalist_description">Чёткие углы, сплошные поверхности</string>
+    <string name="app_design_midnight_only">Доступно в дизайне Midnight</string>
+</resources>

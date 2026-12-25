@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">アプリデザイン</string>
+    <string name="app_design_midnight_description">柔らかな角と雰囲気のある画面</string>
+    <string name="app_design_brutalist_description">シャープな角と単色の画面</string>
+    <string name="app_design_midnight_only">Midnight デザインで利用可能</string>
+</resources>

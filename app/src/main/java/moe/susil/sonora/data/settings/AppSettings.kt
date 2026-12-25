@@ -1,5 +1,6 @@
 package moe.susil.sonora.data.settings
 
+import moe.susil.sonora.ui.theme.AppDesign
 import moe.susil.sonora.data.model.HomeLayout
 import moe.susil.sonora.data.webdav.update
 import moe.susil.sonora.ui.components.VideoThumbnails
@@ -516,6 +517,7 @@ object AppSettings {
     /** What Karaoke is doing, for the button; written by the playback service. */
     val karaokeStatus = MutableStateFlow(moe.susil.sonora.ui.player.KaraokeStatus.Off)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
+    val appDesign = MutableStateFlow(AppDesign.MIDNIGHT)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
@@ -1371,6 +1373,7 @@ object AppSettings {
             bass = prefs.getFloat(KEY_KARAOKE_BASS, 1f).coerceIn(0f, 1f),
             other = prefs.getFloat(KEY_KARAOKE_OTHER, 1f).coerceIn(0f, 1f),
         )
+        appDesign.value = AppDesign.fromStored(prefs.getString(KEY_APP_DESIGN, null))
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)
@@ -1952,6 +1955,11 @@ object AppSettings {
     fun setLockScreenKeepAwake(value: Boolean) {
         lockScreenKeepAwake.value = value
         prefs.edit().putBoolean(KEY_LOCK_SCREEN_KEEP_AWAKE, value).apply()
+    }
+
+    fun setAppDesign(value: AppDesign) {
+        appDesign.value = value
+        prefs.edit().putString(KEY_APP_DESIGN, value.name).apply()
     }
 
     fun setThemeMode(value: ThemeMode) {
@@ -3036,6 +3044,7 @@ object AppSettings {
     private const val KEY_KARAOKE_DRUMS = "karaoke_drums_level"
     private const val KEY_KARAOKE_BASS = "karaoke_bass_level"
     private const val KEY_KARAOKE_OTHER = "karaoke_other_level"
+    private const val KEY_APP_DESIGN = "app_design"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_AUTOPLAY = "autoplay"

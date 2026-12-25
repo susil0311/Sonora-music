@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.LocalAppDesign
+import moe.susil.sonora.ui.theme.AppDesign
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.R
 
@@ -355,7 +357,10 @@ fun MiniPlayer(
         reduceMotion = reduceAnimation || lightweightMotion,
     )
     // Restore the original adaptive capsule radius.
-    val shape = RoundedCornerShape(percent = 50)
+    val design = LocalAppDesign.current
+    val brutalist = design == AppDesign.BRUTALIST
+    val artCorner = design.radius(ART_CORNER)
+    val shape = if (brutalist) RoundedCornerShape(2.dp) else RoundedCornerShape(percent = 50)
     Box(
         modifier = modifier
             .padding(horizontal = BAR_GUTTER)
@@ -375,7 +380,7 @@ fun MiniPlayer(
             )
             .clip(shape)
             .then(
-                if (reduceDynamicBlur) {
+                if (brutalist || reduceDynamicBlur) {
                     Modifier.background(MaterialTheme.colorScheme.surface)
                 } else {
                     Modifier.optimizedHazeEffect(
@@ -384,7 +389,7 @@ fun MiniPlayer(
                     )
                 },
             )
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .border(if (brutalist) 1.dp else .5.dp, if (brutalist) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant, shape)
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
             // its own confirmation. The glyphs on it still buzz.
@@ -410,9 +415,9 @@ fun MiniPlayer(
             Box(
                 modifier = Modifier
                     .size(width = artWidth, height = MidnightTokens.miniPlayerArtworkSize)
-                    .playerDockArt(dock, ART_CORNER)
-                    .clip(RoundedCornerShape(ART_CORNER))
-                    .thumbnailBorder(RoundedCornerShape(ART_CORNER))
+                    .playerDockArt(dock, artCorner)
+                    .clip(RoundedCornerShape(artCorner))
+                    .thumbnailBorder(RoundedCornerShape(artCorner))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 MiniPlayerArtwork(song, autoMixArtwork, reduceMotion = reduceAnimation || lightweightMotion)
@@ -474,7 +479,7 @@ fun MiniPlayer(
                         playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
                         pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
                         contentDescription = actionLabel,
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = if (brutalist) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(GLYPH_SIZE),
                     )
                 }

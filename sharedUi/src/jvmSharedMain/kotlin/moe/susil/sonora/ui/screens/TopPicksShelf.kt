@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.appDesignShape
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -146,7 +147,8 @@ private const val TOP_PICK_FRACTION = 0.60f
 /** Held back on a tablet, so a card doesn't blow up into a poster. */
 private val TOP_PICK_MAX_WIDTH = 280.dp
 
-private val TopPickShape = RoundedCornerShape(MidnightTokens.cardRadius)
+private val TopPickShape: RoundedCornerShape
+    @Composable get() = appDesignShape(MidnightTokens.cardRadius)
 
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
@@ -1640,8 +1642,8 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
-                .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius)),
+                .clip(appDesignShape(MidnightTokens.artworkRadius))
+                .thumbnailBorder(appDesignShape(MidnightTokens.artworkRadius)),
         ) {
             // Still. A shelf of tiles each breathing on its own loop kept the
             // page under the glass bars redrawing — and the bars' blur with

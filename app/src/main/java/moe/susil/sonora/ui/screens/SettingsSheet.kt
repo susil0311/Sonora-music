@@ -1,5 +1,10 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.AppDesign
+import moe.susil.sonora.ui.theme.LocalAppDesign
+import moe.susil.sonora.ui.theme.appDesignShape
+import moe.susil.sonora.ui.components.AppDesignPicker
+
 import moe.susil.sonora.ui.components.PAGE_GUTTER
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.border
@@ -257,7 +262,7 @@ fun SettingsScreen(
     var showLyricsStyle by remember { mutableStateOf(false) }
     if (showLyricsStyle && lyricsStyle != null) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = appDesignShape(MidnightTokens.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showLyricsStyle = false },
             title = { Text(stringResource(R.string.lyrics_appearance_title)) },
@@ -322,6 +327,8 @@ fun SettingsScreen(
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
+    val appDesign by AppSettings.appDesign.collectAsStateWithLifecycle()
+    val brutalist = appDesign == AppDesign.BRUTALIST
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
@@ -384,7 +391,7 @@ fun SettingsScreen(
     var showRecommendationExclusions by remember { mutableStateOf(false) }
     if (showRecommendationExclusions) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = appDesignShape(MidnightTokens.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showRecommendationExclusions = false },
             title = { Text(stringResource(R.string.manage_recommendation_exclusions)) },
@@ -1446,6 +1453,15 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
+            val designTitle = stringResource(R.string.app_design)
+            row(designTitle, "design", "style", "midnight", "brutalist") {
+                SettingsRow(icon = SfIcons.Apps, title = designTitle)
+                AppDesignPicker(
+                    selected = appDesign,
+                    onSelect = AppSettings::setAppDesign,
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode", "amoled", "oled", "pure black") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
@@ -1554,18 +1570,20 @@ fun SettingsScreen(
                     icon = SfIcons.AutoAwesome,
                     title = liquidGlassTitle,
                     subtitle = stringResource(
-                        if (liquidGlassSupported) {
+                        if (brutalist) {
+                            R.string.app_design_midnight_only
+                        } else if (liquidGlassSupported) {
                             R.string.liquid_glass_subtitle
                         } else {
                             R.string.liquid_glass_unavailable
                         },
                     ),
-                    enabled = liquidGlassSupported,
+                    enabled = liquidGlassSupported && !brutalist,
                     trailing = {
                         IosSwitch(
-                            checked = liquidGlass,
+                            checked = liquidGlass && !brutalist,
                             onCheckedChange = AppSettings::setLiquidGlass,
-                            enabled = liquidGlassSupported,
+                            enabled = liquidGlassSupported && !brutalist,
                         )
                     },
                     onClick = { AppSettings.setLiquidGlass(!liquidGlass) },
@@ -1575,7 +1593,7 @@ fun SettingsScreen(
             // while Liquid Glass is on: they qualify the glass rather than standing
             // on their own. Progressive Blur has its own switch because it costs
             // frames of its own. Reduce dynamic blur turns it off.
-            if (liquidGlass && liquidGlassSupported) {
+            if (liquidGlass && liquidGlassSupported && !brutalist) {
                 val glassPerformanceTitle = stringResource(R.string.glass_performance)
                 row(glassPerformanceTitle, "glass", "performance", "refraction", "frosted", "lag", divided = false) {
                     SettingsSubRow(
@@ -1674,11 +1692,12 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = SfIcons.Gradient,
                     title = playerThemeTitle,
-                    subtitle = playerTheme.description(),
+                    subtitle = if (brutalist) stringResource(R.string.app_design_midnight_only) else playerTheme.description(),
                 )
                 SegmentedControl(
                     options = PlayerTheme.entries.map { it.localizedLabel() },
-                    selectedIndex = PlayerTheme.entries.indexOf(playerTheme),
+                    selectedIndex = PlayerTheme.entries.indexOf(if (brutalist) PlayerTheme.SIMPLE else playerTheme),
+                    enabled = !brutalist,
                     onSelect = { AppSettings.setPlayerTheme(PlayerTheme.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
@@ -2626,7 +2645,7 @@ fun SettingsScreen(
     // Everything in the Cached songs folder goes with it, so say so first.
     if (confirmClearSongCache) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = appDesignShape(MidnightTokens.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmClearSongCache = false },
             title = { Text(stringResource(R.string.clear_song_cache_title)) },
@@ -2653,7 +2672,7 @@ fun SettingsScreen(
     // download their models again.
     if (confirmDeleteAutomixModel) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = appDesignShape(MidnightTokens.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmDeleteAutomixModel = false },
             title = { Text(stringResource(R.string.automix_model_delete_title)) },
@@ -2688,7 +2707,7 @@ fun SettingsScreen(
     // thrown away, and that is true whichever file gets picked.
     if (confirmImport) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = appDesignShape(MidnightTokens.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmImport = false },
             title = { Text(stringResource(R.string.import_backup_title)) },
@@ -2713,7 +2732,7 @@ fun SettingsScreen(
 
     if (showPerformanceWarning) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = appDesignShape(MidnightTokens.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPerformanceWarning = false },
             title = { Text(stringResource(R.string.high_performance_before_enabling)) },
@@ -2744,7 +2763,7 @@ fun SettingsScreen(
 
     if (showPerformanceConfirmation) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = appDesignShape(MidnightTokens.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPerformanceConfirmation = false },
             title = { Text(stringResource(R.string.enable_high_performance_title)) },
@@ -2770,7 +2789,7 @@ fun SettingsScreen(
     if (showListenBrainzTokenDialog) {
         var tokenInput by remember { mutableStateOf(listenBrainzToken) }
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = appDesignShape(MidnightTokens.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showListenBrainzTokenDialog = false },
             title = { Text(stringResource(R.string.listenbrainz_token)) },
@@ -2805,7 +2824,7 @@ fun SettingsScreen(
         var lastfmError by remember { mutableStateOf<String?>(null) }
         var lastfmLoading by remember { mutableStateOf(false) }
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = appDesignShape(MidnightTokens.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { if (!lastfmLoading) showLastfmLoginDialog = false },
             title = { Text(stringResource(R.string.lastfm_login)) },
@@ -3012,7 +3031,7 @@ internal fun AccountCard(
                 } else {
                     Modifier
                         .padding(horizontal = GROUP_INSET)
-                        .clip(GroupShape)
+                        .clip(appDesignShape(MidnightTokens.cardRadius))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 },
             )
@@ -3361,9 +3380,13 @@ internal fun SettingsGroup(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
-            .clip(GroupShape)
+            .clip(appDesignShape(MidnightTokens.cardRadius))
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .75f), GroupShape),
+            .border(
+                if (LocalAppDesign.current == AppDesign.BRUTALIST) 1.dp else .75.dp,
+                if (LocalAppDesign.current == AppDesign.BRUTALIST) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .75f),
+                appDesignShape(MidnightTokens.cardRadius),
+            ),
     ) {
         content()
     }

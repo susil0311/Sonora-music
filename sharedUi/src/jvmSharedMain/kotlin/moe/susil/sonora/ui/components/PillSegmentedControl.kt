@@ -1,5 +1,9 @@
 package moe.susil.sonora.ui.components
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+
+import moe.susil.sonora.ui.theme.AppDesign
+import moe.susil.sonora.ui.theme.LocalAppDesign
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -78,7 +82,8 @@ fun PillSegmentedControl(
     val measurer = rememberTextMeasurer()
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val pillColor = if (light) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerHighest
+    val brutalist = LocalAppDesign.current == AppDesign.BRUTALIST
+    val pillColor = if (brutalist) MaterialTheme.colorScheme.primary else if (light) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerHighest
     val labelColor = MaterialTheme.colorScheme.onSurface
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val selected = selectedIndex.takeIf { it in options.indices }
@@ -86,7 +91,7 @@ fun PillSegmentedControl(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .clip(TrackShape)
+            .clip(if (brutalist) RoundedCornerShape(2.dp) else TrackShape)
             .background(trackColor),
     ) {
         val inset = with(density) { TRACK_PADDING.toPx() }
@@ -108,7 +113,7 @@ fun PillSegmentedControl(
         val starts = widths.runningFold(inset) { start, width -> start + width }
         val contentWidth = if (scrolls) needed + inset * 2f else viewport
 
-        val motion: AnimationSpec<Float> = if (reduceAnimation) snap() else spring(PILL_DAMPING, Spring.StiffnessMediumLow)
+        val motion: AnimationSpec<Float> = if (brutalist || reduceAnimation) snap() else spring(PILL_DAMPING, Spring.StiffnessMediumLow)
         val pillStart by animateFloatAsState(selected?.let(starts::get) ?: 0f, motion, label = "segmentStart")
         val pillWidth by animateFloatAsState(selected?.let(widths::get) ?: 0f, motion, label = "segmentWidth")
 
@@ -162,7 +167,7 @@ fun PillSegmentedControl(
                                     placeable.place(pillStart.roundToInt(), 0)
                                 }
                             }
-                            .clip(PillShape)
+                            .clip(if (brutalist) RoundedCornerShape(2.dp) else PillShape)
                             .background(pillColor),
                     )
                 }
@@ -193,7 +198,7 @@ fun PillSegmentedControl(
                         Text(
                             text = label,
                             style = style,
-                            color = if (index in disabled) labelColor.copy(alpha = DISABLED_LABEL_ALPHA) else labelColor,
+                            color = (if (brutalist && index == selected) MaterialTheme.colorScheme.onPrimary else labelColor).let { if (!enabled || index in disabled) it.copy(alpha = DISABLED_LABEL_ALPHA) else it },
                             maxLines = 1,
                             softWrap = false,
                         )

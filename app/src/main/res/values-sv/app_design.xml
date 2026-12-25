@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">Appdesign</string>
+    <string name="app_design_midnight_description">Mjuka kanter, stämningsfulla ytor</string>
+    <string name="app_design_brutalist_description">Skarpa kanter, solida ytor</string>
+    <string name="app_design_midnight_only">Tillgängligt i Midnight-designen</string>
+</resources>

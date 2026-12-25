@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">Design do app</string>
+    <string name="app_design_midnight_description">Cantos suaves, superfícies envolventes</string>
+    <string name="app_design_brutalist_description">Cantos definidos, superfícies sólidas</string>
+    <string name="app_design_midnight_only">Disponível no design Midnight</string>
+</resources>

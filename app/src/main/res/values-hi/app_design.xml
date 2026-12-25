@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">ऐप डिज़ाइन</string>
+    <string name="app_design_midnight_description">मुलायम किनारे, आकर्षक सतहें</string>
+    <string name="app_design_brutalist_description">तीखे किनारे, ठोस सतहें</string>
+    <string name="app_design_midnight_only">Midnight डिज़ाइन में उपलब्ध</string>
+</resources>

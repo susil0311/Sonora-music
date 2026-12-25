@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.player
 
+import moe.susil.sonora.ui.theme.AppDesign
+import moe.susil.sonora.ui.theme.LocalAppDesign
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
@@ -638,9 +640,6 @@ private class DockFrame {
  */
 private class LandscapeDockPose(val left: Float, val top: Float, val scale: Float)
 
-/** The placeholder tile's corners — one shape, not a new one every frame it moves. */
-private val TileShape = RoundedCornerShape(8.dp)
-
 /** The endpoint of the ordinary sleeve, not the animated clip's current share. */
 internal fun autoMixStaticSleeveShare(fullBleed: Boolean, settledShare: Float, revealing: Boolean): Float =
     if (!revealing) settledShare else if (fullBleed) 1f else 0f
@@ -1239,7 +1238,11 @@ fun NowPlayingScreen(
     // request is rebuilt on each pass and so would not be skipped.
     val canvasCover = remember(canvas?.url) { mutableFloatStateOf(if (promotedCanvas?.incomingReady == true) 1f else 0f) }
     // What the main player stands on — see [PlayerTheme].
-    val playerTheme by PlayerSettings.playerTheme.collectAsStateWithLifecycle()
+    val design = LocalAppDesign.current
+    val brutalist = design == AppDesign.BRUTALIST
+    val tileShape = remember(design) { RoundedCornerShape(design.radius(8.dp)) }
+    val storedPlayerTheme by PlayerSettings.playerTheme.collectAsStateWithLifecycle()
+    val playerTheme = if (brutalist) PlayerTheme.SIMPLE else storedPlayerTheme
     // Both meshes follow a playing clip's colours. The blurred still cover has
     // nothing to re-tint, and each read is a GPU readback.
     val tintsOffClip = playerTheme != PlayerTheme.SIMPLE
@@ -2156,7 +2159,7 @@ fun NowPlayingScreen(
     // full-bleed banner: that is the phone's player at a tablet's width, and
     // it stands on the player theme's own backdrop, as the phone's does. Nor
     // under the legacy mesh, which is the whole backdrop everywhere.
-    val tabletArtworkBackdrop = tabletSizedPlayer(windowWidth) && !heroMode &&
+    val tabletArtworkBackdrop = !brutalist && tabletSizedPlayer(windowWidth) && !heroMode &&
         playerTheme != PlayerTheme.LEGACY
     // Owned by the song-level player composition, not by any one screen state.
     // Opening lyrics/queue, and rotating into or out of landscape, therefore
@@ -2171,8 +2174,8 @@ fun NowPlayingScreen(
         artPx = ART_PX,
         seed = blurSeed,
         currentSelectionOnly = ambient.direct != null,
-        prepare = playerTheme == PlayerTheme.SIMPLE || landscape || tabletArtworkBackdrop ||
-            lyricsOpen || queueOpen || playerPrewarmStage >= 1,
+        prepare = !brutalist && (playerTheme == PlayerTheme.SIMPLE || landscape || tabletArtworkBackdrop ||
+            lyricsOpen || queueOpen || playerPrewarmStage >= 1),
     )
     val blurMix = ambient.mixFor(blurSeed != null)
     val heldBlurAvailable = remember(blurMix) {
@@ -2431,7 +2434,8 @@ fun NowPlayingScreen(
     val reportLiveCanvas by rememberUpdatedState(onLiveCanvasChanged)
     LaunchedEffect(spotifyCanvasPresentation) { reportLiveCanvas(spotifyCanvasPresentation) }
     DisposableEffect(Unit) { onDispose { reportLiveCanvas(false) } }
-    val frostOff by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val storedFrostOff by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val frostOff = brutalist || storedFrostOff
     val frost = if (frostOff) null else PlayerPlatform.host.rememberPlayerFrost()
     FrostedPlayerFrame(
         modifier = modifier,
@@ -2439,7 +2443,7 @@ fun NowPlayingScreen(
         // controls. On over a Canvas: the controls only show with its dim and
         // glass deck up, so the glyphs blend into the blurred, darkened clip.
         // And off everywhere with "Disable blend effects".
-        chrome = !disableBlendEffects && !videoFullscreen,
+        chrome = !brutalist && !disableBlendEffects && !videoFullscreen,
         softened = !spotifyCanvasPresentation &&
             (playerTheme == PlayerTheme.DEFAULT || playerTheme == PlayerTheme.LEGACY),
         frost = frost,
@@ -2534,6 +2538,7 @@ fun NowPlayingScreen(
             val landscapeClipLive = canvas != null && canvasRendered && canvasOwnsAmbient
             val landscapeBlurAlpha by animateFloatAsState(
                 targetValue = when {
+                    brutalist -> 0f
                     !landscapeThemedBackdrop -> 1f
                     landscapeLegacyBackdrop -> 0f
                     panelOpen && blurAvailable && !landscapeClipLive -> 1f
@@ -2594,10 +2599,10 @@ fun NowPlayingScreen(
                 if (landscapeFullBleed) {
                     RectangleShape
                 } else if (dock == null || t >= 1f) {
-                    dockFrame.cornerShape(LANDSCAPE_ART_CORNER)
+                    dockFrame.cornerShape(design.radius(LANDSCAPE_ART_CORNER))
                 } else {
                     val scale = landscapeDockPose()?.scale?.takeIf { it > 0f } ?: 1f
-                    dockFrame.cornerShape(lerp(dock.miniArtCorner(), LANDSCAPE_ART_CORNER, dockGrowth(t)) / scale)
+                    dockFrame.cornerShape(lerp(dock.miniArtCorner(), design.radius(LANDSCAPE_ART_CORNER), dockGrowth(t)) / scale)
                 }
             }
 
@@ -2611,7 +2616,9 @@ fun NowPlayingScreen(
                     background = { backgroundModifier ->
                         // The whole screen is the sheets' frost source: there is
                         // no full-bleed banner here to be it instead.
-                        if (!landscapeThemedBackdrop) {
+                        if (brutalist) {
+                            Box(backgroundModifier.background(Color.Black))
+                        } else if (!landscapeThemedBackdrop) {
                             fullArtworkBlurContent(
                                 backgroundModifier
                                     .recordBackdrop(backdropLayer)
@@ -3056,7 +3063,7 @@ fun NowPlayingScreen(
                 val artworkMeshBackdrop = !tabletArtworkBackdrop && playerTheme == PlayerTheme.DEFAULT
                 val fullArtworkBackdropAlpha by animateFloatAsState(
                     targetValue = if (
-                        !legacyMeshBackdrop &&
+                        !brutalist && !legacyMeshBackdrop &&
                         (tabletArtworkBackdrop || blurAvailable) &&
                         (!spotifyCanvasPresentation || lyricsOpen || queueOpen) &&
                         (!artworkMeshBackdrop || lyricsOpen || queueOpen)
@@ -3073,6 +3080,7 @@ fun NowPlayingScreen(
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .then(if (brutalist) Modifier.background(Color.Black) else Modifier)
                         .recordBackdrop(backdropLayer)
                         .hazeSource(playerHaze, zIndex = -1f),
                 ) {
@@ -3128,7 +3136,7 @@ fun NowPlayingScreen(
                             },
                         )
                     }
-                    fullArtworkBlurContent(
+                    if (!brutalist) fullArtworkBlurContent(
                         Modifier
                             .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
                             .graphicsLayer { alpha = fullArtworkBackdropAlpha },
@@ -3159,7 +3167,7 @@ fun NowPlayingScreen(
                                         scaleY = artScale
                                         translationX = swipeSettle.value
                                         shadowElevation = 10.dp.toPx()
-                                        shape = TileShape
+                                        shape = tileShape
                                         clip = true
                                     }
                                 }
@@ -3973,7 +3981,7 @@ fun NowPlayingScreen(
                         // it docks.
                         fun sleeveShown(): Float = bannerShown() * dockT()
                         fun sleeveCorner(): Dp {
-                            val corner = 8.dp * (1f - sleeveShown())
+                            val corner = design.radius(8.dp) * (1f - sleeveShown())
                             val t = dockT()
                             return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, dockGrowth(t))
                         }
@@ -4150,7 +4158,7 @@ fun NowPlayingScreen(
                                         // Its own corners only once it is smaller than
                                         // the sleeve; as the whole card it takes the
                                         // sleeve's clip, as it always did.
-                                        shape = TileShape
+                                        shape = tileShape
                                         clip = share > 0f
                                     }
                                     .drawWithContent {

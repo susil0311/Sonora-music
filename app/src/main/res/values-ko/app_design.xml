@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">앱 디자인</string>
+    <string name="app_design_midnight_description">부드러운 모서리, 분위기 있는 표면</string>
+    <string name="app_design_brutalist_description">뾰족한 모서리, 단색 표면</string>
+    <string name="app_design_midnight_only">Midnight 디자인에서 사용 가능</string>
+</resources>

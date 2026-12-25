@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">ดีไซน์แอป</string>
+    <string name="app_design_midnight_description">ขอบโค้งมน พื้นผิวมีบรรยากาศ</string>
+    <string name="app_design_brutalist_description">ขอบคม พื้นผิวสีทึบ</string>
+    <string name="app_design_midnight_only">ใช้ได้ในดีไซน์ Midnight</string>
+</resources>

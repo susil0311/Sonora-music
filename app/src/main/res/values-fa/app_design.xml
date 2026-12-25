@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">طراحی برنامه</string>
+    <string name="app_design_midnight_description">لبه‌های نرم، سطوح با حال‌وهوا</string>
+    <string name="app_design_brutalist_description">لبه‌های تیز، سطوح یکدست</string>
+    <string name="app_design_midnight_only">در طراحی Midnight موجود است</string>
+</resources>

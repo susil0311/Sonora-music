@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.AppDesign
+import moe.susil.sonora.ui.theme.LocalAppDesign
 import moe.susil.sonora.ui.theme.MidnightTokens
 
 import androidx.compose.animation.animateColorAsState
@@ -190,7 +192,8 @@ fun FloatingBottomBar(
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
 ) {
-    val pillShape = RoundedCornerShape(percent = 50)
+    val brutalist = LocalAppDesign.current == AppDesign.BRUTALIST
+    val pillShape = if (brutalist) RoundedCornerShape(2.dp) else RoundedCornerShape(percent = 50)
     val container = MaterialTheme.colorScheme.surface
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
@@ -200,7 +203,7 @@ fun FloatingBottomBar(
     // their target leaves the tap itself instant rather than eased.
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val glassSpec: AnimationSpec<Float> = when {
-        reduceAnimation -> snap()
+        brutalist || reduceAnimation -> snap()
         lightweightMotion -> tween(145)
         else -> GlassSpring
     }
@@ -256,7 +259,7 @@ fun FloatingBottomBar(
             .fillMaxWidth()
             .clip(pillShape)
             .then(
-                if (reduceDynamicBlur) {
+                if (brutalist || reduceDynamicBlur) {
                     Modifier.background(container)
                 } else if (useGlass) {
                     Modifier.liquidGlass(shape = pillShape)
@@ -267,10 +270,10 @@ fun FloatingBottomBar(
                     )
                 },
             )
-            .border(GLASS_EDGE_WIDTH, if (useGlass && !reduceDynamicBlur) glassEdgeColor() else MaterialTheme.colorScheme.outlineVariant, pillShape)
+            .border(GLASS_EDGE_WIDTH, if (brutalist) MaterialTheme.colorScheme.outline else if (useGlass && !reduceDynamicBlur) glassEdgeColor() else MaterialTheme.colorScheme.outlineVariant, pillShape)
             .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
     ) {
-        if (tabWidthPx > 0f) {
+        if (!brutalist && tabWidthPx > 0f) {
             Box(
                 modifier = Modifier
                     .width(with(density) { tabWidthPx.toDp() })
@@ -280,7 +283,7 @@ fun FloatingBottomBar(
                         // recomposing the entire navigation bar during motion.
                         val offset = animatedPillOffset.value
                         translationX = offset
-                        val lag = if (!lightweightMotion && tabStepPx > 0f) {
+                        val lag = if (!brutalist && !lightweightMotion && tabStepPx > 0f) {
                             (abs(pillTargetPx - offset) / tabStepPx).coerceIn(0f, 1f)
                         } else 0f
                         // Around its own centre, so the indicator draws out
@@ -292,7 +295,7 @@ fun FloatingBottomBar(
                         scaleY = 1f - lag * STRETCH * SQUASH
                     }
                     .clip(pillShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (brutalist) 1f else 0.14f)),
             )
         }
 
@@ -388,20 +391,22 @@ private fun BottomBarItem(
     )
     val haptics = rememberHaptics()
     val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val brutalist = LocalAppDesign.current == AppDesign.BRUTALIST
     val tint by animateColorAsState(
         targetValue = if (selected) {
-            selectedTint ?: MidnightTokens.brandAccent(MaterialTheme.colorScheme.surface)
+            if (brutalist) MaterialTheme.colorScheme.onPrimary else selectedTint ?: MidnightTokens.brandAccent(MaterialTheme.colorScheme.surface)
         } else {
             unselectedTint ?: MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs),
+        animationSpec = if (brutalist || reduced) snap() else tween(MidnightTokens.quickMotionMs),
         label = "tabTint",
     )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(if (brutalist) RoundedCornerShape(2.dp) else RoundedCornerShape(percent = 50))
+            .then(if (brutalist && selected) Modifier.background(MaterialTheme.colorScheme.primary) else Modifier)
             .semantics {
                 this.selected = selected
                 this.role = Role.Tab

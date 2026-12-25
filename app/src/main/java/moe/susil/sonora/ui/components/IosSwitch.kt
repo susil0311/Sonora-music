@@ -1,5 +1,9 @@
 package moe.susil.sonora.ui.components
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+
+import moe.susil.sonora.ui.theme.LocalAppDesign
+import moe.susil.sonora.ui.theme.AppDesign
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -51,6 +55,8 @@ fun IosSwitch(
     enabled: Boolean = true,
     @Suppress("UNUSED_PARAMETER") colors: SwitchColors? = null,
 ) {
+    val brutalist = LocalAppDesign.current == AppDesign.BRUTALIST
+    val shape = if (brutalist) RoundedCornerShape(2.dp) else CircleShape
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val interaction = remember { MutableInteractionSource() }
@@ -102,7 +108,7 @@ fun IosSwitch(
                 },
             )
             .size(TrackWidth, TrackHeight)
-            .clip(CircleShape)
+            .clip(shape)
             .background(track),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -118,8 +124,8 @@ fun IosSwitch(
                     scaleX = stretch
                 }
                 .size(ThumbWidth, ThumbHeight)
-                .shadow(1.dp, CircleShape)
-                .background(Color.White, CircleShape),
+                .shadow(if (brutalist) 0.dp else 1.dp, shape)
+                .background(Color.White, shape),
         )
     }
 }

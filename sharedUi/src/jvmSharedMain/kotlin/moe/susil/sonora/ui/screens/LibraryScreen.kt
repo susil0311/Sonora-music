@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.appDesignShape
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
@@ -316,7 +317,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
     val colors = MaterialTheme.colorScheme
     val dark = colors.background.luminance() < 0.5f
     val haptics = rememberHaptics()
-    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val shape = appDesignShape(MidnightTokens.cardRadius)
     Column(Modifier.padding(horizontal = PAGE_GUTTER).padding(top = 4.dp, bottom = MidnightTokens.shelfSpacing)
         .clip(shape).background(colors.surfaceContainerLow)
         .border(0.75.dp, colors.outlineVariant.copy(alpha = .75f), shape)) {
@@ -334,7 +335,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
                 Box(Modifier.size(38.dp).background(iconBg,
-                    RoundedCornerShape(MidnightTokens.thumbnailRadius)), contentAlignment = Alignment.Center) {
+                    appDesignShape(MidnightTokens.thumbnailRadius)), contentAlignment = Alignment.Center) {
                     if (link.logo != null) {
                         Icon(painter = painterResource(link.logo), contentDescription = null,
                             tint = colors.onSurface, modifier = Modifier.size(21.dp))
@@ -670,7 +671,7 @@ private fun LibrarySearchField(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(appDesignShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
@@ -735,7 +736,7 @@ private fun LibrarySortViewRow(
         modifier = modifier.fillMaxWidth().heightIn(min = 44.dp)) {
         Box {
             Row(verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                modifier = Modifier.clip(appDesignShape(6.dp))
                     .clickable(enabled = onSortChange != null || onManagePins != null) { menuOpen = true }
                     .padding(vertical = 6.dp, horizontal = 2.dp)) {
                 Icon(Icons.Rounded.SwapVert, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
@@ -768,7 +769,7 @@ private fun LibrarySortViewRow(
             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (onToggleView != null) Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.clip(RoundedCornerShape(6.dp))
+            modifier = Modifier.clip(appDesignShape(6.dp))
                 .clickable(role = Role.Button, onClick = onToggleView)
                 .padding(vertical = 6.dp, horizontal = 2.dp),
         ) {
@@ -814,8 +815,8 @@ private fun LibraryCollectionRow(
         Box(
             modifier = Modifier
                 .size(ROW_ART)
-                .clip(RoundedCornerShape(4.dp))
-                .thumbnailBorder(RoundedCornerShape(4.dp))
+                .clip(appDesignShape(4.dp))
+                .thumbnailBorder(appDesignShape(4.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             AsyncImage(
@@ -879,7 +880,7 @@ private fun LibraryNewPlaylistRow(onClick: () -> Unit) {
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(ROW_ART)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(appDesignShape(4.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Icon(

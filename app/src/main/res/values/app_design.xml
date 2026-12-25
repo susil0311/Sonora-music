@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">App design</string>
+    <string name="app_design_midnight_description">Soft edges, atmospheric surfaces</string>
+    <string name="app_design_brutalist_description">Sharp edges, solid surfaces</string>
+    <string name="app_design_midnight_only">Available in Midnight design</string>
+    <string name="app_design_midnight" translatable="false">Midnight</string>
+    <string name="app_design_brutalist" translatable="false">Brutalist</string>
+</resources>

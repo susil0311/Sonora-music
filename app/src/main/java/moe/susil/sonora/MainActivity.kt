@@ -1,5 +1,7 @@
 package moe.susil.sonora
 
+import moe.susil.sonora.ui.theme.AppDesign
+import moe.susil.sonora.ui.theme.LocalAppDesign
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -523,6 +525,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+            val appDesign by AppSettings.appDesign.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
@@ -537,7 +540,7 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK, ThemeMode.AMOLED -> true
             }
-            SonoraTheme(darkTheme = darkTheme, amoled = theme == ThemeMode.AMOLED, font = appFont) {
+            SonoraTheme(darkTheme = darkTheme, amoled = theme == ThemeMode.AMOLED, font = appFont, design = appDesign) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for Sonora, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -557,7 +560,7 @@ class MainActivity : AppCompatActivity() {
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
-                    LocalLiquidGlassEnabled provides liquidGlassEnabled,
+                    LocalLiquidGlassEnabled provides (liquidGlassEnabled && appDesign == AppDesign.MIDNIGHT),
                     LocalAppBackdrop provides appBackdrop,
                 ) {
                 // The window's width, measured rather than asked for.
@@ -666,7 +669,8 @@ private fun SonoraApp(
     // solid (see [Modifier.liquidGlass]) and the whole-page layer recording
     // below goes with them, which is the part that costs a draw pass.
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val configuredReduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = configuredReduceBlur || LocalAppDesign.current == AppDesign.BRUTALIST
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
     // What folds [GlassNavBar] between its expanded and inline shapes. Held here
@@ -4314,7 +4318,7 @@ private fun SonoraApp(
                                     homeLogo.value = it.boundsInRoot()
                                 } else Modifier,
                                 brandHeight = TopBarContentHeight,
-                                brandStyle = moe.susil.sonora.ui.onboarding.OnboardingType.display(
+                                brandStyle = if (LocalAppDesign.current == AppDesign.BRUTALIST) MaterialTheme.typography.displayMedium else moe.susil.sonora.ui.onboarding.OnboardingType.display(
                                     size = 32, lineHeight = 38, italic = true,
                                 ),
                                 brandEndInset = homeActionsInset(updateNotice != null),
@@ -4337,7 +4341,7 @@ private fun SonoraApp(
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
-                                greetingFontFamily = moe.susil.sonora.ui.onboarding.OnboardingType.Display,
+                                greetingFontFamily = if (LocalAppDesign.current == AppDesign.BRUTALIST) null else moe.susil.sonora.ui.onboarding.OnboardingType.Display,
                                 animateGreeting = !reducePlayerMotion && !lightweightMotion,
                                 greetingName = savedNickname.ifBlank { account?.name.orEmpty() },
                                 greetingSeed = homeGreetingSeed,
@@ -7368,7 +7372,8 @@ private fun FrostedMenuPanel(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val configuredReduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = configuredReduceBlur || LocalAppDesign.current == AppDesign.BRUTALIST
     val shape = MaterialTheme.shapes.extraLarge
     Box(
         Modifier

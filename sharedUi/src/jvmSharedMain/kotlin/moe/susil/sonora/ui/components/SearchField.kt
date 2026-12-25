@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.appDesignShape
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,7 +77,7 @@ fun SearchField(
 ) {
     val colors = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
-    val fieldShape = RoundedCornerShape(MidnightTokens.fieldRadius)
+    val fieldShape = appDesignShape(MidnightTokens.fieldRadius)
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     // Both ways of saying "search this" do the same two things, so they're

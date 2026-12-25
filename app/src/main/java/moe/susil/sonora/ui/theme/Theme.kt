@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.theme
 
+import androidx.compose.runtime.CompositionLocalProvider
+
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,6 +110,51 @@ internal val LightColors = lightColorScheme(
     outlineVariant = Color(0xFFD3CDC4),
     inverseSurface = Color(0xFF2B292B),
     inverseOnSurface = Color(0xFFF6F4F0),
+)
+
+private val BrutalistDarkColors = DarkColors.copy(
+    primary = Color(0xFFD5FA38), onPrimary = Color(0xFF15190A),
+    primaryContainer = Color(0xFF34420B), onPrimaryContainer = Color(0xFFE8FF95),
+    inversePrimary = Color(0xFF425800),
+    secondary = Color(0xFFE1DFD0), onSecondary = Color(0xFF20211A),
+    secondaryContainer = Color(0xFF2C2E25), onSecondaryContainer = Color(0xFFF5F4E9),
+    background = Color(0xFF10110F), onBackground = Color(0xFFF5F4E9),
+    surface = Color(0xFF191A16), onSurface = Color(0xFFF5F4E9),
+    surfaceVariant = Color(0xFF24251E), onSurfaceVariant = Color(0xFFC3C4B7),
+    surfaceDim = Color(0xFF10110F), surfaceBright = Color(0xFF303129),
+    surfaceContainerLowest = Color(0xFF10110F), surfaceContainerLow = Color(0xFF191A16),
+    surfaceContainer = Color(0xFF20211B), surfaceContainerHigh = Color(0xFF292A24),
+    surfaceContainerHighest = Color(0xFF34352D), surfaceTint = Color(0xFFD5FA38),
+    outline = Color(0xFF96988A), outlineVariant = Color(0xFF4C4E42),
+    inverseSurface = Color(0xFFF5F4E9), inverseOnSurface = Color(0xFF151610),
+)
+
+private val BrutalistLightColors = LightColors.copy(
+    primary = Color(0xFF425800), onPrimary = Color.White,
+    primaryContainer = Color(0xFFDDF788), onPrimaryContainer = Color(0xFF15190A),
+    inversePrimary = Color(0xFFD5FA38),
+    secondary = Color(0xFF505247), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE4E2D8), onSecondaryContainer = Color(0xFF20211A),
+    background = Color(0xFFF4F3E9), onBackground = Color(0xFF151610),
+    surface = Color(0xFFFAF9F1), onSurface = Color(0xFF151610),
+    surfaceVariant = Color(0xFFE9E7DC), onSurfaceVariant = Color(0xFF515247),
+    surfaceDim = Color(0xFFE1DFD4), surfaceBright = Color(0xFFFAF9F1),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF8F7EF),
+    surfaceContainer = Color(0xFFECEADF), surfaceContainerHigh = Color(0xFFE4E2D8),
+    surfaceContainerHighest = Color(0xFFDAD8CC), surfaceTint = Color(0xFF425800),
+    outline = Color(0xFF65675B), outlineVariant = Color(0xFFB6B8A9),
+    inverseSurface = Color(0xFF151610), inverseOnSurface = Color(0xFFF4F3E9),
+)
+
+private val BrutalistAmoledColors = BrutalistDarkColors.copy(
+    background = Color.Black, surface = Color.Black, surfaceDim = Color.Black,
+    surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF0A0B08),
+)
+
+private val BrutalistShapes = Shapes(
+    extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(2.dp),
+    medium = RoundedCornerShape(2.dp), large = RoundedCornerShape(2.dp),
+    extraLarge = RoundedCornerShape(2.dp),
 )
 
 private val MidnightShapes = Shapes(
@@ -251,28 +298,46 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
     labelSmall = labelSmall.copy(fontFamily = family),
 )
 
+private val BrutalistTypography = SonoraTypography.withFamily(FontFamily.SansSerif).let { type ->
+    type.copy(
+        displayLarge = type.displayLarge.copy(fontWeight = FontWeight.Black, letterSpacing = (-1.2).sp),
+        displayMedium = type.displayMedium.copy(fontWeight = FontWeight.Black, letterSpacing = (-.8).sp),
+        headlineLarge = type.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-.6).sp),
+        headlineMedium = type.headlineMedium.copy(fontWeight = FontWeight.Bold),
+        titleLarge = type.titleLarge.copy(fontWeight = FontWeight.Bold),
+        titleMedium = type.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+    )
+}
+
 @Composable
 fun SonoraTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     font: AppFont = AppFont.DEFAULT,
     amoled: Boolean = false,
+    design: AppDesign = AppDesign.MIDNIGHT,
     content: @Composable () -> Unit,
 ) {
     val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
-    MaterialTheme(
-        colorScheme = when {
-            darkTheme && amoled -> AmoledColors
-            darkTheme -> DarkColors
-            else -> LightColors
-        },
-        shapes = MidnightShapes,
-        typography = when {
-            isPersian -> VazirmatnTypography
-            font == AppFont.LEGACY -> LegacyTypography
-            else -> SonoraTypography
-        },
-        content = content,
-    )
+    CompositionLocalProvider(LocalAppDesign provides design) {
+        MaterialTheme(
+            colorScheme = when {
+                design == AppDesign.BRUTALIST && darkTheme && amoled -> BrutalistAmoledColors
+                design == AppDesign.BRUTALIST && darkTheme -> BrutalistDarkColors
+                design == AppDesign.BRUTALIST -> BrutalistLightColors
+                darkTheme && amoled -> AmoledColors
+                darkTheme -> DarkColors
+                else -> LightColors
+            },
+            shapes = if (design == AppDesign.BRUTALIST) BrutalistShapes else MidnightShapes,
+            typography = when {
+                isPersian -> VazirmatnTypography
+                font == AppFont.LEGACY -> LegacyTypography
+                design == AppDesign.BRUTALIST -> BrutalistTypography
+                else -> SonoraTypography
+            },
+            content = content,
+        )
+    }
 }
 
 /**

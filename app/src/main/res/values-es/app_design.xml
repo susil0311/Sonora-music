@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">Diseño de la app</string>
+    <string name="app_design_midnight_description">Bordes suaves y superficies envolventes</string>
+    <string name="app_design_brutalist_description">Bordes definidos y superficies sólidas</string>
+    <string name="app_design_midnight_only">Disponible con el diseño Midnight</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">Desain aplikasi</string>
+    <string name="app_design_midnight_description">Sudut lembut, permukaan bernuansa</string>
+    <string name="app_design_brutalist_description">Sudut tegas, permukaan solid</string>
+    <string name="app_design_midnight_only">Tersedia dalam desain Midnight</string>
+</resources>

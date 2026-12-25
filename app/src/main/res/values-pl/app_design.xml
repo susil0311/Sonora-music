@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">Wygląd aplikacji</string>
+    <string name="app_design_midnight_description">Miękkie krawędzie, nastrojowe powierzchnie</string>
+    <string name="app_design_brutalist_description">Ostre krawędzie, jednolite powierzchnie</string>
+    <string name="app_design_midnight_only">Dostępne w stylu Midnight</string>
+</resources>

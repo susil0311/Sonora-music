@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.player
 
+import moe.susil.sonora.ui.theme.appDesignShape
 import androidx.compose.foundation.layout.heightIn
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.AnimatedContent
@@ -2672,8 +2673,8 @@ private fun BackToCurrentLineButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .playerBarSurface(RoundedCornerShape(MidnightTokens.chromeRadius), hazeState)
-            .border(1.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(MidnightTokens.chromeRadius))
+            .playerBarSurface(appDesignShape(MidnightTokens.chromeRadius), hazeState)
+            .border(1.dp, Color.White.copy(alpha = 0.32f), appDesignShape(MidnightTokens.chromeRadius))
             .clickable(
                 interactionSource = interaction,
                 indication = null,

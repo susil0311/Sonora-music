@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.appDesignShape
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.tween
@@ -567,8 +568,8 @@ private fun SongRowContent(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                        .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                        .clip(appDesignShape(MidnightTokens.thumbnailRadius))
+                        .thumbnailBorder(appDesignShape(MidnightTokens.thumbnailRadius))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 if (searchPlayingStyle && isCurrent && isPlaying) {
@@ -910,7 +911,7 @@ fun SignInBanner(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(MidnightTokens.cardRadius))
+            .clip(appDesignShape(MidnightTokens.cardRadius))
             .clickable(interactionSource = interaction, indication = null, onClick = onSignIn),
     ) {
         // A card is a few hundred dp the reader is looking straight at, which
@@ -965,7 +966,7 @@ fun MessageState(
     onAction: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val shape = appDesignShape(MidnightTokens.cardRadius)
     Box(
         modifier = modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 24.dp),
         contentAlignment = Alignment.Center,
@@ -981,7 +982,7 @@ fun MessageState(
             Text(message, style = MaterialTheme.typography.bodyLarge,
                 color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             if (actionLabel != null && onAction != null) {
-                Button(onClick = onAction, shape = RoundedCornerShape(MidnightTokens.chromeRadius)) {
+                Button(onClick = onAction, shape = appDesignShape(MidnightTokens.chromeRadius)) {
                     Text(actionLabel)
                 }
             }
@@ -1025,7 +1026,7 @@ fun PillTextField(
         modifier = modifier
             .fillMaxWidth()
             .height(40.dp)
-            .background(container, RoundedCornerShape(MidnightTokens.fieldRadius))
+            .background(container, appDesignShape(MidnightTokens.fieldRadius))
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {

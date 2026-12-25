@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">Design de l’application</string>
+    <string name="app_design_midnight_description">Bords doux, surfaces immersives</string>
+    <string name="app_design_brutalist_description">Bords nets, surfaces pleines</string>
+    <string name="app_design_midnight_only">Disponible avec le design Midnight</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">Thiết kế ứng dụng</string>
+    <string name="app_design_midnight_description">Góc mềm mại, bề mặt giàu không khí</string>
+    <string name="app_design_brutalist_description">Góc sắc nét, bề mặt màu đặc</string>
+    <string name="app_design_midnight_only">Có trong thiết kế Midnight</string>
+</resources>

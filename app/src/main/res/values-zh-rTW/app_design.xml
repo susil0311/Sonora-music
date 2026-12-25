@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">應用程式設計</string>
+    <string name="app_design_midnight_description">柔和邊角、氛圍感介面</string>
+    <string name="app_design_brutalist_description">俐落邊角、實色介面</string>
+    <string name="app_design_midnight_only">適用於 Midnight 設計</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">עיצוב האפליקציה</string>
+    <string name="app_design_midnight_description">קצוות רכים ומשטחים עם אווירה</string>
+    <string name="app_design_brutalist_description">קצוות חדים ומשטחים אחידים</string>
+    <string name="app_design_midnight_only">זמין בעיצוב Midnight</string>
+</resources>

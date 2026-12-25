@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.appDesignShape
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.components.trackArtSize
 import android.os.Build
@@ -228,7 +229,8 @@ private const val SLEEVE_FRACTION = 0.76f
 /** ...and of its height, so a landscape window still shows the title under it. */
 private const val SLEEVE_MAX_HEIGHT = 0.5f
 
-private val SLEEVE_SHAPE = RoundedCornerShape(MidnightTokens.artworkRadius)
+private val SLEEVE_SHAPE: RoundedCornerShape
+    @Composable get() = appDesignShape(MidnightTokens.artworkRadius)
 private val SLEEVE_SHADOW = 18.dp
 
 /**
@@ -251,7 +253,8 @@ private val RELEASE_ACTION_GAP = 14.dp
 
 /** Past this the Play pill stops growing, so a tablet doesn't get a bar. */
 private val RELEASE_ACTIONS_MAX_WIDTH = 420.dp
-private val PILL_SHAPE = RoundedCornerShape(MidnightTokens.fieldRadius)
+private val PILL_SHAPE: RoundedCornerShape
+    @Composable get() = appDesignShape(MidnightTokens.fieldRadius)
 
 /**
  * Where the search field sits once it is open — directly under the header,
@@ -1240,7 +1243,7 @@ private fun ReleaseHeader(
                         if (page.type == BrowseType.PLAYLIST || id == null || onArtistClick == null) {
                             m
                         } else {
-                            m.clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                            m.clip(appDesignShape(MidnightTokens.thumbnailRadius))
                                 .clickable { onArtistClick(id, artist.artist) }
                         }
                     },
@@ -1455,7 +1458,7 @@ internal fun EditPlaylistDescriptionSheet(
                     .fillMaxWidth()
                     .padding(horizontal = 22.dp, vertical = 16.dp)
                     .heightIn(min = 96.dp)
-                    .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
+                    .clip(appDesignShape(MidnightTokens.fieldRadius))
                     .background(colors.surfaceVariant)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
@@ -2467,7 +2470,7 @@ private fun SectionHeading(
             Box(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                    .clip(appDesignShape(MidnightTokens.thumbnailRadius))
                     .clickable(onClick = onShowAll)
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
@@ -2509,8 +2512,8 @@ private fun CompactSongRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                    .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                    .clip(appDesignShape(MidnightTokens.thumbnailRadius))
+                    .thumbnailBorder(appDesignShape(MidnightTokens.thumbnailRadius))
                     .background(palette.elevated),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -2575,8 +2578,8 @@ private fun SuggestedSongRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                    .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                    .clip(appDesignShape(MidnightTokens.thumbnailRadius))
+                    .thumbnailBorder(appDesignShape(MidnightTokens.thumbnailRadius))
                     .background(palette.elevated),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -2861,8 +2864,8 @@ private fun SectionCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
-                .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius))
+                .clip(appDesignShape(MidnightTokens.artworkRadius))
+                .thumbnailBorder(appDesignShape(MidnightTokens.artworkRadius))
                 .background(palette.elevated),
         )
         Spacer(Modifier.height(8.dp))

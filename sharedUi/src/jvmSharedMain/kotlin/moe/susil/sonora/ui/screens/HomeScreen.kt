@@ -1,5 +1,10 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.appDesignRadius
+import moe.susil.sonora.ui.theme.AppDesign
+import moe.susil.sonora.ui.theme.LocalAppDesign
+import moe.susil.sonora.ui.theme.appDesignShape
+import moe.susil.sonora.ui.theme.appDesignAccent
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.snap
@@ -486,7 +491,8 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
     }
 }
 
-private val ChipShape = RoundedCornerShape(MidnightTokens.fieldRadius)
+private val ChipShape: RoundedCornerShape
+    @Composable get() = appDesignShape(MidnightTokens.fieldRadius)
 private val CHIP_SPACING = 6.dp
 
 /**
@@ -726,7 +732,7 @@ fun CompactTrackRow(
 ) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(MidnightTokens.fieldRadius)
+    val shape = appDesignShape(MidnightTokens.fieldRadius)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -745,8 +751,8 @@ fun CompactTrackRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                    .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                    .clip(appDesignShape(MidnightTokens.thumbnailRadius))
+                    .thumbnailBorder(appDesignShape(MidnightTokens.thumbnailRadius))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -963,7 +969,7 @@ internal fun SectionHeader(
                 onClick = onShowAll,
                 modifier = Modifier.padding(start = 4.dp).widthIn(max = 140.dp),
                 colors = ButtonDefaults.textButtonColors(
-                    contentColor = MidnightTokens.brandAccent(MaterialTheme.colorScheme.background),
+                    contentColor = appDesignAccent(MaterialTheme.colorScheme.background),
                 ),
             ) {
                 Text(
@@ -1231,8 +1237,8 @@ fun VideoShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
-                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
-                .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius))
+                .clip(appDesignShape(MidnightTokens.artworkRadius))
+                .thumbnailBorder(appDesignShape(MidnightTokens.artworkRadius))
                 .background(placeholderColor),
         ) {
             AsyncImage(
@@ -1285,6 +1291,7 @@ internal fun NewShelfCard(
     logo: DrawableResource? = null,
 ) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val dashedRadius = appDesignRadius(MidnightTokens.artworkRadius)
     val dashedStrokeColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)
     Column(
         modifier = modifier
@@ -1299,10 +1306,10 @@ internal fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+                .clip(appDesignShape(MidnightTokens.artworkRadius))
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .drawBehind {
-                    val radiusPx = MidnightTokens.artworkRadius.toPx()
+                    val radiusPx = dashedRadius.toPx()
                     val strokePx = 1.25.dp.toPx()
                     val inset = strokePx / 2f
                     drawRoundRect(
@@ -1371,7 +1378,7 @@ private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+            .clip(appDesignShape(MidnightTokens.artworkRadius))
             .then(
                 if (reduceBlur) Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(colors))
                 else Modifier,
@@ -1452,8 +1459,8 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
-                        .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius))
+                        .clip(appDesignShape(MidnightTokens.artworkRadius))
+                        .thumbnailBorder(appDesignShape(MidnightTokens.artworkRadius))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(

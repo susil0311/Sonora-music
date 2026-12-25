@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.appDesignShape
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
@@ -590,7 +591,7 @@ private fun TopResultCard(
     isPlaying: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
-    val cardShape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val cardShape = appDesignShape(MidnightTokens.cardRadius)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -626,8 +627,8 @@ private fun TopResultCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .matchParentSize()
-                            .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                            .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                            .clip(appDesignShape(MidnightTokens.thumbnailRadius))
+                            .thumbnailBorder(appDesignShape(MidnightTokens.thumbnailRadius))
                             .background(colors.surfaceVariant),
                     )
                     if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -878,8 +879,8 @@ private fun TypeaheadSongRow(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                        .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                        .clip(appDesignShape(MidnightTokens.thumbnailRadius))
+                        .thumbnailBorder(appDesignShape(MidnightTokens.thumbnailRadius))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -1081,7 +1082,7 @@ private fun RecentSearchEntityRow(
             val artShape = if (entity.entityType == EntityType.ARTIST) {
                 CircleShape
             } else {
-                RoundedCornerShape(MidnightTokens.thumbnailRadius)
+                appDesignShape(MidnightTokens.thumbnailRadius)
             }
             Box(Modifier.size(52.dp)) {
                 AsyncImage(
@@ -1162,11 +1163,11 @@ internal fun BrowseRow(
                 .size(52.dp)
                 .clip(
                     if (item.type == BrowseType.ARTIST) CircleShape
-                    else RoundedCornerShape(MidnightTokens.thumbnailRadius),
+                    else appDesignShape(MidnightTokens.thumbnailRadius),
                 )
                 .thumbnailBorder(
                     if (item.type == BrowseType.ARTIST) CircleShape
-                    else RoundedCornerShape(MidnightTokens.thumbnailRadius),
+                    else appDesignShape(MidnightTokens.thumbnailRadius),
                 )
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )

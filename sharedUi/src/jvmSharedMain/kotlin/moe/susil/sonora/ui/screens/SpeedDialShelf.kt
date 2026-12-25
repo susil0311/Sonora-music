@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.appDesignShape
 import moe.susil.sonora.ui.theme.MidnightTokens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -62,7 +63,8 @@ private const val SPEED_DIAL_ROWS = 3
 private const val SPEED_DIAL_COLUMNS_IN_VIEW = 3.55f
 
 private val SPEED_DIAL_GAP = 8.dp
-private val SPEED_DIAL_TILE_SHAPE = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius)
+private val SPEED_DIAL_TILE_SHAPE: RoundedCornerShape
+    @Composable get() = appDesignShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius)
 
 /**
  * The largest a tile is let get. A phone in portrait never reaches it; on a

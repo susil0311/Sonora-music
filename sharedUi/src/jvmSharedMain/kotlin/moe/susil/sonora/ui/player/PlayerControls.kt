@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.player
 
+import moe.susil.sonora.ui.theme.LocalAppDesign
+import moe.susil.sonora.ui.theme.AppDesign
 import androidx.compose.animation.core.snap
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -311,7 +313,7 @@ private fun ScrubberTrack(
         mixPulse = mixPulse,
         transitionWindow = transitionWindow,
         vibrant = ink != null,
-        activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
+        activeColor = if (LocalAppDesign.current == AppDesign.BRUTALIST) Color(0xFFD5FA38) else ink?.active ?: Color.White.copy(alpha = 0.92f),
         inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
         markerColor = ink?.marker ?: Color.White.copy(alpha = 0.5f),
     )
@@ -801,7 +803,7 @@ internal fun VolumeRow(
             modifier = Modifier.weight(1f),
             reduceMotion = reduceAnimation,
             vibrant = ink != null,
-            activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
+            activeColor = if (LocalAppDesign.current == AppDesign.BRUTALIST) Color(0xFFD5FA38) else ink?.active ?: Color.White.copy(alpha = 0.92f),
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
         )
         Spacer(Modifier.width(10.dp))
@@ -1377,6 +1379,8 @@ internal fun TransportGlyph(
     playPauseMotion: ExpandedPlayPauseMotion? = null,
     loadingSpinnerSize: Dp? = null,
 ) {
+    val brutalist = LocalAppDesign.current == AppDesign.BRUTALIST
+    val glyphColor = if (brutalist && playPauseMotion != null) Color(0xFFD5FA38) else Color.White
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -1394,13 +1398,13 @@ internal fun TransportGlyph(
                     motion = skipMotion,
                     interactionSource = interactionSource,
                     enabled = enabled,
-                    tint = Color.White.copy(alpha = alpha),
+                    tint = glyphColor.copy(alpha = alpha),
                     glyphSize = size,
                     diameter = PLAYER_PRESS_CIRCLE_DIAMETER,
                 ) else if (playPauseMotion != null) Modifier.expandedPlayPausePressCircle(
                     motion = playPauseMotion,
                     interactionSource = interactionSource,
-                    tint = Color.White.copy(alpha = alpha),
+                    tint = glyphColor.copy(alpha = alpha),
                     glyphSize = size,
                     diameter = PLAYER_PRESS_CIRCLE_DIAMETER,
                 ) else Modifier,
@@ -1420,7 +1424,7 @@ internal fun TransportGlyph(
     ) {
         if (loadingSpinnerSize != null) {
             PlaybackLoadingGlyph(
-                tint = Color.White,
+                tint = glyphColor,
                 size = loadingSpinnerSize,
                 strokeWidth = 3.dp,
                 actionLabel = contentDescription.takeIf { enabled },
@@ -1429,7 +1433,7 @@ internal fun TransportGlyph(
             PlayerSkipGlyph(
                 motion = skipMotion,
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = alpha),
+                tint = glyphColor.copy(alpha = alpha),
                 modifier = Modifier
                     .size(size)
                     .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
@@ -1442,14 +1446,14 @@ internal fun TransportGlyph(
                 playPainter = painterResource(Res.drawable.ic_player_play),
                 pausePainter = painterResource(Res.drawable.ic_player_pause),
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = alpha),
+                tint = glyphColor.copy(alpha = alpha),
                 modifier = Modifier.size(size),
             )
         } else {
             Icon(
                 painter = painterResource(icon),
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = alpha),
+                tint = glyphColor.copy(alpha = alpha),
                 modifier = Modifier
                     .size(size)
                     .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">Uygulama tasarımı</string>
+    <string name="app_design_midnight_description">Yumuşak kenarlar, atmosferik yüzeyler</string>
+    <string name="app_design_brutalist_description">Keskin kenarlar, düz yüzeyler</string>
+    <string name="app_design_midnight_only">Midnight tasarımında kullanılabilir</string>
+</resources>

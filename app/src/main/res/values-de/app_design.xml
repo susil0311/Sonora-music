@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_design">App-Design</string>
+    <string name="app_design_midnight_description">Weiche Kanten, stimmungsvolle Flächen</string>
+    <string name="app_design_brutalist_description">Klare Kanten, solide Flächen</string>
+    <string name="app_design_midnight_only">Im Midnight-Design verfügbar</string>
+</resources>
