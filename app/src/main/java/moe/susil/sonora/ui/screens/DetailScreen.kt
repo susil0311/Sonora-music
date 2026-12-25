@@ -2132,7 +2132,7 @@ private fun ActionPill(
                         .border(tokens.borderWidth, palette.onBackground.copy(alpha = 0.85f), pillShape)
                     else -> Modifier
                         .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), pillShape)
-                        .liquidGlassRim(pillShape)
+                        .liquidGlassRim(CircleShape)
                         .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), pillShape)
                 },
             )
@@ -2362,7 +2362,7 @@ private fun StatChip(icon: ImageVector, text: String, palette: ArtworkPalette) {
                         .border(tokens.borderWidth, MaterialTheme.colorScheme.outline, chipShape)
                 } else {
                     Modifier.lightweightLiquidGlass(
-                        shape = chipShape,
+                        shape = CircleShape,
                         fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
                     )
                 },
