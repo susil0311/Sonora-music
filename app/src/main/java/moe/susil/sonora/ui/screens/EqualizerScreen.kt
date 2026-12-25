@@ -6,7 +6,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -293,10 +300,11 @@ private fun TonePad(
     enabled: Boolean,
     onChange: (Int, Int) -> Unit,
 ) {
+    val tokens = LocalDesignTokens.current
     val haptics = rememberHaptics()
-    val dotColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val puckColor = MaterialTheme.colorScheme.background
-    val shadowColor = Color.Black.copy(alpha = 0.16f)
+    val dotColor = if (tokens.isBrutalist) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurfaceVariant
+    val puckColor = if (tokens.isBrutalist) tokens.brutalistYellow else MaterialTheme.colorScheme.background
+    val shadowColor = if (tokens.isBrutalist) tokens.shadowColor(MaterialTheme.colorScheme.background) else Color.Black.copy(alpha = 0.16f)
     val steps = EqLayout.TONE_STEPS
 
     // The gesture block below is keyed on something that never changes, so it is
@@ -472,10 +480,17 @@ private fun ChoiceRow(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val tokens = LocalDesignTokens.current
     val haptics = rememberHaptics()
+    val scheme = MaterialTheme.colorScheme
+    val mint = tokens.brutalistMint(scheme.background)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (tokens.isBrutalist && selected) Modifier.background(mint.copy(alpha = 0.16f))
+                else Modifier,
+            )
             .clickable(enabled = enabled) {
                 if (!selected) {
                     haptics.play(Haptic.Select)
@@ -487,15 +502,17 @@ private fun ChoiceRow(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = if (tokens.isBrutalist && selected) FontWeight.Bold else FontWeight.Normal,
+            ),
+            color = scheme.onBackground,
             modifier = Modifier.weight(1f),
         )
         if (selected) {
             Icon(
                 imageVector = SfIcons.Check,
                 contentDescription = stringResource(R.string.selected),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = if (tokens.isBrutalist) mint else scheme.primary,
                 modifier = Modifier.size(22.dp),
             )
         }
@@ -523,6 +540,8 @@ private fun BandSliders(
     enabled: Boolean,
     onChange: (List<Float>) -> Unit,
 ) {
+    val tokens = LocalDesignTokens.current
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -531,17 +550,24 @@ private fun BandSliders(
     ) {
         EqLayout.MANUAL_BANDS_HZ.forEachIndexed { index, hz ->
             val value = bands.getOrElse(index) { 0f }
+            val bandAccent = if (tokens.isBrutalist) {
+                tokens.brutalistAccentAt(index, scheme.background)
+            } else {
+                scheme.primary
+            }
             Column(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     text = formatGain(value),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.W600,
+                    ),
                     color = if (abs(value) < 0.05f) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        scheme.onSurfaceVariant
                     } else {
-                        MaterialTheme.colorScheme.primary
+                        bandAccent
                     },
                     maxLines = 1,
                 )
@@ -549,6 +575,7 @@ private fun BandSliders(
                 BandFader(
                     enabled = enabled,
                     value = value,
+                    accentColor = bandAccent,
                     onChange = { updated ->
                         onChange(bands.toMutableList().also { it[index] = updated })
                     },
@@ -556,8 +583,10 @@ private fun BandSliders(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = formatFrequency(hz),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.W600,
+                    ),
+                    color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                 )
@@ -570,12 +599,16 @@ private fun BandSliders(
 private fun BandFader(
     value: Float,
     enabled: Boolean,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     onChange: (Float) -> Unit,
 ) {
+    val tokens = LocalDesignTokens.current
+    val scheme = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
-    val trackColor = MaterialTheme.colorScheme.outline
-    val fillColor = MaterialTheme.colorScheme.primary
-    val knobColor = MaterialTheme.colorScheme.background
+    val trackColor = if (tokens.isBrutalist) scheme.surfaceVariant else scheme.outline
+    val borderInk = scheme.outline
+    val fillColor = accentColor
+    val knobColor = if (tokens.isBrutalist) accentColor else scheme.background
     val range = EqLayout.MANUAL_RANGE_DB
     // See [TonePad]: the gesture block outlives the composition that made it.
     // [onChange] too, and that one matters most: the caller's lambda closes
@@ -627,7 +660,7 @@ private fun BandFader(
         val inset = KNOB_RADIUS.toPx()
         val usable = size.height - inset * 2
         val centreY = inset + usable / 2
-        val trackWidth = TRACK_WIDTH.toPx()
+        val trackWidth = if (tokens.isBrutalist) (TRACK_WIDTH + 3.dp).toPx() else TRACK_WIDTH.toPx()
         val centreX = size.width / 2
         val knobY = inset + usable * (1f - (value / range + 1f) / 2f)
 
@@ -637,6 +670,15 @@ private fun BandFader(
             size = Size(trackWidth, usable),
             cornerRadius = CornerRadius(trackWidth / 2),
         )
+        if (tokens.isBrutalist) {
+            drawRoundRect(
+                color = borderInk,
+                topLeft = Offset(centreX - trackWidth / 2, inset),
+                size = Size(trackWidth, usable),
+                cornerRadius = CornerRadius(trackWidth / 2),
+                style = Stroke(width = 1.5.dp.toPx()),
+            )
+        }
         if (abs(value) > 0.05f) {
             drawRoundRect(
                 color = fillColor,
@@ -647,17 +689,32 @@ private fun BandFader(
         }
         // The zero line, drawn over the track so it survives a full-scale fill.
         drawLine(
-            color = trackColor.copy(alpha = 0.9f),
+            color = if (tokens.isBrutalist) borderInk else trackColor.copy(alpha = 0.9f),
             start = Offset(centreX - trackWidth, centreY),
             end = Offset(centreX + trackWidth, centreY),
-            strokeWidth = 1.dp.toPx(),
+            strokeWidth = if (tokens.isBrutalist) 2.dp.toPx() else 1.dp.toPx(),
         )
-        drawCircle(
-            color = Color.Black.copy(alpha = 0.18f),
-            radius = inset + 1.5f,
-            center = Offset(centreX, knobY + 1.5f),
-        )
-        drawCircle(color = knobColor, radius = inset, center = Offset(centreX, knobY))
+        if (tokens.isBrutalist) {
+            drawCircle(
+                color = borderInk,
+                radius = inset,
+                center = Offset(centreX + 2.dp.toPx(), knobY + 2.dp.toPx()),
+            )
+            drawCircle(color = knobColor, radius = inset, center = Offset(centreX, knobY))
+            drawCircle(
+                color = borderInk,
+                radius = inset,
+                center = Offset(centreX, knobY),
+                style = Stroke(width = 2.dp.toPx()),
+            )
+        } else {
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.18f),
+                radius = inset + 1.5f,
+                center = Offset(centreX, knobY + 1.5f),
+            )
+            drawCircle(color = knobColor, radius = inset, center = Offset(centreX, knobY))
+        }
     }
 }
 

@@ -1,7 +1,9 @@
 package moe.susil.sonora.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,19 +83,49 @@ internal fun ListenTogetherMembersSheet(
 /** One member. The playing style mirrors [OutputRow] — a lit row for the one that's you. */
 @Composable
 private fun MemberDrawerRow(member: PartyMember, isYou: Boolean) {
+    val tokens = LocalDesignTokens.current
+    val rowShape = if (tokens.isBrutalist) tokens.cardShape else ROW_SHAPE
+    val avatarShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
+    val mint = tokens.brutalistMint(Color(0xFF151515))
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(ROW_SHAPE)
-            .background(Color.White.copy(alpha = if (isYou) 0.10f else 0.05f))
+            .clip(rowShape)
+            .background(
+                if (tokens.isBrutalist) {
+                    if (isYou) Color(0xFF1F1F1F) else Color(0xFF151515)
+                } else {
+                    Color.White.copy(alpha = if (isYou) 0.10f else 0.05f)
+                },
+            )
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier.border(
+                        width = if (isYou) tokens.borderWidth else 1.5.dp,
+                        color = if (member.isHost) mint else if (isYou) tokens.brutalistYellow else Color(0xFFF4F2EC).copy(alpha = 0.65f),
+                        shape = rowShape,
+                    )
+                } else Modifier,
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.08f)),
+                .clip(avatarShape)
+                .background(
+                    when {
+                        tokens.isBrutalist && member.isHost -> mint
+                        tokens.isBrutalist && isYou -> tokens.brutalistYellow
+                        tokens.isBrutalist -> Color(0xFF262626)
+                        else -> Color.White.copy(alpha = 0.08f)
+                    },
+                )
+                .then(
+                    if (tokens.isBrutalist) Modifier.border(1.5.dp, Color(0xFFF4F2EC), avatarShape)
+                    else Modifier,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             val avatarUrl = member.avatarUrl
@@ -102,8 +134,14 @@ private fun MemberDrawerRow(member: PartyMember, isYou: Boolean) {
             } else {
                 Text(
                     text = member.displayName.take(1).uppercase(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.85f),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.W600,
+                    ),
+                    color = when {
+                        tokens.isBrutalist && member.isHost -> tokens.brutalistOnAccent(mint)
+                        tokens.isBrutalist && isYou -> tokens.brutalistOnAccent(tokens.brutalistYellow)
+                        else -> Color.White.copy(alpha = 0.85f)
+                    },
                 )
             }
         }
@@ -112,7 +150,7 @@ private fun MemberDrawerRow(member: PartyMember, isYou: Boolean) {
             Text(
                 text = member.displayName,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = if (isYou) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = if (isYou || tokens.isBrutalist) FontWeight.Bold else FontWeight.Normal,
                 ),
                 color = Color.White.copy(alpha = if (isYou) 1f else 0.85f),
                 maxLines = 1,
@@ -131,9 +169,11 @@ private fun MemberDrawerRow(member: PartyMember, isYou: Boolean) {
             if (subtitle != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.55f),
+                    text = if (tokens.isBrutalist) subtitle.uppercase() else subtitle,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.W600,
+                    ),
+                    color = if (tokens.isBrutalist && member.isHost) mint else Color.White.copy(alpha = 0.55f),
                 )
             }
         }
@@ -143,12 +183,19 @@ private fun MemberDrawerRow(member: PartyMember, isYou: Boolean) {
 /** Drills into the full Listen Together settings page — party size, server, leaving. */
 @Composable
 private fun ManageRow(code: String?, onClick: () -> Unit) {
+    val tokens = LocalDesignTokens.current
+    val rowShape = if (tokens.isBrutalist) tokens.cardShape else ROW_SHAPE
+    val badgeShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
     val haptics = rememberHaptics()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(ROW_SHAPE)
-            .background(Color.White.copy(alpha = 0.05f))
+            .clip(rowShape)
+            .background(if (tokens.isBrutalist) Color(0xFF151515) else Color.White.copy(alpha = 0.05f))
+            .then(
+                if (tokens.isBrutalist) Modifier.border(1.5.dp, Color(0xFFF4F2EC), rowShape)
+                else Modifier,
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -162,23 +209,31 @@ private fun ManageRow(code: String?, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.08f)),
+                .clip(badgeShape)
+                .background(if (tokens.isBrutalist) tokens.brutalistSky else Color.White.copy(alpha = 0.08f))
+                .then(
+                    if (tokens.isBrutalist) Modifier.border(1.5.dp, Color(0xFFF4F2EC), badgeShape)
+                    else Modifier,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Rounded.Settings,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.7f),
+                tint = if (tokens.isBrutalist) tokens.brutalistOnAccent(tokens.brutalistSky) else Color.White.copy(alpha = 0.7f),
                 modifier = Modifier.size(20.dp),
             )
         }
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = stringResource(Res.string.listen_together_manage),
-                style = MaterialTheme.typography.bodyLarge,
-                color = Color.White.copy(alpha = 0.85f),
+                text = stringResource(Res.string.listen_together_manage).let {
+                    if (tokens.isBrutalist) it.uppercase() else it
+                },
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.Normal,
+                ),
+                color = Color.White.copy(alpha = if (tokens.isBrutalist) 1f else 0.85f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -187,7 +242,7 @@ private fun ManageRow(code: String?, onClick: () -> Unit) {
                 Text(
                     text = stringResource(Res.string.listen_together_in_party, code),
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.55f),
+                    color = if (tokens.isBrutalist) tokens.brutalistYellow else Color.White.copy(alpha = 0.55f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -196,7 +251,7 @@ private fun ManageRow(code: String?, onClick: () -> Unit) {
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.35f),
+            tint = if (tokens.isBrutalist) Color(0xFFF4F2EC) else Color.White.copy(alpha = 0.35f),
             modifier = Modifier.size(20.dp),
         )
     }

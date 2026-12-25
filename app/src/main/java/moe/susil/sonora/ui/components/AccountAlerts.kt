@@ -4,7 +4,10 @@ import moe.susil.sonora.R
 import moe.susil.sonora.data.scrobbling.ResonanceManager
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import moe.susil.sonora.ui.theme.LocalDesignTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -1054,13 +1057,15 @@ internal fun AlertScaffold(
     frosted: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val tokens = LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val shape = RoundedCornerShape(ALERT_CORNER)
+    val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(ALERT_CORNER)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SCRIM_COLOR)
+            .background(if (tokens.isBrutalist) Color.Black.copy(alpha = 0.72f) else SCRIM_COLOR)
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -1071,16 +1076,25 @@ internal fun AlertScaffold(
         Column(
             modifier = Modifier
                 .width(ALERT_WIDTH)
+                .let { mod ->
+                    if (tokens.isBrutalist) {
+                        mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                    } else mod
+                }
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur || !frosted) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (reduceDynamicBlur || !frosted || tokens.disableBlur) {
+                        Modifier.background(colors.surface)
                     } else {
                         Modifier.optimizedHazeEffect(
                             state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
+                            style = HazeMaterials.regular(colors.surface),
                         )
                     },
+                )
+                .then(
+                    if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, shape)
+                    else Modifier,
                 )
                 .clickable(
                     indication = null,

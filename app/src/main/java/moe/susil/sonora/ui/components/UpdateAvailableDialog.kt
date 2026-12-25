@@ -1,7 +1,9 @@
 package moe.susil.sonora.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -91,14 +93,16 @@ fun UpdateAvailableDialog(
     onOpenReleasePage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val state by AppUpdateChecker.download.collectAsStateWithLifecycle()
-    val shape = RoundedCornerShape(ALERT_CORNER)
+    val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(ALERT_CORNER)
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SCRIM_COLOR)
+            .background(if (tokens.isBrutalist) Color.Black.copy(alpha = 0.72f) else SCRIM_COLOR)
             // Tapping the scrim reads the same as Remind Me Later — nothing
             // about this update is mandatory, so backing out of it should be as
             // easy as getting into it. Mid-download it only closes the sheet;
@@ -113,16 +117,25 @@ fun UpdateAvailableDialog(
         Column(
             modifier = Modifier
                 .width(ALERT_WIDTH)
+                .let { mod ->
+                    if (tokens.isBrutalist) {
+                        mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                    } else mod
+                }
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (reduceDynamicBlur || tokens.disableBlur) {
+                        Modifier.background(colors.surface)
                     } else {
                         Modifier.optimizedHazeEffect(
                             state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
+                            style = HazeMaterials.regular(colors.surface),
                         )
                     },
+                )
+                .then(
+                    if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, shape)
+                    else Modifier,
                 )
                 // Swallows the tap before it reaches the scrim behind, so
                 // touching the card itself never dismisses it.
@@ -282,15 +295,24 @@ internal fun AlertAction(
     enabled: Boolean = true,
     destructive: Boolean = false,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val scheme = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val brutalistFill = when {
+        !tokens.isBrutalist -> Color.Transparent
+        pressed -> scheme.onSurface.copy(alpha = 0.14f)
+        destructive -> tokens.brutalistPink.copy(alpha = if (enabled) 0.22f else 0.08f)
+        emphasised -> tokens.brandAccent(scheme.surface).copy(alpha = if (enabled) 1f else 0.45f)
+        else -> Color.Transparent
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(ACTION_HEIGHT)
-            // iOS washes the whole row instead of drawing a ripple inside it.
             .background(
-                if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
+                if (tokens.isBrutalist) brutalistFill
+                else if (pressed) scheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
             )
             .clickable(
                 enabled = enabled,
@@ -301,13 +323,18 @@ internal fun AlertAction(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = label,
+            text = if (tokens.isBrutalist) label.uppercase() else label,
             style = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = 17.sp,
-                fontWeight = if (emphasised) FontWeight.W600 else FontWeight.W400,
+                fontSize = if (tokens.isBrutalist) 15.sp else 17.sp,
+                fontWeight = if (emphasised || tokens.isBrutalist) FontWeight.Bold else FontWeight.W400,
             ),
-            color = (if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                .copy(alpha = if (enabled) 1f else 0.4f),
+            color = when {
+                tokens.isBrutalist && emphasised && !destructive -> tokens.brutalistOnAccent(tokens.brandAccent(scheme.surface))
+                tokens.isBrutalist && destructive -> scheme.error
+                tokens.isBrutalist -> scheme.onSurface
+                destructive -> scheme.error
+                else -> scheme.primary
+            }.copy(alpha = if (enabled) 1f else 0.4f),
         )
     }
 }
@@ -315,10 +342,14 @@ internal fun AlertAction(
 /** Hairline separator — [HorizontalDivider][androidx.compose.material3.HorizontalDivider]'s 1dp reads as a bar at this scale. */
 @Composable
 internal fun AlertRule(modifier: Modifier = Modifier) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     Box(
         modifier
             .fillMaxWidth()
-            .height(0.5.dp)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
+            .height(if (tokens.isBrutalist) 1.5.dp else 0.5.dp)
+            .background(
+                if (tokens.isBrutalist) MaterialTheme.colorScheme.outline
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+            ),
     )
 }

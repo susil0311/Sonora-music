@@ -27,6 +27,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.susil.sonora.data.settings.AppSettings
+import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.LocalDesignTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
+import androidx.compose.ui.text.font.FontWeight
 import moe.susil.sonora.ui.player.playerBarSurface
 import dev.chrisbanes.haze.HazeState
 
@@ -45,6 +49,8 @@ fun QueueActionNoticeHost(
     onAction: (() -> Unit)? = null,
     hazeState: HazeState? = null,
 ) {
+    val tokens = LocalDesignTokens.current
+    val scheme = MaterialTheme.colorScheme
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
 
     AnimatedContent(
@@ -62,19 +68,33 @@ fun QueueActionNoticeHost(
         modifier = modifier.fillMaxWidth(),
     ) { current ->
         if (current != null) {
+            val shape = if (tokens.isBrutalist) {
+                tokens.cardShape
+            } else {
+                RoundedCornerShape(if (hazeState != null) moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius else moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius)
+            }
             Surface(
-                color = if (hazeState != null) Color.Transparent else moe.susil.sonora.ui.theme.MidnightTokens.darkSurfaceFocused,
-                contentColor = Color.White,
-                shape = RoundedCornerShape(if (hazeState != null) moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius else moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius),
-                shadowElevation = if (hazeState != null) 0.dp else 4.dp,
+                color = when {
+                    tokens.isBrutalist -> scheme.surface
+                    hazeState != null -> Color.Transparent
+                    else -> moe.susil.sonora.ui.theme.MidnightTokens.darkSurfaceFocused
+                },
+                contentColor = if (tokens.isBrutalist) scheme.onSurface else Color.White,
+                shape = shape,
+                shadowElevation = if (hazeState != null || tokens.isBrutalist) 0.dp else 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 8.dp)
-                    .then(
-                        if (hazeState != null) Modifier.playerBarSurface(RoundedCornerShape(16.dp), hazeState)
-                        else Modifier,
-                    )
+                    .let { mod ->
+                        if (tokens.isBrutalist) {
+                            mod
+                                .brutalistHardShadow(3.dp, tokens.shadowColor(scheme.background), tokens.cardRadius)
+                                .border(tokens.borderWidth, scheme.outline, shape)
+                        } else if (hazeState != null) {
+                            mod.playerBarSurface(RoundedCornerShape(16.dp), hazeState)
+                        } else mod
+                    }
                     .semantics { liveRegion = LiveRegionMode.Polite },
             ) {
                 Row(
@@ -83,13 +103,19 @@ fun QueueActionNoticeHost(
                 ) {
                     Text(
                         text = current.message,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Color.White.copy(alpha = if (hazeState != null) 0.75f else 1f),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.Normal,
+                        ),
+                        color = if (tokens.isBrutalist) scheme.onSurface else Color.White.copy(alpha = if (hazeState != null) 0.75f else 1f),
                         modifier = Modifier.weight(1f).padding(vertical = 16.dp),
                     )
                     if (actionLabel != null && onAction != null) {
                         TextButton(onClick = onAction) {
-                            Text(actionLabel, color = Color.White)
+                            Text(
+                                text = if (tokens.isBrutalist) actionLabel.uppercase() else actionLabel,
+                                fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.W600,
+                                color = if (tokens.isBrutalist) tokens.brandAccent(scheme.surface) else Color.White,
+                            )
                         }
                     }
                 }

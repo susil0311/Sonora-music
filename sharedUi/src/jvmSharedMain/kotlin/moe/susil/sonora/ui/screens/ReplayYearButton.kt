@@ -5,7 +5,9 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import moe.susil.sonora.ui.theme.brutalistKeycap
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -129,15 +131,33 @@ fun ReplayYearButton(badge: ReplayYearBadge, height: Dp, modifier: Modifier = Mo
         lineHeight = fontSize,
     )
 
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val btnShape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(height / 2)
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = press
-                scaleY = press
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistKeycap(
+                        offset = 2.dp,
+                        color = tokens.shadowColor(scheme.background),
+                        cornerRadius = tokens.fieldRadius,
+                        pressed = pressed,
+                    )
+                } else {
+                    mod.graphicsLayer {
+                        scaleX = press
+                        scaleY = press
+                    }
+                }
             }
             .height(height)
-            .clip(RoundedCornerShape(height / 2))
+            .clip(btnShape)
             .background(fill)
+            .then(
+                if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, scheme.outline, btnShape)
+                else Modifier,
+            )
             .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
                 if (HapticsSettings.enabled) {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)

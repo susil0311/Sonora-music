@@ -28,8 +28,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import moe.susil.sonora.ui.theme.brutalistHardShadow
+import moe.susil.sonora.ui.theme.brutalistKeycap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import moe.susil.sonora.ui.haptics.Haptic
@@ -470,6 +472,7 @@ private fun HomeChipRow(
         items(chips, key = { it.title }) { chip ->
             HomeChipItem(
                 title = chip.title,
+                index = chips.indexOf(chip),
                 selected = chip == selected,
                 onClick = {
                     haptics.play(Haptic.Select)
@@ -481,22 +484,36 @@ private fun HomeChipRow(
 }
 
 @Composable
-private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) {
+private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: () -> Unit) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
     val chipShape = tokens.fieldShape
+    val chipAccent = tokens.brutalistAccentAt(index, colors.background)
     val fill by animateColorAsState(
-        if (selected) colors.primary else if (tokens.isBrutalist) colors.surface else colors.surfaceContainerHigh.copy(alpha = 0.72f),
+        when {
+            selected && tokens.isBrutalist -> chipAccent
+            selected -> colors.primary
+            tokens.isBrutalist -> colors.surface
+            else -> colors.surfaceContainerHigh.copy(alpha = 0.72f)
+        },
         animationSpec = if (reduced) snap() else tween(tokens.quickMotionMs),
         label = "chipFill",
     )
     val label by animateColorAsState(
-        if (selected) colors.onPrimary else colors.onSurface,
+        when {
+            selected && tokens.isBrutalist -> tokens.brutalistOnAccent(chipAccent)
+            selected -> colors.onPrimary
+            else -> colors.onSurface
+        },
         animationSpec = if (reduced) snap() else tween(tokens.quickMotionMs),
         label = "chipLabel",
     )
-    val accentDot = tokens.brandAccent(colors.primary)
+    val accentDot = if (tokens.isBrutalist) {
+        tokens.brutalistOnAccent(chipAccent)
+    } else {
+        tokens.brandAccent(colors.primary)
+    }
     val chipBorderColor = when {
         tokens.isBrutalist -> colors.outline
         selected -> Color.Transparent
@@ -504,6 +521,7 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
     }
     // Keep a 48dp touch target around the smaller visual pill.
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
@@ -519,7 +537,16 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
     ) {
         Row(
             modifier = Modifier
-                .pressScale(interaction, targetScale = 0.97f)
+                .let { mod ->
+                    if (tokens.isBrutalist && selected) {
+                        mod.brutalistKeycap(
+                            offset = 2.dp,
+                            color = tokens.shadowColor(colors.background),
+                            cornerRadius = tokens.fieldRadius,
+                            pressed = pressed,
+                        )
+                    } else mod.pressScale(interaction, targetScale = 0.97f)
+                }
                 .heightIn(min = 32.dp)
                 .clip(chipShape)
                 .background(fill)
@@ -536,8 +563,11 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
                 )
             }
             Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                text = if (tokens.isBrutalist) title.uppercase() else title,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 13.sp,
+                    fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.W600,
+                ),
                 color = label,
                 maxLines = 1,
             )
@@ -731,14 +761,19 @@ private fun RecentShelf(
 
 @Composable
 private fun RecentSectionHeader(title: String) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     Column(
         modifier = Modifier
             .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
             .fillMaxWidth(),
     ) {
         Text(
-            text = title,
-            style = largeSectionTitleStyle(),
+            text = if (tokens.isBrutalist) title.uppercase() else title,
+            style = if (tokens.isBrutalist) {
+                largeSectionTitleStyle().copy(fontWeight = FontWeight.Bold)
+            } else {
+                largeSectionTitleStyle()
+            },
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

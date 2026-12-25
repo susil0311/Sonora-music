@@ -1,6 +1,8 @@
 package moe.susil.sonora.ui.player
 
+import androidx.compose.foundation.border
 import androidx.compose.runtime.CompositionLocalProvider
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.offset
@@ -4082,7 +4084,7 @@ fun NowPlayingScreen(
                                     // collapse, once the dissolve has all but gone. Let
                                     // go of on the way to the mini player, whose cover
                                     // sits flat in its bar.
-                                    shadowElevation = if (coverVisible()) {
+                                    shadowElevation = if (coverVisible() && !dockFrame.forceSharp) {
                                         10.dp.toPx() * (1f - 2f * shown).coerceAtLeast(0f) * dockT()
                                     } else {
                                         0f
@@ -4105,6 +4107,17 @@ fun NowPlayingScreen(
                                         CompositingStrategy.Auto
                                     }
                                 }
+                                .then(
+                                    if (dockFrame.forceSharp && coverVisible() && sleeveShown() < 0.05f) {
+                                        Modifier.border(
+                                            width = LocalDesignTokens.current.borderWidth,
+                                            color = Color(0xFFF4F2EC),
+                                            shape = dockFrame.cornerShape(sleeveCorner()),
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                                 // The banner dissolves into the backdrop where the
                                 // card's bottom edge would have been, and firms back
                                 // up into that edge as it collapses.

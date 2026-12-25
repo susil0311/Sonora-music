@@ -14,6 +14,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.border
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -206,38 +207,110 @@ internal fun PartyLanding(
     onJoin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val shape = RoundedCornerShape(MidnightTokens.sheetRadius)
-        Column(Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(
-            lerp(colors.surfaceContainerHigh, colors.primary, .14f), colors.surfaceContainer)))
-            .border(1.dp, colors.outlineVariant.copy(alpha = .5f), shape).padding(18.dp),
+        val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.sheetRadius)
+        val badgeShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
+        val mint = tokens.brutalistMint(colors.background)
+        Column(
+            Modifier.fillMaxWidth()
+                .let { mod ->
+                    if (tokens.isBrutalist) {
+                        mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                    } else mod
+                }
+                .clip(shape)
+                .then(
+                    if (tokens.isBrutalist) {
+                        Modifier
+                            .background(colors.surface)
+                            .border(tokens.borderWidth, colors.outline, shape)
+                    } else {
+                        Modifier
+                            .background(Brush.verticalGradient(listOf(lerp(colors.surfaceContainerHigh, colors.primary, .14f), colors.surfaceContainer)))
+                            .border(1.dp, colors.outlineVariant.copy(alpha = .5f), shape)
+                    },
+                )
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).background(colors.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Headphones, null, Modifier.size(23.dp), tint = colors.onPrimaryContainer)
+                Box(
+                    Modifier.size(46.dp)
+                        .clip(badgeShape)
+                        .background(if (tokens.isBrutalist) tokens.brutalistSky else colors.primaryContainer, badgeShape)
+                        .then(
+                            if (tokens.isBrutalist) Modifier.border(1.5.dp, colors.outline, badgeShape)
+                            else Modifier,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.Headphones, null, Modifier.size(23.dp),
+                        tint = if (tokens.isBrutalist) tokens.brutalistOnAccent(tokens.brutalistSky) else colors.onPrimaryContainer,
+                    )
                 }
                 Spacer(Modifier.weight(1f))
                 if (avatarUrl != null && signedIn) ListenTogetherAvatar(url = avatarUrl, size = 42.dp)
             }
-            Text("Listen from anywhere", style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+            Text(
+                if (tokens.isBrutalist) "LISTEN FROM ANYWHERE" else "Listen from anywhere",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
+                color = colors.onSurface,
+            )
             Text("Play the same music with friends, wherever they are. Share a queue, chat and discover songs together.",
                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             if (!signedIn) Text("Sign in to YouTube Music to create or join an online room.",
                 color = colors.onSurface, style = MaterialTheme.typography.bodySmall)
         }
-        Button(onClick = if (signedIn) onCreate else onSignIn, enabled = enabled,
-            shape = RoundedCornerShape(MidnightTokens.chromeRadius), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+        val btnShape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.chromeRadius)
+        Button(
+            onClick = if (signedIn) onCreate else onSignIn,
+            enabled = enabled,
+            shape = btnShape,
+            colors = if (tokens.isBrutalist) {
+                androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = mint,
+                    contentColor = tokens.brutalistOnAccent(mint),
+                )
+            } else {
+                androidx.compose.material3.ButtonDefaults.buttonColors()
+            },
+            border = if (tokens.isBrutalist) androidx.compose.foundation.BorderStroke(tokens.borderWidth, colors.outline) else null,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
             Icon(if (signedIn) Icons.Rounded.GroupAdd else Icons.Rounded.Person, null, Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text(stringResource(if (signedIn) R.string.listen_together_create_action else R.string.sign_in_youtube_music),
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(if (signedIn) R.string.listen_together_create_action else R.string.sign_in_youtube_music).let {
+                    if (tokens.isBrutalist) it.uppercase() else it
+                },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
+            )
         }
-        if (signedIn) OutlinedButton(onClick = onJoin, enabled = enabled, shape = RoundedCornerShape(MidnightTokens.chromeRadius),
-            modifier = Modifier.fillMaxWidth().height(50.dp)) {
-            Text("Join with a room code", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+        if (signedIn) OutlinedButton(
+            onClick = onJoin,
+            enabled = enabled,
+            shape = btnShape,
+            colors = if (tokens.isBrutalist) {
+                androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                    containerColor = tokens.brutalistPink,
+                    contentColor = tokens.brutalistOnAccent(tokens.brutalistPink),
+                )
+            } else {
+                androidx.compose.material3.ButtonDefaults.outlinedButtonColors()
+            },
+            border = if (tokens.isBrutalist) androidx.compose.foundation.BorderStroke(tokens.borderWidth, colors.outline) else androidx.compose.material3.ButtonDefaults.outlinedButtonBorder(enabled),
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+        ) {
+            Text(
+                if (tokens.isBrutalist) "JOIN WITH A ROOM CODE" else "Join with a room code",
+                Modifier.weight(1f),
+                fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
+            )
             Icon(Icons.Rounded.ArrowForward, null, Modifier.size(19.dp))
         }
     }
