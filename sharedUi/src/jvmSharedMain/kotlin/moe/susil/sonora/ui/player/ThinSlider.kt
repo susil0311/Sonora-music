@@ -110,6 +110,8 @@ fun ThinSlider(
      */
     vibrant: Boolean = false,
     reduceMotion: Boolean = false,
+    /** On the Brutalist seek rail only: regular duration marks and a playhead. */
+    industrialTicks: Boolean = false,
 ) {
     var dragging by remember { mutableStateOf(false) }
     // The gesture detector survives recomposition, but the track, output or
@@ -288,6 +290,30 @@ fun ThinSlider(
                         size.height,
                     ),
                     cornerRadius = radius,
+                )
+            }
+            if (tokens.isBrutalist && industrialTicks && !sheenVisible && cover < 0.01f &&
+                size.width > 24.dp.toPx() && size.height > 4.dp.toPx()
+            ) {
+                // Quarter-duration marks, not a simulated audio waveform.
+                val inset = 2.dp.toPx()
+                for (step in 1..3) {
+                    val fractionAtMark = step / 4f
+                    val x = size.width * fractionAtMark
+                    drawLine(
+                        color = if (fractionAtMark <= base) IndustrialPlayerStyle.shadow.copy(alpha = 0.75f)
+                            else IndustrialPlayerStyle.secondaryInk.copy(alpha = 0.65f),
+                        start = androidx.compose.ui.geometry.Offset(x, inset),
+                        end = androidx.compose.ui.geometry.Offset(x, size.height - inset),
+                        strokeWidth = 1.dp.toPx(),
+                    )
+                }
+                val playhead = (size.width * base).coerceIn(inset, size.width - inset)
+                drawLine(
+                    color = IndustrialPlayerStyle.ink,
+                    start = androidx.compose.ui.geometry.Offset(playhead, inset),
+                    end = androidx.compose.ui.geometry.Offset(playhead, size.height - inset),
+                    strokeWidth = 2.dp.toPx(),
                 )
             }
             if (tokens.isBrutalist) {

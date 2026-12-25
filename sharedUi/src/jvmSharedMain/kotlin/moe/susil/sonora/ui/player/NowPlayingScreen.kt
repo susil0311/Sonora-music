@@ -1245,6 +1245,7 @@ fun NowPlayingScreen(
     val canvasCover = remember(canvas?.url) { mutableFloatStateOf(if (promotedCanvas?.incomingReady == true) 1f else 0f) }
     // What the main player stands on — see [PlayerTheme].
     val playerTheme by PlayerSettings.playerTheme.collectAsStateWithLifecycle()
+    val industrialPlayer = LocalDesignTokens.current.isBrutalist
     // Both meshes follow a playing clip's colours. The blurred still cover has
     // nothing to re-tint, and each read is a GPU readback.
     val tintsOffClip = playerTheme != PlayerTheme.SIMPLE
@@ -2447,7 +2448,7 @@ fun NowPlayingScreen(
         // controls. On over a Canvas: the controls only show with its dim and
         // glass deck up, so the glyphs blend into the blurred, darkened clip.
         // And off everywhere with "Disable blend effects".
-        chrome = !disableBlendEffects && !videoFullscreen,
+        chrome = !industrialPlayer && !disableBlendEffects && !videoFullscreen,
         softened = !spotifyCanvasPresentation &&
             (playerTheme == PlayerTheme.DEFAULT || playerTheme == PlayerTheme.LEGACY),
         frost = frost,
@@ -2691,6 +2692,9 @@ fun NowPlayingScreen(
                             // cover sits flat in its bar. None at all edge to
                             // edge: there is nothing for it to stand off.
                             shadowFraction = if (landscapeFullBleed) ({ 0f }) else dockT,
+                            industrialFrameStrength = {
+                                if (landscapeFullBleed || videoMode) 0f else dockT()
+                            },
                             clipEndFade = if (landscapeFullBleed) HERO_FADE_FRACTION else 0f,
                             // The mesh's frames, off the sleeve's clip: the sleeve
                             // is the only clip on screen here.
@@ -4077,6 +4081,14 @@ fun NowPlayingScreen(
                                         // thumbnail, and what flies to the mini player.
                                         (if (!videoMode || docking()) 1f else (p() * 2f - 1f).coerceIn(0f, 1f))
                                 }
+                                .then(
+                                    if (industrialPlayer) Modifier.industrialArtworkFrame({
+                                        if (coverVisible() && !videoMode) {
+                                            (1f - 2f * sleeveShown()).coerceIn(0f, 1f) *
+                                                dockT().coerceIn(0f, 1f) * (1f - p()).coerceIn(0f, 1f)
+                                        } else 0f
+                                    }) else Modifier,
+                                )
                                 .graphicsLayer {
                                     val shown = sleeveShown()
                                     // A drop shadow grounds a photo; on the flat
@@ -4111,17 +4123,6 @@ fun NowPlayingScreen(
                                         CompositingStrategy.Auto
                                     }
                                 }
-                                .then(
-                                    if (dockFrame.forceSharp && coverVisible() && sleeveShown() < 0.05f) {
-                                        Modifier.border(
-                                            width = LocalDesignTokens.current.borderWidth,
-                                            color = Color(0xFFF4F2EC),
-                                            shape = dockFrame.cornerShape(sleeveCorner()),
-                                        )
-                                    } else {
-                                        Modifier
-                                    },
-                                )
                                 // The banner dissolves into the backdrop where the
                                 // card's bottom edge would have been, and firms back
                                 // up into that edge as it collapses.
@@ -4558,16 +4559,16 @@ fun NowPlayingScreen(
                                     // Stagger each block's artist only if its own title crawls.
                                     var titleOverflowing by remember { mutableStateOf(false) }
                                     val scrolling = scrolls()
-                                    val artistColor = chromeWhite(0.72f)
+                                    val artistColor = if (industrialPlayer) IndustrialPlayerStyle.secondaryInk else chromeWhite(0.72f)
                                     Column {
                                         MarqueeText(
                                             text = song.title,
                                             style = MaterialTheme.typography.titleLarge.copy(
-                                                fontSize = 22.sp,
+                                                fontSize = if (industrialPlayer) 24.sp else 22.sp,
                                                 lineHeight = 28.sp,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontWeight = if (industrialPlayer) FontWeight.Bold else FontWeight.SemiBold,
                                             ),
-                                            color = Color.White,
+                                            color = if (industrialPlayer) IndustrialPlayerStyle.ink else Color.White,
                                             enabled = scrolling,
                                             // Before the title, in the artist line's
                                             // colour.

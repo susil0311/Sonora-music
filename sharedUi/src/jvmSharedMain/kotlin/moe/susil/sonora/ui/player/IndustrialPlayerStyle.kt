@@ -1,0 +1,64 @@
+package moe.susil.sonora.ui.player
+
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** The instrument-like surfaces of the optional Brutalist player. */
+internal object IndustrialPlayerStyle {
+    val panel = Color(0xFF171716)
+    val key = Color(0xFF292927)
+    val ink = Color(0xFFF4F2EC)
+    val secondaryInk = Color(0xFFC7C3B9)
+    val rim = Color(0xFF77756D)
+    val shadow = Color(0xFF090909)
+    val signal = Color(0xFFFF4500)
+}
+
+internal data class IndustrialTransportSizes(val play: Dp, val skip: Dp)
+
+/** Preserve the large play key and minimum touch targets in both player orientations. */
+internal fun industrialTransportSizes(width: Dp, compact: Boolean): IndustrialTransportSizes {
+    val usable = ((if (width.value.isFinite()) width else 280.dp) - 12.dp).coerceAtLeast(0.dp)
+    val play = minOf(
+        if (compact) 68.dp else 84.dp,
+        usable * 0.42f,
+        usable - 96.dp,
+    ).coerceAtLeast(48.dp)
+    val skip = minOf(if (compact) 50.dp else 60.dp, (usable - play) / 2f).coerceAtLeast(48.dp)
+    return IndustrialTransportSizes(play, skip)
+}
+
+/** A hard-edged sleeve mount, without changing artwork size or docking geometry. */
+internal fun Modifier.industrialArtworkFrame(
+    strength: () -> Float,
+    radius: Dp = 10.dp,
+): Modifier = drawWithContent {
+    val alpha = strength().coerceIn(0f, 1f)
+    if (alpha > 0f && size.width > 8.dp.toPx() && size.height > 8.dp.toPx()) {
+        val offset = 4.dp.toPx()
+        drawRoundRect(
+            color = IndustrialPlayerStyle.signal.copy(alpha = alpha),
+            topLeft = Offset(offset, offset),
+            size = size,
+            cornerRadius = CornerRadius(radius.toPx()),
+        )
+        drawContent()
+        val inset = 1.dp.toPx()
+        drawRoundRect(
+            color = IndustrialPlayerStyle.ink.copy(alpha = alpha),
+            topLeft = Offset(inset, inset),
+            size = Size(size.width - 2f * inset, size.height - 2f * inset),
+            cornerRadius = CornerRadius((radius.toPx() - inset).coerceAtLeast(0f)),
+            style = Stroke(width = 2.dp.toPx()),
+        )
+    } else {
+        drawContent()
+    }
+}

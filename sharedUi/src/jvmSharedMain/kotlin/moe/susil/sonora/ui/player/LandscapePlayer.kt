@@ -384,12 +384,14 @@ internal fun LandscapeArtwork(
     sleeveShape: () -> Shape = { LandscapeArtShape },
     /** How much of the sleeve's shadow is cast, 1 at rest. */
     shadowFraction: () -> Float = { 1f },
+    industrialFrameStrength: () -> Float = { 0f },
     clipEndFade: Float = 0f,
     frameCapturePx: Int = 0,
     refreshFrameEveryMs: Long? = null,
     onFrameCaptured: (ImageBitmap) -> Unit = {},
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
+    val industrial = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
     val hasStill = artLoaded || art.hasVisibleCover
     val casts = hasStill || canvasRendered
     val clipCover = remember(canvas?.url) { mutableFloatStateOf(0f) }
@@ -397,6 +399,11 @@ internal fun LandscapeArtwork(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(
+                    if (industrial) Modifier.industrialArtworkFrame({
+                        if (casts) industrialFrameStrength() else 0f
+                    }) else Modifier,
+                )
                 // What `.shadow` and then `.clip` laid down, asked for in the
                 // layers' own blocks so a docking player can move them
                 // without recomposing the sleeve.
@@ -404,7 +411,7 @@ internal fun LandscapeArtwork(
                 // Only cast once there is a picture: on the flat placeholder
                 // tile a shadow reads as a second, darker square.
                 .graphicsLayer {
-                    shadowElevation = if (casts) 14.dp.toPx() * shadowFraction() else 0f
+                    shadowElevation = if (casts && !industrial) 14.dp.toPx() * shadowFraction() else 0f
                     shape = sleeveShape()
                     // As `.shadow` did: it clips only when it casts.
                     clip = casts
@@ -566,11 +573,14 @@ internal fun LandscapeCredits(
             val song = infoSong
             Column {
                 var titleOverflowing by remember { mutableStateOf(false) }
-                val artistColor = chromeWhite(0.72f)
+                val industrial = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
+                val artistColor = if (industrial) IndustrialPlayerStyle.secondaryInk else chromeWhite(0.72f)
                 MarqueeText(
                     text = song.title,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = if (industrial) FontWeight.Bold else FontWeight.SemiBold,
+                    ),
+                    color = if (industrial) IndustrialPlayerStyle.ink else Color.White,
                     onOverflowChange = { titleOverflowing = it },
                     // Before the title, in the artist line's colour.
                     leading = if (song.isExplicit == true) {

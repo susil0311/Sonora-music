@@ -131,6 +131,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -252,7 +253,8 @@ internal fun PlayerScrubber(
     val mixBlend = PlayerSettings.smartMixBlend.collectAsStateWithLifecycle()
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     // One clock for the bar and the "Mixing" label, so they breathe on the same beat.
-    val mixPulse = rememberMixPulse({ mixBlend.value }, enabled = !reduceAnimation)
+    val industrial = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
+    val mixPulse = rememberMixPulse({ mixBlend.value }, enabled = !reduceAnimation && !industrial)
     Column(Modifier.fillMaxWidth()) {
         ScrubberTrack(
             shown = shown,
@@ -264,7 +266,9 @@ internal fun PlayerScrubber(
             mixPulse = mixPulse,
             transitionWindow = transitionWindow,
         )
-        Box(
+        if (industrial) {
+            IndustrialScrubberReadout(shown, durationMs, mixPulse, centerLabel)
+        } else Box(
             modifier = Modifier
                 .fillMaxWidth()
                 // The slider's touch target extends well past the drawn bar,
@@ -313,6 +317,7 @@ private fun ScrubberTrack(
         mixing = mixing,
         mixPulse = mixPulse,
         transitionWindow = transitionWindow,
+        industrialTicks = true,
         vibrant = ink != null,
         activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
         inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
@@ -321,7 +326,7 @@ private fun ScrubberTrack(
 }
 
 @Composable
-private fun ScrubberTimestamps(shown: () -> Float, durationMs: Long) {
+private fun rememberScrubberLabels(shown: () -> Float, durationMs: Long): Pair<String, String> {
     val currentShown by rememberUpdatedState(shown)
     val showTotal by PlayerSettings.showTotalDuration.collectAsStateWithLifecycle()
     // Compare numeric display seconds before formatting strings or recomposing.
@@ -330,7 +335,59 @@ private fun ScrubberTimestamps(shown: () -> Float, durationMs: Long) {
             scrubberTimeSample(currentShown(), durationMs, showTotal)
         }
     }
-    val times = remember(sample) { formatScrubberTimeSample(sample) }
+    return remember(sample) { formatScrubberTimeSample(sample) }
+}
+
+@Composable
+private fun IndustrialScrubberReadout(
+    shown: () -> Float,
+    durationMs: Long,
+    mixPulse: MixPulse,
+    centerLabel: @Composable BoxScope.() -> Unit,
+) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val times = rememberScrubberLabels(shown, durationMs)
+    val timeStyle = MaterialTheme.typography.labelMedium.copy(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
+        fontFeatureSettings = "tnum",
+    )
+    // Reserve a fixed share for each timestamp and a flexible central status
+    // slot so long durations and localized labels cannot overlap.
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Ltr,
+        LocalPlayerChrome provides false,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .offset(y = -SCRUBBER_LABEL_LIFT)
+                .clip(tokens.fieldShape)
+                .background(IndustrialPlayerStyle.panel)
+                .border(1.dp, IndustrialPlayerStyle.rim, tokens.fieldShape)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = times.first, style = timeStyle, color = IndustrialPlayerStyle.ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Box(Modifier.weight(2f), contentAlignment = Alignment.Center) {
+                val mixingShown by remember { derivedStateOf { mixPulse.cover > 0f } }
+                Box(Modifier.graphicsLayer { alpha = 1f - mixPulse.cover }) {
+                    centerLabel()
+                }
+                if (mixingShown) {
+                    MixingLabel(mixPulse, Modifier.align(Alignment.Center))
+                }
+            }
+            Text(text = times.second, style = timeStyle, color = IndustrialPlayerStyle.ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ScrubberTimestamps(shown: () -> Float, durationMs: Long) {
+    val times = rememberScrubberLabels(shown, durationMs)
     val timeStyle = MaterialTheme.typography.labelMedium.copy(
         fontFeatureSettings = "tnum",
         fontWeight = FontWeight.Medium,
@@ -708,64 +765,80 @@ internal fun TransportRow(
     allowWhileLoading: Boolean = false,
 ) {
     val showLoading = shouldShowPlaybackLoading(isLoading, isPlaying, allowWhileLoading)
-    // The original free-standing glyph, with the same generous touch bounds.
-    val playSize = if (compact) 58.dp else 74.dp
-    val playTouch = if (compact) 76.dp else 92.dp
-    val skipSize = if (compact) 40.dp else 45.dp
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val industrial = tokens.isBrutalist
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
-    val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation || lightweightMotion)
-    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation || lightweightMotion)
+    val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation || lightweightMotion || industrial)
+    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation || lightweightMotion || industrial)
     val playVector = vectorResource(Res.drawable.ic_player_play)
     val pauseVector = vectorResource(Res.drawable.ic_player_pause)
     val playPauseMotion = rememberExpandedPlayPauseMotion(
         isPlaying = isPlaying,
         active = animationsActive && !isLoading && playVector.root.size > 0 && pauseVector.root.size > 0,
-        reduceMotion = reduceAnimation || lightweightMotion,
+        reduceMotion = reduceAnimation || lightweightMotion || industrial,
     )
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        // SpaceAround, not SpaceEvenly: the outer margins take half a gap, so
-        // the three buttons spread a little further apart from each other.
-        horizontalArrangement = Arrangement.SpaceAround,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TransportGlyph(
-            icon = Res.drawable.ic_player_previous,
-            contentDescription = stringResource(Res.string.widget_previous),
-            size = skipSize,
-            touchSize = PLAYER_SKIP_TOUCH_SIZE,
-            heightScale = PLAYER_SKIP_HEIGHT_SCALE,
-            onClick = onPrevious,
-            enabled = previousEnabled,
-            haptic = Haptic.SkipPrevious,
-            skipMotion = previousMotion,
-            skipPrevious = true,
-        )
-        TransportGlyph(
-            icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
-            contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-            size = playSize,
-            touchSize = playTouch,
-            onClick = onPlayPause,
-            enabled = !isLoading || allowWhileLoading,
-            haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
-            playPauseMotion = playPauseMotion.takeUnless { showLoading },
-            // Same spinner and footprint as the earlier player, with the
-            // pause action still available during buffering.
-            loadingSpinnerSize = if (showLoading) (if (compact) 30.dp else 38.dp) else null,
-        )
-        TransportGlyph(
-            icon = Res.drawable.ic_player_next,
-            contentDescription = stringResource(Res.string.widget_next),
-            size = skipSize,
-            touchSize = PLAYER_SKIP_TOUCH_SIZE,
-            heightScale = PLAYER_SKIP_HEIGHT_SCALE,
-            onClick = onNext,
-            enabled = nextEnabled,
-            haptic = Haptic.SkipNext,
-            skipMotion = nextMotion,
-        )
+    val keys: @Composable (IndustrialTransportSizes?) -> Unit = { instrument ->
+        val playSize = instrument?.let { it.play - 16.dp } ?: if (compact) 58.dp else 74.dp
+        val playTouch = instrument?.play ?: if (compact) 76.dp else 92.dp
+        val skipSize = instrument?.let { it.skip - 18.dp } ?: if (compact) 40.dp else 45.dp
+        val skipTouch = instrument?.skip ?: PLAYER_SKIP_TOUCH_SIZE
+        Row(
+            modifier = Modifier.fillMaxWidth().then(
+                if (industrial) Modifier.clip(tokens.cardShape)
+                    .background(IndustrialPlayerStyle.panel)
+                    .border(1.5.dp, IndustrialPlayerStyle.rim, tokens.cardShape)
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                else Modifier,
+            ),
+            // SpaceAround keeps a consistent gap around the three keys.
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TransportGlyph(
+                icon = Res.drawable.ic_player_previous,
+                contentDescription = stringResource(Res.string.widget_previous),
+                size = skipSize,
+                touchSize = skipTouch,
+                heightScale = PLAYER_SKIP_HEIGHT_SCALE,
+                onClick = onPrevious,
+                enabled = previousEnabled,
+                haptic = Haptic.SkipPrevious,
+                skipMotion = previousMotion,
+                skipPrevious = true,
+            )
+            TransportGlyph(
+                icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
+                contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+                size = playSize,
+                touchSize = playTouch,
+                onClick = onPlayPause,
+                enabled = !isLoading || allowWhileLoading,
+                haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
+                playPauseMotion = playPauseMotion.takeUnless { showLoading },
+                // Same spinner and footprint as the earlier player, with the
+                // pause action still available during buffering.
+                loadingSpinnerSize = if (showLoading) minOf(if (compact) 30.dp else 38.dp, playSize) else null,
+            )
+            TransportGlyph(
+                icon = Res.drawable.ic_player_next,
+                contentDescription = stringResource(Res.string.widget_next),
+                size = skipSize,
+                touchSize = skipTouch,
+                heightScale = PLAYER_SKIP_HEIGHT_SCALE,
+                onClick = onNext,
+                enabled = nextEnabled,
+                haptic = Haptic.SkipNext,
+                skipMotion = nextMotion,
+            )
+        }
+    }
+    if (industrial) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            keys(industrialTransportSizes(maxWidth, compact))
+        }
+    } else {
+        keys(null)
     }
 }
 
@@ -1405,18 +1478,13 @@ internal fun TransportGlyph(
         animationSpec = if (reduceMotion) snap() else tween(150),
         label = "transportAlpha",
     )
-    val blockSize = if (isPlayPause) size + 16.dp else size + 18.dp
+    val blockSize = maxOf(touchSize, if (isPlayPause) size + 16.dp else size + 18.dp)
     val blockShape = tokens.cardShape
-    val blockFill = if (isPlayPause) tokens.accentDark else Color(0xFF151515)
-    val blockShadow = when {
-        isPlayPause -> Color(0xFFF4F2EC)
-        skipPrevious -> tokens.brutalistSky
-        skipMotion != null -> tokens.brutalistPink
-        else -> tokens.accentDark
-    }
+    val blockFill = if (isPlayPause) IndustrialPlayerStyle.signal else IndustrialPlayerStyle.key
+    val blockShadow = if (isPlayPause) IndustrialPlayerStyle.ink else IndustrialPlayerStyle.shadow
     val blockIconTint = if (isPlayPause) {
-        tokens.brutalistOnAccent(tokens.accentDark)
-    } else Color(0xFFF4F2EC)
+        tokens.brutalistOnAccent(IndustrialPlayerStyle.signal)
+    } else IndustrialPlayerStyle.ink
     Box(
         modifier = Modifier
             .size(if (tokens.isBrutalist) blockSize else touchSize)
@@ -1427,11 +1495,11 @@ internal fun TransportGlyph(
                             offset = if (isPlayPause) 4.dp else 3.dp,
                             color = blockShadow,
                             cornerRadius = tokens.cardRadius,
-                            pressed = pressed && enabled,
+                            pressed = pressed && enabled && !reduceMotion,
                         )
                         .clip(blockShape)
                         .background(blockFill.copy(alpha = if (enabled) 1f else 0.45f))
-                        .border(tokens.borderWidth, Color(0xFFF4F2EC).copy(alpha = if (enabled) 1f else 0.4f), blockShape)
+                        .border(tokens.borderWidth, IndustrialPlayerStyle.ink.copy(alpha = if (enabled) 1f else 0.4f), blockShape)
                 } else mod
             }
             .then(
