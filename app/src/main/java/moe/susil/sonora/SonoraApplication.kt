@@ -84,7 +84,8 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()
         PlayerPlatform.install(AndroidPlayerHost(this))
-        moe.susil.sonora.ui.screens.SpeedDialSetting.enabled = AppSettings.homeSpeedDial
+        // Speed Dial is rendered by the newer 3x3 HomeDialSection; leave the
+        // legacy SpeedDialShelf off so Home never shows two Speed Dial grids.
         moe.susil.sonora.ui.AppUi.install(moe.susil.sonora.ui.AndroidAppUiHost)
         // Sonora Connect: the desktop app on the same network finds this
         // phone while the process is up. Keys are read lazily off disk here;

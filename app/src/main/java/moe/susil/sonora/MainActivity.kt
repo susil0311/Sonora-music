@@ -8006,10 +8006,7 @@ private fun HomeLayoutEditorHost(
     val topPicksTitle = stringResource(R.string.home_section_top_picks)
     val moodsTitle = stringResource(R.string.find_your_mood)
     val recentsTitle = stringResource(R.string.shelf_recents)
-    val speedDialTitle = stringResource(R.string.speed_dial)
-    // Read here rather than passed in, to keep [SonoraApp] under its size limit.
-    val speedDial by AppSettings.homeSpeedDial.collectAsStateWithLifecycle()
-    val sections = remember(state, includeTopPicks, includeMoods, speedDial, topPicksTitle, moodsTitle, recentsTitle, speedDialTitle) {
+    val sections = remember(state, includeTopPicks, includeMoods, topPicksTitle, moodsTitle, recentsTitle) {
         homeSectionsFor(
             state = state,
             topPicksTitle = topPicksTitle,
@@ -8017,7 +8014,6 @@ private fun HomeLayoutEditorHost(
             recentsTitle = recentsTitle,
             includeTopPicks = includeTopPicks,
             includeMoods = includeMoods,
-            speedDialTitle = speedDialTitle.takeIf { speedDial },
         )
     }
     BackHandler(onBack = onDismiss)
