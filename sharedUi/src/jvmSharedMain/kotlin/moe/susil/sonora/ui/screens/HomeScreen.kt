@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.semantics.Role
@@ -782,15 +783,28 @@ fun CompactTrackRow(
     /** A music video: its thumbnail at 16:9 rather than squared off. */
     isVideo: Boolean = false,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(MidnightTokens.fieldRadius)
+    val shape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
+    val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
+    val accent = tokens.brandAccent(colors.background)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .pressScale(interaction, targetScale = 0.985f)
             .clip(shape)
-            .background(if (isCurrent) colors.primary.copy(alpha = 0.08f) else Color.Transparent)
+            .background(
+                when {
+                    isCurrent && tokens.isBrutalist -> accent.copy(alpha = 0.16f)
+                    isCurrent -> colors.primary.copy(alpha = 0.08f)
+                    else -> Color.Transparent
+                },
+            )
+            .then(
+                if (isCurrent && tokens.isBrutalist) Modifier.border(tokens.borderWidth, accent, shape)
+                else Modifier,
+            )
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress, interactionSource = interaction)
             .contextClick(onLongPress)
             .padding(vertical = 4.dp),
@@ -803,9 +817,12 @@ fun CompactTrackRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                    .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .clip(thumbShape)
+                    .then(
+                        if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, thumbShape)
+                        else Modifier.thumbnailBorder(thumbShape),
+                    )
+                    .background(colors.surfaceVariant),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
         }
@@ -986,8 +1003,11 @@ internal fun SectionHeader(
     onShowAll: (() -> Unit)? = null,
     large: Boolean = false,
 ) {
-    val displayTitle = localizeShelfTitle(title)
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val displayTitle = localizeShelfTitle(title).let { if (tokens.isBrutalist) it.uppercase() else it }
     val displaySubtitle = localizeShelfSubtitle(subtitle)
+    val baseTitleStyle = if (large) largeSectionTitleStyle() else MaterialTheme.typography.titleMedium
     Row(
         modifier = Modifier
             .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
@@ -1001,8 +1021,13 @@ internal fun SectionHeader(
             Text(
                 text = displayTitle,
                 modifier = Modifier.semantics { heading() },
-                style = if (large) largeSectionTitleStyle() else MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+                style = if (tokens.isBrutalist) {
+                    baseTitleStyle.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    )
+                } else baseTitleStyle,
+                color = colors.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1010,7 +1035,7 @@ internal fun SectionHeader(
                 Text(
                     text = displaySubtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1021,12 +1046,14 @@ internal fun SectionHeader(
                 onClick = onShowAll,
                 modifier = Modifier.padding(start = 4.dp).widthIn(max = 140.dp),
                 colors = ButtonDefaults.textButtonColors(
-                    contentColor = MidnightTokens.brandAccent(MaterialTheme.colorScheme.background),
+                    contentColor = tokens.brandAccent(colors.background),
                 ),
             ) {
                 Text(
-                    text = stringResource(Res.string.show_all),
-                    style = MaterialTheme.typography.labelLarge,
+                    text = stringResource(Res.string.show_all).let { if (tokens.isBrutalist) it.uppercase() else it },
+                    style = if (tokens.isBrutalist) {
+                        MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    } else MaterialTheme.typography.labelLarge,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1280,6 +1307,8 @@ fun VideoShelfCard(
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val artShape = if (tokens.isBrutalist) tokens.artworkShape else RoundedCornerShape(MidnightTokens.artworkRadius)
     Column(
         modifier = modifier
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
@@ -1289,8 +1318,16 @@ fun VideoShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
-                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
-                .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius))
+                .let { mod ->
+                    if (tokens.isBrutalist) {
+                        mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(MaterialTheme.colorScheme.background), tokens.artworkRadius)
+                    } else mod
+                }
+                .clip(artShape)
+                .then(
+                    if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, MaterialTheme.colorScheme.outline, artShape)
+                    else Modifier.thumbnailBorder(artShape),
+                )
                 .background(placeholderColor),
         ) {
             AsyncImage(
@@ -1342,8 +1379,10 @@ internal fun NewShelfCard(
     /** A full-colour mark drawn in place of [icon], for a card that stands for a brand. */
     logo: DrawableResource? = null,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val cardRadius = if (tokens.isBrutalist) tokens.artworkRadius else MidnightTokens.artworkRadius
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val dashedStrokeColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)
+    val dashedStrokeColor = if (tokens.isBrutalist) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)
     Column(
         modifier = modifier
             .pressScale(interaction)
@@ -1357,11 +1396,11 @@ internal fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .clip(RoundedCornerShape(cardRadius))
+                .background(if (tokens.isBrutalist) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow)
                 .drawBehind {
-                    val radiusPx = MidnightTokens.artworkRadius.toPx()
-                    val strokePx = 1.25.dp.toPx()
+                    val radiusPx = cardRadius.toPx()
+                    val strokePx = (if (tokens.isBrutalist) tokens.borderWidth else 1.25.dp).toPx()
                     val inset = strokePx / 2f
                     drawRoundRect(
                         color = dashedStrokeColor,
@@ -1422,21 +1461,34 @@ internal fun NewShelfCard(
  */
 @Composable
 private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val scheme = MaterialTheme.colorScheme
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
     val reduceBlur by moe.susil.sonora.ui.player.PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val artShape = if (tokens.isBrutalist) tokens.artworkShape else RoundedCornerShape(MidnightTokens.artworkRadius)
     val palette = remember(colors) { MeshPalette(colors) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(scheme.background), tokens.artworkRadius)
+                } else mod
+            }
+            .clip(artShape)
             .then(
-                if (reduceBlur) Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(colors))
-                else Modifier,
+                when {
+                    tokens.isBrutalist -> Modifier
+                        .background(colors.first())
+                        .border(tokens.borderWidth, scheme.outline, artShape)
+                    reduceBlur -> Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(colors))
+                    else -> Modifier
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (!reduceBlur) {
+        if (!reduceBlur && !tokens.disableBlur) {
             MeshGradientBackground(
                 palette = palette,
                 trackKey = trackKey,
@@ -1465,6 +1517,9 @@ internal fun ShelfCard(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val scheme = MaterialTheme.colorScheme
+    val artShape = if (tokens.isBrutalist) tokens.artworkShape else RoundedCornerShape(MidnightTokens.artworkRadius)
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier = modifier
@@ -1510,9 +1565,17 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
-                        .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .let { mod ->
+                            if (tokens.isBrutalist) {
+                                mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(scheme.background), tokens.artworkRadius)
+                            } else mod
+                        }
+                        .clip(artShape)
+                        .then(
+                            if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, scheme.outline, artShape)
+                            else Modifier.thumbnailBorder(artShape),
+                        )
+                        .background(scheme.surfaceVariant),
                 ) {
                     AsyncImage(
                         model = item.thumbnailUrl.artworkAt(CARD_ART_PX),

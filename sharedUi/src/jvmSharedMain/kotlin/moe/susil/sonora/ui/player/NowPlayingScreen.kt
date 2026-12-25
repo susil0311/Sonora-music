@@ -608,9 +608,11 @@ private class DockFrame {
      * both of the sleeve's clipping layers ask for it, on every frame of any
      * transition, and an unchanged radius needs no new shape.
      */
+    var forceSharp: Boolean = false
     private var cornerRadius = Dp.Unspecified
     private var corner: Shape = RectangleShape
     fun cornerShape(radius: Dp): Shape {
+        if (forceSharp) return RectangleShape
         if (radius != cornerRadius) {
             cornerRadius = radius
             corner = RoundedCornerShape(radius)
@@ -2217,6 +2219,7 @@ fun NowPlayingScreen(
         }
     }
     val dockFrame = remember { DockFrame() }
+    dockFrame.forceSharp = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
     // 1 with the player fully open, falling to 0 as the sheet reaches the mini
     // player. Held at 1 — the player exactly as it always was — with no dock,
     // no cover to dock into, or before the sheet's first placement has told

@@ -456,7 +456,10 @@ internal fun AboutProfileModal(
         ModalBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(
+                topStart = moe.susil.sonora.ui.theme.LocalDesignTokens.current.sheetRadius,
+                topEnd = moe.susil.sonora.ui.theme.LocalDesignTokens.current.sheetRadius,
+            ),
             containerColor = colors.paper,
             contentColor = colors.ink,
             tonalElevation = 0.dp,

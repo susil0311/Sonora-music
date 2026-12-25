@@ -138,6 +138,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.LocalDesignTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -1572,18 +1574,30 @@ private fun DetailSearchField(
         }
     }
 
+    val tokens = LocalDesignTokens.current
+    val searchShape = if (tokens.isBrutalist) tokens.fieldShape else PILL_SHAPE
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = HEADER_GUTTER)
             .padding(bottom = 10.dp)
             .height(48.dp)
-            .clip(PILL_SHAPE)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
+            .let { mod ->
+                if (tokens.isBrutalist && focused) {
+                    mod.brutalistHardShadow(3.dp, tokens.shadowColor(palette.background), tokens.fieldRadius)
+                } else mod
+            }
+            .clip(searchShape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (tokens.isBrutalist) 1f else 0.6f))
             .border(
-                if (focused) 1.dp else 0.75.dp,
-                if (focused) palette.accent else palette.onBackground.copy(alpha = 0.18f),
-                PILL_SHAPE,
+                if (tokens.isBrutalist) tokens.borderWidth else if (focused) 1.dp else 0.75.dp,
+                when {
+                    tokens.isBrutalist && focused -> tokens.brandAccent(MaterialTheme.colorScheme.surface)
+                    tokens.isBrutalist -> MaterialTheme.colorScheme.outline
+                    focused -> palette.accent
+                    else -> palette.onBackground.copy(alpha = 0.18f)
+                },
+                searchShape,
             )
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -2066,7 +2080,11 @@ private fun ActionPill(
         animationSpec = if (reduced) androidx.compose.animation.core.snap() else spring(stiffness = 900f),
         label = "actionPillScale",
     )
-    val content = if (filled) palette.background else palette.onBackground
+    val tokens = LocalDesignTokens.current
+    val pillShape = if (tokens.isBrutalist) tokens.cardShape else CircleShape
+    val content = if (filled) {
+        if (tokens.isBrutalist) Color(0xFF0B0B0B) else palette.background
+    } else palette.onBackground
     Row(
         modifier = modifier
             .graphicsLayer {
@@ -2074,15 +2092,25 @@ private fun ActionPill(
                 scaleY = scale
             }
             .height(size)
-            .clip(CircleShape)
+            .let { mod ->
+                if (tokens.isBrutalist && filled) {
+                    mod.brutalistHardShadow(3.dp, tokens.shadowColor(palette.background), tokens.cardRadius)
+                } else mod
+            }
+            .clip(pillShape)
             .then(
-                if (filled) {
-                    Modifier.background(palette.onBackground)
-                } else {
-                    Modifier
-                        .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-                        .liquidGlassRim(CircleShape)
-                        .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+                when {
+                    filled && tokens.isBrutalist -> Modifier
+                        .background(tokens.brandAccent(palette.background))
+                        .border(tokens.borderWidth, palette.onBackground, pillShape)
+                    filled -> Modifier.background(palette.onBackground)
+                    tokens.isBrutalist -> Modifier
+                        .background(palette.onBackground.copy(alpha = 0.08f), pillShape)
+                        .border(tokens.borderWidth, palette.onBackground.copy(alpha = 0.85f), pillShape)
+                    else -> Modifier
+                        .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), pillShape)
+                        .liquidGlassRim(pillShape)
+                        .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), pillShape)
                 },
             )
             .clickable(
@@ -2104,8 +2132,10 @@ private fun ActionPill(
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
+            text = if (tokens.isBrutalist) label.uppercase() else label,
+            style = if (tokens.isBrutalist) {
+                MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+            } else MaterialTheme.typography.titleMedium,
             color = content,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -2267,12 +2297,23 @@ private fun ArtistStatsRow(
 
 @Composable
 private fun StatChip(icon: ImageVector, text: String, palette: ArtworkPalette) {
+    val tokens = LocalDesignTokens.current
+    val chipShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .lightweightLiquidGlass(
-                shape = CircleShape,
-                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier
+                        .clip(chipShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(tokens.borderWidth, MaterialTheme.colorScheme.outline, chipShape)
+                } else {
+                    Modifier.lightweightLiquidGlass(
+                        shape = chipShape,
+                        fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                    )
+                },
             )
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
@@ -2284,8 +2325,8 @@ private fun StatChip(icon: ImageVector, text: String, palette: ArtworkPalette) {
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
+            text = if (tokens.isBrutalist) text.uppercase() else text,
+            style = if (tokens.isBrutalist) MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.labelMedium,
             color = palette.onBackgroundVariant,
         )
     }
@@ -2445,6 +2486,7 @@ private fun SectionHeading(
     horizontalPadding: Dp = PAGE_GUTTER,
     topPadding: Dp = 10.dp,
 ) {
+    val tokens = LocalDesignTokens.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -2458,8 +2500,10 @@ private fun SectionHeading(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium,
+            text = if (tokens.isBrutalist) title.uppercase() else title,
+            style = if (tokens.isBrutalist) {
+                MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+            } else MaterialTheme.typography.headlineMedium,
             color = palette.onBackground,
             modifier = Modifier.weight(1f, fill = false),
         )
@@ -2705,9 +2749,14 @@ private fun TopReleaseCard(
     /** Null hides the button. */
     onToggleSaved: (() -> Unit)?,
 ) {
-    val shape = remember { RoundedCornerShape(TOP_RELEASE_CORNER).continuous() }
+    val tokens = LocalDesignTokens.current
+    val shape = remember(tokens.isBrutalist) {
+        if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(TOP_RELEASE_CORNER).continuous()
+    }
     // Concentric with the panel: its corner less the inset the sleeve sits at.
-    val coverShape = remember { RoundedCornerShape(TOP_RELEASE_CORNER - TOP_RELEASE_INSET).continuous() }
+    val coverShape = remember(tokens.isBrutalist) {
+        if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(TOP_RELEASE_CORNER - TOP_RELEASE_INSET).continuous()
+    }
     val haptics = rememberHaptics()
     val hasButton = onToggleSaved != null && saved != null
     Row(
@@ -2715,12 +2764,20 @@ private fun TopReleaseCard(
             .fillMaxWidth()
             .padding(horizontal = ARTIST_CONTENT_GUTTER)
             .padding(bottom = 22.dp)
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(palette.background), tokens.cardRadius)
+                } else mod
+            }
             // A subtle veil tinted from the page's foreground ink so both
             // Dark and Light artist pages keep crisp card definition.
             .clip(shape)
-            .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), shape)
-            .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), shape)
-            .clip(shape)
+            .background(if (tokens.isBrutalist) MaterialTheme.colorScheme.surface else palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), shape)
+            .border(
+                if (tokens.isBrutalist) tokens.borderWidth else 1.dp,
+                if (tokens.isBrutalist) MaterialTheme.colorScheme.outline else palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA),
+                shape,
+            )
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .padding(
                 start = TOP_RELEASE_INSET,
@@ -2736,7 +2793,11 @@ private fun TopReleaseCard(
             modifier = Modifier
                 .size(96.dp)
                 .clip(coverShape)
-                .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_COVER_EDGE_ALPHA), coverShape)
+                .border(
+                    if (tokens.isBrutalist) tokens.borderWidth else 1.dp,
+                    if (tokens.isBrutalist) MaterialTheme.colorScheme.outline else palette.onBackground.copy(alpha = TOP_RELEASE_COVER_EDGE_ALPHA),
+                    coverShape,
+                )
                 .background(palette.elevated),
         )
         Spacer(Modifier.width(12.dp))
@@ -2845,6 +2906,8 @@ private fun SectionCard(
         )
         return
     }
+    val tokens = LocalDesignTokens.current
+    val artShape = if (tokens.isBrutalist) tokens.artworkShape else RoundedCornerShape(MidnightTokens.artworkRadius)
     val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
@@ -2861,8 +2924,16 @@ private fun SectionCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(MidnightTokens.artworkRadius))
-                .thumbnailBorder(RoundedCornerShape(MidnightTokens.artworkRadius))
+                .let { mod ->
+                    if (tokens.isBrutalist) {
+                        mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(palette.background), tokens.artworkRadius)
+                    } else mod
+                }
+                .clip(artShape)
+                .then(
+                    if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, MaterialTheme.colorScheme.outline, artShape)
+                    else Modifier.thumbnailBorder(artShape),
+                )
                 .background(palette.elevated),
         )
         Spacer(Modifier.height(8.dp))

@@ -1,6 +1,7 @@
 package moe.susil.sonora.ui.player
 
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
 import moe.susil.sonora.sharedui.resources.*
@@ -1539,12 +1540,24 @@ private class QueueDrag(private val listState: LazyListState) {
 /** The current track is informative, never draggable or part of a bulk selection. */
 @Composable
 private fun QueueCurrentTrackCard(song: Song) {
-    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.cardRadius)
+    val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
+    val accent = if (tokens.isBrutalist) tokens.accentDark else MidnightTokens.crimsonDark
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PLAYER_GUTTER, vertical = 8.dp)
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowDark, tokens.cardRadius)
+                } else mod
+            }
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.09f))
-            .border(1.dp, Color.White.copy(alpha = 0.15f), shape)
+            .background(if (tokens.isBrutalist) Color(0xFF131313) else Color.White.copy(alpha = 0.09f))
+            .border(
+                if (tokens.isBrutalist) tokens.borderWidth else 1.dp,
+                if (tokens.isBrutalist) Color(0xFFF4F2EC) else Color.White.copy(alpha = 0.15f),
+                shape,
+            )
             .padding(12.dp),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1553,12 +1566,17 @@ private fun QueueCurrentTrackCard(song: Song) {
             model = rememberRemoteArtworkUrl(song),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+            modifier = Modifier.size(52.dp)
+                .clip(thumbShape)
+                .then(if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, Color(0xFFF4F2EC), thumbShape) else Modifier)
                 .background(Color.White.copy(alpha = 0.08f)),
         )
         Column(Modifier.weight(1f)) {
-            Text(stringResource(Res.string.now_playing), style = MaterialTheme.typography.labelMedium,
-                color = MidnightTokens.crimsonDark)
+            Text(
+                stringResource(Res.string.now_playing).let { if (tokens.isBrutalist) it.uppercase() else it },
+                style = if (tokens.isBrutalist) MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else MaterialTheme.typography.labelMedium,
+                color = accent,
+            )
             ExplicitSongTitle(song = song, style = MaterialTheme.typography.titleMedium, color = Color.White)
             Text(song.artist, style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1593,8 +1611,9 @@ private fun InlineQueueRow(
     onDragEnd: () -> Unit = {},
     interactive: Boolean = true,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
-    val rowShape = RoundedCornerShape(MidnightTokens.fieldRadius)
+    val rowShape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
 
     val handle: @Composable () -> Unit = {
         if (draggable) {
@@ -1636,13 +1655,17 @@ private fun InlineQueueRow(
             .clip(rowShape)
             .background(when {
                 // Keep the player artwork visible through the dragged row.
-                lifted -> Color.White.copy(alpha = 0.10f)
-                selectionChecked == true -> Color.White.copy(alpha = 0.13f)
+                lifted -> if (tokens.isBrutalist) tokens.accentDark.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f)
+                selectionChecked == true -> if (tokens.isBrutalist) tokens.accentDark.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.13f)
                 else -> Color.Transparent
             })
             .then(
-                if (selectionChecked == true) Modifier.border(1.dp, Color.White.copy(alpha = 0.36f), rowShape)
-                else Modifier,
+                when {
+                    selectionChecked == true && tokens.isBrutalist -> Modifier.border(tokens.borderWidth, tokens.accentDark, rowShape)
+                    selectionChecked == true -> Modifier.border(1.dp, Color.White.copy(alpha = 0.36f), rowShape)
+                    lifted && tokens.isBrutalist -> Modifier.border(tokens.borderWidth, Color(0xFFF4F2EC), rowShape)
+                    else -> Modifier
+                },
             )
             .heightIn(min = 60.dp)
             // Disabled rather than ignored: a tap that ripples and then does

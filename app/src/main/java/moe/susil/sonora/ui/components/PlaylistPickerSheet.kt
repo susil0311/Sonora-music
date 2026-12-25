@@ -335,15 +335,30 @@ private fun SheetTopBar(
 
 @Composable
 private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -> Unit) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(MidnightTokens.fieldRadius)
+    val shape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
+    val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
+    val accent = tokens.brandAccent(colors.surface)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 2.dp)
             .clip(shape)
-            .background(if (selected) colors.secondaryContainer else Color.Transparent)
-            .then(if (selected) Modifier.border(1.dp, colors.primary.copy(alpha = 0.5f), shape) else Modifier)
+            .background(
+                when {
+                    selected && tokens.isBrutalist -> accent.copy(alpha = 0.16f)
+                    selected -> colors.secondaryContainer
+                    else -> Color.Transparent
+                },
+            )
+            .then(
+                when {
+                    selected && tokens.isBrutalist -> Modifier.border(tokens.borderWidth, accent, shape)
+                    selected -> Modifier.border(1.dp, colors.primary.copy(alpha = 0.5f), shape)
+                    else -> Modifier
+                },
+            )
             .toggleable(value = selected, onValueChange = { onClick() }, role = Role.Checkbox)
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -354,9 +369,12 @@ private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .clip(thumbShape)
+                .then(
+                    if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, thumbShape)
+                    else Modifier.thumbnailBorder(thumbShape),
+                )
+                .background(colors.surfaceVariant),
         )
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {

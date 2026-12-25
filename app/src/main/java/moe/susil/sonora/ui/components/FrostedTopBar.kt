@@ -526,6 +526,8 @@ fun TopBarAccountButton(
                 )
             },
     ) {
+        val accountTokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+        val accountShape = if (accountTokens.isBrutalist) accountTokens.thumbnailShape else CircleShape
         val photo = account?.thumbnailUrl
         if (photo != null) {
             AsyncImage(
@@ -534,16 +536,22 @@ fun TopBarAccountButton(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(AVATAR_SIZE)
-                    .clip(CircleShape)
-                    .thumbnailBorder(CircleShape),
+                    .clip(accountShape)
+                    .then(
+                        if (accountTokens.isBrutalist) Modifier.border(accountTokens.borderWidth, MaterialTheme.colorScheme.outline, accountShape)
+                        else Modifier.thumbnailBorder(accountShape),
+                    ),
             )
         } else {
             Box(
                 modifier = Modifier
                     .size(AVATAR_SIZE)
-                    .clip(CircleShape)
+                    .clip(accountShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .thumbnailBorder(CircleShape),
+                    .then(
+                        if (accountTokens.isBrutalist) Modifier.border(accountTokens.borderWidth, MaterialTheme.colorScheme.outline, accountShape)
+                        else Modifier.thumbnailBorder(accountShape),
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

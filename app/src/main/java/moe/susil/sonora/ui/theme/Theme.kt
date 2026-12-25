@@ -381,7 +381,6 @@ fun SonoraTheme(
             shapes = if (isBrutalist) BrutalistShapes else MidnightShapes,
             typography = when {
                 isPersian -> VazirmatnTypography
-                isBrutalist -> BrutalistTypography
                 font == AppFont.LEGACY -> LegacyTypography
                 else -> SonoraTypography
             },

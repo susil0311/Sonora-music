@@ -4,6 +4,8 @@ import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -294,14 +296,25 @@ private fun TopPickCard(
     onLongPress: ((TopPick) -> Unit)?,
     modifier: Modifier,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val shape = if (tokens.isBrutalist) tokens.cardShape else TopPickShape
     val text = cardText(pick, listenerName)
     val longPress = onLongPress?.let { { it(pick) } }
     Box(
         modifier = modifier
             .aspectRatio(TOP_PICK_RATIO)
-            .clip(TopPickShape)
-            .thumbnailBorder(TopPickShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                } else mod
+            }
+            .clip(shape)
+            .then(
+                if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, shape)
+                else Modifier.thumbnailBorder(shape),
+            )
+            .background(colors.surfaceVariant)
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
             .contextClick(longPress),
     ) {

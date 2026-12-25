@@ -16,6 +16,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -187,6 +188,19 @@ fun Modifier.iosMenuPanel(
     val blurs = translucent && !reduceDynamicBlur
     val backdropFrost = blurs && backdrop != null && isGlassSupported()
     val hazeFrost = blurs && !backdropFrost && hazeState != null
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val themeColors = MaterialTheme.colorScheme
+    if (tokens.isBrutalist) {
+        val menuShape = tokens.cardShape
+        return this
+            .let { mod ->
+                if (castsShadow) mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(themeColors.background), tokens.cardRadius)
+                else mod
+            }
+            .clip(menuShape)
+            .background(themeColors.surface)
+            .border(tokens.borderWidth, themeColors.outline, menuShape)
+    }
     val fill = fillOverride ?: if (backdropFrost || hazeFrost) {
         // Thinner on a dark panel while its rows are blended, which takes them
         // further into the colour behind; plain rows want the denser slab back.

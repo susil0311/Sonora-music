@@ -2,6 +2,7 @@ package moe.susil.sonora.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Column
@@ -78,8 +79,10 @@ fun AccountProfileSelector(
     var pendingRemoval by rememberSaveable { mutableStateOf<String?>(null) }
     val haptics = rememberHaptics()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val shape = MaterialTheme.shapes.extraLarge
-    val surface = MaterialTheme.colorScheme.surface
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val shape = if (tokens.isBrutalist) tokens.cardShape else MaterialTheme.shapes.extraLarge
+    val surface = colors.surface
     val dark = surface.luminance() < 0.5f
     // The thin material lets too much of the page through behind the text. Dark
     // mode gets a black wash over it; light mode a white one, which keeps the
@@ -97,22 +100,27 @@ fun AccountProfileSelector(
         )
     }
     Column(
-        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = .48f))
+        modifier = modifier.fillMaxSize().background(colors.scrim.copy(alpha = if (tokens.isBrutalist) 0.72f else 0.48f))
             .clickable(onClick = onDismiss)
             .safeDrawingPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Surface(
             color = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onSurface,
+            contentColor = colors.onSurface,
             shape = shape,
             modifier = Modifier
                 .padding(top = 16.dp, start = 20.dp, end = 20.dp, bottom = 16.dp)
                 .widthIn(max = 480.dp).fillMaxWidth()
+                .let { mod ->
+                    if (tokens.isBrutalist) {
+                        mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                    } else mod
+                }
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (reduceDynamicBlur || tokens.disableBlur) {
+                        Modifier.background(colors.surface)
                     } else {
                         Modifier.optimizedHazeEffect(
                             state = hazeState,
@@ -122,10 +130,14 @@ fun AccountProfileSelector(
                 )
                 // The same hairline the mini player and the nav bar wear.
                 .border(
-                    0.5.dp,
+                    if (tokens.isBrutalist) tokens.borderWidth else 0.5.dp,
                     // White on dark like the bars; a light surface has nothing
                     // for a white hairline to show against.
-                    if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f),
+                    when {
+                        tokens.isBrutalist -> colors.outline
+                        dark -> Color.White.copy(alpha = 0.10f)
+                        else -> Color.Black.copy(alpha = 0.10f)
+                    },
                     shape,
                 )
                 .clickable(onClick = {}),
@@ -139,8 +151,11 @@ fun AccountProfileSelector(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            stringResource(if (managing) R.string.manage_accounts else R.string.polish_youtube_accounts),
-                            style = MaterialTheme.typography.titleLarge,
+                            stringResource(if (managing) R.string.manage_accounts else R.string.polish_youtube_accounts)
+                                .let { if (tokens.isBrutalist) it.uppercase() else it },
+                            style = if (tokens.isBrutalist) {
+                                MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            } else MaterialTheme.typography.titleLarge,
                             modifier = Modifier.weight(1f),
                         )
                         if (managing) TextButton(onClick = { managing = false }) { Text(stringResource(R.string.done)) }
@@ -152,9 +167,9 @@ fun AccountProfileSelector(
                             verticalAlignment = Alignment.CenterVertically) {
                             Text(account.email.ifBlank { account.name.ifBlank { stringResource(R.string.accounts) } },
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                                color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
                             if (managing) TextButton(onClick = { pendingRemoval = account.accountId }) {
-                                Text(stringResource(R.string.polish_remove_account), color = MaterialTheme.colorScheme.error)
+                                Text(stringResource(R.string.polish_remove_account), color = colors.error)
                             }
                         }
                     }
@@ -193,7 +208,7 @@ fun AccountProfileSelector(
                 account.email.ifBlank { account.name.ifBlank { stringResource(R.string.accounts) } })) },
             confirmButton = {
                 TextButton(onClick = { pendingRemoval = null; onRemoveAccount(account) }) {
-                    Text(stringResource(R.string.polish_remove_account), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.polish_remove_account), color = colors.error)
                 }
             },
             dismissButton = {
@@ -205,20 +220,41 @@ fun AccountProfileSelector(
 
 @Composable private fun ProfileRow(profile: YouTubeProfile, selected: Boolean, managing: Boolean,
     onClick: () -> Unit) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val rowShape = if (tokens.isBrutalist) tokens.fieldShape else MaterialTheme.shapes.large
+    val avatarShape = if (tokens.isBrutalist) tokens.thumbnailShape else MaterialTheme.shapes.extraLarge
+    val accent = tokens.brandAccent(colors.surface)
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
         .padding(horizontal = 10.dp)
-        .clip(MaterialTheme.shapes.large)
-        .background(if (selected && !managing) MaterialTheme.colorScheme.primary.copy(alpha = 0.09f) else Color.Transparent)
+        .clip(rowShape)
+        .background(
+            when {
+                selected && !managing && tokens.isBrutalist -> accent.copy(alpha = 0.16f)
+                selected && !managing -> colors.primary.copy(alpha = 0.09f)
+                else -> Color.Transparent
+            },
+        )
+        .then(
+            if (selected && !managing && tokens.isBrutalist) Modifier.border(tokens.borderWidth, accent, rowShape)
+            else Modifier,
+        )
         .then(if (managing) Modifier else Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick))
         .padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (profile.avatar != null) AsyncImage(profile.avatar, null, Modifier.size(38.dp).clip(MaterialTheme.shapes.extraLarge))
-        else Icon(SfIcons.AccountPlaceholder, null, Modifier.size(38.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (profile.avatar != null) AsyncImage(
+            profile.avatar,
+            null,
+            Modifier.size(38.dp)
+                .clip(avatarShape)
+                .then(if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, avatarShape) else Modifier),
+        )
+        else Icon(SfIcons.AccountPlaceholder, null, Modifier.size(38.dp), tint = colors.onSurfaceVariant)
         Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) {
             Text(profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(profile.handle.ifBlank { stringResource(if (profile.isBrandAccount) R.string.brand_account else R.string.personal) },
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
-        if (selected && !managing) Icon(Icons.Rounded.Check, stringResource(R.string.selected_account), tint = MaterialTheme.colorScheme.primary)
+        if (selected && !managing) Icon(Icons.Rounded.Check, stringResource(R.string.selected_account), tint = accent)
     }
 }
 

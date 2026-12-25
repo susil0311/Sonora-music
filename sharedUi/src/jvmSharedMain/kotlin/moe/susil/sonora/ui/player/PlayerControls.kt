@@ -1260,11 +1260,13 @@ internal fun CircleGlyph(
         targetValue = if (active) 0.34f else CIRCLE_DISC_ALPHA,
         label = "glyphDisc",
     )
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val glyphShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
     val chrome = LocalPlayerChrome.current
     Box(
         modifier = modifier
             .size(34.dp)
-            .clip(CircleShape)
+            .clip(glyphShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -1275,17 +1277,26 @@ internal fun CircleGlyph(
         contentAlignment = Alignment.Center,
     ) {
         if (showDisc) {
-            // The disc carries the blend, dodged as the bottom row's glyphs are, and
-            // the glyph sits on it in plain white. The ink is mixed in at a few times
-            // the plain disc's strength: a dodge laid on this thinly is next to nothing.
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .vibrantChrome(chrome)
-                    .background(discFill(chrome, discAlpha)),
-            )
-            // Outside the blend: the rim is light catching the edge, not ink.
-            Box(Modifier.matchParentSize().glassRim(CircleShape))
+            if (tokens.isBrutalist) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(if (active) tokens.accentDark else Color(0xCC0B0B0B))
+                        .border(tokens.borderWidth, Color(0xFFF4F2EC), glyphShape),
+                )
+            } else {
+                // The disc carries the blend, dodged as the bottom row's glyphs are, and
+                // the glyph sits on it in plain white. The ink is mixed in at a few times
+                // the plain disc's strength: a dodge laid on this thinly is next to nothing.
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .vibrantChrome(chrome)
+                        .background(discFill(chrome, discAlpha)),
+                )
+                // Outside the blend: the rim is light catching the edge, not ink.
+                Box(Modifier.matchParentSize().glassRim(CircleShape))
+            }
         }
         Crossfade(
             targetState = icon,
@@ -1545,11 +1556,17 @@ private fun Pill(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val shape = if (tokens.isBrutalist) tokens.cardShape else CircleShape
     Row(
         modifier = modifier
             .height(BOTTOM_ACTION_SIZE)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.12f))
+            .clip(shape)
+            .background(if (tokens.isBrutalist) Color(0xCC0B0B0B) else Color.White.copy(alpha = 0.12f))
+            .then(
+                if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, Color(0xFFF4F2EC), shape)
+                else Modifier,
+            )
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = 0.82f,
@@ -1563,11 +1580,12 @@ private fun Pill(
 
 @Composable
 private fun PillDivider() {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     Box(
         Modifier
-            .width(1.dp)
+            .width(if (tokens.isBrutalist) tokens.borderWidth else 1.dp)
             .fillMaxHeight()
-            .background(Color.White.copy(alpha = 0.20f)),
+            .background(if (tokens.isBrutalist) Color(0xFFF4F2EC) else Color.White.copy(alpha = 0.20f)),
     )
 }
 

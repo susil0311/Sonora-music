@@ -61,7 +61,10 @@ internal fun PartySheetFrame(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = lerp(containerColor, accent, .07f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius),
+        shape = RoundedCornerShape(
+            topStart = moe.susil.sonora.ui.theme.LocalDesignTokens.current.sheetRadius,
+            topEnd = moe.susil.sonora.ui.theme.LocalDesignTokens.current.sheetRadius,
+        ),
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = 600.dp).padding(horizontal = 22.dp)) {
             ProvideTextStyle(MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) { title() }
