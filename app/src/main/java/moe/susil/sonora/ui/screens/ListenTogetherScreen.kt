@@ -711,6 +711,7 @@ fun ListenTogetherScreen(
 @Composable
 private fun ListenModePicker(nearby: Boolean, enabled: Boolean, select: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val accent = MidnightTokens.brandAccent(colors.surfaceContainerHigh)
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 9.dp).selectableGroup()
         .background(colors.surfaceContainer, RoundedCornerShape(MidnightTokens.cardRadius)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -718,18 +719,23 @@ private fun ListenModePicker(nearby: Boolean, enabled: Boolean, select: (Boolean
             val active = nearby == local
             val shape = RoundedCornerShape(MidnightTokens.chromeRadius)
             Column(Modifier.weight(1f).clip(shape)
-                .background(if (active) lerp(colors.surfaceContainerHigh, colors.primary, .12f) else Color.Transparent)
+                .background(if (active) lerp(colors.surfaceContainerHigh, accent, .14f) else Color.Transparent)
+                .border(
+                    width = if (active) 0.75.dp else 0.dp,
+                    color = if (active) accent.copy(alpha = 0.42f) else Color.Transparent,
+                    shape = shape,
+                )
                 .selectable(selected = active, enabled = enabled, role = Role.Tab, onClick = { select(local) })
                 .padding(horizontal = 10.dp, vertical = 11.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (local) Icons.Rounded.Wifi else Icons.Rounded.Public, null, Modifier.size(20.dp),
-                        tint = if (active) colors.primary else colors.onSurfaceVariant)
+                        tint = if (active) accent else colors.onSurfaceVariant)
                     Spacer(Modifier.width(7.dp))
                     Text(stringResource(if (local) R.string.party_nearby else R.string.party_online),
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                         color = colors.onSurface, modifier = Modifier.weight(1f))
-                    if (active) Icon(Icons.Rounded.CheckCircle, "Selected", Modifier.size(16.dp), tint = colors.primary)
+                    if (active) Icon(Icons.Rounded.CheckCircle, "Selected", Modifier.size(16.dp), tint = accent)
                 }
                 Text(if (local) "Same Wi-Fi or hotspot" else "Friends anywhere",
                     style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 2)

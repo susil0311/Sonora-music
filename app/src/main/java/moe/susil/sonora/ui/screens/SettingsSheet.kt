@@ -590,8 +590,122 @@ fun SettingsScreen(
                 onQueryChange = { searchQuery = it },
                 onSubmit = {},
                 placeholder = stringResource(R.string.settings_search_hint),
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
             )
+
+            if (searchQuery.isBlank()) {
+                val heroColors = MaterialTheme.colorScheme
+                val heroShape = RoundedCornerShape(MidnightTokens.cardRadius)
+                val accent = MidnightTokens.brandAccent(heroColors.surfaceContainerLow)
+                val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
+                val displayName = account?.name?.takeIf { signedIn && it.isNotBlank() }
+                    ?: stringResource(if (signedIn) R.string.connected else R.string.not_signed_in)
+                val ytDot = if (signedIn) Color(0xFF34C759) else heroColors.outline
+                val roomDot = if (party.inParty) accent else heroColors.outline
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 4.dp)
+                        .clip(heroShape)
+                        .background(heroColors.surfaceContainerLow)
+                        .border(0.75.dp, heroColors.outlineVariant.copy(alpha = 0.65f), heroShape)
+                        .clickable(onClick = onAccountScrobbling)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (avatarUrl != null) {
+                            AsyncImage(
+                                model = avatarUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(42.dp).clip(CircleShape),
+                            )
+                        } else {
+                            Box(
+                                Modifier
+                                    .size(42.dp)
+                                    .background(accent.copy(alpha = 0.16f), CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Person,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = displayName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = heroColors.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = account?.email?.takeIf { signedIn && it.isNotBlank() }
+                                    ?: stringResource(R.string.account_integrations),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = heroColors.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = heroColors.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
+                                .background(heroColors.surfaceContainer)
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(Modifier.size(7.dp).background(ytDot, CircleShape))
+                            Text(
+                                text = if (signedIn) "YT Music" else "Not signed in",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = heroColors.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
+                                .background(heroColors.surfaceContainer)
+                                .clickable(onClick = onListenTogether)
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(Modifier.size(7.dp).background(roomDot, CircleShape))
+                            Text(
+                                text = party.code?.let { "Room $it" } ?: "Listen Together",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = heroColors.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
 
             SearchableSettingsGroup(search) {
                 val accountTitle = stringResource(R.string.account_integrations)

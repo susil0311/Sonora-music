@@ -54,9 +54,12 @@ import moe.susil.sonora.sharedui.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
@@ -316,49 +319,180 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
     val colors = MaterialTheme.colorScheme
     val dark = colors.background.luminance() < 0.5f
     val haptics = rememberHaptics()
-    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
-    Column(Modifier.padding(horizontal = PAGE_GUTTER).padding(top = 4.dp, bottom = MidnightTokens.shelfSpacing)
-        .clip(shape).background(colors.surfaceContainerLow)
-        .border(0.75.dp, colors.outlineVariant.copy(alpha = .75f), shape)) {
-        links.forEachIndexed { index, link ->
-            val iconTint = libraryLinkAccent(link.item.browseId, colors.primary, dark)
-            val iconBg = if (link.logo != null) {
-                colors.surfaceContainerHigh
-            } else {
-                iconTint.copy(alpha = if (dark) 0.16f else 0.12f)
+    val useBento = links.size >= 4
+    val bentoLinks = if (useBento) links.take(4) else emptyList()
+    val listLinks = if (useBento) links.drop(4) else links
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER)
+            .padding(top = 4.dp, bottom = MidnightTokens.shelfSpacing),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (bentoLinks.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                bentoLinks.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        pair.forEach { link ->
+                            LibraryBentoTile(
+                                link = link,
+                                dark = dark,
+                                onClick = { haptics.play(Haptic.Tap); onClick(link.item) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
-                    .clickable { haptics.play(Haptic.Tap); onClick(link.item) }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
+        }
+        if (listLinks.isNotEmpty()) {
+            val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(colors.surfaceContainerLow)
+                    .border(0.75.dp, colors.outlineVariant.copy(alpha = .75f), shape),
             ) {
-                Box(Modifier.size(38.dp).background(iconBg,
-                    RoundedCornerShape(MidnightTokens.thumbnailRadius)), contentAlignment = Alignment.Center) {
-                    if (link.logo != null) {
-                        Icon(painter = painterResource(link.logo), contentDescription = null,
-                            tint = colors.onSurface, modifier = Modifier.size(21.dp))
+                listLinks.forEachIndexed { index, link ->
+                    val iconTint = libraryLinkAccent(link.item.browseId, colors.primary, dark)
+                    val iconBg = if (link.logo != null) {
+                        colors.surfaceContainerHigh
                     } else {
-                        Icon(imageVector = link.icon, contentDescription = null,
-                            tint = iconTint, modifier = Modifier.size(21.dp))
+                        iconTint.copy(alpha = if (dark) 0.16f else 0.12f)
                     }
-                }
-                Spacer(Modifier.width(13.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(link.item.title, style = MaterialTheme.typography.titleMedium,
-                        color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (link.item.subtitle.isNotBlank()) {
-                        Text(link.item.subtitle, style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
+                            .clickable { haptics.play(Haptic.Tap); onClick(link.item) }
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                    ) {
+                        Box(Modifier.size(38.dp).background(iconBg,
+                            RoundedCornerShape(MidnightTokens.thumbnailRadius)), contentAlignment = Alignment.Center) {
+                            if (link.logo != null) {
+                                Icon(painter = painterResource(link.logo), contentDescription = null,
+                                    tint = colors.onSurface, modifier = Modifier.size(21.dp))
+                            } else {
+                                Icon(imageVector = link.icon, contentDescription = null,
+                                    tint = iconTint, modifier = Modifier.size(21.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(13.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(link.item.title, style = MaterialTheme.typography.titleMedium,
+                                color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (link.item.subtitle.isNotBlank()) {
+                                Text(link.item.subtitle, style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        Icon(SonoraIcons.ChevronRight, contentDescription = null,
+                            tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
+                    if (index < listLinks.lastIndex) HorizontalDivider(
+                        modifier = Modifier.padding(start = 65.dp, end = 14.dp),
+                        thickness = 0.5.dp, color = colors.outlineVariant.copy(alpha = 0.55f),
+                    )
                 }
-                Icon(SonoraIcons.ChevronRight, contentDescription = null,
-                    tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
-            if (index < links.lastIndex) HorizontalDivider(
-                modifier = Modifier.padding(start = 65.dp, end = 14.dp),
-                thickness = 0.5.dp, color = colors.outlineVariant.copy(alpha = 0.55f),
+        }
+    }
+}
+
+@Composable
+private fun LibraryBentoTile(
+    link: LibraryLink,
+    dark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val accent = libraryLinkAccent(link.item.browseId, colors.primary, dark)
+    val iconBg = if (link.logo != null) {
+        colors.surfaceContainerHigh
+    } else {
+        accent.copy(alpha = if (dark) 0.18f else 0.12f)
+    }
+    Column(
+        modifier = modifier
+            .heightIn(min = 104.dp)
+            .clip(shape)
+            .background(colors.surfaceContainerLow)
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            accent.copy(alpha = if (dark) 0.16f else 0.10f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.92f, size.height * 0.88f),
+                        radius = maxOf(size.width, size.height) * 0.85f,
+                    ),
+                )
+            }
+            .border(0.75.dp, colors.outlineVariant.copy(alpha = 0.65f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .background(iconBg, RoundedCornerShape(MidnightTokens.thumbnailRadius)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (link.logo != null) {
+                    Icon(
+                        painter = painterResource(link.logo),
+                        contentDescription = null,
+                        tint = colors.onSurface,
+                        modifier = Modifier.size(19.dp),
+                    )
+                } else {
+                    Icon(
+                        imageVector = link.icon,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
+            Icon(
+                SonoraIcons.ChevronRight,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.size(16.dp),
             )
+        }
+        Spacer(Modifier.height(10.dp))
+        Column {
+            Text(
+                text = link.item.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (link.item.subtitle.isNotBlank()) {
+                Text(
+                    text = link.item.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

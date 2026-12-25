@@ -1,6 +1,11 @@
 package moe.susil.sonora.ui.screens
 
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.rememberArtworkAccent
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.snap
 import moe.susil.sonora.ui.components.trackArtSize
@@ -267,7 +272,35 @@ fun HomeScreen(
     // LocalArtworkScrolling for why that is asked rather than provided.
     PausedWhileScrolling(listState) {
 
-    Box(modifier) {
+    val ambientScheme = MaterialTheme.colorScheme
+    val ambientDark = ambientScheme.background.luminance() < 0.5f
+    val ambientArtwork = rememberArtworkAccent(currentSong?.thumbnailUrl)
+    val ambientBrand = MidnightTokens.brandAccent(ambientScheme.background)
+    val glowAlphaPrimary = if (ambientDark) 0.14f else 0.08f
+    val glowAlphaSecondary = if (ambientDark) 0.11f else 0.06f
+
+    Box(
+        modifier.drawBehind {
+            if (title != null) {
+                val r1 = size.width * 0.78f
+                val r2 = size.width * 0.65f
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(ambientArtwork.copy(alpha = glowAlphaPrimary), Color.Transparent),
+                        center = Offset(size.width * 0.16f, size.width * 0.08f),
+                        radius = r1,
+                    ),
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(ambientBrand.copy(alpha = glowAlphaSecondary), Color.Transparent),
+                        center = Offset(size.width * 0.88f, size.width * 0.22f),
+                        radius = r2,
+                    ),
+                )
+            }
+        },
+    ) {
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -443,10 +476,17 @@ private fun HomeChipRow(
 private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
-    val fill by animateColorAsState(if (selected) colors.primary else colors.surfaceContainerHigh,
-        animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs), label = "chipFill")
-    val label by animateColorAsState(if (selected) colors.onPrimary else colors.onSurface,
-        animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs), label = "chipLabel")
+    val fill by animateColorAsState(
+        if (selected) colors.primary else colors.surfaceContainerHigh.copy(alpha = 0.72f),
+        animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs),
+        label = "chipFill",
+    )
+    val label by animateColorAsState(
+        if (selected) colors.onPrimary else colors.onSurface,
+        animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs),
+        label = "chipLabel",
+    )
+    val accentDot = MidnightTokens.brandAccent(colors.primary)
     // Keep a 48dp touch target around the smaller visual pill.
     val interaction = remember { MutableInteractionSource() }
     Box(
@@ -462,7 +502,7 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .pressScale(interaction, targetScale = 0.97f)
                 .heightIn(min = 32.dp)
@@ -470,12 +510,20 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
                 .background(fill)
                 .border(
                     0.75.dp,
-                    if (selected) Color.Transparent else colors.outlineVariant.copy(alpha = 0.55f),
+                    if (selected) Color.Transparent else colors.outlineVariant.copy(alpha = 0.45f),
                     ChipShape,
                 )
-                .padding(horizontal = 12.dp, vertical = 5.dp),
-            contentAlignment = Alignment.Center,
+                .padding(horizontal = 13.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            if (selected) {
+                Box(
+                    Modifier
+                        .size(6.dp)
+                        .background(accentDot, CircleShape),
+                )
+            }
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),

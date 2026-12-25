@@ -1021,9 +1021,32 @@ private fun MoodArt(
     val loop = if (still) null else loopPhase(style.periodMs)
     val cache = remember(mood) { EmblemCache() }
     Canvas(if (still) modifier else modifier.then(RetainedArt)) {
-        drawRect(style.background)
         val w = size.width
         val h = size.height
+        val deep = lerp(style.background, Color(0xFF0A0A0E), 0.58f)
+        val lift = lerp(style.background, style.stroke, 0.22f)
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to lerp(style.background, deep, 0.18f),
+                0.55f to style.background,
+                1f to deep,
+            ),
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(lift.copy(alpha = 0.55f), Color.Transparent),
+                center = Offset(w * 0.5f, if (square) h * 0.45f else h * 0.34f),
+                radius = maxOf(w, h) * 0.65f,
+            ),
+        )
+        if (!square) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0.52f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.34f),
+                ),
+            )
+        }
         val f = if (square) {
             val side = w * 0.70f
             Frame(left = (w - side) / 2f, top = (h - side) / 2f, side = side)
