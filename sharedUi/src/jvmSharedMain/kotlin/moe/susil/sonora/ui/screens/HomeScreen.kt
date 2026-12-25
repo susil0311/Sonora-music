@@ -4,6 +4,8 @@ import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.snap
 import moe.susil.sonora.ui.components.trackArtSize
+import moe.susil.sonora.ui.components.CAP_BRIM_X
+import moe.susil.sonora.ui.components.CAP_BRIM_Y
 import moe.susil.sonora.ui.components.SantaCap
 import moe.susil.sonora.ui.components.Snowfall
 import moe.susil.sonora.ui.components.isHolidaySeason
@@ -86,6 +88,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -806,14 +809,23 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
                     colorFilter = ColorFilter.tint(brandColor),
                 )
                 if (capTap != null) {
-                    // The brim belongs above the upper orbit, not across its face.
-                    // Use the empty top-left corner of the mark and keep the cap
-                    // clear of the central dot and the surrounding strokes.
-                    SantaCap(Modifier
-                        .wrapContentSize(Alignment.TopStart, unbounded = true)
-                        .offset(x = logoSize * 0.02f, y = -logoSize * 0.45f)
-                        .size(logoSize * 0.66f, logoSize * 0.48f)
-                        .graphicsLayer { rotationZ = -12f })
+                    // Seat the fur brim on the upper orbit of the actual logo
+                    // (including its transparent inset). Rotate around the brim
+                    // itself so tilting the cap cannot lift it off the mark.
+                    val capSize = logoSize * 0.64f
+                    SantaCap(
+                        Modifier
+                            .wrapContentSize(Alignment.TopStart, unbounded = true)
+                            .offset(
+                                x = logoSize * 0.43f - capSize * CAP_BRIM_X,
+                                y = logoSize * 0.205f - capSize * CAP_BRIM_Y,
+                            )
+                            .size(capSize)
+                            .graphicsLayer {
+                                transformOrigin = TransformOrigin(CAP_BRIM_X, CAP_BRIM_Y)
+                                rotationZ = -20f
+                            },
+                    )
                 }
             }
             Text(
