@@ -421,7 +421,7 @@ private fun BottomBarItem(
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val surfaceColor = MaterialTheme.colorScheme.surface
     val brutalistAccent = tokens.brandAccent(surfaceColor)
-    val brutalistSelectedTint = if (brutalistAccent.luminance() > 0.45f) Color.Black else Color.White
+    val brutalistSelectedTint = tokens.brutalistOnAccent(brutalistAccent)
     val tint by animateColorAsState(
         targetValue = if (selected) {
             when {

@@ -148,7 +148,9 @@ fun FrostedTopBar(
     leadingBrand: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {},
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val useFloatingChrome = artworkPageChrome ||
         (LocalLiquidGlassEnabled.current && isGlassSupported())
@@ -275,7 +277,9 @@ private fun ArtworkPageBackButton(
     modifier: Modifier = Modifier,
 ) {
     val shape = CircleShape
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val contentColor = if (useLiquidGlass && !reduceDynamicBlur) {
         glassContentColor()
@@ -304,7 +308,9 @@ private fun ArtworkPageBrandPill(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val contentColor = if (useLiquidGlass && !reduceDynamicBlur) {
         glassContentColor()
@@ -448,7 +454,9 @@ private fun artworkPageSurface(
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val container = colors.surface
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur && !tokens.disableBlur
     val effectiveShape = if (tokens.isBrutalist) androidx.compose.foundation.shape.RoundedCornerShape(tokens.chromeRadius) else shape
 

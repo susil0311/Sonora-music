@@ -605,7 +605,9 @@ internal fun BestPartPill(
     val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
 
     val haptics = rememberHaptics()
-    val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val autoMixHold = rememberAutoMixFrostHold()
     AnimatedVisibility(
         visible = at != null && ahead && !heard && !mixing,
@@ -2530,7 +2532,9 @@ private fun LosslessLabel(
     // Only while asked for, and not at all under "Reduce animation": the
     // label then just holds still, which says "waiting" well enough.
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val reduceEffects by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceEffects = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val pulse = if (pulsing && !reduceAnimation && !reduceEffects) {
         rememberInfiniteTransition(label = "upgradingPulse").animateFloat(
             initialValue = 1f,
@@ -2612,7 +2616,9 @@ private fun ShimmerText(
     baseAlpha: Float = 0.78f,
 ) {
     val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val reduceEffects by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceEffects = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     // Reduced effects must stop the animation and the offscreen text layer,
     // not just freeze the sweep. Both quality and output captions use this.
     if (reduceMotion || reduceEffects) {

@@ -165,7 +165,9 @@ internal fun MixViewPopup(
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(visible) { shown = visible }
     val scrimAlpha by animateFloatAsState(if (shown) 1f else 0f, tween(200), label = "mixViewScrim")
-    val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
 
     Box(
         modifier = modifier

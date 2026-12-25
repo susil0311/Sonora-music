@@ -90,9 +90,25 @@ data class SonoraDesignTokens(
     fun brutalistShadowAt(index: Int, background: Color): Color =
         if (background.luminance() >= 0.5f) shadowLight else brutalistAccentAt(index, background)
 
-    /** High-contrast ink (black or white) for any Neo-Brutalist accent fill. */
-    fun brutalistOnAccent(accent: Color): Color =
-        if (accent.luminance() > 0.45f) Color(0xFF111111) else Color.White
+    /** Readable ink on saturated fills, using actual contrast rather than luminance alone. */
+    fun brutalistOnAccent(accent: Color): Color {
+        val ink = Color(0xFF111111)
+        return when {
+            midnightContrast(ink, accent) >= 4.5f -> ink
+            midnightContrast(Color.White, accent) >= 4.5f -> Color.White
+            else -> Color.Black
+        }
+    }
+
+    /** Accents stay vivid on controls, but text must remain readable on the page. */
+    fun brutalistReadableAccent(accent: Color, background: Color): Color =
+        if (midnightContrast(accent, background) >= 4.5f) accent else brutalistOnAccent(background)
+
+    /** A visual style can disable frosting without changing the saved user preference. */
+    fun reduceDynamicBlur(userPreference: Boolean): Boolean = userPreference || disableBlur
+
+    /** Folding is a layout, not a glass effect. Keep it on for the flat Brutalist chrome. */
+    fun foldingNavigationEnabled(glassActive: Boolean): Boolean = glassActive || isBrutalist
 
     /** Vibrant Dribbble Neo-Brutalist button pop colors (shared across buttons & pills). */
     val brutalistPink: Color get() = Color(0xFFFF5CA8)
@@ -170,7 +186,7 @@ val BrutalistDesignTokens = SonoraDesignTokens(
     hardShadowOffset = 4.dp,
     disableBlur = true,
     accentDark = Color(0xFFFF4500),
-    accentLight = Color(0xFFFFE600),
+    accentLight = Color(0xFFC12B10),
     shadowDark = Color(0xFFFF4500),
     shadowLight = Color(0xFF111111),
     quickMotionMs = 90,

@@ -1009,8 +1009,7 @@ fun SignInBanner(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.W700,
                     color = when {
-                        tokens.isBrutalist && colors.background.luminance() < 0.5f -> Color(0xFF0B0B0B)
-                        tokens.isBrutalist -> Color.White
+                        tokens.isBrutalist -> tokens.brutalistOnAccent(accent)
                         colors.background.luminance() < 0.5f -> Color.Black
                         else -> colors.onPrimary
                     },

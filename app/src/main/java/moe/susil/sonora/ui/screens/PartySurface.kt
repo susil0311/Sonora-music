@@ -84,7 +84,9 @@ internal fun PartyCover(track: PartyTrack?, modifier: Modifier) {
         ?: track?.videoId?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{11}")) }?.let { "https://i.ytimg.com/vi/$it/mqdefault.jpg" }
     var loading by remember(url) { mutableStateOf(url != null) }
     val reduced = rememberMixtapeReduceMotion()
-    val reducedBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reducedBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val lightEffects = reducedBlur || lightweightMotion
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
@@ -120,7 +122,9 @@ internal fun roomArtworkAccent(state: ListenTogether.State, active: Boolean): Co
 @Composable
 internal fun roomAtmosphere(accent: Color, active: Boolean): Modifier {
     val colors = MaterialTheme.colorScheme
-    val reducedBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reducedBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val lightEffects = reducedBlur || lightweightMotion
     if (!active) return Modifier
@@ -175,7 +179,9 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
     val song = state.playback.track
     val foreground = rememberIsForeground()
     val reduced = rememberMixtapeReduceMotion()
-    val reducedBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reducedBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val lightEffects = reducedBlur || lightweightMotion
     // Use the already extracted palette, not a second image decode and a live blur.

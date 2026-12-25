@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_design_style">Tasarım stili</string>
+    <string name="appearance_design_midnight">Midnight</string>
+    <string name="appearance_design_brutalist">Brutalist</string>
+    <string name="appearance_design_midnight_description">Yuvarlak cam ve albüm kapaklarından esinlenen vurgular</string>
+    <string name="appearance_design_brutalist_description">Kalın çizgiler, renkli bloklar ve kaydırılmış gölgeler</string>
+</resources>

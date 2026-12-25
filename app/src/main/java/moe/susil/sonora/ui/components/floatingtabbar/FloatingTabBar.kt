@@ -61,6 +61,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -123,7 +124,21 @@ import moe.susil.sonora.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import moe.susil.sonora.ui.components.isGlassSupported
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import kotlin.math.roundToInt
+
+/** Let solid chrome draw its hard shadow outside the surface; glass keeps its original clip. */
+@Composable
+private fun Modifier.clipForGlass(shape: Shape): Modifier =
+    if (LocalDesignTokens.current.isBrutalist) this else clip(shape)
+
+@Composable
+private fun Modifier.brutalistInlineSelection(selected: Boolean, fill: Color, shape: Shape): Modifier {
+    val tokens = LocalDesignTokens.current
+    return if (tokens.isBrutalist && selected) {
+        background(fill, shape).border(tokens.borderWidth, MaterialTheme.colorScheme.outline, shape)
+    } else this
+}
 
 /** Hoisted so the default is one stable lambda rather than a new one per call. */
 private val DefaultTabBarContentModifier: @Composable () -> Modifier = { Modifier }
@@ -446,6 +461,7 @@ private fun SharedTransitionScope.InlineBar(
         if (hasInlineTab) {
             InlineTab(
                 inlineTab = inlineTab,
+                selected = inlineTab.key == selectedTabKey,
                 onInlineTabClick = onInlineTabClick,
                 shapes = shapes,
                 sizes = sizes,
@@ -474,6 +490,7 @@ private fun SharedTransitionScope.InlineBar(
         if (standaloneTab != null) {
             InlineStandaloneTab(
                 standaloneTab = standaloneTab,
+                selected = standaloneTab.key == selectedTabKey,
                 shapes = shapes,
                 colors = colors,
                 elevations = elevations,
@@ -490,6 +507,7 @@ private fun SharedTransitionScope.InlineBar(
 @Composable
 private fun SharedTransitionScope.InlineTab(
     inlineTab: FloatingTabBarTab,
+    selected: Boolean,
     onInlineTabClick: () -> Unit,
     shapes: FloatingTabBarShapes,
     sizes: FloatingTabBarSizes,
@@ -514,8 +532,9 @@ private fun SharedTransitionScope.InlineTab(
                 color = colors.backgroundColor,
                 shape = shapes.tabBarShape
             )
-            .clip(shapes.tabBarShape)
+            .clipForGlass(shapes.tabBarShape)
             .then(tabBarContentModifier())
+            .brutalistInlineSelection(selected, colors.indicatorColor, shapes.tabBarShape)
             .clickable(
                 onClick = {
                     onInlineTabClick()
@@ -547,6 +566,7 @@ private fun SharedTransitionScope.InlineTab(
 @Composable
 private fun SharedTransitionScope.InlineStandaloneTab(
     standaloneTab: FloatingTabBarTab,
+    selected: Boolean,
     shapes: FloatingTabBarShapes,
     colors: FloatingTabBarColors,
     elevations: FloatingTabBarElevations,
@@ -573,8 +593,9 @@ private fun SharedTransitionScope.InlineStandaloneTab(
                 color = colors.backgroundColor,
                 shape = shapes.standaloneTabShape
             )
-            .clip(shapes.standaloneTabShape)
+            .clipForGlass(shapes.standaloneTabShape)
             .then(tabBarContentModifier())
+            .brutalistInlineSelection(selected, colors.indicatorColor, shapes.standaloneTabShape)
             .clickable(
                 onClick = standaloneTab.onClick,
                 indication = standaloneTab.indication?.invoke(),
@@ -618,7 +639,7 @@ private fun SharedTransitionScope.InlineAccessory(
                         elevation = elevations.inlineElevation
                     )
                     .background(color = colors.accessoryBackgroundColor, shapes.accessoryShape)
-                    .clip(shapes.accessoryShape),
+                    .clipForGlass(shapes.accessoryShape),
                 animatedVisibilityScope
             )
         }
@@ -695,6 +716,7 @@ private fun SharedTransitionScope.ExpandedBar(
             if (standaloneTab != null) {
                 ExpandedStandaloneTab(
                     standaloneTab = standaloneTab,
+                    selected = standaloneTab.key == selectedTabKey,
                     shapes = shapes,
                     colors = colors,
                     elevations = elevations,
@@ -742,7 +764,7 @@ private fun SharedTransitionScope.ExpandedAccessory(
                     elevation = elevations.expandedElevation
                 )
                 .background(color = colors.accessoryBackgroundColor, shapes.accessoryShape)
-                .clip(shapes.accessoryShape),
+                .clipForGlass(shapes.accessoryShape),
             animatedVisibilityScope
         )
     }
@@ -765,7 +787,9 @@ private fun SharedTransitionScope.ExpandedTabs(
     val selectedTabIndex = tabs.indexOfFirst { it.key == selectedTabKey }
     val currentSelectedTabIndex by rememberUpdatedState(selectedTabIndex)
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val selectionSpec: AnimationSpec<Float> = if (reduceAnimation) {
         snap()
     } else {
@@ -863,7 +887,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                         color = colors.backgroundColor,
                         shape = shapes.tabBarShape
                     )
-                    .clip(shapes.tabBarShape)
+                    .clipForGlass(shapes.tabBarShape)
                     .then(tabBarContentModifier())
                     .padding(contentPadding)
                     .animateContentSize()
@@ -885,7 +909,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onSizeChanged { rowSize = it }
-                        .layerBackdrop(tabRow)
+                        .then(if (glassPill) Modifier.layerBackdrop(tabRow) else Modifier)
                         .pointerInput(Unit) {
                             var totalDrag = 0f
                             var dragStartIndex = currentSelectedTabIndex
@@ -1016,6 +1040,7 @@ private fun SharedTransitionScope.ExpandedTabs(
 @Composable
 private fun SharedTransitionScope.ExpandedStandaloneTab(
     standaloneTab: FloatingTabBarTab,
+    selected: Boolean,
     shapes: FloatingTabBarShapes,
     colors: FloatingTabBarColors,
     elevations: FloatingTabBarElevations,
@@ -1042,8 +1067,9 @@ private fun SharedTransitionScope.ExpandedStandaloneTab(
                 color = colors.backgroundColor,
                 shape = shapes.standaloneTabShape
             )
-            .clip(shapes.standaloneTabShape)
+            .clipForGlass(shapes.standaloneTabShape)
             .then(tabBarContentModifier())
+            .brutalistInlineSelection(selected, colors.indicatorColor, shapes.standaloneTabShape)
             .clickable(
                 onClick = standaloneTab.onClick,
                 indication = standaloneTab.indication?.invoke(),
@@ -1134,7 +1160,8 @@ private fun Modifier.animateEnterExitTab(
         // on a wider and wider sample of empty space. 12 reaches the same nothing
         // over a quarter of the area, and there are six of these running at once
         // in the middle of the fold, over glass that is sampling the screen.
-        val blurRadius = with(LocalDensity.current) { 12.dp.toPx() }
+        val blurRadius = if (LocalDesignTokens.current.disableBlur) 0f
+        else with(LocalDensity.current) { 12.dp.toPx() }
         val animatedBlur by transition.animateFloat(
             transitionSpec = {
                 keyframes {

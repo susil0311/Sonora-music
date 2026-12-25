@@ -2,6 +2,11 @@ package moe.susil.sonora
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import moe.susil.sonora.ui.theme.BrutalistAmoledColors
+import moe.susil.sonora.ui.theme.BrutalistDarkColors
+import moe.susil.sonora.ui.theme.BrutalistLightColors
+import moe.susil.sonora.ui.theme.BrutalistDesignTokens
+import moe.susil.sonora.ui.theme.MidnightDesignTokens
 import moe.susil.sonora.ui.theme.DarkColors
 import moe.susil.sonora.ui.theme.LightColors
 import moe.susil.sonora.ui.theme.MidnightTokens
@@ -33,5 +38,29 @@ class MidnightThemeTest {
                 assertTrue(contrast(scheme.onSurface, surface) >= 4.5f)
             }
         }
+    }
+
+    @Test
+    fun brutalistMaterialAndAccentColorsRemainReadable() {
+        for (scheme in listOf(BrutalistLightColors, BrutalistDarkColors, BrutalistAmoledColors)) {
+            assertTrue(contrast(scheme.onPrimary, scheme.primary) >= 4.5f)
+            assertTrue(contrast(scheme.onTertiary, scheme.tertiary) >= 4.5f)
+            for (surface in listOf(scheme.background, scheme.surface, scheme.surfaceContainer)) {
+                assertTrue(contrast(scheme.primary, surface) >= 4.5f)
+                for (index in 0..5) {
+                    val accent = BrutalistDesignTokens.brutalistAccentAt(index, surface)
+                    assertTrue(contrast(BrutalistDesignTokens.brutalistOnAccent(accent), accent) >= 4.5f)
+                    assertTrue(contrast(BrutalistDesignTokens.brutalistReadableAccent(accent, surface), surface) >= 4.5f)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun brutalistKeepsFoldingWhenGlassIsDisabled() {
+        assertTrue(BrutalistDesignTokens.foldingNavigationEnabled(false))
+        assertTrue(BrutalistDesignTokens.reduceDynamicBlur(false))
+        assertTrue(!MidnightDesignTokens.foldingNavigationEnabled(false))
+        assertTrue(!MidnightDesignTokens.reduceDynamicBlur(false))
     }
 }

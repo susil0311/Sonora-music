@@ -512,7 +512,7 @@ private fun ChoiceRow(
             Icon(
                 imageVector = SfIcons.Check,
                 contentDescription = stringResource(R.string.selected),
-                tint = if (tokens.isBrutalist) mint else scheme.primary,
+                tint = if (tokens.isBrutalist) tokens.brutalistReadableAccent(mint, scheme.surfaceContainer) else scheme.primary,
                 modifier = Modifier.size(22.dp),
             )
         }
@@ -566,6 +566,8 @@ private fun BandSliders(
                     ),
                     color = if (abs(value) < 0.05f) {
                         scheme.onSurfaceVariant
+                    } else if (tokens.isBrutalist) {
+                        tokens.brutalistReadableAccent(bandAccent, scheme.surfaceContainer)
                     } else {
                         bandAccent
                     },

@@ -140,7 +140,15 @@ fun Modifier.playerMenuSurface(
     /** How much of the charcoal slab covers the frost. */
     slabAlpha: Float = MENU_FROST_ALPHA,
 ): Modifier {
-    val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    if (tokens.isBrutalist) {
+        return clip(shape)
+            .background(Color(0xFF151515))
+            .border(tokens.borderWidth, Color(0xFFF4F2EC), shape)
+    }
     val frost = LocalPlayerFrost.current
     return clip(shape).then(
         when {
@@ -162,6 +170,7 @@ fun Modifier.playerBarSurface(shape: Shape, hazeState: HazeState?): Modifier {
     val plain by PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle()
     // Thinner than the menu's 60%: the menu's frost also draws the colour up 1.8×,
     // which haze can't, so the same slab here reads as near-solid charcoal.
-    return playerMenuSurface(shape, hazeState, slabAlpha = if (plain) 0.70f else 0.45f)
-        .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
+    val surface = playerMenuSurface(shape, hazeState, slabAlpha = if (plain) 0.70f else 0.45f)
+    return if (moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist) surface
+    else surface.border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
 }

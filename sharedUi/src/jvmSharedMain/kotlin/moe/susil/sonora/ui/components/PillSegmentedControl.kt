@@ -96,7 +96,7 @@ fun PillSegmentedControl(
     }
     val labelColor = colors.onSurface
     val selectedLabelColor = if (tokens.isBrutalist) {
-        if (brutalistAccent.luminance() > 0.45f) Color.Black else Color.White
+        tokens.brutalistOnAccent(brutalistAccent)
     } else labelColor
     val effectiveTrackShape = if (tokens.isBrutalist) tokens.cardShape else TrackShape
     val effectivePillShape = if (tokens.isBrutalist) tokens.fieldShape else PillShape

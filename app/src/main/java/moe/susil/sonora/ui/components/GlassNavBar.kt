@@ -88,9 +88,8 @@ import androidx.compose.foundation.layout.fillMaxSize
  * [scrollConnection], which the page's scroll has to be dispatched into for any
  * of this to move; see MainActivity's `nestedScroll`.
  *
- * Every surface here samples the app backdrop through [Modifier.liquidGlass], so
- * this is only ever used where that is supported and switched on — off either,
- * MainActivity draws [MiniPlayer] and [FloatingBottomBar] instead.
+ * Midnight uses [Modifier.liquidGlass] where supported and selected.
+ * Brutalist keeps the same folding layout with solid surfaces and hard shadows.
  *
  * [song] null means nothing is playing, and the accessory is simply absent: the
  * bar is then the tab pill and Search alone, and the collapse still works.
@@ -156,6 +155,7 @@ fun GlassNavBar(
         if (tokens.isBrutalist) {
             Modifier
                 .brutalistHardShadow(tokens.hardShadowOffset, brutalistShadow, 999.dp)
+                .clip(pillShape)
                 .background(scheme.surface, pillShape)
                 .border(tokens.borderWidth, scheme.outline, pillShape)
         } else {

@@ -2437,7 +2437,9 @@ fun NowPlayingScreen(
     val reportLiveCanvas by rememberUpdatedState(onLiveCanvasChanged)
     LaunchedEffect(spotifyCanvasPresentation) { reportLiveCanvas(spotifyCanvasPresentation) }
     DisposableEffect(Unit) { onDispose { reportLiveCanvas(false) } }
-    val frostOff by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val frostOff = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val frost = if (frostOff) null else PlayerPlatform.host.rememberPlayerFrost()
     FrostedPlayerFrame(
         modifier = modifier,
@@ -3371,7 +3373,9 @@ fun NowPlayingScreen(
                 ) {
                     // Subscribe only while Spotify's glass layer exists. Static art and
                     // non-Spotify motion covers do not observe this new state at all.
-                    val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+                    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+                        PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxSize()

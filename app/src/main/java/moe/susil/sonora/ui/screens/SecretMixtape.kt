@@ -1095,7 +1095,7 @@ private fun SessionPlaybackButton(
     )
     val brutalistFill = tokens.brandAccent(sessionsColors.paper)
     val buttonText = if (tokens.isBrutalist) {
-        if (brutalistFill.luminance() > 0.45f) Color(0xFF111111) else Color.White
+        tokens.brutalistOnAccent(brutalistFill)
     } else Color(0xFFF8F3E9)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 54.dp)

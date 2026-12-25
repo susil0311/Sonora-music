@@ -227,7 +227,9 @@ fun DacVolumeHud(hazeState: HazeState) {
 
     if (!present || VolumeHud.suppressed) return
 
-    val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val offscreenPx = with(density) { (EXPANDED_WIDTH + EDGE_GAP * 2).roundToPx() }
     val heightPx = with(density) { HUD_HEIGHT.toPx() }
     // Lays out nothing but the capsule, so the page under the rest of the

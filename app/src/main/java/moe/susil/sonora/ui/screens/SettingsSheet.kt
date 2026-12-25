@@ -1600,19 +1600,24 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
-            val designStyleTitle = "Design style"
+            val designStyleTitle = stringResource(R.string.appearance_design_style)
             row(designStyleTitle, "brutalist", "industrial", "midnight", "sharp", "teenage engineering", "style") {
                 SettingsRow(
                     icon = SfIcons.Apps,
                     title = designStyleTitle,
                     subtitle = if (designStyle == DesignStyle.BRUTALIST) {
-                        "Industrial sharp edges, bold borders & mono metadata"
+                        stringResource(R.string.appearance_design_brutalist_description)
                     } else {
-                        "Midnight rounded glass & artwork-tinted accents"
+                        stringResource(R.string.appearance_design_midnight_description)
                     },
                 )
                 SegmentedControl(
-                    options = DesignStyle.entries.map { it.label },
+                    options = DesignStyle.entries.map {
+                        when (it) {
+                            DesignStyle.MIDNIGHT -> stringResource(R.string.appearance_design_midnight)
+                            DesignStyle.BRUTALIST -> stringResource(R.string.appearance_design_brutalist)
+                        }
+                    },
                     selectedIndex = DesignStyle.entries.indexOf(designStyle),
                     onSelect = { AppSettings.setDesignStyle(DesignStyle.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),

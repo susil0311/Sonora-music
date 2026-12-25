@@ -252,7 +252,7 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
     labelSmall = labelSmall.copy(fontFamily = family),
 )
 
-private val BrutalistDarkColors = darkColorScheme(
+internal val BrutalistDarkColors = darkColorScheme(
     primary = Color(0xFFFF4500),
     onPrimary = Color(0xFF0B0B0B),
     primaryContainer = Color(0xFF2B130B),
@@ -286,7 +286,7 @@ private val BrutalistDarkColors = darkColorScheme(
     inverseOnSurface = Color(0xFF0B0B0B),
 )
 
-private val BrutalistAmoledColors = BrutalistDarkColors.copy(
+internal val BrutalistAmoledColors = BrutalistDarkColors.copy(
     background = Color.Black,
     surface = Color(0xFF090909),
     surfaceDim = Color.Black,
@@ -297,8 +297,10 @@ private val BrutalistAmoledColors = BrutalistDarkColors.copy(
     surfaceContainerHighest = Color(0xFF1F1F1F),
 )
 
-private val BrutalistLightColors = lightColorScheme(
-    primary = Color(0xFFFF3B1F),
+internal val BrutalistLightColors = lightColorScheme(
+    // A readable red for text and Material controls on paper. The vivid
+    // orange, yellow and pastels are still used by the custom Brutalist fills.
+    primary = Color(0xFFC12B10),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFFE500),
     onPrimaryContainer = Color(0xFF111111),
@@ -307,7 +309,7 @@ private val BrutalistLightColors = lightColorScheme(
     onSecondary = Color(0xFFF5F0E6),
     secondaryContainer = Color(0xFFFFE500),
     onSecondaryContainer = Color(0xFF111111),
-    tertiary = Color(0xFF00A854),
+    tertiary = Color(0xFF00723A),
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFC8F7DD),
     onTertiaryContainer = Color(0xFF09361D),

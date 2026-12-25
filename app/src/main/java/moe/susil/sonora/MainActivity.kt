@@ -32,6 +32,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -669,7 +670,9 @@ private fun SonoraApp(
     val hazeState = remember { HazeState() }
     // Recording the backdrop layer costs a draw pass, so it only runs when a
     // liquid-glass surface (the nav bar or artwork-page back button) can sample it.
+    val designTokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val glassActive = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val foldingNavActive = designTokens.foldingNavigationEnabled(glassActive)
     // "Reduce dynamic blur" keeps the glass bar's *shape* — the folding
     // now-playing-and-tabs component is a layout, not an effect, and dropping
     // back to the two stacked bars would be answering a question about material
@@ -677,7 +680,9 @@ private fun SonoraApp(
     // solid (see [Modifier.liquidGlass]) and the whole-page layer recording
     // below goes with them, which is the part that costs a draw pass.
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
     // What folds [GlassNavBar] between its expanded and inline shapes. Held here
@@ -3140,7 +3145,7 @@ private fun SonoraApp(
     // The glass tab bar folds on scroll. Keep the largest persistent measured
     // height for this layout so folding does not remeasure every page each
     // frame. Reset on player presence, orientation, font scale or material.
-    val persistentChromeHeight = remember(glassActive, hasMiniPlayer,
+    val persistentChromeHeight = remember(foldingNavActive, designTokens.style, hasMiniPlayer,
         chromeConfig.screenWidthDp, chromeConfig.screenHeightDp,
         chromeDensity.density, chromeDensity.fontScale) { mutableIntStateOf(0) }
     val measuredChrome = with(chromeDensity) { persistentChromeHeight.intValue.toDp() }
@@ -3478,7 +3483,7 @@ private fun SonoraApp(
                 songMenuOrigin = LongPressOrigin.consume()
                 songMenuAnchor = MenuAnchor.consume()
                 songActions = queueSong
-                if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
+                if (!reduceDynamicBlur && !playerLiveCanvas) playerBackdrop.capture()
             },
             // The enriched copy, not player.song — otherwise the menu
             // hides the album and artist rows even once their browse
@@ -3491,7 +3496,7 @@ private fun SonoraApp(
                 songActions = song
                 // Taken on the frame the menu opens on, which is long anyway,
                 // rather than on one of its spring's.
-                if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
+                if (!reduceDynamicBlur && !playerLiveCanvas) playerBackdrop.capture()
             },
             // Pushed over whatever page is under the player, so back from it
             // returns there.
@@ -3705,9 +3710,9 @@ private fun SonoraApp(
                         )
                     },
                     modifier = Modifier
-                        .hazeSource(hazeState)
+                        .then(if (designTokens.disableBlur) Modifier else Modifier.hazeSource(hazeState))
                         .then(
-                            if (glassActive) {
+                            if (foldingNavActive) {
                                 Modifier
                                     // Not under "reduce dynamic blur": nothing
                                     // samples the layer then, and recording a
@@ -5276,7 +5281,7 @@ private fun SonoraApp(
                 }
 
                 val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                if (glassActive) Column(
+                if (foldingNavActive) Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .widthIn(max = FLOATING_BAR_MAX_WIDTH)
@@ -7585,12 +7590,15 @@ private fun FrostedMenuPanel(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val shape = MaterialTheme.shapes.extraLarge
+    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val shape = if (tokens.isBrutalist) tokens.cardShape else MaterialTheme.shapes.extraLarge
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = .48f))
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = if (tokens.isBrutalist) .72f else .48f))
             .clickable(onClick = onDismiss),
         contentAlignment = Alignment.TopEnd,
     ) {
@@ -7601,6 +7609,11 @@ private fun FrostedMenuPanel(
             modifier = Modifier
                 .padding(top = 56.dp, end = 20.dp)
                 .width(IntrinsicSize.Max)
+                .then(
+                    if (tokens.isBrutalist) {
+                        Modifier.border(tokens.borderWidth, MaterialTheme.colorScheme.outline, shape)
+                    } else Modifier,
+                )
                 .clip(shape)
                 .then(
                     if (reduceDynamicBlur) {

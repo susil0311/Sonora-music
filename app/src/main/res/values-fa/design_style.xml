@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_design_style">سبک طراحی</string>
+    <string name="appearance_design_midnight">Midnight</string>
+    <string name="appearance_design_brutalist">Brutalist</string>
+    <string name="appearance_design_midnight_description">شیشه با گوشه‌های گرد و رنگ‌های الهام‌گرفته از جلد</string>
+    <string name="appearance_design_brutalist_description">حاشیه‌های برجسته، بلوک‌های رنگی و سایه‌های جابه‌جا</string>
+</resources>

@@ -3,6 +3,7 @@ package moe.susil.sonora.ui.components
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -78,9 +79,13 @@ fun TranslationLanguageDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     val selected by AppSettings.translationLanguage.collectAsStateWithLifecycle()
-    val shape = RoundedCornerShape(MidnightTokens.sheetRadius)
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.sheetRadius)
     val appLocale = AppCompatDelegate.getApplicationLocales().get(0) ?: Locale.getDefault()
     var query by remember { mutableStateOf("") }
 
@@ -107,7 +112,7 @@ fun TranslationLanguageDialog(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SCRIM_COLOR)
+            .background(if (tokens.isBrutalist) Color.Black.copy(alpha = 0.72f) else SCRIM_COLOR)
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -118,6 +123,11 @@ fun TranslationLanguageDialog(
         Column(
             modifier = Modifier
                 .width(ALERT_WIDTH)
+                .then(
+                    if (tokens.isBrutalist) {
+                        Modifier.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                    } else Modifier,
+                )
                 .clip(shape)
                 .then(
                     if (reduceDynamicBlur) {
@@ -129,7 +139,11 @@ fun TranslationLanguageDialog(
                         )
                     },
                 )
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f), shape)
+                .border(
+                    if (tokens.isBrutalist) tokens.borderWidth else 1.dp,
+                    if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = 0.75f),
+                    shape,
+                )
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },

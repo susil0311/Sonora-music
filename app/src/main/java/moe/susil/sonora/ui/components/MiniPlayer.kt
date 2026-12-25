@@ -379,7 +379,8 @@ fun MiniPlayer(
             )
             .let { mod ->
                 if (tokens.isBrutalist) {
-                    mod.brutalistHardShadow(tokens.hardShadowOffset, shadowColor, tokens.chromeRadius)
+                    // The capsule's radius is half its height, not the card radius.
+                    mod.brutalistHardShadow(tokens.hardShadowOffset, shadowColor, 999.dp)
                 } else mod
             }
             .clip(shape)

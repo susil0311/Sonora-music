@@ -439,7 +439,7 @@ private fun LibraryBentoTile(
         else -> accent.copy(alpha = if (dark) 0.18f else 0.12f)
     }
     val iconTint = if (tokens.isBrutalist) {
-        if (accent.luminance() > 0.45f) Color(0xFF111111) else Color.White
+        tokens.brutalistOnAccent(accent)
     } else accent
     Column(
         modifier = modifier
