@@ -15,7 +15,6 @@ fun discordAudioQualityLine(stats: NerdStats.Snapshot?): String? {
 
     val quality = when {
         stats.isDolbyAtmos -> "◗◖ Dolby Atmos"
-        stats.playbackReduced -> "Reduced playback quality"
         stats.isHiRes -> "Hi-Res Lossless"
         stats.isLossless -> "Lossless"
         else -> return null

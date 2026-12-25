@@ -2431,12 +2431,6 @@ private fun LosslessOrStats(
             animated = false,
             modifier = modifier,
         )
-        nerdStats?.playbackReduced == true -> LosslessLabel(
-            text = stringResource(Res.string.reduced_playback_quality),
-            iconPainter = painterResource(Res.drawable.ic_lossless),
-            animated = false,
-            modifier = modifier,
-        )
         nerdStats?.isLossless == true -> LosslessLabel(
             // Same line Tidal, Qobuz and Apple Music draw it at — see
             // [NerdStats.Snapshot.isHiRes].
