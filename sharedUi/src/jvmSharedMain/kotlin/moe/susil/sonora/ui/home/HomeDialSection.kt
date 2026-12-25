@@ -72,9 +72,11 @@ fun HomeDialSection(
     removeLabel: String = "Remove from dial",
     onTogglePin: ((String) -> Unit)? = null,
     onRemove: ((String) -> Unit)? = null,
+    showSpeedDial: Boolean = true,
 ) {
-    val speedEntries = remember(shelves, pins, hidden) {
-        SpeedDial.entries(shelves, pins = pins, hidden = hidden, limit = 9)
+    val speedEntries = remember(shelves, pins, hidden, showSpeedDial) {
+        if (showSpeedDial) SpeedDial.entries(shelves, pins = pins, hidden = hidden, limit = 9)
+        else emptyList()
     }
     val artists = remember(shelves, hidden) { ArtistDial.tiles(shelves, hidden = hidden) }
     if (speedEntries.isEmpty() && artists.isEmpty()) return
@@ -83,7 +85,7 @@ fun HomeDialSection(
     val colors = MaterialTheme.colorScheme
 
     Column(modifier = modifier.fillMaxWidth()) {
-        if (speedEntries.size >= 3) {
+        if (showSpeedDial && speedEntries.size >= 3) {
             Text(
                 text = if (tokens.isBrutalist) speedDialTitle.uppercase() else speedDialTitle,
                 style = MaterialTheme.typography.titleMedium.copy(
