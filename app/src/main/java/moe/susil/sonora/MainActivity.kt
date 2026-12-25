@@ -3061,17 +3061,41 @@ private fun SonoraApp(
     val chromeDensity = LocalDensity.current
     val chromeConfig = androidx.compose.ui.platform.LocalConfiguration.current
     val hasMiniPlayer = player.song != null
+    val showTabBar = when (route) {
+        AppRoute.Settings,
+        AppRoute.AccountScrobbling,
+        AppRoute.Sources,
+        AppRoute.WearOs,
+        AppRoute.Connect,
+        AppRoute.Equalizer,
+        AppRoute.EqualizerPresets,
+        AppRoute.DriveBackup,
+        AppRoute.DriveDevices,
+        AppRoute.About,
+        AppRoute.Support,
+        AppRoute.Discord,
+        AppRoute.Spotify,
+        is AppRoute.SettingsSection,
+        is AppRoute.SettingsChoice,
+        -> false
+        else -> true
+    }
     // The glass tab bar folds on scroll. Keep the largest persistent measured
     // height for this layout so folding does not remeasure every page each
-    // frame. Reset on player presence, orientation, font scale or material.
-    val persistentChromeHeight = remember(glassActive, hasMiniPlayer,
+    // frame. Reset on player presence, tab-bar visibility, orientation, font scale or material.
+    val persistentChromeHeight = remember(glassActive, hasMiniPlayer, showTabBar,
         chromeConfig.screenWidthDp, chromeConfig.screenHeightDp,
         chromeDensity.density, chromeDensity.fontScale) { mutableIntStateOf(0) }
     val measuredChrome = with(chromeDensity) { persistentChromeHeight.intValue.toDp() }
     val listPadding = PaddingValues(
         top = topBarContentPadding(),
         bottom = if (measuredChrome > 0.dp) measuredChrome + 18.dp
-            else if (hasMiniPlayer) 210.dp else 140.dp,
+            else when {
+                !showTabBar && hasMiniPlayer -> 96.dp
+                !showTabBar -> 32.dp
+                hasMiniPlayer -> 210.dp
+                else -> 140.dp
+            },
     )
 
     // What colour the page currently under the bars is. The fades either end
@@ -4830,6 +4854,12 @@ private fun SonoraApp(
                                         )
                                     }
                                     is ServerConnectionState.CustomOnline -> {
+                                        Box(
+                                            Modifier
+                                                .size(7.dp)
+                                                .background(Color(0xFF34C759), CircleShape),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
                                         Text(
                                             text = stringResource(R.string.listen_together_ping, state.latencyMs),
                                             style = MaterialTheme.typography.labelMedium,
@@ -4838,6 +4868,12 @@ private fun SonoraApp(
                                         )
                                     }
                                     is ServerConnectionState.DefaultOnline -> {
+                                        Box(
+                                            Modifier
+                                                .size(7.dp)
+                                                .background(Color(0xFF34C759), CircleShape),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
                                         Text(
                                             text = stringResource(R.string.listen_together_ping, state.latencyMs),
                                             style = MaterialTheme.typography.labelMedium,
@@ -5056,15 +5092,18 @@ private fun SonoraApp(
                 )
 
                 // Drawn before the bars so their own glass reads on top of it.
-                BottomFadeScrim(
-                    withMiniPlayer = player.song != null,
-                    chromeHeight = measuredChrome.takeIf { it > 0.dp },
-                    // Not the wash: by the foot of the screen the page has finished
-                    // easing out of it and into this, so this is what is actually
-                    // under the tab bar.
-                    pageColor = chromePageColor,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
+                if (showTabBar || player.song != null) {
+                    BottomFadeScrim(
+                        withMiniPlayer = player.song != null,
+                        chromeHeight = measuredChrome.takeIf { it > 0.dp }
+                            ?: if (!showTabBar) 88.dp else null,
+                        // Not the wash: by the foot of the screen the page has finished
+                        // easing out of it and into this, so this is what is actually
+                        // under the tab bar.
+                        pageColor = chromePageColor,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
 
                 // Whichever bar is drawing reports its height here, for the
                 // guard to read at layout — never in composition, see the guard.
@@ -5112,7 +5151,54 @@ private fun SonoraApp(
                 }
 
                 val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                if (glassActive) Column(
+                if (!showTabBar) Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+                        .fillMaxWidth()
+                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (!onboardingVisible && welcomeCueStartedAt != null) {
+                        WelcomeCueContinuation(onStop = onboardingCue::stop)
+                    }
+                    QueueActionNoticeHost(queueNotice)
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .onSizeChanged { persistentChromeHeight.intValue = it.height }
+                            .navigationBarsPadding(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        player.song?.let { song ->
+                            MiniPlayer(
+                                song = song,
+                                isPlaying = playPauseRequested,
+                                isLoading = playPauseBusy,
+                                allowTransportWhileLoading = !awaitingPartyStart,
+                                animationsActive = !showNowPlaying,
+                                hazeState = hazeState,
+                                onPlayPause = {
+                                    togglePlayPause()
+                                },
+                                onNext = { controller?.seekToNextMediaItem() },
+                                onPrevious = { controller?.seekToPrevious() },
+                                onExpand = if (reducePlayerMotion) {
+                                    { showNowPlaying = true }
+                                } else {
+                                    playerSheetMotion::open
+                                },
+                                controlsLocked = controlsLocked,
+                                onBlockedControl = showHostOnlyNotice,
+                                dock = activeDock,
+                                pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                                modifier = Modifier.fillMaxWidth(),
+                                autoMixArtwork = miniArtwork,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                        }
+                    }
+                } else if (glassActive) Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .widthIn(max = FLOATING_BAR_MAX_WIDTH)

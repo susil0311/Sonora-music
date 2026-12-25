@@ -155,25 +155,50 @@ fun ReplayCreditCard(
 
             Spacer(Modifier.weight(1f))
 
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 27.sp,
-                    lineHeight = 30.sp,
-                    fontWeight = FontWeight.W800,
-                    brush = PolishedInk,
-                    shadow = EmbossShadow,
-                ),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = label.uppercase(Locale.ROOT),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.W700,
-                letterSpacing = 1.8.sp,
-                color = Color.White.copy(alpha = 0.65f),
-            )
+            val isEmpty = value.trim() == "0" && (detail == null || detail.trim().startsWith("0 "))
+            if (isEmpty) {
+                Text(
+                    text = "Start listening",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 22.sp,
+                        lineHeight = 26.sp,
+                        fontWeight = FontWeight.W700,
+                        brush = PolishedInk,
+                        shadow = EmbossShadow,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Your listening card builds as you play",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.W500,
+                    color = Color.White.copy(alpha = 0.68f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 27.sp,
+                        lineHeight = 30.sp,
+                        fontWeight = FontWeight.W800,
+                        brush = PolishedInk,
+                        shadow = EmbossShadow,
+                    ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = label.uppercase(Locale.ROOT),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.W700,
+                    letterSpacing = 1.8.sp,
+                    color = Color.White.copy(alpha = 0.65f),
+                )
+            }
 
             // Weighted either side rather than pinned to the foot, so the figure
             // sits where a card's number sits — across the middle — instead of

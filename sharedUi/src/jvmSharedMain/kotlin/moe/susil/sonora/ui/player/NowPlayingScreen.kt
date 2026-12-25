@@ -3522,7 +3522,7 @@ fun NowPlayingScreen(
                                     text = playbackOriginText(song, playedBy),
                                     onClick = openPlaybackOrigin,
                                     textAlign = TextAlign.Center,
-                                    contentPadding = PaddingValues(start = PLAYER_GUTTER, end = PLAYER_GUTTER, bottom = 1.dp),
+                                    contentPadding = PaddingValues(start = PLAYER_GUTTER, end = PLAYER_GUTTER, top = 6.dp, bottom = 2.dp),
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .graphicsLayer { alpha = (1f - p()) * spotifyChromeAlpha },

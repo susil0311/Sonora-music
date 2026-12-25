@@ -796,13 +796,13 @@ internal fun VolumeRow(
             value = value(),
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
-            idleHeight = 6.dp,
-            activeHeight = 10.dp,
+            idleHeight = 4.dp,
+            activeHeight = 8.dp,
             modifier = Modifier.weight(1f),
             reduceMotion = reduceAnimation,
             vibrant = ink != null,
-            activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
-            inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
+            activeColor = ink?.active ?: Color.White.copy(alpha = 0.78f),
+            inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.24f),
         )
         Spacer(Modifier.width(10.dp))
         Icon(
@@ -1348,10 +1348,10 @@ internal fun Modifier.glassFrost(hazeState: HazeState?, flat: Boolean): Modifier
  * read as the same material.
  */
 internal fun Modifier.glassRim(shape: Shape): Modifier = border(
-    width = 1.dp,
+    width = 0.75.dp,
     brush = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = 0.42f),
-        1f to Color.White.copy(alpha = 0.14f),
+        0f to Color.White.copy(alpha = 0.28f),
+        1f to Color.White.copy(alpha = 0.09f),
     ),
     shape = shape,
 )
@@ -2148,7 +2148,7 @@ internal fun MarqueeText(
             }
         }
         if (trailing != null) {
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(12.dp))
             trailing()
         }
     }

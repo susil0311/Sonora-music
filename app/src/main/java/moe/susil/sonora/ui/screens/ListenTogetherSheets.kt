@@ -207,38 +207,38 @@ internal fun PartyLanding(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val shape = RoundedCornerShape(MidnightTokens.sheetRadius)
         Column(Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(
-            lerp(colors.surfaceContainerHigh, colors.primary, .16f), colors.surfaceContainer)))
-            .border(1.dp, colors.outlineVariant.copy(alpha = .5f), shape).padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            lerp(colors.surfaceContainerHigh, colors.primary, .14f), colors.surfaceContainer)))
+            .border(1.dp, colors.outlineVariant.copy(alpha = .5f), shape).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(54.dp).background(colors.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Headphones, null, Modifier.size(27.dp), tint = colors.onPrimaryContainer)
+                Box(Modifier.size(46.dp).background(colors.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Headphones, null, Modifier.size(23.dp), tint = colors.onPrimaryContainer)
                 }
                 Spacer(Modifier.weight(1f))
-                if (avatarUrl != null && signedIn) ListenTogetherAvatar(url = avatarUrl, size = 46.dp)
+                if (avatarUrl != null && signedIn) ListenTogetherAvatar(url = avatarUrl, size = 42.dp)
             }
-            Text("Listen from anywhere", style = MaterialTheme.typography.headlineMedium,
+            Text("Listen from anywhere", style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold, color = colors.onSurface)
             Text("Play the same music with friends, wherever they are. Share a queue, chat and discover songs together.",
-                style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             if (!signedIn) Text("Sign in to YouTube Music to create or join an online room.",
-                color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
+                color = colors.onSurface, style = MaterialTheme.typography.bodySmall)
         }
         Button(onClick = if (signedIn) onCreate else onSignIn, enabled = enabled,
-            shape = RoundedCornerShape(MidnightTokens.chromeRadius), modifier = Modifier.fillMaxWidth().height(56.dp)) {
-            Icon(if (signedIn) Icons.Rounded.GroupAdd else Icons.Rounded.Person, null, Modifier.size(21.dp))
+            shape = RoundedCornerShape(MidnightTokens.chromeRadius), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Icon(if (signedIn) Icons.Rounded.GroupAdd else Icons.Rounded.Person, null, Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             Text(stringResource(if (signedIn) R.string.listen_together_create_action else R.string.sign_in_youtube_music),
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
         if (signedIn) OutlinedButton(onClick = onJoin, enabled = enabled, shape = RoundedCornerShape(MidnightTokens.chromeRadius),
-            modifier = Modifier.fillMaxWidth().height(54.dp)) {
+            modifier = Modifier.fillMaxWidth().height(50.dp)) {
             Text("Join with a room code", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-            Icon(Icons.Rounded.ArrowForward, null, Modifier.size(20.dp))
+            Icon(Icons.Rounded.ArrowForward, null, Modifier.size(19.dp))
         }
     }
 

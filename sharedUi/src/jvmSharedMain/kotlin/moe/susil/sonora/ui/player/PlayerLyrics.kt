@@ -222,8 +222,8 @@ private fun voiceStyle(
  * it as far down as the panel does left the words ahead of the highlight hard
  * to read at a glance.
  */
-private const val UNSUNG_ALPHA = 0.57f
-private const val UNSUNG_ALPHA_STRIP = 0.68f
+private const val UNSUNG_ALPHA = 0.45f
+private const val UNSUNG_ALPHA_STRIP = 0.55f
 
 /**
  * The bloom behind the line being sung, at its very strongest.

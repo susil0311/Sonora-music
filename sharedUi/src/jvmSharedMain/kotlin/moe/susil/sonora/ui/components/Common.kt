@@ -92,9 +92,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -899,9 +902,14 @@ fun SignInBanner(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
-    val moving = motion && !reduced
-    val scale by animateFloatAsState(if (pressed && !reduced) 0.98f else 1f,
-        if (reduced) snap() else spring(stiffness = 900f), label = "signInScale")
+    val scale by animateFloatAsState(
+        if (pressed && !reduced) 0.98f else 1f,
+        if (reduced) snap() else spring(stiffness = 900f),
+        label = "signInScale",
+    )
+    val colors = MaterialTheme.colorScheme
+    val accent = MidnightTokens.brandAccent(colors.surfaceContainerHigh)
+    val bannerShape = RoundedCornerShape(MidnightTokens.cardRadius)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -910,32 +918,30 @@ fun SignInBanner(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(MidnightTokens.cardRadius))
+            .clip(bannerShape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        colors.surfaceContainerHigh,
+                        lerp(colors.surfaceContainerLow, accent, 0.14f),
+                    ),
+                ),
+            )
+            .border(0.75.dp, colors.outlineVariant.copy(alpha = 0.55f), bannerShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onSignIn),
     ) {
-        // A card is a few hundred dp the reader is looking straight at, which
-        // is the case the mesh lets keep moving — see its `continuous` note.
-        MeshGradientBackground(
-            palette = cyclingMeshPalette(WelcomeMeshPalettes, running = moving),
-            modifier = Modifier.matchParentSize(),
-            continuous = moving,
-            paused = !moving,
-            driftMillis = 6_000,
-            blurRadius = 36.dp,
-            colorFadeMillis = MESH_CYCLE_MILLIS,
-        )
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 18.dp)) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
             Text(
                 text = stringResource(Res.string.sign_in_youtube_music),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.W800,
-                color = Color.White,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.W700,
+                color = colors.onSurface,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             Row(
                 Modifier
                     .clip(CircleShape)
-                    .background(Color.White)
+                    .background(if (colors.background.luminance() < 0.5f) Color.White else colors.primary)
                     .padding(start = 16.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -950,7 +956,7 @@ fun SignInBanner(
                     style = MaterialTheme.typography.titleMedium,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.W700,
-                    color = Color.Black,
+                    color = if (colors.background.luminance() < 0.5f) Color.Black else colors.onPrimary,
                 )
             }
         }
