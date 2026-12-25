@@ -5083,7 +5083,7 @@ private fun SonoraApp(
                                         shrinkTowards = Alignment.End,
                                     ) + fadeOut(tween(120))
                                 }
-                                AnimatedVisibility(
+                                androidx.compose.animation.AnimatedVisibility(
                                     visible = showSearchAction,
                                     enter = actionEnter,
                                     exit = actionExit,
@@ -5113,7 +5113,7 @@ private fun SonoraApp(
                                         tint = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
-                                AnimatedVisibility(
+                                androidx.compose.animation.AnimatedVisibility(
                                     visible = showMoreAction,
                                     enter = actionEnter,
                                     exit = actionExit,
@@ -5386,13 +5386,12 @@ private fun SonoraApp(
         if (previewOverlayOpen) {
             val previewShelves = (visibleHomeState as? UiState.Success)?.data.orEmpty()
             val previewClips = remember(context) { moe.susil.sonora.ui.player.AndroidClipPlayer(context) }
-            val previewLikes by LikeState.overrides.collectAsStateWithLifecycle()
             moe.susil.sonora.ui.screens.PreviewScreen(
                 shelves = previewShelves,
                 clips = previewClips,
                 appPlaying = player.isPlaying,
                 onPauseApp = { controller?.pause() },
-                likeStatuses = previewLikes,
+                likeStatuses = likeStatuses,
                 onPlayFull = { song ->
                     previewOverlayOpen = false
                     playFrom(listOf(song), 0, QueueSource(previewLabel, PlaybackSourceType.BROWSE))
