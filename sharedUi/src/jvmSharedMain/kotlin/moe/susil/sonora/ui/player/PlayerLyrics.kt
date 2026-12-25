@@ -1,7 +1,10 @@
 package moe.susil.sonora.ui.player
 
 import androidx.compose.foundation.layout.heightIn
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
+import moe.susil.sonora.ui.theme.brutalistKeycap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -1494,9 +1497,15 @@ internal fun TranslationToggleButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val tokens = LocalDesignTokens.current
     val active = showingTranslation || state is LyricsTranslationUiState.Loading
     val chrome = LocalPlayerChrome.current
+    val btnShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
+    val activeColor = tokens.brutalistSky
     val tint = when {
+        tokens.isBrutalist && active -> tokens.brutalistOnAccent(activeColor)
+        tokens.isBrutalist && (!enabled || state is LyricsTranslationUiState.SameLanguage) -> Color(0xFFF4F2EC).copy(alpha = 0.35f)
+        tokens.isBrutalist -> Color(0xFFF4F2EC)
         !enabled || state is LyricsTranslationUiState.SameLanguage -> chromeWhite(0.42f)
         active -> Color.White.copy(alpha = if (chrome) CHROME_FULL_ALPHA else 1f)
         else -> chromeWhite(0.78f)
@@ -1508,9 +1517,23 @@ internal fun TranslationToggleButton(
     Box(
         modifier = Modifier
             .size(34.dp)
-            .clip(CircleShape)
-            .additiveChrome(chrome)
-            .background(Color.White.copy(alpha = discAlpha))
+            .let { mod ->
+                if (tokens.isBrutalist && active) {
+                    mod.brutalistHardShadow(2.dp, Color(0xFFF4F2EC), tokens.fieldRadius)
+                } else mod
+            }
+            .clip(btnShape)
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier
+                        .background(if (active) activeColor else Color(0xCC0B0B0B))
+                        .border(1.5.dp, Color(0xFFF4F2EC).copy(alpha = if (enabled) 1f else 0.4f), btnShape)
+                } else {
+                    Modifier
+                        .additiveChrome(chrome)
+                        .background(Color.White.copy(alpha = discAlpha))
+                },
+            )
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
@@ -1547,9 +1570,15 @@ internal fun RomanizationToggleButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val tokens = LocalDesignTokens.current
     val active = showingRomanization || state is LyricsTranslationUiState.Loading
     val chrome = LocalPlayerChrome.current
+    val btnShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
+    val activeColor = tokens.brutalistPink
     val tint = when {
+        tokens.isBrutalist && active -> tokens.brutalistOnAccent(activeColor)
+        tokens.isBrutalist && (!enabled || state is LyricsTranslationUiState.SameLanguage) -> Color(0xFFF4F2EC).copy(alpha = 0.35f)
+        tokens.isBrutalist -> Color(0xFFF4F2EC)
         !enabled || state is LyricsTranslationUiState.SameLanguage -> chromeWhite(0.42f)
         active -> Color.White.copy(alpha = if (chrome) CHROME_FULL_ALPHA else 1f)
         else -> chromeWhite(0.78f)
@@ -1561,9 +1590,23 @@ internal fun RomanizationToggleButton(
     Box(
         modifier = Modifier
             .size(34.dp)
-            .clip(CircleShape)
-            .additiveChrome(chrome)
-            .background(Color.White.copy(alpha = discAlpha))
+            .let { mod ->
+                if (tokens.isBrutalist && active) {
+                    mod.brutalistHardShadow(2.dp, Color(0xFFF4F2EC), tokens.fieldRadius)
+                } else mod
+            }
+            .clip(btnShape)
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier
+                        .background(if (active) activeColor else Color(0xCC0B0B0B))
+                        .border(1.5.dp, Color(0xFFF4F2EC).copy(alpha = if (enabled) 1f else 0.4f), btnShape)
+                } else {
+                    Modifier
+                        .additiveChrome(chrome)
+                        .background(Color.White.copy(alpha = discAlpha))
+                },
+            )
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
@@ -2148,7 +2191,10 @@ internal fun LyricsPanel(
     ) {
         itemsIndexed(lines) { index, line ->
             if (!isSynced && isGeniusSectionHeader(line.text)) {
+                val tokens = LocalDesignTokens.current
                 val sectionTitle = line.text.removePrefix("[").removeSuffix("]").trim()
+                val stickerColor = tokens.brutalistAccentAt(index, Color(0xFF0B0B0B))
+                val stickerShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(6.dp)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2157,8 +2203,17 @@ internal fun LyricsPanel(
                 ) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.14f))
+                            .let { mod ->
+                                if (tokens.isBrutalist) {
+                                    mod.brutalistHardShadow(2.dp, Color(0xFFF4F2EC), tokens.thumbnailRadius)
+                                } else mod
+                            }
+                            .clip(stickerShape)
+                            .background(if (tokens.isBrutalist) stickerColor else Color.White.copy(alpha = 0.14f))
+                            .then(
+                                if (tokens.isBrutalist) Modifier.border(1.5.dp, Color(0xFF111111), stickerShape)
+                                else Modifier,
+                            )
                             .padding(horizontal = 11.dp, vertical = 4.dp),
                     ) {
                         Text(
@@ -2168,7 +2223,7 @@ internal fun LyricsPanel(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.5.sp,
                             ),
-                            color = Color.White.copy(alpha = 0.9f),
+                            color = if (tokens.isBrutalist) tokens.brutalistOnAccent(stickerColor) else Color.White.copy(alpha = 0.9f),
                         )
                     }
                 }
@@ -2422,13 +2477,28 @@ internal fun LyricsPanel(
                     // anybody was picking, and this panel is words from edge
                     // to edge. Everything else dims a little instead, so what
                     // is picked is read against what isn't.
-                    .background(
-                        when {
-                            index in picked -> Color.White.copy(alpha = 0.16f)
-                            picking -> Color.White.copy(alpha = 0.05f)
-                            else -> Color.Transparent
-                        },
-                    )
+                    .let { mod ->
+                        val rowTokens = LocalDesignTokens.current
+                        if (rowTokens.isBrutalist) {
+                            when {
+                                index in picked -> mod
+                                    .background(rowTokens.brutalistYellow.copy(alpha = 0.24f))
+                                    .border(rowTokens.borderWidth, rowTokens.brutalistYellow, RoundedCornerShape(10.dp))
+                                picking -> mod
+                                    .background(Color.White.copy(alpha = 0.06f))
+                                    .border(1.dp, Color(0xFFF4F2EC).copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                else -> mod
+                            }
+                        } else {
+                            mod.background(
+                                when {
+                                    index in picked -> Color.White.copy(alpha = 0.16f)
+                                    picking -> Color.White.copy(alpha = 0.05f)
+                                    else -> Color.Transparent
+                                },
+                            )
+                        }
+                    }
                     // A combined click because long-press is the way in: a list
                     // of words gives no sign that pressing one does anything
                     // beyond seeking, so the gesture has to be discoverable
@@ -2659,21 +2729,46 @@ private fun BackToCurrentLineButton(
     reduceMotion: Boolean,
     onClick: () -> Unit,
 ) {
+    val tokens = LocalDesignTokens.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && !reduceMotion) 0.96f else 1f,
+        targetValue = if (pressed && !reduceMotion && !tokens.isBrutalist) 0.96f else 1f,
         animationSpec = if (reduceMotion) snap() else tween(110),
         label = "backToCurrentLineScale",
     )
+    val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.chromeRadius)
+    val bgColor = tokens.brutalistSky
+    val fgColor = if (tokens.isBrutalist) tokens.brutalistOnAccent(bgColor) else Color.White
     Row(
         modifier = Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistKeycap(
+                        offset = 3.dp,
+                        color = Color(0xFFF4F2EC),
+                        cornerRadius = tokens.cardRadius,
+                        pressed = pressed,
+                    )
+                } else {
+                    mod.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                }
             }
-            .playerBarSurface(RoundedCornerShape(MidnightTokens.chromeRadius), hazeState)
-            .border(1.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(MidnightTokens.chromeRadius))
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier
+                        .clip(shape)
+                        .background(bgColor)
+                        .border(tokens.borderWidth, Color(0xFF111111), shape)
+                } else {
+                    Modifier
+                        .playerBarSurface(shape, hazeState)
+                        .border(1.dp, Color.White.copy(alpha = 0.32f), shape)
+                },
+            )
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -2687,14 +2782,16 @@ private fun BackToCurrentLineButton(
         Icon(
             imageVector = SonoraIcons.MusicNote,
             contentDescription = null,
-            tint = Color.White,
+            tint = fgColor,
             modifier = Modifier.size(15.dp),
         )
         Text(
-            text = stringResource(Res.string.back_to_current_line),
+            text = stringResource(Res.string.back_to_current_line).let {
+                if (tokens.isBrutalist) it.uppercase() else it
+            },
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White,
+            fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
+            color = fgColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

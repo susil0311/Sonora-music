@@ -140,6 +140,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.theme.brutalistHardShadow
+import moe.susil.sonora.ui.theme.brutalistKeycap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -1272,6 +1273,7 @@ private fun ReleaseHeader(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (page.browseId.startsWith("local:")) {
+                    val tokens = LocalDesignTokens.current
                     // Already on this device — a folder, a download, a local
                     // playlist — so there is no library to add it to, and a
                     // greyed-out plus would only promise one.
@@ -1292,6 +1294,7 @@ private fun ReleaseHeader(
                         palette = palette,
                         size = RELEASE_SIDE_BUTTON,
                         modifier = Modifier.weight(1f),
+                        brutalistAccent = tokens.brutalistSky,
                     )
                     // The song cache's copies, saved to Downloads in one go —
                     // from disk, so it works offline. See [LocalFolder.onDownload].
@@ -1302,10 +1305,12 @@ private fun ReleaseHeader(
                             onClick = it,
                             palette = palette,
                             size = RELEASE_SIDE_BUTTON,
+                            brutalistAccent = tokens.brutalistMint(palette.background),
                         )
                     }
                     return@Row
                 }
+                val tokens = LocalDesignTokens.current
                 CircleIconButton(
                     icon = SonoraIcons.Shuffle,
                     contentDescription = stringResource(R.string.shuffle),
@@ -1313,6 +1318,7 @@ private fun ReleaseHeader(
                     palette = palette,
                     haptic = Haptic.Resume,
                     size = RELEASE_SIDE_BUTTON,
+                    brutalistAccent = tokens.brutalistSky,
                 )
                 ActionPill(
                     icon = SonoraIcons.Play,
@@ -1335,6 +1341,7 @@ private fun ReleaseHeader(
                     haptic = if (saved) Haptic.ToggleOff else Haptic.ToggleOn,
                     size = RELEASE_SIDE_BUTTON,
                     enabled = library != null,
+                    brutalistAccent = tokens.brutalistPink,
                 )
             }
         }
@@ -2006,6 +2013,7 @@ private fun ActionRow(
     /** Apple's fill for the Play circle; null uses the page's primary ink. */
     playColor: Color? = null,
 ) {
+    val tokens = LocalDesignTokens.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -2020,6 +2028,7 @@ private fun ActionRow(
             palette = palette,
             haptic = Haptic.Resume,
             size = ARTIST_SIDE_BUTTON,
+            brutalistAccent = tokens.brutalistSky,
         )
 
         PlayCircle(
@@ -2039,6 +2048,7 @@ private fun ActionRow(
                 palette = palette,
                 haptic = if (subscription.subscribed) Haptic.ToggleOff else Haptic.ToggleOn,
                 size = ARTIST_SIDE_BUTTON,
+                brutalistAccent = tokens.brutalistPink,
             )
         } else {
             CircleIconButton(
@@ -2048,6 +2058,7 @@ private fun ActionRow(
                 palette = palette,
                 size = ARTIST_SIDE_BUTTON,
                 enabled = false,
+                brutalistAccent = tokens.brutalistPink,
             )
         }
     }
@@ -2068,6 +2079,7 @@ private fun ActionPill(
     palette: ArtworkPalette,
     modifier: Modifier = Modifier,
     size: Dp = 50.dp,
+    brutalistAccent: Color? = null,
 ) {
     // Resume rather than a flat tap: both start a queue, and the rising pair
     // says so.
@@ -2082,26 +2094,35 @@ private fun ActionPill(
     )
     val tokens = LocalDesignTokens.current
     val pillShape = if (tokens.isBrutalist) tokens.cardShape else CircleShape
-    val content = if (filled) {
-        if (tokens.isBrutalist) Color(0xFF0B0B0B) else palette.background
-    } else palette.onBackground
+    val fillAccent = brutalistAccent ?: if (filled) tokens.brandAccent(palette.background) else null
+    val content = when {
+        tokens.isBrutalist && fillAccent != null -> tokens.brutalistOnAccent(fillAccent)
+        filled -> palette.background
+        else -> palette.onBackground
+    }
     Row(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+            .let { mod ->
+                if (tokens.isBrutalist && fillAccent != null) {
+                    mod.brutalistKeycap(
+                        offset = 3.dp,
+                        color = tokens.shadowColor(palette.background),
+                        cornerRadius = tokens.cardRadius,
+                        pressed = pressed,
+                    )
+                } else {
+                    mod.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                }
             }
             .height(size)
-            .let { mod ->
-                if (tokens.isBrutalist && filled) {
-                    mod.brutalistHardShadow(3.dp, tokens.shadowColor(palette.background), tokens.cardRadius)
-                } else mod
-            }
             .clip(pillShape)
             .then(
                 when {
-                    filled && tokens.isBrutalist -> Modifier
-                        .background(tokens.brandAccent(palette.background))
+                    tokens.isBrutalist && fillAccent != null -> Modifier
+                        .background(fillAccent)
                         .border(tokens.borderWidth, palette.onBackground, pillShape)
                     filled -> Modifier.background(palette.onBackground)
                     tokens.isBrutalist -> Modifier
@@ -2215,30 +2236,59 @@ private fun CircleIconButton(
      * Dimmed rather than dropped, so the row keeps its shape.
      */
     enabled: Boolean = true,
+    brutalistAccent: Color? = null,
 ) {
+    val tokens = LocalDesignTokens.current
     val haptics = rememberHaptics()
     val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled && !reduced) 0.92f else 1f,
+        targetValue = if (pressed && enabled && !reduced && !tokens.isBrutalist) 0.92f else 1f,
         animationSpec = if (reduced) androidx.compose.animation.core.snap() else spring(stiffness = 900f),
         label = "circleButtonScale",
     )
+    val btnShape = if (tokens.isBrutalist) tokens.cardShape else CircleShape
+    val fillColor = when {
+        tokens.isBrutalist && brutalistAccent != null -> brutalistAccent
+        tokens.isBrutalist -> palette.onBackground.copy(alpha = 0.08f)
+        else -> palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA)
+    }
+    val iconTint = if (tokens.isBrutalist && brutalistAccent != null) {
+        tokens.brutalistOnAccent(brutalistAccent)
+    } else palette.onBackground
     Box(
         modifier = Modifier
             .size(size)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+            .let { mod ->
+                if (tokens.isBrutalist && enabled) {
+                    mod.brutalistKeycap(
+                        offset = 3.dp,
+                        color = tokens.shadowColor(palette.background),
+                        cornerRadius = tokens.cardRadius,
+                        pressed = pressed,
+                    )
+                } else {
+                    mod.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                }
             }
             .alpha(if (enabled) 1f else DISABLED_ACTION_ALPHA)
-            .clip(CircleShape)
-            .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-            // The glass rim the floating bars wear, with Liquid Glass on. Rim
-            // only: over the page's flat tint a blurred fill would look the same.
-            .liquidGlassRim(CircleShape)
-            .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+            .clip(btnShape)
+            .background(fillColor, btnShape)
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier.border(tokens.borderWidth, palette.onBackground, btnShape)
+                } else {
+                    // The glass rim the floating bars wear, with Liquid Glass on. Rim
+                    // only: over the page's flat tint a blurred fill would look the same.
+                    Modifier
+                        .liquidGlassRim(CircleShape)
+                        .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+                },
+            )
             .clickable(
                 enabled = enabled,
                 interactionSource = interaction,
@@ -2252,7 +2302,7 @@ private fun CircleIconButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = palette.onBackground,
+            tint = iconTint,
             modifier = Modifier.size(size * 0.44f),
         )
     }

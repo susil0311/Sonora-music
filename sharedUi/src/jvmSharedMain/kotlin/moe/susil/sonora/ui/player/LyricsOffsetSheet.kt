@@ -1,7 +1,9 @@
 package moe.susil.sonora.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,6 +49,8 @@ internal fun LyricsOffsetSheet(
     val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
 
+    val tokens = LocalDesignTokens.current
+    val cardShape = if (tokens.isBrutalist) tokens.cardShape else ControlShape
     PlayerDrawer(
         hazeState = hazeState,
         title = stringResource(Res.string.lyrics_offset),
@@ -57,7 +61,7 @@ internal fun LyricsOffsetSheet(
         Text(
             text = stringResource(Res.string.lyrics_offset_description),
             style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.55f),
+            color = if (tokens.isBrutalist) Color(0xFFB5B2A8) else Color.White.copy(alpha = 0.55f),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 4.dp, bottom = 14.dp),
@@ -66,17 +70,21 @@ internal fun LyricsOffsetSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(ControlShape)
-                .background(Color.White.copy(alpha = 0.05f))
+                .clip(cardShape)
+                .background(if (tokens.isBrutalist) Color(0xFF151515) else Color.White.copy(alpha = 0.05f))
+                .then(
+                    if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, Color(0xFFF4F2EC), cardShape)
+                    else Modifier,
+                )
                 .padding(horizontal = 12.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = formatOffset(offsetMs),
                 style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
                 ),
-                color = Color.White,
+                color = if (tokens.isBrutalist) tokens.brutalistYellow else Color.White,
             )
             Spacer(Modifier.height(8.dp))
             Row(
@@ -88,6 +96,7 @@ internal fun LyricsOffsetSheet(
                     label = "−",
                     contentDescription = stringResource(Res.string.decrease_lyrics_offset),
                     enabled = offsetMs > MIN_LYRICS_OFFSET_MS,
+                    brutalistColor = tokens.brutalistPink,
                 ) {
                     haptics.play(Haptic.Select)
                     PlayerSettings.setLyricsOffsetMs(offsetMs - StepMs)
@@ -103,6 +112,7 @@ internal fun LyricsOffsetSheet(
                     label = "+",
                     contentDescription = stringResource(Res.string.increase_lyrics_offset),
                     enabled = offsetMs < MAX_LYRICS_OFFSET_MS,
+                    brutalistColor = tokens.brutalistSky,
                 ) {
                     haptics.play(Haptic.Select)
                     PlayerSettings.setLyricsOffsetMs(offsetMs + StepMs)
@@ -110,14 +120,34 @@ internal fun LyricsOffsetSheet(
             }
         }
 
+        val resetActive = offsetMs != 0
         Text(
-            text = stringResource(Res.string.lyrics_offset_reset),
-            style = MaterialTheme.typography.labelLarge,
-            color = Color.White.copy(alpha = if (offsetMs == 0) 0.35f else 0.8f),
+            text = stringResource(Res.string.lyrics_offset_reset).let {
+                if (tokens.isBrutalist) it.uppercase() else it
+            },
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.W600,
+            ),
+            color = when {
+                tokens.isBrutalist && resetActive -> tokens.brutalistOnAccent(tokens.brutalistYellow)
+                tokens.isBrutalist -> Color(0xFF9C998F)
+                else -> Color.White.copy(alpha = if (resetActive) 0.8f else 0.35f)
+            },
             modifier = Modifier
                 .padding(top = 12.dp)
-                .clip(CircleShape)
-                .clickable(enabled = offsetMs != 0) {
+                .clip(if (tokens.isBrutalist) tokens.fieldShape else CircleShape)
+                .then(
+                    if (tokens.isBrutalist) {
+                        Modifier
+                            .background(if (resetActive) tokens.brutalistYellow else Color(0xFF151515))
+                            .border(
+                                width = 1.5.dp,
+                                color = if (resetActive) Color(0xFFF4F2EC) else Color(0xFF52504A),
+                                shape = tokens.fieldShape,
+                            )
+                    } else Modifier,
+                )
+                .clickable(enabled = resetActive) {
                     haptics.play(Haptic.Tap)
                     PlayerSettings.setLyricsOffsetMs(0)
                 }
@@ -131,17 +161,35 @@ private fun OffsetButton(
     label: String,
     contentDescription: String,
     enabled: Boolean,
+    brutalistColor: Color = Color.Unspecified,
     onClick: () -> Unit,
 ) {
+    val tokens = LocalDesignTokens.current
+    val fillColor = if (tokens.isBrutalist && enabled && brutalistColor != Color.Unspecified) brutalistColor else Color(0xFF1E1E1E)
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.semantics { this.contentDescription = contentDescription },
+        modifier = Modifier
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier
+                        .clip(tokens.fieldShape)
+                        .background(fillColor)
+                        .border(1.5.dp, Color(0xFFF4F2EC).copy(alpha = if (enabled) 1f else 0.35f), tokens.fieldShape)
+                } else Modifier,
+            )
+            .semantics { this.contentDescription = contentDescription },
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.titleLarge,
-            color = Color.White.copy(alpha = if (enabled) 0.85f else 0.25f),
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.W600,
+            ),
+            color = if (tokens.isBrutalist && enabled) {
+                tokens.brutalistOnAccent(fillColor)
+            } else {
+                Color.White.copy(alpha = if (enabled) 0.85f else 0.25f)
+            },
         )
     }
 }

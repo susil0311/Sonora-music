@@ -89,6 +89,17 @@ data class SonoraDesignTokens(
     /** Color-coded neon offset shadow in dark mode (*Bacancy* style); solid ink shadow in light paper mode. */
     fun brutalistShadowAt(index: Int, background: Color): Color =
         if (background.luminance() >= 0.5f) shadowLight else brutalistAccentAt(index, background)
+
+    /** High-contrast ink (black or white) for any Neo-Brutalist accent fill. */
+    fun brutalistOnAccent(accent: Color): Color =
+        if (accent.luminance() > 0.45f) Color(0xFF111111) else Color.White
+
+    /** Vibrant Dribbble Neo-Brutalist button pop colors (shared across buttons & pills). */
+    val brutalistPink: Color get() = Color(0xFFFF5CA8)
+    val brutalistSky: Color get() = Color(0xFF38BDF8)
+    val brutalistYellow: Color get() = Color(0xFFFFE600)
+    fun brutalistMint(background: Color): Color =
+        if (background.luminance() >= 0.5f) Color(0xFF37E58E) else Color(0xFFB6FF3B)
 }
 
 private val BrutalistDarkCardSurface = Color(0xFF151515)
@@ -181,7 +192,7 @@ fun Modifier.brutalistHardShadow(
 } else {
     drawBehind {
         val px = offset.toPx()
-        val r = cornerRadius.toPx()
+        val r = cornerRadius.toPx().coerceAtMost(size.minDimension / 2f)
         drawRoundRect(
             color = color,
             topLeft = Offset(px, px),
@@ -207,7 +218,7 @@ fun Modifier.brutalistKeycap(
     drawBehind {
         if (!pressed) {
             val px = offset.toPx()
-            val r = cornerRadius.toPx()
+            val r = cornerRadius.toPx().coerceAtMost(size.minDimension / 2f)
             drawRoundRect(
                 color = color,
                 topLeft = Offset(px, px),

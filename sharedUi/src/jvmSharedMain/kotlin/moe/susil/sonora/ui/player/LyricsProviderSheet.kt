@@ -1,7 +1,9 @@
 package moe.susil.sonora.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -115,11 +117,40 @@ private fun LyricsProviderRow(
         else -> stringResource(Res.string.lyrics_provider_not_fetched)
     }
 
+    val tokens = LocalDesignTokens.current
+    val rowShape = if (tokens.isBrutalist) tokens.cardShape else ROW_SHAPE
+    val badgeShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
+    val badgeFill = when {
+        !tokens.isBrutalist -> Color.White.copy(alpha = if (current) 0.16f else 0.08f)
+        current -> tokens.brutalistMint(Color(0xFF151515))
+        state == LyricsProviderState.FOUND -> tokens.brutalistSky
+        state == LyricsProviderState.NOT_FOUND -> Color(0xFF262626)
+        else -> Color(0xFF1E1E1E)
+    }
+    val badgeTint = if (tokens.isBrutalist && (current || state == LyricsProviderState.FOUND)) {
+        tokens.brutalistOnAccent(badgeFill)
+    } else null
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(ROW_SHAPE)
-            .background(Color.White.copy(alpha = if (current) 0.10f else 0.05f))
+            .clip(rowShape)
+            .background(
+                if (tokens.isBrutalist) {
+                    if (current) Color(0xFF1F1F1F) else Color(0xFF151515)
+                } else {
+                    Color.White.copy(alpha = if (current) 0.10f else 0.05f)
+                },
+            )
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier.border(
+                        width = if (current) tokens.borderWidth else 1.5.dp,
+                        color = if (current) tokens.brutalistMint(Color(0xFF151515)) else Color(0xFFF4F2EC).copy(alpha = 0.65f),
+                        shape = rowShape,
+                    )
+                } else Modifier,
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -134,20 +165,24 @@ private fun LyricsProviderRow(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = if (current) 0.16f else 0.08f)),
+                .clip(badgeShape)
+                .background(badgeFill)
+                .then(
+                    if (tokens.isBrutalist) Modifier.border(1.5.dp, Color(0xFFF4F2EC), badgeShape)
+                    else Modifier,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             when {
                 state == LyricsProviderState.FETCHING -> CircularProgressIndicator(
-                    color = Color.White.copy(alpha = 0.8f),
+                    color = if (tokens.isBrutalist) tokens.brutalistYellow else Color.White.copy(alpha = 0.8f),
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(20.dp),
                 )
                 current || state == LyricsProviderState.FOUND -> Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = if (current) 1f else 0.75f),
+                    tint = badgeTint ?: Color.White.copy(alpha = if (current) 1f else 0.75f),
                     modifier = Modifier.size(21.dp),
                 )
                 state == LyricsProviderState.NOT_FOUND -> Icon(

@@ -262,7 +262,7 @@ fun FloatingBottomBar(
             .fillMaxWidth()
             .let { mod ->
                 if (tokens.isBrutalist) {
-                    mod.brutalistHardShadow(tokens.hardShadowOffset, shadowColor, tokens.chromeRadius)
+                    mod.brutalistHardShadow(tokens.hardShadowOffset, shadowColor, 999.dp)
                 } else mod
             }
             .clip(effectiveShape)
@@ -311,14 +311,14 @@ fun FloatingBottomBar(
                     .clip(effectiveShape)
                     .background(
                         if (tokens.isBrutalist) {
-                            tokens.brandAccent(MaterialTheme.colorScheme.surface)
+                            tokens.brutalistAccentAt(selectedIndex, MaterialTheme.colorScheme.background)
                         } else {
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                         },
                     )
                     .then(
                         if (tokens.isBrutalist) {
-                            Modifier.border(1.dp, MaterialTheme.colorScheme.outline, effectiveShape)
+                            Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, effectiveShape)
                         } else Modifier,
                     ),
             )
@@ -378,13 +378,15 @@ fun FloatingBottomBar(
             // color instead and picks pure black or white, same as the tint
             // Echo's floating nav bar uses for its own liquid glass.
             val glassTint = glassContentColor()
-            val adaptiveTint = if (useGlass) glassTint else null
+            val adaptiveTint = if (useGlass && !tokens.isBrutalist) glassTint else null
+            val activeAccent = tokens.brutalistAccentAt(selectedIndex, MaterialTheme.colorScheme.background)
+            val brutalistSelectedTint = if (tokens.isBrutalist) tokens.brutalistOnAccent(activeAccent) else null
             tabs.forEachIndexed { index, tab ->
                 BottomBarItem(
                     tab = tab,
                     selected = index == selectedIndex,
                     glassSpec = glassSpec,
-                    selectedTint = adaptiveTint,
+                    selectedTint = brutalistSelectedTint ?: adaptiveTint,
                     unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
                     onClick = { onTabSelected(index) },
                     onActiveTabTap = onActiveTabTap,

@@ -13,7 +13,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -188,11 +190,18 @@ fun PlayerDrawer(
         }
     }
 
+    val tokens = LocalDesignTokens.current
+    val drawerShape = if (tokens.isBrutalist) {
+        RoundedCornerShape(topStart = tokens.sheetRadius, topEnd = tokens.sheetRadius)
+    } else {
+        DRAWER_SHAPE
+    }
+    val scrimBase = if (tokens.isBrutalist) Color.Black.copy(alpha = 0.72f) else SCRIM_COLOR
     Box(
         modifier = modifier
             .fillMaxSize()
             .containSheetGestures()
-            .background(SCRIM_COLOR.copy(alpha = SCRIM_COLOR.alpha * scrimAlpha))
+            .background(scrimBase.copy(alpha = scrimBase.alpha * scrimAlpha))
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -217,10 +226,18 @@ fun PlayerDrawer(
                 .fillMaxWidth()
                 .onSizeChanged { height = it.height }
                 .offset { IntOffset(0, offset.roundToInt()) }
-                .clip(DRAWER_SHAPE)
-                // The ⋯ menu's frost, so the drawers and the menu read as one
-                // material over the player — see [playerMenuSurface].
-                .playerMenuSurface(DRAWER_SHAPE, hazeState)
+                .clip(drawerShape)
+                .then(
+                    if (tokens.isBrutalist) {
+                        Modifier
+                            .background(Color(0xFF131313))
+                            .border(tokens.borderWidth, Color(0xFFF4F2EC), drawerShape)
+                    } else {
+                        // The ⋯ menu's frost, so the drawers and the menu read as one
+                        // material over the player — see [playerMenuSurface].
+                        Modifier.playerMenuSurface(DRAWER_SHAPE, hazeState)
+                    },
+                )
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
@@ -249,14 +266,18 @@ fun PlayerDrawer(
             Box(
                 Modifier
                     .padding(bottom = 12.dp)
-                    .size(width = 36.dp, height = 4.dp)
+                    .size(width = if (tokens.isBrutalist) 44.dp else 36.dp, height = if (tokens.isBrutalist) 5.dp else 4.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.25f)),
+                    .background(if (tokens.isBrutalist) tokens.brutalistYellow else Color.White.copy(alpha = 0.25f)),
             )
             Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
+                text = if (tokens.isBrutalist) title.uppercase() else title,
+                style = if (tokens.isBrutalist) {
+                    MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                } else {
+                    MaterialTheme.typography.titleLarge
+                },
+                color = if (tokens.isBrutalist) Color(0xFFF4F2EC) else Color.White,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 4.dp, bottom = titleGap),

@@ -116,6 +116,7 @@ import moe.susil.sonora.ui.components.IosSwitch
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.replay.ShareAction
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -638,15 +639,25 @@ private fun LyricsStyleTab(
                 LyricsCardStyle.LIQUID_GLASS -> stringResource(R.string.lyrics_canvas_style_liquid_glass_desc)
                 LyricsCardStyle.LINER_NOTES -> stringResource(R.string.lyrics_canvas_style_liner_notes_desc)
             }
+            val tokens = LocalDesignTokens.current
+            val colors = MaterialTheme.colorScheme
+            val cardShape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(16.dp)
+            val accentColor = if (tokens.isBrutalist) tokens.brutalistAccentAt(style.ordinal, colors.background) else colors.primary
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                    .clip(cardShape)
+                    .background(
+                        if (isSelected) {
+                            if (tokens.isBrutalist) accentColor.copy(alpha = 0.22f) else colors.primaryContainer
+                        } else {
+                            colors.surfaceVariant
+                        },
+                    )
                     .border(
-                        width = if (isSelected) 1.6.dp else 1.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        shape = RoundedCornerShape(16.dp),
+                        width = if (tokens.isBrutalist) (if (isSelected) tokens.borderWidth else 1.5.dp) else if (isSelected) 1.6.dp else 1.dp,
+                        color = if (isSelected) accentColor else if (tokens.isBrutalist) colors.outline else colors.outlineVariant,
+                        shape = cardShape,
                     )
                     .selectable(
                         selected = isSelected,
@@ -861,12 +872,20 @@ private fun LyricsToggleRow(
     subtitle: String? = null,
     onChecked: (Boolean) -> Unit,
 ) {
+    val tokens = LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val rowShape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clip(rowShape)
+            .background(if (tokens.isBrutalist) colors.surface else colors.surfaceVariant)
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier.border(1.5.dp, if (checked) tokens.brutalistSky else colors.outline, rowShape)
+                } else Modifier,
+            )
             .alpha(if (enabled) 1f else 0.45f)
             .toggleable(
                 value = checked,

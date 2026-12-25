@@ -17,7 +17,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import moe.susil.sonora.ui.theme.LocalDesignTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -123,10 +126,14 @@ fun GlassNavBar(
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
+    val tokens = LocalDesignTokens.current
+    val scheme = MaterialTheme.colorScheme
     val pillShape = remember { RoundedCornerShape(percent = 50) }
-    val contentColor = glassContentColor()
-    val selectedColor = contentColor
-    val unselectedColor = contentColor.copy(alpha = 0.65f)
+    val activeAccent = tokens.brutalistAccentAt(selectedIndex, scheme.background)
+    val glassContent = glassContentColor()
+    val contentColor = if (tokens.isBrutalist) scheme.onSurface else glassContent
+    val selectedColor = if (tokens.isBrutalist) tokens.brutalistOnAccent(activeAccent) else contentColor
+    val unselectedColor = if (tokens.isBrutalist) scheme.onSurface.copy(alpha = 0.72f) else contentColor.copy(alpha = 0.65f)
     val haptics = rememberHaptics()
 
     // The tab content lambdas below are captured once per contentKey and held
@@ -144,7 +151,17 @@ fun GlassNavBar(
     // A factory, not a value — see the note in FloatingTabBar's header. Each of
     // the three surfaces gets its own glass modifier and so its own shape cache.
     // The theme's own glass tint, as the liquid top bar has it — no white wash.
-    val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape) }
+    val brutalistShadow = tokens.shadowColor(scheme.background)
+    val glassSurface: @Composable () -> Modifier = {
+        if (tokens.isBrutalist) {
+            Modifier
+                .brutalistHardShadow(tokens.hardShadowOffset, brutalistShadow, 999.dp)
+                .background(scheme.surface, pillShape)
+                .border(tokens.borderWidth, scheme.outline, pillShape)
+        } else {
+            Modifier.liquidGlass(shape = pillShape)
+        }
+    }
 
     FloatingTabBar(
         selectedTabKey = selectedIndex,
@@ -206,7 +223,7 @@ fun GlassNavBar(
         colors = FloatingTabBarDefaults.colors(
             backgroundColor = Color.Transparent,
             accessoryBackgroundColor = Color.Transparent,
-            indicatorColor = glassIndicatorColor(),
+            indicatorColor = if (tokens.isBrutalist) activeAccent else glassIndicatorColor(),
         ),
         // Flat, because the glass is not. Every surface here already draws its
         // own [Shadow.Default] as part of the backdrop pass, and the library's
@@ -239,8 +256,8 @@ fun GlassNavBar(
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor) {
-            listOf(selectedIndex, tabs, contentColor)
+        contentKey = remember(selectedIndex, tabs, contentColor, tokens.isBrutalist, activeAccent) {
+            listOf(selectedIndex, tabs, contentColor, tokens.isBrutalist, activeAccent)
         },
         // Expanded, Search shares the tab pill; collapsed, it is the circle at
         // the end of the row.
@@ -414,13 +431,21 @@ private fun GlassNowPlaying(
                 animationSpec = if (reduceAnimation || !animationsActive) snap() else tween(if (lightweightMotion) 120 else 180),
                 label = "glassMiniArtWidth",
             )
+            val tokens = LocalDesignTokens.current
+            val artShape = RoundedCornerShape(artCorner)
             Box(
                 modifier = Modifier
                     .size(width = artWidth, height = artSize)
                     // Whichever density is visible is the one the player flies to.
                     .playerDockArt(dock, artCorner)
-                    .clip(RoundedCornerShape(artCorner))
-                    .thumbnailBorder(RoundedCornerShape(artCorner))
+                    .clip(artShape)
+                    .then(
+                        if (tokens.isBrutalist) {
+                            Modifier.border(tokens.borderWidth, MaterialTheme.colorScheme.outline, artShape)
+                        } else {
+                            Modifier.thumbnailBorder(artShape)
+                        },
+                    )
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 MiniPlayerArtwork(song, autoMixArtwork, reduceMotion = reduceAnimation || lightweightMotion)

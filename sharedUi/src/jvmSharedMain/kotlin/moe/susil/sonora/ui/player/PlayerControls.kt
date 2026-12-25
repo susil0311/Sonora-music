@@ -1284,7 +1284,7 @@ internal fun CircleGlyph(
                 Box(
                     Modifier
                         .matchParentSize()
-                        .background(if (active) tokens.accentDark else Color(0xCC0B0B0B))
+                        .background(if (active) tokens.brutalistPink else Color(0xCC0B0B0B))
                         .border(tokens.borderWidth, Color(0xFFF4F2EC), glyphShape),
                 )
             } else {
@@ -1309,7 +1309,7 @@ internal fun CircleGlyph(
             Icon(
                 imageVector = glyph,
                 contentDescription = contentDescription,
-                tint = Color.White,
+                tint = if (tokens.isBrutalist && active && showDisc) tokens.brutalistOnAccent(tokens.brutalistPink) else Color.White,
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -1406,8 +1406,14 @@ internal fun TransportGlyph(
     val blockSize = if (isPlayPause) size + 16.dp else size + 18.dp
     val blockShape = tokens.cardShape
     val blockFill = if (isPlayPause) tokens.accentDark else Color(0xFF151515)
+    val blockShadow = when {
+        isPlayPause -> Color(0xFFF4F2EC)
+        skipPrevious -> tokens.brutalistSky
+        skipMotion != null -> tokens.brutalistPink
+        else -> tokens.accentDark
+    }
     val blockIconTint = if (isPlayPause) {
-        if (tokens.accentDark.luminance() > 0.45f) Color(0xFF111111) else Color.White
+        tokens.brutalistOnAccent(tokens.accentDark)
     } else Color(0xFFF4F2EC)
     Box(
         modifier = Modifier
@@ -1417,7 +1423,7 @@ internal fun TransportGlyph(
                     mod
                         .brutalistKeycap(
                             offset = if (isPlayPause) 4.dp else 3.dp,
-                            color = if (isPlayPause) Color(0xFFF4F2EC) else tokens.accentDark,
+                            color = blockShadow,
                             cornerRadius = tokens.cardRadius,
                             pressed = pressed && enabled,
                         )
