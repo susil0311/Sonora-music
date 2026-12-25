@@ -1782,17 +1782,24 @@ private fun SonoraApp(
     val openedFileLabel = stringResource(R.string.opened_file)
     val previewLabel = stringResource(R.string.preview_tab)
     val visibleTabIds = remember(showPreviewTab) {
-        listOf(TAB_HOME, TAB_EXPLORE, TAB_RADIO, TAB_LIBRARY) +
-            (if (showPreviewTab) listOf(TAB_PREVIEW) else emptyList()) + TAB_SEARCH
+        buildList {
+            add(TAB_HOME)
+            if (showPreviewTab) add(TAB_PREVIEW)
+            add(TAB_EXPLORE)
+            add(TAB_RADIO)
+            add(TAB_LIBRARY)
+            add(TAB_SEARCH)
+        }
     }
     val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel, previewLabel, showPreviewTab) {
-        listOf(
-            BottomTab(homeLabel, SonoraIcons.Home),
-            BottomTab(exploreLabel, SonoraIcons.TabExplore),
-            BottomTab(radioLabel, SonoraIcons.TabRadio),
-            BottomTab(libraryLabel, SonoraIcons.TabLibrary),
-        ) + (if (showPreviewTab) listOf(BottomTab(previewLabel, SonoraIcons.Play)) else emptyList()) +
-            BottomTab(searchLabel, SonoraIcons.TabSearch)
+        buildList {
+            add(BottomTab(homeLabel, SonoraIcons.Home))
+            if (showPreviewTab) add(BottomTab(previewLabel, SonoraIcons.Play))
+            add(BottomTab(exploreLabel, SonoraIcons.TabExplore))
+            add(BottomTab(radioLabel, SonoraIcons.TabRadio))
+            add(BottomTab(libraryLabel, SonoraIcons.TabLibrary))
+            add(BottomTab(searchLabel, SonoraIcons.TabSearch))
+        }
     }
 
     val scope = rememberCoroutineScope()
