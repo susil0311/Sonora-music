@@ -4,6 +4,7 @@ import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -161,6 +162,7 @@ private fun MoodGenreCard(
         modifier = modifier
             .aspectRatio(MOOD_CARD_ASPECT)
             .clip(MOOD_CARD_SHAPE)
+            .border(0.75.dp, Color.White.copy(alpha = 0.09f), MOOD_CARD_SHAPE)
             .clickable(onClick = onClick),
     )
 }

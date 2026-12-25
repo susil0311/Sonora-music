@@ -1,5 +1,5 @@
 /** The web player's production origin. */
-export const PRODUCTION_ORIGIN = 'https://sonora-listen-together.onrender.com';
+export const PRODUCTION_ORIGIN = 'https://sonora-music-production.up.railway.app';
 
 /** The developer's local preview server. */
 const DEV_ORIGIN = 'http://localhost:5173';

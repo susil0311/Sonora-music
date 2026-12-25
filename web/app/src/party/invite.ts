@@ -3,7 +3,7 @@
  * can also name the party server in their query string.
  */
 
-export const INVITE_ORIGIN = 'https://sonora-listen-together.onrender.com';
+export const INVITE_ORIGIN = 'https://sonora-music-production.up.railway.app';
 export const CODE_LENGTH = 6;
 
 /** Letters and digits only, upper case; null unless it's six of them. */

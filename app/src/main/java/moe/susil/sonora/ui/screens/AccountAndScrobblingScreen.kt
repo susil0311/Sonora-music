@@ -2,9 +2,14 @@ package moe.susil.sonora.ui.screens
 
 import moe.susil.sonora.ui.icons.SfIcons
 import moe.susil.sonora.auth.clearSpotifyWebSession
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import moe.susil.sonora.sharedui.resources.Res
 import moe.susil.sonora.sharedui.resources.spotify_logo
@@ -28,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
@@ -133,9 +139,14 @@ fun AccountAndScrobblingScreen(
             SettingsRow(
                 iconPainter = painterResource(Res.drawable.spotify_logo),
                 title = stringResource(R.string.spotify),
-                subtitle = stringResource(
-                    if (spotifyConnected.isNotBlank()) R.string.connected else R.string.tap_to_connect,
-                ),
+                subtitleContent = {
+                    ServiceStatusSubtitle(
+                        text = stringResource(
+                            if (spotifyConnected.isNotBlank()) R.string.connected else R.string.tap_to_connect,
+                        ),
+                        active = spotifyConnected.isNotBlank(),
+                    )
+                },
                 onClick = onOpenSpotify,
             )
             if (spotifyConnected.isNotBlank()) {
@@ -157,11 +168,16 @@ fun AccountAndScrobblingScreen(
             SettingsRow(
                 icon = ImageVector.vectorResource(R.drawable.ic_discord),
                 title = "Discord",
-                subtitle = when {
-                    discordToken.isEmpty() -> stringResource(R.string.tap_to_connect)
-                    !discordRpcEnabled -> stringResource(R.string.connected_presence_off)
-                    discordUsername.isNotEmpty() -> stringResource(R.string.sharing_as, discordUsername)
-                    else -> stringResource(R.string.sharing_listens)
+                subtitleContent = {
+                    ServiceStatusSubtitle(
+                        text = when {
+                            discordToken.isEmpty() -> stringResource(R.string.tap_to_connect)
+                            !discordRpcEnabled -> stringResource(R.string.connected_presence_off)
+                            discordUsername.isNotEmpty() -> stringResource(R.string.sharing_as, discordUsername)
+                            else -> stringResource(R.string.sharing_listens)
+                        },
+                        active = discordToken.isNotEmpty() && discordRpcEnabled,
+                    )
                 },
                 onClick = onOpenDiscord,
             )
@@ -175,10 +191,15 @@ fun AccountAndScrobblingScreen(
                 SettingsRow(
                     icon = SfIcons.Cloud,
                     title = "ListenBrainz",
-                    subtitle = if (listenBrainzEnabled && listenBrainzToken.isNotBlank()) {
-                        stringResource(R.string.connected)
-                    } else {
-                        stringResource(R.string.enter_token_to_enable)
+                    subtitleContent = {
+                        ServiceStatusSubtitle(
+                            text = if (listenBrainzEnabled && listenBrainzToken.isNotBlank()) {
+                                stringResource(R.string.connected)
+                            } else {
+                                stringResource(R.string.enter_token_to_enable)
+                            },
+                            active = listenBrainzEnabled && listenBrainzToken.isNotBlank(),
+                        )
                     },
                     trailing = {
                         IosSwitch(
@@ -213,10 +234,15 @@ fun AccountAndScrobblingScreen(
                 SettingsRow(
                     icon = SfIcons.History,
                     title = "Last.fm",
-                    subtitle = if (lastfmSessionKey.isNotBlank()) {
-                        stringResource(R.string.signed_in_as, lastfmUsername)
-                    } else {
-                        stringResource(R.string.tap_to_sign_in)
+                    subtitleContent = {
+                        ServiceStatusSubtitle(
+                            text = if (lastfmSessionKey.isNotBlank()) {
+                                stringResource(R.string.signed_in_as, lastfmUsername)
+                            } else {
+                                stringResource(R.string.tap_to_sign_in)
+                            },
+                            active = lastfmEnabled && lastfmSessionKey.isNotBlank(),
+                        )
                     },
                     trailing = {
                         IosSwitch(
@@ -287,10 +313,15 @@ fun AccountAndScrobblingScreen(
                 SettingsRow(
                     icon = SfIcons.Cloud,
                     title = stringResource(R.string.resonance),
-                    subtitle = if (resonanceConfigured) {
-                        stringResource(R.string.signed_in_as, resonanceUsername)
-                    } else {
-                        stringResource(R.string.resonance_enter_details)
+                    subtitleContent = {
+                        ServiceStatusSubtitle(
+                            text = if (resonanceConfigured) {
+                                stringResource(R.string.signed_in_as, resonanceUsername)
+                            } else {
+                                stringResource(R.string.resonance_enter_details)
+                            },
+                            active = resonanceEnabled && resonanceConfigured,
+                        )
                     },
                     trailing = {
                         IosSwitch(
@@ -432,4 +463,27 @@ fun AccountAndScrobblingScreen(
 @Composable
 private fun FullWidthDivider() {
     HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+/** Compact live connection dot paired with a service subtitle. */
+@Composable
+private fun ServiceStatusSubtitle(text: String, active: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            Modifier
+                .size(6.dp)
+                .background(
+                    color = if (active) Color(0xFF34C759) else MaterialTheme.colorScheme.outline,
+                    shape = CircleShape,
+                ),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

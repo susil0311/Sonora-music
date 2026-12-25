@@ -72,6 +72,20 @@ fun HistoryScreen(
                             onAction = onOpenHome,
                         )
                     }
+                } else {
+                    item(key = "history:summary") {
+                        androidx.compose.material3.Text(
+                            text = "${songs.size} ${if (songs.size == 1) "track" else "tracks"} · Most recent first",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(
+                                start = moe.susil.sonora.ui.components.PAGE_GUTTER,
+                                end = moe.susil.sonora.ui.components.PAGE_GUTTER,
+                                top = 4.dp,
+                                bottom = 10.dp,
+                            ),
+                        )
+                    }
                 }
                 val isCurrentRow = playingRowMatcher(songs, currentSong)
                 // The videoId alone is not a key here: the feed is deduplicated

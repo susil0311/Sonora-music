@@ -947,7 +947,7 @@ private fun LazyListScope.recentSearches(
                 Text(
                     text = stringResource(Res.string.clear),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MidnightTokens.brandAccent(MaterialTheme.colorScheme.background),
                 )
             }
         }

@@ -388,6 +388,16 @@ private fun TonePad(
             inset + usableWidth * (animatedX + steps) / columns,
             inset + usableHeight * (steps - animatedY) / columns,
         )
+        // Soft studio glow around the active puck so the tone axis reads at a glance.
+        drawCircle(
+            brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                colors = listOf(puckColor.copy(alpha = 0.22f), androidx.compose.ui.graphics.Color.Transparent),
+                center = puckCentre,
+                radius = inset * 3.2f,
+            ),
+            radius = inset * 3.2f,
+            center = puckCentre,
+        )
         // Three soft rings instead of a blur: a real shadow pass on a view this
         // small costs more than the circles it would be shading.
         for (ring in 3 downTo 1) {

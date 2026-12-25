@@ -113,9 +113,9 @@ describe('AutoPlay supplier', () => {
 
 describe('invites', () => {
   it('reads both link shapes and normalises the code', () => {
-    expect(parseInvite('https://sonora-listen-together.onrender.com/invite/ab12cd')).toEqual({
+    expect(parseInvite('https://sonora-music-production.up.railway.app/invite/ab12cd')).toEqual({
       code: 'AB12CD',
-      serverUrl: 'https://sonora-listen-together.onrender.com',
+      serverUrl: 'https://sonora-music-production.up.railway.app',
     });
     expect(parseInvite('sonora://party/AB12CD?server=jam.example.com')).toEqual({ code: 'AB12CD', serverUrl: 'https://jam.example.com' });
     expect(parseInvite('https://example.com/nope')).toBeNull();
@@ -123,7 +123,7 @@ describe('invites', () => {
   });
 
   it('links to a custom server’s own invite page', () => {
-    expect(inviteUrl('ab12cd', null)).toBe('https://sonora-listen-together.onrender.com/invite/AB12CD');
+    expect(inviteUrl('ab12cd', null)).toBe('https://sonora-music-production.up.railway.app/invite/AB12CD');
     expect(inviteUrl('AB12CD', 'https://jam.example.com/')).toBe('https://jam.example.com/invite/AB12CD');
   });
 });
