@@ -1,8 +1,10 @@
 package moe.susil.sonora.playback
 
 import android.net.TestUri
+import android.net.Uri
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.TransferListener
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -20,8 +22,11 @@ import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Drives the production [SmartTrackBuffer.DataSourceFactory] the way Media3
@@ -481,5 +486,90 @@ class SmartBufferDataSourceIntegrationTest {
         assertArrayEquals(payload, ready.readBytes())
         assertEquals(1, directory.listFiles().orEmpty().size)
         SmartTrackBuffer.forget("reconnect")
+    }
+}
+
+/**
+ * In-memory upstream shared by independent playback readers and the copy
+ * fetcher. No HTTP requests are made; going offline affects subsequent opens
+ * and reads, including requests that were paused before the disconnect.
+ */
+private class FakeLink(private val payload: ByteArray) {
+    val offline = AtomicBoolean(false)
+    val upstreamOpens = AtomicInteger(0)
+
+    fun failIfOffline() {
+        if (offline.get()) throw IOException("Simulated link offline")
+    }
+
+    fun slice(position: Long, length: Long): Pair<Int, Int> {
+        failIfOffline()
+        if (position < 0L || position > payload.size.toLong() || length < -1L) {
+            throw IOException("Invalid byte range: $position+$length")
+        }
+        val available = payload.size.toLong() - position
+        val count = if (length == -1L) available else minOf(length, available)
+        return position.toInt() to count.toInt()
+    }
+
+    fun appendTo(destination: File, bytes: ByteArray, position: Long): Long {
+        failIfOffline()
+        if (destination.length() != position) {
+            throw IOException("Unexpected part-file length: ${destination.length()} != $position")
+        }
+        FileOutputStream(destination, true).use { it.write(bytes) }
+        return position + bytes.size
+    }
+
+    val upstreamFactory = DataSource.Factory {
+        object : DataSource {
+            private var activeUri: Uri? = null
+            private var cursor = 0
+            private var end = 0
+            private val listeners = mutableListOf<TransferListener>()
+            private var spec: DataSpec? = null
+
+            override fun addTransferListener(transferListener: TransferListener) {
+                if (transferListener !in listeners) listeners.add(transferListener)
+            }
+
+            override fun open(dataSpec: DataSpec): Long {
+                close()
+                upstreamOpens.incrementAndGet()
+                listeners.forEach { it.onTransferInitializing(this, dataSpec, true) }
+                val (start, count) = slice(dataSpec.position, dataSpec.length)
+                cursor = start
+                end = start + count
+                activeUri = dataSpec.uri
+                spec = dataSpec
+                listeners.forEach { it.onTransferStart(this, dataSpec, true) }
+                return count.toLong()
+            }
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (length == 0) return 0
+                val opened = spec ?: throw IOException("Source is not open")
+                if (cursor >= end) return -1
+                failIfOffline()
+                val count = minOf(length, end - cursor)
+                payload.copyInto(buffer, offset, cursor, cursor + count)
+                cursor += count
+                listeners.forEach { it.onBytesTransferred(this, opened, true, count) }
+                return count
+            }
+
+            override fun getUri(): Uri? = activeUri
+
+            override fun getResponseHeaders(): Map<String, List<String>> = emptyMap()
+
+            override fun close() {
+                val opened = spec
+                spec = null
+                activeUri = null
+                cursor = 0
+                end = 0
+                if (opened != null) listeners.forEach { it.onTransferEnd(this, opened, true) }
+            }
+        }
     }
 }
