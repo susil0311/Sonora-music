@@ -299,6 +299,7 @@ class AddonSource(
                             ModuleSource.qualityTier("${track.audioQuality} ${track.format}")
                         },
                         sourceHiRes = !track.isDolbyAtmos && track.isHiRes,
+                        isrc = TrackMatcher.normalizedIsrc(track.isrc),
                     )
                 }
                 .toList()

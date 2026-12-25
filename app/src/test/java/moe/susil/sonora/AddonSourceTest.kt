@@ -1325,11 +1325,24 @@ class AddonSourceTest {
         assertEquals(1, songs.size)
         assertEquals("LOSSLESS", songs[0].sourceQuality)
         assertEquals("3:32", songs[0].durationText)
+        assertEquals("QZXDB2300005", songs[0].isrc)
         // The provider prefix has to survive the round trip through the media
         // id, or the stream call asks for a track the addon has never heard of.
         assertTrue(songs[0].videoId.endsWith("::tidal:417594671"))
         // Only albumArtworkURL was sent, and it still has to reach the row.
         assertEquals("https://resources.tidal.com/images/x/1080x1080.jpg", songs[0].thumbnailUrl)
+    }
+
+    @Test
+    fun `an invalid optional recording identifier never drops search rows`() = runBlocking {
+        route("/manifest.json", manifest())
+        route("/search", json("""{"tracks":[
+            {"id":"t1","title":"Example","artist":"Artist","isrc":{"unexpected":true}},
+            {"id":"t2","title":"Example (Karaoke)","artist":"Artist","isrc":"invalid"}
+        ]}"""))
+        val songs = AddonSource(config()).search("example", limit = 5)
+        assertEquals(2, songs.size)
+        assertTrue(songs.all { it.isrc == null })
     }
 
     /** A free-text label is where a Hi-Res addon states its resolution, if anywhere. */

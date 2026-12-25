@@ -52,6 +52,8 @@ object TrackMatcher {
         val isExplicit: Boolean? = null,
         /** Music-video timing includes visual intros/outros that catalogue audio omits. */
         val isVideo: Boolean = false,
+        /** Optional industry recording identifier, never required for a match. */
+        val isrc: String? = null,
     )
 
     fun targetOf(song: Song) = Target(
@@ -61,6 +63,7 @@ object TrackMatcher {
         song.albumName,
         song.isExplicit,
         song.isVideo,
+        song.isrc,
     )
 
     // ── Asking ──────────────────────────────────────────────────────────────
@@ -97,6 +100,15 @@ object TrackMatcher {
         val otherScript = latin.takeIf { it.isNotBlank() && it != title && it.all { c -> c in LATIN_QUERY_CHARS } }
             ?: scriptMates(target.title).firstOrNull { it.isNotBlank() && it != title }
         otherScript?.let { out += it }
+        // Some catalogues identify the take only on its album. Ask for the
+        // version first, but keep the ordinary queries for plain-titled rows.
+        val parsed = parseTitle(target.title, target.artist)
+        val albumOnly = requestedVersions(parsed, target.album) - parsed.versions
+        if (albumOnly.isNotEmpty()) {
+            val versioned = "$title ${albumOnly.sorted().joinToString(" ")}"
+            val specific = if (artist.isBlank()) listOf(versioned) else listOf("$versioned $artist", versioned)
+            return (specific + out).distinct()
+        }
         return out.distinct()
     }
 
@@ -157,13 +169,16 @@ object TrackMatcher {
         return candidates
             .mapNotNull { candidate ->
                 val got = parseTitle(candidate.title, candidate.artist)
-                if (wanted.core != got.core || wanted.versions != got.versions) return@mapNotNull null
-                val artist = artistScore(target.artist, candidate.artist) ?: return@mapNotNull null
+                if (wanted.core != got.core || !versionsMatch(wanted, got, target, candidate)) return@mapNotNull null
+                val artist = artistScore(target.artist, candidate.artist)
+                    ?: CREDITS_DISAGREE.takeIf { sameIsrc(target, candidate) }
+                    ?: return@mapNotNull null
+                if (explicitScore(target.isExplicit, candidate.isExplicit) == null) return@mapNotNull null
                 val duration = target.durationSec?.let { expected ->
                     secondsOf(candidate.durationText)?.let { actual -> -abs(expected - actual) }
                         ?: -120
                 } ?: 0
-                candidate to (artist * 1_000 + duration)
+                candidate to (artist * 1_000 + duration + if (sameIsrc(target, candidate)) 100_000 else 0)
             }
             .sortedByDescending { it.second }
             .firstOrNull()
@@ -190,7 +205,7 @@ object TrackMatcher {
             // stream URLs while a correct lossy result waits to be returned.
             .let { scored ->
                 val credited = scored.filter { (candidate, _) ->
-                    artistScore(target.artist, candidate.artist) != null
+                    artistScore(target.artist, candidate.artist) != null || sameIsrc(target, candidate)
                 }
                 credited.ifEmpty { scored }
             }
@@ -224,24 +239,9 @@ object TrackMatcher {
             else -> wanted.core.contains(got.core) || got.core.contains(wanted.core)
         }
         if (!isTitleMatch) return null
-        // Direction matters both ways round: asking for the album cut must not
-        // land on the live take, and asking for the live take must not land on
-        // the album cut. Markers living on the release rather than the row come
-        // in two kinds. A wanted take found on the album completes the row
-        // (Tidal's "KALYANI" + "KALYANI (Remix)"), but only ever in that
-        // direction. The no-vocal takes are bidirectional instead: a row from
-        // an "INSTRUMENTAL EDITION" album *is* the instrumental even when its
-        // title says nothing, so it must neither stand in for the vocal nor be
-        // refused its own instrumental request. Anything else on an album
-        // ("Party Mix 2024", "Deluxe Version") is compilation naming and is
-        // rightly ignored in both directions.
-        // Only markers the request asked for are taken from the album: the
-        // rest of an album name ("Song (Remixes)", "MTV Unplugged") describes
-        // the release, and adding it would refuse the right row.
-        val albumMarks = albumVersionMarkers(candidate.albumName)
-        val effectiveVersions = got.versions + (albumMarks intersect NOVOCAL_TAKES) +
-            (albumMarks intersect wanted.versions)
-        if (wanted.versions != effectiveVersions) return null
+        // Every automatic substitution, including the video-to-audio path,
+        // checks the selected recording's version before scoring quality.
+        if (!versionsMatch(wanted, got, target, candidate)) return null
 
         val creditedArtist = artistScore(target.artist, candidate.artist)
         val duration = durationScore(
@@ -282,12 +282,52 @@ object TrackMatcher {
         // people. This exact exception is what admitted the 3:30 Lovely
         // track for Yo Yo Honey Singh's 3:31 "Brown Rang" video.
             ?: CREDITS_DISAGREE.takeIf {
-                !target.isVideo && withinSeconds(candidate, target, CREDIT_OVERRIDE_SEC)
+                sameIsrc(target, candidate) || (!target.isVideo && withinSeconds(candidate, target, CREDIT_OVERRIDE_SEC))
             }
             ?: return null
         val explicit = explicitScore(target.isExplicit, candidate.isExplicit) ?: return null
         return BASE + artist + duration + albumScore(target.album, candidate.albumName) + explicit +
-                contextScore(wanted, got)
+                contextScore(wanted, got) + if (sameIsrc(target, candidate)) 100 else 0
+    }
+
+    /** Canonical ISRC, accepting display separators but not arbitrary provider IDs. */
+    fun normalizedIsrc(value: String?): String? {
+        val code = value?.trim()?.uppercase(Locale.ROOT)?.replace(Regex("[\\s-]"), "") ?: return null
+        return code.takeIf { ISRC_CODE.matches(it) }
+    }
+
+    fun sameIsrc(target: Target, candidate: Song): Boolean {
+        val expected = normalizedIsrc(target.isrc) ?: return false
+        return expected == normalizedIsrc(candidate.isrc)
+    }
+
+    /** A track-level version is stronger than its album's packaging. */
+    private fun isolatedTakes(title: TitleParts, album: String?): Set<String> {
+        val explicit = title.versions intersect ISOLATED_TAKES
+        if (explicit.isNotEmpty()) return explicit
+        // A literal song/album name such as "Karaoke" alone is not a version.
+        val albumTitle = album?.let { parseTitle(it) }
+        if (albumTitle != null && albumTitle.core == title.core && albumTitle.versions.isEmpty()) return emptySet()
+        return albumVersionMarkers(album) intersect ISOLATED_TAKES
+    }
+
+    private fun requestedVersions(title: TitleParts, album: String?): Set<String> =
+        (title.versions - ISOLATED_TAKES) + isolatedTakes(title, album)
+
+    private fun versionsMatch(wanted: TitleParts, got: TitleParts, target: Target, candidate: Song): Boolean {
+        val expected = requestedVersions(wanted, target.album)
+        val candidateAlbum = albumVersionMarkers(candidate.albumName)
+        val actual = (got.versions - ISOLATED_TAKES) + isolatedTakes(got, candidate.albumName) +
+            (candidateAlbum intersect (expected - ISOLATED_TAKES))
+
+        if (expected == actual) return true
+        // Only an identical recording ID can bridge a missing alternate label.
+        // Never override an explicit incompatible take, or supply a labeled
+        // alternate for an apparently original request.
+        return actual.isEmpty() && expected.isNotEmpty() &&
+            expected.all { it in ISOLATED_TAKES } &&
+            !EXPLICIT_VOCAL_LABEL.containsMatchIn(normalize(candidate.title)) &&
+            sameIsrc(target, candidate)
     }
 
     /**
@@ -455,9 +495,19 @@ object TrackMatcher {
         // title, and moving it would make the live take the studio one.
         // Never stripped down to nothing: a track really called "Song" keeps
         // its name.
+        var strippedIsolatedSuffix = false
         while (words.size > 1) {
             val last = words.last()
-            if (last in TRAILING_NOISE) words = words.dropLast(1)
+            // Longest explicit suffix first: "No Vocals", "Karaoke Version",
+            // and "Instrumental Edition" should not survive as title words.
+            val takeSuffix = (minOf(5, words.size - 1) downTo 1).firstNotNullOfOrNull { length ->
+                takeLabel(words.takeLast(length))?.let { length to it }
+            }
+            if (takeSuffix != null) {
+                versions += takeSuffix.second
+                strippedIsolatedSuffix = true
+                words = words.dropLast(takeSuffix.first)
+            } else if (last in TRAILING_NOISE) words = words.dropLast(1)
             else if (last in TRAILING_TAKES) {
                 versions += last
                 words = words.dropLast(1)
@@ -465,7 +515,9 @@ object TrackMatcher {
         }
 
         val coreString = if (containsCJK) {
-            text.replace(Regex("""[\s\p{Punct}・～〜ー-]+"""), "")
+            // A bare suffix can follow a CJK title just like a bracketed one.
+            val coreText = if (strippedIsolatedSuffix) words.joinToString("") else text
+            coreText.replace(Regex("""[\s\p{Punct}・～〜ー-]+"""), "")
         } else {
             foldLatin(words.joinToString(""))
         }
@@ -473,7 +525,7 @@ object TrackMatcher {
         return TitleParts(
             words = words,
             core = coreString,
-            versions = versions,
+            versions = normalizeIsolatedTakes(versions),
             context = context,
         )
     }
@@ -499,7 +551,7 @@ object TrackMatcher {
             .filter { it.isNotEmpty() }
         if (words.isEmpty()) return
         if (words.joinToString("") in NEUTRAL_SEGMENTS) return
-        val marks = words.filter { it in VERSION_WORDS }
+        val marks = versionMarkers(words)
         if (marks.isNotEmpty()) {
             versions += marks
             return
@@ -508,6 +560,39 @@ object TrackMatcher {
         // for Latin glue words and must not drop it.
         context += words.filter { (it.length > 2 || containsCJKChar(it)) && it !in NOISE_WORDS }
     }
+
+    /** Match only complete labels or explicit suffixes, not substrings of song names. */
+    private fun takeLabel(words: List<String>): String? {
+        val normalized = words.map(::foldLatin)
+        return TAKE_ALIASES[normalized.joinToString(" ")] ?:
+            TAKE_ALIASES[normalized.dropLastWhile { it in TAKE_LABEL_SUFFIXES }.joinToString(" ")]
+    }
+
+    private fun versionMarkers(words: List<String>): Set<String> {
+        takeLabel(words)?.let { return setOf(it) }
+        val marks = mutableSetOf<String>()
+        var index = 0
+        while (index < words.size) {
+            val phrase = (minOf(4, words.size - index) downTo 1).firstNotNullOfOrNull { length ->
+                TAKE_ALIASES[words.subList(index, index + length).joinToString(" ") { foldLatin(it) }]
+                    ?.let { length to it }
+            }
+            if (phrase != null) {
+                marks += phrase.second
+                index += phrase.first
+            } else {
+                val word = words[index++]
+                if (word in VERSION_WORDS) marks += word
+            }
+        }
+        if (marks.any { it in ISOLATED_TAKES }) marks.remove("version")
+        return normalizeIsolatedTakes(marks)
+    }
+
+    private fun normalizeIsolatedTakes(marks: Set<String>): Set<String> =
+        // "Karaoke instrumental" and "instrumental backing track" specify the
+        // accompaniment more precisely than instrumental alone.
+        if ("karaoke" in marks || "backing" in marks) marks - "instrumental" else marks
 
     /**
      * Whether a bracketed aside is the same title in another script rather
@@ -598,6 +683,7 @@ object TrackMatcher {
             .filter { it.isNotEmpty() }
             .any {
                 LATIN.containsMatchIn(it) && it !in VERSION_WORDS && it !in NOISE_WORDS &&
+                    foldLatin(it) !in TAKE_ALIASES && it !in TAKE_LABEL_SUFFIXES &&
                     it !in TRAILING_NOISE && it !in JOINING_WORDS
             }
 
@@ -793,8 +879,21 @@ object TrackMatcher {
      * (Remix)" as the album of a plain-titled "KALYANI"). Read with the same
      * parser, so the same version vocabulary applies on both sides.
      */
-    internal fun albumVersionMarkers(album: String?): Set<String> =
-        if (album.isNullOrBlank()) emptySet() else parseTitle(album).versions
+    internal fun albumVersionMarkers(album: String?): Set<String> {
+        if (album.isNullOrBlank()) return emptySet()
+        val parsed = parseTitle(album).versions
+        // Standalone album labels and explicitly named karaoke/instrumental
+        // collections can put the variant at the beginning of the release.
+        // Do not treat arbitrary occurrences in a film or album name as a take.
+        val words = normalize(album).split(WORD_SPLIT)
+            .map { it.replace(NON_ALNUM, "") }.filter { it.isNotBlank() }
+        val label = takeLabel(words)
+        val collection = (minOf(4, words.size - 1) downTo 1).firstNotNullOfOrNull { length ->
+            val mark = takeLabel(words.take(length))
+            mark?.takeIf { words.getOrNull(length) in TAKE_COLLECTION_WORDS }
+        }
+        return normalizeIsolatedTakes(parsed + listOfNotNull(label, collection))
+    }
 
     /** Punctuation, spacing and a trailing edition label are catalogue formatting, not release identity. */
     private fun albumKey(value: String?): String? {
@@ -982,8 +1081,29 @@ object TrackMatcher {
      * rescue above — which is what stops the 256s instrumental twin from
      * standing in for the 256s vocal no duration check can separate.
      */
-    private val NOVOCAL_TAKES = setOf(
-        "instrumental", "karaoke", "acapella", "acappella", "backing", "stems", "stem",
+    private val ISOLATED_TAKES = setOf("instrumental", "karaoke", "acapella", "backing", "stem")
+
+    private val ISRC_CODE = Regex("[A-Z]{2}[A-Z0-9]{3}[0-9]{7}")
+    private val EXPLICIT_VOCAL_LABEL =
+        Regex("""(?:[\[(]|\s)(?:original\s+(?:version|track|mix)|vocal\s+version|with\s+vocals)\s*[\])]?\s*$""")
+    private val TAKE_LABEL_SUFFIXES = setOf("version", "edition", "track", "mix")
+    private val TAKE_COLLECTION_WORDS = setOf("hits", "collection", "songs", "tracks", "backing", "covers", "edition")
+    private val TAKE_ALIASES = mapOf(
+        "instrumental" to "instrumental", "inst" to "instrumental",
+        "no vocals" to "instrumental", "no vocal" to "instrumental",
+        "without vocals" to "instrumental", "without vocal" to "instrumental",
+        "novocals" to "instrumental", "withoutvocals" to "instrumental",
+        "vocals removed" to "instrumental", "インスト" to "instrumental",
+        "インストゥルメンタル" to "instrumental",
+        "karaoke" to "karaoke", "koraoke" to "karaoke", "karoke" to "karaoke",
+        "カラオケ" to "karaoke", "가라오케" to "karaoke",
+        "acapella" to "acapella", "acappella" to "acapella",
+        "a cappella" to "acapella", "a capella" to "acapella",
+        "vocals only" to "acapella", "vocal only" to "acapella",
+        "vocalsonly" to "acapella", "vocalonly" to "acapella",
+        "isolated vocals" to "acapella", "vocal stem" to "acapella",
+        "backing" to "backing", "backing track" to "backing", "backingtrack" to "backing",
+        "stem" to "stem", "stems" to "stem",
     )
 
     /**
@@ -995,7 +1115,7 @@ object TrackMatcher {
         "albumversion", "originalversion", "originalmix", "singleversion",
         "radioversion", "radioedit", "stereoversion", "monoversion",
         "studioversion", "fullversion", "standardversion", "explicitversion",
-        "deluxeversion", "originaltrack",
+        "deluxeversion", "originaltrack", "vocalversion", "originalvocalversion", "withvocals",
     )
 
     /** Where YouTube Music prints a type instead of an artist: "… — Música". */

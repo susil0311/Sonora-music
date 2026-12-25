@@ -247,13 +247,10 @@ object AudioCache {
         val databaseProvider = StandaloneDatabaseProvider(context)
         migrateFromCacheDir(File(context.cacheDir, LEGACY_CACHE_DIR_NAME), dir, databaseProvider)
         cache = SimpleCache(dir, evictor, databaseProvider)
-        // Builds before album/explicit/video-aware and credit-aware matching
-        // may have cached a completely different recording under a YouTube
-        // track's `#alt` key.
-        // Those bytes otherwise outlive the matcher fix: playback serves them
-        // without resolving, then refuses the correct 320kbps replacement as
-        // no quality gain. Drop only the substitution-capable entries once;
-        // ordinary YouTube cache entries remain warm.
+        // Older alternate-source cache keys may contain a wrong recording.
+        // Version the alternate key instead of deleting anybody's cached
+        // music. Online playback resolves again; offline playback can still
+        // use a complete legacy copy when there is no newer rendition.
         val state = context.getSharedPreferences(CACHE_STATE_PREFS, Context.MODE_PRIVATE)
         // Replaces wiping the whole cache on every app update, which emptied
         // the Cached songs folder each time a new build was installed. Only a
@@ -267,10 +264,8 @@ object AudioCache {
         }
         if (format != CACHE_FORMAT) state.edit().putInt(KEY_CACHE_FORMAT, CACHE_FORMAT).apply()
         if (state.getInt(KEY_MATCHING_SCHEMA, 0) < MATCHING_SCHEMA) {
-            val stale = cache.keys.filter { it.endsWith(ALT_SUFFIX) }
-            stale.forEach { runCatching { cache.removeResource(it) } }
             state.edit().putInt(KEY_MATCHING_SCHEMA, MATCHING_SCHEMA).apply()
-            TrackLog.d(TAG, "invalidated ${stale.size} source cache entries after matcher upgrade")
+            TrackLog.d(TAG, "using version-checked alternate keys; retaining legacy offline cache")
         }
         // Nothing is playing yet, so a partial addon file has nobody to finish
         // it — see [dropForeignEntries]. Whole ones stay.
@@ -485,7 +480,7 @@ object AudioCache {
                 when {
                     rendition != null -> "$videoId#$rendition"
                     SourceResolver.canSubstituteForYouTube() ->
-                        "$videoId#alt${atmosKeySuffix()}".let { completeSibling(videoId, it) ?: it }
+                        "$videoId$ALT_SUFFIX${atmosKeySuffix()}".let { completeSibling(videoId, it) ?: it }
                     else -> completeSibling(videoId, videoId) ?: videoId
                 }
             }
@@ -544,8 +539,13 @@ object AudioCache {
         // Ahead of the connectivity check, which is a binder call: nearly every
         // open is of an entry that already holds something.
         if (cache.getCachedSpans(preferred).isNotEmpty()) return null
-        val siblings = listOf(videoId, "$videoId$ALT_SUFFIX", "$videoId$ALT_SUFFIX-noatmos")
-            .filter { it != preferred }
+        val siblings = listOf(
+            videoId,
+            "$videoId$ALT_SUFFIX",
+            "$videoId$ALT_SUFFIX-noatmos",
+            "$videoId$LEGACY_ALT_SUFFIX",
+            "$videoId$LEGACY_ALT_SUFFIX-noatmos",
+        ).filter { it != preferred }
         if (isOffline()) return siblings.firstOrNull(::isComplete)
         if (preferred != videoId) return null
         return siblings.firstOrNull { key -> isComplete(key) && isYouTubeOrigin(key) }
@@ -1000,6 +1000,9 @@ object AudioCache {
         if (!::cache.isInitialized || mediaId.isBlank()) return null
         return keysOf(mediaId)
             .filterNot { it.endsWith("#watch") }
+            // Old alternate matches cannot be verified from their cache key.
+            // Retain them for offline listening, not as a new saved copy.
+            .filterNot { isLegacyAltKey(it) && !isYouTubeOrigin(it) }
             // Never an addon's own file. Those are kept to be *played* — see
             // [keepsAddonCopy] — and an addon whose manifest says
             // `allowDownloads: 0` plays but does not download. Copying its file
@@ -1188,8 +1191,19 @@ object AudioCache {
      */
     private const val CACHE_FORMAT = 1
     private const val KEY_MATCHING_SCHEMA = "matching_schema"
-    private const val MATCHING_SCHEMA = 2
-    private const val ALT_SUFFIX = "#alt"
+    private const val MATCHING_SCHEMA = 3
+    private const val LEGACY_ALT_SUFFIX = "#alt"
+    private const val ALT_SUFFIX = "#alt-v3"
+
+    private fun isLegacyAltKey(key: String): Boolean =
+        key.removeSuffix("#watch").let {
+            it.endsWith(LEGACY_ALT_SUFFIX) || it.endsWith("$LEGACY_ALT_SUFFIX-noatmos")
+        }
+
+    private fun isAlternateKey(key: String): Boolean =
+        isLegacyAltKey(key) || key.removeSuffix("#watch").let {
+            it.endsWith(ALT_SUFFIX) || it.endsWith("$ALT_SUFFIX-noatmos")
+        }
 
     /**
      * Wraps [upstream] so everything played is written to disk on the way
@@ -1888,7 +1902,7 @@ object AudioCache {
         val opus = Uri.parse(AutomixAnalysisSource.opusUri(videoId))
         val renditions = renditionsOf(watch)
         val sameSource = renditions
-            .filter { !it.key.endsWith("#alt") }
+            .filterNot { isAlternateKey(it.key) }
             .maxOfOrNull { it.cachedPrefix } ?: 0L
         if (sameSource >= MIN_ALIGNMENT_PREFIX_BYTES) return sameSource
         return maxOf(
@@ -2165,6 +2179,9 @@ object AudioCache {
         val videoId = uri.getQueryParameter("v")
             ?: return listOfNotNull(renditionFor(keyFactory.buildCacheKey(DataSpec(uri))))
         return renditionKeysFor(videoId)
+            // Do not let an old, potentially wrong alternate rendition drive
+            // online alignment or analysis of a freshly verified recording.
+            .filterNot { isLegacyAltKey(it) && !isYouTubeOrigin(it) }
             .mapNotNull(::renditionFor)
             .sortedBy { it.contentLength }
     }

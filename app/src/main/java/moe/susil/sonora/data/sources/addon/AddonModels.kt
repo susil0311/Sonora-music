@@ -22,7 +22,7 @@ import kotlinx.serialization.json.booleanOrNull
  * present and ignored; what is here is what is read, and a field that stops
  * being read should leave rather than sit here looking load-bearing. The parser
  * is lenient and ignores unknown keys, so an addon that publishes more than
- * this — video renditions, chapters, DRM, ISRCs, artwork sizes — is not a parse
+ * this — video renditions, chapters, DRM, artwork sizes — is not a parse
  * failure, it is an addon whose extras this app has no use for yet.
  */
 
@@ -208,7 +208,11 @@ data class AddonTrack(
      * saved on the path that has to finish before audio starts.
      */
     @SerialName("streamURL") val streamURL: String? = null,
+    /** Optional recording code. A malformed value must not discard the search response. */
+    @SerialName("isrc") val isrcValue: JsonElement? = null,
 ) {
+    val isrc: String? get() = (isrcValue as? JsonPrimitive)?.takeIf { it.isString }?.content
+
     val durationSec: Int? get() = duration?.takeIf { it > 0 }?.toInt()
 
     /** Whichever artwork the addon filled in. */

@@ -188,6 +188,7 @@ object SourceResolver {
         album = uri.getQueryParameter("l"),
         isExplicit = uri.getQueryParameter("e")?.let { it == "1" },
         isVideo = uri.getQueryParameter("m") == "1",
+        isrc = TrackMatcher.normalizedIsrc(uri.getQueryParameter("isrc")),
     )
 
     /**
@@ -1311,22 +1312,30 @@ object SourceResolver {
                 matches = sameLength
             }
             if (matches.isEmpty()) continue
-            val stream = streamBest(
-                source,
-                matches.filterNot { it.videoId in attemptedRows }.distinctBy { it.videoId },
-                matchOn,
-                request,
-                attemptedRows,
-                // The listener's tolerance already decided which runtimes are
-                // the same recording here; narrowing again to a fixed three
-                // seconds would quietly undo a setting of five.
-                sameLengthSec = if (strict) maxOf(SAME_RECORDING_SEC, driftSec) else SAME_RECORDING_SEC,
-                strictDurationSlackSec = if (strict) driftSec else null,
-                // Only the patient lookups can afford to open more than one row.
-                compareRows = waitForAll,
-                checkFileLength = checkFileLength,
-            )
-            if (stream != null) return stream
+            val unattempted = matches.filterNot { it.videoId in attemptedRows }.distinctBy { it.videoId }
+            val identified = unattempted.filter { TrackMatcher.sameIsrc(matchOn, it) }
+            // A known same recording outranks a higher-quality metadata-only
+            // candidate. If the identified source row cannot play, do not lose
+            // otherwise valid same-version candidates merely for lacking an ID.
+            val batches = if (identified.isEmpty()) listOf(unattempted)
+                else listOf(identified, unattempted.filterNot { TrackMatcher.sameIsrc(matchOn, it) })
+            for (batch in batches) {
+                if (batch.isEmpty()) continue
+                val stream = streamBest(
+                    source,
+                    batch,
+                    matchOn,
+                    request,
+                    attemptedRows,
+                    // Keep the user's runtime tolerance and existing strict
+                    // file checks, independent of the version/ID decision.
+                    sameLengthSec = if (strict) maxOf(SAME_RECORDING_SEC, driftSec) else SAME_RECORDING_SEC,
+                    strictDurationSlackSec = if (strict) driftSec else null,
+                    compareRows = waitForAll,
+                    checkFileLength = checkFileLength,
+                )
+                if (stream != null) return stream
+            }
         }
         return null
     }
