@@ -2,6 +2,8 @@ package moe.susil.sonora.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -221,13 +223,23 @@ private fun StationTile(
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(TILE_CORNER)
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(TILE_CORNER)
     Box(
         modifier = modifier
             .aspectRatio(1f)
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                } else mod
+            }
             .clip(shape)
-            .thumbnailBorder(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .then(
+                if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, shape)
+                else Modifier.thumbnailBorder(shape),
+            )
+            .background(colors.surfaceVariant)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
@@ -237,17 +249,21 @@ private fun StationTile(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = TILE_BLUR_OVERSCAN
-                    scaleY = TILE_BLUR_OVERSCAN
-                }
-                .blur(TILE_BLUR_RADIUS),
+                .then(
+                    if (tokens.disableBlur) Modifier
+                    else Modifier
+                        .graphicsLayer {
+                            scaleX = TILE_BLUR_OVERSCAN
+                            scaleY = TILE_BLUR_OVERSCAN
+                        }
+                        .blur(TILE_BLUR_RADIUS),
+                ),
         )
         // A light veil, so a pale wash still carries the white mark and name.
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = TILE_VEIL_ALPHA)),
+                .background(Color.Black.copy(alpha = if (tokens.isBrutalist) 0.45f else TILE_VEIL_ALPHA)),
         )
         // The mark is centred in the room the name leaves above it, not in the
         // whole tile, so it sits in the middle of what is actually empty.
@@ -322,13 +338,23 @@ private fun FeatureCard(
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
     val palette = rememberArtworkPalette(item.thumbnailUrl, artPx = HEADER_ART_PX)
-    val shape = RoundedCornerShape(FEATURE_CORNER)
+    val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(FEATURE_CORNER)
     Column(
         modifier = modifier
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                } else mod
+            }
             .clip(shape)
-            .thumbnailBorder(shape)
-            .background(palette.wash)
+            .then(
+                if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, shape)
+                else Modifier.thumbnailBorder(shape),
+            )
+            .background(if (tokens.isBrutalist) colors.surface else palette.wash)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
@@ -339,20 +365,20 @@ private fun FeatureCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(colors.surfaceVariant),
         )
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleMedium,
-                color = palette.onBackground,
+                color = if (tokens.isBrutalist) colors.onSurface else palette.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = localizeCardSubtitle(item.subtitle),
                 style = MaterialTheme.typography.bodyMedium,
-                color = palette.onBackgroundVariant,
+                color = if (tokens.isBrutalist) colors.onSurfaceVariant else palette.onBackgroundVariant,
                 // Two lines held even when the credit is short, so every card
                 // in the row stands the same height.
                 minLines = 2,

@@ -1,6 +1,7 @@
 package moe.susil.sonora.ui.screens
 
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
 import moe.susil.sonora.data.model.toSong
@@ -588,8 +589,10 @@ private fun TopResultCard(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val cardShape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val cardShape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.cardRadius)
+    val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -597,8 +600,11 @@ private fun TopResultCard(
             .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
     ) {
         Text(
-            text = stringResource(Res.string.top_result),
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+            text = stringResource(Res.string.top_result).let { if (tokens.isBrutalist) it.uppercase() else it },
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
+                letterSpacing = if (tokens.isBrutalist) androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Sp) else androidx.compose.ui.unit.TextUnit.Unspecified,
+            ),
             color = colors.onBackground,
             modifier = Modifier.semantics { heading() },
         )
@@ -606,12 +612,17 @@ private fun TopResultCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .let { mod ->
+                    if (tokens.isBrutalist) {
+                        mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                    } else mod
+                }
                 .clip(cardShape)
-                .background(colors.surfaceContainerLow)
+                .background(if (tokens.isBrutalist) colors.surface else colors.surfaceContainerLow)
                 .border(
-                    0.75.dp,
-                    colors.outlineVariant.copy(alpha = 0.65f),
-                    cardShape,
+                    width = if (tokens.isBrutalist) tokens.borderWidth else 0.75.dp,
+                    color = if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = 0.65f),
+                    shape = cardShape,
                 )
                 .longPressMenuClickable(onClick = onPlay, onLongClick = onLongPress)
                 .contextClick(onLongPress)
@@ -625,8 +636,11 @@ private fun TopResultCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .matchParentSize()
-                            .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                            .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                            .clip(thumbShape)
+                            .then(
+                                if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, thumbShape)
+                                else Modifier.thumbnailBorder(thumbShape),
+                            )
                             .background(colors.surfaceVariant),
                     )
                     if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))

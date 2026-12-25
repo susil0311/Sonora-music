@@ -6,7 +6,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -72,29 +74,60 @@ fun PillSegmentedControl(
     disabled: Set<Int> = emptySet(),
 ) {
     if (options.isEmpty()) return
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
-    val style = MaterialTheme.typography.labelMedium
+    val baseStyle = MaterialTheme.typography.labelMedium
+    val style = if (tokens.isBrutalist) {
+        baseStyle.copy(
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            letterSpacing = androidx.compose.ui.unit.TextUnit(0.6f, androidx.compose.ui.unit.TextUnitType.Sp),
+        )
+    } else baseStyle
     val measurer = rememberTextMeasurer()
-    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val pillColor = if (light) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerHighest
-    val labelColor = MaterialTheme.colorScheme.onSurface
+    val light = colors.surface.luminance() > 0.5f
+    val trackColor = if (tokens.isBrutalist) colors.surface else colors.surfaceContainerHigh
+    val brutalistAccent = tokens.brandAccent(colors.surface)
+    val pillColor = when {
+        tokens.isBrutalist -> brutalistAccent
+        light -> colors.surfaceContainerLowest
+        else -> colors.surfaceContainerHighest
+    }
+    val labelColor = colors.onSurface
+    val selectedLabelColor = if (tokens.isBrutalist) {
+        if (brutalistAccent.luminance() > 0.45f) Color.Black else Color.White
+    } else labelColor
+    val effectiveTrackShape = if (tokens.isBrutalist) tokens.cardShape else TrackShape
+    val effectivePillShape = if (tokens.isBrutalist) tokens.fieldShape else PillShape
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val selected = selectedIndex.takeIf { it in options.indices }
+    val displayOptions = remember(options, tokens.isBrutalist) {
+        if (tokens.isBrutalist) options.map { it.uppercase() } else options
+    }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .clip(TrackShape)
-            .background(trackColor),
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistHardShadow(3.dp, tokens.shadowColor(colors.background), tokens.cardRadius)
+                } else mod
+            }
+            .clip(effectiveTrackShape)
+            .background(trackColor)
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier.border(tokens.borderWidth, colors.outline, effectiveTrackShape)
+                } else Modifier,
+            ),
     ) {
         val inset = with(density) { TRACK_PADDING.toPx() }
         val labelPadding = with(density) { LABEL_PADDING.toPx() }
         val viewport = constraints.maxWidth.toFloat()
         val room = viewport - inset * 2f
-        val natural = remember(options, style, measurer, density) {
-            options.map { label ->
+        val natural = remember(displayOptions, style, measurer, density) {
+            displayOptions.map { label ->
                 measurer.measure(label, style, maxLines = 1, softWrap = false).size.width + labelPadding * 2f
             }
         }
@@ -102,8 +135,8 @@ fun PillSegmentedControl(
         val scrolls = needed > room
         val widths = when {
             scrolls -> natural
-            natural.max() * options.size <= room -> List(options.size) { room / options.size }
-            else -> natural.map { it + (room - needed) / options.size }
+            natural.max() * displayOptions.size <= room -> List(displayOptions.size) { room / displayOptions.size }
+            else -> natural.map { it + (room - needed) / displayOptions.size }
         }
         val starts = widths.runningFold(inset) { start, width -> start + width }
         val contentWidth = if (scrolls) needed + inset * 2f else viewport
@@ -162,11 +195,12 @@ fun PillSegmentedControl(
                                     placeable.place(pillStart.roundToInt(), 0)
                                 }
                             }
-                            .clip(PillShape)
+                            .clip(effectivePillShape)
                             .background(pillColor),
                     )
                 }
-                options.forEachIndexed { index, label ->
+                displayOptions.forEachIndexed { index, label ->
+                    val textColor = if (index == selected) selectedLabelColor else labelColor
                     Box(
                         modifier = Modifier
                             .atX(starts[index])
@@ -193,7 +227,7 @@ fun PillSegmentedControl(
                         Text(
                             text = label,
                             style = style,
-                            color = if (index in disabled) labelColor.copy(alpha = DISABLED_LABEL_ALPHA) else labelColor,
+                            color = if (index in disabled) textColor.copy(alpha = DISABLED_LABEL_ALPHA) else textColor,
                             maxLines = 1,
                             softWrap = false,
                         )

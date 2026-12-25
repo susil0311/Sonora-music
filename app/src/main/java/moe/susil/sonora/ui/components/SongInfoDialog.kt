@@ -4,7 +4,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import moe.susil.sonora.ui.theme.LocalDesignTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,14 +64,26 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
         value = SongInfoRepository.load(song)
     }
     val creditsScroll = rememberScrollState()
-    val onSurface = MaterialTheme.colorScheme.onSurface
+    val tokens = LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val dialogShape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(ALERT_CORNER)
+    val onSurface = colors.onSurface
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier
                 .width(ALERT_WIDTH)
-                .clip(RoundedCornerShape(ALERT_CORNER))
-                .background(MaterialTheme.colorScheme.surface),
+                .let { mod ->
+                    if (tokens.isBrutalist) {
+                        mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                    } else mod
+                }
+                .clip(dialogShape)
+                .background(colors.surface)
+                .then(
+                    if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, dialogShape)
+                    else Modifier,
+                ),
         ) {
             Column(
                 Modifier
@@ -77,8 +92,12 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = stringResource(R.string.song_info),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.W600),
+                    text = stringResource(R.string.song_info).let { if (tokens.isBrutalist) it.uppercase() else it },
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 17.sp,
+                        fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.W600,
+                        letterSpacing = if (tokens.isBrutalist) 0.8.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+                    ),
                     color = onSurface,
                     textAlign = TextAlign.Center,
                 )

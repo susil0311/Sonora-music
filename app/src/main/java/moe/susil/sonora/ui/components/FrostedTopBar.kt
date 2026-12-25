@@ -62,6 +62,7 @@ import moe.susil.sonora.R
 import moe.susil.sonora.data.model.Account
 import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.ui.theme.stableStatusBarInsets
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -256,7 +257,11 @@ fun FrostedTopBar(
                 }
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+        val topBarTokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+        HorizontalDivider(
+            thickness = if (topBarTokens.isBrutalist) topBarTokens.borderWidth else 0.5.dp,
+            color = if (topBarTokens.isBrutalist) MaterialTheme.colorScheme.outline else dividerColor,
+        )
         RefreshPuck(refreshing = refreshing, pullFraction = pullFraction)
     }
 }
@@ -434,21 +439,29 @@ private fun Modifier.artworkActionEdgePadding(): Modifier = layout { measurable,
     }
 }
 
-/** The navbar's exact material choice, reusable by every floating top control. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun artworkPageSurface(
     shape: CornerBasedShape,
     hazeState: HazeState?,
 ): Modifier {
-    val container = MaterialTheme.colorScheme.surface
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val container = colors.surface
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
+    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur && !tokens.disableBlur
+    val effectiveShape = if (tokens.isBrutalist) androidx.compose.foundation.shape.RoundedCornerShape(tokens.chromeRadius) else shape
 
     return Modifier
-        .clip(shape)
+        .let { mod ->
+            if (tokens.isBrutalist) {
+                mod.brutalistHardShadow(2.dp, tokens.shadowColor(colors.background), tokens.chromeRadius)
+            } else mod
+        }
+        .clip(effectiveShape)
         .then(
             when {
+                tokens.isBrutalist -> Modifier.background(container)
                 useLiquidGlass -> Modifier.liquidGlass(shape)
                 reduceDynamicBlur || hazeState == null -> Modifier.background(container)
                 else -> Modifier.optimizedHazeEffect(
@@ -461,9 +474,13 @@ private fun artworkPageSurface(
         // also has its refractive highlight, but the navbar retains this edge
         // so these surfaces do as well.
         .border(
-            GLASS_EDGE_WIDTH,
-            if (useLiquidGlass) glassEdgeColor() else MaterialTheme.colorScheme.outlineVariant,
-            shape,
+            if (tokens.isBrutalist) tokens.borderWidth else GLASS_EDGE_WIDTH,
+            when {
+                tokens.isBrutalist -> colors.outline
+                useLiquidGlass -> glassEdgeColor()
+                else -> colors.outlineVariant
+            },
+            effectiveShape,
         )
 }
 

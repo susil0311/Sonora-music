@@ -1055,11 +1055,18 @@ fun PillTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val shape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(40.dp)
-            .background(container, RoundedCornerShape(MidnightTokens.fieldRadius))
+            .background(if (tokens.isBrutalist) MaterialTheme.colorScheme.surface else container, shape)
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier.border(tokens.borderWidth, MaterialTheme.colorScheme.outline, shape)
+                } else Modifier,
+            )
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {

@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -309,8 +310,16 @@ fun FloatingBottomBar(
                     }
                     .clip(effectiveShape)
                     .background(
-                        if (tokens.isBrutalist) tokens.brandAccent(MaterialTheme.colorScheme.surface).copy(alpha = 0.22f)
-                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        if (tokens.isBrutalist) {
+                            tokens.brandAccent(MaterialTheme.colorScheme.surface)
+                        } else {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        },
+                    )
+                    .then(
+                        if (tokens.isBrutalist) {
+                            Modifier.border(1.dp, MaterialTheme.colorScheme.outline, effectiveShape)
+                        } else Modifier,
                     ),
             )
         }
@@ -407,20 +416,28 @@ private fun BottomBarItem(
     )
     val haptics = rememberHaptics()
     val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val brutalistAccent = tokens.brandAccent(surfaceColor)
+    val brutalistSelectedTint = if (brutalistAccent.luminance() > 0.45f) Color.Black else Color.White
     val tint by animateColorAsState(
         targetValue = if (selected) {
-            selectedTint ?: MidnightTokens.brandAccent(MaterialTheme.colorScheme.surface)
+            when {
+                selectedTint != null -> selectedTint
+                tokens.isBrutalist -> brutalistSelectedTint
+                else -> MidnightTokens.brandAccent(surfaceColor)
+            }
         } else {
             unselectedTint ?: MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs),
+        animationSpec = if (reduced) snap() else tween(tokens.quickMotionMs),
         label = "tabTint",
     )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(if (tokens.isBrutalist) tokens.pillShape else RoundedCornerShape(percent = 50))
             .semantics {
                 this.selected = selected
                 this.role = Role.Tab

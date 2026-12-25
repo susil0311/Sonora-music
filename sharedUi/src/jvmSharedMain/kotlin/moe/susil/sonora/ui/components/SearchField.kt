@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.border
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
@@ -74,9 +75,11 @@ fun SearchField(
     modifier: Modifier = Modifier,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
-    val fieldShape = RoundedCornerShape(MidnightTokens.fieldRadius)
+    val fieldShape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
+    val accent = tokens.brandAccent(colors.surface)
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     // Both ways of saying "search this" do the same two things, so they're
@@ -95,10 +98,23 @@ fun SearchField(
                     // Fixed height prevents the row from growing when text is entered
                     Modifier
                         .height(48.dp)
+                        .let { mod ->
+                            if (tokens.isBrutalist && focused) {
+                                mod.brutalistHardShadow(3.dp, tokens.shadowColor(colors.background), tokens.fieldRadius)
+                            } else mod
+                        }
                         .clip(fieldShape)
-                        .background(colors.surfaceContainerHigh)
-                        .border(if (focused) 1.dp else .75.dp,
-                            if (focused) colors.primary.copy(alpha = .72f) else colors.outlineVariant, fieldShape)
+                        .background(if (tokens.isBrutalist) colors.surface else colors.surfaceContainerHigh)
+                        .border(
+                            width = if (tokens.isBrutalist) tokens.borderWidth else if (focused) 1.dp else .75.dp,
+                            color = when {
+                                tokens.isBrutalist && focused -> accent
+                                tokens.isBrutalist -> colors.outline
+                                focused -> colors.primary.copy(alpha = .72f)
+                                else -> colors.outlineVariant
+                            },
+                            shape = fieldShape,
+                        )
                 },
             )
             // Asymmetric: the magnifier is a button now and wants a real touch
