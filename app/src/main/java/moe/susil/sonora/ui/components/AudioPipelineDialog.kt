@@ -9,11 +9,7 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -293,48 +289,6 @@ fun AudioPipelineDialog(
             // to be told that rate instead of the DSD bit rate.
             val dsdRateHz = nerdStats?.takeIf { it.mimeType?.startsWith("audio/dsd") == true }?.sampleRateHz
             val pcmRateHz = if (dsdRateHz != null) DsdFormat.PCM_RATE else nerdStats?.sampleRateHz
-            val reverbStageActive = reverbEnabled && reverbSettings.mix > 0f && outputStatus.dspAvailable && (nerdStats?.channels ?: 2) in 1..2
-            val verdict = bitExactVerdict(
-                dsd = dsdRateHz != null,
-                bitPerfect = bitPerfect,
-                outputExact = outputStatus.outputExact,
-                outputExactDetail = outputStatus.outputExactDetail,
-                loudnessActive = loudnessNormalization && outputStatus.loudnessGainDb != null,
-                eqActive = eqEnabled,
-                spatialActive = spatialAudio,
-                bluetooth = outputStatus.routeKind == AudioRouting.Kind.BLUETOOTH,
-                bluetoothCodec = outputStatus.bluetoothTelemetry?.codecName,
-                reverbActive = reverbStageActive,
-            )
-            val verdictColor = when {
-                verdict.startsWith("Yes") -> Color(0xFF30D158)
-                verdict.startsWith("Unverified") -> Color(0xFF9EA2AB)
-                else -> Color(0xFFF59E0B)
-            }
-            val designTokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
-            val bannerShape = if (designTokens.isBrutalist) designTokens.fieldShape else RoundedCornerShape(14.dp)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                    .clip(bannerShape)
-                    .background(verdictColor.copy(alpha = if (designTokens.isBrutalist) 0.16f else 0.12f))
-                    .border(
-                        if (designTokens.isBrutalist) designTokens.borderWidth else 0.75.dp,
-                        verdictColor.copy(alpha = if (designTokens.isBrutalist) 0.85f else 0.34f),
-                        bannerShape,
-                    )
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-            ) {
-                Box(Modifier.size(7.dp).background(verdictColor, if (designTokens.isBrutalist) designTokens.fieldShape else CircleShape))
-                Spacer(Modifier.width(9.dp))
-                Text(
-                    text = verdict,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.W600),
-                    color = verdictColor,
-                )
-            }
             val codec = NerdStats.codecLabel(nerdStats?.mimeType) ?: nerdStats?.mimeType ?: "—"
             val format = nerdStats?.container?.let { "$codec ($it)" } ?: codec
             // A lossy codec has no bit depth of its own; the decoder's PCM
@@ -364,7 +318,6 @@ fun AudioPipelineDialog(
                 columnCoordinates = columnCoordinates,
                 stageActivationProvider = stageActivation,
                 onStageIconPositioned = onStageIconPositioned,
-                statusTint = if (nerdStats?.isLossless == true) Color(0xFF30D158) else Color.White,
             ) {
                 PipelineRow(stringResource(R.string.pipeline_source), sourceName)
                 PipelineRow(stringResource(R.string.pipeline_format), format)
@@ -448,11 +401,6 @@ fun AudioPipelineDialog(
                 columnCoordinates = columnCoordinates,
                 stageActivationProvider = stageActivation,
                 onStageIconPositioned = onStageIconPositioned,
-                statusTint = when {
-                    isPassthrough -> Color(0xFF30D158)
-                    inRate != null && outRate != null -> Color(0xFFF59E0B)
-                    else -> Color.White
-                },
             ) {
                 PipelineRow(stringResource(R.string.pipeline_io_rate), ioRateText)
                 PipelineRow(stringResource(R.string.pipeline_type), resamplerType)
@@ -511,11 +459,6 @@ fun AudioPipelineDialog(
                 columnCoordinates = columnCoordinates,
                 stageActivationProvider = stageActivation,
                 onStageIconPositioned = onStageIconPositioned,
-                statusTint = if (eqEnabled || spatialAudio || reverbStageActive || (loudnessNormalization && outputStatus.loudnessGainDb != null)) {
-                    Color(0xFFF59E0B)
-                } else {
-                    Color(0xFF30D158)
-                },
             ) {
                 PipelineRow(stringResource(R.string.pipeline_pcm_format), pcmFormat)
                 PipelineRow(stringResource(R.string.pipeline_sample_rate), dspRateText)
@@ -530,7 +473,21 @@ fun AudioPipelineDialog(
                 // the route can carry the decoder's own encoding —
                 // instead of leaving the reader to infer it from four
                 // rows above.
-                PipelineRow(stringResource(R.string.pipeline_bit_exact), verdict)
+                PipelineRow(
+                    stringResource(R.string.pipeline_bit_exact),
+                    bitExactVerdict(
+                        dsd = dsdRateHz != null,
+                        bitPerfect = bitPerfect,
+                        outputExact = outputStatus.outputExact,
+                        outputExactDetail = outputStatus.outputExactDetail,
+                        loudnessActive = loudnessNormalization && outputStatus.loudnessGainDb != null,
+                        eqActive = eqEnabled,
+                        spatialActive = spatialAudio,
+                        bluetooth = outputStatus.routeKind == AudioRouting.Kind.BLUETOOTH,
+                        bluetoothCodec = outputStatus.bluetoothTelemetry?.codecName,
+                        reverbActive = reverbEnabled && reverbSettings.mix > 0f && outputStatus.dspAvailable && (nerdStats?.channels ?: 2) in 1..2,
+                    ),
+                )
             }
 
             // 5. Output Device Stage
@@ -559,7 +516,6 @@ fun AudioPipelineDialog(
                 columnCoordinates = columnCoordinates,
                 stageActivationProvider = stageActivation,
                 onStageIconPositioned = onStageIconPositioned,
-                statusTint = verdictColor,
             ) {
                 PipelineRow(stringResource(R.string.pipeline_device_name), deviceName)
                 PipelineRow("Route", outputStatus.routeKind.name)
@@ -875,7 +831,6 @@ private fun PipelineSection(
     columnCoordinates: LayoutCoordinates?,
     stageActivationProvider: (Int) -> Float,
     onStageIconPositioned: (Int, Offset) -> Unit,
-    statusTint: Color = Color.White,
     content: @Composable () -> Unit,
 ) {
     var iconCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -907,7 +862,7 @@ private fun PipelineSection(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = statusTint,
+                tint = Color.White,
                 modifier = Modifier
                     .size(15.dp)
                     .onGloballyPositioned { coords ->
