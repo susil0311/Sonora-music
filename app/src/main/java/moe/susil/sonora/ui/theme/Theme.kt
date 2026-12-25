@@ -332,29 +332,11 @@ private val BrutalistLightColors = lightColorScheme(
 )
 
 private val BrutalistShapes = Shapes(
-    extraSmall = RoundedCornerShape(0.dp),
-    small = RoundedCornerShape(0.dp),
-    medium = RoundedCornerShape(0.dp),
-    large = RoundedCornerShape(2.dp),
-    extraLarge = RoundedCornerShape(2.dp),
-)
-
-private val BrutalistTypography = Typography(
-    displayLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W800, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-0.8).sp),
-    displayMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W800, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp),
-    displaySmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.4).sp),
-    headlineLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W800, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.6).sp),
-    headlineMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.3).sp),
-    headlineSmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = (-0.2).sp),
-    titleLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = (-0.1).sp),
-    titleMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.2.sp),
-    titleSmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.6.sp),
-    bodyLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W500, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
-    bodyMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W400, fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.2.sp),
-    bodySmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W400, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.3.sp),
-    labelLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.6.sp),
-    labelMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.7.sp),
-    labelSmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 0.8.sp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(10.dp),
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(16.dp),
 )
 
 @Composable

@@ -212,14 +212,19 @@ fun ThinSlider(
             },
         contentAlignment = Alignment.Center,
     ) {
+        val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+        val trackHeight = if (tokens.isBrutalist) maxOf(height, 10.dp) else height
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(height)
-                .vibrantChrome(vibrant),
+                .height(trackHeight)
+                .vibrantChrome(vibrant && !tokens.isBrutalist),
         ) {
-            val radius = CornerRadius(size.height / 2f)
-            drawRoundRect(color = inactiveColor, cornerRadius = radius)
+            val radius = if (tokens.isBrutalist) CornerRadius(4.dp.toPx()) else CornerRadius(size.height / 2f)
+            drawRoundRect(
+                color = if (tokens.isBrutalist) Color(0xFF1A1A1A) else inactiveColor,
+                cornerRadius = radius,
+            )
             // Between the two track colours, and drawn *under* the played fill:
             // once the playhead reaches the window the transition is no longer
             // upcoming, and the ordinary progress colour taking it over is what
@@ -276,12 +281,20 @@ fun ThinSlider(
             if (filled > 0f) {
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
                 drawRoundRect(
-                    color = activeColor.copy(alpha = alpha),
+                    color = if (tokens.isBrutalist) tokens.accentDark.copy(alpha = if (dragging) 1f else alpha.coerceAtLeast(0.85f))
+                    else activeColor.copy(alpha = alpha),
                     size = Size(
                         filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width),
                         size.height,
                     ),
                     cornerRadius = radius,
+                )
+            }
+            if (tokens.isBrutalist) {
+                drawRoundRect(
+                    color = Color(0xFFF4F2EC),
+                    cornerRadius = radius,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.75.dp.toPx()),
                 )
             }
         }

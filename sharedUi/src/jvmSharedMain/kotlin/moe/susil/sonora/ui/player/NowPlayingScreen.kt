@@ -611,8 +611,9 @@ private class DockFrame {
     var forceSharp: Boolean = false
     private var cornerRadius = Dp.Unspecified
     private var corner: Shape = RectangleShape
+    private val brutalistShape = RoundedCornerShape(10.dp)
     fun cornerShape(radius: Dp): Shape {
-        if (forceSharp) return RectangleShape
+        if (forceSharp) return brutalistShape
         if (radius != cornerRadius) {
             cornerRadius = radius
             corner = RoundedCornerShape(radius)

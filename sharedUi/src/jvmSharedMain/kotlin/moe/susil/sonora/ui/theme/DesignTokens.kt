@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.theme
 
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
@@ -70,7 +71,54 @@ data class SonoraDesignTokens(
 
     fun shadowColor(background: Color): Color =
         if (background.luminance() >= 0.5f) shadowLight else shadowDark
+
+    /** Rotating Dribbble Neo-Brutalist accent color for color-coded tiles, badges, and shadows. */
+    fun brutalistAccentAt(index: Int, background: Color): Color {
+        val palette = if (background.luminance() >= 0.5f) BrutalistAccentsLight else BrutalistAccentsDark
+        return palette[Math.floorMod(index, palette.size)]
+    }
+
+    /** Flat Neo-Brutalist card fill: vibrant pastel on light paper, matte dark charcoal on dark mode. */
+    fun brutalistCardFillAt(index: Int, background: Color): Color =
+        if (background.luminance() >= 0.5f) {
+            BrutalistPastelFillsLight[Math.floorMod(index, BrutalistPastelFillsLight.size)]
+        } else {
+            BrutalistDarkCardSurface
+        }
+
+    /** Color-coded neon offset shadow in dark mode (*Bacancy* style); solid ink shadow in light paper mode. */
+    fun brutalistShadowAt(index: Int, background: Color): Color =
+        if (background.luminance() >= 0.5f) shadowLight else brutalistAccentAt(index, background)
 }
+
+private val BrutalistDarkCardSurface = Color(0xFF151515)
+
+private val BrutalistAccentsLight = listOf(
+    Color(0xFFFFE600), // Canary yellow
+    Color(0xFF37E58E), // Mint green
+    Color(0xFFB18CFE), // Lavender violet
+    Color(0xFF38BDF8), // Sky blue
+    Color(0xFFFF6B35), // Coral orange
+    Color(0xFFFF5CA8), // Hot pink
+)
+
+private val BrutalistPastelFillsLight = listOf(
+    Color(0xFFFFF3A1), // Soft canary
+    Color(0xFFBDF5D8), // Soft mint
+    Color(0xFFE6D8FF), // Soft lavender
+    Color(0xFFC7E9FF), // Soft sky
+    Color(0xFFFFD6C2), // Soft peach
+    Color(0xFFFFD1E6), // Soft pink
+)
+
+private val BrutalistAccentsDark = listOf(
+    Color(0xFFFF4500), // Signal orange
+    Color(0xFFB6FF3B), // Acid lime
+    Color(0xFFFFE600), // Electric yellow
+    Color(0xFF38BDF8), // Cyan
+    Color(0xFFFF5CA8), // Hot magenta
+    Color(0xFFA78BFA), // Electric violet
+)
 
 val MidnightDesignTokens = SonoraDesignTokens(
     style = DesignStyle.MIDNIGHT,
@@ -93,23 +141,25 @@ val MidnightDesignTokens = SonoraDesignTokens(
 )
 
 /**
- * Industrial / Teenage Engineering in dark mode (matte black + bone ink + Signal Orange)
- * and Neo-Brutalist Paper in light mode (raw cream + heavy black borders + yellow/vermilion).
+ * Chunky Dribbble-style Neo-Brutalism:
+ * - Light mode: raw cream paper, heavy ink borders, flat pastel cards, solid black offset shadows.
+ * - Dark mode: matte black, bone ink borders, vivid neon accents & color-coded offset shadows.
+ * Zero live blur everywhere.
  */
 val BrutalistDesignTokens = SonoraDesignTokens(
     style = DesignStyle.BRUTALIST,
-    artworkRadius = 0.dp,
-    thumbnailRadius = 0.dp,
-    cardRadius = 2.dp,
-    chromeRadius = 2.dp,
-    fieldRadius = 0.dp,
-    sheetRadius = 2.dp,
-    pillPercent = 0,
-    borderWidth = 1.5.dp,
+    artworkRadius = 10.dp,
+    thumbnailRadius = 8.dp,
+    cardRadius = 12.dp,
+    chromeRadius = 12.dp,
+    fieldRadius = 10.dp,
+    sheetRadius = 16.dp,
+    pillPercent = 50,
+    borderWidth = 2.dp,
     hardShadowOffset = 4.dp,
     disableBlur = true,
     accentDark = Color(0xFFFF4500),
-    accentLight = Color(0xFFFF3B1F),
+    accentLight = Color(0xFFFFE600),
     shadowDark = Color(0xFFFF4500),
     shadowLight = Color(0xFF111111),
     quickMotionMs = 90,
@@ -120,7 +170,7 @@ val LocalDesignTokens = compositionLocalOf { MidnightDesignTokens }
 
 /**
  * Draws a flat, sharp offset drop shadow behind a card when [offset] > 0.dp.
- * Zero blur cost — ideal for Industrial / Neo-Brutalist cards and floating bars.
+ * Zero blur cost — ideal for Neo-Brutalist cards and floating bars.
  */
 fun Modifier.brutalistHardShadow(
     offset: Dp,
@@ -138,5 +188,34 @@ fun Modifier.brutalistHardShadow(
             size = size,
             cornerRadius = CornerRadius(r, r),
         )
+    }
+}
+
+/**
+ * Mechanical keycap press effect: when [pressed], collapses the hard offset
+ * shadow to 0 and shifts the control down-right by [offset] so it feels
+ * physically pressed into its shadow.
+ */
+fun Modifier.brutalistKeycap(
+    offset: Dp,
+    color: Color,
+    cornerRadius: Dp,
+    pressed: Boolean,
+): Modifier = if (offset <= 0.dp || color.alpha <= 0f) {
+    this
+} else {
+    drawBehind {
+        if (!pressed) {
+            val px = offset.toPx()
+            val r = cornerRadius.toPx()
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(px, px),
+                size = size,
+                cornerRadius = CornerRadius(r, r),
+            )
+        }
+    }.let { mod ->
+        if (pressed) mod.offset(x = offset, y = offset) else mod
     }
 }

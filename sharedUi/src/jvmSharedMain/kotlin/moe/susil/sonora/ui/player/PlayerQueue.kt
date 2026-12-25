@@ -1652,11 +1652,17 @@ private fun InlineQueueRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier.padding(horizontal = PLAYER_GUTTER, vertical = 3.dp)
+                } else Modifier,
+            )
             .clip(rowShape)
             .background(when {
                 // Keep the player artwork visible through the dragged row.
-                lifted -> if (tokens.isBrutalist) tokens.accentDark.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f)
-                selectionChecked == true -> if (tokens.isBrutalist) tokens.accentDark.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.13f)
+                lifted -> if (tokens.isBrutalist) tokens.accentDark.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.10f)
+                selectionChecked == true -> if (tokens.isBrutalist) tokens.accentDark.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.13f)
+                tokens.isBrutalist -> Color(0xFF151515)
                 else -> Color.Transparent
             })
             .then(
@@ -1664,6 +1670,7 @@ private fun InlineQueueRow(
                     selectionChecked == true && tokens.isBrutalist -> Modifier.border(tokens.borderWidth, tokens.accentDark, rowShape)
                     selectionChecked == true -> Modifier.border(1.dp, Color.White.copy(alpha = 0.36f), rowShape)
                     lifted && tokens.isBrutalist -> Modifier.border(tokens.borderWidth, Color(0xFFF4F2EC), rowShape)
+                    tokens.isBrutalist -> Modifier.border(1.5.dp, Color(0xFFF4F2EC).copy(alpha = 0.72f), rowShape)
                     else -> Modifier
                 },
             )

@@ -119,8 +119,8 @@ fun ExploreScreen(
                                 MessageState(stringResource(Res.string.explore_no_categories), actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                             }
                         }
-                        items(rows, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }) { row ->
-                            MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
+                        items(rows.size, key = { idx -> rows[idx].first().let { "${it.browseId}|${it.params}" } }) { rowIdx ->
+                            MoodGenreRow(row = rows[rowIdx], rowIndex = rowIdx, columns = columns, onCategoryClick = onCategoryClick)
                         }
                     }
                 }
@@ -132,6 +132,7 @@ fun ExploreScreen(
 @Composable
 private fun MoodGenreRow(
     row: List<MoodGenre>,
+    rowIndex: Int,
     columns: Int,
     onCategoryClick: (MoodGenre) -> Unit,
 ) {
@@ -141,9 +142,10 @@ private fun MoodGenreRow(
             .padding(horizontal = PAGE_GUTTER)
             .padding(bottom = MOOD_SPACING),
     ) {
-        row.forEach { item ->
+        row.forEachIndexed { colIndex, item ->
             MoodGenreCard(
                 item = item,
+                colorIndex = rowIndex * columns + colIndex,
                 onClick = { onCategoryClick(item) },
                 modifier = Modifier.weight(1f),
             )
@@ -156,6 +158,7 @@ private fun MoodGenreRow(
 @Composable
 private fun MoodGenreCard(
     item: MoodGenre,
+    colorIndex: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -170,7 +173,7 @@ private fun MoodGenreCard(
                 if (tokens.isBrutalist) {
                     mod.brutalistHardShadow(
                         tokens.hardShadowOffset,
-                        tokens.shadowColor(colors.background),
+                        tokens.brutalistShadowAt(colorIndex, colors.background),
                         tokens.cardRadius,
                     )
                 } else mod

@@ -44,6 +44,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.luminance
+import moe.susil.sonora.ui.theme.brutalistKeycap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
@@ -1388,20 +1391,44 @@ internal fun TransportGlyph(
     playPauseMotion: ExpandedPlayPauseMotion? = null,
     loadingSpinnerSize: Dp? = null,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val isPlayPause = playPauseMotion != null || loadingSpinnerSize != null
     // Faded rather than hidden: the row keeps its shape at the ends of a queue.
     val alpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0.3f,
         animationSpec = if (reduceMotion) snap() else tween(150),
         label = "transportAlpha",
     )
+    val blockSize = if (isPlayPause) size + 16.dp else size + 18.dp
+    val blockShape = tokens.cardShape
+    val blockFill = if (isPlayPause) tokens.accentDark else Color(0xFF151515)
+    val blockIconTint = if (isPlayPause) {
+        if (tokens.accentDark.luminance() > 0.45f) Color(0xFF111111) else Color.White
+    } else Color(0xFFF4F2EC)
     Box(
         modifier = Modifier
-            .size(touchSize)
+            .size(if (tokens.isBrutalist) blockSize else touchSize)
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod
+                        .brutalistKeycap(
+                            offset = if (isPlayPause) 4.dp else 3.dp,
+                            color = if (isPlayPause) Color(0xFFF4F2EC) else tokens.accentDark,
+                            cornerRadius = tokens.cardRadius,
+                            pressed = pressed && enabled,
+                        )
+                        .clip(blockShape)
+                        .background(blockFill.copy(alpha = if (enabled) 1f else 0.45f))
+                        .border(tokens.borderWidth, Color(0xFFF4F2EC).copy(alpha = if (enabled) 1f else 0.4f), blockShape)
+                } else mod
+            }
             .then(
-                if (skipMotion != null) Modifier.playerSkipPressCircle(
+                if (tokens.isBrutalist) Modifier
+                else if (skipMotion != null) Modifier.playerSkipPressCircle(
                     motion = skipMotion,
                     interactionSource = interactionSource,
                     enabled = enabled,
@@ -1431,7 +1458,7 @@ internal fun TransportGlyph(
     ) {
         if (loadingSpinnerSize != null) {
             PlaybackLoadingGlyph(
-                tint = Color.White,
+                tint = if (tokens.isBrutalist) blockIconTint else Color.White,
                 size = loadingSpinnerSize,
                 strokeWidth = 3.dp,
                 actionLabel = contentDescription.takeIf { enabled },
@@ -1440,7 +1467,7 @@ internal fun TransportGlyph(
             PlayerSkipGlyph(
                 motion = skipMotion,
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = alpha),
+                tint = (if (tokens.isBrutalist) blockIconTint else Color.White).copy(alpha = alpha),
                 modifier = Modifier
                     .size(size)
                     .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
@@ -1453,14 +1480,14 @@ internal fun TransportGlyph(
                 playPainter = painterResource(Res.drawable.ic_player_play),
                 pausePainter = painterResource(Res.drawable.ic_player_pause),
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = alpha),
+                tint = (if (tokens.isBrutalist) blockIconTint else Color.White).copy(alpha = alpha),
                 modifier = Modifier.size(size),
             )
         } else {
             Icon(
                 painter = painterResource(icon),
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = alpha),
+                tint = (if (tokens.isBrutalist) blockIconTint else Color.White).copy(alpha = alpha),
                 modifier = Modifier
                     .size(size)
                     .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),

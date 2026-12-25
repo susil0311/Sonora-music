@@ -508,14 +508,23 @@ private fun SongRowContent(
     showSourceQuality: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val scheme = MaterialTheme.colorScheme
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val isActiveRow = (isCurrent && !searchPlayingStyle) || selected
+    val accent = tokens.brandAccent(scheme.surface)
     val titleColor by animateColorAsState(
-        targetValue = if (isCurrent && !searchPlayingStyle) activeTint else MaterialTheme.colorScheme.onBackground,
+        targetValue = if (isCurrent && !searchPlayingStyle) activeTint else scheme.onBackground,
         animationSpec = if (reduced) snap() else tween(180),
         label = "song row title",
     )
     val activeBackground by animateColorAsState(
-        targetValue = if ((isCurrent && !searchPlayingStyle) || selected) activeTint.copy(alpha = 0.14f) else Color.Transparent,
+        targetValue = when {
+            isActiveRow && tokens.isBrutalist -> accent.copy(alpha = 0.22f)
+            isActiveRow -> activeTint.copy(alpha = 0.14f)
+            tokens.isBrutalist -> scheme.surface
+            else -> Color.Transparent
+        },
         animationSpec = if (reduced) snap() else tween(180),
         label = "song row background",
     )
@@ -523,18 +532,38 @@ private fun SongRowContent(
     // has no match: shown, but not something a tap or a menu can act on.
     val matching = song.isMatchPending
     val unavailable = song.isMatchMissing
+    val rowShape = tokens.fieldShape
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier
+                        .padding(horizontal = PAGE_GUTTER, vertical = 4.dp)
+                        .clip(rowShape)
+                } else Modifier,
+            )
             .alpha(if (unavailable) 0.45f else 1f)
             .background(activeBackground)
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier.border(
+                        width = if (isActiveRow) tokens.borderWidth else 1.5.dp,
+                        color = if (isActiveRow) accent else scheme.outline,
+                        shape = rowShape,
+                    )
+                } else Modifier,
+            )
             .longPressMenuClickable(
                 onClick = onClick,
                 onLongClick = onLongPress,
                 liftPadding = PaddingValues(horizontal = PAGE_GUTTER),
             )
             .contextClick(onMore ?: onLongPress)
-            .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+            .padding(
+                horizontal = if (tokens.isBrutalist) 10.dp else PAGE_GUTTER,
+                vertical = if (tokens.isBrutalist) 6.dp else 4.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (trackNumber != null) {

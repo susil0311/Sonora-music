@@ -102,12 +102,12 @@ fun HomeDialSection(
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                rows.forEach { rowItems ->
+                rows.forEachIndexed { rowIndex, rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        rowItems.forEach { entry ->
+                        rowItems.forEachIndexed { colIndex, entry ->
                             SpeedDialTile(
                                 entry = entry,
                                 newBadgeLabel = newBadgeLabel,
@@ -117,6 +117,7 @@ fun HomeDialSection(
                                 onClick = { onItemClick(entry.item) },
                                 onTogglePin = onTogglePin?.let { cb -> { cb(entry.item.dialId) } },
                                 onRemove = onRemove?.let { cb -> { cb(entry.item.dialId) } },
+                                colorIndex = rowIndex * SpeedDial.COLUMNS + colIndex,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -143,7 +144,8 @@ fun HomeDialSection(
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                items(artists, key = { it.browseId ?: it.title }) { artist ->
+                items(artists.size, key = { idx -> artists[idx].browseId ?: artists[idx].title }) { idx ->
+                    val artist = artists[idx]
                     Column(
                         modifier = Modifier
                             .width(76.dp)
@@ -158,7 +160,7 @@ fun HomeDialSection(
                                     if (tokens.isBrutalist) {
                                         Modifier.brutalistHardShadow(
                                             tokens.hardShadowOffset,
-                                            tokens.shadowColor(colors.background),
+                                            tokens.brutalistShadowAt(idx, colors.background),
                                             tokens.cardRadius,
                                         )
                                     } else Modifier,
@@ -166,7 +168,7 @@ fun HomeDialSection(
                                 .clip(avatarShape)
                                 .background(colors.surfaceContainerHigh)
                                 .border(
-                                    width = if (tokens.isBrutalist) 1.5.dp else 0.75.dp,
+                                    width = if (tokens.isBrutalist) tokens.borderWidth else 0.75.dp,
                                     color = if (tokens.isBrutalist) colors.outline else Color.White.copy(alpha = 0.1f),
                                     shape = avatarShape,
                                 ),
@@ -207,6 +209,7 @@ private fun SpeedDialTile(
     onTogglePin: (() -> Unit)?,
     onRemove: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    colorIndex: Int = 0,
 ) {
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
@@ -219,7 +222,7 @@ private fun SpeedDialTile(
                 if (tokens.isBrutalist) {
                     Modifier.brutalistHardShadow(
                         tokens.hardShadowOffset,
-                        tokens.shadowColor(colors.background),
+                        tokens.brutalistShadowAt(colorIndex, colors.background),
                         tokens.cardRadius,
                     )
                 } else Modifier,
@@ -227,7 +230,7 @@ private fun SpeedDialTile(
             .clip(shape)
             .background(colors.surfaceContainerHigh)
             .border(
-                width = if (tokens.isBrutalist) 1.5.dp else 0.75.dp,
+                width = if (tokens.isBrutalist) tokens.borderWidth else 0.75.dp,
                 color = if (entry.pinned) tokens.brandAccent(colors.surfaceContainerLow)
                 else if (tokens.isBrutalist) colors.outline else Color.White.copy(alpha = 0.1f),
                 shape = shape,

@@ -38,6 +38,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import moe.susil.sonora.ui.theme.brutalistKeycap
 import moe.susil.sonora.ui.components.pressScale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.border
@@ -333,17 +335,18 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
     ) {
         if (bentoLinks.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                bentoLinks.chunked(2).forEach { pair ->
+                bentoLinks.chunked(2).forEachIndexed { rowIndex, pair ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        pair.forEach { link ->
+                        pair.forEachIndexed { colIndex, link ->
                             LibraryBentoTile(
                                 link = link,
                                 dark = dark,
                                 onClick = { haptics.play(Haptic.Tap); onClick(link.item) },
                                 modifier = Modifier.weight(1f),
+                                colorIndex = rowIndex * 2 + colIndex,
                             )
                         }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -419,28 +422,35 @@ private fun LibraryBentoTile(
     dark: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    colorIndex: Int = 0,
 ) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val shape = tokens.cardShape
-    val shadowColor = tokens.shadowColor(colors.background)
-    val accent = if (tokens.isBrutalist) tokens.brandAccent(colors.surfaceContainerLow) else libraryLinkAccent(link.item.browseId, colors.primary, dark)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val shadowColor = if (tokens.isBrutalist) tokens.brutalistShadowAt(colorIndex, colors.background) else tokens.shadowColor(colors.background)
+    val accent = if (tokens.isBrutalist) tokens.brutalistAccentAt(colorIndex, colors.background) else libraryLinkAccent(link.item.browseId, colors.primary, dark)
+    val cardFill = if (tokens.isBrutalist) tokens.brutalistCardFillAt(colorIndex, colors.background) else colors.surfaceContainerLow
     val borderColor = if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = 0.65f)
-    val iconBg = if (link.logo != null) {
-        colors.surfaceContainerHigh
-    } else {
-        accent.copy(alpha = if (dark) 0.18f else 0.12f)
+    val iconBg = when {
+        tokens.isBrutalist -> accent
+        link.logo != null -> colors.surfaceContainerHigh
+        else -> accent.copy(alpha = if (dark) 0.18f else 0.12f)
     }
+    val iconTint = if (tokens.isBrutalist) {
+        if (accent.luminance() > 0.45f) Color(0xFF111111) else Color.White
+    } else accent
     Column(
         modifier = modifier
             .heightIn(min = 104.dp)
             .let { mod ->
                 if (tokens.isBrutalist) {
-                    mod.brutalistHardShadow(tokens.hardShadowOffset, shadowColor, tokens.cardRadius)
+                    mod.brutalistKeycap(tokens.hardShadowOffset, shadowColor, tokens.cardRadius, pressed)
                 } else mod
             }
             .clip(shape)
-            .background(colors.surfaceContainerLow)
+            .background(cardFill)
             .then(
                 if (tokens.isBrutalist) {
                     Modifier
@@ -460,7 +470,7 @@ private fun LibraryBentoTile(
                 },
             )
             .border(tokens.borderWidth, borderColor, shape)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -472,21 +482,22 @@ private fun LibraryBentoTile(
             Box(
                 Modifier
                     .size(34.dp)
-                    .background(iconBg, tokens.thumbnailShape),
+                    .background(iconBg, tokens.thumbnailShape)
+                    .then(if (tokens.isBrutalist) Modifier.border(1.5.dp, colors.outline, tokens.thumbnailShape) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 if (link.logo != null) {
                     Icon(
                         painter = painterResource(link.logo),
                         contentDescription = null,
-                        tint = colors.onSurface,
+                        tint = if (tokens.isBrutalist) iconTint else colors.onSurface,
                         modifier = Modifier.size(19.dp),
                     )
                 } else {
                     Icon(
                         imageVector = link.icon,
                         contentDescription = null,
-                        tint = accent,
+                        tint = iconTint,
                         modifier = Modifier.size(19.dp),
                     )
                 }
