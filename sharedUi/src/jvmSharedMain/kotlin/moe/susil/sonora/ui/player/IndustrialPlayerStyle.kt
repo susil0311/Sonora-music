@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -19,6 +20,11 @@ internal object IndustrialPlayerStyle {
     val rim = Color(0xFF77756D)
     val shadow = Color(0xFF090909)
     val signal = ink
+    // Destructive actions keep a distinct warning colour without reintroducing orange.
+    val destructiveInk = Color(0xFFFF9CA8)
+
+    /** Opaque reveal keeps swipe action contrast independent of the album gradient. */
+    fun swipeBackground(tint: Color): Color = tint.copy(alpha = 0.22f).compositeOver(panel)
 }
 
 internal data class IndustrialTransportSizes(val play: Dp, val skip: Dp)

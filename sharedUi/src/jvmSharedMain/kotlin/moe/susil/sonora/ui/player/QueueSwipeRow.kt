@@ -48,6 +48,7 @@ import moe.susil.sonora.sharedui.resources.*
 import moe.susil.sonora.ui.AppUi
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -198,7 +199,13 @@ internal fun QueueSwipeRow(
     }
 
     val action = actionAt(offset)
-    val tint = if (action == QueueSwipeAction.REMOVE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val industrial = LocalDesignTokens.current.isBrutalist
+    val tint = when {
+        industrial && action == QueueSwipeAction.REMOVE -> IndustrialPlayerStyle.destructiveInk
+        industrial -> IndustrialPlayerStyle.signal
+        action == QueueSwipeAction.REMOVE -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.primary
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -261,7 +268,10 @@ internal fun QueueSwipeRow(
                         clipRect(left = size.width + offset) { this@drawWithContent.drawContent() }
                     }
                 }
-                .background(tint.copy(alpha = 0.22f))
+                .background(
+                    if (industrial) IndustrialPlayerStyle.swipeBackground(tint)
+                    else tint.copy(alpha = 0.22f),
+                )
                 .padding(horizontal = 20.dp),
             contentAlignment = if (action == QueueSwipeAction.REMOVE) Alignment.CenterEnd else Alignment.CenterStart,
         ) {

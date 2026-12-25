@@ -52,6 +52,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1705,6 +1706,16 @@ private fun InlineQueueRow(
                 onCheckedChange = { onClick() },
                 enabled = !locked && interactive,
                 modifier = Modifier.size(32.dp),
+                // The album-driven player stays dark even when the app is light.
+                colors = if (industrial) {
+                    CheckboxDefaults.colors(
+                        checkedColor = IndustrialPlayerStyle.signal,
+                        uncheckedColor = IndustrialPlayerStyle.secondaryInk,
+                        checkmarkColor = IndustrialPlayerStyle.shadow,
+                        disabledCheckedColor = IndustrialPlayerStyle.secondaryInk.copy(alpha = 0.38f),
+                        disabledUncheckedColor = IndustrialPlayerStyle.secondaryInk.copy(alpha = 0.38f),
+                    )
+                } else CheckboxDefaults.colors(),
             )
         } else if (!preview && !ltr) {
             handle()

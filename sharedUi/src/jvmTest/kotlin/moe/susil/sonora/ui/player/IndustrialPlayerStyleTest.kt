@@ -23,6 +23,19 @@ class IndustrialPlayerStyleTest {
     }
 
     @Test
+    fun queueSelectionAndSwipeActionsContrastOnFixedDarkSurfaces() {
+        val style = IndustrialPlayerStyle
+        assertTrue(midnightContrast(style.secondaryInk, style.panel) >= 4.5f)
+        assertTrue(midnightContrast(style.signal, style.key) >= 4.5f)
+        assertTrue(midnightContrast(style.shadow, style.signal) >= 4.5f)
+        for (tint in listOf(style.signal, style.destructiveInk)) {
+            val reveal = style.swipeBackground(tint)
+            assertEquals(1f, reveal.alpha, 0.001f)
+            assertTrue("Swipe icon must contrast against its reveal", midnightContrast(tint, reveal) >= 4.5f)
+        }
+    }
+
+    @Test
     fun instrumentSurfacesHaveReadableTextAndControls() {
         val style = IndustrialPlayerStyle
         assertTrue(midnightContrast(style.ink, style.panel) >= 4.5f)
