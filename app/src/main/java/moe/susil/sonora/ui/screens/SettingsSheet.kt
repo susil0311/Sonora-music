@@ -717,37 +717,42 @@ fun SettingsScreen(
                 }
             }
 
-            SearchableSettingsGroup(search) {
-                val accountTitle = stringResource(R.string.account_integrations)
-                // What the row opens is the scrobbling screen, so the services it
-                // signs into are worth typing at this field even though none of
-                // them is named on the row itself.
-                row(
-                    accountTitle, stringResource(R.string.youtube_music_account),
-                    stringResource(R.string.sign_in_youtube_music), "google", "login", "sign in",
-                    "scrobbling", "last.fm", "listenbrainz",
-                ) {
-                    val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
-                    SettingsRow(
-                        iconPainter = painterResource(R.drawable.ic_onboarding_youtube_music),
-                        iconContent = avatarUrl?.let { url ->
-                            {
-                                AsyncImage(
-                                    model = url,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(ICON_SIZE).clip(CircleShape),
-                                )
-                            }
-                        },
-                        title = accountTitle,
-                        subtitle = stringResource(
-                            R.string.polish_youtube_status,
-                            account?.email?.takeIf { signedIn && it.isNotBlank() }
-                                ?: stringResource(if (signedIn) R.string.connected else R.string.not_signed_in),
-                        ),
-                        onClick = onAccountScrobbling,
-                    )
+            SearchableSettingsGroup(
+                search,
+                topSpacing = if (searchQuery.isBlank()) 14.dp else 26.dp,
+            ) {
+                if (searchQuery.isNotBlank()) {
+                    val accountTitle = stringResource(R.string.account_integrations)
+                    // What the row opens is the scrobbling screen, so the services it
+                    // signs into are worth typing at this field even though none of
+                    // them is named on the row itself.
+                    row(
+                        accountTitle, stringResource(R.string.youtube_music_account),
+                        stringResource(R.string.sign_in_youtube_music), "google", "login", "sign in",
+                        "spotify", "discord", "scrobbling", "last.fm", "listenbrainz",
+                    ) {
+                        val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
+                        SettingsRow(
+                            iconPainter = painterResource(R.drawable.ic_onboarding_youtube_music),
+                            iconContent = avatarUrl?.let { url ->
+                                {
+                                    AsyncImage(
+                                        model = url,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(ICON_SIZE).clip(CircleShape),
+                                    )
+                                }
+                            },
+                            title = accountTitle,
+                            subtitle = stringResource(
+                                R.string.polish_youtube_status,
+                                account?.email?.takeIf { signedIn && it.isNotBlank() }
+                                    ?: stringResource(if (signedIn) R.string.connected else R.string.not_signed_in),
+                            ),
+                            onClick = onAccountScrobbling,
+                        )
+                    }
                 }
                 // Sits with the account rather than with Playback: a party is up to
                 // five signed-in people, and being signed in is the whole of what
