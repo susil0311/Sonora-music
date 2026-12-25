@@ -201,13 +201,19 @@ private val QUEUE_PRIMARY_HEADING_TOP_PADDING = 2.dp
 internal fun Modifier.fadingEdges(
     bottomInset: Dp = 0.dp,
     topFadePx: DrawScope.() -> Float = { PLAYER_LIST_EDGE_FADE.toPx() },
+): Modifier = fadingEdges(bottomInset, PLAYER_LIST_EDGE_FADE, topFadePx)
+
+private fun Modifier.fadingEdges(
+    bottomInset: Dp,
+    bottomFade: Dp,
+    topFadePx: DrawScope.() -> Float,
 ): Modifier = this
     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     .drawWithContent {
         val bottom = (size.height - bottomInset.toPx()).coerceAtLeast(0f)
         clipRect(bottom = bottom) {
             this@drawWithContent.drawContent()
-            val fade = PLAYER_LIST_EDGE_FADE.toPx()
+            val fade = bottomFade.toPx()
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(Color.Transparent, Color.Black),
@@ -481,7 +487,9 @@ internal fun InlineQueue(
     val density = LocalDensity.current
     var footerHeight by remember { mutableStateOf(0.dp) }
     val scrollDeckInset = if (collapsePlayerOnScroll) queueDeckScrollInset(listState, playerDeckInset) else playerDeckInset
-    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val edgeFade = if (tokens.isBrutalist) 12.dp else PLAYER_LIST_EDGE_FADE
+    val reduceDynamicBlur = tokens.reduceDynamicBlur(
         PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
     )
     LaunchedEffect(listState) {
@@ -751,8 +759,9 @@ internal fun InlineQueue(
                 modifier = (if (collapsePlayerOnScroll) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                     .fadingEdges(
                         bottomInset = playerDeckInset,
+                        bottomFade = edgeFade,
                         topFadePx = {
-                            val fullFade = PLAYER_LIST_EDGE_FADE.toPx()
+                            val fullFade = edgeFade.toPx()
                             val heading = if (useSourceHeaders) {
                                 val headingIndex = upcomingStartIndex(tracks, useSourceHeaders)
                                 listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == headingIndex }
@@ -1115,6 +1124,7 @@ private fun QueueSourceHeading(
     subtitleMaxLines: Int = 2,
     trailing: @Composable (Boolean) -> Unit,
 ) {
+    val industrial = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
     QueueHeadingLayout(
         modifier = Modifier.fillMaxWidth().padding(
             top = if (primary) QUEUE_PRIMARY_HEADING_TOP_PADDING else 12.dp,
@@ -1131,12 +1141,14 @@ private fun QueueSourceHeading(
                     text = stringResource(Res.string.queue_continue_playing),
                     width = width,
                     // The title's weight at the subtitle's size, so the two read as one block.
-                    style = MaterialTheme.typography.titleLarge.copy(
+                    style = if (industrial) MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                    ) else MaterialTheme.typography.titleLarge.copy(
                         fontSize = MaterialTheme.typography.bodyMedium.fontSize,
                         lineHeight = MaterialTheme.typography.bodyMedium.lineHeight,
                         letterSpacing = MaterialTheme.typography.bodyMedium.letterSpacing,
                     ),
-                    color = Color.White,
+                    color = if (industrial) IndustrialPlayerStyle.ink else Color.White,
                     reduceAnimation = reduceAnimation,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -1146,8 +1158,8 @@ private fun QueueSourceHeading(
             QueueHeadingText(
                 text = source,
                 width = width,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.62f),
+                style = if (industrial) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                color = if (industrial) IndustrialPlayerStyle.secondaryInk else Color.White.copy(alpha = 0.62f),
                 reduceAnimation = reduceAnimation,
                 maxLines = subtitleMaxLines,
                 overflow = TextOverflow.Ellipsis,
@@ -1614,8 +1626,10 @@ private fun InlineQueueRow(
     interactive: Boolean = true,
 ) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val industrial = tokens.isBrutalist
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
-    val rowShape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
+    val rowShape = if (industrial) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
+    val thumbShape = if (industrial) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
 
     val handle: @Composable () -> Unit = {
         if (draggable) {
@@ -1637,13 +1651,13 @@ private fun InlineQueueRow(
                             },
                         )
                     },
-                contentAlignment = if (ltr) Alignment.CenterEnd else Alignment.CenterStart,
+                contentAlignment = if (industrial) Alignment.Center else if (ltr) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
                 Icon(
                     Icons.Rounded.DragHandle,
                     contentDescription = stringResource(Res.string.drag_to_reorder),
-                    tint = Color.White.copy(alpha = 0.64f),
-                    modifier = Modifier.size(20.dp).offset(x = if (ltr) 4.dp else (-4).dp),
+                    tint = if (industrial) IndustrialPlayerStyle.secondaryInk else Color.White.copy(alpha = 0.64f),
+                    modifier = Modifier.size(20.dp).offset(x = if (industrial) 0.dp else if (ltr) 4.dp else (-4).dp),
                 )
             }
             Spacer(Modifier.width(4.dp))
@@ -1655,24 +1669,22 @@ private fun InlineQueueRow(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (tokens.isBrutalist) {
-                    Modifier.padding(horizontal = PLAYER_GUTTER, vertical = 3.dp)
-                } else Modifier,
+                // The LazyColumn already owns the horizontal player gutter.
+                if (industrial) Modifier.padding(vertical = 3.dp) else Modifier,
             )
             .clip(rowShape)
             .background(when {
-                // Keep the player artwork visible through the dragged row.
-                lifted -> if (tokens.isBrutalist) tokens.accentDark.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.10f)
-                selectionChecked == true -> if (tokens.isBrutalist) tokens.accentDark.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.13f)
-                tokens.isBrutalist -> Color(0xFF151515)
+                lifted -> if (industrial) IndustrialPlayerStyle.key else Color.White.copy(alpha = 0.10f)
+                selectionChecked == true -> if (industrial) IndustrialPlayerStyle.key else Color.White.copy(alpha = 0.13f)
+                industrial -> IndustrialPlayerStyle.panel
                 else -> Color.Transparent
             })
             .then(
                 when {
-                    selectionChecked == true && tokens.isBrutalist -> Modifier.border(tokens.borderWidth, tokens.accentDark, rowShape)
+                    selectionChecked == true && industrial -> Modifier.border(tokens.borderWidth, IndustrialPlayerStyle.signal, rowShape)
                     selectionChecked == true -> Modifier.border(1.dp, Color.White.copy(alpha = 0.36f), rowShape)
-                    lifted && tokens.isBrutalist -> Modifier.border(tokens.borderWidth, Color(0xFFF4F2EC), rowShape)
-                    tokens.isBrutalist -> Modifier.border(1.5.dp, Color(0xFFF4F2EC).copy(alpha = 0.72f), rowShape)
+                    lifted && industrial -> Modifier.border(tokens.borderWidth, IndustrialPlayerStyle.ink, rowShape)
+                    industrial -> Modifier.border(1.dp, IndustrialPlayerStyle.rim, rowShape)
                     else -> Modifier
                 },
             )
@@ -1684,7 +1696,7 @@ private fun InlineQueueRow(
                 else if (selectionChecked != null) Modifier.clickable(enabled = !locked, onClick = onClick)
                 else Modifier.longPressMenuClickable(enabled = !locked, onClick = onClick, onLongClick = onLongPress),
             )
-            .padding(vertical = 6.dp),
+            .padding(horizontal = if (industrial) 8.dp else 0.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selectionChecked != null) {
@@ -1703,21 +1715,25 @@ private fun InlineQueueRow(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .trackArtSize(44.dp, song.isVideo)
-                .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                .clip(thumbShape)
+                .then(
+                    if (industrial) Modifier.border(1.dp, IndustrialPlayerStyle.rim, thumbShape)
+                    else Modifier.thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius)),
+                )
                 .background(Color.White.copy(alpha = 0.08f)),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(if (industrial) 10.dp else 12.dp))
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
                 song = song,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White.copy(alpha = 0.92f),
+                style = if (industrial) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                    else MaterialTheme.typography.titleMedium,
+                color = if (industrial) IndustrialPlayerStyle.ink else Color.White.copy(alpha = 0.92f),
             )
             Text(
                 text = song.artist,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.72f),
+                style = if (industrial) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                color = if (industrial) IndustrialPlayerStyle.secondaryInk else Color.White.copy(alpha = 0.72f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

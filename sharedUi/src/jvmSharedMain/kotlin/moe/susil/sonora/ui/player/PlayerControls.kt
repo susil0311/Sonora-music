@@ -345,7 +345,6 @@ private fun IndustrialScrubberReadout(
     mixPulse: MixPulse,
     centerLabel: @Composable BoxScope.() -> Unit,
 ) {
-    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val times = rememberScrubberLabels(shown, durationMs)
     val timeStyle = MaterialTheme.typography.labelMedium.copy(
         fontFamily = FontFamily.Monospace,
@@ -361,10 +360,7 @@ private fun IndustrialScrubberReadout(
         Row(
             modifier = Modifier.fillMaxWidth()
                 .offset(y = -SCRUBBER_LABEL_LIFT)
-                .clip(tokens.fieldShape)
-                .background(IndustrialPlayerStyle.panel)
-                .border(1.dp, IndustrialPlayerStyle.rim, tokens.fieldShape)
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+                .padding(horizontal = 2.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text = times.first, style = timeStyle, color = IndustrialPlayerStyle.ink,
@@ -662,7 +658,9 @@ internal fun BestPartPill(
     val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
 
     val haptics = rememberHaptics()
-    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val industrial = tokens.isBrutalist
+    val reduceDynamicBlur = tokens.reduceDynamicBlur(
         PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
     )
     val autoMixHold = rememberAutoMixFrostHold()
@@ -676,7 +674,7 @@ internal fun BestPartPill(
             shrinkVertically(tween(BEST_PART_FADE_MS, delayMillis = BEST_PART_FADE_MS / 2)),
         modifier = modifier,
     ) {
-        val shape = CircleShape
+        val shape = if (industrial) tokens.fieldShape else CircleShape
         val label = stringResource(Res.string.best_part)
         val description = stringResource(Res.string.best_part_description)
         val chrome = LocalPlayerChrome.current
@@ -684,7 +682,11 @@ internal fun BestPartPill(
             modifier = Modifier
                 .padding(top = 8.dp)
                 .clip(shape)
-                .glassFrost(hazeState, flat = reduceDynamicBlur || overlayOpen() || autoMixHold())
+                .then(
+                    if (industrial) Modifier.background(IndustrialPlayerStyle.panel)
+                        .border(1.dp, IndustrialPlayerStyle.rim, shape)
+                    else Modifier.glassFrost(hazeState, flat = reduceDynamicBlur || overlayOpen() || autoMixHold()),
+                )
                 .clickable(role = Role.Button) {
                     val target = at ?: return@clickable
                     haptics.play(Haptic.Tap)
@@ -695,13 +697,15 @@ internal fun BestPartPill(
         ) {
             // The star and ⋯ discs' own fill over the frost, so the three
             // read as one material, then the rim over both.
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .vibrantChrome(chrome)
-                    .background(discFill(chrome)),
-            )
-            Box(Modifier.matchParentSize().glassRim(shape))
+            if (!industrial) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .vibrantChrome(chrome)
+                        .background(discFill(chrome)),
+                )
+                Box(Modifier.matchParentSize().glassRim(CircleShape))
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(start = 12.dp, end = 15.dp, top = 7.dp, bottom = 7.dp),
@@ -785,10 +789,7 @@ internal fun TransportRow(
         val skipTouch = instrument?.skip ?: PLAYER_SKIP_TOUCH_SIZE
         Row(
             modifier = Modifier.fillMaxWidth().then(
-                if (industrial) Modifier.clip(tokens.cardShape)
-                    .background(IndustrialPlayerStyle.panel)
-                    .border(1.5.dp, IndustrialPlayerStyle.rim, tokens.cardShape)
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                if (industrial) Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                 else Modifier,
             ),
             // SpaceAround keeps a consistent gap around the three keys.
@@ -878,6 +879,7 @@ internal fun VolumeRow(
             activeHeight = 8.dp,
             modifier = Modifier.weight(1f),
             reduceMotion = reduceAnimation,
+            industrialCompact = true,
             vibrant = ink != null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.78f),
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.24f),
@@ -1187,12 +1189,19 @@ private fun QueuePlaybackPill(
     tapWindowMs: Long = 0L,
     enabled: Boolean = true,
 ) {
-    // Both fills tint the live player backdrop, so they follow its palette and
-    // transitions without extracting a second color or introducing a fixed accent.
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val industrial = tokens.isBrutalist
+    val shape = if (industrial) tokens.fieldShape else CircleShape
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val fill by animateColorAsState(Color.White.copy(alpha = if (active) 0.76f else 0.14f),
+    val targetFill = if (industrial) {
+        if (active) IndustrialPlayerStyle.signal else IndustrialPlayerStyle.panel
+    } else Color.White.copy(alpha = if (active) 0.76f else 0.14f)
+    val targetInk = if (industrial) {
+        if (active) tokens.brutalistOnAccent(IndustrialPlayerStyle.signal) else IndustrialPlayerStyle.ink
+    } else if (active) Color.Black.copy(alpha = 0.9f) else Color.White
+    val fill by animateColorAsState(targetFill,
         animationSpec = if (reduceAnimation) snap() else tween(MidnightTokens.quickMotionMs), label = "queuePillFill")
-    val ink by animateColorAsState(if (active) Color.Black.copy(alpha = 0.9f) else Color.White,
+    val ink by animateColorAsState(targetInk,
         animationSpec = if (reduceAnimation) snap() else tween(MidnightTokens.quickMotionMs), label = "queuePillInk")
     val haptics = rememberHaptics()
     val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
@@ -1225,8 +1234,15 @@ private fun QueuePlaybackPill(
             modifier = Modifier.fillMaxWidth()
                 .height(36.dp)
                 .pressScale(interaction, targetScale = 0.96f)
-                .clip(CircleShape)
+                .clip(shape)
                 .background(fill)
+                .then(
+                    if (industrial) Modifier.border(
+                        1.dp,
+                        if (active) IndustrialPlayerStyle.signal else IndustrialPlayerStyle.rim,
+                        shape,
+                    ) else Modifier,
+                )
                 .indication(interaction, ripple(bounded = false, color = ink)),
             contentAlignment = Alignment.Center,
         ) {
@@ -1482,6 +1498,7 @@ internal fun TransportGlyph(
     val blockShape = tokens.cardShape
     val blockFill = if (isPlayPause) IndustrialPlayerStyle.signal else IndustrialPlayerStyle.key
     val blockShadow = if (isPlayPause) IndustrialPlayerStyle.ink else IndustrialPlayerStyle.shadow
+    val blockRim = if (isPlayPause) IndustrialPlayerStyle.ink else IndustrialPlayerStyle.rim
     val blockIconTint = if (isPlayPause) {
         tokens.brutalistOnAccent(IndustrialPlayerStyle.signal)
     } else IndustrialPlayerStyle.ink
@@ -1492,14 +1509,18 @@ internal fun TransportGlyph(
                 if (tokens.isBrutalist) {
                     mod
                         .brutalistKeycap(
-                            offset = if (isPlayPause) 4.dp else 3.dp,
+                            offset = if (isPlayPause) 3.dp else 2.dp,
                             color = blockShadow,
                             cornerRadius = tokens.cardRadius,
                             pressed = pressed && enabled && !reduceMotion,
                         )
                         .clip(blockShape)
                         .background(blockFill.copy(alpha = if (enabled) 1f else 0.45f))
-                        .border(tokens.borderWidth, IndustrialPlayerStyle.ink.copy(alpha = if (enabled) 1f else 0.4f), blockShape)
+                        .border(
+                            if (isPlayPause) tokens.borderWidth else 1.dp,
+                            blockRim.copy(alpha = if (enabled) 1f else 0.4f),
+                            blockShape,
+                        )
                 } else mod
             }
             .then(
@@ -1665,9 +1686,9 @@ private fun Pill(
         modifier = modifier
             .height(BOTTOM_ACTION_SIZE)
             .clip(shape)
-            .background(if (tokens.isBrutalist) Color(0xCC0B0B0B) else Color.White.copy(alpha = 0.12f))
+            .background(if (tokens.isBrutalist) IndustrialPlayerStyle.panel else Color.White.copy(alpha = 0.12f))
             .then(
-                if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, Color(0xFFF4F2EC), shape)
+                if (tokens.isBrutalist) Modifier.border(1.dp, IndustrialPlayerStyle.rim, shape)
                 else Modifier,
             )
             .animateContentSize(
@@ -1686,9 +1707,9 @@ private fun PillDivider() {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     Box(
         Modifier
-            .width(if (tokens.isBrutalist) tokens.borderWidth else 1.dp)
+            .width(1.dp)
             .fillMaxHeight()
-            .background(if (tokens.isBrutalist) Color(0xFFF4F2EC) else Color.White.copy(alpha = 0.20f)),
+            .background(if (tokens.isBrutalist) IndustrialPlayerStyle.rim else Color.White.copy(alpha = 0.20f)),
     )
 }
 
@@ -2047,16 +2068,19 @@ internal fun BottomGlyph(
     statusDescription: String? = null,
     blendInParent: Boolean = false,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val industrial = tokens.isBrutalist
     val haptics = rememberHaptics()
     // Read only from the click handler, never during composition, so writing it
     // costs no recomposition. Starts a full window in the past so the first tap
     // is never the one that gets swallowed.
     val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
-    val tileChrome = LocalPlayerChrome.current
+    val tileChrome = LocalPlayerChrome.current && !industrial
     // The lit tile dodged like the glyphs around it, so lyrics or the queue
     // being up reads in the cover's colour rather than as a white patch.
     val tileDodged = tileChrome && vibrant && BOTTOM_ROW_BRIGHT
-    val tileColor = if (tileDodged) brightRowInk() else chromeWhite(BOTTOM_ACTIVE_TILE_ALPHA)
+    val tileColor = if (industrial) IndustrialPlayerStyle.signal
+        else if (tileDodged) brightRowInk() else chromeWhite(BOTTOM_ACTIVE_TILE_ALPHA)
     Box(
         modifier = Modifier
             .size(BOTTOM_ACTION_SIZE)
@@ -2084,7 +2108,7 @@ internal fun BottomGlyph(
                                 topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f),
                                 size = Size(side, side),
                                 cornerRadius = CornerRadius(corner, corner),
-                                blendMode = BlendMode.SrcOut,
+                                blendMode = if (industrial) BlendMode.DstOver else BlendMode.SrcOut,
                             )
                         }
                 } else {
@@ -2110,8 +2134,10 @@ internal fun BottomGlyph(
     ) {
         // Not while lit: the tile's cut-out needs the glyph drawn plainly in the
         // layer above, which is blended as a whole.
-        val chrome = LocalPlayerChrome.current && !highlighted
+        val chrome = LocalPlayerChrome.current && !highlighted && !industrial
         val tint = when {
+            industrial && highlighted -> tokens.brutalistOnAccent(IndustrialPlayerStyle.signal)
+            industrial -> IndustrialPlayerStyle.secondaryInk
             vibrant && chrome -> brightRowInk()
             highlighted -> Color.White
             else -> chromeWhite(0.75f)

@@ -112,6 +112,8 @@ fun ThinSlider(
     reduceMotion: Boolean = false,
     /** On the Brutalist seek rail only: regular duration marks and a playhead. */
     industrialTicks: Boolean = false,
+    /** A secondary rail, e.g. volume, retains its touch area but draws less chrome. */
+    industrialCompact: Boolean = false,
 ) {
     var dragging by remember { mutableStateOf(false) }
     // The gesture detector survives recomposition, but the track, output or
@@ -215,7 +217,9 @@ fun ThinSlider(
         contentAlignment = Alignment.Center,
     ) {
         val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
-        val trackHeight = if (tokens.isBrutalist) maxOf(height, 10.dp) else height
+        val trackHeight = if (tokens.isBrutalist) {
+            maxOf(height, if (industrialCompact) 5.dp else 10.dp)
+        } else height
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -318,9 +322,15 @@ fun ThinSlider(
             }
             if (tokens.isBrutalist) {
                 drawRoundRect(
-                    color = Color(0xFFF4F2EC),
+                    color = if (industrialCompact) IndustrialPlayerStyle.rim else IndustrialPlayerStyle.ink,
                     cornerRadius = radius,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.75.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = (when {
+                            industrialCompact -> 1.dp
+                            industrialTicks -> 1.5.dp
+                            else -> 1.75.dp
+                        }).toPx(),
+                    ),
                 )
             }
         }
