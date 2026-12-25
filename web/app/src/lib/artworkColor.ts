@@ -47,7 +47,7 @@ async function measure(url: string): Promise<ArtworkColor> {
   return { background: `rgb(${scale(r)}, ${scale(g)}, ${scale(b)})`, dark };
 }
 
-function measureOnce(url: string): Promise<ArtworkColor> {
+export function measureOnce(url: string): Promise<ArtworkColor> {
   const existing = pending.get(url);
   if (existing) return existing;
   const request = measure(url).then((color) => {
