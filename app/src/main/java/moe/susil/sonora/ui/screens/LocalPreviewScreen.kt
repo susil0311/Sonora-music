@@ -429,13 +429,7 @@ private fun PreviewCard(
                     Icon(Icons.Rounded.Close, stringResource(R.string.preview_remove_video), tint = Color.White)
                 }
             }
-            AnimatedVisibility(
-                visible = showPop,
-                enter = if (motion) scaleIn(initialScale = .6f) + fadeIn() else fadeIn(tween(0)),
-                exit = if (motion) scaleOut(targetScale = 1.2f) + fadeOut() else fadeOut(tween(0)),
-            ) {
-                Icon(SonoraIcons.HeartFilled, null, modifier = Modifier.size(76.dp), tint = Color.White)
-            }
+            PreviewLikePop(visible = showPop, motion = motion)
             if (!shouldPlay && !showPop) {
                 FilledTonalIconButton(onClick = toggle, enabled = allowed) {
                     Icon(SonoraIcons.Play, stringResource(R.string.play))
@@ -469,5 +463,17 @@ private fun PreviewCard(
         Button(onClick = onPlayFull, enabled = current, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.preview_play_full), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+/** Keep the unscoped animation separate from the nested Column/Box DSL receivers. */
+@Composable
+private fun PreviewLikePop(visible: Boolean, motion: Boolean) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (motion) scaleIn(initialScale = .6f) + fadeIn() else fadeIn(tween(0)),
+        exit = if (motion) scaleOut(targetScale = 1.2f) + fadeOut() else fadeOut(tween(0)),
+    ) {
+        Icon(SonoraIcons.HeartFilled, null, modifier = Modifier.size(76.dp), tint = Color.White)
     }
 }
