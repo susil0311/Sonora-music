@@ -18,7 +18,7 @@ internal object IndustrialPlayerStyle {
     val secondaryInk = Color(0xFFC7C3B9)
     val rim = Color(0xFF77756D)
     val shadow = Color(0xFF090909)
-    val signal = Color(0xFFFF4500)
+    val signal = ink
 }
 
 internal data class IndustrialTransportSizes(val play: Dp, val skip: Dp)
@@ -44,7 +44,7 @@ internal fun Modifier.industrialArtworkFrame(
     if (alpha > 0f && size.width > 8.dp.toPx() && size.height > 8.dp.toPx()) {
         val offset = 4.dp.toPx()
         drawRoundRect(
-            color = IndustrialPlayerStyle.signal.copy(alpha = alpha),
+            color = IndustrialPlayerStyle.shadow.copy(alpha = alpha),
             topLeft = Offset(offset, offset),
             size = size,
             cornerRadius = CornerRadius(radius.toPx()),

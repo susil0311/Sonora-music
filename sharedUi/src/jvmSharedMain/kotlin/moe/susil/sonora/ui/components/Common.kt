@@ -703,6 +703,8 @@ fun RowMoreButton(
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     iconSize: Dp = 20.dp,
+    /** Outlined cards keep the whole touch target inside their edge. */
+    keepWithinRow: Boolean = false,
 ) {
     val haptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
@@ -716,7 +718,7 @@ fun RowMoreButton(
     Box(
         modifier = modifier
             .leftOutOfHeldPicture()
-            .hangIntoGutter(ROW_MORE_OUTSET)
+            .then(if (keepWithinRow) Modifier else Modifier.hangIntoGutter(ROW_MORE_OUTSET))
             .size(48.dp)
             .menuAnchor()
             .graphicsLayer {

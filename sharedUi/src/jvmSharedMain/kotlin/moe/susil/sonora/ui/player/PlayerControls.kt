@@ -131,7 +131,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -346,11 +345,13 @@ private fun IndustrialScrubberReadout(
     centerLabel: @Composable BoxScope.() -> Unit,
 ) {
     val times = rememberScrubberLabels(shown, durationMs)
+    // Keep the ordinary player type and color, with fixed slots only to
+    // prevent longer time and quality labels from colliding.
     val timeStyle = MaterialTheme.typography.labelMedium.copy(
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Bold,
         fontFeatureSettings = "tnum",
+        fontWeight = FontWeight.Medium,
     )
+    val timeColor = chromeWhite(0.86f)
     // Reserve a fixed share for each timestamp and a flexible central status
     // slot so long durations and localized labels cannot overlap.
     CompositionLocalProvider(
@@ -359,11 +360,10 @@ private fun IndustrialScrubberReadout(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth()
-                .offset(y = -SCRUBBER_LABEL_LIFT)
-                .padding(horizontal = 2.dp, vertical = 2.dp),
+                .offset(y = -SCRUBBER_LABEL_LIFT),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = times.first, style = timeStyle, color = IndustrialPlayerStyle.ink,
+            Text(text = times.first, style = timeStyle, color = timeColor,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Box(Modifier.weight(2f), contentAlignment = Alignment.Center) {
                 val mixingShown by remember { derivedStateOf { mixPulse.cover > 0f } }
@@ -374,7 +374,7 @@ private fun IndustrialScrubberReadout(
                     MixingLabel(mixPulse, Modifier.align(Alignment.Center))
                 }
             }
-            Text(text = times.second, style = timeStyle, color = IndustrialPlayerStyle.ink,
+            Text(text = times.second, style = timeStyle, color = timeColor,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f))
         }
@@ -1497,7 +1497,7 @@ internal fun TransportGlyph(
     val blockSize = maxOf(touchSize, if (isPlayPause) size + 16.dp else size + 18.dp)
     val blockShape = tokens.cardShape
     val blockFill = if (isPlayPause) IndustrialPlayerStyle.signal else IndustrialPlayerStyle.key
-    val blockShadow = if (isPlayPause) IndustrialPlayerStyle.ink else IndustrialPlayerStyle.shadow
+    val blockShadow = IndustrialPlayerStyle.shadow
     val blockRim = if (isPlayPause) IndustrialPlayerStyle.ink else IndustrialPlayerStyle.rim
     val blockIconTint = if (isPlayPause) {
         tokens.brutalistOnAccent(IndustrialPlayerStyle.signal)

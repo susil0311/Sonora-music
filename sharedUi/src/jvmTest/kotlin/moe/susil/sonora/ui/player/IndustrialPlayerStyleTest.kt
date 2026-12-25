@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import moe.susil.sonora.ui.theme.BrutalistDesignTokens
 import moe.susil.sonora.ui.theme.midnightContrast
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,7 +29,9 @@ class IndustrialPlayerStyleTest {
         assertTrue(midnightContrast(style.secondaryInk, style.panel) >= 4.5f)
         assertTrue(midnightContrast(style.ink, style.key) >= 4.5f)
         assertTrue(midnightContrast(style.rim, style.panel) >= 3f)
+        assertEquals(BrutalistDesignTokens.accentDark, style.signal)
         val primaryInk: Color = BrutalistDesignTokens.brutalistOnAccent(style.signal)
+        assertTrue(midnightContrast(style.signal, style.shadow) >= 4.5f)
         assertTrue(midnightContrast(primaryInk, style.signal) >= 4.5f)
     }
 }

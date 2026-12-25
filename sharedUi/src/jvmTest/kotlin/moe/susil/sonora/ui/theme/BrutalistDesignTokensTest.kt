@@ -16,6 +16,15 @@ class BrutalistDesignTokensTest {
     )
 
     @Test
+    fun neutralBrandAccentContrastsOnDarkAndPaper() {
+        assertEquals(Color(0xFFF4F2EC), tokens.accentDark)
+        assertEquals(Color(0xFF111111), tokens.accentLight)
+        for (surface in surfaces) {
+            assertTrue(midnightContrast(tokens.brandAccent(surface), surface) >= 4.5f)
+        }
+    }
+
+    @Test
     fun everyAccentHasReadableInk() {
         for (surface in surfaces) {
             val fills = (0..5).map { tokens.brutalistAccentAt(it, surface) } +

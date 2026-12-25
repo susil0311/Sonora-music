@@ -314,7 +314,9 @@ fun ThinSlider(
                 }
                 val playhead = (size.width * base).coerceIn(inset, size.width - inset)
                 drawLine(
-                    color = IndustrialPlayerStyle.ink,
+                    // The played rail is white now. Keep its end marker dark
+                    // against the fill, and white at the unplayed zero position.
+                    color = if (base > 0f) IndustrialPlayerStyle.shadow else IndustrialPlayerStyle.ink,
                     start = androidx.compose.ui.geometry.Offset(playhead, inset),
                     end = androidx.compose.ui.geometry.Offset(playhead, size.height - inset),
                     strokeWidth = 2.dp.toPx(),

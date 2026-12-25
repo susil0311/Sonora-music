@@ -879,7 +879,7 @@ fun CompactTrackRow(
             )
         }
         if (onLongPress != null) {
-            RowMoreButton(onClick = onLongPress)
+            RowMoreButton(onClick = onLongPress, keepWithinRow = tokens.isBrutalist)
         }
     }
 }

@@ -139,7 +139,7 @@ private val BrutalistPastelFillsLight = listOf(
 )
 
 private val BrutalistAccentsDark = listOf(
-    Color(0xFFFF4500), // Signal orange
+    Color(0xFFF4F2EC), // Warm white
     Color(0xFFB6FF3B), // Acid lime
     Color(0xFFFFE600), // Electric yellow
     Color(0xFF38BDF8), // Cyan
@@ -185,9 +185,10 @@ val BrutalistDesignTokens = SonoraDesignTokens(
     borderWidth = 2.dp,
     hardShadowOffset = 4.dp,
     disableBlur = true,
-    accentDark = Color(0xFFFF4500),
-    accentLight = Color(0xFFC12B10),
-    shadowDark = Color(0xFFFF4500),
+    // Neutral brand ink: white on dark surfaces, dark on paper.
+    accentDark = Color(0xFFF4F2EC),
+    accentLight = Color(0xFF111111),
+    shadowDark = Color(0xFFF4F2EC),
     shadowLight = Color(0xFF111111),
     quickMotionMs = 90,
     standardMotionMs = 120,

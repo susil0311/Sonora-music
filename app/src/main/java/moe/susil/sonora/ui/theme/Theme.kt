@@ -253,11 +253,11 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
 )
 
 internal val BrutalistDarkColors = darkColorScheme(
-    primary = Color(0xFFFF4500),
+    primary = BrutalistDesignTokens.accentDark,
     onPrimary = Color(0xFF0B0B0B),
-    primaryContainer = Color(0xFF2B130B),
-    onPrimaryContainer = Color(0xFFFFB499),
-    inversePrimary = Color(0xFFCC3700),
+    primaryContainer = Color(0xFF262626),
+    onPrimaryContainer = Color(0xFFF4F2EC),
+    inversePrimary = BrutalistDesignTokens.accentLight,
     secondary = Color(0xFFF4F2EC),
     onSecondary = Color(0xFF0B0B0B),
     secondaryContainer = Color(0xFF1F1F1F),
@@ -279,7 +279,7 @@ internal val BrutalistDarkColors = darkColorScheme(
     surfaceContainer = Color(0xFF161616),
     surfaceContainerHigh = Color(0xFF1E1E1E),
     surfaceContainerHighest = Color(0xFF282828),
-    surfaceTint = Color(0xFFFF4500),
+    surfaceTint = BrutalistDesignTokens.accentDark,
     outline = Color(0xFFF4F2EC),
     outlineVariant = Color(0xFF52504A),
     inverseSurface = Color(0xFFF4F2EC),
@@ -298,13 +298,12 @@ internal val BrutalistAmoledColors = BrutalistDarkColors.copy(
 )
 
 internal val BrutalistLightColors = lightColorScheme(
-    // A readable red for text and Material controls on paper. The vivid
-    // orange, yellow and pastels are still used by the custom Brutalist fills.
-    primary = Color(0xFFC12B10),
+    // Dark ink on paper; the yellow and pastel accents of light mode stay.
+    primary = BrutalistDesignTokens.accentLight,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFFE500),
     onPrimaryContainer = Color(0xFF111111),
-    inversePrimary = Color(0xFFFFD0C7),
+    inversePrimary = BrutalistDesignTokens.accentDark,
     secondary = Color(0xFF111111),
     onSecondary = Color(0xFFF5F0E6),
     secondaryContainer = Color(0xFFFFE500),

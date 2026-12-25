@@ -154,8 +154,8 @@ fun FrostedTopBar(
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val useFloatingChrome = artworkPageChrome ||
         (LocalLiquidGlassEnabled.current && isGlassSupported())
-    // Every bounded bar uses the same hairline, whether its pane is blurred or
-    // solid. A transparent artwork page has no pane edge for a line to mark.
+    // Midnight's bounded bar uses a hairline whether blurred or solid.
+    // Transparent pages and Brutalist chrome have no visible pane edge.
     val dividerColor by animateColorAsState(
         targetValue = MaterialTheme.colorScheme.outline.copy(
             alpha = when {
@@ -260,10 +260,11 @@ fun FrostedTopBar(
             }
         }
         val topBarTokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
-        HorizontalDivider(
-            thickness = if (topBarTokens.isBrutalist) topBarTokens.borderWidth else 0.5.dp,
-            color = if (topBarTokens.isBrutalist) MaterialTheme.colorScheme.outline else dividerColor,
-        )
+        // Brutalist root and detail pages share this transparent chrome.
+        // A fixed outline here would sit above scrolling chips, art and rows.
+        if (!topBarTokens.isBrutalist) {
+            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+        }
         RefreshPuck(refreshing = refreshing, pullFraction = pullFraction)
     }
 }
