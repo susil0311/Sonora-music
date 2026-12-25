@@ -9,6 +9,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -251,28 +252,142 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
     labelSmall = labelSmall.copy(fontFamily = family),
 )
 
+private val BrutalistDarkColors = darkColorScheme(
+    primary = Color(0xFFFF4500),
+    onPrimary = Color(0xFF0B0B0B),
+    primaryContainer = Color(0xFF2B130B),
+    onPrimaryContainer = Color(0xFFFFB499),
+    inversePrimary = Color(0xFFCC3700),
+    secondary = Color(0xFFF4F2EC),
+    onSecondary = Color(0xFF0B0B0B),
+    secondaryContainer = Color(0xFF1F1F1F),
+    onSecondaryContainer = Color(0xFFF4F2EC),
+    tertiary = Color(0xFFB6FF3B),
+    onTertiary = Color(0xFF0B0B0B),
+    tertiaryContainer = Color(0xFF1C260C),
+    onTertiaryContainer = Color(0xFFD8FF94),
+    background = Color(0xFF0B0B0B),
+    onBackground = Color(0xFFF4F2EC),
+    surface = Color(0xFF131313),
+    onSurface = Color(0xFFF4F2EC),
+    surfaceVariant = Color(0xFF1A1A1A),
+    onSurfaceVariant = Color(0xFF9C998F),
+    surfaceDim = Color(0xFF0B0B0B),
+    surfaceBright = Color(0xFF262626),
+    surfaceContainerLowest = Color(0xFF0B0B0B),
+    surfaceContainerLow = Color(0xFF131313),
+    surfaceContainer = Color(0xFF161616),
+    surfaceContainerHigh = Color(0xFF1E1E1E),
+    surfaceContainerHighest = Color(0xFF282828),
+    surfaceTint = Color(0xFFFF4500),
+    outline = Color(0xFFF4F2EC),
+    outlineVariant = Color(0xFF52504A),
+    inverseSurface = Color(0xFFF4F2EC),
+    inverseOnSurface = Color(0xFF0B0B0B),
+)
+
+private val BrutalistAmoledColors = BrutalistDarkColors.copy(
+    background = Color.Black,
+    surface = Color(0xFF090909),
+    surfaceDim = Color.Black,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF0A0A0A),
+    surfaceContainer = Color(0xFF0F0F0F),
+    surfaceContainerHigh = Color(0xFF161616),
+    surfaceContainerHighest = Color(0xFF1F1F1F),
+)
+
+private val BrutalistLightColors = lightColorScheme(
+    primary = Color(0xFFFF3B1F),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFE500),
+    onPrimaryContainer = Color(0xFF111111),
+    inversePrimary = Color(0xFFFFD0C7),
+    secondary = Color(0xFF111111),
+    onSecondary = Color(0xFFF5F0E6),
+    secondaryContainer = Color(0xFFFFE500),
+    onSecondaryContainer = Color(0xFF111111),
+    tertiary = Color(0xFF00A854),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFC8F7DD),
+    onTertiaryContainer = Color(0xFF09361D),
+    background = Color(0xFFF5F0E6),
+    onBackground = Color(0xFF111111),
+    surface = Color(0xFFFFFDF8),
+    onSurface = Color(0xFF111111),
+    surfaceVariant = Color(0xFFEBE4D6),
+    onSurfaceVariant = Color(0xFF4A4842),
+    surfaceDim = Color(0xFFE0D8C8),
+    surfaceBright = Color(0xFFFFFDF8),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFFFDF8),
+    surfaceContainer = Color(0xFFF2ECE0),
+    surfaceContainerHigh = Color(0xFFFFE500),
+    surfaceContainerHighest = Color(0xFFE5DEC9),
+    surfaceTint = Color(0xFF111111),
+    outline = Color(0xFF111111),
+    outlineVariant = Color(0xFF111111),
+    inverseSurface = Color(0xFF111111),
+    inverseOnSurface = Color(0xFFF5F0E6),
+)
+
+private val BrutalistShapes = Shapes(
+    extraSmall = RoundedCornerShape(0.dp),
+    small = RoundedCornerShape(0.dp),
+    medium = RoundedCornerShape(0.dp),
+    large = RoundedCornerShape(2.dp),
+    extraLarge = RoundedCornerShape(2.dp),
+)
+
+private val BrutalistTypography = Typography(
+    displayLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W800, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-0.8).sp),
+    displayMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W800, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp),
+    displaySmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.4).sp),
+    headlineLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W800, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.6).sp),
+    headlineMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.3).sp),
+    headlineSmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = (-0.2).sp),
+    titleLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = (-0.1).sp),
+    titleMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.2.sp),
+    titleSmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.6.sp),
+    bodyLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W500, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
+    bodyMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W400, fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.2.sp),
+    bodySmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W400, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.3.sp),
+    labelLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.6.sp),
+    labelMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.7.sp),
+    labelSmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.W700, fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 0.8.sp),
+)
+
 @Composable
 fun SonoraTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     font: AppFont = AppFont.DEFAULT,
     amoled: Boolean = false,
+    designStyle: DesignStyle = DesignStyle.MIDNIGHT,
     content: @Composable () -> Unit,
 ) {
     val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
-    MaterialTheme(
-        colorScheme = when {
-            darkTheme && amoled -> AmoledColors
-            darkTheme -> DarkColors
-            else -> LightColors
-        },
-        shapes = MidnightShapes,
-        typography = when {
-            isPersian -> VazirmatnTypography
-            font == AppFont.LEGACY -> LegacyTypography
-            else -> SonoraTypography
-        },
-        content = content,
-    )
+    val isBrutalist = designStyle == DesignStyle.BRUTALIST
+    val tokens = if (isBrutalist) BrutalistDesignTokens else MidnightDesignTokens
+    CompositionLocalProvider(LocalDesignTokens provides tokens) {
+        MaterialTheme(
+            colorScheme = when {
+                isBrutalist && darkTheme && amoled -> BrutalistAmoledColors
+                isBrutalist && darkTheme -> BrutalistDarkColors
+                isBrutalist -> BrutalistLightColors
+                darkTheme && amoled -> AmoledColors
+                darkTheme -> DarkColors
+                else -> LightColors
+            },
+            shapes = if (isBrutalist) BrutalistShapes else MidnightShapes,
+            typography = when {
+                isPersian -> VazirmatnTypography
+                isBrutalist -> BrutalistTypography
+                font == AppFont.LEGACY -> LegacyTypography
+                else -> SonoraTypography
+            },
+            content = content,
+        )
+    }
 }
 
 /**

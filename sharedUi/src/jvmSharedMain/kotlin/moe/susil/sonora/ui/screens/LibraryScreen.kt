@@ -32,6 +32,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -351,13 +352,21 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
             }
         }
         if (listLinks.isNotEmpty()) {
-            val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+            val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+            val shape = tokens.cardShape
+            val shadowColor = tokens.shadowColor(colors.background)
+            val borderColor = if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = .75f)
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .let { mod ->
+                        if (tokens.isBrutalist) {
+                            mod.brutalistHardShadow(tokens.hardShadowOffset, shadowColor, tokens.cardRadius)
+                        } else mod
+                    }
                     .clip(shape)
                     .background(colors.surfaceContainerLow)
-                    .border(0.75.dp, colors.outlineVariant.copy(alpha = .75f), shape),
+                    .border(tokens.borderWidth, borderColor, shape),
             ) {
                 listLinks.forEachIndexed { index, link ->
                     val iconTint = libraryLinkAccent(link.item.browseId, colors.primary, dark)
@@ -372,8 +381,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                             .clickable { haptics.play(Haptic.Tap); onClick(link.item) }
                             .padding(horizontal = 14.dp, vertical = 9.dp),
                     ) {
-                        Box(Modifier.size(38.dp).background(iconBg,
-                            RoundedCornerShape(MidnightTokens.thumbnailRadius)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(38.dp).background(iconBg, tokens.thumbnailShape), contentAlignment = Alignment.Center) {
                             if (link.logo != null) {
                                 Icon(painter = painterResource(link.logo), contentDescription = null,
                                     tint = colors.onSurface, modifier = Modifier.size(21.dp))
@@ -396,7 +404,8 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                     }
                     if (index < listLinks.lastIndex) HorizontalDivider(
                         modifier = Modifier.padding(start = 65.dp, end = 14.dp),
-                        thickness = 0.5.dp, color = colors.outlineVariant.copy(alpha = 0.55f),
+                        thickness = if (tokens.isBrutalist) 1.dp else 0.5.dp,
+                        color = if (tokens.isBrutalist) colors.outline.copy(alpha = 0.35f) else colors.outlineVariant.copy(alpha = 0.55f),
                     )
                 }
             }
@@ -411,9 +420,12 @@ private fun LibraryBentoTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
-    val accent = libraryLinkAccent(link.item.browseId, colors.primary, dark)
+    val shape = tokens.cardShape
+    val shadowColor = tokens.shadowColor(colors.background)
+    val accent = if (tokens.isBrutalist) tokens.brandAccent(colors.surfaceContainerLow) else libraryLinkAccent(link.item.browseId, colors.primary, dark)
+    val borderColor = if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = 0.65f)
     val iconBg = if (link.logo != null) {
         colors.surfaceContainerHigh
     } else {
@@ -422,21 +434,32 @@ private fun LibraryBentoTile(
     Column(
         modifier = modifier
             .heightIn(min = 104.dp)
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistHardShadow(tokens.hardShadowOffset, shadowColor, tokens.cardRadius)
+                } else mod
+            }
             .clip(shape)
             .background(colors.surfaceContainerLow)
-            .drawBehind {
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            accent.copy(alpha = if (dark) 0.16f else 0.10f),
-                            Color.Transparent,
-                        ),
-                        center = Offset(size.width * 0.92f, size.height * 0.88f),
-                        radius = maxOf(size.width, size.height) * 0.85f,
-                    ),
-                )
-            }
-            .border(0.75.dp, colors.outlineVariant.copy(alpha = 0.65f), shape)
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier
+                } else {
+                    Modifier.drawBehind {
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    accent.copy(alpha = if (dark) 0.16f else 0.10f),
+                                    Color.Transparent,
+                                ),
+                                center = Offset(size.width * 0.92f, size.height * 0.88f),
+                                radius = maxOf(size.width, size.height) * 0.85f,
+                            ),
+                        )
+                    }
+                },
+            )
+            .border(tokens.borderWidth, borderColor, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -449,7 +472,7 @@ private fun LibraryBentoTile(
             Box(
                 Modifier
                     .size(34.dp)
-                    .background(iconBg, RoundedCornerShape(MidnightTokens.thumbnailRadius)),
+                    .background(iconBg, tokens.thumbnailShape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (link.logo != null) {

@@ -3,7 +3,10 @@ package moe.susil.sonora.ui.screens
 import moe.susil.sonora.ui.components.PAGE_GUTTER
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.DesignStyle
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.ui.icons.SonoraIcons
 import moe.susil.sonora.ui.icons.SfIcons
 import moe.susil.sonora.wear.WatchInstaller
@@ -346,6 +349,7 @@ fun SettingsScreen(
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val designStyle by AppSettings.designStyle.collectAsStateWithLifecycle()
     val showPreviewTab by AppSettings.showPreviewTab.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
@@ -594,9 +598,12 @@ fun SettingsScreen(
             )
 
             if (searchQuery.isBlank()) {
+                val tokens = LocalDesignTokens.current
                 val heroColors = MaterialTheme.colorScheme
-                val heroShape = RoundedCornerShape(MidnightTokens.cardRadius)
-                val accent = MidnightTokens.brandAccent(heroColors.surfaceContainerLow)
+                val heroShape = tokens.cardShape
+                val shadowColor = tokens.shadowColor(heroColors.background)
+                val accent = tokens.brandAccent(heroColors.surfaceContainerLow)
+                val heroBorder = if (tokens.isBrutalist) heroColors.outline else heroColors.outlineVariant.copy(alpha = 0.65f)
                 val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
                 val displayName = account?.name?.takeIf { signedIn && it.isNotBlank() }
                     ?: stringResource(if (signedIn) R.string.connected else R.string.not_signed_in)
@@ -606,9 +613,14 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 4.dp)
+                        .let { mod ->
+                            if (tokens.isBrutalist) {
+                                mod.brutalistHardShadow(tokens.hardShadowOffset, shadowColor, tokens.cardRadius)
+                            } else mod
+                        }
                         .clip(heroShape)
                         .background(heroColors.surfaceContainerLow)
-                        .border(0.75.dp, heroColors.outlineVariant.copy(alpha = 0.65f), heroShape)
+                        .border(tokens.borderWidth, heroBorder, heroShape)
                         .clickable(onClick = onAccountScrobbling)
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1567,6 +1579,24 @@ fun SettingsScreen(
                     options = ThemeMode.entries.map { it.localizedLabel() },
                     selectedIndex = ThemeMode.entries.indexOf(theme),
                     onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val designStyleTitle = "Design style"
+            row(designStyleTitle, "brutalist", "industrial", "midnight", "sharp", "teenage engineering", "style") {
+                SettingsRow(
+                    icon = SfIcons.Apps,
+                    title = designStyleTitle,
+                    subtitle = if (designStyle == DesignStyle.BRUTALIST) {
+                        "Industrial sharp edges, bold borders & mono metadata"
+                    } else {
+                        "Midnight rounded glass & artwork-tinted accents"
+                    },
+                )
+                SegmentedControl(
+                    options = DesignStyle.entries.map { it.label },
+                    selectedIndex = DesignStyle.entries.indexOf(designStyle),
+                    onSelect = { AppSettings.setDesignStyle(DesignStyle.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
@@ -3471,13 +3501,26 @@ internal fun SettingsGroup(
     } else {
         Spacer(Modifier.height(topSpacing))
     }
+    val tokens = LocalDesignTokens.current
+    val groupShape = tokens.cardShape
+    val shadowColor = tokens.shadowColor(MaterialTheme.colorScheme.background)
+    val borderColor = if (tokens.isBrutalist) {
+        MaterialTheme.colorScheme.outline
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = .75f)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
-            .clip(GroupShape)
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistHardShadow(tokens.hardShadowOffset, shadowColor, tokens.cardRadius)
+                } else mod
+            }
+            .clip(groupShape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .75f), GroupShape),
+            .border(tokens.borderWidth, borderColor, groupShape),
     ) {
         content()
     }

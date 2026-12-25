@@ -1,6 +1,7 @@
 package moe.susil.sonora.ui.components
 
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.R
 
 import androidx.compose.foundation.background
@@ -354,8 +355,11 @@ fun MiniPlayer(
         active = animationsActive && !isLoading,
         reduceMotion = reduceAnimation || lightweightMotion,
     )
-    // Restore the original adaptive capsule radius.
-    val shape = RoundedCornerShape(percent = 50)
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val shape = tokens.pillShape
+    val shadowColor = tokens.shadowColor(MaterialTheme.colorScheme.background)
+    val borderColor = if (tokens.isBrutalist) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant
+    val borderWidth = if (tokens.isBrutalist) tokens.borderWidth else 0.5.dp
     Box(
         modifier = modifier
             .padding(horizontal = BAR_GUTTER)
@@ -373,9 +377,14 @@ fun MiniPlayer(
                 locked = controlsLocked,
                 onBlocked = onBlockedControl,
             )
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistHardShadow(tokens.hardShadowOffset, shadowColor, tokens.chromeRadius)
+                } else mod
+            }
             .clip(shape)
             .then(
-                if (reduceDynamicBlur) {
+                if (reduceDynamicBlur || tokens.disableBlur) {
                     Modifier.background(MaterialTheme.colorScheme.surface)
                 } else {
                     Modifier.optimizedHazeEffect(
@@ -384,7 +393,7 @@ fun MiniPlayer(
                     )
                 },
             )
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .border(borderWidth, borderColor, shape)
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
             // its own confirmation. The glyphs on it still buzz.

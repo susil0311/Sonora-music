@@ -524,6 +524,7 @@ class MainActivity : AppCompatActivity() {
             }
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+            val designStyle by AppSettings.designStyle.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
             val iosOverscrollFactory = rememberIosOverscrollFactory()
@@ -537,7 +538,12 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK, ThemeMode.AMOLED -> true
             }
-            SonoraTheme(darkTheme = darkTheme, amoled = theme == ThemeMode.AMOLED, font = appFont) {
+            SonoraTheme(
+                darkTheme = darkTheme,
+                amoled = theme == ThemeMode.AMOLED,
+                font = appFont,
+                designStyle = designStyle,
+            ) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for Sonora, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -557,7 +563,7 @@ class MainActivity : AppCompatActivity() {
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
-                    LocalLiquidGlassEnabled provides liquidGlassEnabled,
+                    LocalLiquidGlassEnabled provides (liquidGlassEnabled && designStyle != moe.susil.sonora.ui.theme.DesignStyle.BRUTALIST),
                     LocalAppBackdrop provides appBackdrop,
                 ) {
                 // The window's width, measured rather than asked for.

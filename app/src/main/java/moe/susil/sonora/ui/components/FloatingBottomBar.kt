@@ -1,6 +1,7 @@
 package moe.susil.sonora.ui.components
 
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
@@ -248,18 +249,27 @@ fun FloatingBottomBar(
         lastHapticTab = selectedIndex
     }
 
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val effectiveShape = if (tokens.isBrutalist) tokens.pillShape else pillShape
+    val shadowColor = tokens.shadowColor(MaterialTheme.colorScheme.background)
+    val effectiveBorder = if (tokens.isBrutalist) tokens.borderWidth else 0.dp
     Box(
         modifier = modifier
             .windowInsetsPadding(floatingBarInsets)
             .padding(horizontal = NAV_BAR_GUTTER)
             .padding(bottom = NAV_BAR_LIFT)
             .fillMaxWidth()
-            .clip(pillShape)
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistHardShadow(tokens.hardShadowOffset, shadowColor, tokens.chromeRadius)
+                } else mod
+            }
+            .clip(effectiveShape)
             .then(
-                if (reduceDynamicBlur) {
-                    Modifier.background(container)
+                if (reduceDynamicBlur || tokens.disableBlur) {
+                    Modifier.background(if (tokens.isBrutalist) MaterialTheme.colorScheme.surface else container)
                 } else if (useGlass) {
-                    Modifier.liquidGlass(shape = pillShape)
+                    Modifier.liquidGlass(shape = effectiveShape)
                 } else {
                     Modifier.optimizedHazeEffect(
                         state = hazeState,
@@ -267,7 +277,13 @@ fun FloatingBottomBar(
                     )
                 },
             )
-            .border(GLASS_EDGE_WIDTH, if (useGlass && !reduceDynamicBlur) glassEdgeColor() else MaterialTheme.colorScheme.outlineVariant, pillShape)
+            .border(
+                if (tokens.isBrutalist) effectiveBorder else GLASS_EDGE_WIDTH,
+                if (tokens.isBrutalist) MaterialTheme.colorScheme.outline
+                else if (useGlass && !reduceDynamicBlur) glassEdgeColor()
+                else MaterialTheme.colorScheme.outlineVariant,
+                effectiveShape,
+            )
             .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
     ) {
         if (tabWidthPx > 0f) {
@@ -291,8 +307,11 @@ fun FloatingBottomBar(
                         scaleX = 1f + lag * STRETCH
                         scaleY = 1f - lag * STRETCH * SQUASH
                     }
-                    .clip(pillShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    .clip(effectiveShape)
+                    .background(
+                        if (tokens.isBrutalist) tokens.brandAccent(MaterialTheme.colorScheme.surface).copy(alpha = 0.22f)
+                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    ),
             )
         }
 

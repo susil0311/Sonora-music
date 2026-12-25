@@ -272,16 +272,17 @@ fun HomeScreen(
     // LocalArtworkScrolling for why that is asked rather than provided.
     PausedWhileScrolling(listState) {
 
+    val homeTokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val ambientScheme = MaterialTheme.colorScheme
     val ambientDark = ambientScheme.background.luminance() < 0.5f
     val ambientArtwork = rememberArtworkAccent(currentSong?.thumbnailUrl)
-    val ambientBrand = MidnightTokens.brandAccent(ambientScheme.background)
+    val ambientBrand = homeTokens.brandAccent(ambientScheme.background)
     val glowAlphaPrimary = if (ambientDark) 0.14f else 0.08f
     val glowAlphaSecondary = if (ambientDark) 0.11f else 0.06f
 
     Box(
         modifier.drawBehind {
-            if (title != null) {
+            if (title != null && !homeTokens.isBrutalist) {
                 val r1 = size.width * 0.78f
                 val r2 = size.width * 0.65f
                 drawRect(
@@ -474,25 +475,32 @@ private fun HomeChipRow(
 
 @Composable
 private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val chipShape = tokens.fieldShape
     val fill by animateColorAsState(
-        if (selected) colors.primary else colors.surfaceContainerHigh.copy(alpha = 0.72f),
-        animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs),
+        if (selected) colors.primary else if (tokens.isBrutalist) colors.surface else colors.surfaceContainerHigh.copy(alpha = 0.72f),
+        animationSpec = if (reduced) snap() else tween(tokens.quickMotionMs),
         label = "chipFill",
     )
     val label by animateColorAsState(
         if (selected) colors.onPrimary else colors.onSurface,
-        animationSpec = if (reduced) snap() else tween(MidnightTokens.quickMotionMs),
+        animationSpec = if (reduced) snap() else tween(tokens.quickMotionMs),
         label = "chipLabel",
     )
-    val accentDot = MidnightTokens.brandAccent(colors.primary)
+    val accentDot = tokens.brandAccent(colors.primary)
+    val chipBorderColor = when {
+        tokens.isBrutalist -> colors.outline
+        selected -> Color.Transparent
+        else -> colors.outlineVariant.copy(alpha = 0.45f)
+    }
     // Keep a 48dp touch target around the smaller visual pill.
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .clip(ChipShape)
+            .clip(chipShape)
             .semantics { this.selected = selected }
             .clickable(
                 interactionSource = interaction,
@@ -506,13 +514,9 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
             modifier = Modifier
                 .pressScale(interaction, targetScale = 0.97f)
                 .heightIn(min = 32.dp)
-                .clip(ChipShape)
+                .clip(chipShape)
                 .background(fill)
-                .border(
-                    0.75.dp,
-                    if (selected) Color.Transparent else colors.outlineVariant.copy(alpha = 0.45f),
-                    ChipShape,
-                )
+                .border(tokens.borderWidth, chipBorderColor, chipShape)
                 .padding(horizontal = 13.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -521,7 +525,7 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
                 Box(
                     Modifier
                         .size(6.dp)
-                        .background(accentDot, CircleShape),
+                        .background(accentDot, if (tokens.isBrutalist) chipShape else CircleShape),
                 )
             }
             Text(

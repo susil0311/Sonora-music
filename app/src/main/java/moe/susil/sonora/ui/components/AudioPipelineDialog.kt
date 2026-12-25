@@ -311,18 +311,23 @@ fun AudioPipelineDialog(
                 verdict.startsWith("Unverified") -> Color(0xFF9EA2AB)
                 else -> Color(0xFFF59E0B)
             }
-            val bannerShape = RoundedCornerShape(14.dp)
+            val designTokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+            val bannerShape = if (designTokens.isBrutalist) designTokens.fieldShape else RoundedCornerShape(14.dp)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 10.dp)
                     .clip(bannerShape)
-                    .background(verdictColor.copy(alpha = 0.12f))
-                    .border(0.75.dp, verdictColor.copy(alpha = 0.34f), bannerShape)
+                    .background(verdictColor.copy(alpha = if (designTokens.isBrutalist) 0.16f else 0.12f))
+                    .border(
+                        if (designTokens.isBrutalist) designTokens.borderWidth else 0.75.dp,
+                        verdictColor.copy(alpha = if (designTokens.isBrutalist) 0.85f else 0.34f),
+                        bannerShape,
+                    )
                     .padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
-                Box(Modifier.size(7.dp).background(verdictColor, CircleShape))
+                Box(Modifier.size(7.dp).background(verdictColor, if (designTokens.isBrutalist) designTokens.fieldShape else CircleShape))
                 Spacer(Modifier.width(9.dp))
                 Text(
                     text = verdict,

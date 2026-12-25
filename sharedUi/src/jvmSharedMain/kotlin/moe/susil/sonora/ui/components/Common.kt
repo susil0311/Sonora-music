@@ -1,6 +1,7 @@
 package moe.susil.sonora.ui.components
 
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
@@ -907,9 +908,12 @@ fun SignInBanner(
         if (reduced) snap() else spring(stiffness = 900f),
         label = "signInScale",
     )
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val accent = MidnightTokens.brandAccent(colors.surfaceContainerHigh)
-    val bannerShape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val accent = tokens.brandAccent(colors.surfaceContainerHigh)
+    val bannerShape = tokens.cardShape
+    val shadowColor = tokens.shadowColor(colors.background)
+    val borderColor = if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = 0.55f)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -918,16 +922,25 @@ fun SignInBanner(
                 scaleX = scale
                 scaleY = scale
             }
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistHardShadow(tokens.hardShadowOffset, shadowColor, tokens.cardRadius)
+                } else mod
+            }
             .clip(bannerShape)
             .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        colors.surfaceContainerHigh,
-                        lerp(colors.surfaceContainerLow, accent, 0.14f),
-                    ),
-                ),
+                if (tokens.isBrutalist) {
+                    Brush.linearGradient(colors = listOf(colors.surface, colors.surface))
+                } else {
+                    Brush.linearGradient(
+                        colors = listOf(
+                            colors.surfaceContainerHigh,
+                            lerp(colors.surfaceContainerLow, accent, 0.14f),
+                        ),
+                    )
+                },
             )
-            .border(0.75.dp, colors.outlineVariant.copy(alpha = 0.55f), bannerShape)
+            .border(tokens.borderWidth, borderColor, bannerShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onSignIn),
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
@@ -940,8 +953,18 @@ fun SignInBanner(
             Spacer(Modifier.height(14.dp))
             Row(
                 Modifier
-                    .clip(CircleShape)
-                    .background(if (colors.background.luminance() < 0.5f) Color.White else colors.primary)
+                    .clip(tokens.pillShape)
+                    .background(
+                        when {
+                            tokens.isBrutalist -> accent
+                            colors.background.luminance() < 0.5f -> Color.White
+                            else -> colors.primary
+                        },
+                    )
+                    .then(
+                        if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, tokens.pillShape)
+                        else Modifier,
+                    )
                     .padding(start = 16.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -956,7 +979,12 @@ fun SignInBanner(
                     style = MaterialTheme.typography.titleMedium,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.W700,
-                    color = if (colors.background.luminance() < 0.5f) Color.Black else colors.onPrimary,
+                    color = when {
+                        tokens.isBrutalist && colors.background.luminance() < 0.5f -> Color(0xFF0B0B0B)
+                        tokens.isBrutalist -> Color.White
+                        colors.background.luminance() < 0.5f -> Color.Black
+                        else -> colors.onPrimary
+                    },
                 )
             }
         }
