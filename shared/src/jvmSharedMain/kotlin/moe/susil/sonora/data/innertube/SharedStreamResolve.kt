@@ -28,7 +28,6 @@ class SharedStreamResolve<K, V>(private val scope: CoroutineScope) {
                     work.invokeOnCompletion {
                         synchronized(lock) {
                             if (flights[key] === created) flights.remove(key)
-                            Unit
                         }
                     }
                     created

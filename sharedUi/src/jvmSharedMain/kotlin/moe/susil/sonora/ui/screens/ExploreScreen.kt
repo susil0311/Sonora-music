@@ -1,6 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
@@ -157,12 +159,28 @@ private fun MoodGenreCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = LocalDesignTokens.current
+    val shape = if (tokens.isBrutalist) tokens.cardShape else MOOD_CARD_SHAPE
+    val colors = MaterialTheme.colorScheme
     MoodGenreSleeve(
         item = item,
         modifier = modifier
             .aspectRatio(MOOD_CARD_ASPECT)
-            .clip(MOOD_CARD_SHAPE)
-            .border(0.75.dp, Color.White.copy(alpha = 0.09f), MOOD_CARD_SHAPE)
+            .let { mod ->
+                if (tokens.isBrutalist) {
+                    mod.brutalistHardShadow(
+                        tokens.hardShadowOffset,
+                        tokens.shadowColor(colors.background),
+                        tokens.cardRadius,
+                    )
+                } else mod
+            }
+            .clip(shape)
+            .border(
+                width = if (tokens.isBrutalist) tokens.borderWidth else 0.75.dp,
+                color = if (tokens.isBrutalist) colors.outline else Color.White.copy(alpha = 0.09f),
+                shape = shape,
+            )
             .clickable(onClick = onClick),
     )
 }

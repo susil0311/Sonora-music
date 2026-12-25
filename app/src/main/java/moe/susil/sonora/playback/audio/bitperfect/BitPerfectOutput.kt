@@ -299,6 +299,7 @@ internal object BitPerfectOutput {
                     allowFixedVolume = AppSettings.usbAllowFixedVolume.value,
                     softwareVolume = AppSettings.dacSoftwareVolume.value,
                     rememberedDb = UsbDirectDevices.rememberedVolume(device),
+                    rememberedThisSession = UsbDirectDevices.volumeSetThisSession(device.deviceId),
                 )
             }
         }

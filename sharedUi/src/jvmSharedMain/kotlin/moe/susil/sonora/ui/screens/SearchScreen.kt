@@ -478,7 +478,6 @@ private fun searchSections(rows: List<SearchResult>, filter: SearchFilter): List
                 BrowseType.ALBUM -> albums.add(row)
                 BrowseType.PLAYLIST -> playlists.add(row)
                 BrowseType.OTHER -> other.add(row)
-                else -> Unit
             }
         }
     }

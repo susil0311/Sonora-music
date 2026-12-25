@@ -1,8 +1,10 @@
 package moe.susil.sonora.ui.home
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +22,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +46,7 @@ import coil3.compose.AsyncImage
 import moe.susil.sonora.data.home.ArtistDial
 import moe.susil.sonora.data.home.DialEntry
 import moe.susil.sonora.data.home.SpeedDial
+import moe.susil.sonora.data.home.dialId
 import moe.susil.sonora.data.model.HomeShelf
 import moe.susil.sonora.data.model.ShelfItem
 import moe.susil.sonora.ui.theme.LocalDesignTokens
@@ -46,7 +54,8 @@ import moe.susil.sonora.ui.theme.brutalistHardShadow
 
 /**
  * Compact 3x3 Speed Dial and horizontal Artists dial ported from Laya.
- * Adapts cleanly to both Midnight Glass and Brutalist design styles.
+ * Supports pinning and removing tiles via long press, and adapts cleanly to
+ * both Midnight Glass and Brutalist design styles.
  */
 @Composable
 fun HomeDialSection(
@@ -56,9 +65,18 @@ fun HomeDialSection(
     newBadgeLabel: String,
     onItemClick: (ShelfItem) -> Unit,
     modifier: Modifier = Modifier,
+    pins: Set<String> = emptySet(),
+    hidden: Set<String> = emptySet(),
+    pinLabel: String = "Pin to dial",
+    unpinLabel: String = "Unpin from dial",
+    removeLabel: String = "Remove from dial",
+    onTogglePin: ((String) -> Unit)? = null,
+    onRemove: ((String) -> Unit)? = null,
 ) {
-    val speedEntries = remember(shelves) { SpeedDial.entries(shelves, limit = 9) }
-    val artists = remember(shelves) { ArtistDial.tiles(shelves) }
+    val speedEntries = remember(shelves, pins, hidden) {
+        SpeedDial.entries(shelves, pins = pins, hidden = hidden, limit = 9)
+    }
+    val artists = remember(shelves, hidden) { ArtistDial.tiles(shelves, hidden = hidden) }
     if (speedEntries.isEmpty() && artists.isEmpty()) return
 
     val tokens = LocalDesignTokens.current
@@ -91,7 +109,12 @@ fun HomeDialSection(
                             SpeedDialTile(
                                 entry = entry,
                                 newBadgeLabel = newBadgeLabel,
+                                pinLabel = pinLabel,
+                                unpinLabel = unpinLabel,
+                                removeLabel = removeLabel,
                                 onClick = { onItemClick(entry.item) },
+                                onTogglePin = onTogglePin?.let { cb -> { cb(entry.item.dialId) } },
+                                onRemove = onRemove?.let { cb -> { cb(entry.item.dialId) } },
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -170,16 +193,23 @@ fun HomeDialSection(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SpeedDialTile(
     entry: DialEntry,
     newBadgeLabel: String,
+    pinLabel: String,
+    unpinLabel: String,
+    removeLabel: String,
     onClick: () -> Unit,
+    onTogglePin: (() -> Unit)?,
+    onRemove: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val shape = if (tokens.isBrutalist) RoundedCornerShape(tokens.cardRadius) else RoundedCornerShape(12.dp)
+    var menuOpen by remember { mutableStateOf(false) }
     Box(
         modifier = modifier
             .aspectRatio(1f)
@@ -196,10 +226,14 @@ private fun SpeedDialTile(
             .background(colors.surfaceContainerHigh)
             .border(
                 width = if (tokens.isBrutalist) 1.5.dp else 0.75.dp,
-                color = if (tokens.isBrutalist) colors.outline else Color.White.copy(alpha = 0.1f),
+                color = if (entry.pinned) tokens.brandAccent(colors.surfaceContainerLow)
+                else if (tokens.isBrutalist) colors.outline else Color.White.copy(alpha = 0.1f),
                 shape = shape,
             )
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = if (onTogglePin != null || onRemove != null) ({ menuOpen = true }) else null,
+            ),
     ) {
         AsyncImage(
             model = entry.item.thumbnailUrl,
@@ -246,6 +280,32 @@ private fun SpeedDialTile(
                     .background(tokens.brandAccent(colors.surfaceContainerLow))
                     .padding(horizontal = 5.dp, vertical = 2.dp),
             )
+        } else if (entry.pinned) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(tokens.brandAccent(colors.surfaceContainerLow)),
+            )
+        }
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+        ) {
+            onTogglePin?.let { toggle ->
+                DropdownMenuItem(
+                    text = { Text(if (entry.pinned) unpinLabel else pinLabel) },
+                    onClick = { menuOpen = false; toggle() },
+                )
+            }
+            onRemove?.let { remove ->
+                DropdownMenuItem(
+                    text = { Text(removeLabel) },
+                    onClick = { menuOpen = false; remove() },
+                )
+            }
         }
     }
 }

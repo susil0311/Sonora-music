@@ -135,6 +135,8 @@ internal object UsbDirectDevices {
         }
     }
 
+    private val sessionVolumeIds = HashSet<Int>()
+
     @Synchronized
     fun rememberedVolume(device: UsbDevice): Double? {
         volumes[device.deviceId]?.let { return it }
@@ -145,9 +147,13 @@ internal object UsbDirectDevices {
     }
 
     @Synchronized
+    fun volumeSetThisSession(deviceId: Int): Boolean = deviceId in sessionVolumeIds
+
+    @Synchronized
     fun rememberVolume(deviceId: Int, key: String?, db: Double) {
         if (!db.isFinite()) return
         volumes[deviceId] = db
+        sessionVolumeIds += deviceId
         if (key == null) return
         volumePrefs?.edit()?.putFloat("db:$key", db.toFloat())?.apply()
     }

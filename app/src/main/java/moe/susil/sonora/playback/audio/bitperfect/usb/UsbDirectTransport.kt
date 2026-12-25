@@ -171,6 +171,7 @@ internal class UsbDirectTransport private constructor(
             allowFixedVolume: Boolean,
             softwareVolume: Boolean = false,
             rememberedDb: Double?,
+            rememberedThisSession: Boolean = false,
         ): UsbDirectTransport {
             val connection = manager.openDevice(device) ?: throw BitPerfectTransportException("cannot_open_usb")
             var handle = 0L
@@ -194,7 +195,11 @@ internal class UsbDirectTransport private constructor(
                     ?.let { feature -> runCatching { UsbVolume.Volume.open(control, feature) }.getOrNull() }
                 // Samples can only be scaled as PCM; DSD and DoP keep the hardware-or-fixed rule.
                 val soft = if (volume == null && softwareVolume && plan.format.encoding == UsbDescriptors.Encoding.PCM) {
-                    val start = rememberedDb?.let { minOf(it, SoftwareVolume.START_CAP_DB) } ?: SoftwareVolume.START_DB
+                    val start = when {
+                        rememberedDb == null -> SoftwareVolume.START_DB
+                        rememberedThisSession -> rememberedDb
+                        else -> minOf(rememberedDb, SoftwareVolume.START_CAP_DB)
+                    }
                     SoftwareVolume(plan.format.subslot, plan.format.bits, plan.format.channels, start)
                 } else {
                     null

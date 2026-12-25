@@ -82,9 +82,19 @@ internal object PreviewFeed {
         PreviewTaste.forget()
     }
 
+    private const val ON_DISK_METERED = 1
+
+    /** Set by SonoraApplication using ConnectivityManager.isActiveNetworkMetered. */
+    @Volatile
+    var isMetered: () -> Boolean = { false }
+
     private suspend fun fetchAhead() {
         combine(found, shown, ahead) { _, _, open ->
-            if (open != null) 0 else ON_DISK
+            when {
+                open != null -> 0
+                isMetered() -> ON_DISK_METERED
+                else -> ON_DISK
+            }
         }.collect { count ->
             for (item in unseen().take(count)) {
                 val id = item.song.videoId
@@ -165,6 +175,12 @@ internal object PreviewFeed {
                 incoming.update {
                     it + runCatching { PreviewSources.newReleases() }.getOrDefault(emptyList())
                         .map { s -> PreviewTaste.Candidate(s, PreviewSource.NEW, rank = 0.7) }
+                }
+            }
+            launch {
+                val mixes = runCatching { PreviewSources.youtubeMixes() }.getOrDefault(emptyList())
+                incoming.update {
+                    it + mixes.flatMap { (lane, songs) -> ranked(songs, PreviewSource.MIX, lane) }
                 }
             }
         }

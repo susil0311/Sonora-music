@@ -904,6 +904,10 @@ object AppSettings {
     val showPreviewTab = MutableStateFlow(true)
     /** Shows the Preview discovery banner card on the Home screen. */
     val showPreviewHomeCard = MutableStateFlow(true)
+    /** Tile IDs pinned to the top of the Home Speed Dial. */
+    val homeDialPins = MutableStateFlow<Set<String>>(emptySet())
+    /** Tile IDs removed/hidden from the Home Speed Dial and Artists dial. */
+    val homeDialHidden = MutableStateFlow<Set<String>>(emptySet())
 
     val localMusicSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
     val downloadedMusicSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
@@ -1519,6 +1523,8 @@ object AppSettings {
         showHomeDials.value = prefs.getBoolean(KEY_SHOW_HOME_DIALS, true)
         showPreviewTab.value = prefs.getBoolean(KEY_SHOW_PREVIEW_TAB, true)
         showPreviewHomeCard.value = prefs.getBoolean(KEY_SHOW_PREVIEW_HOME_CARD, true)
+        homeDialPins.value = prefs.getStringSet(KEY_HOME_DIAL_PINS, emptySet()).orEmpty().toSet()
+        homeDialHidden.value = prefs.getStringSet(KEY_HOME_DIAL_HIDDEN, emptySet()).orEmpty().toSet()
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
         downloadedMusicSort.value = readLocalMusicSort(KEY_DOWNLOADED_MUSIC_SORT)
         localMusicViewType.value = readLibraryViewType(KEY_LOCAL_MUSIC_VIEW_TYPE)
@@ -2701,6 +2707,24 @@ object AppSettings {
         prefs.edit().putString(KEY_PREVIEW_MEMORY, value).apply()
     }
 
+    fun toggleHomeDialPin(id: String) {
+        val current = homeDialPins.value
+        val next = if (id in current) current - id else current + id
+        homeDialPins.value = next
+        prefs.edit().putStringSet(KEY_HOME_DIAL_PINS, next).apply()
+    }
+
+    fun hideHomeDialItem(id: String) {
+        val nextHidden = homeDialHidden.value + id
+        homeDialHidden.value = nextHidden
+        val nextPins = homeDialPins.value - id
+        homeDialPins.value = nextPins
+        prefs.edit()
+            .putStringSet(KEY_HOME_DIAL_HIDDEN, nextHidden)
+            .putStringSet(KEY_HOME_DIAL_PINS, nextPins)
+            .apply()
+    }
+
     fun setLocalMusicSort(value: LocalMusicSort) {
         localMusicSort.value = value
         prefs.edit().putString(KEY_LOCAL_MUSIC_SORT, value.name).apply()
@@ -3168,6 +3192,8 @@ object AppSettings {
     private const val KEY_HIDE_AI_SONGS = "hide_ai_songs"
     private const val KEY_DAC_SOFTWARE_VOLUME = "dac_software_volume"
     private const val KEY_SHOW_HOME_DIALS = "show_home_dials"
+    private const val KEY_HOME_DIAL_PINS = "home_dial_pins"
+    private const val KEY_HOME_DIAL_HIDDEN = "home_dial_hidden"
     private const val KEY_SHOW_PREVIEW_TAB = "show_preview_tab"
     private const val KEY_SHOW_PREVIEW_HOME_CARD = "show_preview_home_card"
     private const val KEY_PREVIEW_MEMORY = "preview_memory"

@@ -122,6 +122,21 @@ internal object PreviewSources {
         videos + releases
     }
 
+    /** YouTube Music's Discover Mix and New Release Mix, each a lane of its own. */
+    suspend fun youtubeMixes(): List<Pair<String, List<Song>>> = coroutineScope {
+        YtMusicRepository.mixedForYouKeyed().getOrNull().orEmpty()
+            .filter { mix -> YOUTUBE_MIXES.any { mix.englishTitle.contains(it, ignoreCase = true) } && mix.item.browseId != null }
+            .map { mix ->
+                async {
+                    "mix:${mix.englishTitle}" to YtMusicRepository.browseSongs(mix.item.browseId!!).getOrNull()?.songs.orEmpty()
+                }
+            }
+            .awaitAll()
+            .filter { it.second.isNotEmpty() }
+    }
+
+    private val YOUTUBE_MIXES = listOf("discover mix", "new release mix")
+
     private var categories: ArrayDeque<MoodGenre>? = null
 
     @Volatile

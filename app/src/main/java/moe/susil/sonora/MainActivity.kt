@@ -4368,11 +4368,20 @@ private fun SonoraApp(
                                                 )
                                             }
                                             if (showHomeDials && currentHomeShelves.isNotEmpty()) {
+                                                val dialPins by AppSettings.homeDialPins.collectAsStateWithLifecycle()
+                                                val dialHidden by AppSettings.homeDialHidden.collectAsStateWithLifecycle()
                                                 moe.susil.sonora.ui.home.HomeDialSection(
                                                     shelves = currentHomeShelves,
                                                     speedDialTitle = stringResource(R.string.home_dial_speed_dial),
                                                     artistsTitle = stringResource(R.string.home_dial_artists),
                                                     newBadgeLabel = stringResource(R.string.home_dial_new),
+                                                    pins = dialPins,
+                                                    hidden = dialHidden,
+                                                    pinLabel = stringResource(R.string.home_dial_pin),
+                                                    unpinLabel = stringResource(R.string.home_dial_unpin),
+                                                    removeLabel = stringResource(R.string.home_dial_remove),
+                                                    onTogglePin = AppSettings::toggleHomeDialPin,
+                                                    onRemove = AppSettings::hideHomeDialItem,
                                                     onItemClick = { item ->
                                                         val song = shelfSong(item)
                                                         val browseId = item.browseId

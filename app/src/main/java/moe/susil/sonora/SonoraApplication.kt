@@ -132,6 +132,9 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         moe.susil.sonora.data.lyrics.LyricsPicks.install(java.io.File(filesDir, "lyrics_picks.tsv"))
         moe.susil.sonora.playback.ModelDownloads.install(java.io.File(filesDir, "models"))
         moe.susil.sonora.data.preview.PreviewReset.profileFile = java.io.File(filesDir, "preview_profile.tsv")
+        moe.susil.sonora.ui.screens.PreviewFeed.isMetered = {
+            getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered == true
+        }
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)

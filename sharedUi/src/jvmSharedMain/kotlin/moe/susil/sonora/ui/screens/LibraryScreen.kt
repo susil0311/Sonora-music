@@ -750,7 +750,7 @@ fun LibraryGridPage(
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (canCreate && onNewPlaylist != null && pins == null) {
+            if (canCreate && pins == null) {
                 item(key = "leading") {
                     if (gridView) {
                         Box(Modifier.padding(top = COLLECTION_GRID_ROW_GAP)) {
