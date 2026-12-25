@@ -421,6 +421,7 @@ import moe.susil.sonora.data.settings.SongSort
 import moe.susil.sonora.ui.onboarding.OnboardingScreen
 import moe.susil.sonora.ui.onboarding.rememberOnboardingReduceMotion
 import moe.susil.sonora.ui.onboarding.rememberOnboardingWelcomeCueController
+import moe.susil.sonora.ui.onboarding.WelcomeCueContinuation
 import moe.susil.sonora.ui.replay.ReplayScreen
 import moe.susil.sonora.ui.replay.cards
 import moe.susil.sonora.ui.replay.ReplayShareSheet
@@ -1359,6 +1360,10 @@ private fun SonoraApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+    // Keep the preview controller alive after onboarding leaves composition.
+    // It still stops when the activity pauses or is disposed.
+    val onboardingCue = rememberOnboardingWelcomeCueController()
+    val welcomeCueStartedAt by onboardingCue.startedAt.collectAsStateWithLifecycle()
     val privateRoomPlayback = partyState.inParty && isDeviceFileId(player.song?.videoId)
     var privatePlaybackConfirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     LaunchedEffect(partyState.code) {
@@ -1382,6 +1387,10 @@ private fun SonoraApp(
     val selectionPending = queueStartPending || boundedStartPending
     val playPauseBusy = player.isLoading || awaitingPartyStart || selectionPending
     val playPauseRequested = player.playRequested || selectionPending
+    // Regular playback (including buffering and room starts) always wins.
+    LaunchedEffect(playPauseRequested, player.isPlaying, partyState.inParty, welcomeCueStartedAt) {
+        if (playPauseRequested || player.isPlaying || partyState.inParty) onboardingCue.stop()
+    }
     // Listening in a party whose host has taken the controls. Read once here
     // and handed to every surface, so the player, the mini player and the glass
     // bar can never disagree about whether this device may drive the music.
@@ -5034,6 +5043,9 @@ private fun SonoraApp(
                         .fillMaxWidth()
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
                 ) {
+                    if (!onboardingVisible && welcomeCueStartedAt != null) {
+                        WelcomeCueContinuation(onStop = onboardingCue::stop)
+                    }
                     QueueActionNoticeHost(queueNotice)
                     // Liquid glass replaces the two stacked bars with the single
                     // component they are stacked to imitate: the now playing
@@ -5083,6 +5095,9 @@ private fun SonoraApp(
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    if (!onboardingVisible && welcomeCueStartedAt != null) {
+                        WelcomeCueContinuation(onStop = onboardingCue::stop)
+                    }
                     QueueActionNoticeHost(queueNotice)
                     Column(Modifier.fillMaxWidth().onSizeChanged {
                         persistentChromeHeight.intValue = it.height
@@ -6453,7 +6468,6 @@ private fun SonoraApp(
         // Keep the controller through the exit transition, then release its lifecycle observers.
         if (onboardingVisible) {
             val reduceOnboardingMotion = rememberOnboardingReduceMotion()
-            val onboardingCue = rememberOnboardingWelcomeCueController()
             AnimatedVisibility(
                 visibleState = onboardingShown,
                 enter = EnterTransition.None,

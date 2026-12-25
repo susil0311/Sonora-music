@@ -188,6 +188,14 @@ internal class OnboardingWelcomeCueController(
                         ramp(player, WELCOME_CUE_TARGET_VOLUME, WELCOME_CUE_FADE_IN_MILLIS)
                     }
 
+                    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                        // A noisy-route event (e.g. unplugging headphones) must
+                        // also dismiss the foreground continuation control.
+                        if (!playWhenReady && triggered && activePlayer === player) {
+                            releasePlayer(player)
+                        }
+                    }
+
                     override fun onPlayerError(error: PlaybackException) {
                         releasePlayer(player)
                     }
