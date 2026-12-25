@@ -66,6 +66,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import moe.susil.sonora.ui.theme.AuraMetrics
+import moe.susil.sonora.ui.theme.LocalAuraDesign
+import moe.susil.sonora.ui.theme.LocalAuraDisplayFamily
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Close
@@ -1114,6 +1117,8 @@ fun NowPlayingScreen(
     val hideVolumeBar by PlayerSettings.hideVolumeBar.collectAsStateWithLifecycle()
     val hidePlayerHandle by PlayerSettings.hidePlayerHandle.collectAsStateWithLifecycle()
     val disableBlendEffects by PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle()
+    val aura = LocalAuraDesign.current
+    val auraDisplayFamily = LocalAuraDisplayFamily.current
     val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     // The lyric slot above the scrubber: the tallest line it holds — titleMedium's
@@ -3973,7 +3978,7 @@ fun NowPlayingScreen(
                         // it docks.
                         fun sleeveShown(): Float = bannerShown() * dockT()
                         fun sleeveCorner(): Dp {
-                            val corner = 8.dp * (1f - sleeveShown())
+                            val corner = (if (aura) AuraMetrics.artworkRadius else 8.dp) * (1f - sleeveShown())
                             val t = dockT()
                             return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, dockGrowth(t))
                         }
@@ -4542,9 +4547,10 @@ fun NowPlayingScreen(
                                         MarqueeText(
                                             text = song.title,
                                             style = MaterialTheme.typography.titleLarge.copy(
-                                                fontSize = 22.sp,
-                                                lineHeight = 28.sp,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = if (aura) 26.sp else 22.sp,
+                                                lineHeight = if (aura) 32.sp else 28.sp,
+                                                fontFamily = if (aura) auraDisplayFamily else MaterialTheme.typography.titleLarge.fontFamily,
+                                                fontWeight = if (aura) FontWeight.Bold else FontWeight.SemiBold,
                                             ),
                                             color = Color.White,
                                             enabled = scrolling,

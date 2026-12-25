@@ -26,6 +26,15 @@ class MidnightThemeTest {
     }
 
     @Test
+    fun auraTransportAndAccentAreReadable() {
+        for (scheme in listOf(DarkColors, LightColors)) {
+            assertTrue(contrast(scheme.onPrimary, scheme.primary) >= 4.5f)
+            assertTrue(contrast(scheme.onSecondary, scheme.secondary) >= 4.5f)
+            assertTrue(contrast(scheme.onSurfaceVariant, scheme.surfaceContainerHigh) >= 4.5f)
+        }
+    }
+
+    @Test
     fun metadataReadsOnSettingsAndRoomSurfaces() {
         for (scheme in listOf(DarkColors, LightColors)) {
             for (surface in listOf(scheme.background, scheme.surface, scheme.surfaceContainer)) {

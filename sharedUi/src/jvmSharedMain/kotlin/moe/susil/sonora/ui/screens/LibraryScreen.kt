@@ -32,6 +32,11 @@ import org.jetbrains.compose.resources.pluralStringResource
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.AuraMetrics
+import moe.susil.sonora.ui.theme.LocalAuraDesign
+import moe.susil.sonora.ui.theme.LocalAuraDisplayFamily
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -190,7 +195,10 @@ fun LibraryScreen(
                 item(key = "library-title") {
                     Text(
                         text = stringResource(Res.string.library),
-                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold),
+                        style = if (LocalAuraDesign.current) MaterialTheme.typography.headlineLarge.copy(
+                            fontFamily = LocalAuraDisplayFamily.current, fontWeight = FontWeight.Bold,
+                            fontSize = 30.sp, lineHeight = 37.sp,
+                        ) else MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
                             .semantics { heading() },
@@ -313,6 +321,10 @@ private fun libraryLinkAccent(browseId: String?, fallback: Color, dark: Boolean)
  */
 @Composable
 private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
+    if (LocalAuraDesign.current && LocalDensity.current.fontScale <= 1.3f) {
+        AuraLibraryShortcuts(links, onClick)
+        return
+    }
     val colors = MaterialTheme.colorScheme
     val dark = colors.background.luminance() < 0.5f
     val haptics = rememberHaptics()
@@ -359,6 +371,54 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                 modifier = Modifier.padding(start = 65.dp, end = 14.dp),
                 thickness = 0.5.dp, color = colors.outlineVariant.copy(alpha = 0.55f),
             )
+        }
+    }
+}
+
+/** Direct access to library destinations in a compact, independent tile layout. */
+@Composable
+private fun AuraLibraryShortcuts(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = rememberHaptics()
+    val dark = colors.background.luminance() < 0.5f
+    val shape = RoundedCornerShape(AuraMetrics.heroRadius)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER)
+        .padding(top = 4.dp, bottom = MidnightTokens.shelfSpacing)) {
+        val columns = if (maxWidth >= 600.dp) 3 else if (maxWidth >= 280.dp) 2 else 1
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            links.chunked(columns).forEach { group ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    group.forEach { link ->
+                        val tint = libraryLinkAccent(link.item.browseId, colors.primary, dark)
+                        Column(
+                            Modifier.weight(1f)
+                                .heightIn(min = 112.dp)
+                                .clip(shape)
+                                .background(colors.surfaceContainerLow)
+                                .border(0.75.dp, colors.outlineVariant, shape)
+                                .clickable(role = Role.Button) { haptics.play(Haptic.Tap); onClick(link.item) }
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(Modifier.size(32.dp).background(tint.copy(alpha = 0.14f), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center) {
+                                if (link.logo != null) {
+                                    Icon(painterResource(link.logo), null, tint = colors.onSurface, modifier = Modifier.size(20.dp))
+                                } else {
+                                    Icon(link.icon, null, tint = tint, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            Text(link.item.title, style = MaterialTheme.typography.titleMedium,
+                                color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (link.item.subtitle.isNotBlank()) {
+                                Text(link.item.subtitle, style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
         }
     }
 }
@@ -665,13 +725,15 @@ private fun LibrarySearchField(
     modifier: Modifier = Modifier,
 ) {
     val focus = LocalFocusManager.current
+    val aura = LocalAuraDesign.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .heightIn(min = if (aura) 48.dp else 44.dp)
+            .clip(RoundedCornerShape(if (aura) 16.dp else 8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
+            .then(if (aura) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)) else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Icon(
@@ -814,8 +876,8 @@ private fun LibraryCollectionRow(
         Box(
             modifier = Modifier
                 .size(ROW_ART)
-                .clip(RoundedCornerShape(4.dp))
-                .thumbnailBorder(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(if (LocalAuraDesign.current) 12.dp else 4.dp))
+                .thumbnailBorder(RoundedCornerShape(if (LocalAuraDesign.current) 12.dp else 4.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             AsyncImage(
@@ -879,7 +941,7 @@ private fun LibraryNewPlaylistRow(onClick: () -> Unit) {
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(ROW_ART)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(if (LocalAuraDesign.current) 12.dp else 4.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Icon(

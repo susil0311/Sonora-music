@@ -1,6 +1,7 @@
 package moe.susil.sonora.ui.components
 
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.AuraMetrics
 import moe.susil.sonora.R
 
 import androidx.compose.foundation.background
@@ -98,13 +99,13 @@ private val GLYPH_SIZE = 32.dp
 private val TRANSPORT_GAP = 4.dp
 
 /** Vertical space around the transport controls. */
-private val ROW_PADDING_VERTICAL = 6.dp
+private val ROW_PADDING_VERTICAL = 7.dp
 
 /** Room for the artwork and trailing transport near the rounded card edges. */
 private val ROW_PADDING_HORIZONTAL = 12.dp
 
 /** Match the shared artwork treatment. */
-private val ART_CORNER = MidnightTokens.thumbnailRadius
+private val ART_CORNER = AuraMetrics.miniPlayerArtworkRadius
 
 /** Distance that makes a horizontal drag an intentional track change. */
 private val TRACK_SWIPE_THRESHOLD = 72.dp
@@ -317,7 +318,7 @@ internal fun Modifier.playerDockArt(dock: PlayerDock?, corner: Dp): Modifier {
 }
 
 /** The mini player's cover for a music video: 16:9 at the cover's 40dp height. */
-private val VIDEO_ART_WIDTH = 71.dp
+private val VIDEO_ART_WIDTH = 82.dp
 
 /** Frosted mini player that rides just above the floating tab bar. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
@@ -354,8 +355,8 @@ fun MiniPlayer(
         active = animationsActive && !isLoading,
         reduceMotion = reduceAnimation || lightweightMotion,
     )
-    // Restore the original adaptive capsule radius.
-    val shape = RoundedCornerShape(percent = 50)
+    // A compact rectangular dock with a separate, clear transport action.
+    val shape = RoundedCornerShape(AuraMetrics.miniPlayerRadius)
     Box(
         modifier = modifier
             .padding(horizontal = BAR_GUTTER)
@@ -403,13 +404,13 @@ fun MiniPlayer(
             // mini player does, rather than cropped into the square cover.
             val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
             val artWidth by animateDpAsState(
-                targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else MidnightTokens.miniPlayerArtworkSize,
+                targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else AuraMetrics.miniPlayerArtwork,
                 animationSpec = if (reduceAnimation || !animationsActive) snap() else tween(if (lightweightMotion) 120 else 180),
                 label = "miniArtWidth",
             )
             Box(
                 modifier = Modifier
-                    .size(width = artWidth, height = MidnightTokens.miniPlayerArtworkSize)
+                    .size(width = artWidth, height = AuraMetrics.miniPlayerArtwork)
                     .playerDockArt(dock, ART_CORNER)
                     .clip(RoundedCornerShape(ART_CORNER))
                     .thumbnailBorder(RoundedCornerShape(ART_CORNER))
@@ -457,11 +458,13 @@ fun MiniPlayer(
                     onPlayPause()
                 },
                 enabled = transportEnabled,
-                modifier = Modifier.size(GLYPH_SLOT),
+                modifier = Modifier.size(GLYPH_SLOT)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (transportEnabled) 1f else 0.45f)),
             ) {
                 if (showLoading) {
                     PlaybackLoadingGlyph(
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = MaterialTheme.colorScheme.onPrimary,
                         size = 22.dp,
                         strokeWidth = 2.dp,
                         actionLabel = actionLabel.takeIf { transportEnabled },
@@ -474,7 +477,7 @@ fun MiniPlayer(
                         playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
                         pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
                         contentDescription = actionLabel,
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(GLYPH_SIZE),
                     )
                 }

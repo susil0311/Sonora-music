@@ -1,6 +1,10 @@
 package moe.susil.sonora.ui.screens
 
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.AuraMetrics
+import moe.susil.sonora.ui.theme.LocalAuraDesign
+import moe.susil.sonora.ui.theme.LocalAuraDisplayFamily
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.snap
 import moe.susil.sonora.ui.components.trackArtSize
@@ -94,6 +98,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -634,11 +639,24 @@ private fun RecentShelf(
     Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
         RecentSectionHeader(title = localizeShelfTitle(shelf.title))
         val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
-        val columns = remember(shelf.items) { shelf.items.chunked(RECENT_TRACKS_PER_COLUMN) }
-        val columnKeys = remember(shelf.items) {
-            shelfCardKeys(shelf.items).chunked(RECENT_TRACKS_PER_COLUMN).map { it.first() }
+        val featured = LocalAuraDesign.current && LocalDensity.current.fontScale <= 1.3f && (LocalHomeDisplay.current and 1) == 0 &&
+            shelf.title.equals(RECENTS_TITLE, ignoreCase = true) && shelf.items.isNotEmpty()
+        if (featured) {
+            val item = shelf.items.first()
+            AuraRecentCard(
+                item = item,
+                onClick = { onItemClick(item) },
+                onLongPress = onItemLongPress?.let { action -> { action(item) } },
+                isCurrent = isCurrentItem(item),
+                isPlaying = isCurrentItem(item) && isPlaying,
+            )
         }
-        BoxWithConstraints {
+        val remaining = remember(shelf.items, featured) { if (featured) shelf.items.drop(1) else shelf.items }
+        val columns = remember(remaining) { remaining.chunked(RECENT_TRACKS_PER_COLUMN) }
+        val columnKeys = remember(remaining) {
+            shelfCardKeys(remaining).chunked(RECENT_TRACKS_PER_COLUMN).map { it.first() }
+        }
+        if (remaining.isNotEmpty()) BoxWithConstraints {
             val columnWidth = trackColumnWidth(maxWidth)
             ShelfRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -664,6 +682,51 @@ private fun RecentShelf(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AuraRecentCard(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)?,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    val family = LocalAuraDisplayFamily.current
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(AuraMetrics.heroRadius)
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER)
+            .padding(bottom = 12.dp)
+            .clip(shape)
+            .background(colors.surfaceContainerHigh)
+            .border(1.dp, colors.outlineVariant, shape)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress, interactionSource = interaction)
+            .contextClick(onLongPress)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(96.dp).clip(RoundedCornerShape(AuraMetrics.artworkRadius))
+            .background(colors.surfaceVariant)) {
+            AsyncImage(model = item.thumbnailUrl.artworkAt(CARD_ART_PX), contentDescription = null,
+                contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(item.title, style = MaterialTheme.typography.titleLarge.copy(
+                fontFamily = family, fontWeight = FontWeight.Bold,
+            ), color = colors.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(item.subtitle, style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null,
+                tint = MidnightTokens.brandAccent(colors.surfaceContainerHigh),
+                modifier = Modifier.size(20.dp))
+        }
+        if (onLongPress != null) RowMoreButton(onClick = onLongPress)
     }
 }
 
@@ -780,6 +843,8 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
         // Keep the logo, title and Replay together beside the profile actions.
         val widthRatio = if (replayYear == null) 5f else 8.5f
         val brandColor = MaterialTheme.colorScheme.onBackground
+        val aura = LocalAuraDesign.current
+        val auraFamily = LocalAuraDisplayFamily.current
         val size = with(LocalDensity.current) {
             style.fontSize.toDp().coerceAtMost(minOf(height * 0.65f, maxWidth / widthRatio))
         }
@@ -803,7 +868,7 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
                     contentDescription = null,
                     modifier = logoModifier.fillMaxSize(),
                     // A single theme-aware monochrome mark matches the wordmark.
-                    colorFilter = ColorFilter.tint(brandColor),
+                    colorFilter = ColorFilter.tint(if (aura) MidnightTokens.brandAccent(MaterialTheme.colorScheme.background) else brandColor),
                 )
                 if (capTap != null) {
                     // The brim belongs above the upper orbit, not across its face.
@@ -819,7 +884,10 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
             Text(
                 text = title,
                 style = with(LocalDensity.current) {
-                    style.copy(fontSize = wordmarkSize.toSp(), lineHeight = (wordmarkSize * 1.2f).toSp())
+                    style.copy(fontSize = wordmarkSize.toSp(), lineHeight = (wordmarkSize * 1.2f).toSp(),
+                        fontFamily = if (aura) auraFamily ?: style.fontFamily else style.fontFamily,
+                        fontStyle = if (aura) FontStyle.Normal else style.fontStyle,
+                    )
                 },
                 color = brandColor,
                 maxLines = 1,
@@ -841,11 +909,13 @@ private fun HomeGreeting(
     family: FontFamily?,
     modifier: Modifier,
 ) {
+    val aura = LocalAuraDesign.current
+    val auraFamily = LocalAuraDisplayFamily.current
     val greetingStyle = MaterialTheme.typography.headlineMedium.copy(
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        fontFamily = family ?: MaterialTheme.typography.headlineMedium.fontFamily,
-        fontWeight = if (family == null) FontWeight.Bold else FontWeight.Medium,
+        fontSize = if (aura) 30.sp else 24.sp,
+        lineHeight = if (aura) 37.sp else 30.sp,
+        fontFamily = if (aura) auraFamily ?: family else family ?: MaterialTheme.typography.headlineMedium.fontFamily,
+        fontWeight = if (aura || family == null) FontWeight.Bold else FontWeight.Medium,
     )
     val greetings = stringArrayResource(
         when (hour) {
@@ -876,15 +946,16 @@ private fun HomeGreeting(
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
-            .padding(top = 8.dp, bottom = 10.dp),
+            .padding(top = if (aura) 12.dp else 8.dp, bottom = if (aura) 16.dp else 10.dp),
     ) {
         val maxWidthPx = constraints.maxWidth
         val resolvedName = resolveHomeGreetingName(greetingName) { full ->
             textMeasurer.measure(
                 text = styledGreeting(full),
                 style = greetingStyle,
-                maxLines = 1,
-            ).size.width <= maxWidthPx
+                maxLines = if (aura) 2 else 1,
+                constraints = if (aura) Constraints(maxWidth = maxWidthPx) else Constraints(),
+            ).let { !it.hasVisualOverflow && it.size.width <= maxWidthPx }
         }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
@@ -906,7 +977,10 @@ private fun HomeGreeting(
 /** Editorial shelf headings from the Midnight type scale. */
 @Composable
 private fun largeSectionTitleStyle(): TextStyle =
-    MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
+    if (LocalAuraDesign.current) MaterialTheme.typography.titleLarge.copy(
+        fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold,
+        fontFamily = LocalAuraDisplayFamily.current,
+    ) else MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
 
 /** Consistent shelf hierarchy, with a separate labeled action when available. */
 @Composable

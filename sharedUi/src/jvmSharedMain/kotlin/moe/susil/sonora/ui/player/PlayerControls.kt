@@ -70,6 +70,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import moe.susil.sonora.ui.theme.LocalAuraDesign
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -704,9 +705,10 @@ internal fun TransportRow(
 ) {
     val showLoading = shouldShowPlaybackLoading(isLoading, isPlaying, allowWhileLoading)
     // The original free-standing glyph, with the same generous touch bounds.
-    val playSize = if (compact) 58.dp else 74.dp
-    val playTouch = if (compact) 76.dp else 92.dp
-    val skipSize = if (compact) 40.dp else 45.dp
+    val aura = LocalAuraDesign.current
+    val playSize = if (compact) 58.dp else if (aura) 65.dp else 74.dp
+    val playTouch = if (compact) 76.dp else if (aura) 88.dp else 92.dp
+    val skipSize = if (compact) 40.dp else if (aura) 42.dp else 45.dp
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation || lightweightMotion)

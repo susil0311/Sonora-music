@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import moe.susil.sonora.ui.theme.AuraMetrics
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -123,7 +124,7 @@ fun GlassNavBar(
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
-    val pillShape = remember { RoundedCornerShape(percent = 50) }
+    val pillShape = remember { RoundedCornerShape(AuraMetrics.navigationRadius) }
     val contentColor = glassContentColor()
     val selectedColor = contentColor
     val unselectedColor = contentColor.copy(alpha = 0.65f)
@@ -213,6 +214,12 @@ fun GlassNavBar(
         // Modifier.shadow on top of that is a second offscreen layer and a
         // second shadow render for each of them — three at rest, six mid-fold,
         // paying twice for a shadow you can only see once.
+        shapes = FloatingTabBarDefaults.shapes(
+            tabBarShape = pillShape,
+            tabShape = RoundedCornerShape(14.dp),
+            accessoryShape = pillShape,
+            standaloneTabShape = pillShape,
+        ),
         elevations = FloatingTabBarDefaults.elevations(
             inlineElevation = 0.dp,
             expandedElevation = 0.dp,

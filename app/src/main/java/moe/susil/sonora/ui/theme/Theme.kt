@@ -9,6 +9,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -27,37 +28,37 @@ import moe.susil.sonora.data.settings.AppFont
 // spots (Replay's rank badge) that want that specific red regardless of theme.
 val AccentRed = Color(0xFFFA2D48)
 
-// Midnight: neutral ink and ivory let album art supply the expressive colour.
+// Aura: near-black canvas, warm ivory type and a restrained Sonora rose accent.
 internal val DarkColors = darkColorScheme(
     primary = Color(0xFFF5F3EF),
     onPrimary = Color(0xFF101012),
     primaryContainer = Color(0xFF38383F),
     onPrimaryContainer = Color(0xFFF5F3EF),
     inversePrimary = Color(0xFF45454D),
-    secondary = Color(0xFFDAC8B4),
-    onSecondary = Color(0xFF2D251F),
-    secondaryContainer = Color(0xFF40372F),
-    onSecondaryContainer = Color(0xFFF3E4D3),
+    secondary = Color(0xFFF2A4B7),
+    onSecondary = Color(0xFF321821),
+    secondaryContainer = Color(0xFF43252E),
+    onSecondaryContainer = Color(0xFFFFDEE6),
     tertiary = Color(0xFFBFC9C6),
     onTertiary = Color(0xFF25322F),
     tertiaryContainer = Color(0xFF354340),
     onTertiaryContainer = Color(0xFFE1E9E6),
-    background = Color(0xFF0D0D0F),
+    background = Color(0xFF08080A),
     onBackground = Color(0xFFF5F3EF),
-    surface = Color(0xFF17171A),
+    surface = Color(0xFF131316),
     onSurface = Color(0xFFF5F3EF),
-    surfaceVariant = Color(0xFF232327),
-    onSurfaceVariant = Color(0xFFA6A6AD),
+    surfaceVariant = Color(0xFF202026),
+    onSurfaceVariant = Color(0xFFB5B4BE),
     surfaceDim = Color(0xFF111113),
     surfaceBright = Color(0xFF38383F),
-    surfaceContainerLowest = Color(0xFF0D0D0F),
-    surfaceContainerLow = Color(0xFF17171A),
-    surfaceContainer = Color(0xFF1C1C20),
-    surfaceContainerHigh = Color(0xFF28282D),
+    surfaceContainerLowest = Color(0xFF08080A),
+    surfaceContainerLow = Color(0xFF131316),
+    surfaceContainer = Color(0xFF1A1A20),
+    surfaceContainerHigh = Color(0xFF24242C),
     surfaceContainerHighest = Color(0xFF38383F),
     surfaceTint = Color(0xFFF5F3EF),
     outline = Color(0xFF55555D),
-    outlineVariant = Color(0xFF38383F),
+    outlineVariant = Color(0xFF303039),
     inverseSurface = Color(0xFFF5F3EF),
     inverseOnSurface = Color(0xFF202024),
 )
@@ -110,11 +111,11 @@ internal val LightColors = lightColorScheme(
     inverseOnSurface = Color(0xFFF6F4F0),
 )
 
-private val MidnightShapes = Shapes(
+private val AuraShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(MidnightTokens.thumbnailRadius),
-    medium = RoundedCornerShape(MidnightTokens.artworkRadius),
-    large = RoundedCornerShape(MidnightTokens.cardRadius),
+    medium = RoundedCornerShape(AuraMetrics.artworkRadius),
+    large = RoundedCornerShape(AuraMetrics.heroRadius),
     extraLarge = RoundedCornerShape(MidnightTokens.sheetRadius),
 )
 
@@ -251,6 +252,8 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
     labelSmall = labelSmall.copy(fontFamily = family),
 )
 
+private val AuraDisplayFamily = FontFamily(Font(R.font.pass_manrope))
+
 @Composable
 fun SonoraTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -265,13 +268,19 @@ fun SonoraTheme(
             darkTheme -> DarkColors
             else -> LightColors
         },
-        shapes = MidnightShapes,
+        shapes = AuraShapes,
         typography = when {
             isPersian -> VazirmatnTypography
             font == AppFont.LEGACY -> LegacyTypography
             else -> SonoraTypography
         },
-        content = content,
+        content = {
+            CompositionLocalProvider(
+                LocalAuraDesign provides true,
+                LocalAuraDisplayFamily provides AuraDisplayFamily,
+                content = content,
+            )
+        },
     )
 }
 

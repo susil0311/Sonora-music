@@ -1,6 +1,7 @@
 package moe.susil.sonora.ui.components
 
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.AuraMetrics
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
@@ -190,8 +191,9 @@ fun FloatingBottomBar(
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
 ) {
-    val pillShape = RoundedCornerShape(percent = 50)
+    val pillShape = RoundedCornerShape(AuraMetrics.navigationRadius)
     val container = MaterialTheme.colorScheme.surface
+    val indicatorColor = MidnightTokens.brandAccent(container)
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -273,13 +275,14 @@ fun FloatingBottomBar(
         if (tabWidthPx > 0f) {
             Box(
                 modifier = Modifier
-                    .width(with(density) { tabWidthPx.toDp() })
-                    .height(with(density) { rowSize.height.toDp() })
+                    .align(Alignment.BottomStart)
+                    .width(with(density) { (tabWidthPx * 0.42f).toDp() })
+                    .height(3.dp)
                     .graphicsLayer {
                         // Defer frame-by-frame reads to the layer instead of
                         // recomposing the entire navigation bar during motion.
                         val offset = animatedPillOffset.value
-                        translationX = offset
+                        translationX = offset + tabWidthPx * 0.29f
                         val lag = if (!lightweightMotion && tabStepPx > 0f) {
                             (abs(pillTargetPx - offset) / tabStepPx).coerceIn(0f, 1f)
                         } else 0f
@@ -288,17 +291,18 @@ fun FloatingBottomBar(
                         // a leading edge that ran ahead of the glyph it is
                         // meant to be behind would read as two things moving,
                         // not one thing stretching.
-                        scaleX = 1f + lag * STRETCH
-                        scaleY = 1f - lag * STRETCH * SQUASH
+                        scaleX = 1f + lag * 0.22f
+                        scaleY = 1f
                     }
-                    .clip(pillShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    .clip(RoundedCornerShape(50))
+                    .background(indicatorColor),
             )
         }
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(bottom = 5.dp)
                 .onSizeChanged { rowSize = it }
                 .pointerInput(Unit) {
                     // Every drag measures from the tab selected when it starts.
@@ -382,7 +386,7 @@ private fun BottomBarItem(
     // The same spring the indicator rides, so the glyph arriving and the glass
     // arriving are one movement rather than two that nearly agree.
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1.08f else 1f,
+        targetValue = if (selected) 1.03f else 1f,
         animationSpec = glassSpec,
         label = "tabScale",
     )
@@ -401,7 +405,7 @@ private fun BottomBarItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(RoundedCornerShape(14.dp))
             .semantics {
                 this.selected = selected
                 this.role = Role.Tab
