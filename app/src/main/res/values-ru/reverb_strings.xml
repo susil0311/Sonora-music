@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">Реверберация</string>
+    <string name="sonora_reverb_subtitle">Добавить ощущение пространства</string>
+    <string name="sonora_reverb_room">Комната</string>
+    <string name="sonora_reverb_hall">Зал</string>
+    <string name="sonora_reverb_plate">Пластина</string>
+    <string name="sonora_reverb_cathedral">Собор</string>
+    <string name="sonora_reverb_decay">Затухание</string>
+    <string name="sonora_reverb_predelay">Предзадержка</string>
+    <string name="sonora_reverb_damping">Демпфирование</string>
+    <string name="sonora_reverb_mix">Доля эффекта</string>
+    <string name="sonora_reverb_width">Ширина стерео</string>
+    <string name="sonora_reverb_reset">Сбросить реверберацию</string>
+</resources>

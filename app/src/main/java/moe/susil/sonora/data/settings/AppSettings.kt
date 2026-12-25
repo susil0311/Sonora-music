@@ -24,6 +24,7 @@ import moe.susil.sonora.data.sources.SourceKind
 import moe.susil.sonora.playback.AutoMixVisualFeed
 import moe.susil.sonora.playback.EqLayout
 import moe.susil.sonora.playback.EqualizerPreset
+import moe.susil.sonora.playback.ReverbSettings
 import moe.susil.sonora.ui.player.AutoMixArtworkPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -471,6 +472,8 @@ object AppSettings {
      * and lose nothing.
      */
     val equalizerEnabled = MutableStateFlow(false)
+    val reverbEnabled = MutableStateFlow(false)
+    val reverbSettings = MutableStateFlow(ReverbSettings.DEFAULT)
 
     /** Which tab is driving it. */
     val equalizerMode = MutableStateFlow(EqualizerMode.DYNAMIC)
@@ -1350,6 +1353,8 @@ object AppSettings {
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
+        reverbEnabled.value = prefs.getBoolean(KEY_REVERB_ENABLED, false)
+        reverbSettings.value = ReverbSettings.decode(prefs.getString(KEY_REVERB_SETTINGS, null))
         equalizerMode.value = runCatching {
             EqualizerMode.valueOf(prefs.getString(KEY_EQ_MODE, null) ?: EqualizerMode.DYNAMIC.name)
         }.getOrDefault(EqualizerMode.DYNAMIC)
@@ -1801,6 +1806,16 @@ object AppSettings {
     fun setSpatialAudio(value: Boolean) {
         spatialAudio.value = value
         prefs.edit().putBoolean(KEY_SPATIAL_AUDIO, value).apply()
+    }
+
+    fun setReverbEnabled(value: Boolean) {
+        reverbEnabled.value = value
+        prefs.edit().putBoolean(KEY_REVERB_ENABLED, value).apply()
+    }
+
+    fun setReverbSettings(value: ReverbSettings) {
+        reverbSettings.value = value.clamped()
+        prefs.edit().putString(KEY_REVERB_SETTINGS, reverbSettings.value.encode()).apply()
     }
 
     fun setEqualizerEnabled(value: Boolean) {
@@ -3008,6 +3023,8 @@ object AppSettings {
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"
     private const val KEY_SPATIAL_AUDIO = "spatial_audio"
     private const val KEY_EQ_ENABLED = "equalizer_enabled"
+    private const val KEY_REVERB_ENABLED = "reverb_enabled"
+    private const val KEY_REVERB_SETTINGS = "reverb_settings"
     private const val KEY_EQ_MODE = "equalizer_mode"
     private const val KEY_EQ_TONE_X = "equalizer_tone_x"
     private const val KEY_EQ_TONE_Y = "equalizer_tone_y"

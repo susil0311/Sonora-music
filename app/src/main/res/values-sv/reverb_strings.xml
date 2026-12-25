@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">Efterklang</string>
+    <string name="sonora_reverb_subtitle">Lägg till rumskänsla i ljudet</string>
+    <string name="sonora_reverb_room">Rum</string>
+    <string name="sonora_reverb_hall">Sal</string>
+    <string name="sonora_reverb_plate">Platta</string>
+    <string name="sonora_reverb_cathedral">Katedral</string>
+    <string name="sonora_reverb_decay">Avklingning</string>
+    <string name="sonora_reverb_predelay">Fördröjning</string>
+    <string name="sonora_reverb_damping">Dämpning</string>
+    <string name="sonora_reverb_mix">Effektmix</string>
+    <string name="sonora_reverb_width">Stereobredd</string>
+    <string name="sonora_reverb_reset">Återställ efterklang</string>
+</resources>

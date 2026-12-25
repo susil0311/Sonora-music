@@ -4,6 +4,7 @@ import android.util.Log
 import moe.susil.sonora.BuildConfig
 import moe.susil.sonora.playback.EqualizerProcessor
 import moe.susil.sonora.playback.KaraokeProcessor
+import moe.susil.sonora.playback.ReverbProcessor
 import moe.susil.sonora.playback.LoudnessProcessor
 import moe.susil.sonora.playback.SpatialAudioProcessor
 import moe.susil.sonora.playback.TransitionFilterProcessor
@@ -12,7 +13,7 @@ import moe.susil.sonora.playback.TransitionFilterProcessor
  * Composite DSP chain executing Sonora's custom audio processors in their canonical sequence:
  *
  * AudioBlock(Float32) -> KaraokeProcessor -> SpatialAudioProcessor -> EqualizerProcessor
- *   -> TransitionFilterProcessor -> LoudnessProcessor -> AudioBlock(Float32)
+ *   -> ReverbProcessor -> TransitionFilterProcessor -> LoudnessProcessor -> AudioBlock(Float32)
  *
  * Operates purely on in-place Float32 audio blocks without intermediate fixed-point quantization,
  * preserving full dynamic range and headroom.
@@ -39,6 +40,7 @@ class DspChain(
     val loudness: LoudnessProcessor = LoudnessProcessor(),
     /** First: the vocal mask was computed from the track as decoded, before any shaping. */
     val karaoke: KaraokeProcessor = KaraokeProcessor(),
+    val reverb: ReverbProcessor = ReverbProcessor(),
 ) : FloatAudioProcessor {
 
     private var currentSampleRate: Int = 0
@@ -49,6 +51,7 @@ class DspChain(
         karaoke.configure(sampleRate, channelCount)
         spatial.configure(sampleRate, channelCount)
         equalizer.configure(sampleRate, channelCount)
+        reverb.configure(sampleRate, channelCount)
         transition.configure(sampleRate, channelCount)
         loudness.configure(sampleRate, channelCount)
     }
@@ -85,6 +88,7 @@ class DspChain(
         karaoke.process(block)
         spatial.process(block)
         equalizer.process(block)
+        reverb.process(block.samples, block.sampleCount)
         transition.process(block)
         // The equaliser leaves its overs in place for the stages after it to
         // see; the loudness stage's limiter is what catches whatever survives.
@@ -95,7 +99,7 @@ class DspChain(
             spatialEnabled = spatial.enabled,
             transitionFiltering = transition.isFiltering,
             echoEngaged = transition.isEchoing,
-        )
+        ) || reverb.isActive
 
         loudness.process(block)
     }
@@ -105,6 +109,7 @@ class DspChain(
         karaoke.flush()
         spatial.flush()
         equalizer.flush()
+        reverb.reset()
         transition.flush()
         loudness.flush()
     }
@@ -114,6 +119,7 @@ class DspChain(
         karaoke.reset()
         spatial.reset()
         equalizer.reset()
+        reverb.reset()
         transition.reset()
         loudness.reset()
     }

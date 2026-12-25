@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">리버브</string>
+    <string name="sonora_reverb_subtitle">재생음에 공간감 추가</string>
+    <string name="sonora_reverb_room">방</string>
+    <string name="sonora_reverb_hall">홀</string>
+    <string name="sonora_reverb_plate">플레이트</string>
+    <string name="sonora_reverb_cathedral">대성당</string>
+    <string name="sonora_reverb_decay">감쇠 시간</string>
+    <string name="sonora_reverb_predelay">프리 딜레이</string>
+    <string name="sonora_reverb_damping">댐핑</string>
+    <string name="sonora_reverb_mix">효과 혼합</string>
+    <string name="sonora_reverb_width">스테레오 폭</string>
+    <string name="sonora_reverb_reset">리버브 초기화</string>
+</resources>

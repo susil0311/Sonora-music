@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">リバーブ</string>
+    <string name="sonora_reverb_subtitle">再生音に空間の広がりを追加</string>
+    <string name="sonora_reverb_room">ルーム</string>
+    <string name="sonora_reverb_hall">ホール</string>
+    <string name="sonora_reverb_plate">プレート</string>
+    <string name="sonora_reverb_cathedral">大聖堂</string>
+    <string name="sonora_reverb_decay">減衰時間</string>
+    <string name="sonora_reverb_predelay">プリディレイ</string>
+    <string name="sonora_reverb_damping">ダンピング</string>
+    <string name="sonora_reverb_mix">エフェクト量</string>
+    <string name="sonora_reverb_width">ステレオ幅</string>
+    <string name="sonora_reverb_reset">リバーブをリセット</string>
+</resources>

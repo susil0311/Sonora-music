@@ -404,6 +404,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Completed hits are retained for the playing track so choosing one is instant. */
     private val lyricsProviderResults = ConcurrentHashMap<LyricsSource, LyricsRepository.Result>()
+    private val lyricChoices = app.getSharedPreferences("lyrics_provider_choices", android.content.Context.MODE_PRIVATE)
 
     private data class LyricsRequest(
         val videoId: String,
@@ -451,8 +452,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val key = lyricsLookupKey(
             videoId, sources, AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
-        )
+        ) + localUri.orEmpty()
         if (lastLyricsVideoId != videoId) {
+            lyricsGeneration += 1
             lastLyricsVideoId = videoId
             lyricsFor = null
             currentLyricsRequest = null
@@ -509,7 +511,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // before the file's own words were read at all.
             var embeddedPlain: List<LyricLine>? = null
             if (localUri != null) {
-                EmbeddedLyrics.forUri(getApplication(), localUri)?.let { embedded ->
+                val localLyrics = EmbeddedLyrics.forUri(getApplication(), localUri)
+                if (generation != lyricsGeneration) return@launch
+                localLyrics?.let { embedded ->
                     _lyrics.value = embedded
                     // No source to name: what the file records is the lyrics,
                     // not which of the eight services they came from months ago.
@@ -533,7 +537,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 },
                 onSourceCancelled = { source -> providerCancelled(generation, source) },
             )
-            val picked = selectedLyricsSource?.let(lyricsProviderResults::get)
+            if (generation != lyricsGeneration) return@launch
+            val remembered = lyricChoices.getString(videoId, null)?.let { name -> LyricsSource.entries.firstOrNull { it.name == name && it in sources } }
+            val picked = (selectedLyricsSource ?: remembered)?.let(lyricsProviderResults::get)
             // The file's own words beat a stranger's untimed copy; only timing,
             // or a provider the listener picked by hand, displaces them.
             val selected = picked
@@ -555,6 +561,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun selectLyricsProvider(source: LyricsSource) {
         val request = currentLyricsRequest ?: return
+        if (_lyricsProviderStates.value[source] != LyricsProviderState.NOT_FOUND) {
+            val edit = lyricChoices.edit()
+            if (lyricChoices.all.size >= 500 && !lyricChoices.contains(request.videoId)) {
+                lyricChoices.all.keys.firstOrNull()?.let { edit.remove(it) }
+            }
+            edit.putString(request.videoId, source.name).apply()
+        }
         when (_lyricsProviderStates.value[source]) {
             LyricsProviderState.FOUND -> {
                 selectedLyricsSource = source

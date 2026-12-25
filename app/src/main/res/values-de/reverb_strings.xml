@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">Hall</string>
+    <string name="sonora_reverb_subtitle">Räumlichen Klang hinzufügen</string>
+    <string name="sonora_reverb_room">Raum</string>
+    <string name="sonora_reverb_hall">Halle</string>
+    <string name="sonora_reverb_plate">Platte</string>
+    <string name="sonora_reverb_cathedral">Kathedrale</string>
+    <string name="sonora_reverb_decay">Abklingzeit</string>
+    <string name="sonora_reverb_predelay">Vorverzögerung</string>
+    <string name="sonora_reverb_damping">Dämpfung</string>
+    <string name="sonora_reverb_mix">Effektanteil</string>
+    <string name="sonora_reverb_width">Stereobreite</string>
+    <string name="sonora_reverb_reset">Hall zurücksetzen</string>
+</resources>

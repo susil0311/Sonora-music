@@ -1,6 +1,7 @@
 package moe.susil.sonora.data.canvas
 
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import moe.susil.sonora.data.DebugLog as Log
 import moe.susil.sonora.data.model.Song
@@ -51,7 +52,7 @@ object CanvasRepository {
      * it resolves a beat after the track starts. A miss reached without it is
      * therefore provisional; everything else is final.
      */
-    private class Entry(val artwork: CanvasArtwork?, val withAlbum: Boolean)
+    private class Entry(val artwork: CanvasArtwork?, val withAlbum: Boolean, val resolvedAtNanos: Long = System.nanoTime())
 
     private val cache = object : LinkedHashMap<String, Entry>(CACHE_SIZE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>) =
@@ -133,13 +134,13 @@ object CanvasRepository {
         fun CanvasArtwork?.ok() = this?.takeIf { it.matches(title, artist, album) }
         val apple = async(Dispatchers.IO) {
             if (playing?.source == CanvasSource.APPLE) playing
-            else runCatching { AppleMusicCanvas.search(title, artist, album) }.getOrNull().ok()
+            else runCatching { AppleMusicCanvas.search(title, artist, album) }.onFailure { if (it is CancellationException) throw it }.getOrNull().ok()
         }
         val spotify = async(Dispatchers.IO) {
             when {
                 AppSettings.disableSpotifyCanvas.value -> null
                 playing?.source == CanvasSource.SPOTIFY -> playing
-                else -> runCatching { SpotifyCanvas.search(title, artist, album) }.getOrNull().ok()
+                else -> runCatching { SpotifyCanvas.search(title, artist, album) }.onFailure { if (it is CancellationException) throw it }.getOrNull().ok()
             }
         }
         buildMap {
@@ -225,12 +226,11 @@ object CanvasRepository {
     /**
      * Whether this answer can stand in for a lookup that now knows [withAlbum].
      *
-     * A hit is a hit — the album could only have confirmed it. A miss stands
-     * too, unless it was reached blind and there is now an album name to try,
-     * which is the one case worth spending a second round of requests on.
+     * A hit can be reused; a miss expires after a minute so a transient
+     * network failure does not suppress artwork for the rest of the session.
      */
     private fun Entry.reusable(withAlbum: Boolean): Boolean =
-        artwork != null || this.withAlbum || !withAlbum
+        artwork != null || (System.nanoTime() - resolvedAtNanos < 60_000_000_000L && (this.withAlbum || !withAlbum))
 
     /**
      * The first source that answers with something that survives [accept].
@@ -246,7 +246,7 @@ object CanvasRepository {
     ): CanvasArtwork? {
         for (source in sources) {
             val found = runCatching { source() }
-                .onFailure { Log.d(TAG, "source failed: ${it.message}") }
+                .onFailure { if (it is CancellationException) throw it; Log.d(TAG, "source failed: ${it.message}") }
                 .getOrNull()
                 ?: continue
             if (!accept(found)) {

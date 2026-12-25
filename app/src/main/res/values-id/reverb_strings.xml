@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">Reverb</string>
+    <string name="sonora_reverb_subtitle">Tambahkan kesan ruang pada audio</string>
+    <string name="sonora_reverb_room">Ruangan</string>
+    <string name="sonora_reverb_hall">Aula</string>
+    <string name="sonora_reverb_plate">Pelat</string>
+    <string name="sonora_reverb_cathedral">Katedral</string>
+    <string name="sonora_reverb_decay">Peluruhan</string>
+    <string name="sonora_reverb_predelay">Pra-tunda</string>
+    <string name="sonora_reverb_damping">Peredaman</string>
+    <string name="sonora_reverb_mix">Campuran efek</string>
+    <string name="sonora_reverb_width">Lebar stereo</string>
+    <string name="sonora_reverb_reset">Atur ulang reverb</string>
+</resources>

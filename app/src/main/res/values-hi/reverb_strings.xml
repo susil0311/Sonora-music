@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">रीवर्ब</string>
+    <string name="sonora_reverb_subtitle">ध्वनि में स्थान का एहसास जोड़ें</string>
+    <string name="sonora_reverb_room">कमरा</string>
+    <string name="sonora_reverb_hall">हॉल</string>
+    <string name="sonora_reverb_plate">प्लेट</string>
+    <string name="sonora_reverb_cathedral">कैथेड्रल</string>
+    <string name="sonora_reverb_decay">क्षय</string>
+    <string name="sonora_reverb_predelay">पूर्व विलंब</string>
+    <string name="sonora_reverb_damping">डैम्पिंग</string>
+    <string name="sonora_reverb_mix">प्रभाव मिश्रण</string>
+    <string name="sonora_reverb_width">स्टीरियो चौड़ाई</string>
+    <string name="sonora_reverb_reset">रीवर्ब रीसेट करें</string>
+</resources>

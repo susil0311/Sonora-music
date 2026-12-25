@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">Yankılanma</string>
+    <string name="sonora_reverb_subtitle">Sese mekân hissi katın</string>
+    <string name="sonora_reverb_room">Oda</string>
+    <string name="sonora_reverb_hall">Salon</string>
+    <string name="sonora_reverb_plate">Plaka</string>
+    <string name="sonora_reverb_cathedral">Katedral</string>
+    <string name="sonora_reverb_decay">Sönüm süresi</string>
+    <string name="sonora_reverb_predelay">Ön gecikme</string>
+    <string name="sonora_reverb_damping">Sönümleme</string>
+    <string name="sonora_reverb_mix">Efekt karışımı</string>
+    <string name="sonora_reverb_width">Stereo genişliği</string>
+    <string name="sonora_reverb_reset">Yankılanmayı sıfırla</string>
+</resources>

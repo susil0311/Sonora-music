@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">Reverb</string>
+    <string name="sonora_reverb_subtitle">Add a sense of space to playback</string>
+    <string name="sonora_reverb_room">Room</string>
+    <string name="sonora_reverb_hall">Hall</string>
+    <string name="sonora_reverb_plate">Plate</string>
+    <string name="sonora_reverb_cathedral">Cathedral</string>
+    <string name="sonora_reverb_decay">Decay</string>
+    <string name="sonora_reverb_predelay">Pre-delay</string>
+    <string name="sonora_reverb_damping">Damping</string>
+    <string name="sonora_reverb_mix">Wet mix</string>
+    <string name="sonora_reverb_width">Stereo width</string>
+    <string name="sonora_reverb_reset">Reset reverb</string>
+</resources>

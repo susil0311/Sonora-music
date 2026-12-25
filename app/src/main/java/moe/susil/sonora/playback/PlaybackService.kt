@@ -849,6 +849,8 @@ class PlaybackService : MediaLibraryService() {
     private val spatialAudioProcessorB = SpatialAudioProcessor()
     private val equalizerProcessorA = EqualizerProcessor()
     private val equalizerProcessorB = EqualizerProcessor()
+    private val reverbA = ReverbProcessor()
+    private val reverbB = ReverbProcessor()
     private val transitionFilterA = TransitionFilterProcessor()
     private val transitionFilterB = TransitionFilterProcessor()
 
@@ -2412,6 +2414,7 @@ class PlaybackService : MediaLibraryService() {
             transitionFilterA,
             loudnessA,
             karaokeA,
+            reverbA,
             ownsSession = true,
         )
         val sparePlayer = buildPlayer(
@@ -2420,6 +2423,7 @@ class PlaybackService : MediaLibraryService() {
             transitionFilterB,
             loudnessB,
             karaokeB,
+            reverbB,
             ownsSession = false,
         )
         player = exoPlayer
@@ -4895,9 +4899,12 @@ class PlaybackService : MediaLibraryService() {
         filter: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
         karaoke: KaraokeProcessor,
+        reverb: ReverbProcessor,
         ownsSession: Boolean,
     ): ExoPlayer = ExoPlayer.Builder(this)
-        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness, karaoke))
+        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness, karaoke, reverb.apply {
+            setTarget(AppSettings.reverbEnabled.value, AppSettings.reverbSettings.value)
+        }))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
@@ -8841,6 +8848,7 @@ class PlaybackService : MediaLibraryService() {
         transition: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
         karaoke: KaraokeProcessor,
+        reverb: ReverbProcessor,
     ) = object : FfmpegFallbackRenderersFactory(this) {
         init {
             // Do not force PCM_FLOAT onto an OEM speaker mixer merely because
@@ -8921,7 +8929,7 @@ class PlaybackService : MediaLibraryService() {
             // them for the same reason: it belongs to the listener and
             // the whole session, while the transition filter belongs to
             // one handoff and has to have the last word on it.
-            val dspChain = DspChain(spatial, equalizer, transition, loudness, karaoke)
+            val dspChain = DspChain(spatial, equalizer, transition, loudness, karaoke, reverb)
             val precision = PrecisionAudioSink(
                 delegate = defaultSink,
                 dspChain = dspChain,
@@ -9165,6 +9173,7 @@ class PlaybackService : MediaLibraryService() {
             transitionFilterA,
             loudnessA,
             karaokeA,
+            reverbA,
             ownsSession = true,
         )
         val newSpare = buildPlayer(
@@ -9173,6 +9182,7 @@ class PlaybackService : MediaLibraryService() {
             transitionFilterB,
             loudnessB,
             karaokeB,
+            reverbB,
             ownsSession = false,
         )
         player = newActive
@@ -9421,6 +9431,13 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.equalizerBalance,
                 AppSettings.equalizerBands,
             ) { }.collect { applyEqualizer() }
+        }
+        scope.launch {
+            combine(AppSettings.reverbEnabled, AppSettings.reverbSettings) { enabled, settings -> enabled to settings }
+                .collect { (enabled, settings) ->
+                    reverbA.setTarget(enabled, settings)
+                    reverbB.setTarget(enabled, settings)
+                }
         }
     }
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">Âm vang</string>
+    <string name="sonora_reverb_subtitle">Thêm cảm giác không gian cho âm thanh</string>
+    <string name="sonora_reverb_room">Phòng</string>
+    <string name="sonora_reverb_hall">Hội trường</string>
+    <string name="sonora_reverb_plate">Tấm</string>
+    <string name="sonora_reverb_cathedral">Nhà thờ</string>
+    <string name="sonora_reverb_decay">Thời gian suy giảm</string>
+    <string name="sonora_reverb_predelay">Độ trễ trước</string>
+    <string name="sonora_reverb_damping">Giảm chấn</string>
+    <string name="sonora_reverb_mix">Mức hiệu ứng</string>
+    <string name="sonora_reverb_width">Độ rộng stereo</string>
+    <string name="sonora_reverb_reset">Đặt lại âm vang</string>
+</resources>

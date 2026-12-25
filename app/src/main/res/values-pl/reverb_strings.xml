@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">Pogłos</string>
+    <string name="sonora_reverb_subtitle">Dodaj przestrzeń do dźwięku</string>
+    <string name="sonora_reverb_room">Pokój</string>
+    <string name="sonora_reverb_hall">Sala</string>
+    <string name="sonora_reverb_plate">Płyta</string>
+    <string name="sonora_reverb_cathedral">Katedra</string>
+    <string name="sonora_reverb_decay">Czas zaniku</string>
+    <string name="sonora_reverb_predelay">Opóźnienie wstępne</string>
+    <string name="sonora_reverb_damping">Tłumienie</string>
+    <string name="sonora_reverb_mix">Udział efektu</string>
+    <string name="sonora_reverb_width">Szerokość stereo</string>
+    <string name="sonora_reverb_reset">Resetuj pogłos</string>
+</resources>

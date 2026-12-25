@@ -358,6 +358,8 @@ fun SettingsScreen(
     val usbAllowFixedVolume by AppSettings.usbAllowFixedVolume.collectAsStateWithLifecycle()
     val convertForLimitedDac by AppSettings.convertForLimitedDac.collectAsStateWithLifecycle()
     val loudnessNormalization by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
+    val reverbEnabled by AppSettings.reverbEnabled.collectAsStateWithLifecycle()
+    val reverbSettings by AppSettings.reverbSettings.collectAsStateWithLifecycle()
     val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
@@ -934,6 +936,27 @@ fun SettingsScreen(
                         checked = convertForLimitedDac,
                         onCheckedChange = AppSettings::setConvertForLimitedDac,
                     )
+                }
+            }
+            val reverbTitle = stringResource(R.string.sonora_reverb)
+            row(reverbTitle, "reverb", "room", "hall", "audio effects") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.Waves,
+                        title = reverbTitle,
+                        subtitle = stringResource(R.string.sonora_reverb_subtitle),
+                        trailing = {
+                            IosSwitch(checked = reverbEnabled, onCheckedChange = AppSettings::setReverbEnabled)
+                        },
+                        onClick = { AppSettings.setReverbEnabled(!reverbEnabled) },
+                    )
+                    if (reverbEnabled) {
+                        moe.susil.sonora.ui.components.ReverbControls(
+                            settings = reverbSettings,
+                            onChange = AppSettings::setReverbSettings,
+                            modifier = Modifier.padding(horizontal = ROW_INSET),
+                        )
+                    }
                 }
             }
             val loudnessTitle = stringResource(R.string.loudness_normalization)

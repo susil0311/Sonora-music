@@ -4598,12 +4598,8 @@ private fun SonoraApp(
                     // them redraws the page under the glass, for nobody.
                     val barsMotion = artworkMotion && !reducePlayerMotion && transition.targetState == EnterExitState.Visible
                     CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
-                        if (destination is AppDestination.Tab) {
-                            pageContent()
-                        } else {
-                            pageKeysSeen += key
-                            pageStates.SaveableStateProvider(key, pageContent)
-                        }
+                        if (destination !is AppDestination.Tab) pageKeysSeen += key
+                        pageStates.SaveableStateProvider(key, pageContent)
                     }
                 }
 

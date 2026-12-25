@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">混响</string>
+    <string name="sonora_reverb_subtitle">为空间感增添层次</string>
+    <string name="sonora_reverb_room">房间</string>
+    <string name="sonora_reverb_hall">大厅</string>
+    <string name="sonora_reverb_plate">板式</string>
+    <string name="sonora_reverb_cathedral">教堂</string>
+    <string name="sonora_reverb_decay">衰减时间</string>
+    <string name="sonora_reverb_predelay">预延迟</string>
+    <string name="sonora_reverb_damping">阻尼</string>
+    <string name="sonora_reverb_mix">效果混合</string>
+    <string name="sonora_reverb_width">立体声宽度</string>
+    <string name="sonora_reverb_reset">重置混响</string>
+</resources>

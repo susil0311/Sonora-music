@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">Riverbero</string>
+    <string name="sonora_reverb_subtitle">Aggiunge profondità spaziale al suono</string>
+    <string name="sonora_reverb_room">Stanza</string>
+    <string name="sonora_reverb_hall">Sala</string>
+    <string name="sonora_reverb_plate">Piastra</string>
+    <string name="sonora_reverb_cathedral">Cattedrale</string>
+    <string name="sonora_reverb_decay">Decadimento</string>
+    <string name="sonora_reverb_predelay">Pre-ritardo</string>
+    <string name="sonora_reverb_damping">Smorzamento</string>
+    <string name="sonora_reverb_mix">Mix effetto</string>
+    <string name="sonora_reverb_width">Ampiezza stereo</string>
+    <string name="sonora_reverb_reset">Ripristina riverbero</string>
+</resources>

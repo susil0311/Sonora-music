@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sonora_reverb">รีเวิร์บ</string>
+    <string name="sonora_reverb_subtitle">เพิ่มมิติพื้นที่ให้เสียง</string>
+    <string name="sonora_reverb_room">ห้อง</string>
+    <string name="sonora_reverb_hall">หอประชุม</string>
+    <string name="sonora_reverb_plate">แผ่นโลหะ</string>
+    <string name="sonora_reverb_cathedral">มหาวิหาร</string>
+    <string name="sonora_reverb_decay">เวลาสลายเสียง</string>
+    <string name="sonora_reverb_predelay">หน่วงก่อนเอฟเฟกต์</string>
+    <string name="sonora_reverb_damping">การลดทอน</string>
+    <string name="sonora_reverb_mix">ระดับเอฟเฟกต์</string>
+    <string name="sonora_reverb_width">ความกว้างสเตอริโอ</string>
+    <string name="sonora_reverb_reset">รีเซ็ตรีเวิร์บ</string>
+</resources>
