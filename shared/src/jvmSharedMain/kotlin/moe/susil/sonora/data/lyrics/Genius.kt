@@ -93,7 +93,7 @@ object Genius {
         val titleWithoutBrackets = extractedTitle
             .replace(BRACKETED_CONTENT, " ")
             .replace(NON_ALPHANUMERIC, " ")
-            .replace(Regex("\\s+"), " ")
+            .replace(WHITESPACE, " ")
             .trim()
 
         val searchAttempts = mutableListOf<SearchAttempt>()
@@ -313,7 +313,7 @@ object Genius {
             .replace(NOISE, " ")
             .replace(PRODUCER_TAGS, " ")
             .substringBefore(" | ")
-            .replace(Regex("\\s+"), " ")
+            .replace(WHITESPACE, " ")
             .trim()
         return cleaned.ifBlank { text.trim() }
     }
@@ -352,6 +352,7 @@ object Genius {
     }
     private val BRACKETED_CONTENT by lazy { Regex("""\s*[\(\[].*?[\)\]]""") }
     private val NON_ALPHANUMERIC by lazy { Regex("[^\\p{L}\\p{N}\\s]") }
+    private val WHITESPACE = Regex("\\s+")
     private val YOU_MIGHT_ALSO_LIKE by lazy { Regex("""\d*You might also like""", RegexOption.IGNORE_CASE) }
     private val TRAILING_EMBED by lazy { Regex("""\d*Embed\s*$""", RegexOption.IGNORE_CASE) }
 }

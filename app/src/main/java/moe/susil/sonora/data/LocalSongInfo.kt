@@ -12,6 +12,9 @@ import java.io.File
  */
 internal object LocalSongInfo {
 
+    private val NUMERIC_GENRE = Regex("\\(\\d+\\)")
+    private val COMPACT_DATE = Regex("^(\\d{4})(\\d{2})(\\d{2})")
+
     fun install(context: Context) {
         val app = context.applicationContext
         SongInfoRepository.localFiles = { song -> read(app, song) }
@@ -31,7 +34,7 @@ internal object LocalSongInfo {
             LocalFileInfo(
                 album = key(MediaMetadataRetriever.METADATA_KEY_ALBUM),
                 date = date(key(MediaMetadataRetriever.METADATA_KEY_DATE)) ?: key(MediaMetadataRetriever.METADATA_KEY_YEAR),
-                genre = key(MediaMetadataRetriever.METADATA_KEY_GENRE)?.takeUnless { it.matches(Regex("\\(\\d+\\)")) },
+                genre = key(MediaMetadataRetriever.METADATA_KEY_GENRE)?.takeUnless { it.matches(NUMERIC_GENRE) },
                 codec = codec(key(MediaMetadataRetriever.METADATA_KEY_MIMETYPE), uri),
                 bitsPerSample = if (Build.VERSION.SDK_INT >= 31) key(MediaMetadataRetriever.METADATA_KEY_BITS_PER_SAMPLE)?.toIntOrNull() else null,
                 sampleRateHz = if (Build.VERSION.SDK_INT >= 31) key(MediaMetadataRetriever.METADATA_KEY_SAMPLERATE)?.toIntOrNull() else null,
@@ -47,7 +50,7 @@ internal object LocalSongInfo {
     }
 
     private fun date(raw: String?): String? {
-        val m = Regex("^(\\d{4})(\\d{2})(\\d{2})").find(raw ?: return null) ?: return null
+        val m = COMPACT_DATE.find(raw ?: return null) ?: return null
         val (y, mo, d) = m.destructured
         return if (y == "1904" || y == "0000") null else "$y-$mo-$d"
     }

@@ -276,10 +276,11 @@ object CanvasRepository {
      */
     private fun String.cleaned(): String = replace(NOISE, " ")
         .substringBefore(" | ")
-        .replace(Regex("\\s+"), " ")
+        .replace(SPACES, " ")
         .trim()
         .ifBlank { this }
 
+    private val SPACES = Regex("\\s+")
     private val NOISE = Regex(
         """\((?:from|official|lyrical|video|audio)[^)]*\)|\[[^]]*]|""" +
             """\b(?:official (?:video|audio|music video)|lyrical|full song|4k video)\b""",

@@ -105,13 +105,15 @@ internal object ManifestFile {
         }
     }
 
+    private val HLS_MAP_URI_REGEX = Regex("""#EXT-X-MAP:.*URI="([^"]+)"""")
+
     /** The init segment and media segments of an HLS media playlist, refusing what [OfflineHls] refuses. */
     internal fun hlsSegments(playlist: String): Pair<String, List<String>> {
         if (!playlist.startsWith("#EXTM3U")) error("Invalid HLS playlist")
         if (playlist.contains("#EXT-X-KEY:") && !playlist.contains("METHOD=NONE")) {
             error("Encrypted HLS cannot be saved")
         }
-        val init = Regex("""#EXT-X-MAP:.*URI="([^"]+)"""").find(playlist)?.groupValues?.get(1)
+        val init = HLS_MAP_URI_REGEX.find(playlist)?.groupValues?.get(1)
             ?: error("HLS playlist has no initialisation segment")
         val media = playlist.lineSequence().map(String::trim)
             .filter { it.isNotEmpty() && !it.startsWith('#') }

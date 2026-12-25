@@ -1864,8 +1864,7 @@ private fun PartyUi.badge(): PartyBadge = PartyBadge(
     hostFirstName = members.firstOrNull(PartyMember::isHost)
         ?.displayName
         ?.trim()
-        ?.split(Regex("\\s+"))
-        ?.firstOrNull()
+        ?.takeWhile { !it.isWhitespace() }
         ?.takeIf { it.isNotBlank() },
 )
 

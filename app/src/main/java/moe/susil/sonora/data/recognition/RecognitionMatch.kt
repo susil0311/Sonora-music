@@ -74,11 +74,13 @@ internal fun recordRecognition(
         (match.id.isNotBlank() && it.id == match.id && it.provider == match.provider) })
         .take(RECOGNITION_HISTORY_LIMIT)
 
+private val RECOGNITION_NON_WORD = Regex("[^\\p{L}\\p{N}\\p{M}]+")
+
 /** Keep version words (live/remix/cover) significant; never guess a recording. */
 internal fun normalizeRecognitionText(value: String): String =
     Normalizer.normalize(value, Normalizer.Form.NFC)
         .lowercase(Locale.ROOT)
-        .replace(Regex("[^\\p{L}\\p{N}\\p{M}]+"), " ")
+        .replace(RECOGNITION_NON_WORD, " ")
         .trim()
 
 internal fun isConfidentRecognitionMatch(match: RecognitionMatch, song: Song): Boolean =

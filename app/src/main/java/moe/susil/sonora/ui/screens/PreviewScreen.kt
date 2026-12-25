@@ -56,7 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -251,13 +251,13 @@ fun PreviewScreen(
     var feed by remember { mutableStateOf(unseenAtOpen) }
     LaunchedEffect(Unit) {
         val shownBefore = PreviewFeed.shownIds()
+        val have = feed.mapTo(HashSet()) { it.song.videoId }
         PreviewFeed.found.collect { all ->
-            val have = feed.mapTo(HashSet()) { it.song.videoId }
-            val more = all.filter { it.song.videoId !in have && it.song.videoId !in shownBefore }
+            val more = all.filter { it.song.videoId !in shownBefore && have.add(it.song.videoId) }
             if (more.isNotEmpty()) feed = feed + more
         }
     }
-    val exhausted by PreviewFeed.exhausted.collectAsState()
+    val exhausted by PreviewFeed.exhausted.collectAsStateWithLifecycle()
     val pager = rememberPagerState { feed.size }
 
     LaunchedEffect(pager.settledPage, feed) {

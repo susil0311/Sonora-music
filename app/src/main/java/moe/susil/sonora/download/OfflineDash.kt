@@ -141,24 +141,44 @@ internal object OfflineDash {
      * lets the buffer follow whichever one is actually opened rather than
      * guessing with [best] and possibly prefetching another quality.
      */
+    private val CONTENT_PROTECTION = Regex("<ContentProtection", RegexOption.IGNORE_CASE)
+    private val PERIOD_TAG = Regex("<Period[\\s>]")
+    private val SEGMENT_TEMPLATE = Regex("<SegmentTemplate([^>]*)>", RegexOption.IGNORE_CASE)
+    private val SEGMENT_TIMELINE = Regex(
+        "<SegmentTimeline>(.*?)</SegmentTimeline>",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+    )
+    private val TIMELINE_ENTRY = Regex("<S\\b([^>]*)/?>", RegexOption.IGNORE_CASE)
+    private val PRESENTATION_DURATION = Regex("""mediaPresentationDuration\s*=\s*"([^"]*)"""")
+    private val REPRESENTATION = Regex(
+        """<Representation\b([^>]*?)(?:/>|>(.*?)</Representation>)""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+    )
+    private val XML_ATTR = Regex("""\b([A-Za-z0-9_:]+)\s*=\s*"([^"]*)"""")
+    private val ISO_DURATION = Regex("""PT(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?""")
+
+    private fun xmlAttr(source: String, name: String, ignoreCase: Boolean = true): String? =
+        XML_ATTR.findAll(source)
+            .firstOrNull { it.groupValues[1].equals(name, ignoreCase = ignoreCase) }
+            ?.groupValues?.get(2)
+
     internal fun plans(manifest: String): List<Plan> {
-        if (Regex("<ContentProtection", RegexOption.IGNORE_CASE).containsMatchIn(manifest)) {
+        if (CONTENT_PROTECTION.containsMatchIn(manifest)) {
             error("Encrypted DASH cannot be saved")
         }
-        if (Regex("<Period[\\s>]").findAll(manifest).count() > 1) {
+        if (PERIOD_TAG.findAll(manifest).count() > 1) {
             error("Multi-period DASH cannot be saved")
         }
         // Tidal lists every rendition of the track in one manifest — HE-AAC,
         // then AAC-LC, then FLAC. Each representation carries its own template,
         // including its own final SegmentTimeline entry.
-        val templateRegex = Regex("<SegmentTemplate([^>]*)>", RegexOption.IGNORE_CASE)
         // One representation this reader cannot follow (a `$Time$` template,
         // a missing duration) must not take the others with it: a download
         // only ever needs the best one, and it used to succeed whenever that
         // one was readable.
         var firstFailure: Throwable? = null
         val parsed = renditions(manifest).mapNotNull { rendition ->
-            val template = templateRegex.find(rendition.body)?.groupValues?.get(1)
+            val template = SEGMENT_TEMPLATE.find(rendition.body)?.groupValues?.get(1)
                 ?: return@mapNotNull null
             runCatching { buildPlan(manifest, rendition.body, template, rendition) }
                 .onFailure { if (firstFailure == null) firstFailure = it }
@@ -169,7 +189,7 @@ internal object OfflineDash {
 
         // A minimal manifest with no Representation at all may put the template
         // directly under AdaptationSet/Period; keep supporting that fallback.
-        val template = templateRegex.find(manifest)?.groupValues?.get(1)
+        val template = SEGMENT_TEMPLATE.find(manifest)?.groupValues?.get(1)
             ?: error("DASH manifest has no segment template")
         return listOf(buildPlan(manifest, manifest, template, rendition = null))
     }
@@ -200,8 +220,7 @@ internal object OfflineDash {
         template: String,
         rendition: Rendition?,
     ): Plan {
-        fun attr(name: String) =
-            Regex("""\b$name\s*=\s*"([^"]*)"""", RegexOption.IGNORE_CASE).find(template)?.groupValues?.get(1)
+        fun attr(name: String) = xmlAttr(template, name, ignoreCase = true)
 
         val initialization = attr("initialization")?.let(::unescape)
             ?: error("DASH manifest has no initialization segment")
@@ -219,18 +238,16 @@ internal object OfflineDash {
         val ticks = mutableListOf<Long>()
         // From the chosen rendition's own template: each one ends on a
         // different final segment length.
-        Regex("<SegmentTimeline>(.*?)</SegmentTimeline>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        SEGMENT_TIMELINE
             .find(scope)?.groupValues?.get(1)
             ?.let { timeline ->
-                Regex("<S\\b([^>]*)/?>", RegexOption.IGNORE_CASE).findAll(timeline).forEach { entry ->
+                TIMELINE_ENTRY.findAll(timeline).forEach { entry ->
                     val body = entry.groupValues[1]
-                    fun of(name: String) =
-                        Regex("""\b$name\s*=\s*"([^"]*)"""").find(body)?.groupValues?.get(1)
-                    val d = of("d")?.toLongOrNull() ?: return@forEach
+                    val d = xmlAttr(body, "d", ignoreCase = false)?.toLongOrNull() ?: return@forEach
                     // `r` is how many times the entry *repeats*, so r="56" is
                     // 57 segments. Reading it as a count drops one segment and
                     // truncates every download by a few seconds.
-                    repeat((of("r")?.toIntOrNull() ?: 0) + 1) { ticks += d }
+                    repeat((xmlAttr(body, "r", ignoreCase = false)?.toIntOrNull() ?: 0) + 1) { ticks += d }
                 }
             }
         if (ticks.isEmpty()) {
@@ -238,7 +255,7 @@ internal object OfflineDash {
             // presentation, which is the other legal way to write this.
             val d = attr("duration")?.toLongOrNull()?.takeIf { it > 0 }
                 ?: error("DASH manifest has neither a timeline nor a segment duration")
-            val total = Regex("""mediaPresentationDuration\s*=\s*"([^"]*)"""").find(manifest)
+            val total = PRESENTATION_DURATION.find(manifest)
                 ?.groupValues?.get(1)?.let(::isoSeconds)
                 ?: error("DASH manifest states no duration")
             repeat(max(1, ceil(total / (d / timescale)).toInt())) { ticks += d }
@@ -273,17 +290,12 @@ internal object OfflineDash {
         val body: String,
     )
 
-    private fun renditions(manifest: String): List<Rendition> = Regex(
-        """<Representation\b([^>]*?)(?:/>|>(.*?)</Representation>)""",
-        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
-    ).findAll(manifest).map { match ->
+    private fun renditions(manifest: String): List<Rendition> = REPRESENTATION.findAll(manifest).map { match ->
         val attrs = match.groupValues[1]
-        fun attr(name: String) =
-            Regex("""\b$name\s*=\s*"([^"]*)"""", RegexOption.IGNORE_CASE).find(attrs)?.groupValues?.get(1)
         Rendition(
-            id = attr("id"),
-            bandwidth = attr("bandwidth")?.toLongOrNull() ?: 0L,
-            codecs = attr("codecs"),
+            id = xmlAttr(attrs, "id", ignoreCase = true),
+            bandwidth = xmlAttr(attrs, "bandwidth", ignoreCase = true)?.toLongOrNull() ?: 0L,
+            codecs = xmlAttr(attrs, "codecs", ignoreCase = true),
             body = match.groupValues[2],
         )
     }.toList()
@@ -316,8 +328,7 @@ internal object OfflineDash {
 
     /** `PT3M50.461S` → `230.461`. Hours, minutes and seconds, which is all a track ever needs. */
     private fun isoSeconds(value: String): Double? {
-        val match = Regex("""PT(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?""")
-            .find(value) ?: return null
+        val match = ISO_DURATION.find(value) ?: return null
         val (h, m, s) = match.destructured
         val seconds = (h.toDoubleOrNull() ?: 0.0) * 3600 +
             (m.toDoubleOrNull() ?: 0.0) * 60 +

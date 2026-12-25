@@ -16,6 +16,8 @@ private data class ExternalAssetResponse(
     val externalAssetPath: String? = null,
 )
 
+private val externalAssetJson = Json { ignoreUnknownKeys = true }
+
 suspend fun fetchExternalAsset(
     client: HttpClient,
     applicationId: String,
@@ -35,8 +37,7 @@ suspend fun fetchExternalAsset(
             setBody("{\"urls\":[\"$imageUrl\"]}")
         }
         val text = response.body<String>()
-        val json = Json { ignoreUnknownKeys = true }
-        val list = json.decodeFromString<List<ExternalAssetResponse>>(text)
+        val list = externalAssetJson.decodeFromString<List<ExternalAssetResponse>>(text)
         list.firstOrNull()?.externalAssetPath?.let { "mp:$it" }
     }.getOrNull()
 }

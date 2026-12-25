@@ -101,13 +101,15 @@ data class LyricsCardConfig(
 }
 
 object ShareableTrackLinkResolver {
+    private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")
+
     /**
      * Resolves an externally shareable YouTube Music URL for QR code embedding,
      * returning null for local files and non-catalog synthetic source keys.
      */
     fun resolve(song: Song): String? {
         val raw = song.videoId.trim()
-        if (!raw.matches(Regex("[A-Za-z0-9_-]{11}"))) return null
+        if (!raw.matches(YOUTUBE_ID)) return null
         if (raw.startsWith("content://", ignoreCase = true) ||
             raw.startsWith("file://", ignoreCase = true)
         ) {

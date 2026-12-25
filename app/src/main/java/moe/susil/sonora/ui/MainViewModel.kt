@@ -2868,9 +2868,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val refresh: Boolean = false,
     )
 
+    private val SEARCH_WHITESPACE = Regex("\\s+")
+
     private fun normalizedSearch(query: String): String =
         java.text.Normalizer.normalize(query, java.text.Normalizer.Form.NFC)
-            .trim().replace(Regex("\\s+"), " ")
+            .trim().replace(SEARCH_WHITESPACE, " ")
 
     private fun searchAccountPrefix(): String = "${listenerKey().orEmpty()}|"
     private fun completionKey(query: String): String = searchAccountPrefix() + normalizedSearch(query).lowercase(Locale.ROOT)

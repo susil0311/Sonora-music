@@ -41,7 +41,7 @@ internal fun rememberAudioOutputName(accountName: String?): String {
         } else {
             stringResource(
                 Res.string.personal_phone,
-                accountName.trim().split(Regex("\\s+")).first(),
+                accountName.trim().takeWhile { !it.isWhitespace() },
             )
         }
     return outputLabel(active, accountName)

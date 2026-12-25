@@ -164,6 +164,8 @@ open class KizzyRPC(
     }
 
     companion object {
+        private val lenientJson = Json { ignoreUnknownKeys = true }
+
         suspend fun getUserInfo(
             token: String,
             userAgent: String = "Discord-Android/314013;RNA",
@@ -172,17 +174,20 @@ open class KizzyRPC(
             val client = HttpClient(OkHttp) {
                 engine { preconfigured = Http.transportClient }
             }
-            val response = client.get("https://discord.com/api/v9/users/@me") {
-                header("Authorization", token)
-                header("User-Agent", userAgent)
-                if (superPropertiesBase64 != null) {
-                    header("X-Super-Properties", superPropertiesBase64)
-                }
-            }.bodyAsText()
+            val response = try {
+                client.get("https://discord.com/api/v9/users/@me") {
+                    header("Authorization", token)
+                    header("User-Agent", userAgent)
+                    if (superPropertiesBase64 != null) {
+                        header("X-Super-Properties", superPropertiesBase64)
+                    }
+                }.bodyAsText()
+            } finally {
+                client.close()
+            }
             // kotlinx rather than org.json: this module is shared with the
             // desktop, which has no Android JSON on its classpath.
-            val json = Json { ignoreUnknownKeys = true }
-                .parseToJsonElement(response).jsonObject
+            val json = lenientJson.parseToJsonElement(response).jsonObject
             fun field(name: String): String? =
                 json[name]?.jsonPrimitive?.contentOrNull?.takeIf { it != "null" }
             val id = field("id") ?: error("Discord returned no user id")
@@ -194,7 +199,6 @@ open class KizzyRPC(
             } else {
                 null
             }
-            client.close()
 
             UserInfo(id, username, name, avatar)
         }

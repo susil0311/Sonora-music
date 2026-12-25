@@ -194,6 +194,7 @@ import moe.susil.sonora.data.settings.AppFont
 import moe.susil.sonora.data.settings.PlayerTheme
 import moe.susil.sonora.data.stats.Backup
 import moe.susil.sonora.playback.AudioCache
+import moe.susil.sonora.playback.ModelDownloads
 import moe.susil.sonora.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -1689,22 +1690,22 @@ fun SettingsScreen(
                 )
             }
             val aiModelsTitle = stringResource(R.string.ai_models_title)
-            val vocalsModelState by moe.susil.sonora.playback.ModelDownloads.vocals.status.collectAsStateWithLifecycle()
-            val karaokeModelState by moe.susil.sonora.playback.ModelDownloads.karaoke.status.collectAsStateWithLifecycle()
+            val vocalsModelState by ModelDownloads.vocals.status.collectAsStateWithLifecycle()
+            val karaokeModelState by ModelDownloads.karaoke.status.collectAsStateWithLifecycle()
             row(aiModelsTitle, "models", "onnx", "vocals", "download") {
                 ModelPackRow(
-                    title = "Vocals separator (${moe.susil.sonora.playback.ModelDownloads.vocals.megabytes} MB)",
+                    title = "Vocals separator (${ModelDownloads.vocals.megabytes} MB)",
                     state = vocalsModelState,
-                    onDownload = { moe.susil.sonora.playback.ModelDownloads.download(moe.susil.sonora.playback.ModelDownloads.vocals) },
-                    onDelete = { moe.susil.sonora.playback.ModelDownloads.delete(moe.susil.sonora.playback.ModelDownloads.vocals) },
+                    onDownload = { ModelDownloads.download(ModelDownloads.vocals) },
+                    onDelete = { ModelDownloads.delete(ModelDownloads.vocals) },
                 )
             }
             row(aiModelsTitle, "models", "onnx", "karaoke", "download") {
                 ModelPackRow(
-                    title = "Karaoke UVR model (${moe.susil.sonora.playback.ModelDownloads.karaoke.megabytes} MB)",
+                    title = "Karaoke UVR model (${ModelDownloads.karaoke.megabytes} MB)",
                     state = karaokeModelState,
-                    onDownload = { moe.susil.sonora.playback.ModelDownloads.download(moe.susil.sonora.playback.ModelDownloads.karaoke) },
-                    onDelete = { moe.susil.sonora.playback.ModelDownloads.delete(moe.susil.sonora.playback.ModelDownloads.karaoke) },
+                    onDownload = { ModelDownloads.download(ModelDownloads.karaoke) },
+                    onDelete = { ModelDownloads.delete(ModelDownloads.karaoke) },
                 )
             }
             val widgetTitle = stringResource(R.string.widget_appearance)
@@ -4276,16 +4277,16 @@ private fun karaokeShortfallText(shortfall: moe.susil.sonora.playback.karaoke.Ka
 @Composable
 private fun ModelPackRow(
     title: String,
-    state: moe.susil.sonora.playback.ModelDownloads.State,
+    state: ModelDownloads.State,
     onDownload: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val subtitle = when (state) {
-        moe.susil.sonora.playback.ModelDownloads.State.Missing -> stringResource(R.string.ai_models_not_downloaded)
-        is moe.susil.sonora.playback.ModelDownloads.State.Downloading ->
+        ModelDownloads.State.Missing -> stringResource(R.string.ai_models_not_downloaded)
+        is ModelDownloads.State.Downloading ->
             "${stringResource(R.string.ai_models_downloading)} ${(state.fraction * 100).toInt()}%"
-        moe.susil.sonora.playback.ModelDownloads.State.Ready -> stringResource(R.string.ai_models_ready)
-        moe.susil.sonora.playback.ModelDownloads.State.Failed -> "Download failed — tap to retry"
+        ModelDownloads.State.Ready -> stringResource(R.string.ai_models_ready)
+        ModelDownloads.State.Failed -> "Download failed — tap to retry"
     }
     SettingsRow(
         icon = SfIcons.Apps,
@@ -4293,30 +4294,30 @@ private fun ModelPackRow(
         subtitle = subtitle,
         trailing = {
             when (state) {
-                moe.susil.sonora.playback.ModelDownloads.State.Missing,
-                moe.susil.sonora.playback.ModelDownloads.State.Failed,
-                -> androidx.compose.material3.TextButton(onClick = onDownload) {
-                    Text(if (state == moe.susil.sonora.playback.ModelDownloads.State.Failed) "Retry" else "Download")
+                ModelDownloads.State.Missing,
+                ModelDownloads.State.Failed,
+                -> TextButton(onClick = onDownload) {
+                    Text(if (state == ModelDownloads.State.Failed) "Retry" else "Download")
                 }
-                is moe.susil.sonora.playback.ModelDownloads.State.Downloading ->
+                is ModelDownloads.State.Downloading ->
                     androidx.compose.material3.CircularProgressIndicator(
                         progress = { state.fraction },
                         modifier = Modifier.size(20.dp),
                         strokeWidth = 2.dp,
                     )
-                moe.susil.sonora.playback.ModelDownloads.State.Ready ->
-                    androidx.compose.material3.TextButton(onClick = onDelete) {
+                ModelDownloads.State.Ready ->
+                    TextButton(onClick = onDelete) {
                         Text("Delete")
                     }
             }
         },
         onClick = {
             when (state) {
-                moe.susil.sonora.playback.ModelDownloads.State.Missing,
-                moe.susil.sonora.playback.ModelDownloads.State.Failed,
+                ModelDownloads.State.Missing,
+                ModelDownloads.State.Failed,
                 -> onDownload()
-                moe.susil.sonora.playback.ModelDownloads.State.Ready -> Unit
-                is moe.susil.sonora.playback.ModelDownloads.State.Downloading -> Unit
+                ModelDownloads.State.Ready -> Unit
+                is ModelDownloads.State.Downloading -> Unit
             }
         },
     )

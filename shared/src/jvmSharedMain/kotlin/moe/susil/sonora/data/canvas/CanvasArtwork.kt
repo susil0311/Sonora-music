@@ -70,12 +70,16 @@ data class CanvasArtwork(
  * Tidal for the same release — "Beyoncé - CRAZY IN LOVE (feat. JAY-Z)" against
  * "Beyonce Crazy in Love feat Jay Z". Fold all three away before comparing.
  */
+private val COMBINING_DIACRITICS = Regex("\\p{InCombiningDiacriticalMarks}+")
+private val NON_ALNUM_SPACE = Regex("[^a-z0-9\\s]")
+private val WHITESPACE_RUN = Regex("\\s+")
+
 fun String.normalizeForMatch(): String =
     Normalizer.normalize(this, Normalizer.Form.NFD)
-        .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        .replace(COMBINING_DIACRITICS, "")
         .lowercase(Locale.ROOT)
-        .replace(Regex("[^a-z0-9\\s]"), " ")
-        .replace(Regex("\\s+"), " ")
+        .replace(NON_ALNUM_SPACE, " ")
+        .replace(WHITESPACE_RUN, " ")
         .trim()
 
 /**

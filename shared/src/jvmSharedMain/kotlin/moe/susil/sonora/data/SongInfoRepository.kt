@@ -89,8 +89,12 @@ object SongInfoRepository {
         install(HttpTimeout) { requestTimeoutMillis = 15_000 }
     }
 
+    private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")
+    private val YEAR_REGEX = Regex("(?:19|20)[0-9]{2}")
+    private val CREDIT_SPLIT_REGEX = Regex("\\r?\\n+|\\s*[•·]\\s*|\\s*,\\s+(?=[\\p{Lu}\"'])")
+
     suspend fun load(song: Song): SongInfo = withContext(Dispatchers.IO) {
-        if (song.localUri != null || !Regex("[A-Za-z0-9_-]{11}").matches(song.videoId)) {
+        if (song.localUri != null || !YOUTUBE_ID.matches(song.videoId)) {
             val file = localFiles?.invoke(song)
             return@withContext SongInfo(
                 album = file?.album ?: song.albumName,
@@ -126,7 +130,7 @@ object SongInfoRepository {
                 val header = InnertubeParser.parseBrowseHeader(Innertube.browse(id))
                 album = album ?: header?.title
                 year = header?.subtitle?.split('•')?.map { it.trim() }
-                    ?.firstOrNull { it.matches(Regex("(?:19|20)[0-9]{2}")) }
+                    ?.firstOrNull { it.matches(YEAR_REGEX) }
             }
         }
         val stat = statistics.await().getOrNull()
@@ -240,7 +244,7 @@ object SongInfoRepository {
     private fun splitNames(strings: List<String>): List<String> {
         val joined = strings.joinToString("")
         if (joined.isBlank()) return emptyList()
-        return joined.split(Regex("\\r?\\n+|\\s*[•·]\\s*|\\s*,\\s+(?=[\\p{Lu}\"'])"))
+        return joined.split(CREDIT_SPLIT_REGEX)
             .map { it.trim().trimEnd(',', '•', '·') }
             .filter { it.isNotBlank() }
             .ifEmpty { listOf(joined.trim()) }
@@ -301,6 +305,11 @@ internal object SongInfoParser {
         )
     }
 
+    private val DESC_CREDIT_SPLIT = Regex("\\s*[•·]\\s*|\\s*,\\s*(?=[A-Z])")
+    private val RELEASED_ON = Regex("Released on:\\s*(\\d{4}-\\d{2}-\\d{2})", RegexOption.IGNORE_CASE)
+    private val PLAYER_RESPONSE_ASSIGN = Regex("(?:var\\s+)?ytInitialPlayerResponse\\s*=\\s*")
+    private val INITIAL_DATA_ASSIGN = Regex("(?:var\\s+)?ytInitialData\\s*=\\s*")
+
     private fun parseMusicSectionCredits(data: JsonObject?): List<SongCredit> {
         if (data == null) return emptyList()
         val sections = data.find("videoDescriptionMusicSectionRenderer")
@@ -316,7 +325,7 @@ internal object SongInfoParser {
                     row["contents"]?.text(),
                     row["content"]?.text(),
                 ).joinToString("").replace('\n', ' ').trim()
-                val names = values.split(Regex("\\s*[•·]\\s*|\\s*,\\s*(?=[A-Z])"))
+                val names = values.split(DESC_CREDIT_SPLIT)
                     .map { it.trim() }
                     .filter { it.isNotBlank() }
                     .ifEmpty { listOf(values).filter { it.isNotBlank() } }
@@ -340,15 +349,19 @@ internal object SongInfoParser {
      * describe the video and must never substitute for a recording's release date. */
     private fun releaseDate(description: String?): String? {
         val date = description?.lineSequence()?.firstNotNullOfOrNull { line ->
-            Regex("Released on:\\s*(\\d{4}-\\d{2}-\\d{2})", RegexOption.IGNORE_CASE)
-                .matchEntire(line.trim())?.groupValues?.get(1)
+            RELEASED_ON.matchEntire(line.trim())?.groupValues?.get(1)
         } ?: return null
         return runCatching { LocalDate.parse(date).toString() }.getOrNull()
     }
 
     /** Balanced JSON extraction tolerates braces inside titles and trailing script statements. */
     private fun extract(script: String, name: String): JsonObject? {
-        val assignment = Regex("(?:var\\s+)?${name}\\s*=\\s*").find(script) ?: return null
+        val pattern = when (name) {
+            "ytInitialPlayerResponse" -> PLAYER_RESPONSE_ASSIGN
+            "ytInitialData" -> INITIAL_DATA_ASSIGN
+            else -> Regex("(?:var\\s+)?${name}\\s*=\\s*")
+        }
+        val assignment = pattern.find(script) ?: return null
         val start = assignment.range.last + 1
         if (script.getOrNull(start) != '{') return null
         var depth = 0
