@@ -1376,6 +1376,8 @@ private fun SonoraApp(
     val onboardingCue = rememberOnboardingWelcomeCueController()
     val welcomeCueStartedAt by onboardingCue.startedAt.collectAsStateWithLifecycle()
     var welcomeHandoffRequested by remember { mutableStateOf(false) }
+    var welcomeHandoffInFlight by remember { mutableStateOf(false) }
+    var warmedWelcomeSong by remember { mutableStateOf<Song?>(null) }
     val privateRoomPlayback = partyState.inParty && isDeviceFileId(player.song?.videoId)
     var privatePlaybackConfirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     LaunchedEffect(partyState.code) {
@@ -1399,16 +1401,18 @@ private fun SonoraApp(
     val selectionPending = queueStartPending || boundedStartPending
     val playPauseBusy = player.isLoading || awaitingPartyStart || selectionPending
     val playPauseRequested = player.playRequested || selectionPending
-    // Regular playback (including buffering and room starts) always wins.
-    LaunchedEffect(playPauseRequested, player.isPlaying, partyState.inParty, welcomeCueStartedAt) {
-        if (playPauseRequested || player.isPlaying || partyState.inParty) onboardingCue.stop()
+    // Regular playback (including buffering and room starts) always wins —
+    // except during our own welcome handoff, where the preview keeps playing
+    // seamlessly until PlaybackService actually outputs audio and fades it out.
+    LaunchedEffect(playPauseRequested, player.isPlaying, partyState.inParty, welcomeCueStartedAt, welcomeHandoffInFlight) {
+        if (partyState.inParty || (!welcomeHandoffInFlight && (playPauseRequested || player.isPlaying))) {
+            onboardingCue.stop()
+        }
     }
-    // Warm only the metadata for an actually playing preview. The normal
-    // playback service still owns all regular playback and source selection.
+    // Warm and cache metadata for an actually playing preview so handoff doesn't stall.
     LaunchedEffect(welcomeCueStartedAt) {
         val preview = onboardingCue.playbackSnapshot() ?: return@LaunchedEffect
-        // Metadata warm-up is optional and must never interrupt onboarding.
-        runCatching { YtMusicRepository.trackLinks(preview.mediaId) }
+        warmedWelcomeSong = runCatching { YtMusicRepository.trackLinks(preview.mediaId).getOrNull() }.getOrNull()
     }
     LaunchedEffect(welcomeHandoffRequested, controller, appForeground) {
         if (!welcomeHandoffRequested) return@LaunchedEffect
@@ -1428,17 +1432,18 @@ private fun SonoraApp(
                 onboardingCue.stop()
                 return@LaunchedEffect
             }
-            val details = withTimeoutOrNull(2_500L) {
-                runCatching { YtMusicRepository.trackLinks(initial.mediaId).getOrNull() }.getOrNull()
-            }
+            val details = warmedWelcomeSong?.takeIf { it.videoId == initial.mediaId }
+                ?: withTimeoutOrNull(2_500L) {
+                    runCatching { YtMusicRepository.trackLinks(initial.mediaId).getOrNull() }.getOrNull()
+                }
             if (!isActive || generation != playRequestGeneration || c.playWhenReady || c.isPlaying ||
                 playbackQueueRequests.hasPending.value || BoundedContextRequests.hasPending.value ||
                 ListenTogether.state.value.inParty || CastController.state.value.casting
             ) return@LaunchedEffect
 
-            // The preview has continued during metadata lookup. Read the latest
-            // position, not the original cue offset, before releasing it.
-            val handoff = onboardingCue.takePlaybackHandoff() ?: return@LaunchedEffect
+            // Snapshot the latest preview position without killing audio yet.
+            // The preview covers PlaybackService's connect/seek/buffer gap.
+            val handoff = onboardingCue.playbackSnapshot() ?: return@LaunchedEffect
             val song = details?.takeIf { it.videoId == handoff.mediaId } ?: Song(
                 videoId = handoff.mediaId,
                 title = context.getString(R.string.soundprint_welcome_music),
@@ -1456,12 +1461,54 @@ private fun SonoraApp(
                     type = PlaybackSourceType.QUEUE,
                 ),
             )
+            val handoffReady = CompletableDeferred<Boolean>()
+            val listener = object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (isPlaying) {
+                        val matches = c.currentMediaItem?.mediaId == handoff.mediaId
+                        handoffReady.complete(matches)
+                    }
+                }
+
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    if (!playWhenReady) handoffReady.complete(false)
+                }
+
+                override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                    if (mediaItem != null && mediaItem.mediaId != handoff.mediaId) {
+                        handoffReady.complete(false)
+                    }
+                }
+
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    handoffReady.complete(false)
+                }
+            }
+            welcomeHandoffInFlight = true
             playRequestGeneration++
             activeRadioSeed = null
-            c.playSongs(
-                result.timeline, result.startIndex, preserveOrder = true,
-                startPositionMs = handoff.positionMs,
-            )
+            c.addListener(listener)
+            try {
+                c.playSongs(
+                    result.timeline, result.startIndex, preserveOrder = true,
+                    startPositionMs = handoff.positionMs,
+                )
+                val mainPlaying = withTimeoutOrNull(6_000L) { handoffReady.await() } == true
+                if (mainPlaying) {
+                    onboardingCue.playbackSnapshot()?.let { latest ->
+                        val drift = latest.positionMs - c.currentPosition
+                        if (drift in 150L..5_000L && c.bufferedPosition >= latest.positionMs) {
+                            c.seekTo(latest.positionMs)
+                        }
+                    }
+                    onboardingCue.fadeOutAndStop()
+                } else {
+                    onboardingCue.stop()
+                }
+            } finally {
+                c.removeListener(listener)
+                welcomeHandoffInFlight = false
+            }
             // Do not open Now Playing here. The existing mini-player appears
             // from the session state and its normal tap handler opens the sheet.
         } catch (cancelled: CancellationException) {
@@ -1470,6 +1517,7 @@ private fun SonoraApp(
             // A disconnect or unavailable source must not block access to Home.
             onboardingCue.stop()
         } finally {
+            welcomeHandoffInFlight = false
             welcomeHandoffRequested = false
         }
     }
