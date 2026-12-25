@@ -159,6 +159,7 @@ import moe.susil.sonora.data.settings.permits
 import moe.susil.sonora.data.settings.EqualizerMode
 import moe.susil.sonora.data.settings.OutputPcmMode
 import moe.susil.sonora.data.sources.SourceKind
+import moe.susil.sonora.data.sources.addon.AddonAuth
 import moe.susil.sonora.data.sources.SourceResolver
 import moe.susil.sonora.data.sources.SourceStream
 import moe.susil.sonora.data.sources.StreamFormat
@@ -2009,6 +2010,19 @@ class PlaybackService : MediaLibraryService() {
                 mediaIdIn(dataSpec.uri)?.let { id -> runBlocking(about) { DirectSourceGate.awaitOpen(id) } }
                 val directYouTube =
                     dataSpec.uri.getQueryParameter(DIRECT_YOUTUBE_PARAMETER) == "1"
+                val linkKey = dataSpec.uri.toString()
+                if (!directYouTube) {
+                    sourceLinks[linkKey]?.let { (kept, at) ->
+                        if (SystemClock.elapsedRealtime() - at < SOURCE_LINK_REUSE_MS) {
+                            TrackLog.d("Sonora", "reopening ${dataSpec.uri.getQueryParameter("n")} on kept link", about = mediaIdIn(dataSpec.uri))
+                            return@Resolver dataSpec.buildUpon()
+                                .setUri(Uri.parse(kept.url))
+                                .setHttpRequestHeaders(kept.headers)
+                                .build()
+                        }
+                        sourceLinks.remove(linkKey)
+                    }
+                }
                 val stream = try {
                     runBlocking(about) {
                         withTimeout(RESOLVE_TIMEOUT_MS) {
@@ -2028,6 +2042,10 @@ class PlaybackService : MediaLibraryService() {
                         "No enabled source could serve ${dataSpec.uri.getQueryParameter("n")}"
                     },
                 )
+                if (!directYouTube) {
+                    if (sourceLinks.size >= MAX_SOURCE_LINKS) sourceLinks.clear()
+                    sourceLinks[linkKey] = stream to SystemClock.elapsedRealtime()
+                }
                 val configId = dataSpec.uri.getQueryParameter("s")
                 val sourceName = if (directYouTube) {
                     "YouTube"
@@ -5525,6 +5543,23 @@ class PlaybackService : MediaLibraryService() {
     private val recoveries = mutableMapOf<String, Int>()
 
     /**
+     * Stream links each source-backed item (`sonora://source`) last opened on,
+     * reused on ExoPlayer reopen (dropped connection, seek past buffer) so a
+     * mid-song session expiry does not kill playback. Cleared by [recoverFrom].
+     */
+    private val sourceLinks = ConcurrentHashMap<String, Pair<SourceStream, Long>>()
+
+    /** Whether the source behind [uri] is still enabled and authorized to serve. */
+    private fun sourceStillServes(uri: Uri): Boolean {
+        val config = uri.getQueryParameter("s")?.let(SourceRegistry::config) ?: return false
+        if (!config.enabled) return false
+        if (config.kind == SourceKind.ADDON && config.bitchordAuth == true && AddonAuth.standingRefusal() != null) {
+            return false
+        }
+        return true
+    }
+
+    /**
      * The track [recoverFrom] is about to seek-and-prepare, so that the
      * transition its own retry may fire can be told from the queue moving on or
      * the listener asking again — see [onTrackBecameCurrent]. Cleared by the
@@ -5643,6 +5678,7 @@ class PlaybackService : MediaLibraryService() {
         ) return
         val attempts = recoveries.getOrDefault(mediaId, 0) + 1
         recoveries[mediaId] = attempts
+        uri?.let { sourceLinks.remove(it.toString()) }
         TrackLog.w(
             "Sonora",
             "playback failed for $mediaId at ${position}ms (${error.errorCodeName}), attempt $attempts",
@@ -5853,8 +5889,10 @@ class PlaybackService : MediaLibraryService() {
         val playbackUri = uri ?: return false
         // A track the listener picked from an addon is that addon's or nothing:
         // a YouTube Opus copy under it is a different, lesser recording they
-        // did not ask for. Let the ordinary retry/skip path deal with it.
-        if (playbackUri.authority == "source") return false
+        // did not ask for. Let the ordinary retry/skip path deal with it —
+        // while the source can still serve. Once it can't (disabled or auth
+        // refused), retrying only skips the song; its YouTube copy keeps it playing.
+        if (playbackUri.authority == "source" && sourceStillServes(playbackUri)) return false
         val videoId = playbackUri.getQueryParameter("v")
         val substituted = videoId?.let(StreamChoice::isSubstitute) == true
         if (!PlaybackFallback.isAlternative(playbackUri.toString(), substituted)) return false
@@ -12863,6 +12901,12 @@ class PlaybackService : MediaLibraryService() {
 
         /** How many times one track is picked up off the floor — see [recoverFrom]. */
         const val MAX_RECOVERIES = 2
+
+        /** How long a source track's stream link is reused on reopen; past it the source is asked again. */
+        const val SOURCE_LINK_REUSE_MS = 30 * 60_000L
+
+        /** Bound on [sourceLinks]: a queue's worth, then start over. */
+        const val MAX_SOURCE_LINKS = 32
 
         /**
          * How many tracks in a row may be skipped for a plain playback error

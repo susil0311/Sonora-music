@@ -418,7 +418,15 @@ object YtMusicRepository {
      * result screen. Those callers need the first, most relevant page only.
      */
     suspend fun search(query: String, filter: SearchFilter): Result<List<SearchResult>> =
-        searchPage(query, filter).map { it.rows }
+        searchPage(query, filter).map { page ->
+            moe.susil.sonora.data.aifilter.AiSongs.keep(page.rows, waitMs = 2_500L) { row ->
+                when (row) {
+                    is SearchResult.TopTrack -> row.song.videoId
+                    is SearchResult.Track -> row.song.videoId
+                    is SearchResult.Browse -> null
+                }
+            }
+        }
 
     private fun SearchResult.identityKey(): String = when (this) {
         is SearchResult.TopTrack -> "v:${song.videoId}"
@@ -734,7 +742,10 @@ object YtMusicRepository {
      */
     suspend fun radio(videoId: String, preferVideo: Boolean = false): Result<List<Song>> =
         call("radio:$videoId:$preferVideo") {
-            InnertubeParser.parseWatchQueue(Innertube.next(videoId), preferVideo = preferVideo)
+            moe.susil.sonora.data.aifilter.AiSongs.keep(
+                InnertubeParser.parseWatchQueue(Innertube.next(videoId), preferVideo = preferVideo),
+                waitMs = 4_000L,
+            ) { it.videoId }
         }
 
     /**

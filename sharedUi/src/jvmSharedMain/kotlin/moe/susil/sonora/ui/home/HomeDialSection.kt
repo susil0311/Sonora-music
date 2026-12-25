@@ -1,0 +1,251 @@
+package moe.susil.sonora.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import moe.susil.sonora.data.home.ArtistDial
+import moe.susil.sonora.data.home.DialEntry
+import moe.susil.sonora.data.home.SpeedDial
+import moe.susil.sonora.data.model.HomeShelf
+import moe.susil.sonora.data.model.ShelfItem
+import moe.susil.sonora.ui.theme.LocalDesignTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
+
+/**
+ * Compact 3x3 Speed Dial and horizontal Artists dial ported from Laya.
+ * Adapts cleanly to both Midnight Glass and Brutalist design styles.
+ */
+@Composable
+fun HomeDialSection(
+    shelves: List<HomeShelf>,
+    speedDialTitle: String,
+    artistsTitle: String,
+    newBadgeLabel: String,
+    onItemClick: (ShelfItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val speedEntries = remember(shelves) { SpeedDial.entries(shelves, limit = 9) }
+    val artists = remember(shelves) { ArtistDial.tiles(shelves) }
+    if (speedEntries.isEmpty() && artists.isEmpty()) return
+
+    val tokens = LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (speedEntries.size >= 3) {
+            Text(
+                text = if (tokens.isBrutalist) speedDialTitle.uppercase() else speedDialTitle,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
+                    letterSpacing = if (tokens.isBrutalist) 0.9.sp else (-0.2).sp,
+                ),
+                color = colors.onBackground,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+            )
+            val rows = speedEntries.chunked(SpeedDial.COLUMNS)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                rows.forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        rowItems.forEach { entry ->
+                            SpeedDialTile(
+                                entry = entry,
+                                newBadgeLabel = newBadgeLabel,
+                                onClick = { onItemClick(entry.item) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(SpeedDial.COLUMNS - rowItems.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        if (artists.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = if (tokens.isBrutalist) artistsTitle.uppercase() else artistsTitle,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
+                    letterSpacing = if (tokens.isBrutalist) 0.9.sp else (-0.2).sp,
+                ),
+                color = colors.onBackground,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(artists, key = { it.browseId ?: it.title }) { artist ->
+                    Column(
+                        modifier = Modifier
+                            .width(76.dp)
+                            .clickable { onItemClick(artist) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val avatarShape = if (tokens.isBrutalist) RoundedCornerShape(tokens.cardRadius) else CircleShape
+                        Box(
+                            modifier = Modifier
+                                .size(68.dp)
+                                .then(
+                                    if (tokens.isBrutalist) {
+                                        Modifier.brutalistHardShadow(
+                                            tokens.hardShadowOffset,
+                                            tokens.shadowColor(colors.background),
+                                            tokens.cardRadius,
+                                        )
+                                    } else Modifier,
+                                )
+                                .clip(avatarShape)
+                                .background(colors.surfaceContainerHigh)
+                                .border(
+                                    width = if (tokens.isBrutalist) 1.5.dp else 0.75.dp,
+                                    color = if (tokens.isBrutalist) colors.outline else Color.White.copy(alpha = 0.1f),
+                                    shape = avatarShape,
+                                ),
+                        ) {
+                            AsyncImage(
+                                model = artist.thumbnailUrl,
+                                contentDescription = artist.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = artist.title,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun SpeedDialTile(
+    entry: DialEntry,
+    newBadgeLabel: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val shape = if (tokens.isBrutalist) RoundedCornerShape(tokens.cardRadius) else RoundedCornerShape(12.dp)
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier.brutalistHardShadow(
+                        tokens.hardShadowOffset,
+                        tokens.shadowColor(colors.background),
+                        tokens.cardRadius,
+                    )
+                } else Modifier,
+            )
+            .clip(shape)
+            .background(colors.surfaceContainerHigh)
+            .border(
+                width = if (tokens.isBrutalist) 1.5.dp else 0.75.dp,
+                color = if (tokens.isBrutalist) colors.outline else Color.White.copy(alpha = 0.1f),
+                shape = shape,
+            )
+            .clickable(onClick = onClick),
+    ) {
+        AsyncImage(
+            model = entry.item.thumbnailUrl,
+            contentDescription = entry.item.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.78f),
+                    ),
+                )
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+        ) {
+            Text(
+                text = entry.item.title,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.sp,
+                ),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (entry.isNewRelease) {
+            Text(
+                text = newBadgeLabel,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.5.sp,
+                ),
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(5.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(tokens.brandAccent(colors.surfaceContainerLow))
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+            )
+        }
+    }
+}

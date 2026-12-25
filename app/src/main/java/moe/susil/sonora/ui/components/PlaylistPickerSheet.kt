@@ -121,6 +121,7 @@ fun PlaylistPickerSheet(
     song: Song? = null,
     startCreating: Boolean = false,
     offline: Boolean = false,
+    onCreateDevice: ((String) -> Unit)? = null,
     headerTitle: String? = null,
     songs: List<Song> = emptyList(),
 ) {
@@ -180,6 +181,7 @@ fun PlaylistPickerSheet(
                     onBack = if (startCreating) null else ({ creating = false }),
                     onClose = { closeAfter {} },
                     onCreate = { name, privacy -> closeAfter { onCreate(name, privacy) } },
+                    onCreateDevice = onCreateDevice?.let { create -> { name -> closeAfter { create(name) } } },
                     offline = offline,
                 )
             } else {
@@ -394,10 +396,12 @@ private fun NewPlaylistForm(
     onBack: (() -> Unit)?,
     onClose: () -> Unit,
     onCreate: (String, PlaylistPrivacy) -> Unit,
+    onCreateDevice: ((String) -> Unit)? = null,
     offline: Boolean,
 ) {
     var name by remember { mutableStateOf("") }
     var privacy by remember { mutableStateOf(PlaylistPrivacy.PRIVATE) }
+    var saveToDevice by remember { mutableStateOf(offline) }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
@@ -408,7 +412,11 @@ private fun NewPlaylistForm(
     val submit: () -> Unit = {
         if (name.isNotBlank()) {
             focusManager.clearFocus()
-            onCreate(name, privacy)
+            if (saveToDevice && onCreateDevice != null) {
+                onCreateDevice(name)
+            } else {
+                onCreate(name, privacy)
+            }
         }
     }
 
@@ -432,7 +440,7 @@ private fun NewPlaylistForm(
                     )
                     Text(
                         text = stringResource(
-                            if (offline) R.string.saved_on_this_device else R.string.saved_to_youtube_music_account,
+                            if (saveToDevice) R.string.saved_on_this_device else R.string.saved_to_youtube_music_account,
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -491,8 +499,30 @@ private fun NewPlaylistForm(
             }
         }
 
+        if (!offline && onCreateDevice != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PrivacyPill(
+                    icon = Icons.Rounded.Public,
+                    label = stringResource(R.string.add_songs_tab_youtube),
+                    selected = !saveToDevice,
+                    onClick = { saveToDevice = false },
+                )
+                PrivacyPill(
+                    icon = Icons.Rounded.Lock,
+                    label = stringResource(R.string.playlist_destination_device),
+                    selected = saveToDevice,
+                    onClick = { saveToDevice = true },
+                )
+            }
+        }
+
         // A playlist on the device is seen by whoever holds the device.
-        if (!offline) {
+        if (!saveToDevice) {
             SheetHeading(stringResource(R.string.who_can_see_it))
             Row(
                 modifier = Modifier

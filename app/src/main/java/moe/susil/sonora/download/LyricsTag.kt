@@ -76,16 +76,20 @@ internal object LyricsTag {
 
         val found = try {
             withTimeoutOrNull(LOOKUP_MS) {
-                LyricsRepository.lyrics(
-                    videoId = track.videoId,
-                    title = track.title,
-                    artist = track.artist,
-                    durationMs = durationMs,
-                    album = track.albumName,
-                    sources = sources,
-                    order = AppSettings.lyricsSourceOrder.value,
-                    prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
-                )
+                suspend fun ask(from: Set<moe.susil.sonora.data.lyrics.LyricsSource>, order: List<moe.susil.sonora.data.lyrics.LyricsSource>, syllables: Boolean) =
+                    LyricsRepository.lyrics(
+                        videoId = track.videoId,
+                        title = track.title,
+                        artist = track.artist,
+                        durationMs = durationMs,
+                        album = track.albumName,
+                        sources = from,
+                        order = order,
+                        prioritizeSyllableSync = syllables,
+                    )
+                val pick = moe.susil.sonora.data.lyrics.LyricsPicks[track.videoId]?.takeIf { it in sources }
+                pick?.let { ask(setOf(it), listOf(it), false) }
+                    ?: ask(sources, AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value)
             }
         } catch (e: CancellationException) {
             throw e

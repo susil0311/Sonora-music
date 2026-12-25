@@ -192,6 +192,7 @@ fun HomeScreen(
     recentlyPlayedLoading: Boolean = false,
     currentSong: Song? = null,
     isPlaying: Boolean = false,
+    headerExtra: (@Composable () -> Unit)? = null,
     /**
      * The "Top Picks for You" row above Recents. Null while it has not been
      * built yet, empty when there is nothing to pick from. The row is only
@@ -344,6 +345,11 @@ fun HomeScreen(
             if (onChipSelect != null && chips.isNotEmpty()) {
                 item(key = "home-chips") {
                     HomeChipRow(chips, selectedChip, onChipSelect)
+                }
+            }
+            if (headerExtra != null && state is UiState.Success && !chipFeed) {
+                item(key = "home-header-extra") {
+                    headerExtra()
                 }
             }
             // Speed dial leads Home once the feed lands (see

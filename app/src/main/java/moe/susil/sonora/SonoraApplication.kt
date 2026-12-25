@@ -127,6 +127,11 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }
         migrateScriptOnlyAppLocale()
         LyricsTranslation.cacheDir = cacheDir
+        moe.susil.sonora.data.aifilter.AiSongs.warmUp()
+        moe.susil.sonora.data.LocalSongInfo.install(this)
+        moe.susil.sonora.data.lyrics.LyricsPicks.install(java.io.File(filesDir, "lyrics_picks.tsv"))
+        moe.susil.sonora.playback.ModelDownloads.install(java.io.File(filesDir, "models"))
+        moe.susil.sonora.data.preview.PreviewReset.profileFile = java.io.File(filesDir, "preview_profile.tsv")
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)

@@ -692,6 +692,12 @@ private fun LockScreenChrome(
 ) {
     val density = LocalDensity.current
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        // Soft dark shadow keeps white lock screen clock, lyrics, and credits
+        // readable over pale/white album covers while disappearing on dark ones.
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalTextStyle provides
+                androidx.compose.material3.LocalTextStyle.current.copy(shadow = LOCK_TEXT_SHADOW),
+        ) {
         Column(
             Modifier
                 .widthIn(max = 520.dp)
@@ -805,8 +811,16 @@ private fun LockScreenChrome(
                 )
             }
         }
+        }
     }
 }
+
+/** Under lock screen text: soft dark shadow so white text stays legible on bright covers. */
+private val LOCK_TEXT_SHADOW = androidx.compose.ui.graphics.Shadow(
+    color = Color.Black.copy(alpha = 0.3f),
+    offset = Offset(0f, 1f),
+    blurRadius = 8f,
+)
 
 /**
  * The clock, in the app's SF Pro: compact, the time and date on one line as

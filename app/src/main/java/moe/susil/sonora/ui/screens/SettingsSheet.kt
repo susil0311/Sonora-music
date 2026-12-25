@@ -47,6 +47,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Animation
@@ -350,6 +351,11 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val designStyle by AppSettings.designStyle.collectAsStateWithLifecycle()
+    val hideAiSongs by AppSettings.hideAiSongs.collectAsStateWithLifecycle()
+    val dacSoftwareVolume by AppSettings.dacSoftwareVolume.collectAsStateWithLifecycle()
+    val showHomeDials by AppSettings.showHomeDials.collectAsStateWithLifecycle()
+    val showPreviewTab by AppSettings.showPreviewTab.collectAsStateWithLifecycle()
+    val showPreviewHomeCard by AppSettings.showPreviewHomeCard.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -1054,6 +1060,15 @@ fun SettingsScreen(
                         },
                     )
                 }
+                val softwareVolumeTitle = stringResource(R.string.dac_software_volume)
+                row(softwareVolumeTitle, "volume", "software", "usb", "dac", divided = false) {
+                    SettingsSubRow(
+                        title = softwareVolumeTitle,
+                        subtitle = stringResource(R.string.dac_software_volume_subtitle),
+                        checked = dacSoftwareVolume,
+                        onCheckedChange = AppSettings::setDacSoftwareVolume,
+                    )
+                }
             }
             if (bitPerfectMode != BitPerfectMode.OFF && bitPerfectMode.isSupported) {
                 val convertTitle = stringResource(R.string.convert_for_limited_dac)
@@ -1600,6 +1615,77 @@ fun SettingsScreen(
                     selectedIndex = DesignStyle.entries.indexOf(designStyle),
                     onSelect = { AppSettings.setDesignStyle(DesignStyle.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val homeDialsTitle = stringResource(R.string.show_home_dials)
+            row(homeDialsTitle, "home", "speed dial", "artists", "dial") {
+                SettingsRow(
+                    icon = SfIcons.Apps,
+                    title = homeDialsTitle,
+                    subtitle = stringResource(R.string.show_home_dials_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = showHomeDials,
+                            onCheckedChange = AppSettings::setShowHomeDials,
+                        )
+                    },
+                    onClick = { AppSettings.setShowHomeDials(!showHomeDials) },
+                )
+            }
+            val previewTabTitle = stringResource(R.string.preview_tab_title)
+            row(previewTabTitle, "preview", "reels", "navigation", "tab") {
+                SettingsRow(
+                    icon = SonoraIcons.Play,
+                    title = previewTabTitle,
+                    subtitle = stringResource(R.string.preview_tab_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = showPreviewTab,
+                            onCheckedChange = { enabled ->
+                                AppSettings.setShowPreviewTab(enabled)
+                                if (!enabled && !showPreviewHomeCard) stopPreviewWork()
+                            },
+                        )
+                    },
+                    onClick = {
+                        val next = !showPreviewTab
+                        AppSettings.setShowPreviewTab(next)
+                        if (!next && !showPreviewHomeCard) stopPreviewWork()
+                    },
+                )
+            }
+            val previewHomeCardTitle = stringResource(R.string.preview_home_card)
+            row(previewHomeCardTitle, "preview", "home", "card", "reels") {
+                SettingsRow(
+                    icon = SonoraIcons.Play,
+                    title = previewHomeCardTitle,
+                    subtitle = stringResource(R.string.preview_home_card_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = showPreviewHomeCard,
+                            onCheckedChange = { enabled ->
+                                AppSettings.setShowPreviewHomeCard(enabled)
+                                if (!enabled && !showPreviewTab) stopPreviewWork()
+                            },
+                        )
+                    },
+                    onClick = {
+                        val next = !showPreviewHomeCard
+                        AppSettings.setShowPreviewHomeCard(next)
+                        if (!next && !showPreviewTab) stopPreviewWork()
+                    },
+                )
+            }
+            val resetPreviewTasteTitle = stringResource(R.string.preview_reset_taste)
+            val resetPreviewTasteDone = stringResource(R.string.preview_reset_taste_done)
+            row(resetPreviewTasteTitle, "preview", "reset", "taste") {
+                SettingsRow(
+                    icon = Icons.Rounded.Refresh,
+                    title = resetPreviewTasteTitle,
+                    onClick = {
+                        moe.susil.sonora.data.preview.PreviewReset.trigger()
+                        android.widget.Toast.makeText(context, resetPreviewTasteDone, android.widget.Toast.LENGTH_SHORT).show()
+                    },
                 )
             }
             val widgetTitle = stringResource(R.string.widget_appearance)
@@ -2292,6 +2378,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
+                )
+            }
+            val hideAiSongsTitle = stringResource(R.string.hide_ai_songs)
+            row(hideAiSongsTitle, "ai", "generated", "slop", "filter") {
+                SettingsRow(
+                    icon = SfIcons.FilterAlt,
+                    title = hideAiSongsTitle,
+                    subtitle = stringResource(R.string.hide_ai_songs_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = hideAiSongs,
+                            onCheckedChange = AppSettings::setHideAiSongs,
+                        )
+                    },
+                    onClick = { AppSettings.setHideAiSongs(!hideAiSongs) },
                 )
             }
         }

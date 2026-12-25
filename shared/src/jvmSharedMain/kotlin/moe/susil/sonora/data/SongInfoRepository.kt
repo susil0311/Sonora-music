@@ -22,6 +22,29 @@ data class SongCredit(val role: String, val names: List<String>) {
     val text: String get() = names.joinToString(", ")
 }
 
+data class LocalFileInfo(
+    val album: String? = null,
+    val date: String? = null,
+    val genre: String? = null,
+    val codec: String? = null,
+    val bitsPerSample: Int? = null,
+    val sampleRateHz: Int? = null,
+    val bitrateKbps: Int? = null,
+    val durationMs: Long? = null,
+    val sizeBytes: Long? = null,
+) {
+    /** Formatted audio line, e.g. "FLAC · 24-bit · 96 kHz" or "AAC · 256 kbps". */
+    fun formatSummary(): String? = buildList {
+        codec?.let(::add)
+        bitsPerSample?.let { add("$it-bit") }
+        sampleRateHz?.let { hz ->
+            val khz = if (hz % 1000 == 0) "${hz / 1000} kHz" else String.format(java.util.Locale.US, "%.1f kHz", hz / 1000.0)
+            add(khz)
+        }
+        if (bitsPerSample == null && bitrateKbps != null && bitrateKbps > 0) add("$bitrateKbps kbps")
+    }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}
+
 data class SongInfo(
     val album: String? = null,
     val releaseYear: String? = null,
@@ -30,6 +53,7 @@ data class SongInfo(
     val likes: String? = null,
     val comments: String? = null,
     val credits: List<SongCredit> = emptyList(),
+    val local: LocalFileInfo? = null,
     val failed: Boolean = false,
 )
 
@@ -56,6 +80,10 @@ fun compactCount(raw: String): String {
 
 /** Loaded only when requested. Counts belong to this exact upload, never a search match. */
 object SongInfoRepository {
+    /** Installed by Android's LocalSongInfo to inspect local and downloaded audio files. */
+    @Volatile
+    var localFiles: ((Song) -> LocalFileInfo?)? = null
+
     private val client = HttpClient(OkHttp) {
         engine { preconfigured = Http.client }
         install(HttpTimeout) { requestTimeoutMillis = 15_000 }
@@ -63,7 +91,12 @@ object SongInfoRepository {
 
     suspend fun load(song: Song): SongInfo = withContext(Dispatchers.IO) {
         if (song.localUri != null || !Regex("[A-Za-z0-9_-]{11}").matches(song.videoId)) {
-            return@withContext SongInfo(album = song.albumName)
+            val file = localFiles?.invoke(song)
+            return@withContext SongInfo(
+                album = file?.album ?: song.albumName,
+                releaseDate = file?.date,
+                local = file,
+            )
         }
         val statistics = async {
             attempt {

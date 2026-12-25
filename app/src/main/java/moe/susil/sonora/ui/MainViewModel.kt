@@ -568,6 +568,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 lyricChoices.all.keys.firstOrNull()?.let { edit.remove(it) }
             }
             edit.putString(request.videoId, source.name).apply()
+            moe.susil.sonora.data.lyrics.LyricsPicks[request.videoId] = source
         }
         when (_lyricsProviderStates.value[source]) {
             LyricsProviderState.FOUND -> {

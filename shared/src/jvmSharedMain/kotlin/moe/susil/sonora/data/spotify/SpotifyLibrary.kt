@@ -186,6 +186,49 @@ object SpotifyLibrary {
         return parseLikedPage(gql("fetchLibraryTracks", LIKED, variables, headers))
     }
 
+    /** Searches Spotify's catalogue directly so tracks added to a Spotify playlist match accurately. */
+    suspend fun searchTracks(query: String, limit: Int = 10): Result<List<SpotifyTrack>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val trimmed = query.trim()
+            if (trimmed.isEmpty()) return@runCatching emptyList()
+            val headers = authHeaders()
+            val encoded = java.net.URLEncoder.encode(trimmed, "UTF-8")
+            val request = Request.Builder()
+                .url("https://api.spotify.com/v1/search?q=$encoded&type=track&limit=${limit.coerceIn(1, 25)}")
+                .apply { headers.forEach { (name, value) -> header(name, value) } }
+                .build()
+            val payload = Http.client.newCall(request).execute().use { response ->
+                val text = response.body.string()
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("Spotify search failed (${response.code})")
+                }
+                text
+            }
+            val items = json.parseToJsonElement(payload).jsonObject
+                .obj("tracks")?.arr("items").orEmpty()
+            items.mapNotNull { element ->
+                val obj = element.jsonObject
+                val id = obj.str("id") ?: return@mapNotNull null
+                val name = obj.str("name") ?: return@mapNotNull null
+                val artists = obj.arr("artists")
+                    ?.mapNotNull { it.jsonObject.str("name") }
+                    ?.filter { it.isNotBlank() }
+                    ?.joinToString(", ")
+                    .orEmpty()
+                val album = obj.obj("album")
+                val image = album?.arr("images")?.firstOrNull()?.jsonObject?.str("url")
+                SpotifyTrack(
+                    id = id,
+                    title = name,
+                    artist = artists,
+                    album = album?.str("name"),
+                    imageUrl = image,
+                    durationMs = obj.int("duration_ms") ?: 0,
+                )
+            }
+        }
+    }
+
     private suspend fun authHeaders(): Map<String, String> {
         val tokens = auth?.tokens()
             ?: throw IllegalStateException("Spotify sign-in expired")

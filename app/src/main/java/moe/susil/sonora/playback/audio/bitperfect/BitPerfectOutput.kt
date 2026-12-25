@@ -297,6 +297,7 @@ internal object BitPerfectOutput {
                     sourceBits = sourceBits,
                     convert = convert,
                     allowFixedVolume = AppSettings.usbAllowFixedVolume.value,
+                    softwareVolume = AppSettings.dacSoftwareVolume.value,
                     rememberedDb = UsbDirectDevices.rememberedVolume(device),
                 )
             }

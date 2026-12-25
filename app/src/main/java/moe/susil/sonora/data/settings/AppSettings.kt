@@ -894,6 +894,16 @@ object AppSettings {
 
     /** Hides short clips, recorder output and non-music formats from Local Music. */
     val filterNonMusicAudio = MutableStateFlow(true)
+    /** Keeps AI-generated songs out of feeds, search and radio when enabled. */
+    val hideAiSongs = moe.susil.sonora.data.aifilter.AiSongs.hide
+    /** Uses software volume control when a direct USB DAC has no hardware Feature Unit volume. */
+    val dacSoftwareVolume = MutableStateFlow(true)
+    /** Shows quick-access Speed Dial and favorite Artists dials on Home. */
+    val showHomeDials = MutableStateFlow(true)
+    /** Shows the Laya-style Preview reels tab in the bottom navigation bar. */
+    val showPreviewTab = MutableStateFlow(true)
+    /** Shows the Preview discovery banner card on the Home screen. */
+    val showPreviewHomeCard = MutableStateFlow(true)
 
     val localMusicSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
     val downloadedMusicSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
@@ -1504,6 +1514,11 @@ object AppSettings {
         spotifySpdcToken.value = secret(KEY_SPOTIFY_SPDC_TOKEN)
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
+        hideAiSongs.value = prefs.getBoolean(KEY_HIDE_AI_SONGS, true)
+        dacSoftwareVolume.value = prefs.getBoolean(KEY_DAC_SOFTWARE_VOLUME, true)
+        showHomeDials.value = prefs.getBoolean(KEY_SHOW_HOME_DIALS, true)
+        showPreviewTab.value = prefs.getBoolean(KEY_SHOW_PREVIEW_TAB, true)
+        showPreviewHomeCard.value = prefs.getBoolean(KEY_SHOW_PREVIEW_HOME_CARD, true)
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
         downloadedMusicSort.value = readLocalMusicSort(KEY_DOWNLOADED_MUSIC_SORT)
         localMusicViewType.value = readLibraryViewType(KEY_LOCAL_MUSIC_VIEW_TYPE)
@@ -2655,6 +2670,37 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_FILTER_NON_MUSIC_AUDIO, value).apply()
     }
 
+    fun setHideAiSongs(value: Boolean) {
+        hideAiSongs.value = value
+        prefs.edit().putBoolean(KEY_HIDE_AI_SONGS, value).apply()
+    }
+
+    fun setDacSoftwareVolume(value: Boolean) {
+        dacSoftwareVolume.value = value
+        prefs.edit().putBoolean(KEY_DAC_SOFTWARE_VOLUME, value).apply()
+    }
+
+    fun setShowHomeDials(value: Boolean) {
+        showHomeDials.value = value
+        prefs.edit().putBoolean(KEY_SHOW_HOME_DIALS, value).apply()
+    }
+
+    fun setShowPreviewTab(value: Boolean) {
+        showPreviewTab.value = value
+        prefs.edit().putBoolean(KEY_SHOW_PREVIEW_TAB, value).apply()
+    }
+
+    fun setShowPreviewHomeCard(value: Boolean) {
+        showPreviewHomeCard.value = value
+        prefs.edit().putBoolean(KEY_SHOW_PREVIEW_HOME_CARD, value).apply()
+    }
+
+    fun previewMemory(): String? = prefs.getString(KEY_PREVIEW_MEMORY, null)
+
+    fun setPreviewMemory(value: String) {
+        prefs.edit().putString(KEY_PREVIEW_MEMORY, value).apply()
+    }
+
     fun setLocalMusicSort(value: LocalMusicSort) {
         localMusicSort.value = value
         prefs.edit().putString(KEY_LOCAL_MUSIC_SORT, value.name).apply()
@@ -3119,6 +3165,12 @@ object AppSettings {
     private const val KEY_PRIORITIZE_SYLLABLE_SYNC = "prioritize_syllable_sync"
     private const val KEY_REPLAY_GENRES = "replay_genres"
     private const val KEY_FILTER_NON_MUSIC_AUDIO = "filter_non_music_audio"
+    private const val KEY_HIDE_AI_SONGS = "hide_ai_songs"
+    private const val KEY_DAC_SOFTWARE_VOLUME = "dac_software_volume"
+    private const val KEY_SHOW_HOME_DIALS = "show_home_dials"
+    private const val KEY_SHOW_PREVIEW_TAB = "show_preview_tab"
+    private const val KEY_SHOW_PREVIEW_HOME_CARD = "show_preview_home_card"
+    private const val KEY_PREVIEW_MEMORY = "preview_memory"
     private const val KEY_SHOW_CACHE_FOLDER = "show_cache_folder"
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"
     private const val KEY_DOWNLOADED_MUSIC_SORT = "downloaded_music_sort"

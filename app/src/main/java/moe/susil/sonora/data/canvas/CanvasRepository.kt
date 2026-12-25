@@ -167,6 +167,16 @@ object CanvasRepository {
             ?.takeUnless { AppSettings.disableSpotifyCanvas.value && it.source == CanvasSource.SPOTIFY }
     }
 
+    /** Adopts a Canvas found elsewhere (e.g. Preview) so Play full song reuses it without re-searching. */
+    fun adopt(song: Song, artwork: CanvasArtwork) {
+        val key = cacheKey(
+            base = "song|${song.videoId}",
+            spotifyFirst = AppSettings.effectivePrioritizeSpotifyCanvas.value,
+            spotifyDisabled = AppSettings.disableSpotifyCanvas.value,
+        )
+        synchronized(cache) { cache[key] = Entry(artwork, withAlbum = false) }
+    }
+
     /**
      * The canvas for a release, for the album page's header artwork.
      *

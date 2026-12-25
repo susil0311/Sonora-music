@@ -520,7 +520,11 @@ class MainActivity : AppCompatActivity() {
             LaunchedEffect(Unit) {
                 withContext(Dispatchers.IO) {
                     moe.susil.sonora.widget.RecognitionEntrypoints.publishShortcut(this@MainActivity)
+                    moe.susil.sonora.widget.PreviewLink.publishShortcut(this@MainActivity)
                 }
+            }
+            LaunchedEffect(Unit) {
+                moe.susil.sonora.widget.PreviewLink.consume(intent)
             }
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -636,6 +640,7 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
+        moe.susil.sonora.widget.PreviewLink.consume(intent)
     }
 }
 
@@ -680,6 +685,18 @@ private fun SonoraApp(
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val showPreviewTab by AppSettings.showPreviewTab.collectAsStateWithLifecycle()
+    val showPreviewHomeCard by AppSettings.showPreviewHomeCard.collectAsStateWithLifecycle()
+    val showHomeDials by AppSettings.showHomeDials.collectAsStateWithLifecycle()
+    var previewOverlayOpen by rememberSaveable { mutableStateOf(false) }
+    var reopenPreviewAfterDetail by remember { mutableStateOf(false) }
+    val previewLinkPending by moe.susil.sonora.widget.PreviewLink.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(previewLinkPending) {
+        if (previewLinkPending) {
+            previewOverlayOpen = true
+            moe.susil.sonora.widget.PreviewLink.clear()
+        }
+    }
     LaunchedEffect(selectedTab) {
         if (selectedTab !in 0..TAB_SEARCH) selectedTab = TAB_HOME
     }
@@ -1763,14 +1780,19 @@ private fun SonoraApp(
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
+    val previewLabel = stringResource(R.string.preview_tab)
+    val visibleTabIds = remember(showPreviewTab) {
+        listOf(TAB_HOME, TAB_EXPLORE, TAB_RADIO, TAB_LIBRARY) +
+            (if (showPreviewTab) listOf(TAB_PREVIEW) else emptyList()) + TAB_SEARCH
+    }
+    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel, previewLabel, showPreviewTab) {
         listOf(
             BottomTab(homeLabel, SonoraIcons.Home),
             BottomTab(exploreLabel, SonoraIcons.TabExplore),
             BottomTab(radioLabel, SonoraIcons.TabRadio),
             BottomTab(libraryLabel, SonoraIcons.TabLibrary),
-            BottomTab(searchLabel, SonoraIcons.TabSearch),
-        )
+        ) + (if (showPreviewTab) listOf(BottomTab(previewLabel, SonoraIcons.Play)) else emptyList()) +
+            BottomTab(searchLabel, SonoraIcons.TabSearch)
     }
 
     val scope = rememberCoroutineScope()
@@ -4318,11 +4340,60 @@ private fun SonoraApp(
                                 },
                             )
                         } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
-                            TAB_HOME -> HomeScreen(
+                            TAB_HOME -> {
+                                val currentHomeShelves = (visibleHomeState as? UiState.Success)?.data.orEmpty()
+                                LaunchedEffect(currentHomeShelves, showPreviewTab, showPreviewHomeCard) {
+                                    if (currentHomeShelves.isNotEmpty() && (showPreviewTab || showPreviewHomeCard)) {
+                                        moe.susil.sonora.ui.screens.PreviewFeed.warm(currentHomeShelves)
+                                    }
+                                }
+                                HomeScreen(
                                 state = if (selectedHomeChip != null) visibleHomeChipFeed else visibleHomeState,
                                 listState = homeListState,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
+                                headerExtra = if (showPreviewHomeCard || showHomeDials) {
+                                    {
+                                        Column {
+                                            if (showPreviewHomeCard) {
+                                                val previewCards = remember(currentHomeShelves) {
+                                                    moe.susil.sonora.ui.screens.previewSongs(currentHomeShelves).take(3)
+                                                }
+                                                moe.susil.sonora.ui.screens.PreviewHomeCard(
+                                                    previews = previewCards,
+                                                    onClick = {
+                                                        controller?.pause()
+                                                        previewOverlayOpen = true
+                                                    },
+                                                )
+                                            }
+                                            if (showHomeDials && currentHomeShelves.isNotEmpty()) {
+                                                moe.susil.sonora.ui.home.HomeDialSection(
+                                                    shelves = currentHomeShelves,
+                                                    speedDialTitle = stringResource(R.string.home_dial_speed_dial),
+                                                    artistsTitle = stringResource(R.string.home_dial_artists),
+                                                    newBadgeLabel = stringResource(R.string.home_dial_new),
+                                                    onItemClick = { item ->
+                                                        val song = shelfSong(item)
+                                                        val browseId = item.browseId
+                                                        when {
+                                                            song != null -> playRadio(
+                                                                song,
+                                                                QueueSource(context.getString(R.string.home_dial_speed_dial), PlaybackSourceType.HOME),
+                                                            )
+                                                            browseId != null -> viewModel.openDetail(
+                                                                browseId = browseId,
+                                                                title = item.title,
+                                                                subtitle = item.subtitle,
+                                                                thumbnailUrl = item.thumbnailUrl,
+                                                            )
+                                                        }
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else null,
                                 title = stringResource(R.string.app_name),
                                 replayYear = replayYearBadge,
                                 signedIn = signedIn,
@@ -4408,6 +4479,7 @@ private fun SonoraApp(
                                     }
                                 },
                             )
+                            }
                             TAB_EXPLORE -> selectedMoodGenre?.let { category ->
                                 MoodGenrePlaylistsScreen(
                                     title = category.title,
@@ -4707,9 +4779,12 @@ private fun SonoraApp(
                     // the background, or this page on its way out: each frame of
                     // them redraws the page under the glass, for nobody.
                     val barsMotion = artworkMotion && !reducePlayerMotion && transition.targetState == EnterExitState.Visible
+                    val stateKey = if (destination is AppDestination.Tab && destination.index == TAB_EXPLORE) {
+                        selectedMoodGenre?.let { "$key:${it.browseId}" } ?: key
+                    } else key
                     CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
                         if (destination !is AppDestination.Tab) pageKeysSeen += key
-                        pageStates.SaveableStateProvider(key, pageContent)
+                        pageStates.SaveableStateProvider(stateKey, pageContent)
                     }
                 }
 
@@ -5143,20 +5218,26 @@ private fun SonoraApp(
                 // One tab handler, whichever bar is drawing it.
                 // A tab is a fresh start: everything pushed over the old one —
                 // routes and release pages alike — goes with it.
-                val onTabSelected: (Int) -> Unit = { index ->
-                    // Entering Search from another tab or page starts with an
-                    // empty field and recents. Re-tapping the already visible
-                    // Search only focuses it, and Back from a result keeps
-                    // the results available for browsing.
-                    if (index == TAB_SEARCH &&
-                        (selectedTab != TAB_SEARCH || route != null || detail != null || selectedMoodGenre != null)
-                    ) {
-                        viewModel.onQueryChange("")
+                val onTabSelected: (Int) -> Unit = { tabPosition ->
+                    val index = visibleTabIds.getOrElse(tabPosition) { TAB_HOME }
+                    if (index == TAB_PREVIEW) {
+                        controller?.pause()
+                        previewOverlayOpen = true
+                    } else {
+                        // Entering Search from another tab or page starts with an
+                        // empty field and recents. Re-tapping the already visible
+                        // Search only focuses it, and Back from a result keeps
+                        // the results available for browsing.
+                        if (index == TAB_SEARCH &&
+                            (selectedTab != TAB_SEARCH || route != null || detail != null || selectedMoodGenre != null)
+                        ) {
+                            viewModel.onQueryChange("")
+                        }
+                        navigator.clear()
+                        viewModel.closeMoodGenre()
+                        selectedTab = index
+                        searchFocusRequested = index == TAB_SEARCH
                     }
-                    navigator.clear()
-                    viewModel.closeMoodGenre()
-                    selectedTab = index
-                    searchFocusRequested = index == TAB_SEARCH
                 }
 
                 val haptics = rememberHaptics()
@@ -5194,7 +5275,7 @@ private fun SonoraApp(
                     // and the pair folds together on scroll. See [GlassNavBar].
                     GlassNavBar(
                         tabs = tabs,
-                        selectedIndex = selectedTab.coerceIn(0, tabs.lastIndex),
+                        selectedIndex = visibleTabIds.indexOf(selectedTab).coerceAtLeast(0),
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
                         song = player.song,
@@ -5272,7 +5353,7 @@ private fun SonoraApp(
                         }
                         FloatingBottomBar(
                             tabs = tabs,
-                            selectedIndex = selectedTab.coerceIn(0, tabs.lastIndex),
+                            selectedIndex = visibleTabIds.indexOf(selectedTab).coerceAtLeast(0),
                             hazeState = hazeState,
                             onTabSelected = onTabSelected,
                             onActiveTabTap = onActiveTabTap,
@@ -5283,6 +5364,52 @@ private fun SonoraApp(
 
         }
 
+        }
+
+        // Reopen Preview automatically on the exact reel when returning from an artist page opened inside it.
+        LaunchedEffect(detail, reopenPreviewAfterDetail) {
+            if (reopenPreviewAfterDetail && detail == null) {
+                reopenPreviewAfterDetail = false
+                controller?.pause()
+                previewOverlayOpen = true
+            }
+        }
+        if (previewOverlayOpen) {
+            val previewShelves = (visibleHomeState as? UiState.Success)?.data.orEmpty()
+            val previewClips = remember(context) { moe.susil.sonora.ui.player.AndroidClipPlayer(context) }
+            val previewLikes by LikeState.overrides.collectAsStateWithLifecycle()
+            moe.susil.sonora.ui.screens.PreviewScreen(
+                shelves = previewShelves,
+                clips = previewClips,
+                appPlaying = player.isPlaying,
+                onPauseApp = { controller?.pause() },
+                likeStatuses = previewLikes,
+                onPlayFull = { song ->
+                    previewOverlayOpen = false
+                    playFrom(listOf(song), 0, QueueSource(previewLabel, PlaybackSourceType.BROWSE))
+                },
+                onToggleLike = toggleLikeOf,
+                onAddToPlaylist = { song ->
+                    viewModel.loadPlaylists()
+                    playlistTarget = song
+                },
+                onShare = { song ->
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.videoId}")
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, song.title))
+                },
+                onMore = openSongMenu,
+                onOpenArtist = { id, name ->
+                    if (!id.isNullOrBlank()) {
+                        reopenPreviewAfterDetail = true
+                        previewOverlayOpen = false
+                        viewModel.openDetail(browseId = id, title = name, subtitle = "", thumbnailUrl = null)
+                    }
+                },
+                onClose = { previewOverlayOpen = false },
+            )
         }
 
         val playerRaised = showNowPlaying && playerSong != null
@@ -6157,6 +6284,10 @@ private fun SonoraApp(
                 onCreate = { title, privacy ->
                     viewModel.createPlaylist(title, privacy, target)
                 },
+                onCreateDevice = { title ->
+                    OfflinePlaylists.create(title, listOfNotNull(target))
+                    showQueueNotice(context.getString(R.string.release_added))
+                },
             )
         }
 
@@ -6185,6 +6316,10 @@ private fun SonoraApp(
                         videoIds = target.songs.map { it.videoId },
                         songs = target.songs,
                     )
+                },
+                onCreateDevice = { title ->
+                    OfflinePlaylists.create(title, target.songs)
+                    showQueueNotice(context.getString(R.string.release_added))
                 },
             )
         }
@@ -7620,6 +7755,7 @@ private const val TAB_EXPLORE = 1
 private const val TAB_RADIO = 2
 private const val TAB_LIBRARY = 3
 private const val TAB_SEARCH = 4
+private const val TAB_PREVIEW = 5
 
 /**
  * Smoothly scroll a LazyList back to the top with eased deceleration.

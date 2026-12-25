@@ -168,13 +168,28 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
 @Composable
 private fun SongInfoStandardRows(info: SongInfo?, song: Song) {
     val unavailable = stringResource(R.string.song_info_unavailable)
-    val rows = listOf(
-        R.string.song_info_album to (info?.album ?: song.albumName),
-        R.string.song_info_release_date to (info?.releaseDate ?: info?.releaseYear),
-        R.string.song_info_views to info?.views?.let(::compactCount),
-        R.string.song_info_likes to info?.likes,
-        R.string.song_info_comments to info?.comments,
-    )
+    val local = info?.local
+    val rows = if (local != null) {
+        buildList {
+            add(R.string.song_info_album to (info.album ?: song.albumName))
+            add(R.string.song_info_release_date to (info.releaseDate ?: info.releaseYear))
+            local.genre?.let { add(R.string.song_info_genre to it) }
+            local.formatSummary()?.let { add(R.string.song_info_format to it) }
+            local.sizeBytes?.let { add(R.string.song_info_file_size to formatBytes(it)) }
+            local.durationMs?.takeIf { it > 0 }?.let { ms ->
+                val totalSec = ms / 1000
+                add(R.string.song_info_duration to String.format(java.util.Locale.US, "%d:%02d", totalSec / 60, totalSec % 60))
+            }
+        }
+    } else {
+        listOf(
+            R.string.song_info_album to (info?.album ?: song.albumName),
+            R.string.song_info_release_date to (info?.releaseDate ?: info?.releaseYear),
+            R.string.song_info_views to info?.views?.let(::compactCount),
+            R.string.song_info_likes to info?.likes,
+            R.string.song_info_comments to info?.comments,
+        )
+    }
     Column {
         rows.forEachIndexed { index, (label, value) ->
             if (index > 0) AlertRule(Modifier.padding(start = 16.dp))
@@ -184,11 +199,18 @@ private fun SongInfoStandardRows(info: SongInfo?, song: Song) {
             )
         }
         val songId = song.videoId.trim()
-        if (songId.isNotEmpty()) {
+        if (songId.isNotEmpty() && !songId.startsWith("content:") && !songId.startsWith("file:")) {
             AlertRule(Modifier.padding(start = 16.dp))
             SongInfoIdRow(songId = songId)
         }
     }
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes >= 1_000_000_000L -> String.format(java.util.Locale.US, "%.2f GB", bytes / 1_000_000_000.0)
+    bytes >= 1_000_000L -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1_000_000.0)
+    bytes >= 1_000L -> String.format(java.util.Locale.US, "%.0f KB", bytes / 1_000.0)
+    else -> "$bytes B"
 }
 
 @Composable
