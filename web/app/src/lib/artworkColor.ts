@@ -9,6 +9,7 @@ export interface ArtworkColor {
 }
 
 const cache = new Map<string, ArtworkColor>();
+const pending = new Map<string, Promise<ArtworkColor>>();
 
 /**
  * The artwork's average colour, drawn from a tiny copy of it on a canvas.
@@ -46,16 +47,27 @@ async function measure(url: string): Promise<ArtworkColor> {
   return { background: `rgb(${scale(r)}, ${scale(g)}, ${scale(b)})`, dark };
 }
 
+function measureOnce(url: string): Promise<ArtworkColor> {
+  const existing = pending.get(url);
+  if (existing) return existing;
+  const request = measure(url).then((color) => {
+    cache.set(url, color);
+    return color;
+  }).finally(() => { pending.delete(url); });
+  pending.set(url, request);
+  return request;
+}
 export function useArtworkColor(url: string | null | undefined): ArtworkColor | null {
   const [color, setColor] = useState<ArtworkColor | null>(() => (url ? cache.get(url) ?? null : null));
   useEffect(() => {
     if (!url) return setColor(null);
     const known = cache.get(url);
     if (known) return setColor(known);
+    setColor(null);
     let live = true;
-    measure(url)
+    measureOnce(url)
       .then((measured) => {
-        cache.set(url, measured);
+        
         if (live) setColor(measured);
       })
       .catch(() => {
