@@ -133,7 +133,7 @@ internal fun SoundprintOnboarding(
     onNameChosen: (String) -> Unit,
     onSignIn: () -> Unit,
     homeLogoBounds: () -> Rect?,
-    onFinish: () -> Unit,
+    onFinish: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -154,6 +154,7 @@ internal fun SoundprintOnboarding(
     var muted by rememberSaveable { mutableStateOf(false) }
     var connecting by rememberSaveable { mutableStateOf(false) }
     var completing by rememberSaveable { mutableStateOf(false) }
+    var continueAfterFinish by rememberSaveable { mutableStateOf(false) }
     val chosen = normalizeOnboardingName(name)
     val handoff = remember { Animatable(0f) }
     var origin by remember { mutableStateOf(Rect.Zero) }
@@ -201,7 +202,8 @@ internal fun SoundprintOnboarding(
         if (completing || chosen == null || !accepted) return
         // Keep already-started welcome audio at its current position on the listening exit.
         // The sign-in route still uses the original fade/cancel behaviour.
-        if (!continueCue || muted) cue.fadeOutAndStop()
+        continueAfterFinish = continueCue && !muted
+        if (!continueAfterFinish) cue.fadeOutAndStop()
         // Freeze the source before the welcome content begins moving.
         handoffStart = logoBounds
         onNameChosen(chosen)
@@ -224,7 +226,7 @@ internal fun SoundprintOnboarding(
             }
             if (reduceMotion) handoff.snapTo(1f)
             else handoff.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
-            finish()
+            finish(continueAfterFinish)
         }
     }
     // Never restore a later screen after process recreation unless terms were actually accepted.

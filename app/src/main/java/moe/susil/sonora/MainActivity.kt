@@ -442,6 +442,11 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import java.util.Locale
 
 /** A full first screen of a native YouTube Music radio before AutoPlay tops it up. */
@@ -1364,6 +1369,7 @@ private fun SonoraApp(
     // It still stops when the activity pauses or is disposed.
     val onboardingCue = rememberOnboardingWelcomeCueController()
     val welcomeCueStartedAt by onboardingCue.startedAt.collectAsStateWithLifecycle()
+    var welcomeHandoffRequested by remember { mutableStateOf(false) }
     val privateRoomPlayback = partyState.inParty && isDeviceFileId(player.song?.videoId)
     var privatePlaybackConfirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     LaunchedEffect(partyState.code) {
@@ -1390,6 +1396,76 @@ private fun SonoraApp(
     // Regular playback (including buffering and room starts) always wins.
     LaunchedEffect(playPauseRequested, player.isPlaying, partyState.inParty, welcomeCueStartedAt) {
         if (playPauseRequested || player.isPlaying || partyState.inParty) onboardingCue.stop()
+    }
+    // Warm only the metadata for an actually playing preview. The normal
+    // playback service still owns all regular playback and source selection.
+    LaunchedEffect(welcomeCueStartedAt) {
+        val preview = onboardingCue.playbackSnapshot() ?: return@LaunchedEffect
+        // Metadata warm-up is optional and must never interrupt onboarding.
+        runCatching { YtMusicRepository.trackLinks(preview.mediaId) }
+    }
+    LaunchedEffect(welcomeHandoffRequested, controller, appForeground) {
+        if (!welcomeHandoffRequested) return@LaunchedEffect
+        if (!appForeground) {
+            welcomeHandoffRequested = false
+            onboardingCue.stop()
+            return@LaunchedEffect
+        }
+        val c = controller ?: return@LaunchedEffect
+        val generation = playRequestGeneration
+        try {
+            // If the cue is still preparing, give it a brief chance to start.
+            // Never launch a new track just because onboarding was completed.
+            val started = withTimeoutOrNull(3_000L) { onboardingCue.startedAt.filterNotNull().first() }
+            val initial = if (started != null) onboardingCue.playbackSnapshot() else null
+            if (initial == null) {
+                onboardingCue.stop()
+                return@LaunchedEffect
+            }
+            val details = withTimeoutOrNull(2_500L) {
+                runCatching { YtMusicRepository.trackLinks(initial.mediaId).getOrNull() }.getOrNull()
+            }
+            if (!isActive || generation != playRequestGeneration || c.playWhenReady || c.isPlaying ||
+                playbackQueueRequests.hasPending.value || BoundedContextRequests.hasPending.value ||
+                ListenTogether.state.value.inParty || CastController.state.value.casting
+            ) return@LaunchedEffect
+
+            // The preview has continued during metadata lookup. Read the latest
+            // position, not the original cue offset, before releasing it.
+            val handoff = onboardingCue.takePlaybackHandoff() ?: return@LaunchedEffect
+            val song = details?.takeIf { it.videoId == handoff.mediaId } ?: Song(
+                videoId = handoff.mediaId,
+                title = context.getString(R.string.soundprint_welcome_music),
+                artist = "",
+                thumbnailUrl = null,
+            )
+            val currentTimeline = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
+            val result = QueueCoordinator.buildContextQueue(
+                currentTimeline = currentTimeline,
+                currentIndex = c.currentMediaItemIndex,
+                newContextSongs = listOf(song),
+                selectedIndex = 0,
+                contextSource = QueueSource(
+                    title = context.getString(R.string.soundprint_welcome_music),
+                    type = PlaybackSourceType.QUEUE,
+                ),
+            )
+            playRequestGeneration++
+            activeRadioSeed = null
+            c.playSongs(
+                result.timeline, result.startIndex, preserveOrder = true,
+                startPositionMs = handoff.positionMs,
+            )
+            // Do not open Now Playing here. The existing mini-player appears
+            // from the session state and its normal tap handler opens the sheet.
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A disconnect or unavailable source must not block access to Home.
+            onboardingCue.stop()
+        } finally {
+            welcomeHandoffRequested = false
+        }
     }
     // Listening in a party whose host has taken the controls. Read once here
     // and handed to every surface, so the player, the mini player and the glass
@@ -6488,7 +6564,10 @@ private fun SonoraApp(
                         webSession = WebSessionRequest(WebSessionMode.SIGN_IN, fromOnboarding = true)
                     },
                     homeLogoBounds = { if (selectedTab == TAB_HOME && route == null) homeLogo.value else null },
-                    onFinish = AppSettings::setOnboardingComplete,
+                    onFinish = { continueCue ->
+                        welcomeHandoffRequested = continueCue && onboardingCue.hasPlaybackToContinue
+                        AppSettings.setOnboardingComplete()
+                    },
                 )
             }
         }

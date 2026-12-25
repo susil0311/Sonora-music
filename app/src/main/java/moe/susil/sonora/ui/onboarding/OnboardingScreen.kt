@@ -76,7 +76,7 @@ internal fun OnboardingScreen(
     onNameChosen: (String) -> Unit,
     onSignIn: () -> Unit,
     homeLogoBounds: () -> Rect?,
-    onFinish: () -> Unit,
+    onFinish: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SoundprintOnboarding(

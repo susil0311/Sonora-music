@@ -19,6 +19,7 @@
     <string name="soundprint_discover">Create my Echo</string>
     <string name="soundprint_ready_title">It’s a match, %1$s!</string>
     <string name="soundprint_ready_body">Your Echo is taking shape. Every song adds a little more you. ♡</string>
+    <string name="soundprint_welcome_music">Welcome music</string>
     <string name="soundprint_signature_label">Sonora Echo</string>
     <string name="soundprint_mascot_welcome">Sonora’s welcoming music-loving mascot</string>
     <string name="soundprint_mascot_terms">Sonora’s mascot holding a notebook</string>

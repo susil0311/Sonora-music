@@ -38,6 +38,8 @@ private const val WELCOME_CUE_FADE_IN_MILLIS = 120L
 private const val WELCOME_CUE_FADE_OUT_MILLIS = 240L
 private const val WELCOME_CUE_FADE_STEPS = 8
 
+internal data class WelcomeCuePlayback(val mediaId: String, val positionMs: Long)
+
 internal data class WelcomeCueEnvironment(
     val alreadyPlayedInSession: Boolean,
     val alreadyPlayedPersisted: Boolean,
@@ -135,6 +137,21 @@ internal class OnboardingWelcomeCueController(
     val startedAt: StateFlow<Long?> = _startedAt.asStateFlow()
 
     val isPlaying: Boolean get() = activePlayer?.isPlaying == true
+
+    // Only an existing, requested cue may become a regular playback item.
+    // A muted, failed, ended or abandoned preview must never start a new song.
+    val hasPlaybackToContinue: Boolean
+        get() = !fadingOut && (pendingStart != null || (triggered && activePlayer?.playWhenReady == true))
+
+    /** Capture the existing cue's exact media identity and current position. */
+    fun playbackSnapshot(): WelcomeCuePlayback? {
+        val player = activePlayer ?: return null
+        if (!triggered || fadingOut || !player.playWhenReady || player.playbackState == Player.STATE_ENDED) return null
+        return WelcomeCuePlayback(ONBOARDING_WELCOME_VIDEO_ID, player.currentPosition.coerceAtLeast(0L))
+    }
+
+    /** Release the preview before the normal player takes over; never overlap both players. */
+    fun takePlaybackHandoff(): WelcomeCuePlayback? = playbackSnapshot()?.also { stop() }
 
     fun prepare(alreadyPlayed: Boolean) {
         if (triggered || alreadyPlayed || activePlayer != null || resolveJob?.isActive == true) return
