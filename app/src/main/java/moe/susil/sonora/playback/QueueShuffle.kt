@@ -215,11 +215,14 @@ object QueueShuffle {
         val rest = songs.indices.filter { it != startIndex }
         val userQueue = rest.filter { songs[it].queueTier == QueueTier.USER_QUEUE }
         val context = rest.filter { songs[it].queueTier == QueueTier.CONTEXT }
-        val shuffledContext = if (context.size > 1) {
-            val shuffled = context.shuffled()
-            if (shuffled == context) shuffled.drop(1) + shuffled.first() else shuffled
-        } else context
-        val autoplay = rest.filter { songs[it].queueTier == QueueTier.AUTOPLAY }.shuffled()
+        val identities = songs.map { ShuffleIdentity(it.videoId, it.artist.trim()) }
+        val preceding = (listOf(startIndex) + userQueue).takeLast(3).map(identities::get)
+        val shuffledContext = spreadShuffle(avoidIdentityShuffle(context, context.shuffled()), identities, preceding)
+        val autoplay = spreadShuffle(
+            rest.filter { songs[it].queueTier == QueueTier.AUTOPLAY }.shuffled(),
+            identities,
+            (preceding + shuffledContext.takeLast(3).map(identities::get)).takeLast(3),
+        )
         return listOf(startIndex) + userQueue + shuffledContext + autoplay
     }
 
@@ -270,11 +273,13 @@ object QueueShuffle {
         val contextIndices = upcoming.indices.filter { upcoming[it].queueTier == QueueTier.CONTEXT }
         val autoplayIndices = upcoming.indices.filter { upcoming[it].queueTier == QueueTier.AUTOPLAY }
 
-        val shuffledContext = if (contextIndices.size > 1) {
-            avoidIdentityShuffle(contextIndices, contextIndices.shuffled())
-        } else {
-            contextIndices
-        }
+        val identities = upcoming.map { ShuffleIdentity(it.mediaId, it.mediaMetadata.artist?.toString()?.trim()) }
+        val preceding = items.subList((from - 3).coerceAtLeast(0), from)
+            .map { ShuffleIdentity(it.mediaId, it.mediaMetadata.artist?.toString()?.trim()) }
+        val history = (preceding + userQueueIndices.takeLast(3).map(identities::get)).takeLast(3)
+        val shuffledContext = spreadShuffle(
+            avoidIdentityShuffle(contextIndices, contextIndices.shuffled()), identities, history,
+        )
 
         val order = userQueueIndices + shuffledContext + autoplayIndices
         val ok = reorder(player, from, order.toIntArray())

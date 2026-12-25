@@ -386,13 +386,13 @@ internal fun AndroidCanvasArtworkPlayer(
     // because "the page is only up while it's being read": true of a page being
     // looked at, not of one left open behind a locked screen.
     //
-    // Held inside this component rather than asked of each caller, so no call
-    // site can forget it. The player now runs continuously in the foreground
-    // regardless of playback state, so coming back from background always has
-    // a surface ready and `onRenderedFirstFrame()` fires naturally.
+    // First-frame preparation may run while the track is paused so the static
+    // sleeve can still be revealed. Once ready, stop decoding on Now Playing
+    // until transport resumes. Detail-page artwork remains independently animated.
     val foreground = rememberIsForeground()
-    LaunchedEffect(foreground, pausedForTransition) {
-        val play = foreground && !pausedForTransition
+    val animateCanvas = foreground && !pausedForTransition && (!nowPlaying || isPlaying || !rendered)
+    LaunchedEffect(foreground, pausedForTransition, animateCanvas) {
+        val play = animateCanvas
         val afterTransition = gate.heldForTransition
         gate.heldForTransition = pausedForTransition
         // Held a moment longer on the way out of a transition, if asked: the
@@ -471,16 +471,15 @@ internal fun AndroidCanvasArtworkPlayer(
     // again on every fade-in, and this one only needs to start once a fade-in
     // has actually happened and then keep going for as long as it holds. Not
     // while the clip holds still, whose next frame would be this one again —
-    // which is the clip's own state, not the music's: it loops on with the
-    // music paused (see the decoder's gate above), and a backdrop following
-    // it stopping there left the two out of step.
+    // which is the clip's own state. Keep sampling detail-page animations,
+    // but suspend readbacks when Now Playing holds a still frame.
     LaunchedEffect(
         rendered, refreshFrameEveryMs, frameCapturePx, clipAspect, contentMode, alignPortraitTop,
-        foreground, pausedForTransition,
+        foreground, pausedForTransition, nowPlaying, isPlaying,
     ) {
-        val interval = refreshFrameEveryMs ?: return@LaunchedEffect
+        val interval = refreshFrameEveryMs?.coerceAtLeast(100L) ?: return@LaunchedEffect
         if (frameCapturePx <= 0) return@LaunchedEffect
-        if (!rendered || !foreground || pausedForTransition) return@LaunchedEffect
+        if (!rendered || !foreground || pausedForTransition || (nowPlaying && !isPlaying)) return@LaunchedEffect
         while (isActive) {
             delay(interval)
             val view = textureView ?: continue

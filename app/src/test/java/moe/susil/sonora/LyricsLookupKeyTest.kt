@@ -8,6 +8,13 @@ import org.junit.Test
 
 /** The player's lyrics are looked up again when a setting that picks the answer changes. */
 class LyricsLookupKeyTest {
+    @Test
+    fun `local lyrics lookup changes when file or duration readiness changes`() {
+        val local = lyricsLookupKey("id", sources, order, false, "content://track", false)
+        assertNotEquals(local, lyricsLookupKey("id", sources, order, false, "content://track", true))
+        assertNotEquals(local, lyricsLookupKey("id", sources, order, false, "content://other", false))
+    }
+
     private val sources = setOf(LyricsSource.LRCLIB, LyricsSource.GENIUS)
     private val order = listOf(LyricsSource.LRCLIB, LyricsSource.GENIUS)
 

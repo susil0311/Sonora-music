@@ -452,7 +452,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val key = lyricsLookupKey(
             videoId, sources, AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
-        ) + localUri.orEmpty()
+            localUri = localUri, durationReady = durationMs > 0L,
+        )
         if (lastLyricsVideoId != videoId) {
             lyricsGeneration += 1
             lastLyricsVideoId = videoId
@@ -4538,7 +4539,9 @@ internal fun lyricsLookupKey(
     sources: Set<LyricsSource>,
     order: List<LyricsSource>,
     prioritizeSyllableSync: Boolean,
-): List<Any> = listOf(videoId, sources, order, prioritizeSyllableSync)
+    localUri: String? = null,
+    durationReady: Boolean = true,
+): List<Any> = listOf(videoId, sources, order, prioritizeSyllableSync, localUri.orEmpty(), durationReady)
 
 /**
  * The requests a playlist import is sent in: the first seeds the new playlist,

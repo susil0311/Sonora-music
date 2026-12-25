@@ -2309,17 +2309,18 @@ internal fun LyricsPanel(
                 }
             } else {
                 val alignEnd = duet && line.alignment == LyricAlignment.End
-                val compactTamil = picking && line.text.any { it in '\u0B80'..'\u0BFF' }
+                val tamil = remember(line.text) { containsTamilLyricText(line.text) }
+                val compactTamil = picking && tamil
                 val baseStyle = if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = if (compactTamil) 28.sp else 34.sp,
+                        fontSize = mainLyricFontSize(line.text, synced = true, picking = picking).sp,
                         lineHeight = if (compactTamil) 37.sp else 41.sp,
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
                 } else {
                     MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = if (compactTamil) 27.sp else 30.sp,
+                        fontSize = mainLyricFontSize(line.text, synced = false, picking = picking).sp,
                         lineHeight = if (compactTamil) 36.sp else 38.sp,
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
@@ -2745,6 +2746,7 @@ private fun PanelVoice(
                 lineHeight = readableLyricLineHeight(
                     line.text, style.fontSize.value, style.lineHeight.value,
                 ).sp,
+                letterSpacing = if (containsTamilLyricText(line.text)) 0.sp else style.letterSpacing,
                 lineHeightStyle = LineHeightStyle(
                     alignment = LineHeightStyle.Alignment.Center,
                     trim = LineHeightStyle.Trim.None,
@@ -2758,6 +2760,9 @@ private fun PanelVoice(
         val vazirmatn = Font(Res.font.vazirmatn_regular)
         remember(spacedStyle, vazirmatn) { spacedStyle.copy(fontFamily = FontFamily(vazirmatn)) }
     } else spacedStyle
+    // Tamil combining marks must stay attached to the shaped text. Keep the
+    // timed sweep, but omit the individual-letter rise and halo for this script.
+    val tamil = remember(line.text) { containsTamilLyricText(line.text) }
     if (line.isWordSynced && !browsing) {
         // Every word-synced line goes through the sweep, not just the playing
         // one — a line that has already been sung is fully revealed and one
@@ -2778,10 +2783,10 @@ private fun PanelVoice(
             style = lyricStyle,
             dimAlpha = tail,
             modifier = modifier,
-            glowAlpha = glowAlpha,
+            glowAlpha = if (tamil) 0f else glowAlpha,
             glowRoom = room,
             feather = isActive,
-            rise = rise,
+            rise = rise && !tamil,
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,
@@ -2802,10 +2807,10 @@ private fun PanelVoice(
             style = lyricStyle,
             dimAlpha = tail,
             modifier = modifier,
-            glowAlpha = glowAlpha,
+            glowAlpha = if (tamil) 0f else glowAlpha,
             glowRoom = room,
             feather = isActive,
-            rise = rise,
+            rise = rise && !tamil,
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,

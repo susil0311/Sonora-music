@@ -8829,7 +8829,14 @@ class PlaybackService : MediaLibraryService() {
             /* bufferForPlaybackAfterRebufferMs = */ RESUME_PLAYBACK_MS,
         )
         .setTargetBufferBytes(FAR_BUFFER_BYTES)
-        .setBackBuffer(/* backBufferDurationMs = */ BACK_BUFFER_MS, /* retainBackBufferFromKeyframe = */ true)
+        .setBackBuffer(
+            /* backBufferDurationMs = */ if (getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true) {
+                10_000
+            } else {
+                BACK_BUFFER_MS
+            },
+            /* retainBackBufferFromKeyframe = */ true,
+        )
         .build()
 
     /**

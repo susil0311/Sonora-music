@@ -5,6 +5,15 @@ import org.junit.Test
 
 class LyricTypographyTest {
     @Test
+    fun `Tamil lead is slightly smaller outside picking mode without changing Latin`() {
+        assertEquals(32f, mainLyricFontSize("தமிழ்", true, false), 0.001f)
+        assertEquals(29f, mainLyricFontSize("தமிழ்", false, false), 0.001f)
+        assertEquals(28f, mainLyricFontSize("தமிழ்", true, true), 0.001f)
+        assertEquals(34f, mainLyricFontSize("Hello", true, false), 0.001f)
+        assertEquals(43.2f, readableLyricLineHeight("தமிழ்", 32f, 41f), 0.001f)
+    }
+
+    @Test
     fun `Latin spacing stays unchanged`() {
         assertEquals(41f, readableLyricLineHeight("Hello", 34f, 41f), 0.001f)
     }

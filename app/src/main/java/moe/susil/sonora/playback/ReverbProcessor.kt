@@ -29,7 +29,8 @@ class ReverbProcessor {
             val delayed = data[position]
             low += damping * (delayed - low)
             data[position] = input + low * feedback
-            position = (position + 1) % length
+            position++
+            if (position == length) position = 0
             return delayed
         }
     }
@@ -105,9 +106,11 @@ class ReverbProcessor {
             val a = samples[i]
             val b = if (channels == 2) samples[i + 1] else a
             val input = (a + b) * 0.5f
-            val delayed = if (preFrames == 0) input else pre[(preIndex + pre.size - preFrames) % pre.size]
+            val readIndex = preIndex - preFrames
+            val delayed = if (preFrames == 0) input else pre[if (readIndex < 0) readIndex + pre.size else readIndex]
             pre[preIndex] = input
-            preIndex = (preIndex + 1) % pre.size
+            preIndex++
+            if (preIndex == pre.size) preIndex = 0
             var l = 0f
             var r = 0f
             for (j in left.indices) {
