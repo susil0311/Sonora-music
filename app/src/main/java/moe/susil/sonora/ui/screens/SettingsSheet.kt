@@ -601,14 +601,20 @@ fun SettingsScreen(
                 val tokens = LocalDesignTokens.current
                 val heroColors = MaterialTheme.colorScheme
                 val heroShape = tokens.cardShape
+                val pillShape = tokens.fieldShape
                 val shadowColor = tokens.shadowColor(heroColors.background)
                 val accent = tokens.brandAccent(heroColors.surfaceContainerLow)
                 val heroBorder = if (tokens.isBrutalist) heroColors.outline else heroColors.outlineVariant.copy(alpha = 0.65f)
                 val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
                 val displayName = account?.name?.takeIf { signedIn && it.isNotBlank() }
                     ?: stringResource(if (signedIn) R.string.connected else R.string.not_signed_in)
+                val spotifyConnected by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
+                val discordToken by AppSettings.discordToken.collectAsStateWithLifecycle()
+                val discordRpcEnabled by AppSettings.discordRpcEnabled.collectAsStateWithLifecycle()
                 val ytDot = if (signedIn) Color(0xFF34C759) else heroColors.outline
-                val roomDot = if (party.inParty) accent else heroColors.outline
+                val spotifyDot = if (spotifyConnected.isNotBlank()) Color(0xFF34C759) else heroColors.outline
+                val discordDot = if (discordToken.isNotEmpty() && discordRpcEnabled) Color(0xFF34C759) else heroColors.outline
+                val dotShape = if (tokens.isBrutalist) pillShape else CircleShape
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -637,7 +643,7 @@ fun SettingsScreen(
                             Box(
                                 Modifier
                                     .size(42.dp)
-                                    .background(accent.copy(alpha = 0.16f), CircleShape),
+                                    .background(accent.copy(alpha = 0.16f), if (tokens.isBrutalist) pillShape else CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -678,42 +684,34 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
-                                .background(heroColors.surfaceContainer)
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(Modifier.size(7.dp).background(ytDot, CircleShape))
-                            Text(
-                                text = if (signedIn) "YT Music" else "Not signed in",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = heroColors.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
-                                .background(heroColors.surfaceContainer)
-                                .clickable(onClick = onListenTogether)
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(Modifier.size(7.dp).background(roomDot, CircleShape))
-                            Text(
-                                text = party.code?.let { "Room $it" } ?: "Listen Together",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = heroColors.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        listOf(
+                            "YT Music" to ytDot,
+                            "Spotify" to spotifyDot,
+                            "Discord" to discordDot,
+                        ).forEach { (label, dotColor) ->
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(pillShape)
+                                    .background(heroColors.surfaceContainer)
+                                    .then(
+                                        if (tokens.isBrutalist) {
+                                            Modifier.border(1.dp, heroColors.outline.copy(alpha = 0.55f), pillShape)
+                                        } else Modifier,
+                                    )
+                                    .padding(horizontal = 9.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(Modifier.size(7.dp).background(dotColor, dotShape))
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = heroColors.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
