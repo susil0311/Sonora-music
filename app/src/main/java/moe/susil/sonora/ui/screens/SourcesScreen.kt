@@ -243,12 +243,10 @@ fun SourcesScreen(
                 }
             },
         ) {
-            // User-added sources and bundled audio extensions each form a
-            // reorderable preference group within their own rank tier; the
-            // remaining built-in sources stay in their fixed rank order below.
-            val addons = configs.filter { it.kind.isUserAdded }
-            val bundledExtensions = configs.filter { it.kind.isBundledExtension }
-            val fixed = configs.filterNot { it.kind.isUserAdded || it.kind.isBundledExtension }
+            // One preference group across the two lossless extensions and all
+            // manually added sources. Both JioSaavns and YouTube stay fixed.
+            val addons = configs.filter { it.kind.isReorderableAddon }
+            val fixed = configs.filterNot { it.kind.isReorderableAddon }
                 .sortedBy { it.kind.rank }
 
             val row: @Composable (Int, SourceConfig, (@Composable () -> Unit)?) -> Unit =
@@ -296,19 +294,12 @@ fun SourcesScreen(
                 row = row,
             )
 
-            ReorderableSourceGroup(
-                configs = bundledExtensions,
-                startPosition = addons.size + 1,
-                onReorder = { SourceRegistry.reorderBundledExtensions(it.map(SourceConfig::id)) },
-                row = row,
-            )
-
             // No leading divider when reorderable rows came first: each of those
             // wrappers ends with one, which is what makes them all the same height
             // for the drag to measure against.
             fixed.forEachIndexed { index, config ->
                 if (index > 0) RowDivider()
-                row(addons.size + bundledExtensions.size + index + 1, config, null)
+                row(addons.size + index + 1, config, null)
             }
 
             // The one shut-out an addon can't tell apart from "not lossless":

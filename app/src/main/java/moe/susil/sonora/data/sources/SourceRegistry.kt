@@ -183,17 +183,23 @@ object SourceRegistry {
 
         val stored = prefs.getString(KEY_SOURCES, null)?.let(::decodeStored) ?: emptyList()
         val jioOptInMigrationDone = prefs.getBoolean(KEY_JIOSAAVN_OPT_IN_V1, false)
-        val after = sourcesForInit(stored, forceJioSaavnOff = !jioOptInMigrationDone)
+        val unifiedAddonOrderDone = prefs.getBoolean(KEY_UNIFIED_ADDON_ORDER_V1, false)
+        val after = sourcesForInit(
+            stored,
+            forceJioSaavnOff = !jioOptInMigrationDone,
+            unifyAddonOrder = !unifiedAddonOrderDone,
+        )
 
         // Publish state and the migration marker in one preferences edit. If a
         // process dies after recording the marker but before recording the
         // disabled source, the next launch would otherwise believe the forced
         // opt-out had already happened and silently restore the old on state.
         publish(after, persist = false)
-        if (after != stored || !jioOptInMigrationDone) {
+        if (after != stored || !jioOptInMigrationDone || !unifiedAddonOrderDone) {
             prefs.edit()
                 .putString(KEY_SOURCES, json.encodeToString(ListSerializer(SourceConfig.serializer()), after))
                 .putBoolean(KEY_JIOSAAVN_OPT_IN_V1, true)
+                .putBoolean(KEY_UNIFIED_ADDON_ORDER_V1, true)
                 .apply()
         }
     }
@@ -209,6 +215,7 @@ object SourceRegistry {
     internal fun sourcesForInit(
         stored: List<SourceConfig>,
         forceJioSaavnOff: Boolean,
+        unifyAddonOrder: Boolean = false,
     ): List<SourceConfig> {
         // Seeded rather than persisted-on-first-write, so a build adding a new
         // built-in kind picks it up for existing installs too. SourceConfig's
@@ -219,7 +226,7 @@ object SourceRegistry {
 
         // The retired built-in module is removed, while a custom module entered
         // by the user is preserved.
-        return seeded
+        val cleaned = seeded
             .filterNot { it.kind == SourceKind.MODULE }
             .map { config ->
                 when {
@@ -228,6 +235,14 @@ object SourceRegistry {
                     else -> config
                 }
             }
+        if (!unifyAddonOrder) return cleaned
+        // Previously rank 0 always preceded rank 1, even if a manually
+        // entered addon appeared last in persisted storage. Preserve that
+        // effective order once; later launches must keep the user's drag.
+        val oldPriority = cleaned.filter { it.kind.isReorderableAddon }
+            .sortedBy { if (it.kind.isUserAdded) 0 else 1 }
+            .map { it.id }
+        return reorderedAddonConfigs(cleaned, oldPriority)
     }
 
     /**
@@ -270,6 +285,10 @@ object SourceRegistry {
             .sortedBy { it.kind.rank }
             .mapNotNull { instances[it.id] }
     }
+
+    /** Enabled and eligible search sources, in the same priority order as playback. */
+    fun activeForAddonSearch(): List<MusicSource> =
+        active().filter { it.kind.isAddonSearchSource }
 
     /**
      * [active], minus the addons whose manifest said `allowDownloads: 0`. A
@@ -481,47 +500,34 @@ object SourceRegistry {
     }
 
     /**
-     * Puts the addons in [orderedIds], which is the order they will be asked in.
+     * Persists a single drag order for Qobuz, Lossless FLAC and manually added
+     * sources. [active] uses a stable sort on [SourceKind.rank], so this is
+     * also the priority order the resolver receives.
      *
-     * The stored list *is* the priority order and needs no rank field to carry
-     * it: [active] sorts by [SourceKind.ordinal] and Kotlin's sort is stable,
-     * so two sources of the same kind keep the order they are held in here.
-     * Writing a rank alongside would be a second source of truth for a fact the
-     * list already states, and the two would drift the first time one was
-     * written without the other.
-     *
-     * Ids that name nothing are dropped and addons the caller forgot to mention
-     * are appended, so a list that has moved on since the drag started — an
-     * addon removed on another screen, say — reorders what it can rather than
-     * deleting the rest. Everything that is not an addon keeps its place, since
-     * its rank is decided by its kind and is not the user's to set.
+     * Both JioSaavn sources and YouTube remain fixed. Missing, repeated or
+     * stale IDs must not delete a source or change its settings.
      */
     fun reorderAddons(orderedIds: List<String>) {
-        reorderGroup(orderedIds) { it.kind.isUserAdded }
-    }
-
-    /**
-     * Puts the bundled extensions (Qobuz, Lossless FLAC, JioSaavn by Mornye) in [orderedIds],
-     * which is the preference order they will be tried in within their shared rank tier.
-     */
-    fun reorderBundledExtensions(orderedIds: List<String>) {
-        reorderGroup(orderedIds) { it.kind.isBundledExtension }
-    }
-
-    private fun reorderGroup(
-        orderedIds: List<String>,
-        belongs: (SourceConfig) -> Boolean,
-    ) {
         val current = configs.value
-        val group = current.filter(belongs)
-        if (group.size < 2) return
+        val reordered = reorderedAddonConfigs(current, orderedIds)
+        if (reordered != current) publish(reordered)
+    }
+
+    internal fun reorderedAddonConfigs(
+        current: List<SourceConfig>,
+        orderedIds: List<String>,
+    ): List<SourceConfig> {
+        val group = current.filter { it.kind.isReorderableAddon }
+        if (group.size < 2) return current
         val byId = group.associateBy { it.id }
-        val moved = orderedIds.mapNotNull(byId::get)
-        val missed = group.filterNot { config -> moved.any { it.id == config.id } }
-        val reordered = moved + missed
-        if (reordered.map { it.id } == group.map { it.id }) return
+        val moved = orderedIds.distinct().mapNotNull(byId::get)
+        val movedIds = moved.map { it.id }.toSet()
+        val reordered = moved + group.filterNot { it.id in movedIds }
+        if (reordered == group) return current
         var cursor = 0
-        publish(current.map { config -> if (belongs(config)) reordered[cursor++] else config })
+        return current.map { config ->
+            if (config.kind.isReorderableAddon) reordered[cursor++] else config
+        }
     }
 
     private fun publish(next: List<SourceConfig>, persist: Boolean = true) {
@@ -786,6 +792,7 @@ object SourceRegistry {
     private const val KEY_SOURCES = "sources"
     /** One-shot migration: existing users must explicitly opt in again. */
     private const val KEY_JIOSAAVN_OPT_IN_V1 = "jiosaavn_opt_in_v1"
+    private const val KEY_UNIFIED_ADDON_ORDER_V1 = "unified_addon_order_v1"
     private const val PREFIX = "src:"
     private const val SEPARATOR = "::"
 }

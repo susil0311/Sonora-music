@@ -5,8 +5,8 @@ package moe.susil.sonora.data.sources
  *
  * Fixed and small on purpose. **[rank] is the order sources are tried** — see
  * `SourceRegistry.active()`, which sorts on it — so the sources a user added
- * come first, then the legacy built-in module kind, then JioSaavn, then
- * YouTube Music. Adding a source means adding a [MusicSource]
+ * and the two reorderable lossless extensions share first priority, then
+ * the fixed JioSaavn sources, then YouTube Music. Adding a source means adding a [MusicSource]
  * implementation and an entry here, which is the point — every protocol the
  * app speaks is one someone can read in this repo, and a source can't teach
  * the app a new way to behave after it ships.
@@ -44,9 +44,9 @@ enum class SourceKind(
     /**
      * Where this kind sits in the walk, low first.
      *
-     * Separate from [ordinal] because two kinds share a position: an addon and
-     * a module index are both sources the user added on purpose, and which of
-     * *those* is asked first is theirs to set by dragging — see
+     * Separate from [ordinal]: user-added addons, custom modules, Qobuz and
+     * Lossless FLAC share one priority tier, and their relative order is theirs
+     * to set by dragging — see
      * [SourceRegistry.reorderAddons][moe.susil.sonora.data.sources.SourceRegistry.reorderAddons].
      * Sorting on `ordinal` made that impossible to express: a stable sort would
      * always put every addon ahead of every module index whatever order the
@@ -133,7 +133,7 @@ enum class SourceKind(
         labels = listOf("FLAC", "Lossless"),
         needsServer = false,
         canServeLossless = true,
-        rank = 1,
+        rank = 0,
     ),
 
     LOSSLESS_FLAC_EXTENSION(
@@ -142,7 +142,7 @@ enum class SourceKind(
         labels = listOf("FLAC", "Lossless"),
         needsServer = false,
         canServeLossless = true,
-        rank = 1,
+        rank = 0,
     ),
 
     MORNYE_JIOSAAVN(
@@ -183,21 +183,33 @@ enum class SourceKind(
     ),
     ;
 
-    /** Whether this is a source the user configured, rather than one that ships. */
-    val isUserAdded: Boolean get() = rank == USER_ADDED
+    /** Whether this source was configured by the user, not merely in their priority tier. */
+    val isUserAdded: Boolean get() = this == ADDON || this == CUSTOM_MODULE
 
-    /** Built-in audio extensions whose preference order is user-selectable. */
+    /** Built-in audio extensions, including the fixed Mornye JioSaavn source. */
     val isBundledExtension: Boolean
         get() = this == QOBUZ_EXTENSION || this == LOSSLESS_FLAC_EXTENSION || this == MORNYE_JIOSAAVN
 
+    /** One drag order for manually configured sources and the two lossless extensions. */
+    val isReorderableAddon: Boolean
+        get() = isUserAdded || this == QOBUZ_EXTENSION || this == LOSSLESS_FLAC_EXTENSION
+
+    /** The Addons tab includes enabled user sources and bundled extensions. */
+    val isAddonSearchSource: Boolean
+        get() = isUserAdded || isBundledExtension
+
+    /** Lossless FLAC resolves an already identified recording, not arbitrary search text. */
+    val supportsFreeTextSearch: Boolean
+        get() = this != LOSSLESS_FLAC_EXTENSION
+
     companion object {
         /**
-         * The shared rank of every source the user added. Their order among
-         * themselves is the stored list order, which is what a drag rewrites.
+         * The shared rank of all reorderable addons and lossless extensions.
+         * Their stored list order is the drag preference.
          */
         const val USER_ADDED = 0
 
-        /** Shared rank for bundled audio extensions so they can be reordered for preference. */
+        /** Fixed rank for the Mornye JioSaavn extension. */
         const val BUNDLED_EXTENSION = 1
     }
 }

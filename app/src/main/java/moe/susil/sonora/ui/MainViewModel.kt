@@ -95,6 +95,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -103,7 +105,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
-import moe.susil.sonora.data.sources.AddonSource
+import moe.susil.sonora.data.sources.MusicSource
+import moe.susil.sonora.data.sources.mergeAddonSearchRows
 import moe.susil.sonora.data.sources.SourceKind
 import moe.susil.sonora.data.sources.SourceRegistry
 import moe.susil.sonora.data.sources.SourceResolver
@@ -285,10 +288,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val searchSource: StateFlow<SearchSource> = _searchSource.asStateFlow()
 
     /**
-     * The Addons source's answer for the submitted query: every enabled addon
-     * searched at once and their rows interleaved. Null until something has
-     * been submitted. These songs carry source track keys, so a tap plays the
-     * addon's own stream with no YouTube lookup in between.
+     * Direct results from enabled addon catalogues, interleaved by preference.
+     * Lossless FLAC has a recording-lookup hook instead of a search catalogue:
+     * its separate lookup candidates keep their original track identity and
+     * unconfirmed quality until playback resolves the requested recording.
      */
     private val _addonResults = MutableStateFlow<UiState<List<Song>>?>(null)
     val addonResults: StateFlow<UiState<List<Song>>?> = _addonResults.asStateFlow()
@@ -1846,6 +1849,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         startSearchPipeline()
         startSuggestPipeline()
+        // A previously submitted Addons search must not keep an obsolete
+        // "none enabled" result after Settings enables or reorders a source.
+        // Only membership, eligibility, and order are observed; manifest
+        // health writes from the search itself must not trigger a search loop.
+        viewModelScope.launch {
+            SourceRegistry.configs
+                .map { configs ->
+                    configs.filter { it.kind.isAddonSearchSource }
+                        .map { Triple(it.id, it.enabled, it.isComplete) }
+                }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    val query = _query.value.trim()
+                    if (_searchSource.value == SearchSource.ADDONS && searchSubmitted && query.isNotEmpty()) {
+                        runAddonSearch(query, recordHistory = false)
+                    }
+                }
+        }
         loadHome()
         // Explore waits for its tab (see [onExploreShown]): its category list
         // and the dozen-odd artwork browses after it went out at launch with
@@ -2754,38 +2776,55 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Asks every enabled addon for [q] in parallel. A slow or failing addon
-     * only costs its own rows; the list is the rest of them, round-robin so
-     * no single catalogue buries the others.
+     * Searches enabled optional catalogues in parallel, using the same registry
+     * order as playback. A slow source does not erase another source's results.
      */
-    private fun runAddonSearch(q: String) {
-        SearchHistory.recordAddonQuery(q)
+    private fun runAddonSearch(q: String, recordHistory: Boolean = true) {
+        if (recordHistory) SearchHistory.recordAddonQuery(q)
         addonSearchJob?.cancel()
         _searchScrollReset.value += 1
-        // Every enabled addon, including ones the connection's quality setting
-        // skips for playback: their rows are still worth seeing, and the
-        // search page dims them and says why on a tap — see `isBlocked` there.
-        val addons = SourceRegistry.active().filterIsInstance<AddonSource>()
+        // Search is independent of the playback quality ceiling, but still
+        // honours manifest output requirements, authentication and enablement.
+        val addons = SourceRegistry.activeForAddonSearch()
         if (addons.isEmpty()) {
-            _addonResults.value = UiState.Error(text(R.string.search_addons_none))
+            val configured = SourceRegistry.configs.value.any {
+                it.kind.isAddonSearchSource && it.enabled && it.isComplete
+            }
+            val message = if (configured) R.string.search_addons_unavailable else R.string.search_addons_none
+            _addonResults.value = UiState.Error(text(message))
             return
         }
         _addonResults.value = UiState.Loading
         addonSearchJob = viewModelScope.launch {
-            val perAddon = coroutineScope {
-                addons.map { addon ->
-                    async {
-                        withTimeoutOrNull(ADDON_SEARCH_TIMEOUT_MS) {
-                            runCatching { addon.search(q, limit = ADDON_SEARCH_LIMIT) }.getOrDefault(emptyList())
-                        } ?: emptyList()
-                    }
-                }.map { it.await() }
+            suspend fun search(source: MusicSource): List<Song> = try {
+                withTimeoutOrNull(ADDON_SEARCH_TIMEOUT_MS) {
+                    source.search(q, limit = ADDON_SEARCH_LIMIT)
+                }.orEmpty()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
             }
-            val merged = buildList {
-                val longest = perAddon.maxOfOrNull { it.size } ?: 0
-                for (i in 0 until longest) perAddon.forEach { rows -> rows.getOrNull(i)?.let(::add) }
+
+            val (perAddon, lookupRows) = coroutineScope {
+                val jobs = addons.filter { it.kind.supportsFreeTextSearch }
+                    .map { source -> async { search(source) } }
+                // The FLAC extension accepts a concrete title/artist/duration,
+                // not free text. Use ordinary song metadata as its candidates;
+                // do not fabricate a provider ID, advertise FLAC availability,
+                // fetch audio during search or discard the original fallback.
+                val lookupSource = if (addons.any { !it.kind.supportsFreeTextSearch }) {
+                    SourceRegistry.active().firstOrNull { it.kind == SourceKind.YOUTUBE }
+                } else null
+                val lookup = lookupSource?.let { source ->
+                    async { search(source) }
+                }
+                jobs.map { it.await() } to lookup?.await().orEmpty()
             }
-            _addonResults.value = UiState.Success(merged)
+            val merged = mergeAddonSearchRows(perAddon, lookupRows)
+            if (_searchSource.value == SearchSource.ADDONS && _query.value.trim() == q) {
+                _addonResults.value = UiState.Success(merged)
+            }
         }
     }
 

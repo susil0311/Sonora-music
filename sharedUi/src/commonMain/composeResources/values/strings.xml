@@ -171,6 +171,8 @@
     <string name="search_library_empty">Let’s find that song hiding in your Local Music folder.</string>
     <string name="search_library_hint">Songs, Artists and Albums</string>
     <string name="search_addons_hint">Search your addons</string>
+    <string name="search_addons_lookup_title">Lossless FLAC lookup</string>
+    <string name="search_addons_lookup_detail">Availability is checked during playback. Only permitted sources are tried, with the original track as a fallback.</string>
     <string name="search_addons_empty">One search, all your enabled addons. Find a gem and play it straight from the source.</string>
     <string name="search_addons_no_results">No addon found “%1$s”. Give another search a shot.</string>
     <string name="search_library_no_results">No local match for “%1$s”. Try another search.</string>

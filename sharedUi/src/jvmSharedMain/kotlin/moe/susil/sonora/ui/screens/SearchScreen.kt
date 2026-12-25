@@ -82,6 +82,7 @@ import moe.susil.sonora.data.model.SearchResult
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.model.playingRowMatcher
 import moe.susil.sonora.data.model.UiState
+import moe.susil.sonora.data.sources.SourceTrackKeys
 import moe.susil.sonora.data.model.SearchHistoryEntity
 import moe.susil.sonora.data.model.EntityType
 import moe.susil.sonora.ui.components.MessageState
@@ -535,10 +536,31 @@ private fun LazyListScope.librarySearchResults(
             }
         } else {
             val tracks = results.data
+            // Lossless FLAC's lookup candidates retain their original keys,
+            // rather than falsely presenting them as confirmed addon streams.
+            val firstLookup = if (addons) tracks.indexOfFirst { SourceTrackKeys.parse(it.videoId) == null } else -1
             itemsIndexed(tracks, key = { index, song -> "${if (addons) "addon" else "library"}_${song.videoId}_$index" }) { index, song ->
                 val isCurrentRow = remember(tracks, currentSong) { playingRowMatcher(tracks, currentSong) }
                 val blocked = isBlocked(song)
                 Column(modifier = if (reduced) Modifier else Modifier.animateItem()) {
+                    if (index == firstLookup) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                stringResource(Res.string.search_addons_lookup_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            Text(
+                                stringResource(Res.string.search_addons_lookup_detail),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     SongRow(
                         song = song,
                         // Dimmed rather than hidden, so the listener can see the

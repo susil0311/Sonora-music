@@ -7,6 +7,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /**
@@ -165,69 +167,91 @@ class AddonOrderTest {
     }
 
     @Test
-    fun `qobuz, lossless FLAC, and JioSaavn by Mornye share the same preference rank and can be reordered`() {
-        val addon = addon("custom")
+    fun `qobuz flac and manual addons share one priority and the two jiosaavns stay fixed`() {
+        val custom = addon("custom")
         val qobuz = SourceConfig(kind = SourceKind.QOBUZ_EXTENSION, enabled = true)
         val flac = SourceConfig(kind = SourceKind.LOSSLESS_FLAC_EXTENSION, enabled = true)
         val mornye = SourceConfig(kind = SourceKind.MORNYE_JIOSAAVN, enabled = true)
         val jiosaavn = SourceConfig(kind = SourceKind.JIOSAAVN, enabled = true)
         val youtube = SourceConfig(kind = SourceKind.YOUTUBE, enabled = true)
-        SourceRegistry.configs.value = listOf(addon, qobuz, flac, mornye, jiosaavn, youtube)
+        SourceRegistry.configs.value = listOf(custom, qobuz, flac, mornye, jiosaavn, youtube)
 
-        SourceRegistry.reorderBundledExtensions(listOf(mornye.id, flac.id, qobuz.id))
+        SourceRegistry.reorderAddons(listOf(flac.id, mornye.id, custom.id, jiosaavn.id, qobuz.id))
 
-        assertEquals(
-            listOf(
-                SourceKind.ADDON,
-                SourceKind.MORNYE_JIOSAAVN,
-                SourceKind.LOSSLESS_FLAC_EXTENSION,
-                SourceKind.QOBUZ_EXTENSION,
-                SourceKind.JIOSAAVN,
-                SourceKind.YOUTUBE,
-            ),
-            SourceRegistry.configs.value.map { it.kind },
-        )
-        assertEquals(
-            SourceKind.BUNDLED_EXTENSION,
-            SourceKind.MORNYE_JIOSAAVN.rank,
-        )
-        assertEquals(SourceKind.QOBUZ_EXTENSION.rank, SourceKind.LOSSLESS_FLAC_EXTENSION.rank)
-        assertEquals(SourceKind.QOBUZ_EXTENSION.rank, SourceKind.MORNYE_JIOSAAVN.rank)
+        assertEquals(listOf(flac, custom, qobuz, mornye, jiosaavn, youtube), SourceRegistry.configs.value)
+        assertEquals(SourceKind.ADDON.rank, SourceKind.QOBUZ_EXTENSION.rank)
+        assertEquals(SourceKind.ADDON.rank, SourceKind.LOSSLESS_FLAC_EXTENSION.rank)
+        assertTrue(SourceKind.MORNYE_JIOSAAVN.rank > SourceKind.LOSSLESS_FLAC_EXTENSION.rank)
+        assertTrue(SourceKind.JIOSAAVN.rank > SourceKind.MORNYE_JIOSAAVN.rank)
+        assertTrue(SourceKind.YOUTUBE.rank > SourceKind.JIOSAAVN.rank)
+        assertFalse(SourceKind.QOBUZ_EXTENSION.isUserAdded)
+        assertFalse(SourceKind.LOSSLESS_FLAC_EXTENSION.isUserAdded)
     }
 
     @Test
-    fun `reordering bundled extensions preserves non-bundled sources even when newly seeded at the tail`() {
-        val addon = addon("custom")
+    fun `cross kind drag preserves fixed slots and does not duplicate or drop sources`() {
+        val custom = addon("custom")
         val jiosaavn = SourceConfig(kind = SourceKind.JIOSAAVN, enabled = true)
         val youtube = SourceConfig(kind = SourceKind.YOUTUBE, enabled = true)
         val qobuz = SourceConfig(kind = SourceKind.QOBUZ_EXTENSION, enabled = true)
-        val flac = SourceConfig(kind = SourceKind.LOSSLESS_FLAC_EXTENSION, enabled = true)
+        val flac = SourceConfig(kind = SourceKind.LOSSLESS_FLAC_EXTENSION, enabled = false)
         val mornye = SourceConfig(kind = SourceKind.MORNYE_JIOSAAVN, enabled = true)
-        SourceRegistry.configs.value = listOf(addon, jiosaavn, youtube, qobuz, flac, mornye)
+        val initial = listOf(custom, jiosaavn, youtube, qobuz, flac, mornye)
+        SourceRegistry.configs.value = initial
 
-        SourceRegistry.reorderBundledExtensions(listOf(flac.id, mornye.id, qobuz.id))
+        SourceRegistry.reorderAddons(listOf(flac.id, flac.id, "removed-id", qobuz.id))
 
+        assertEquals(listOf(flac, jiosaavn, youtube, qobuz, custom, mornye), SourceRegistry.configs.value)
+        assertEquals(initial.toSet(), SourceRegistry.configs.value.toSet())
         assertEquals(
-            listOf(
-                SourceKind.ADDON,
-                SourceKind.JIOSAAVN,
-                SourceKind.YOUTUBE,
-                SourceKind.LOSSLESS_FLAC_EXTENSION,
-                SourceKind.MORNYE_JIOSAAVN,
-                SourceKind.QOBUZ_EXTENSION,
-            ),
-            SourceRegistry.configs.value.map { it.kind },
+            listOf(flac, qobuz, custom, mornye, jiosaavn, youtube),
+            SourceRegistry.configs.value.sortedBy { it.kind.rank },
         )
-        assertEquals(
-            listOf(
-                SourceKind.ADDON,
-                SourceKind.LOSSLESS_FLAC_EXTENSION,
-                SourceKind.MORNYE_JIOSAAVN,
-                SourceKind.QOBUZ_EXTENSION,
-                SourceKind.JIOSAAVN,
-                SourceKind.YOUTUBE,
-            ),
-            SourceRegistry.configs.value.sortedBy { it.kind.rank }.map { it.kind },
+    }
+
+    @Test
+    fun `first migration preserves old effective preference but subsequent launches keep new drag order`() {
+        val custom = addon("custom")
+        val another = addon("another")
+        val qobuz = SourceConfig(kind = SourceKind.QOBUZ_EXTENSION, enabled = true)
+        val flac = SourceConfig(kind = SourceKind.LOSSLESS_FLAC_EXTENSION, enabled = false)
+        val mornye = SourceConfig(kind = SourceKind.MORNYE_JIOSAAVN, enabled = true)
+        val jiosaavn = SourceConfig(kind = SourceKind.JIOSAAVN, enabled = true)
+        val youtube = SourceConfig(kind = SourceKind.YOUTUBE, enabled = true)
+        val stored = listOf(flac, mornye, qobuz, jiosaavn, youtube, custom, another)
+        val migrated = SourceRegistry.sourcesForInit(stored, forceJioSaavnOff = false, unifyAddonOrder = true)
+        assertEquals(listOf(custom, another, flac, qobuz), migrated.filter { it.kind.isReorderableAddon })
+        assertEquals(stored.toSet(), migrated.toSet())
+
+        val dragged = SourceRegistry.reorderedAddonConfigs(migrated, listOf(qobuz.id, custom.id, flac.id, another.id))
+        val reopened = SourceRegistry.sourcesForInit(dragged, forceJioSaavnOff = false, unifyAddonOrder = false)
+        assertEquals(dragged, reopened)
+    }
+
+    @Test
+    fun `search includes enabled bundled and manual sources without making jiosaavn draggable`() {
+        val configs = listOf(
+            addon("custom"),
+            SourceConfig(kind = SourceKind.QOBUZ_EXTENSION, enabled = true),
+            SourceConfig(kind = SourceKind.LOSSLESS_FLAC_EXTENSION, enabled = true),
+            SourceConfig(kind = SourceKind.MORNYE_JIOSAAVN, enabled = true),
+            SourceConfig(kind = SourceKind.JIOSAAVN, enabled = true),
+            SourceConfig(kind = SourceKind.YOUTUBE),
+            addon("disabled").copy(enabled = false),
+            SourceConfig(kind = SourceKind.ADDON, baseUrl = "", enabled = true),
         )
+        val searchKinds = SourceRegistry.enabledConfigs(configs)
+            .filter { it.kind.isAddonSearchSource }
+            .map { it.kind }
+        assertEquals(listOf(
+            SourceKind.ADDON,
+            SourceKind.QOBUZ_EXTENSION,
+            SourceKind.LOSSLESS_FLAC_EXTENSION,
+            SourceKind.MORNYE_JIOSAAVN,
+        ), searchKinds)
+        assertTrue(SourceKind.QOBUZ_EXTENSION.supportsFreeTextSearch)
+        assertFalse(SourceKind.LOSSLESS_FLAC_EXTENSION.supportsFreeTextSearch)
+        assertFalse(SourceKind.MORNYE_JIOSAAVN.isReorderableAddon)
+        assertFalse(SourceKind.JIOSAAVN.isReorderableAddon)
     }
 }
