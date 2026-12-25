@@ -1,6 +1,8 @@
 package moe.susil.sonora.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -68,13 +70,15 @@ fun AccountChannelDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val shape = RoundedCornerShape(ALERT_CORNER)
+    val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(ALERT_CORNER)
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SCRIM_COLOR)
+            .background(if (tokens.isBrutalist) Color.Black.copy(alpha = 0.72f) else SCRIM_COLOR)
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -85,16 +89,25 @@ fun AccountChannelDialog(
         Column(
             modifier = Modifier
                 .width(ALERT_WIDTH)
+                .let { mod ->
+                    if (tokens.isBrutalist) {
+                        mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                    } else mod
+                }
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (reduceDynamicBlur || tokens.disableBlur) {
+                        Modifier.background(colors.surface)
                     } else {
                         Modifier.optimizedHazeEffect(
                             state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
+                            style = HazeMaterials.regular(colors.surface),
                         )
                     },
+                )
+                .then(
+                    if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, shape)
+                    else Modifier,
                 )
                 // Swallows the tap before it reaches the scrim behind, so
                 // touching the card itself never dismisses it.
@@ -111,12 +124,12 @@ fun AccountChannelDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Listen as",
+                    text = if (tokens.isBrutalist) "LISTEN AS" else "Listen as",
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = 17.sp,
-                        fontWeight = FontWeight.W600,
+                        fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.W600,
                     ),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = colors.onSurface,
                     textAlign = TextAlign.Center,
                 )
                 Text(

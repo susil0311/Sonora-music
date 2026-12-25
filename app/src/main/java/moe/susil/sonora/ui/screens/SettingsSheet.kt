@@ -3648,10 +3648,11 @@ internal fun SettingsGroup(
 
 @Composable
 internal fun RowDivider() {
+    val tokens = LocalDesignTokens.current
     HorizontalDivider(
-        modifier = Modifier.padding(start = TEXT_INSET),
-        thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant,
+        modifier = if (tokens.isBrutalist) Modifier else Modifier.padding(start = TEXT_INSET),
+        thickness = if (tokens.isBrutalist) 1.5.dp else 0.5.dp,
+        color = if (tokens.isBrutalist) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
     )
 }
 

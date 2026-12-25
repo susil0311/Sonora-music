@@ -174,7 +174,10 @@ private fun SupportReminderSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheet,
-        shape = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius),
+        shape = RoundedCornerShape(
+            topStart = moe.susil.sonora.ui.theme.LocalDesignTokens.current.sheetRadius,
+            topEnd = moe.susil.sonora.ui.theme.LocalDesignTokens.current.sheetRadius,
+        ),
         containerColor = colors.surface,
         contentColor = colors.onSurface,
         tonalElevation = 0.dp,

@@ -8,6 +8,7 @@ import moe.susil.sonora.R
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -1013,6 +1014,8 @@ internal fun SheetTrackHeader(
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     title: String? = null,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(8.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1025,8 +1028,11 @@ internal fun SheetTrackHeader(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .trackArtSize(52.dp, song.isVideo)
-                .clip(RoundedCornerShape(8.dp))
-                .thumbnailBorder(RoundedCornerShape(8.dp))
+                .clip(thumbShape)
+                .then(
+                    if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, MaterialTheme.colorScheme.outline, thumbShape)
+                    else Modifier.thumbnailBorder(thumbShape),
+                )
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Spacer(Modifier.width(14.dp))

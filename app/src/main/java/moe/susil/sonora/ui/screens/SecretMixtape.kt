@@ -34,7 +34,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.luminance
+import moe.susil.sonora.ui.theme.brutalistKeycap
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -1076,11 +1079,12 @@ private fun SessionPlaybackButton(
     reduceMotion: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(MidnightTokens.artworkRadius)
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.artworkRadius)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        if (pressed && !reduceMotion) 0.975f else 1f,
+        if (pressed && !reduceMotion && !tokens.isBrutalist) 0.975f else 1f,
         animationSpec = if (reduceMotion) snap() else tween(if (pressed) 90 else 160),
         label = "Playback button press",
     )
@@ -1089,20 +1093,41 @@ private fun SessionPlaybackButton(
         animationSpec = if (reduceMotion) snap() else tween(420, easing = FastOutSlowInEasing),
         label = "Playback gradient",
     )
-    val buttonText = Color(0xFFF8F3E9)
+    val brutalistFill = tokens.brandAccent(sessionsColors.paper)
+    val buttonText = if (tokens.isBrutalist) {
+        if (brutalistFill.luminance() > 0.45f) Color(0xFF111111) else Color.White
+    } else Color(0xFFF8F3E9)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 54.dp)
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .let { mod ->
+                if (tokens.isBrutalist && enabled) {
+                    mod.brutalistKeycap(
+                        offset = tokens.hardShadowOffset,
+                        color = tokens.shadowColor(sessionsColors.paper),
+                        cornerRadius = tokens.cardRadius,
+                        pressed = pressed,
+                    )
+                } else mod.graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            }
             .clip(shape)
             .then(
-                if (enabled) Modifier.background(PlayButtonFill).drawBehind {
-                    val center = Offset(size.width * (0.18f + glow * 0.64f), 0f)
-                    drawRect(Brush.radialGradient(
-                        listOf(Color(0x21FF9DAB), Color.Transparent),
-                        center = center,
-                        radius = size.width.coerceAtLeast(1f) * 0.65f,
-                    ))
-                } else Modifier.background(sessionsColors.panel),
+                when {
+                    tokens.isBrutalist && enabled -> Modifier
+                        .background(brutalistFill)
+                        .border(tokens.borderWidth, sessionsColors.ink, shape)
+                    tokens.isBrutalist -> Modifier
+                        .background(sessionsColors.panel)
+                        .border(tokens.borderWidth, sessionsColors.ink.copy(alpha = 0.4f), shape)
+                    enabled -> Modifier.background(PlayButtonFill).drawBehind {
+                        val center = Offset(size.width * (0.18f + glow * 0.64f), 0f)
+                        drawRect(Brush.radialGradient(
+                            listOf(Color(0x21FF9DAB), Color.Transparent),
+                            center = center,
+                            radius = size.width.coerceAtLeast(1f) * 0.65f,
+                        ))
+                    }
+                    else -> Modifier.background(sessionsColors.panel)
+                },
             )
             .clickable(interactionSource = interaction, indication = ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1124,8 +1149,8 @@ private fun SessionPlaybackButton(
                     resumable -> R.string.sessions_resume_track
                     else -> R.string.sessions_play_track
                 },
-            ),
-            style = OnboardingType.ui(15, FontWeight.SemiBold),
+            ).let { if (tokens.isBrutalist) it.uppercase() else it },
+            style = OnboardingType.ui(15, if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold),
             color = foreground,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )

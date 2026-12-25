@@ -217,7 +217,10 @@ internal fun RingtoneDialog(song: Song, initialPositionMs: Long? = null, onDismi
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius),
+        shape = RoundedCornerShape(
+            topStart = moe.susil.sonora.ui.theme.LocalDesignTokens.current.sheetRadius,
+            topEnd = moe.susil.sonora.ui.theme.LocalDesignTokens.current.sheetRadius,
+        ),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -152,21 +153,24 @@ fun <T : Any> HeldContextMenu(
     // no blur behind there is nothing for that to frost, so the plate firms up
     // to stay legible over the bare scrim.
     val plate = (if (dark) Color.Black else Color.White).copy(alpha = if (reduceDynamicBlur) 0.85f else 0.5f)
-    val hairline = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val themeColors = MaterialTheme.colorScheme
+    val hairline = if (tokens.isBrutalist) themeColors.outline else if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
     // The scrim does less work when the blur is there to push the page back,
     // and more when it is the only thing doing it.
     val scrimColor = when {
+        tokens.isBrutalist -> Color.Black.copy(alpha = 0.72f)
         reduceDynamicBlur && dark -> Color.Black.copy(alpha = 0.62f)
         reduceDynamicBlur -> Color.Black.copy(alpha = 0.36f)
         dark -> Color.Black.copy(alpha = 0.30f)
         else -> Color.Black.copy(alpha = 0.10f)
     }
-    val cardShape = RoundedCornerShape(CARD_RADIUS)
+    val cardShape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(CARD_RADIUS)
     val platePadding = 8.dp
     // The picture's corners run parallel to the plate's. It is taken inside
     // whatever clip the item had, so a card rounded by a parent comes up
     // square — and a square on a rounded plate reads as cut out of it.
-    val pictureShape = RoundedCornerShape(CARD_RADIUS - platePadding)
+    val pictureShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(CARD_RADIUS - platePadding)
 
     val insets = WindowInsets.safeDrawing
     var overlayOffset by remember { mutableStateOf(Offset.Zero) }
@@ -187,12 +191,12 @@ fun <T : Any> HeldContextMenu(
                 Modifier
                     .fillMaxSize()
                     .then(
-                        if (reduceDynamicBlur) {
+                        if (reduceDynamicBlur || tokens.disableBlur) {
                             Modifier
                         } else {
                             Modifier.optimizedHazeEffect(
                                 state = hazeState,
-                                style = HazeMaterials.ultraThin(MaterialTheme.colorScheme.background),
+                                style = HazeMaterials.ultraThin(themeColors.background),
                             ) {
                                 alpha = backdropAlpha()
                             }
@@ -211,7 +215,13 @@ fun <T : Any> HeldContextMenu(
             // item's own bounds plus the plate's margin.
             Box(
                 Modifier
-                    .then(if (reduceMotion) Modifier else Modifier.shadow(20.dp, cardShape, clip = false))
+                    .then(
+                        when {
+                            tokens.isBrutalist -> Modifier.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(themeColors.background), tokens.cardRadius)
+                            reduceMotion -> Modifier
+                            else -> Modifier.shadow(20.dp, cardShape, clip = false)
+                        },
+                    )
                     .pointerInput(Unit) {}
                     .clip(cardShape)
                     .background(plate)

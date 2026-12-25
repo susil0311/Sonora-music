@@ -12,6 +12,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -305,13 +306,28 @@ private fun DownloadManagerRow(
     onCancel: () -> Unit,
     onRetry: () -> Unit,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val rowShape = tokens.fieldShape
+    val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(8.dp)
     val progress = item.progress
     val failed = progress as? DownloadProgress.Failed
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .then(
+                if (tokens.isBrutalist) {
+                    Modifier
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clip(rowShape)
+                        .background(colors.surface)
+                        .border(1.5.dp, colors.outline, rowShape)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                } else {
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                },
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(ART_SIZE), contentAlignment = Alignment.Center) {
@@ -320,9 +336,12 @@ private fun DownloadManagerRow(
                 contentDescription = null,
                 modifier = Modifier
                     .size(ART_SIZE)
-                    .clip(RoundedCornerShape(8.dp))
-                    .thumbnailBorder(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .clip(thumbShape)
+                    .then(
+                        if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, thumbShape)
+                        else Modifier.thumbnailBorder(thumbShape),
+                    )
+                    .background(colors.surfaceVariant),
             )
             // A finished or failed track is stated over its own cover rather
             // than in a fourth column: the list is scanned for the odd one out,
@@ -331,7 +350,7 @@ private fun DownloadManagerRow(
                 Box(
                     modifier = Modifier
                         .size(ART_SIZE)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(thumbShape)
                         .background(Color.Black.copy(alpha = 0.45f)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -343,7 +362,7 @@ private fun DownloadManagerRow(
                         },
                         contentDescription = null,
                         tint = if (failed != null) {
-                            MaterialTheme.colorScheme.error
+                            colors.error
                         } else {
                             Color.White
                         },
@@ -357,7 +376,7 @@ private fun DownloadManagerRow(
             ExplicitSongTitle(
                 song = item.song,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = colors.onBackground,
             )
             Text(
                 // The release is worth naming where there is one: in a list of
@@ -368,7 +387,7 @@ private fun DownloadManagerRow(
                     item.from?.takeIf { it.isNotBlank() && it != item.song.artist },
                 ).joinToString(" · ").ifBlank { stringResource(R.string.unknown_artist) },
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -380,11 +399,18 @@ private fun DownloadManagerRow(
                         // Indeterminate until the first response names a
                         // length — a bar frozen at nothing reads as broken.
                         progress = { progress.fraction },
+                        color = if (tokens.isBrutalist) tokens.brandAccent(colors.surface) else colors.primary,
+                        trackColor = if (tokens.isBrutalist) colors.surfaceVariant else colors.primary.copy(alpha = 0.18f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(3.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                            .height(if (tokens.isBrutalist) 8.dp else 3.dp)
+                            .then(
+                                if (tokens.isBrutalist) {
+                                    Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .border(1.5.dp, colors.outline, RoundedCornerShape(4.dp))
+                                } else Modifier,
+                            ),
                         strokeCap = StrokeCap.Round,
                         gapSize = 0.dp,
                         drawStopIndicator = {},

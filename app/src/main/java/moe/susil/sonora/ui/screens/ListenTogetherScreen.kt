@@ -365,7 +365,10 @@ fun ListenTogetherScreen(
             } else sheetState,
             containerColor = MaterialTheme.colorScheme.background,
             contentColor = MaterialTheme.colorScheme.onBackground,
-            shape = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(
+                topStart = moe.susil.sonora.ui.theme.LocalDesignTokens.current.sheetRadius,
+                topEnd = moe.susil.sonora.ui.theme.LocalDesignTokens.current.sheetRadius,
+            ),
         ) {
             when (open) {
                 PartySheet.Create -> CreatePartySheet(
