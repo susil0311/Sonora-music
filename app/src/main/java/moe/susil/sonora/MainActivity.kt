@@ -7014,6 +7014,8 @@ private fun SonoraApp(
                 onboardingComplete = onboardingComplete && !onboardingVisible,
                 canShow = selectedTab == TAB_HOME && route == null && detail == null &&
                     selectedMoodGenre == null && !showNowPlaying && !player.isPlaying &&
+                    !playPauseRequested && !playPauseBusy && welcomeCueStartedAt == null &&
+                    !welcomeHandoffRequested && !welcomeHandoffInFlight &&
                     !partyState.inParty && incomingJamInvite == null && webSession == null &&
                     !showUpdateDialog && privatePlaybackConfirmation == null &&
                     songActions == null && browseActions == null && playlistTarget == null &&

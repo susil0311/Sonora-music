@@ -1,6 +1,5 @@
 package moe.susil.sonora.ui.screens
 
-import android.content.Context
 import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -50,43 +49,43 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import moe.susil.sonora.BuildConfig
 import moe.susil.sonora.R
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
-import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.LocalDesignTokens
+import moe.susil.sonora.ui.onboarding.OnboardingType
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import moe.susil.sonora.data.settings.AppSettings
 
 private const val REPO_URL = "https://github.com/susil0311/Sonora-music"
 
 private fun SharedPreferences.readReminder() = SupportReminderPolicy(
-    firstOpenAt = getLong("first_open", 0L),
     lastOpenAt = getLong("last_open", 0L),
-    lastShownAt = getLong("last_shown", 0L),
-    opensSincePrompt = getInt("open_count", 0),
-    lastShownInstall = getString("last_shown_install", null),
+    opens = getInt("open_count", 0),
+    activeDays = getInt("active_days", if (getLong("last_open", 0L) > 0L) 1 else 0),
+    // Older install prompts recorded an install ID without a display timestamp.
+    lastShownAt = getLong("last_shown", 0L).takeIf { it > 0L }
+        ?: if (contains("last_shown_install")) getLong("last_open", 0L) else 0L,
+    snoozedAt = getLong("snoozed_at", 0L),
     disabled = getBoolean("disabled", false),
 )
 
 private fun SharedPreferences.saveReminder(state: SupportReminderPolicy) {
-    edit().putLong("first_open", state.firstOpenAt)
-        .putLong("last_open", state.lastOpenAt)
+    edit().putLong("last_open", state.lastOpenAt)
         .putLong("last_shown", state.lastShownAt)
-        .putInt("open_count", state.opensSincePrompt)
-        .putString("last_shown_install", state.lastShownInstall)
+        .putLong("snoozed_at", state.snoozedAt)
+        .putInt("open_count", state.opens)
+        .putInt("active_days", state.activeDays)
+        .remove("last_shown_install")
         .putBoolean("disabled", state.disabled)
         .apply()
 }
 
-/** Track the installed package, including APK updates that reuse a version code. */
-@Suppress("DEPRECATION")
-private fun Context.supportInstallId(): String {
-    val updatedAt = runCatching {
-        packageManager.getPackageInfo(packageName, 0).lastUpdateTime
-    }.getOrDefault(0L)
-    return "${BuildConfig.VERSION_CODE}:${BuildConfig.VERSION_NAME}:$updatedAt"
-}
-
-/** Show on installation, update, or a qualifying periodic visit, when Home is safe. */
+/** A new session can wait for a safe moment on Home. */
 @Composable
 internal fun SupportReminderHost(
     foreground: Boolean,
@@ -96,9 +95,8 @@ internal fun SupportReminderHost(
 ) {
     val context = LocalContext.current
     val prefs = remember(context) {
-        context.applicationContext.getSharedPreferences("support_reminder", Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences("support_reminder", android.content.Context.MODE_PRIVATE)
     }
-    val installId = remember(context) { context.supportInstallId() }
     var visible by remember { mutableStateOf(false) }
     // Null until this foreground visit has been recorded. Home/navigation
     // changes may affect when we show, but never count as additional visits.
@@ -115,13 +113,13 @@ internal fun SupportReminderHost(
         distinctVisit = recorded != before
     }
 
-    LaunchedEffect(foreground, onboardingComplete, canShow, installId, distinctVisit) {
+    LaunchedEffect(foreground, onboardingComplete, canShow, distinctVisit) {
         if (!foreground || !onboardingComplete || !canShow) {
             visible = false
             return@LaunchedEffect
         }
-        val allowPeriodic = distinctVisit ?: return@LaunchedEffect
-        if (!prefs.readReminder().isDue(installId, System.currentTimeMillis(), allowPeriodic)) {
+        if (distinctVisit != true) return@LaunchedEffect
+        if (!prefs.readReminder().isDue(System.currentTimeMillis())) {
             return@LaunchedEffect
         }
 
@@ -130,8 +128,8 @@ internal fun SupportReminderHost(
         delay(1_200)
         val current = prefs.readReminder()
         val shownAt = System.currentTimeMillis()
-        if (!current.isDue(installId, shownAt, allowPeriodic)) return@LaunchedEffect
-        prefs.saveReminder(current.markShown(installId, shownAt, allowPeriodic))
+        if (!current.isDue(shownAt)) return@LaunchedEffect
+        prefs.saveReminder(current.markShown(shownAt))
         visible = true
     }
 
@@ -139,6 +137,9 @@ internal fun SupportReminderHost(
         SupportReminderSheet(
             onDismiss = { visible = false },
             onSupport = { visible = false; onSupport() },
+            onLater = {
+                prefs.saveReminder(prefs.readReminder().maybeLater(System.currentTimeMillis()))
+            },
             onOptOut = {
                 prefs.saveReminder(prefs.readReminder().copy(disabled = true))
             },
@@ -151,9 +152,18 @@ internal fun SupportReminderHost(
 private fun SupportReminderSheet(
     onDismiss: () -> Unit,
     onSupport: () -> Unit,
+    onLater: () -> Unit,
     onOptOut: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val tokens = LocalDesignTokens.current
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val lightweight by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val still = reduced || lightweight
+    val reveal = remember { Animatable(if (still) 1f else 0f) }
+    LaunchedEffect(still) {
+        if (still) reveal.snapTo(1f) else reveal.animateTo(1f, tween(tokens.standardMotionMs))
+    }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
@@ -175,8 +185,8 @@ private fun SupportReminderSheet(
         onDismissRequest = onDismiss,
         sheetState = sheet,
         shape = RoundedCornerShape(
-            topStart = moe.susil.sonora.ui.theme.LocalDesignTokens.current.sheetRadius,
-            topEnd = moe.susil.sonora.ui.theme.LocalDesignTokens.current.sheetRadius,
+            topStart = tokens.sheetRadius,
+            topEnd = tokens.sheetRadius,
         ),
         containerColor = colors.surface,
         contentColor = colors.onSurface,
@@ -195,24 +205,25 @@ private fun SupportReminderSheet(
             Image(
                 painter = painterResource(R.drawable.support_developer_sticker),
                 contentDescription = null,
-                modifier = Modifier.widthIn(max = 200.dp).fillMaxWidth().aspectRatio(844f / 564f),
-            )
-            Text(
-                text = stringResource(R.string.support_reminder_eyebrow),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 160.dp).fillMaxWidth().aspectRatio(844f / 564f)
+                    .graphicsLayer {
+                        val progress = if (still) 1f else reveal.value
+                        alpha = progress
+                        scaleX = 0.94f + 0.06f * progress
+                        scaleY = scaleX
+                    },
             )
             Text(
                 text = stringResource(R.string.support_reminder_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = if (tokens.isBrutalist) MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                ) else OnboardingType.display(28, 34, weight = FontWeight.SemiBold),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
                 text = stringResource(R.string.support_reminder_body),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
                 color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 360.dp),
@@ -241,7 +252,12 @@ private fun SupportReminderSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(
-                        onClick = { close(onDismiss) },
+                        onClick = {
+                            if (!closing) {
+                                onLater()
+                                close(onDismiss)
+                            }
+                        },
                         enabled = !closing,
                         colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurface),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -290,8 +306,8 @@ private fun SupportReminderActions(
         }
     }
     val minWidth = with(density) { sizes.maxOf { it.width }.toDp() } + 28.dp
-    val buttonHeight = maxOf(48.dp, with(density) { sizes.maxOf { it.height }.toDp() } + 22.dp)
-    val shape = RoundedCornerShape(percent = 50)
+    val buttonHeight = maxOf(52.dp, with(density) { sizes.maxOf { it.height }.toDp() } + 22.dp)
+    val shape = LocalDesignTokens.current.chromeShape
     val padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -306,8 +322,7 @@ private fun SupportReminderActions(
                 Text(
                     text = starLabel,
                     style = labelStyle,
-                    maxLines = 1,
-                    softWrap = false,
+                    softWrap = true,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
@@ -324,8 +339,7 @@ private fun SupportReminderActions(
                 Text(
                     text = supportLabel,
                     style = labelStyle,
-                    maxLines = 1,
-                    softWrap = false,
+                    softWrap = true,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
