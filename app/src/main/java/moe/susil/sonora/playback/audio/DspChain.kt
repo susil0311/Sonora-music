@@ -13,7 +13,7 @@ import moe.susil.sonora.playback.TransitionFilterProcessor
  * Composite DSP chain executing Sonora's custom audio processors in their canonical sequence:
  *
  * AudioBlock(Float32) -> KaraokeProcessor -> SpatialAudioProcessor -> EqualizerProcessor
- *   -> ReverbProcessor -> TransitionFilterProcessor -> LoudnessProcessor -> AudioBlock(Float32)
+ *   -> ReverbProcessor -> StudioEngine -> TransitionFilterProcessor -> LoudnessProcessor -> AudioBlock(Float32)
  *
  * Operates purely on in-place Float32 audio blocks without intermediate fixed-point quantization,
  * preserving full dynamic range and headroom.
@@ -43,11 +43,14 @@ class DspChain(
     val reverb: ReverbProcessor = ReverbProcessor(),
 ) : FloatAudioProcessor {
 
+    internal val studio = StudioEngine()
+    internal var studioActive = false
     private var currentSampleRate: Int = 0
     private var processCounter: Long = 0L
 
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.currentSampleRate = sampleRate
+        studio.configure(sampleRate, channelCount)
         karaoke.configure(sampleRate, channelCount)
         spatial.configure(sampleRate, channelCount)
         equalizer.configure(sampleRate, channelCount)
@@ -89,6 +92,14 @@ class DspChain(
         spatial.process(block)
         equalizer.process(block)
         reverb.process(block.samples, block.sampleCount)
+        val state = SoundStudio.state.value
+        val plan = if (state.enabled && !state.comparing && state.amount > 0f) state.module?.plan else null
+        studioActive = studio.process(
+            block.samples, block.sampleCount, plan, state.amount,
+            (plan != null || studioActive) && moe.susil.sonora.data.settings.AppSettings.bitPerfectMode.value !=
+                moe.susil.sonora.data.settings.BitPerfectMode.OFF,
+            transition.studioBlend,
+        )
         transition.process(block)
         // The equaliser leaves its overs in place for the stages after it to
         // see; the loudness stage's limiter is what catches whatever survives.
@@ -99,13 +110,15 @@ class DspChain(
             spatialEnabled = spatial.enabled,
             transitionFiltering = transition.isFiltering,
             echoEngaged = transition.isEchoing,
-        ) || reverb.isActive
+        ) || reverb.isActive || studioActive
 
         loudness.process(block)
     }
 
     @Suppress("DEPRECATION")
     override fun flush() {
+        studio.reset()
+        studioActive = false
         karaoke.flush()
         spatial.flush()
         equalizer.flush()
@@ -116,6 +129,8 @@ class DspChain(
 
     override fun reset() {
         processCounter = 0L
+        studio.reset()
+        studioActive = false
         karaoke.reset()
         spatial.reset()
         equalizer.reset()

@@ -292,6 +292,12 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         moe.susil.sonora.ui.components.CastDialog(hazeState = hazeState, onDismiss = onDismiss)
 
     @Composable
+    override fun StudioPanel(onDismiss: () -> Unit) =
+        moe.susil.sonora.playback.audio.StudioDialog(onDismiss)
+
+    override val studioAvailable: Boolean get() = true
+
+    @Composable
     override fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) =
         moe.susil.sonora.ui.components.AudioPipelineDialog(
             hazeState = hazeState,

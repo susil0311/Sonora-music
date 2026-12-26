@@ -1802,6 +1802,9 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        scope.launch(Dispatchers.IO) {
+            moe.susil.sonora.playback.audio.SoundStudio.load(applicationContext)
+        }
         scope.launch {
             QueueAutoplayStatus.retry.collect { id ->
                 val status = QueueAutoplayStatus.current.value
@@ -2810,6 +2813,10 @@ class PlaybackService : MediaLibraryService() {
             onArmIncoming = { item, nextId -> spareLoudness().track(item.mediaId, nextId) },
             onArmAutoMixIncoming = ::prefetchAutoMixIncoming,
             // Both sinks, not a role: the trim is about what the pair sums to.
+            onStudioBlend = { incoming, outgoing, handedOff ->
+                activeFilter.studioBlend = if (handedOff) -incoming else outgoing
+                spareFilter.studioBlend = if (handedOff) outgoing else -incoming
+            },
             onBlendHeadroom = { trim ->
                 loudnessA.setBlendTrim(trim)
                 loudnessB.setBlendTrim(trim)

@@ -181,6 +181,14 @@ fun AudioPipelineDialog(
     modifier: Modifier = Modifier,
     isPlaying: Boolean = false,
 ) {
+    val studioMode by AppSettings.bitPerfectMode.collectAsStateWithLifecycle()
+    var studioProcessing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            studioProcessing = moe.susil.sonora.playback.audio.SoundStudio.processing
+            kotlinx.coroutines.delay(300)
+        }
+    }
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     // Read from the lossless gate's own tracker, which follows every codec
@@ -473,9 +481,12 @@ fun AudioPipelineDialog(
                 // the route can carry the decoder's own encoding —
                 // instead of leaving the reader to infer it from four
                 // rows above.
+                val studioActive = studioProcessing && outputStatus.dspAvailable && !bitPerfect.active &&
+                    studioMode == moe.susil.sonora.data.settings.BitPerfectMode.OFF
+                PipelineRow("Sound Studio", if (studioActive) "DSP processed · source format unchanged" else "Bypassed")
                 PipelineRow(
                     stringResource(R.string.pipeline_bit_exact),
-                    bitExactVerdict(
+                    if (studioActive) "No · Sound Studio DSP" else bitExactVerdict(
                         dsd = dsdRateHz != null,
                         bitPerfect = bitPerfect,
                         outputExact = outputStatus.outputExact,

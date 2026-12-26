@@ -348,6 +348,10 @@ class PrecisionAudioSink(
             dspChain.karaoke.blockTrackUs =
                 if (trackBlockUs == C.TIME_UNSET) C.TIME_UNSET else trackBlockUs - streamOffsetUs
             dspChain.process(audioBlock)
+            if (isAudible()) {
+                SoundStudio.processing = dspChain.studioActive
+                SoundStudio.overloaded = dspChain.studio.overloaded()
+            }
 
             // Encode processed samples to target PCM output buffer (Float32 or PCM16)
             outputByteBuffer.clear()

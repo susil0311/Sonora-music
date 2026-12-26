@@ -259,6 +259,8 @@ fun SettingsScreen(
     lyricsStyle: Pair<Float, Boolean>? = null,
     onLyricsStyleChange: (Float, Boolean) -> Unit = { _, _ -> },
 ) {
+    var showStudio by remember { mutableStateOf(false) }
+    if (showStudio) moe.susil.sonora.playback.audio.StudioDialog { showStudio = false }
     var showLyricsStyle by remember { mutableStateOf(false) }
     if (showLyricsStyle && lyricsStyle != null) {
         AlertDialog(
@@ -1188,6 +1190,14 @@ fun SettingsScreen(
             // Dolby or Dirac panel has something Sonora cannot reproduce and
             // keeps its row — but one level in, at the foot of the equaliser
             // screen, rather than as a second equaliser entry alongside ours.
+            row("Sound Studio", "effects", "DSP", "modules") {
+                SettingsRow(
+                    icon = SfIcons.Tune,
+                    title = "Sound Studio",
+                    subtitle = "Presets, effects and sound modules",
+                    onClick = { showStudio = true },
+                )
+            }
             val equalizerTitle = stringResource(R.string.equalizer)
             row(equalizerTitle, "eq", "bass", "treble") {
                 BypassedByBitPerfect(bitPerfectReady) {

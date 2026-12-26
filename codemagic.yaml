@@ -119,6 +119,7 @@ workflows:
           ./gradlew :app:testProdReleaseUnitTest \
           --tests 'moe.susil.sonora.MidnightThemeTest' \
           --tests 'moe.susil.sonora.LosslessReliabilityTest' \
+          --tests 'moe.susil.sonora.playback.audio.Studio*Test' \
           --tests 'moe.susil.sonora.ModuleCodecResolutionTest' \
           --tests 'moe.susil.sonora.QobuzExtensionTest' \
           --tests 'moe.susil.sonora.AddonMatchingRegressionTest' \

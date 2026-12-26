@@ -218,6 +218,7 @@ class CrossfadeController(
      * when its audio cannot be read. Blocking; called off the main thread.
      */
     private val mixWaveform: (MediaItem, Long, Double, Double, Int) -> MixWaveform.Bands? = { _, _, _, _, _ -> null },
+    private val onStudioBlend: (Float, Float, Boolean) -> Unit = { _, _, _ -> },
 ) {
 
     private enum class Phase {
@@ -841,6 +842,7 @@ class CrossfadeController(
         AppSettings.smartMixBlend.value = null
         clearMixView()
         AppSettings.smartMixPreview.value = null
+        onStudioBlend(0f, 0f, handedOff)
         filters.open()
         filters.parkEchoes()
         onBlendHeadroom(1f)
@@ -1971,6 +1973,7 @@ class CrossfadeController(
         val outgoingLead = tracks.outgoingLeadMs() / span.toFloat()
         val outgoingAt = (progress + outgoingLead).coerceIn(0f, 1f)
 
+        onStudioBlend(1f - incomingAt, outgoingAt, handedOff)
         player.volume = lanes.gain(false, progress)
         // The fader carries the repeats too, so an echo out leaves it up and
         // fades the dry signal in the chain instead — see [rideLanes].
@@ -2605,6 +2608,7 @@ class CrossfadeController(
         // if the bail caught a bass swap mid-handover a low end is currently
         // lifted out. Dropping a 24 dB/reference filter in one buffer is the click
         // this ramp exists to avoid.
+        onStudioBlend(0f, 0f, handedOff)
         filters.open()
         // Whichever track is *not* the session's is the one ramped away: the
         // outgoing tail after the handoff, the incoming track before it.
@@ -2641,6 +2645,7 @@ class CrossfadeController(
         // it restores full level: silence the player first so the audio its
         // sink writes before the stop below can never be heard.
         if (handedOff && lanes.echo) outgoing?.volume = 0f
+        onStudioBlend(0f, 0f, handedOff)
         filters.open()
         filters.parkEchoes()
         onBlendHeadroom(1f)

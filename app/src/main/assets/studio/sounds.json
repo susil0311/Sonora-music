@@ -1,0 +1,12 @@
+[
+  {
+    "id": "blue_hour",
+    "name": "Blue Hour",
+    "version": "1.0",
+    "author": "Sonora",
+    "download": "asset://sound.json",
+    "sha256": "be500eea8a59bde0f3de0b417d7c154b34882118b65f461689e54c3143077f7a",
+    "size": 801,
+    "format": 1
+  }
+]

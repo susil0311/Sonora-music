@@ -138,6 +138,11 @@ internal fun AudioOutputSheet(
         VolumeRow(routeKey = outputs)
 
         Spacer(Modifier.height(6.dp))
+        if (PlayerPlatform.host.studioAvailable) {
+            var studio by remember { mutableStateOf(false) }
+            AudioPipelineRow(onClick = { studio = true }, studio = true)
+            if (studio) PlayerPlatform.host.StudioPanel { studio = false }
+        }
         AudioPipelineRow(onClick = onOpenPipeline)
     }
 }
@@ -149,10 +154,10 @@ internal fun AudioOutputSheet(
  * before anyone taps in for the rest of the chain.
  */
 @Composable
-private fun AudioPipelineRow(onClick: () -> Unit) {
+private fun AudioPipelineRow(onClick: () -> Unit, studio: Boolean = false) {
     val haptics = rememberHaptics()
     val outputFormat by PlayerPlatform.host.outputFormat.collectAsStateWithLifecycle()
-    val subtitle = outputFormat.summary
+    val subtitle = if (studio) "Presets and effects" else outputFormat.summary
 
     Row(
         modifier = Modifier
@@ -186,7 +191,7 @@ private fun AudioPipelineRow(onClick: () -> Unit) {
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = stringResource(Res.string.audio_pipeline),
+                text = if (studio) "Sound Studio" else stringResource(Res.string.audio_pipeline),
                 style = MaterialTheme.typography.bodyLarge,
                 color = Color.White.copy(alpha = 0.85f),
                 maxLines = 1,
