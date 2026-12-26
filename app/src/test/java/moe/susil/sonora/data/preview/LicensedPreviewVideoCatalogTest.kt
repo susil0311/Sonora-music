@@ -8,6 +8,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LicensedPreviewVideoCatalogTest {
+    @Test fun distinguishEmptyFromMalformedAndIneligible() {
+        assertEquals(CatalogStatus.EMPTY, parseCatalogResponse("""{"videos":[]}""").status)
+        assertEquals(CatalogStatus.INVALID, parseCatalogResponse("""{"videos":[{}]}""").status)
+        assertEquals(CatalogStatus.INVALID, parseCatalogResponse("broken").status)
+        assertEquals(CatalogStatus.TOO_LARGE, parseCatalogResponse("x".repeat(524289)).status)
+    }
+
     @Test fun acceptsOnlyHttpsCatalogUrlsWithoutUserInfo() {
         assertTrue(isLicensedPreviewCatalogUrl("https://catalog.example.invalid/videos.json"))
         assertFalse(isLicensedPreviewCatalogUrl("http://catalog.example.invalid/videos.json"))

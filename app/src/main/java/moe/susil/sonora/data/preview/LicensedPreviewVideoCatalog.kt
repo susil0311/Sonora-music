@@ -52,11 +52,22 @@ private fun JsonObject.stringField(key: String): String? =
  * "ageRestricted":false,"videoId":"optional","startMs":0}]}.
  * The provider supplies direct authorized manifests, never a video watch URL.
  */
-internal fun parseLicensedPreviewCatalog(raw: String): List<LicensedPreviewVideo> {
-    if (raw.length > MAX_CATALOG_BYTES) return emptyList()
-    val root = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return emptyList()
-    val rows = root["videos"] as? JsonArray ?: return emptyList()
-    return rows.asSequence().take(MAX_VIDEOS).mapNotNull { value ->
+internal fun parseLicensedPreviewCatalog(raw: String): List<LicensedPreviewVideo> =
+    parseCatalogResponse(raw).videos
+
+internal enum class CatalogStatus { READY, EMPTY, INVALID, TOO_LARGE, UNAVAILABLE }
+
+internal data class CatalogResult(
+    val status: CatalogStatus,
+    val videos: List<LicensedPreviewVideo> = emptyList(),
+)
+
+internal fun parseCatalogResponse(raw: String): CatalogResult {
+    if (raw.length > MAX_CATALOG_BYTES) return CatalogResult(CatalogStatus.TOO_LARGE)
+    val root = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return CatalogResult(CatalogStatus.INVALID)
+    val rows = root["videos"] as? JsonArray ?: return CatalogResult(CatalogStatus.INVALID)
+    if (rows.isEmpty()) return CatalogResult(CatalogStatus.EMPTY)
+    val videos = rows.asSequence().take(MAX_VIDEOS).mapNotNull { value ->
         val row = value as? JsonObject ?: return@mapNotNull null
         val title = row.stringField("title") ?: return@mapNotNull null
         val artist = row.stringField("artist") ?: return@mapNotNull null
@@ -70,6 +81,7 @@ internal fun parseLicensedPreviewCatalog(raw: String): List<LicensedPreviewVideo
         val startMs = (row["startMs"] as? JsonPrimitive)?.longOrNull ?: 0L
         LicensedPreviewVideo(title, artist, hls.toString(), videoId, startMs.coerceIn(0L, 7_200_000L))
     }.toList()
+    return CatalogResult(if (videos.isEmpty()) CatalogStatus.INVALID else CatalogStatus.READY, videos)
 }
 
 private val identitySeparator = Regex("""[^\p{L}\p{M}\p{N}]+""")
@@ -114,21 +126,39 @@ internal object LicensedPreviewVideoCatalog {
         transport.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
     }
 
-    suspend fun load(catalogUrl: String): List<LicensedPreviewVideo> = withContext(Dispatchers.IO) {
-        val url = approvedHttpsUrl(catalogUrl) ?: return@withContext emptyList()
+    private data class Snapshot(val url: HttpUrl, val loadedAt: Long, val result: CatalogResult)
+    @Volatile private var recent: Snapshot? = null
+    private val lock = kotlinx.coroutines.sync.Mutex()
+
+    suspend fun load(catalogUrl: String): List<LicensedPreviewVideo> = inspect(catalogUrl).videos
+
+    suspend fun inspect(catalogUrl: String, refresh: Boolean = false): CatalogResult = withContext(Dispatchers.IO) {
+        val url = approvedHttpsUrl(catalogUrl) ?: return@withContext CatalogResult(CatalogStatus.INVALID)
+        lock.lock()
         try {
-            catalogClient.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
-                if (!response.isSuccessful) return@use emptyList()
-                val body = response.body
-                if (body.contentLength() > MAX_CATALOG_BYTES) return@use emptyList()
-                val source = body.source()
-                if (source.request(MAX_CATALOG_BYTES + 1L)) return@use emptyList()
-                parseLicensedPreviewCatalog(source.readUtf8())
+            val cached = recent
+            if (!refresh && cached?.url == url && System.nanoTime() - cached.loadedAt < TimeUnit.SECONDS.toNanos(30)) {
+                return@withContext cached.result
             }
+            recent = null
+            val result = catalogClient.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
+                if (!response.isSuccessful) return@use CatalogResult(CatalogStatus.UNAVAILABLE)
+                val body = response.body
+                if (body.contentLength() > MAX_CATALOG_BYTES) return@use CatalogResult(CatalogStatus.TOO_LARGE)
+                val source = body.source()
+                if (source.request(MAX_CATALOG_BYTES + 1L)) return@use CatalogResult(CatalogStatus.TOO_LARGE)
+                parseCatalogResponse(source.readUtf8())
+            }
+            if (result.status == CatalogStatus.READY || result.status == CatalogStatus.EMPTY) {
+                recent = Snapshot(url, System.nanoTime(), result)
+            }
+            result
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            emptyList()
+            CatalogResult(CatalogStatus.UNAVAILABLE)
+        } finally {
+            lock.unlock()
         }
     }
 }

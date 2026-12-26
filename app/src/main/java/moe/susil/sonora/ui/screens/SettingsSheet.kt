@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.border
 import moe.susil.sonora.ui.theme.DesignStyle
 import moe.susil.sonora.ui.theme.LocalDesignTokens
+import moe.susil.sonora.data.preview.CatalogStatus
+import moe.susil.sonora.data.preview.LicensedPreviewVideoCatalog
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.ui.icons.SonoraIcons
@@ -262,7 +264,7 @@ fun SettingsScreen(
     var showLyricsStyle by remember { mutableStateOf(false) }
     if (showLyricsStyle && lyricsStyle != null) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showLyricsStyle = false },
             title = { Text(stringResource(R.string.lyrics_appearance_title)) },
@@ -398,7 +400,7 @@ fun SettingsScreen(
     var showRecommendationExclusions by remember { mutableStateOf(false) }
     if (showRecommendationExclusions) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showRecommendationExclusions = false },
             title = { Text(stringResource(R.string.manage_recommendation_exclusions)) },
@@ -2950,7 +2952,7 @@ fun SettingsScreen(
     // Everything in the Cached songs folder goes with it, so say so first.
     if (confirmClearSongCache) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmClearSongCache = false },
             title = { Text(stringResource(R.string.clear_song_cache_title)) },
@@ -2977,7 +2979,7 @@ fun SettingsScreen(
     // download their models again.
     if (confirmDeleteAutomixModel) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmDeleteAutomixModel = false },
             title = { Text(stringResource(R.string.automix_model_delete_title)) },
@@ -3012,7 +3014,7 @@ fun SettingsScreen(
     // thrown away, and that is true whichever file gets picked.
     if (confirmImport) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmImport = false },
             title = { Text(stringResource(R.string.import_backup_title)) },
@@ -3037,7 +3039,7 @@ fun SettingsScreen(
 
     if (showPerformanceWarning) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPerformanceWarning = false },
             title = { Text(stringResource(R.string.high_performance_before_enabling)) },
@@ -3068,7 +3070,7 @@ fun SettingsScreen(
 
     if (showPerformanceConfirmation) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPerformanceConfirmation = false },
             title = { Text(stringResource(R.string.enable_high_performance_title)) },
@@ -3093,10 +3095,13 @@ fun SettingsScreen(
 
     if (showPreviewHlsCatalogDialog) {
         var catalogInput by rememberSaveable { mutableStateOf(previewLicensedHlsCatalog) }
+        var checking by remember { mutableStateOf(false) }
+        var result by remember(catalogInput) { mutableStateOf<CatalogStatus?>(null) }
+        val catalogScope = rememberCoroutineScope()
         val validCatalog = catalogInput.isBlank() ||
             moe.susil.sonora.data.preview.isLicensedPreviewCatalogUrl(catalogInput)
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPreviewHlsCatalogDialog = false },
             title = { Text(stringResource(R.string.preview_licensed_hls_catalog)) },
@@ -3105,12 +3110,38 @@ fun SettingsScreen(
                     Text(stringResource(R.string.preview_licensed_hls_description))
                     OutlinedTextField(
                         value = catalogInput,
+                        enabled = !checking,
                         onValueChange = { catalogInput = it },
                         label = { Text(stringResource(R.string.preview_licensed_hls_url)) },
                         singleLine = true,
                         isError = !validCatalog,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    TextButton(
+                        enabled = validCatalog && catalogInput.isNotBlank() && !checking,
+                        onClick = {
+                            checking = true
+                            result = null
+                            catalogScope.launch {
+                                try {
+                                    result = LicensedPreviewVideoCatalog.inspect(catalogInput.trim(), refresh = true).status
+                                } finally {
+                                    checking = false
+                                }
+                            }
+                        },
+                    ) {
+                        Text(stringResource(if (checking) R.string.catalog_checking else R.string.catalog_check))
+                    }
+                    result?.let { status ->
+                        Text(stringResource(when (status) {
+                            CatalogStatus.READY -> R.string.catalog_ready
+                            CatalogStatus.EMPTY -> R.string.catalog_empty
+                            CatalogStatus.INVALID -> R.string.catalog_invalid
+                            CatalogStatus.TOO_LARGE -> R.string.catalog_too_large
+                            CatalogStatus.UNAVAILABLE -> R.string.catalog_unavailable
+                        }))
+                    }
                     Text(
                         stringResource(R.string.preview_licensed_hls_contract),
                         style = MaterialTheme.typography.bodySmall,
@@ -3137,7 +3168,7 @@ fun SettingsScreen(
     if (showListenBrainzTokenDialog) {
         var tokenInput by remember { mutableStateOf(listenBrainzToken) }
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showListenBrainzTokenDialog = false },
             title = { Text(stringResource(R.string.listenbrainz_token)) },
@@ -3172,7 +3203,7 @@ fun SettingsScreen(
         var lastfmError by remember { mutableStateOf<String?>(null) }
         var lastfmLoading by remember { mutableStateOf(false) }
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { if (!lastfmLoading) showLastfmLoginDialog = false },
             title = { Text(stringResource(R.string.lastfm_login)) },
@@ -3379,7 +3410,7 @@ internal fun AccountCard(
                 } else {
                     Modifier
                         .padding(horizontal = GROUP_INSET)
-                        .clip(GroupShape)
+                        .clip(LocalDesignTokens.current.cardShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 },
             )
@@ -4157,11 +4188,19 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     FONT(R.string.font),
 }
 
+// Display order is independent of enum ordinals and saved route names.
+private val settingsDisplayOrder = listOf(
+    SettingsCategory.PLAYBACK, SettingsCategory.APPEARANCE, SettingsCategory.LOCK_SCREEN,
+    SettingsCategory.CONTENT_PREFERENCES, SettingsCategory.DOWNLOADS, SettingsCategory.LOCAL_MUSIC,
+    SettingsCategory.STORAGE, SettingsCategory.NETWORK, SettingsCategory.PERFORMANCE,
+    SettingsCategory.YOUR_DATA, SettingsCategory.LANGUAGE, SettingsCategory.MISCELLANEOUS,
+)
+
 /** The main page's list of categories: a glyph and a name each, and a chevron into it. */
 @Composable
 private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
     SettingsGroup {
-        SettingsCategory.entries.forEachIndexed { index, category ->
+        settingsDisplayOrder.forEachIndexed { index, category ->
             if (index > 0) RowDivider()
             SettingsRow(
                 icon = category.icon,

@@ -2040,4 +2040,11 @@
     <string name="glass_brutalist_subtitle">Adds glass to floating controls while keeping Brutalist pages solid.</string>
     <string name="addon_priority_up">Move up in priority</string>
     <string name="addon_priority_down">Move down in priority</string>
+    <string name="catalog_check">Check catalogue</string>
+    <string name="catalog_checking">Checking…</string>
+    <string name="catalog_ready">Compatible entries found. Playback has not been tested.</string>
+    <string name="catalog_empty">The catalogue is valid but empty.</string>
+    <string name="catalog_invalid">Invalid catalogue or no eligible entries.</string>
+    <string name="catalog_too_large">Catalogue exceeds the 512 KB limit.</string>
+    <string name="catalog_unavailable">Could not load this catalogue. Check your connection and try again.</string>
 </resources>
