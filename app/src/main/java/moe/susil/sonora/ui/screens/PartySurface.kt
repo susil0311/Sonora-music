@@ -1,6 +1,8 @@
 package moe.susil.sonora.ui.screens
 
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.LocalDesignTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.animation.core.*
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawBehind
@@ -93,7 +95,7 @@ internal fun PartyCover(track: PartyTrack?, modifier: Modifier) {
     val foreground = rememberIsForeground()
     val pulse = if (loading && foreground && !reduced && !lightEffects) rememberInfiniteTransition(label = "cover")
         .animateFloat(.06f, .18f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "loading") else null
-    Box(modifier.clip(RoundedCornerShape(MidnightTokens.artworkRadius))
+    Box(modifier.clip(LocalDesignTokens.current.artworkShape)
         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         // Read the pulse during drawing, not during composition of the image.
         .drawBehind { drawRect(ink.copy(alpha = pulse?.value ?: .08f)) },
@@ -185,7 +187,8 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val lightEffects = reducedBlur || lightweightMotion
     // Use the already extracted palette, not a second image decode and a live blur.
-    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val tokens = LocalDesignTokens.current
+    val shape = tokens.cardShape
     val colors = MaterialTheme.colorScheme
     val dark = colors.background.luminance() < .5f
     val ground = colors.surfaceContainer
@@ -193,8 +196,12 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
     val secondaryInk = colors.onSurfaceVariant
     val synchronizedInk = if (dark) Color(0xFFA0E8C4) else Color(0xFF23664B)
     val waitingInk = if (dark) Color(0xFFFFCA8A) else Color(0xFF865018)
-    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(shape)
-        .background(Brush.verticalGradient(listOf(lerp(ground, accent, if (dark) .18f else .09f), ground)))
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)
+        .let { mod -> if (tokens.isBrutalist) mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius) else mod }
+        .clip(shape)
+        .then(if (tokens.isBrutalist) Modifier.background(ground) else Modifier.background(
+            Brush.verticalGradient(listOf(lerp(ground, accent, if (dark) .18f else .09f), ground))
+        ))
         .drawWithCache {
             val halo = if (lightEffects) null else Brush.radialGradient(
                 colors = listOf(accent.copy(alpha = if (dark) .12f else .06f), Color.Transparent),
@@ -203,7 +210,7 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
             )
             onDrawBehind { halo?.let { drawRect(it) } }
         }
-        .border(1.dp, colors.outlineVariant, shape)) {
+        .border(if (tokens.isBrutalist) tokens.borderWidth else 1.dp, if (tokens.isBrutalist) colors.outline else colors.outlineVariant, shape)) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy((-8).dp),
@@ -274,7 +281,7 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
             }
             if (progress != null) LinearProgressIndicator(progress = { progress },
                 modifier = Modifier.fillMaxWidth().padding(top = 18.dp).height(4.dp),
-                color = MidnightTokens.brandAccent(ground), trackColor = colors.surfaceContainerHighest)
+                color = tokens.brandAccent(ground), trackColor = colors.surfaceContainerHighest)
         }
     }
 }
@@ -282,15 +289,21 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
 @Composable
 internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, accent: Color) {
     val colors = MaterialTheme.colorScheme
-    val foreground = colors.onSurface
+    val tokens = LocalDesignTokens.current
     var queue by remember(state.code) { mutableStateOf(false) }
     val haptics = rememberHaptics()
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         listOf(stringResource(R.string.listen_together_invite), stringResource(R.string.queue)).forEachIndexed { i, label ->
             val interaction = remember { MutableInteractionSource() }
-            Column(Modifier.weight(1f).pressScale(interaction).clip(RoundedCornerShape(MidnightTokens.artworkRadius))
-                .background(lerp(colors.surfaceContainerHigh, accent, .09f))
-                .border(1.dp, colors.outlineVariant.copy(alpha = .5f), RoundedCornerShape(MidnightTokens.artworkRadius))
+            val fill = if (tokens.isBrutalist) tokens.brutalistCardFillAt(i + 1, colors.background) else
+                lerp(colors.surfaceContainerHigh, accent, .09f)
+            val foreground = if (tokens.isBrutalist) tokens.brutalistOnAccent(fill) else colors.onSurface
+            Column(Modifier.weight(1f).pressScale(interaction)
+                .let { mod -> if (tokens.isBrutalist) mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.brutalistShadowAt(i + 1, colors.background), tokens.artworkRadius) else mod }
+                .clip(tokens.artworkShape)
+                .background(fill)
+                .border(if (tokens.isBrutalist) tokens.borderWidth else 1.dp,
+                    if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = .5f), tokens.artworkShape)
                 .clickable(role = Role.Button, interactionSource = interaction, indication = LocalIndication.current) {
                     haptics.play(Haptic.Tap)
                     when (i) {
@@ -298,7 +311,8 @@ internal fun PartyShortcuts(state: ListenTogether.State, invite: () -> Unit, acc
                         else -> queue = true
                     }
                 }.padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(38.dp).background(colors.surfaceContainerHighest, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(38.dp).background(if (tokens.isBrutalist) fill else colors.surfaceContainerHighest,
+                    if (tokens.isBrutalist) tokens.thumbnailShape else CircleShape), contentAlignment = Alignment.Center) {
                     Icon(if (i == 0) SfIcons.Share else SfIcons.PlaylistPlay, null, Modifier.size(22.dp), tint = foreground)
                 }
                 Text(label, Modifier.padding(top = 4.dp), color = foreground, style = MaterialTheme.typography.labelMedium,
@@ -354,18 +368,24 @@ internal fun PartyMemberPortrait(member: PartyMember, accent: Color, size: Dp, a
 @Composable
 private fun PartyQueueTrackRow(track: PartyTrack, current: Boolean) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(MidnightTokens.fieldRadius)
+    val tokens = LocalDesignTokens.current
+    val shape = tokens.fieldShape
+    val fill = if (current && tokens.isBrutalist) tokens.brutalistCardFillAt(0, colors.background)
+        else if (current) colors.primary.copy(alpha = 0.12f) else colors.surfaceContainer
+    val ink = if (tokens.isBrutalist) tokens.brutalistOnAccent(fill) else colors.onSurface
+    val secondaryInk = if (tokens.isBrutalist) tokens.brutalistReadableAccent(colors.onSurfaceVariant, fill) else colors.onSurfaceVariant
     Row(Modifier.fillMaxWidth().clip(shape)
-        .background(if (current) colors.primary.copy(alpha = 0.12f) else colors.surfaceContainer)
+        .background(fill)
+        .then(if (tokens.isBrutalist) Modifier.border(if (current) tokens.borderWidth else 1.dp, colors.outline, shape) else Modifier)
         .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         PartyCover(track, Modifier.size(48.dp))
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             if (current) Text(stringResource(R.string.listen_together_now_playing),
-                style = MaterialTheme.typography.labelMedium, color = colors.primary)
+                style = MaterialTheme.typography.labelMedium, color = if (tokens.isBrutalist) ink else colors.primary)
             Text(track.title.ifBlank { track.videoId }, style = MaterialTheme.typography.titleMedium,
-                color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (track.artist.isNotBlank()) Text(track.artist, style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                color = secondaryInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

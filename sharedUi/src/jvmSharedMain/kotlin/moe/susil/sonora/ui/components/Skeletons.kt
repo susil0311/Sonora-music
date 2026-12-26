@@ -2,6 +2,9 @@ package moe.susil.sonora.ui.components
 
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.AppUi
+import moe.susil.sonora.ui.player.PlayerPlatform
+import moe.susil.sonora.ui.rememberIsForeground
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
@@ -66,7 +69,9 @@ private val SubtitleWidths = listOf(0.34f, 0.44f, 0.27f, 0.38f, 0.31f)
 fun ShimmerBox(modifier: Modifier = Modifier, shape: Shape = BlockShape) {
     val base = MaterialTheme.colorScheme.surfaceVariant
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
-    if (reduced) {
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
+    val foreground = rememberIsForeground()
+    if (reduced || lightweightMotion || !foreground) {
         Box(modifier.clip(shape).background(base))
         return
     }
@@ -124,13 +129,17 @@ fun SectionHeaderSkeleton(index: Int = 0) {
  */
 @Composable
 fun SongRowSkeleton(index: Int = 0, circular: Boolean = false, modifier: Modifier = Modifier) {
+    val tokens = LocalDesignTokens.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+            .padding(
+                horizontal = PAGE_GUTTER + if (tokens.isBrutalist && !circular) 10.dp else 0.dp,
+                vertical = if (circular) 8.dp else if (tokens.isBrutalist) 10.dp else 4.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ShimmerBox(Modifier.size(52.dp), if (circular) CircleShape else RoundedCornerShape(MidnightTokens.thumbnailRadius))
+        ShimmerBox(Modifier.size(52.dp), if (circular) CircleShape else tokens.thumbnailShape)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             SkeletonLine(fraction = TitleWidths[index % TitleWidths.size], height = 14.dp)
@@ -200,7 +209,7 @@ private fun RecentsHeaderSkeleton() {
  * shelf's is — which is the whole point of a skeleton.
  */
 @Composable
-fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: Dp = MidnightTokens.artworkRadius) {
+fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: Dp = LocalDesignTokens.current.artworkRadius) {
     Column(Modifier.padding(bottom = MidnightTokens.shelfSpacing)) {
         SectionHeaderSkeleton(index = index)
         LazyRow(
@@ -252,7 +261,7 @@ fun ReplayCardRowSkeleton(modifier: Modifier = Modifier) {
         items(2) {
             ShimmerBox(
                 modifier = Modifier.width(300.dp).aspectRatio(1.586f),
-                shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+                shape = LocalDesignTokens.current.chromeShape,
             )
         }
     }
@@ -330,7 +339,7 @@ fun LazyListScope.detailSkeleton(isArtist: Boolean) {
         }
         item(key = "skeleton:detail:sections") {
             Box(Modifier.graphicsLayer { alpha = 0.4f }) {
-                ShelfSkeleton(index = 2, cardCorner = MidnightTokens.artworkRadius)
+                ShelfSkeleton(index = 2)
             }
         }
         return
@@ -351,7 +360,7 @@ private fun CompactSongRowSkeleton(index: Int) {
         modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ShimmerBox(Modifier.size(48.dp), RoundedCornerShape(MidnightTokens.thumbnailRadius))
+        ShimmerBox(Modifier.size(48.dp), LocalDesignTokens.current.thumbnailShape)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             SkeletonLine(fraction = TitleWidths[index % TitleWidths.size], height = 14.dp)

@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -113,7 +114,8 @@ data class SonoraDesignTokens(
 
     /** Accents stay vivid on controls, but text must remain readable on the page. */
     fun brutalistReadableAccent(accent: Color, background: Color): Color =
-        if (midnightContrast(accent, background) >= 4.5f) accent else brutalistOnAccent(background)
+        if (midnightContrast(accent.compositeOver(background), background) >= 4.5f) accent
+        else brutalistOnAccent(background)
 
     /** A visual style can disable frosting without changing the saved user preference. */
     fun reduceDynamicBlur(userPreference: Boolean): Boolean = userPreference || disableBlur

@@ -3384,6 +3384,8 @@ internal fun AccountCard(
     /** Sits inside a [SettingsGroup] that already supplies the card, so draws none of its own. */
     grouped: Boolean = false,
 ) {
+    val tokens = LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -3393,8 +3395,13 @@ internal fun AccountCard(
                 } else {
                     Modifier
                         .padding(horizontal = GROUP_INSET)
-                        .clip(GroupShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .let { mod ->
+                            if (tokens.isBrutalist) mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                            else mod
+                        }
+                        .clip(tokens.cardShape)
+                        .background(colors.surfaceVariant)
+                        .then(if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, tokens.cardShape) else Modifier)
                 },
             )
             .then(

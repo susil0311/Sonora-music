@@ -1,6 +1,7 @@
 package moe.susil.sonora.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,6 +76,18 @@ class BrutalistDesignTokensTest {
                 assertTrue("Text must contrast against $surface",
                     midnightContrast(readable, surface) >= 4.5f)
             }
+        }
+    }
+
+    @Test
+    fun translucentTextIsCheckedAgainstItsActualComposite() {
+        val paper = Color(0xFFF5F0E6)
+        val dark = Color(0xFF101110)
+        for ((surface, ink) in listOf(paper to Color.Black, dark to Color.White)) {
+            val faintInk = ink.copy(alpha = 0.15f)
+            val readable = tokens.brutalistReadableAccent(faintInk, surface)
+            assertTrue(midnightContrast(readable.compositeOver(surface), surface) >= 4.5f)
+            assertTrue(readable != faintInk)
         }
     }
 

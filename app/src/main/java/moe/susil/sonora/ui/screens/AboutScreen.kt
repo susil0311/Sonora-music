@@ -1,6 +1,8 @@
 package moe.susil.sonora.ui.screens
 
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.LocalDesignTokens
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import android.content.ClipboardManager
 import android.content.ClipData
 import android.os.Build
@@ -317,17 +319,19 @@ fun AboutScreen(
 @Composable
 private fun AboutHero() {
     val colors = MaterialTheme.colorScheme
+    val tokens = LocalDesignTokens.current
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET),
-        shape = RoundedCornerShape(MidnightTokens.cardRadius),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET)
+            .let { mod -> if (tokens.isBrutalist) mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius) else mod },
+        shape = tokens.cardShape,
         color = colors.surfaceContainerLow,
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        border = BorderStroke(if (tokens.isBrutalist) tokens.borderWidth else 1.dp, if (tokens.isBrutalist) colors.outline else colors.outlineVariant),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(
+                .then(if (tokens.isBrutalist) Modifier else Modifier.background(Brush.verticalGradient(listOf(
                     lerp(colors.surfaceContainerLow, colors.primary, 0.075f), colors.surfaceContainerLow,
-                )))
+                ))))
                 .padding(horizontal = 24.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),

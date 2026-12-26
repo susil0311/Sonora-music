@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.ContentScale
 import moe.susil.sonora.ui.LocalPullToRefreshEnabled
 import moe.susil.sonora.ui.AppUiHost
 import moe.susil.sonora.ui.AppUi
+import moe.susil.sonora.ui.player.PlayerPlatform
 import moe.susil.sonora.sharedui.resources.*
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -75,6 +76,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -512,20 +514,28 @@ private fun SongRowContent(
     val scheme = MaterialTheme.colorScheme
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
     val isActiveRow = (isCurrent && !searchPlayingStyle) || selected
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     val accent = tokens.brandAccent(scheme.surface)
+    val rowFill = if (isActiveRow && tokens.isBrutalist) tokens.brutalistCardFillAt(0, scheme.background) else scheme.surface
+    // Artwork-derived colors are not guaranteed to contrast against a paper
+    // or industrial selection tile. Keep the palette only when it's legible.
+    fun readable(color: Color): Color =
+        if (tokens.isBrutalist) tokens.brutalistReadableAccent(color, rowFill) else color
+    val activeInk = readable(activeTint)
+    val secondaryInk = readable(subtitleColor)
     val titleColor by animateColorAsState(
-        targetValue = if (isCurrent && !searchPlayingStyle) activeTint else scheme.onBackground,
-        animationSpec = if (reduced) snap() else tween(180),
+        targetValue = if (isCurrent && !searchPlayingStyle) activeInk else readable(scheme.onBackground),
+        animationSpec = if (reduced || lightweightMotion) snap() else tween(tokens.quickMotionMs),
         label = "song row title",
     )
     val activeBackground by animateColorAsState(
         targetValue = when {
-            isActiveRow && tokens.isBrutalist -> tokens.brutalistCardFillAt(0, scheme.background)
+            isActiveRow && tokens.isBrutalist -> rowFill
             isActiveRow -> activeTint.copy(alpha = 0.14f)
             tokens.isBrutalist -> scheme.surface
             else -> Color.Transparent
         },
-        animationSpec = if (reduced) snap() else tween(180),
+        animationSpec = if (reduced || lightweightMotion) snap() else tween(tokens.quickMotionMs),
         label = "song row background",
     )
     // A Spotify track still being matched to a YouTube Music song, or one that
@@ -580,14 +590,14 @@ private fun SongRowContent(
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.PlayArrow,
                         contentDescription = stringResource(Res.string.now_playing),
-                        tint = activeTint,
+                        tint = activeInk,
                         modifier = Modifier.size(22.dp),
                     )
                 } else {
                     Text(
                         text = "$trackNumber",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = subtitleColor,
+                        color = secondaryInk,
                         maxLines = 1,
                     )
                 }
@@ -600,8 +610,8 @@ private fun SongRowContent(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                        .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                        .clip(tokens.thumbnailShape)
+                        .thumbnailBorder(RoundedCornerShape(tokens.thumbnailRadius))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 if (searchPlayingStyle && isCurrent && isPlaying) {
@@ -629,28 +639,28 @@ private fun SongRowContent(
                 if (quality != null) {
                     SourceQualityBadge(
                         quality = quality,
-                        color = subtitleColor,
+                        color = secondaryInk,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
                 Text(
                     text = if (quality != null && subtitle.isNotEmpty()) " · $subtitle" else subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = subtitleColor,
+                    color = secondaryInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
         if (downloadedTint != null) {
-            DownloadedBadge(song.videoId, downloadedTint)
+            DownloadedBadge(song.videoId, readable(downloadedTint))
         }
         if (selected) {
             Spacer(Modifier.width(8.dp))
             Icon(
                 Icons.Rounded.CheckCircle,
                 contentDescription = stringResource(Res.string.selected),
-                tint = activeTint,
+                tint = activeInk,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -659,7 +669,7 @@ private fun SongRowContent(
             Icon(
                 imageVector = if (isPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.PlayArrow,
                 contentDescription = stringResource(Res.string.now_playing),
-                tint = activeTint,
+                tint = activeInk,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -668,7 +678,7 @@ private fun SongRowContent(
             CircularProgressIndicator(
                 modifier = Modifier.size(16.dp),
                 strokeWidth = 2.dp,
-                color = subtitleColor,
+                color = secondaryInk,
             )
         } else {
             song.durationText?.let {
@@ -676,7 +686,7 @@ private fun SongRowContent(
                 Text(
                     text = it,
                     style = MaterialTheme.typography.labelMedium,
-                    color = subtitleColor.copy(alpha = 0.78f),
+                    color = if (tokens.isBrutalist) secondaryInk else secondaryInk.copy(alpha = 0.78f),
                 )
             }
         }
@@ -686,7 +696,7 @@ private fun SongRowContent(
         }
         // Same sheet the long-press opens, for anyone who doesn't think to hold.
         if (onMore != null && !matching && !unavailable) {
-            RowMoreButton(onClick = onMore, tint = subtitleColor, keepWithinRow = tokens.isBrutalist)
+            RowMoreButton(onClick = onMore, tint = secondaryInk, keepWithinRow = tokens.isBrutalist)
         }
     }
 }
@@ -1029,15 +1039,24 @@ fun MessageState(
     onAction: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val shape = tokens.cardShape
     Box(
         modifier = modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                .let { mod ->
+                    if (tokens.isBrutalist) mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                    else mod
+                }
                 .clip(shape).background(colors.surfaceContainerLow)
-                .border(0.75.dp, colors.outlineVariant.copy(alpha = .8f), shape)
+                .border(
+                    if (tokens.isBrutalist) tokens.borderWidth else 0.75.dp,
+                    if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = .8f),
+                    shape,
+                )
                 .padding(horizontal = 22.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1045,7 +1064,7 @@ fun MessageState(
             Text(message, style = MaterialTheme.typography.bodyLarge,
                 color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             if (actionLabel != null && onAction != null) {
-                Button(onClick = onAction, shape = RoundedCornerShape(MidnightTokens.chromeRadius)) {
+                Button(onClick = onAction, shape = tokens.chromeShape) {
                     Text(actionLabel)
                 }
             }
@@ -1086,18 +1105,18 @@ fun PillTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
-    val shape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
+    val shape = tokens.fieldShape
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .heightIn(min = 48.dp)
             .background(if (tokens.isBrutalist) MaterialTheme.colorScheme.surface else container, shape)
             .then(
                 if (tokens.isBrutalist) {
                     Modifier.border(tokens.borderWidth, MaterialTheme.colorScheme.outline, shape)
                 } else Modifier,
             )
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (value.isEmpty()) {
@@ -1136,10 +1155,12 @@ fun Modifier.pressScale(
     targetScale: Float = 0.965f,
 ): Modifier {
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
+    val quietMotion = reduced || lightweightMotion
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && !reduced) targetScale else 1f,
-        animationSpec = if (reduced) {
+        targetValue = if (pressed && !quietMotion) targetScale else 1f,
+        animationSpec = if (quietMotion) {
             snap()
         } else {
             spring(

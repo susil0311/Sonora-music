@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -78,7 +79,8 @@ fun SearchField(
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
-    val fieldShape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
+    val fieldShape = tokens.fieldShape
+    val fieldHeight = (48f * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
     val accent = tokens.brandAccent(colors.surface)
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -97,7 +99,7 @@ fun SearchField(
                 } else {
                     // Fixed height prevents the row from growing when text is entered
                     Modifier
-                        .height(48.dp)
+                        .height(fieldHeight)
                         .let { mod ->
                             if (tokens.isBrutalist && focused) {
                                 mod.brutalistHardShadow(3.dp, tokens.shadowColor(colors.background), tokens.fieldRadius)
@@ -131,7 +133,7 @@ fun SearchField(
             modifier = Modifier
                 .fillMaxHeight()
                 .width(48.dp)
-                .clip(CircleShape)
+                .clip(if (tokens.isBrutalist) tokens.fieldShape else CircleShape)
                 .clickable(role = Role.Button) {
                     if (query.isNotBlank()) {
                         submit()
@@ -187,7 +189,7 @@ fun SearchField(
                 modifier = Modifier
                     .fillMaxHeight()
                     .width(48.dp)
-                    .clip(CircleShape)
+                    .clip(if (tokens.isBrutalist) tokens.fieldShape else CircleShape)
                     .clickable(role = Role.Button) {
                         onQueryChange("")
                         // Clearing is an edit, not a dismissal: leave the user

@@ -326,11 +326,13 @@ internal val BrutalistLightColors = lightColorScheme(
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFFFDF8),
     surfaceContainer = Color(0xFFF2ECE0),
-    surfaceContainerHigh = Color(0xFFFFE500),
-    surfaceContainerHighest = Color(0xFFE5DEC9),
+    // Reserve canary yellow for selection/brand accents, not generic elevated
+    // surfaces such as input fields, dialogs and every floating control.
+    surfaceContainerHigh = Color(0xFFEAE2D2),
+    surfaceContainerHighest = Color(0xFFE3DAC8),
     surfaceTint = Color(0xFF111111),
     outline = Color(0xFF111111),
-    outlineVariant = Color(0xFF111111),
+    outlineVariant = Color(0xFFB9B0A0),
     inverseSurface = Color(0xFF111111),
     inverseOnSurface = Color(0xFFF5F0E6),
 )
