@@ -1157,6 +1157,7 @@ private fun SonoraApp(
     val lyricsProviderStates by viewModel.lyricsProviderStates.collectAsStateWithLifecycle()
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     val searchSuggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val searchPageFailure by viewModel.pageFailure.collectAsStateWithLifecycle()
     val searchLoadingMore by viewModel.searchLoadingMore.collectAsStateWithLifecycle()
     val searchScrollReset by viewModel.searchScrollReset.collectAsStateWithLifecycle()
     val releaseLibrary by viewModel.releaseLibrary.collectAsStateWithLifecycle()
@@ -4562,6 +4563,9 @@ private fun SonoraApp(
                                 results = results,
                                 loadingMore = searchLoadingMore,
                                 onLoadMore = viewModel::loadMoreSearchResults,
+                                pageFailure = searchPageFailure,
+                                onRetryPage = viewModel::retrySearchPage,
+                                onRetryLibrary = viewModel::loadLibrarySongs,
                                 listState = searchListState,
                                 scrollResetTrigger = searchScrollReset,
                                 // Search hits are alternatives to each other, not a running

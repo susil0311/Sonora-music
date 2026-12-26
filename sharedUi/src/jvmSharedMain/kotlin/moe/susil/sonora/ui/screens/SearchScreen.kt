@@ -180,6 +180,9 @@ fun SearchScreen(
      * message.
      */
     discoveryHeader: (@Composable () -> Unit)? = null,
+    pageFailure: String? = null,
+    onRetryPage: () -> Unit = onLoadMore,
+    onRetryLibrary: () -> Unit = onSubmit,
 ) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val focusRequester = remember { FocusRequester() }
@@ -188,8 +191,14 @@ fun SearchScreen(
     // Search keeps one list state while its contents change. Reset it for each
     // new request so choosing a recent search cannot inherit the history's
     // previous scroll position (or a previous result page's position).
+    val consumedReset = androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableIntStateOf(0)
+    }
     LaunchedEffect(scrollResetTrigger) {
-        if (scrollResetTrigger > 0) listState.scrollToItem(0)
+        if (scrollResetTrigger > 0 && consumedReset.intValue != scrollResetTrigger) {
+            listState.scrollToItem(0)
+            consumedReset.intValue = scrollResetTrigger
+        }
     }
     // A non-empty suggestion list means the field is mid-edit — see
     // MainViewModel.suggestions. Nothing below it is worth showing while it is
@@ -224,8 +233,8 @@ fun SearchScreen(
         }
     }
     val loadMore = rememberUpdatedState(onLoadMore)
-    LaunchedEffect(listState, results, loadingMore, searchingLibrary, searchingAddons, suggesting) {
-        if (results !is UiState.Success || searchingLibrary || searchingAddons || suggesting) return@LaunchedEffect
+    LaunchedEffect(listState, results, pageFailure, loadingMore, searchingLibrary, searchingAddons, suggesting) {
+        if (pageFailure != null || results !is UiState.Success || searchingLibrary || searchingAddons || suggesting) return@LaunchedEffect
         snapshotFlow {
             val layout = listState.layoutInfo
             val total = layout.totalItemsCount
@@ -291,6 +300,7 @@ fun SearchScreen(
                     query = query.trim(),
                     results = if (searchingAddons) addonResults else libraryResults,
                     addons = searchingAddons,
+                    onRetry = if (searchingAddons) onSubmit else onRetryLibrary,
                     addonHistory = addonHistory,
                     onAddonHistoryClick = onAddonHistoryClick,
                     onAddonHistoryRemove = onAddonHistoryRemove,
@@ -449,7 +459,11 @@ fun SearchScreen(
                             }
                         }
                     }
-                    if (loadingMore) {
+                    if (pageFailure != null) {
+                            item(key = "search:retry-page") {
+                                MessageState(pageFailure, actionLabel = stringResource(Res.string.retry), onAction = onRetryPage)
+                            }
+                        } else if (loadingMore) {
                         songListSkeleton(
                             count = 3,
                             keyPrefix = "skeleton:search:more",
@@ -503,6 +517,7 @@ private fun LazyListScope.librarySearchResults(
     query: String,
     results: UiState<List<Song>>?,
     addons: Boolean,
+    onRetry: () -> Unit,
     addonHistory: List<String>,
     onAddonHistoryClick: (String) -> Unit,
     onAddonHistoryRemove: (String) -> Unit,
@@ -525,7 +540,9 @@ private fun LazyListScope.librarySearchResults(
             )
         }
         UiState.Loading -> songListSkeleton(keyPrefix = "skeleton:search:library")
-        is UiState.Error -> item(key = "library:error") { MessageState(results.message) }
+        is UiState.Error -> item(key = "library:error") {
+            MessageState(results.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+        }
         is UiState.Success -> if (results.data.isEmpty()) {
             item(key = "library:no-match") {
                 MessageState(

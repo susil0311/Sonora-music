@@ -349,7 +349,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     private val newestRequestId = AtomicLong(0L)
-    private var failedSearchContinuation: String? = null
+    private val _pageFailure = MutableStateFlow<String?>(null)
+    val pageFailure = _pageFailure.asStateFlow()
+    private var pageJob: Job? = null
 
     /**
      * Results of recent searches, so a query searched before is answered
@@ -2810,34 +2812,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         _addonResults.value = UiState.Loading
         addonSearchJob = viewModelScope.launch {
-            suspend fun search(source: MusicSource): List<Song> = try {
-                withTimeoutOrNull(ADDON_SEARCH_TIMEOUT_MS) {
-                    source.search(q, limit = ADDON_SEARCH_LIMIT)
-                }.orEmpty()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                emptyList()
-            }
-
-            val (perAddon, lookupRows) = coroutineScope {
-                val jobs = addons.filter { it.kind.supportsFreeTextSearch }
-                    .map { source -> async { search(source) } }
-                // The FLAC extension accepts a concrete title/artist/duration,
-                // not free text. Use ordinary song metadata as its candidates;
-                // do not fabricate a provider ID, advertise FLAC availability,
-                // fetch audio during search or discard the original fallback.
-                val lookupSource = if (addons.any { !it.kind.supportsFreeTextSearch }) {
-                    SourceRegistry.active().firstOrNull { it.kind == SourceKind.YOUTUBE }
-                } else null
-                val lookup = lookupSource?.let { source ->
-                    async { search(source) }
+            val direct = addons.filter { it.kind.supportsFreeTextSearch }
+            // Lookup-only sources need metadata candidates, not a fabricated stream ID.
+            val lookup = if (direct.size < addons.size) {
+                SourceRegistry.active().firstOrNull { it.kind == SourceKind.YOUTUBE }
+            } else null
+            val providers = direct + listOfNotNull(lookup)
+            val batches = MutableList<List<Song>?>(providers.size) { null }
+            fun current() = _searchSource.value == SearchSource.ADDONS && _query.value.trim() == q
+            fun merged() = mergeAddonSearchRows(
+                batches.take(direct.size).map { it.orEmpty() },
+                batches.getOrNull(direct.size).orEmpty(),
+            )
+            coroutineScope {
+                providers.forEachIndexed { index, source ->
+                    launch {
+                        val rows = try {
+                            withTimeoutOrNull(ADDON_SEARCH_TIMEOUT_MS) {
+                                source.search(q, limit = ADDON_SEARCH_LIMIT)
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
+                        }
+                        currentCoroutineContext().ensureActive()
+                        batches[index] = rows
+                        if (!rows.isNullOrEmpty() && current()) {
+                            val available = merged()
+                            if (available.isNotEmpty()) _addonResults.value = UiState.Success(available)
+                        }
+                    }
                 }
-                jobs.map { it.await() } to lookup?.await().orEmpty()
             }
-            val merged = mergeAddonSearchRows(perAddon, lookupRows)
-            if (_searchSource.value == SearchSource.ADDONS && _query.value.trim() == q) {
-                _addonResults.value = UiState.Success(merged)
+            currentCoroutineContext().ensureActive()
+            if (current()) {
+                _addonResults.value = if (batches.none { it != null }) {
+                    UiState.Error(text(R.string.search_addons_unavailable))
+                } else UiState.Success(merged())
             }
         }
     }
@@ -2873,18 +2885,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         libraryLoadJob?.cancel()
         libraryLoadJob = viewModelScope.launch {
             val context = getApplication<Application>()
+            _librarySongs.value = UiState.Loading
+            var readFailed = false
             suspend fun readSongs(read: suspend () -> List<Song>): List<Song> =
                 try { read() } catch (cancelled: CancellationException) { throw cancelled }
-                catch (_: Exception) { emptyList() }
+                catch (_: Exception) { readFailed = true; emptyList() }
 
             val downloads = readSongs { Downloads.getDownloadedSongs(context) }
             val local = if (LocalMediaRepository.hasStoragePermission(context)) {
                 readSongs { LocalMediaRepository.getLocalMusic(context) }
             } else emptyList()
             val cached = readSongs { AudioCache.cachedSongs().filter { it.complete }.map { it.song } }
-            val songs = (downloads + local + cached).distinctBy { it.videoId }
+            val songs = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                (downloads + local + cached).distinctBy { it.videoId }
+            }
             _librarySongs.value = when {
                 songs.isNotEmpty() -> UiState.Success(songs)
+                readFailed -> UiState.Error(text(R.string.something_went_wrong))
                 !LocalMediaRepository.hasStoragePermission(context) -> UiState.Error(text(R.string.storage_required_read))
                 else -> UiState.Error(text(R.string.no_local_audio_found))
             }
@@ -2952,7 +2969,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun invalidateSearch(): Long {
         val id = newestRequestId.incrementAndGet()
         searchSession = null
-        failedSearchContinuation = null
+        pageJob?.cancel()
+        _pageFailure.value = null
         _searchLoadingMore.value = false
         return id
     }
@@ -3047,13 +3065,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * deliberately separate from the first-page request: waiting for every
      * continuation was the reason a search sat on a spinner for seconds.
      */
+    fun retrySearchPage() {
+        if (_pageFailure.value == null || _searchLoadingMore.value) return
+        _pageFailure.value = null
+        loadMoreSearchResults()
+    }
+
     fun loadMoreSearchResults() {
         if (_searchSource.value != SearchSource.YOUTUBE || !searchSubmitted || _suggestions.value.isNotEmpty()) return
         val session = searchSession ?: return
         val token = session.continuation ?: return
-        if (_searchLoadingMore.value || token == failedSearchContinuation) return
+        if (_searchLoadingMore.value || _pageFailure.value != null) return
         _searchLoadingMore.value = true
-        viewModelScope.launch {
+        pageJob = viewModelScope.launch {
             val next = YtMusicRepository.searchContinuation(token, session.filter)
             val stillCurrent = searchSession == session && session.requestId == newestRequestId.get()
             if (stillCurrent) {
@@ -3067,7 +3091,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     searchSession = session.copy(continuation = continuation)
                     _results.value = UiState.Success(merged)
                 }.onFailure {
-                    failedSearchContinuation = token
+                    _pageFailure.value = it.friendly()
                 }
                 _searchLoadingMore.value = false
             }
