@@ -16,6 +16,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,10 +95,9 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.susil.sonora.R
 import moe.susil.sonora.data.ArtistPortraits
@@ -106,7 +106,6 @@ import moe.susil.sonora.data.aifilter.AiSongs
 import moe.susil.sonora.data.canvas.CanvasArtwork
 import moe.susil.sonora.data.canvas.CanvasRepository
 import moe.susil.sonora.data.canvas.CanvasSource
-import moe.susil.sonora.data.canvas.SpotifyCanvas
 import moe.susil.sonora.data.innertube.InnertubeParser
 import moe.susil.sonora.data.model.HomeShelf
 import moe.susil.sonora.data.model.LikeStatus
@@ -153,18 +152,39 @@ interface ClipPlayer {
 /** One Preview reel card: song metadata, optional motion Canvas clip, and iTunes 30s audio clip. */
 internal class PreviewItem(val song: Song, val video: CanvasArtwork?, val preview: ItunesPreview)
 
-private val spotifyLookups = Semaphore(2)
+/** Match the picture to the reel and honour the existing motion artwork preferences. */
+internal fun previewMotionAllowed(
+    animatedCanvas: Boolean,
+    lightweightMotion: Boolean,
+    metered: Boolean?,
+    allowMetered: Boolean,
+): Boolean = animatedCanvas && !lightweightMotion && (metered != true || allowMetered)
 
-private suspend fun spotifyCanvas(song: Song): CanvasArtwork? {
-    if (AppSettings.spotifySpdcToken.value.isBlank()) return null
-    CanvasRepository.cached(song)?.takeIf { it.source == CanvasSource.SPOTIFY }?.let { return it }
-    val found = spotifyLookups.withPermit {
-        withTimeoutOrNull(8_000) {
-            runCatching { SpotifyCanvas.search(song.title, song.artist, song.albumName) }.getOrNull()
+internal fun previewMotionAllowedNow(): Boolean = previewMotionAllowed(
+    AppSettings.animatedCanvas.value,
+    AppSettings.lightweightMotion.value,
+    AppSettings.meteredConnection.value,
+    AppSettings.canvasOverCellular.value,
+)
+
+internal fun CanvasArtwork.matchesPreview(song: Song, spotifyDisabled: Boolean): Boolean =
+    !(spotifyDisabled && source == CanvasSource.SPOTIFY) &&
+        matches(song.title, song.artist, song.albumName)
+
+/** Use Sonora's existing matched artwork providers, not a Spotify-only lookup. */
+internal suspend fun resolvePreviewCanvas(song: Song): CanvasArtwork? {
+    if (!previewMotionAllowedNow()) return null
+    return try {
+        val result = CanvasRepository.cached(song)
+            ?: withTimeoutOrNull(12_000) { CanvasRepository.canvasFor(song) }
+        result?.takeIf {
+            previewMotionAllowedNow() && it.matchesPreview(song, AppSettings.disableSpotifyCanvas.value)
         }
-    }?.takeIf { it.matches(song.title, song.artist, null) } ?: return null
-    CanvasRepository.adopt(song, found)
-    return found
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
 }
 
 internal fun letterboxZoom(frame: ImageBitmap): Float? {
@@ -189,8 +209,11 @@ internal suspend fun previewItem(song: Song): PreviewItem? {
         noPreviewAudio[song.videoId] = true
         return null
     }
-    // Prefer Spotify Canvas motion artwork when connected; otherwise show crisp 1000px Apple art.
-    val canvas = runCatching { spotifyCanvas(song) }.getOrNull()
+    // Audio is ready without waiting for artwork providers. The warmer and
+    // the visible reel resolve motion separately; cached art may appear at once.
+    val canvas = CanvasRepository.cached(song)?.takeIf {
+        previewMotionAllowedNow() && it.matchesPreview(song, AppSettings.disableSpotifyCanvas.value)
+    }
     return PreviewItem(song, canvas, preview)
 }
 
@@ -224,7 +247,7 @@ fun previewSongs(shelves: List<HomeShelf>): List<Song> =
 
 /**
  * Full-screen vertical Preview reels ported from Laya:
- * - Spotify Canvas motion playback with letterbox zoom detection (falls back to 1000px art)
+ * - Matched motion artwork with letterbox zoom detection (falls back to 1000px art)
  * - Dual-player instant 30-second iTunes clip playback
  * - Double-tap heart pop animation to like
  * - Tap to pause/resume
@@ -259,8 +282,16 @@ fun PreviewScreen(
         val shownBefore = PreviewFeed.shownIds()
         val have = feed.mapTo(HashSet()) { it.song.videoId }
         PreviewFeed.found.collect { all ->
+            val byId = all.associateBy { it.song.videoId }
+            // A warmer may finish motion after the audio-only reel was added.
+            // Update its picture without replacing the audio URL or its position.
+            val updated = feed.map { item ->
+                val canvas = byId[item.song.videoId]?.video
+                if (canvas != null && canvas != item.video) PreviewItem(item.song, canvas, item.preview)
+                else item
+            }
             val more = all.filter { it.song.videoId !in shownBefore && have.add(it.song.videoId) }
-            if (more.isNotEmpty()) feed = feed + more
+            if (updated != feed || more.isNotEmpty()) feed = updated + more
         }
     }
     val exhausted by PreviewFeed.exhausted.collectAsStateWithLifecycle()
@@ -273,7 +304,6 @@ fun PreviewScreen(
 
     var muted by rememberSaveable { mutableStateOf(false) }
     var userPaused by remember { mutableStateOf(false) }
-    var soundStarted by remember { mutableStateOf(false) }
 
     BackHandler(enabled = true, onBack = onClose)
     LockPortraitEffect()
@@ -304,7 +334,6 @@ fun PreviewScreen(
             if (page + 1 < feed.size) pager.scrollToPage(page + 1)
             return@LaunchedEffect
         }
-        soundStarted = false
         clips.play(item.preview.clipUrl)
         for (offset in READY) {
             val url = feed.getOrNull(page + offset)?.preview?.clipUrl ?: continue
@@ -319,7 +348,6 @@ fun PreviewScreen(
             delay(40)
             waited += 40
         }
-        soundStarted = true
         val start = SystemClock.elapsedRealtime()
         val played = clips.positionMs >= 0
         try {
@@ -336,19 +364,44 @@ fun PreviewScreen(
     val glassRequested by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val chromeMode = previewChromeMode(glassRequested, reduceBlur, isGlassSupported())
+    val canvasEnabled by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
+    val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
+    val spotifyDisabled by AppSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
+    val spotifyFirst by AppSettings.effectivePrioritizeSpotifyCanvas.collectAsStateWithLifecycle()
+    val motionAllowed = previewMotionAllowed(canvasEnabled, lightweightMotion, metered, canvasOverCellular)
     val screenBackdrop = rememberLayerBackdrop()
     val screenHaze = remember { HazeState() }
     val screenChrome = PreviewChrome(chromeMode, screenHaze)
+    var screenFrame by remember(inView, chromeMode, motionAllowed) { mutableStateOf<ImageBitmap?>(null) }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
+        // Record a Compose-only proxy for the header, not the pager's native
+        // TextureView. Replaying a recorded TextureView can hide or stall video.
+        // A small sampled frame follows the clip when frost/glass is in use.
+        if (chromeMode != PreviewChromeMode.SOLID) {
+            val item = feed.getOrNull(pager.settledPage)
+            Box(
+                Modifier.fillMaxSize().then(previewBackdropSource(chromeMode, screenBackdrop, screenHaze))
+                    .background(Color.Black),
+            ) {
+                val frame = screenFrame
+                if (frame != null) {
+                    Image(frame, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                } else if (item != null) {
+                    AsyncImage(
+                        model = item.preview.artworkUrl ?: item.song.artworkAt(1200),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                PreviewScrim()
+            }
+        }
         VerticalPager(
             state = pager,
-            modifier = Modifier.fillMaxSize().then(
-                when (chromeMode) {
-                    PreviewChromeMode.LIQUID_GLASS -> Modifier.layerBackdrop(screenBackdrop)
-                    PreviewChromeMode.FROSTED -> Modifier.hazeSource(screenHaze)
-                    PreviewChromeMode.SOLID -> Modifier
-                },
-            ),
+            modifier = Modifier.fillMaxSize(),
             beyondViewportPageCount = maxOf(READY_BEHIND, READY_AHEAD),
             key = { feed[it].song.videoId },
         ) { page ->
@@ -359,10 +412,14 @@ fun PreviewScreen(
                 video = item.video,
                 artwork = item.preview.artworkUrl ?: song.artworkAt(1200),
                 active = page == pager.settledPage,
-                ready = page - pager.settledPage in READY,
-                userPaused = userPaused,
-                waitingForSound = !soundStarted,
+                motionAllowed = motionAllowed,
+                spotifyDisabled = spotifyDisabled,
+                spotifyFirst = spotifyFirst,
+                userPaused = userPaused || !foreground,
                 chromeMode = chromeMode,
+                onMotionFrame = { frame ->
+                    if (page == pager.settledPage) screenFrame = frame
+                },
                 liked = likeStatuses[song.videoId] == LikeStatus.LIKE,
                 onTap = {
                     userPaused = !userPaused
@@ -441,10 +498,12 @@ private fun PreviewPage(
     video: CanvasArtwork?,
     artwork: String?,
     active: Boolean,
-    ready: Boolean,
+    motionAllowed: Boolean,
+    spotifyDisabled: Boolean,
+    spotifyFirst: Boolean,
     userPaused: Boolean,
-    waitingForSound: Boolean,
     chromeMode: PreviewChromeMode,
+    onMotionFrame: (ImageBitmap?) -> Unit,
     liked: Boolean,
     onTap: () -> Unit,
     onPlayFull: () -> Unit,
@@ -457,24 +516,37 @@ private fun PreviewPage(
     val pageBackdrop = rememberLayerBackdrop()
     val pageHaze = remember { HazeState() }
     val pageChrome = PreviewChrome(chromeMode, pageHaze)
-    Box(Modifier.fillMaxSize()) {
+    var resolvedVideo by remember(song.videoId, motionAllowed, spotifyDisabled, spotifyFirst) {
+        mutableStateOf<CanvasArtwork?>(null)
+    }
+    val preparedVideo = video?.takeIf { it.matchesPreview(song, spotifyDisabled) }
+    LaunchedEffect(active, motionAllowed, spotifyDisabled, spotifyFirst, song.videoId, song.albumName, preparedVideo) {
+        if (active && motionAllowed) {
+            resolvedVideo = resolvedVideo ?: preparedVideo ?: resolvePreviewCanvas(song)
+        }
+    }
+    // Only the settled reel owns a video decoder. Nearby cards keep their
+    // still covers instead of exhausting the phone's video codec instances.
+    val motion = if (active && motionAllowed) (resolvedVideo ?: preparedVideo)
+        ?.takeIf { it.matchesPreview(song, spotifyDisabled) } else null
+    var backdropFrame by remember(motion?.url, chromeMode) { mutableStateOf<ImageBitmap?>(null) }
+    val reportFrame by rememberUpdatedState(onMotionFrame)
+    LaunchedEffect(active, motion?.url, chromeMode) {
+        if (active) reportFrame(null)
+    }
+
+    Box(Modifier.fillMaxSize().clipToBounds()) {
+        // The source for frosted or glass controls contains still art / small
+        // frame samples only. The actual TextureView is a sibling, never
+        // recorded inside either the page or header's backdrop layer.
         Box(
-            Modifier.fillMaxSize().clipToBounds().then(
-                when (chromeMode) {
-                    PreviewChromeMode.LIQUID_GLASS -> Modifier.layerBackdrop(pageBackdrop)
-                    PreviewChromeMode.FROSTED -> Modifier.hazeSource(pageHaze)
-                    PreviewChromeMode.SOLID -> Modifier
-                },
-            ).background(Color.Black),
+            Modifier.fillMaxSize().then(previewBackdropSource(chromeMode, pageBackdrop, pageHaze))
+                .background(Color.Black),
         ) {
-            var rendered by remember(video) { mutableStateOf(false) }
-            var late by remember(video) { mutableStateOf(false) }
-            LaunchedEffect(video, active) {
-                if (!active) return@LaunchedEffect
-                delay(1_200)
-                late = true
-            }
-            if (video == null || !ready || (late && !rendered)) {
+            val frame = backdropFrame
+            if (frame != null) {
+                Image(frame, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
                 AsyncImage(
                     model = artwork,
                     contentDescription = null,
@@ -482,36 +554,43 @@ private fun PreviewPage(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            if (video != null && ready) {
-                var zoom by remember(video) { mutableStateOf<Float?>(null) }
-                var looks by remember(video) { mutableIntStateOf(0) }
+        }
+        if (motion != null) {
+            key(motion.url) {
+                var zoom by remember { mutableStateOf<Float?>(null) }
+                var looks by remember { mutableIntStateOf(0) }
                 val scale by animateFloatAsState(zoom ?: 1f, label = "previewZoom")
-                val paused = !active || userPaused || waitingForSound
+                val sampleBackdrop = chromeMode != PreviewChromeMode.SOLID
                 AndroidCanvasArtworkPlayer(
-                    canvas = video,
-                    isPlaying = !paused,
+                    canvas = motion,
+                    isPlaying = !userPaused,
+                    // For non-now-playing artwork the renderer otherwise loops
+                    // independently; Preview's pause should stop the motion too.
+                    pausedForTransition = userPaused,
                     contentMode = CanvasContentMode.CROP,
-                    onRenderedChanged = { rendered = it },
-                    onFrameCaptured = { frame ->
-                        looks++
-                        letterboxZoom(frame)?.let { z -> zoom = minOf(zoom ?: z, z) }
+                    onRenderedChanged = { rendered ->
+                        if (!rendered) {
+                            backdropFrame = null
+                            reportFrame(null)
+                        }
                     },
-                    refreshFrameEveryMs = if (active && looks < 4) 2_000L else null,
+                    onFrameCaptured = { frame ->
+                        if (looks < 4) {
+                            looks++
+                            letterboxZoom(frame)?.let { z -> zoom = minOf(zoom ?: z, z) }
+                        }
+                        if (sampleBackdrop) {
+                            backdropFrame = frame
+                            reportFrame(frame)
+                        }
+                    },
+                    refreshFrameEveryMs = if (!userPaused && (sampleBackdrop || looks < 4)) 2_000L else null,
                     frameCapturePx = 96,
                     modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale },
                 )
             }
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.55f),
-                        0.2f to Color.Transparent,
-                        0.55f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.82f),
-                    ),
-                ),
-            )
         }
+        PreviewScrim()
 
         CompositionLocalProvider(LocalAppBackdrop provides pageBackdrop) {
             val hearts = remember { mutableStateListOf<HeartBurst>() }
@@ -600,6 +679,30 @@ private fun PreviewPage(
             hearts.forEach { burst -> key(burst.id) { HeartPop(burst) { hearts.remove(burst) } } }
         }
     }
+}
+
+@Composable
+private fun PreviewScrim() {
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.55f),
+                0.2f to Color.Transparent,
+                0.55f to Color.Transparent,
+                1f to Color.Black.copy(alpha = 0.82f),
+            ),
+        ),
+    )
+}
+
+private fun previewBackdropSource(
+    mode: PreviewChromeMode,
+    backdrop: moe.susil.sonora.ui.components.backdrop.backdrops.LayerBackdrop,
+    haze: HazeState,
+): Modifier = when (mode) {
+    PreviewChromeMode.LIQUID_GLASS -> Modifier.layerBackdrop(backdrop)
+    PreviewChromeMode.FROSTED -> Modifier.hazeSource(haze)
+    PreviewChromeMode.SOLID -> Modifier
 }
 
 private class HeartBurst(val id: Int, val at: Offset, val tilt: Float)

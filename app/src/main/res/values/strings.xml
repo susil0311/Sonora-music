@@ -972,6 +972,11 @@
     <string name="automix_disabled_subtitle">Times and blends transitions automatically, without a slider. Performance may vary on slower devices.</string>
     <string name="automix_models_downloading">Downloading models (%1$d MB)… %2$d%%. Songs crossfade normally until it finishes.</string>
     <string name="automix_model">Automix and Karaoke models</string>
+    <string name="automix_models_ready_explained">Beat and vocal analysis for Automix; vocal or four-stem mixing for Karaoke. Downloaded (%1$d MB).</string>
+    <string name="automix_models_missing_explained">Beat and vocal analysis for Automix; vocal or four-stem mixing for Karaoke. Downloads what your device needs.</string>
+    <string name="legacy_vocals_model">Unused vocals model (%1$d MB)</string>
+    <string name="legacy_uvr_model">Unused Karaoke UVR model (%1$d MB)</string>
+    <string name="legacy_model_not_used">Not used by the current playback engine. Safe to remove.</string>
     <string name="automix_model_missing">Not all downloaded. Automix and Karaoke fetch what they need when you turn them on, or download everything now.</string>
     <string name="automix_model_download">Download (%1$d MB)</string>
     <string name="automix_model_ready">Downloaded, using %1$d MB on this device.</string>

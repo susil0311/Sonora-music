@@ -1293,7 +1293,7 @@ fun SettingsScreen(
                         title = automixModelTitle,
                         subtitleContent = {
                             SubtitleWithAction(
-                                stringResource(R.string.automix_model_ready, (AutomixModels.presentBytes / 1_000_000).toInt()),
+                                stringResource(R.string.automix_models_ready_explained, (AutomixModels.presentBytes / 1_000_000).toInt()),
                                 stringResource(R.string.delete),
                                 actionColor = MaterialTheme.colorScheme.error,
                             )
@@ -1306,13 +1306,31 @@ fun SettingsScreen(
                         title = automixModelTitle,
                         subtitleContent = {
                             SubtitleWithAction(
-                                stringResource(R.string.automix_model_missing),
+                                stringResource(R.string.automix_models_missing_explained),
                                 stringResource(R.string.automix_model_download, (AutomixModels.missingBytes / 1_000_000).toInt()),
                             )
                         },
                         onClick = AutomixModels::download,
                         trailing = {},
                     )
+                }
+            }
+            // Older builds offered a separate Laya model downloader under
+            // Appearance. Its files are not used by the current Automix /
+            // Karaoke engine. Keep a cleanup action only for existing packs;
+            // don't invite new downloads and don't delete user files silently.
+            val legacyVocals by ModelDownloads.vocals.status.collectAsStateWithLifecycle()
+            val legacyUvr by ModelDownloads.karaoke.status.collectAsStateWithLifecycle()
+            if (legacyVocals != ModelDownloads.State.Missing) {
+                val title = stringResource(R.string.legacy_vocals_model, ModelDownloads.vocals.megabytes)
+                row(title, "vocals", "models", "storage", "delete") {
+                    LegacyModelPackRow(title, legacyVocals) { ModelDownloads.delete(ModelDownloads.vocals) }
+                }
+            }
+            if (legacyUvr != ModelDownloads.State.Missing) {
+                val title = stringResource(R.string.legacy_uvr_model, ModelDownloads.karaoke.megabytes)
+                row(title, "karaoke", "uvr", "models", "storage", "delete") {
+                    LegacyModelPackRow(title, legacyUvr) { ModelDownloads.delete(ModelDownloads.karaoke) }
                 }
             }
             val automixPerformanceTitle = stringResource(R.string.automix_performance)
@@ -1692,25 +1710,6 @@ fun SettingsScreen(
                         moe.susil.sonora.data.preview.PreviewReset.trigger()
                         android.widget.Toast.makeText(context, resetPreviewTasteDone, android.widget.Toast.LENGTH_SHORT).show()
                     },
-                )
-            }
-            val aiModelsTitle = stringResource(R.string.ai_models_title)
-            val vocalsModelState by ModelDownloads.vocals.status.collectAsStateWithLifecycle()
-            val karaokeModelState by ModelDownloads.karaoke.status.collectAsStateWithLifecycle()
-            row(aiModelsTitle, "models", "onnx", "vocals", "download") {
-                ModelPackRow(
-                    title = "Vocals separator (${ModelDownloads.vocals.megabytes} MB)",
-                    state = vocalsModelState,
-                    onDownload = { ModelDownloads.download(ModelDownloads.vocals) },
-                    onDelete = { ModelDownloads.delete(ModelDownloads.vocals) },
-                )
-            }
-            row(aiModelsTitle, "models", "onnx", "karaoke", "download") {
-                ModelPackRow(
-                    title = "Karaoke UVR model (${ModelDownloads.karaoke.megabytes} MB)",
-                    state = karaokeModelState,
-                    onDownload = { ModelDownloads.download(ModelDownloads.karaoke) },
-                    onDelete = { ModelDownloads.delete(ModelDownloads.karaoke) },
                 )
             }
             val widgetTitle = stringResource(R.string.widget_appearance)
@@ -4281,49 +4280,27 @@ private fun karaokeShortfallText(shortfall: moe.susil.sonora.playback.karaoke.Ka
 }
 
 @Composable
-private fun ModelPackRow(
+private fun LegacyModelPackRow(
     title: String,
     state: ModelDownloads.State,
-    onDownload: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val subtitle = when (state) {
-        ModelDownloads.State.Missing -> stringResource(R.string.ai_models_not_downloaded)
-        is ModelDownloads.State.Downloading ->
-            "${stringResource(R.string.ai_models_downloading)} ${(state.fraction * 100).toInt()}%"
-        ModelDownloads.State.Ready -> stringResource(R.string.ai_models_ready)
-        ModelDownloads.State.Failed -> "Download failed — tap to retry"
-    }
+    if (state == ModelDownloads.State.Missing) return
     SettingsRow(
         icon = SfIcons.Apps,
         title = title,
-        subtitle = subtitle,
+        subtitle = stringResource(R.string.legacy_model_not_used),
         trailing = {
-            when (state) {
-                ModelDownloads.State.Missing,
-                ModelDownloads.State.Failed,
-                -> TextButton(onClick = onDownload) {
-                    Text(if (state == ModelDownloads.State.Failed) "Retry" else "Download")
+            if (state is ModelDownloads.State.Downloading) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    progress = { state.fraction },
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                TextButton(onClick = onDelete) {
+                    Text(stringResource(R.string.delete))
                 }
-                is ModelDownloads.State.Downloading ->
-                    androidx.compose.material3.CircularProgressIndicator(
-                        progress = { state.fraction },
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                    )
-                ModelDownloads.State.Ready ->
-                    TextButton(onClick = onDelete) {
-                        Text("Delete")
-                    }
-            }
-        },
-        onClick = {
-            when (state) {
-                ModelDownloads.State.Missing,
-                ModelDownloads.State.Failed,
-                -> onDownload()
-                ModelDownloads.State.Ready -> Unit
-                is ModelDownloads.State.Downloading -> Unit
             }
         },
     )

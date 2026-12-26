@@ -23,7 +23,12 @@ object PreviewClips {
         val root = dir ?: return@withContext null
         // Direct MP4 clips (Spotify Canvas, Apple motion, etc.) cache straight to disk.
         if (video.url.contains(".m3u8", ignoreCase = true) || video.url.startsWith("file:")) return@withContext video
-        val file = File(root, "${safeKey(key)}.mp4")
+        // A provider or rendition change must not reuse a different clip
+        // cached under the same song ID.
+        val rendition = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(video.url.toByteArray(Charsets.UTF_8))
+            .take(8).joinToString("") { "%02x".format(it) }
+        val file = File(root, "${safeKey(key)}-${video.source.name.lowercase()}-$rendition.mp4")
         runCatching {
             if (!file.exists()) {
                 val bytes = download(video.url) ?: return@runCatching null

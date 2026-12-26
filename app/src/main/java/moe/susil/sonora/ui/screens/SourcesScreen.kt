@@ -13,6 +13,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import moe.susil.sonora.playback.audio.LosslessOutput
 import moe.susil.sonora.playback.audio.bluetooth.CodecSettings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -57,6 +63,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -530,6 +537,20 @@ private fun RemoteLibrarySection(
         }
     }
 }
+private const val ADDON_REORDER_MOVE_MS = 220
+private const val ADDON_REORDER_SETTLE_MS = 280
+
+/** The row that was released, moving from the last finger position into its slot. */
+private class SourceDrop(val id: String, val offset: Animatable<Float, AnimationVector1D>)
+
+/** Top of each slot, accounting for the different heights of the addon rows. */
+internal fun addonRowSlotTops(order: List<String>, heights: Map<String, Float>): Map<String, Float> {
+    var top = 0f
+    return order.associateWith { id ->
+        top.also { top += (heights[id] ?: 0f).coerceAtLeast(0f) }
+    }
+}
+
 /**
  * The addon rows, draggable by their handles to set which is asked first.
  *
@@ -562,141 +583,164 @@ private fun ReorderableSourceGroup(
     if (configs.isEmpty()) return
     if (configs.size == 1) {
         row(startPosition, configs.first(), null)
-        // The same trailing rule the reorderable rows below emit, so the row
-        // that follows this block is separated whichever branch drew it.
         RowDivider()
         return
     }
 
-    var liveOrder by remember(configs) { mutableStateOf(configs) }
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val configIds = configs.map(SourceConfig::id)
+    val latestConfigs by rememberUpdatedState(configs)
+    val commitOrder by rememberUpdatedState(onReorder)
+    // Retain the state object across registry emissions. A constant-key drag
+    // coroutine must never be left updating a remember(configs) state that the
+    // next reorder has already replaced.
+    var liveIds by remember { mutableStateOf(configIds) }
     var dragged by remember { mutableStateOf<String?>(null) }
-
-    /** Distance the finger has covered since this gesture began, in pixels. */
+    var settling by remember { mutableStateOf<SourceDrop?>(null) }
+    var originalOrder by remember { mutableStateOf(emptyList<String>()) }
     var totalDrag by remember { mutableFloatStateOf(0f) }
-
-    /** Which slot of [liveOrder] it began on. */
     var startIndex by remember { mutableIntStateOf(0) }
-
-    // Each row's height — the row plus its trailing hairline, measured off the
-    // wrapper holding both — by addon id. Per row rather than one shared pitch,
-    // because a row's status line wraps to as many lines as its message needs,
-    // so an addon with an error stands taller than its neighbours. Frozen for
-    // the duration of a gesture so a relayout mid-drag cannot move the
-    // boundaries the drag is being measured against underneath it.
+    var slotShift by remember { mutableFloatStateOf(0f) }
     val heights = remember { mutableStateMapOf<String, Float>() }
     var lockedHeights by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
 
-    /** How far the dragged row's slot has moved since the gesture began: the heights of the rows it has passed. */
-    var slotShift by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(configIds) {
+        // A real addition/removal during a drag invalidates its measured slots.
+        if (dragged != null && configIds.toSet() != liveIds.toSet()) {
+            dragged = null
+            settling = null
+            totalDrag = 0f
+            slotShift = 0f
+        }
+        if (dragged == null) liveIds = configIds
+    }
 
-    liveOrder.forEachIndexed { index, config ->
-        // Keyed on the config's id so this composable — gesture and all —
-        // follows that addon from slot to slot. Matched by position instead,
-        // the first swap would change the key under the finger, restart the
-        // `pointerInput` coroutine mid-gesture, and stall the drag one swap
-        // after it started.
-        key(config.id) {
-            val isDragging = config.id == dragged
+    LaunchedEffect(settling, reduced) {
+        val release = settling ?: return@LaunchedEffect
+        if (reduced) release.offset.snapTo(0f)
+        else release.offset.animateTo(0f, tween(ADDON_REORDER_SETTLE_MS, easing = FastOutSlowInEasing))
+        if (settling === release) settling = null
+    }
+
+    val byId = configs.associateBy(SourceConfig::id)
+    val renderIds = liveIds.filter { it in byId } + configIds.filterNot { it in liveIds }
+    val slotTops = addonRowSlotTops(renderIds, heights.toMap())
+    val movingFill = MaterialTheme.colorScheme.surfaceContainerHigh
+
+    renderIds.forEachIndexed { index, id ->
+        val config = byId.getValue(id)
+        key(id) {
+            val isDragging = dragged == id
+            val release = settling?.takeIf { it.id == id }
+            val slotTop = slotTops.getValue(id)
+            // Animate absolute slot positions instead of the pointer: after a
+            // swap, layout moves immediately but the translation cancels that
+            // jump, so neighbouring rows glide into their new slots.
+            val animatedTop = animateFloatAsState(
+                targetValue = slotTop,
+                animationSpec = if (reduced || isDragging || release != null ||
+                    (dragged == null && settling == null)
+                ) snap() else tween(ADDON_REORDER_MOVE_MS, easing = FastOutSlowInEasing),
+                label = "addonPrioritySlot",
+            )
+            val visualOffset: () -> Float = {
+                when {
+                    isDragging -> totalDrag - slotShift
+                    release != null -> release.offset.value
+                    else -> animatedTop.value - slotTop
+                }
+            }
+            val currentOffset by rememberUpdatedState(visualOffset)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .zIndex(if (isDragging) 1f else 0f)
-                    .onSizeChanged { heights[config.id] = it.height.toFloat() }
-                    .graphicsLayer {
-                        // Read in the draw phase, so a drag moves the row
-                        // without recomposing the list at all. The row sits
-                        // wherever the finger has carried it from where it was
-                        // picked up, less whatever the swaps have already moved
-                        // its slot — so a swap relocates the slot and shortens
-                        // this by exactly as much, and the row does not budge.
-                        translationY = if (isDragging) totalDrag - slotShift else 0f
-                    },
+                    .zIndex(if (isDragging || release != null) 1f else 0f)
+                    .onSizeChanged { heights[id] = it.height.toFloat() }
+                    .graphicsLayer { translationY = visualOffset() }
+                    // A lifted row must cover, not ghost through, its neighbours.
+                    .then(if (isDragging || release != null) Modifier.background(movingFill) else Modifier),
             ) {
                 row(startPosition + index, config) {
                     Icon(
                         imageVector = SfIcons.DragHandle,
                         contentDescription = stringResource(R.string.drag_to_reorder),
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDragging) 0.85f else 0.35f),
                         modifier = Modifier
                             .size(20.dp)
-                            // A constant key on purpose: the row is pinned by
-                            // [key] above, so nothing about a reorder should
-                            // restart this coroutine.
-                            .pointerInput(Unit) {
+                            .pointerInput(id) {
                                 detectDragGestures(
                                     onDragStart = {
-                                        dragged = config.id
-                                        totalDrag = 0f
-                                        slotShift = 0f
-                                        startIndex = liveOrder.indexOfFirst { it.id == config.id }
-                                        lockedHeights = heights.toMap()
+                                        val indexAtStart = liveIds.indexOf(id)
+                                        if (indexAtStart >= 0) {
+                                            // Grabbing a row that is still settling
+                                            // starts at its drawn position.
+                                            val atFinger = currentOffset()
+                                            originalOrder = liveIds
+                                            startIndex = indexAtStart
+                                            lockedHeights = heights.toMap()
+                                            totalDrag = atFinger
+                                            slotShift = 0f
+                                            settling = null
+                                            dragged = id
+                                        }
                                     },
                                     onDrag = { change, delta ->
                                         change.consume()
-                                        val height = { id: String -> lockedHeights[id] ?: 0f }
-                                        var at = liveOrder.indexOfFirst { it.id == config.id }
+                                        if (dragged != id) return@detectDragGestures
+                                        val height = { rowId: String -> lockedHeights[rowId] ?: 0f }
+                                        var at = liveIds.indexOf(id)
                                         if (at < 0 || lockedHeights.isEmpty()) return@detectDragGestures
-
-                                        // Held past either end the row stops
-                                        // there under the finger, rather than
-                                        // running off the list and having to be
-                                        // dragged all the way back. The ends are
-                                        // the rows above and below the slot it
-                                        // started in, taken from the current
-                                        // order with the swaps undone.
-                                        val others = liveOrder.filterNot { it.id == config.id }
+                                        val others = liveIds.filterNot { it == id }
                                         totalDrag = (totalDrag + delta.y).coerceIn(
-                                            -others.take(startIndex).sumOf { height(it.id).toDouble() }.toFloat(),
-                                            others.drop(startIndex).sumOf { height(it.id).toDouble() }.toFloat(),
+                                            -others.take(startIndex).sumOf { height(it).toDouble() }.toFloat(),
+                                            others.drop(startIndex).sumOf { height(it).toDouble() }.toFloat(),
                                         )
-
-                                        // A loop, not an `if`: one pointer event
-                                        // can cover several rows when the finger
-                                        // is quick, and settling one row per
-                                        // event would leave the list trailing.
-                                        // A swap with a neighbour moves the slot
-                                        // by that neighbour's height, so the
-                                        // threshold is a share of the row being
-                                        // passed, whatever height either row is.
+                                        // Retain the unequal-height hysteresis and
+                                        // multi-slot swaps of the original drag.
                                         while (true) {
                                             val offset = totalDrag - slotShift
-                                            val below = liveOrder.getOrNull(at + 1)?.let { height(it.id) }
-                                            val above = liveOrder.getOrNull(at - 1)?.let { height(it.id) }
+                                            val below = liveIds.getOrNull(at + 1)?.let(height)
+                                            val above = liveIds.getOrNull(at - 1)?.let(height)
                                             if (below != null && below > 0f && offset > below * SWAP_THRESHOLD) {
-                                                liveOrder = liveOrder.toMutableList()
-                                                    .apply { add(at + 1, removeAt(at)) }
+                                                liveIds = liveIds.toMutableList().apply { add(at + 1, removeAt(at)) }
                                                 slotShift += below
                                                 at++
                                             } else if (above != null && above > 0f && offset < -above * SWAP_THRESHOLD) {
-                                                liveOrder = liveOrder.toMutableList()
-                                                    .apply { add(at - 1, removeAt(at)) }
+                                                liveIds = liveIds.toMutableList().apply { add(at - 1, removeAt(at)) }
                                                 slotShift -= above
                                                 at--
-                                            } else {
-                                                break
-                                            }
+                                            } else break
                                         }
                                     },
                                     onDragEnd = {
-                                        dragged = null
-                                        totalDrag = 0f
-                                        slotShift = 0f
-                                        onReorder(liveOrder)
+                                        if (dragged == id) {
+                                            if (!reduced) settling = SourceDrop(id, Animatable(totalDrag - slotShift))
+                                            dragged = null
+                                            totalDrag = 0f
+                                            slotShift = 0f
+                                            val current = latestConfigs.associateBy(SourceConfig::id)
+                                            val final = liveIds.mapNotNull(current::get)
+                                            // Persist once, after a real order change.
+                                            if (final.map(SourceConfig::id) != latestConfigs.map(SourceConfig::id)) {
+                                                commitOrder(final)
+                                            }
+                                        }
                                     },
                                     onDragCancel = {
-                                        dragged = null
-                                        totalDrag = 0f
-                                        slotShift = 0f
-                                        liveOrder = configs
+                                        if (dragged == id) {
+                                            // Slot returns to the original top; the
+                                            // entire finger displacement now settles.
+                                            if (!reduced) settling = SourceDrop(id, Animatable(totalDrag))
+                                            liveIds = originalOrder
+                                            dragged = null
+                                            totalDrag = 0f
+                                            slotShift = 0f
+                                        }
                                     },
                                 )
                             },
                     )
                 }
-                // After the row, not before it, so every wrapper is exactly one
-                // row plus one hairline — the height the drag measures it by.
-                // With the divider leading, the first wrapper was short by a
-                // rule.
                 RowDivider()
             }
         }

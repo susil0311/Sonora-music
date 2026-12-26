@@ -99,11 +99,19 @@ internal object PreviewFeed {
             for (item in unseen().take(count)) {
                 val id = item.song.videoId
                 if (!fetched.add(id)) continue
-                val video = item.video?.let { PreviewClips.prepare(id, it) ?: it }
+                // Keep the audio warm first, without waiting for slow motion
+                // providers. The picture may arrive after this reel is visible.
                 val audioUrl = PreviewClips.prepareAudio(id, item.preview.clipUrl) ?: item.preview.clipUrl
-                val preview = item.preview.copy(clipUrl = audioUrl)
                 _found.update { all ->
-                    all.map { if (it.song.videoId == id) PreviewItem(it.song, video, preview) else it }
+                    all.map { if (it.song.videoId == id) PreviewItem(it.song, it.video, it.preview.copy(clipUrl = audioUrl)) else it }
+                }
+                if (!previewMotionAllowedNow()) continue
+                val canvas = item.video?.takeIf { it.matchesPreview(item.song, AppSettings.disableSpotifyCanvas.value) }
+                    ?: resolvePreviewCanvas(item.song) ?: continue
+                if (!previewMotionAllowedNow() || !canvas.matchesPreview(item.song, AppSettings.disableSpotifyCanvas.value)) continue
+                val prepared = PreviewClips.prepare(id, canvas) ?: canvas
+                _found.update { all ->
+                    all.map { if (it.song.videoId == id) PreviewItem(it.song, prepared, it.preview) else it }
                 }
             }
         }
