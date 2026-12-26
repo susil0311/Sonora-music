@@ -111,14 +111,16 @@ internal fun QueueSwipeRow(
     fun actionAt(displacement: Float): QueueSwipeAction =
         if ((displacement < 0f) == ltr) QueueSwipeAction.REMOVE else QueueSwipeAction.QUEUE
 
-    fun release(cancelled: Boolean) {
+    fun release(cancelled: Boolean, velocityPxPerSec: Float = 0f) {
         if (!dragging) return
         dragging = false
         armed = false
         val releasedTrack = gestureTrack
         val action = actionAt(offset)
+        val sameDirectionFlick = (offset > 0f && velocityPxPerSec >= 900f) || (offset < 0f && velocityPxPerSec <= -900f)
+        val pastDistance = abs(offset) >= width * 0.34f || (sameDirectionFlick && abs(offset) >= width * 0.18f)
         val commit = !cancelled && currentEnabled && width > 0f &&
-            abs(offset) >= width * 0.45f && currentCanCommit(releasedTrack, action)
+            pastDistance && currentCanCommit(releasedTrack, action)
         val destination = if (offset < 0f) -width else width
         committing = commit
         settling = true
@@ -235,25 +237,31 @@ internal fun QueueSwipeRow(
                 if (!enabled || committing) return@pointerInput
                 // Main-pass horizontal slop yields to the existing child handle's
                 // consumed drag, vertical list scrolling and long-press consumption.
+                val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                 detectHorizontalDragGestures(
                     onDragStart = {
                         ++releaseId
                         releaseJob?.cancel()
+                        tracker.resetTracking()
                         gestureTrack = currentTrack
                         dragging = true
                         settling = false
                         armed = false
                     },
-                    onDragEnd = { release(cancelled = false) },
+                    onDragEnd = {
+                        val vx = tracker.calculateVelocity().x
+                        release(cancelled = false, velocityPxPerSec = vx)
+                    },
                     onDragCancel = { release(cancelled = true) },
-                    onHorizontalDrag = { _, amount ->
+                    onHorizontalDrag = { change, amount ->
+                        tracker.addPosition(change.uptimeMillis, change.position)
                         offset = (offset + amount).coerceIn(-width, width)
                         val eligible = currentCanCommit(gestureTrack, actionAt(offset))
-                        val pastThreshold = width > 0f && abs(offset) >= width * 0.45f && eligible
+                        val pastThreshold = width > 0f && abs(offset) >= width * 0.34f && eligible
                         if (pastThreshold && !armed) {
                             haptics.play(Haptic.Tick)
                             armed = true
-                        } else if (!eligible || abs(offset) < width * 0.36f) {
+                        } else if (!eligible || abs(offset) < width * 0.26f) {
                             armed = false
                         }
                     },

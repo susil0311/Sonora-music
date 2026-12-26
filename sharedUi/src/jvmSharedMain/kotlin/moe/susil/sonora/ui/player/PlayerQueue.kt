@@ -10,6 +10,12 @@ import moe.susil.sonora.ui.components.ExplicitSongTitle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animate
@@ -215,22 +221,27 @@ private fun Modifier.fadingEdges(
         clipRect(bottom = bottom) {
             this@drawWithContent.drawContent()
             val fade = bottomFade.toPx()
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.Transparent, Color.Black),
-                    startY = 0f,
-                    endY = topFadePx(),
-                ),
-                blendMode = BlendMode.DstIn,
-            )
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.Black, Color.Transparent),
-                    startY = bottom - fade,
-                    endY = bottom,
-                ),
-                blendMode = BlendMode.DstIn,
-            )
+            val topFade = topFadePx()
+            if (topFade > 0f) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.Black),
+                        startY = 0f,
+                        endY = topFade,
+                    ),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            if (fade > 0f) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Black, Color.Transparent),
+                        startY = bottom - fade,
+                        endY = bottom,
+                    ),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
         }
     }
 
@@ -544,11 +555,16 @@ internal fun InlineQueue(
             onAddAllToPlaylist?.invoke(rows.map { it.song })
         }
     }
+    val tracksByKey = remember(tracks) {
+        buildMap(tracks.history.size + tracks.user.size + tracks.context.size + tracks.autoplay.size) {
+            tracks.history.forEach { put(it.key, it) }
+            tracks.user.forEach { put(it.key, it) }
+            tracks.context.forEach { put(it.key, it) }
+            tracks.autoplay.forEach { put(it.key, it) }
+        }
+    }
     fun resolveSwipeTrack(original: QueueTrack): QueueTrack? {
-        val live = tracks.history.firstOrNull { it.key == original.key }
-            ?: tracks.user.firstOrNull { it.key == original.key }
-            ?: tracks.context.firstOrNull { it.key == original.key }
-            ?: tracks.autoplay.firstOrNull { it.key == original.key }
+        val live = tracksByKey[original.key]
         // Legacy/duplicate ids still require the same Song instance; only ids
         // unique in BOTH snapshots may survive native metadata copies.
         return live?.takeIf { it.sameEntryAs(original) }
@@ -620,15 +636,25 @@ internal fun InlineQueue(
         // Hidden history leaves nothing above, so this clamps to the top.
         listState.requestScrollToItem(upcomingStartIndex(tracks, useSourceHeaders), -tap.viewportOffset)
     }
+    var pausedByUser by remember { mutableStateOf(false) }
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions.collect { interaction ->
+            if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
+                pausedByUser = true
+            }
+        }
+    }
     LaunchedEffect(listState, currentIndex, nowPlaying?.key, showHistory, gesturesEnabled) {
         if (!gesturesEnabled) return@LaunchedEffect
         val target = upcomingStartIndex(latestTracks, useSourceHeaders)
         val scrolledAway = listState.firstVisibleItemIndex != target || listState.firstVisibleItemScrollOffset != 0
+        if (!scrolledAway) pausedByUser = false
         val anchoredByTap = nowPlaying != null && anchoredTapKey[0] == nowPlaying.key
         anchoredTapKey[0] = null
         // A change that isn't the tapped song (the track ended first) drops the tap.
         pendingTap[0]?.let { tap -> if (nowPlaying == null || !tap.matches(nowPlaying)) pendingTap[0] = null }
-        if (!selectionState.active && drag.held == null && nowPlaying != null) {
+        if (anchoredByTap) pausedByUser = false
+        if (!selectionState.active && drag.held == null && nowPlaying != null && !pausedByUser) {
             if (scrolledAway && !anchoredByTap) {
                 if (hasScrolledOnce) {
                     listState.animateScrollToItem(target)
@@ -857,13 +883,65 @@ internal fun InlineQueue(
                 }
             }
             // A sibling of the source: the list scrolls behind the bar, never captures it.
+            val jumpScope = rememberCoroutineScope()
+            val scrolledAwayFromAnchor by remember(listState, useSourceHeaders) {
+                derivedStateOf {
+                    val target = upcomingStartIndex(latestTracks, useSourceHeaders)
+                    listState.firstVisibleItemIndex != target || listState.firstVisibleItemScrollOffset != 0
+                }
+            }
+            val showJumpToPlaying = pausedByUser && gesturesEnabled &&
+                !selectionState.active && drag.held == null &&
+                nowPlaying != null && scrolledAwayFromAnchor
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = PLAYER_GUTTER)
                     .padding(bottom = playerDeckInset)
                     .onSizeChanged { footerHeight = with(density) { it.height.toDp() } },
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                AnimatedVisibility(
+                    visible = showJumpToPlaying,
+                    enter = if (reduceAnimation) EnterTransition.None else fadeIn(tween(180)) + slideInVertically(tween(200)) { it / 2 },
+                    exit = if (reduceAnimation) ExitTransition.None else fadeOut(tween(140)) + slideOutVertically(tween(140)) { it / 2 },
+                    modifier = Modifier.padding(bottom = 10.dp),
+                ) {
+                    val pillTokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+                    val pillShape = if (pillTokens.isBrutalist) pillTokens.fieldShape else pillTokens.pillShape
+                    Row(
+                        modifier = Modifier
+                            .then(
+                                if (pillTokens.isBrutalist) {
+                                    Modifier.brutalistHardShadow(2.dp, IndustrialPlayerStyle.shadow, pillTokens.fieldRadius)
+                                } else Modifier,
+                            )
+                            .clip(pillShape)
+                            .background(if (pillTokens.isBrutalist) IndustrialPlayerStyle.key else Color(0xFF1E1E22).copy(alpha = 0.90f))
+                            .border(
+                                width = if (pillTokens.isBrutalist) pillTokens.borderWidth else 0.75.dp,
+                                color = if (pillTokens.isBrutalist) IndustrialPlayerStyle.ink else Color.White.copy(alpha = 0.22f),
+                                shape = pillShape,
+                            )
+                            .clickable {
+                                haptics.play(Haptic.Tap)
+                                pausedByUser = false
+                                val target = upcomingStartIndex(latestTracks, useSourceHeaders)
+                                jumpScope.launch {
+                                    if (reduceAnimation) listState.scrollToItem(target)
+                                    else listState.animateScrollToItem(target)
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.up_next),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (pillTokens.isBrutalist) IndustrialPlayerStyle.ink else Color.White,
+                        )
+                    }
+                }
                 undoNotice(hazeState)
                 QueueSelectionBar(
                     selectionState,

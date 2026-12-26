@@ -2268,7 +2268,7 @@ internal fun LyricsPanel(
             val lineBlur by remember(blur, density, allowRowBlur) {
                 derivedStateOf {
                     val radius = if (allowRowBlur) with(density) { blur.value.toPx() } else 0f
-                    if (radius > 0f) BlurEffect(radius, radius, TileMode.Decal) else null
+                    cachedLyricBlur(radius)
                 }
             }
             val lineAlpha by animateFloatAsState(
@@ -2659,8 +2659,9 @@ internal fun LyricsPanel(
                                 .fillMaxWidth()
                                 .then(backingOpen?.let { Modifier.revealBacking(it, alignEnd) } ?: Modifier),
                         ) {
+                            val displayBacking = remember(backing) { backing.withoutBracketPunctuation() }
                             PanelVoice(
-                                line = backing.withoutBracketPunctuation(),
+                                line = displayBacking,
                                 clock = clock,
                                 style = voiceStyle(style.copy(
                                     fontSize = BACKING_FONT_SIZE,
@@ -2690,8 +2691,9 @@ internal fun LyricsPanel(
                             sub?.background
                                 ?.takeIf { it.text.differsFrom(backing.text) }
                                 ?.let { subBacking ->
+                                    val displaySubBacking = remember(subBacking) { subBacking.withoutBracketPunctuation() }
                                     PanelVoice(
-                                        line = subBacking.withoutBracketPunctuation(),
+                                        line = displaySubBacking,
                                         clock = clock,
                                         style = voiceStyle(subStyle.copy(
                                             fontSize = SUB_BACKING_FONT_SIZE,
@@ -3065,6 +3067,17 @@ private fun stripScrollAmount(positionMs: Long, startMs: Long, endMs: Long): Flo
     return t * t * (3f - 2f * t)
 }
 
+private val lyricBlurCache = HashMap<Int, BlurEffect>(64)
+
+private fun cachedLyricBlur(radiusPx: Float): BlurEffect? {
+    if (radiusPx <= 0.1f) return null
+    val bucket = (radiusPx * 4f).roundToInt().coerceIn(1, 200)
+    return lyricBlurCache.getOrPut(bucket) {
+        val r = bucket / 4f
+        BlurEffect(r, r, TileMode.Decal)
+    }
+}
+
 /** Measures the actual text before clipping it to the row's available width. */
 @Composable
 private fun Modifier.lyricStripScroll(
@@ -3072,7 +3085,7 @@ private fun Modifier.lyricStripScroll(
     rasterizeText: Boolean,
     amount: () -> Float,
 ): Modifier {
-    val overflow = remember { mutableFloatStateOf(0f) }
+    val overflow = remember { FloatArray(1) }
     return this
         .drawWithCache {
             val outset = GLOW_ROOM.toPx()
@@ -3080,7 +3093,7 @@ private fun Modifier.lyricStripScroll(
             val paint = Paint()
             val fadeWidth = minOf(STRIP_EDGE_FADE.toPx(), size.width / 3f)
             onDrawWithContent {
-                val range = overflow.floatValue
+                val range = overflow[0]
                 if (range <= 0f) {
                     drawContent()
                 } else if (fadeWidth > 0f) {
@@ -3114,7 +3127,7 @@ private fun Modifier.lyricStripScroll(
             val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
             val width = constraints.constrainWidth(placeable.width)
             val range = (placeable.width - width).coerceAtLeast(0).toFloat()
-            overflow.floatValue = range
+            overflow[0] = range
             layout(width, placeable.height) {
                 if (range <= 0f || width == 0) {
                     placeable.place(0, 0)

@@ -452,8 +452,12 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
     val position = remember { PlaybackPosition() }
     var state by remember { mutableStateOf(PlayerState(position = position)) }
     val queueRefreshRevision = queueSnapshotRefreshRevision.longValue
+    var applyTierOverrides by remember(controller, context) { mutableStateOf<(() -> Unit)?>(null) }
+    LaunchedEffect(queueRefreshRevision, controller) {
+        if (queueRefreshRevision > 0L) applyTierOverrides?.invoke()
+    }
 
-    DisposableEffect(controller, queueRefreshRevision, context) {
+    DisposableEffect(controller, context) {
         val player = controller
         if (player == null) {
             position.report(0L, isPlaying = false)
@@ -630,10 +634,28 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
                 }
             }
         }
+        applyTierOverrides = {
+            if (queueTierOverrides.isNotEmpty() && queueSnapshot.isNotEmpty()) {
+                var changed = false
+                val updated = queueSnapshot.map { row ->
+                    val entryId = row.queueEntryId
+                    val override = if (entryId != null) queueTierOverrides[row.videoId to entryId] else null
+                    if (override != null && override != row.queueTier) {
+                        changed = true
+                        row.copy(queueTier = override)
+                    } else row
+                }
+                if (changed) {
+                    queueSnapshot = updated
+                    state = state.copy(queue = updated)
+                }
+            }
+        }
         player.addListener(listener)
         session?.addListener(repeatListener)
         sync(rebuildQueue = true)
         onDispose {
+            applyTierOverrides = null
             player.removeListener(listener)
             session?.removeListener(repeatListener)
         }
