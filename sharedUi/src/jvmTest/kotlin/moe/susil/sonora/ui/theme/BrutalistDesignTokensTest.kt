@@ -88,6 +88,23 @@ class BrutalistDesignTokensTest {
     }
 
     @Test
+    fun optionalFloatingGlassRespectsPreferenceAndDeviceSupportInEveryStyle() {
+        for (style in listOf(tokens, BrutalistDarkDesignTokens, BrutalistAmoledDesignTokens, MidnightDesignTokens)) {
+            for (requested in listOf(false, true)) {
+                for (supported in listOf(false, true)) {
+                    for (reduced in listOf(false, true)) {
+                        assertEquals(requested && supported && !reduced,
+                            style.floatingGlassSamplesBackdrop(requested, supported, reduced))
+                    }
+                }
+            }
+            assertEquals(style.isBrutalist, style.reduceDynamicBlur(false))
+            assertFalse(style.reduceDynamicBlur(false, floatingChrome = true))
+            assertTrue(style.reduceDynamicBlur(true, floatingChrome = true))
+        }
+    }
+
+    @Test
     fun foldingNavigationAndBlurAreIndependent() {
         assertTrue(tokens.foldingNavigationEnabled(false))
         assertTrue(tokens.foldingNavigationEnabled(true))

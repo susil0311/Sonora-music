@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.stringResource
@@ -89,7 +90,7 @@ import androidx.compose.foundation.layout.fillMaxSize
  * of this to move; see MainActivity's `nestedScroll`.
  *
  * Midnight uses [Modifier.liquidGlass] where supported and selected.
- * Brutalist keeps the same folding layout with solid surfaces and hard shadows.
+ * Brutalist keeps its folding layout, outlines and hard shadows, with optional glass.
  *
  * [song] null means nothing is playing, and the accessory is simply absent: the
  * bar is then the tab pill and Search alone, and the collapse still works.
@@ -121,6 +122,8 @@ fun GlassNavBar(
     onActiveTabTap: () -> Unit = {},
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
     allowTransportWhileLoading: Boolean = true,
+    /** The saved glass preference, device support and blur preference all allow sampling. */
+    brutalistGlassEnabled: Boolean = false,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
@@ -153,11 +156,19 @@ fun GlassNavBar(
     val brutalistShadow = tokens.shadowColor(scheme.background)
     val glassSurface: @Composable () -> Modifier = {
         if (tokens.isBrutalist) {
-            Modifier
-                .brutalistHardShadow(tokens.hardShadowOffset, brutalistShadow, 999.dp)
-                .clip(pillShape)
-                .background(scheme.surface, pillShape)
-                .border(tokens.borderWidth, scheme.outline, pillShape)
+            val base = Modifier.brutalistHardShadow(tokens.hardShadowOffset, brutalistShadow, 999.dp)
+            val surface = if (brutalistGlassEnabled) {
+                // Keep enough of the paper/charcoal tint for clear text over artwork.
+                val tintAlpha = if (scheme.surface.luminance() > 0.5f) 0.58f else 0.70f
+                base.liquidGlass(
+                    shape = pillShape,
+                    surfaceTint = scheme.surface.copy(alpha = tintAlpha),
+                    floatingChrome = true,
+                )
+            } else {
+                base.clip(pillShape).background(scheme.surface, pillShape)
+            }
+            surface.border(tokens.borderWidth, scheme.outline, pillShape)
         } else {
             Modifier.liquidGlass(shape = pillShape)
         }

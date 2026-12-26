@@ -224,10 +224,13 @@ fun Modifier.liquidGlass(
     shape: CornerBasedShape,
     /** Drawn over the glass in place of the theme's default tint, when set. */
     surfaceTint: Color? = null,
+    /** Opt in only for floating navigation chrome; still respect the user's blur preference. */
+    floatingChrome: Boolean = false,
 ): Modifier {
     if (!isGlassSupported()) return this
     val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
         AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+        floatingChrome = floatingChrome,
     )
     if (reduceDynamicBlur) {
         return background(MaterialTheme.colorScheme.surface, shape)

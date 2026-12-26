@@ -25,7 +25,7 @@ enum class DesignStyle(val label: String) {
  *
  * [MidnightDesignTokens] preserves every dimension and color from [MidnightTokens];
  * [BrutalistDesignTokens] switches the app to sharp Industrial / TE (dark) and
- * Neo-Brutalist Paper (light) surfaces with zero live blur.
+ * Neo-Brutalist Paper (light) surfaces with optional glass only on floating chrome.
  */
 @Immutable
 data class SonoraDesignTokens(
@@ -116,6 +116,13 @@ data class SonoraDesignTokens(
     /** A visual style can disable frosting without changing the saved user preference. */
     fun reduceDynamicBlur(userPreference: Boolean): Boolean = userPreference || disableBlur
 
+    fun reduceDynamicBlur(userPreference: Boolean, floatingChrome: Boolean): Boolean =
+        if (floatingChrome) userPreference else reduceDynamicBlur(userPreference)
+
+    /** Floating chrome alone may opt into glass even when the style disables other blur. */
+    fun floatingGlassSamplesBackdrop(glassRequested: Boolean, glassSupported: Boolean, userReduceBlur: Boolean): Boolean =
+        glassRequested && glassSupported && !reduceDynamicBlur(userReduceBlur, floatingChrome = true)
+
     /** Folding is a layout, not a glass effect. Keep it on for the flat Brutalist chrome. */
     fun foldingNavigationEnabled(glassActive: Boolean): Boolean = glassActive || isBrutalist
 
@@ -196,7 +203,7 @@ val MidnightDesignTokens = SonoraDesignTokens(
 /**
  * The original paper treatment: cream surfaces, heavy ink outlines, pastel
  * cards, hard black shadows. Dark and AMOLED use the variant below.
- * Zero live blur everywhere.
+ * Flat by default; only the floating navigation and mini-player can opt into live glass.
  */
 val BrutalistDesignTokens = SonoraDesignTokens(
     style = DesignStyle.BRUTALIST,

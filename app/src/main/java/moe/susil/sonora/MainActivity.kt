@@ -671,7 +671,9 @@ private fun SonoraApp(
     // Recording the backdrop layer costs a draw pass, so it only runs when a
     // liquid-glass surface (the nav bar or artwork-page back button) can sample it.
     val designTokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
-    val glassActive = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val glassSupported = isGlassSupported()
+    val glassActive = LocalLiquidGlassEnabled.current && glassSupported
+    val floatingGlassRequested by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val foldingNavActive = designTokens.foldingNavigationEnabled(glassActive)
     // "Reduce dynamic blur" keeps the glass bar's *shape* — the folding
     // now-playing-and-tabs component is a layout, not an effect, and dropping
@@ -680,11 +682,15 @@ private fun SonoraApp(
     // solid (see [Modifier.liquidGlass]) and the whole-page layer recording
     // below goes with them, which is the part that costs a draw pass.
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
-    val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
-        AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
-    )
+    val userReduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = designTokens.reduceDynamicBlur(userReduceBlur)
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
-    val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
+    // Unlike page and player blur, floating chrome can opt into glass in Brutalist.
+    val glassSamplesBackdrop = designTokens.floatingGlassSamplesBackdrop(
+        glassRequested = if (designTokens.isBrutalist) floatingGlassRequested else glassActive,
+        glassSupported = glassSupported,
+        userReduceBlur = userReduceBlur,
+    )
     // What folds [GlassNavBar] between its expanded and inline shapes. Held here
     // rather than inside the bar because the page's scroll is what drives it,
     // and the page is a sibling of the bar rather than a child.
@@ -5325,6 +5331,7 @@ private fun SonoraApp(
                         },
                         onActiveTabTap = onActiveTabTap,
                         autoMixArtwork = miniArtwork,
+                        brutalistGlassEnabled = designTokens.isBrutalist && glassSamplesBackdrop,
                     )
                 } else Column(
                     modifier = Modifier
