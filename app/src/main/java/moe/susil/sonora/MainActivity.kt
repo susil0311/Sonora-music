@@ -3177,8 +3177,7 @@ private fun SonoraApp(
             ?.let { AppleArtistArtRepository.cached(it.browseId) }
     }
     val detailPalette = rememberArtworkPalette(
-        imageUrl = if (designTokens.isBrutalist && topDetail?.type == BrowseType.PLAYLIST) null
-            else detailApple?.heroUrl ?: topDetail?.thumbnailUrl,
+        imageUrl = detailApple?.heroUrl ?: topDetail?.thumbnailUrl,
         keyColors = if (disableArtistVideo) detailApple?.stillKeyColors else detailApple?.keyColors(),
     )
 

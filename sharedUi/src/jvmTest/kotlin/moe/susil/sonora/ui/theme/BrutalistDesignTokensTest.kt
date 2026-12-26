@@ -113,17 +113,6 @@ class BrutalistDesignTokensTest {
     }
 
     @Test
-    fun playlistHeaderRespectsArtworkPreferenceAndLargeText() {
-        for (style in listOf(tokens, BrutalistDarkDesignTokens, BrutalistAmoledDesignTokens)) {
-            assertTrue(style.compactPlaylistHeaderEnabled(false, 320.dp, 1.3f))
-            assertFalse(style.compactPlaylistHeaderEnabled(true, 400.dp, 1f))
-            assertFalse(style.compactPlaylistHeaderEnabled(false, 319.dp, 1f))
-            assertFalse(style.compactPlaylistHeaderEnabled(false, 400.dp, 1.31f))
-        }
-        assertFalse(MidnightDesignTokens.compactPlaylistHeaderEnabled(false, 400.dp, 1f))
-    }
-
-    @Test
     fun pastelCardsAndSelectedSearchChipsHaveReadableInk() {
         val paper = Color(0xFFF5F0E6)
         for (index in 0..5) {

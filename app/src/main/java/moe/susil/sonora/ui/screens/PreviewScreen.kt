@@ -89,6 +89,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -117,6 +122,7 @@ import moe.susil.sonora.ui.components.backdrop.backdrops.layerBackdrop
 import moe.susil.sonora.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import moe.susil.sonora.ui.components.isGlassSupported
 import moe.susil.sonora.ui.components.liquidGlass
+import moe.susil.sonora.ui.components.optimizedHazeEffect
 import moe.susil.sonora.ui.icons.SonoraIcons
 import moe.susil.sonora.ui.player.AndroidCanvasArtworkPlayer
 import moe.susil.sonora.ui.player.CanvasContentMode
@@ -223,7 +229,7 @@ fun previewSongs(shelves: List<HomeShelf>): List<Song> =
  * - Double-tap heart pop animation to like
  * - Tap to pause/resume
  * - Collapsible multi-artist avatar stack with cached YouTube Music artist photos
- * - Liquid glass action rail (Like, Add to Playlist, Share, More)
+ * - Preference-aware frosted, solid or Liquid Glass action rail
  */
 @Composable
 fun PreviewScreen(
@@ -324,11 +330,25 @@ fun PreviewScreen(
         if (page + 1 < feed.size) pager.animateScrollToPage(page + 1)
     }
 
+    // Preview is floating chrome over artwork, in either design style. Read
+    // the actual preferences: the app-wide Liquid Glass local is deliberately
+    // disabled for most Brutalist page controls.
+    val glassRequested by AppSettings.liquidGlass.collectAsStateWithLifecycle()
+    val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val chromeMode = previewChromeMode(glassRequested, reduceBlur, isGlassSupported())
     val screenBackdrop = rememberLayerBackdrop()
+    val screenHaze = remember { HazeState() }
+    val screenChrome = PreviewChrome(chromeMode, screenHaze)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         VerticalPager(
             state = pager,
-            modifier = Modifier.fillMaxSize().layerBackdrop(screenBackdrop),
+            modifier = Modifier.fillMaxSize().then(
+                when (chromeMode) {
+                    PreviewChromeMode.LIQUID_GLASS -> Modifier.layerBackdrop(screenBackdrop)
+                    PreviewChromeMode.FROSTED -> Modifier.hazeSource(screenHaze)
+                    PreviewChromeMode.SOLID -> Modifier
+                },
+            ),
             beyondViewportPageCount = maxOf(READY_BEHIND, READY_AHEAD),
             key = { feed[it].song.videoId },
         ) { page ->
@@ -342,6 +362,7 @@ fun PreviewScreen(
                 ready = page - pager.settledPage in READY,
                 userPaused = userPaused,
                 waitingForSound = !soundStarted,
+                chromeMode = chromeMode,
                 liked = likeStatuses[song.videoId] == LikeStatus.LIKE,
                 onTap = {
                     userPaused = !userPaused
@@ -392,7 +413,7 @@ fun PreviewScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                RoundButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), onClose)
+                RoundButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), onClose, screenChrome)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.preview_tab), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text(
@@ -407,6 +428,7 @@ fun PreviewScreen(
                     if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                     stringResource(if (muted) R.string.preview_unmuted else R.string.preview_muted),
                     onClick = { muted = !muted },
+                    chrome = screenChrome,
                 )
             }
         }
@@ -422,6 +444,7 @@ private fun PreviewPage(
     ready: Boolean,
     userPaused: Boolean,
     waitingForSound: Boolean,
+    chromeMode: PreviewChromeMode,
     liked: Boolean,
     onTap: () -> Unit,
     onPlayFull: () -> Unit,
@@ -432,8 +455,18 @@ private fun PreviewPage(
     onOpenArtist: (String?, String) -> Unit,
 ) {
     val pageBackdrop = rememberLayerBackdrop()
+    val pageHaze = remember { HazeState() }
+    val pageChrome = PreviewChrome(chromeMode, pageHaze)
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().clipToBounds().layerBackdrop(pageBackdrop)) {
+        Box(
+            Modifier.fillMaxSize().clipToBounds().then(
+                when (chromeMode) {
+                    PreviewChromeMode.LIQUID_GLASS -> Modifier.layerBackdrop(pageBackdrop)
+                    PreviewChromeMode.FROSTED -> Modifier.hazeSource(pageHaze)
+                    PreviewChromeMode.SOLID -> Modifier
+                },
+            ).background(Color.Black),
+        ) {
             var rendered by remember(video) { mutableStateOf(false) }
             var late by remember(video) { mutableStateOf(false) }
             LaunchedEffect(video, active) {
@@ -503,7 +536,7 @@ private fun PreviewPage(
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.Center),
             ) {
-                Box(Modifier.size(64.dp).previewGlass(), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(64.dp).previewControlSurface(pageChrome), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.PlayArrow, stringResource(R.string.play), tint = Color.White, modifier = Modifier.size(34.dp))
                 }
             }
@@ -533,11 +566,12 @@ private fun PreviewPage(
                             if (liked) SonoraIcons.HeartFilled else SonoraIcons.Heart,
                             stringResource(R.string.like),
                             onToggleLike,
+                            pageChrome,
                             tint = if (liked) Color(0xFFFF375F) else Color.White,
                         )
-                        RoundButton(Icons.Rounded.AddCircleOutline, stringResource(R.string.add_to_playlist), onAddToPlaylist)
-                        RoundButton(Icons.Rounded.IosShare, stringResource(R.string.share), onShare)
-                        RoundButton(Icons.Rounded.MoreHoriz, stringResource(R.string.more), onMore)
+                        RoundButton(Icons.Rounded.AddCircleOutline, stringResource(R.string.add_to_playlist), onAddToPlaylist, pageChrome)
+                        RoundButton(Icons.Rounded.IosShare, stringResource(R.string.share), onShare, pageChrome)
+                        RoundButton(Icons.Rounded.MoreHoriz, stringResource(R.string.more), onMore, pageChrome)
                     }
                 }
                 Spacer(Modifier.height(18.dp))
@@ -695,20 +729,60 @@ private fun ArtistAvatar(browseId: String?, name: String, modifier: Modifier = M
     }
 }
 
+internal enum class PreviewChromeMode { FROSTED, SOLID, LIQUID_GLASS }
+
+internal fun previewChromeMode(
+    glassRequested: Boolean,
+    reduceBlur: Boolean,
+    glassSupported: Boolean,
+): PreviewChromeMode = when {
+    reduceBlur -> PreviewChromeMode.SOLID
+    glassRequested && glassSupported -> PreviewChromeMode.LIQUID_GLASS
+    else -> PreviewChromeMode.FROSTED
+}
+
+private data class PreviewChrome(val mode: PreviewChromeMode, val haze: HazeState)
+
 @Composable
-private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, tint: Color = Color.White) {
+private fun RoundButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    chrome: PreviewChrome,
+    tint: Color = Color.White,
+) {
     Box(
-        Modifier.size(54.dp).previewGlass().clip(CircleShape).clickable(onClick = onClick),
+        Modifier.size(54.dp).previewControlSurface(chrome).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, label, tint = tint, modifier = Modifier.size(25.dp))
     }
 }
 
+// Preview uses white controls over arbitrary artwork even in the light theme.
+private val PreviewControlFill = Color(0xFF242428)
+private val PreviewControlEdge = Color.White.copy(alpha = 0.16f)
+
+@OptIn(ExperimentalHazeMaterialsApi::class, ExperimentalHazeApi::class)
 @Composable
-private fun Modifier.previewGlass(): Modifier =
-    if (isGlassSupported()) liquidGlass(CircleShape, surfaceTint = Color.White.copy(alpha = 0.1f))
-    else clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)).border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
+private fun Modifier.previewControlSurface(chrome: PreviewChrome): Modifier =
+    when (chrome.mode) {
+        PreviewChromeMode.SOLID -> clip(CircleShape)
+            .background(PreviewControlFill)
+            .border(1.dp, PreviewControlEdge, CircleShape)
+        PreviewChromeMode.FROSTED -> clip(CircleShape)
+            .optimizedHazeEffect(chrome.haze, HazeMaterials.regular(PreviewControlFill)) {
+                // Each page has its own source alongside the rail; the top
+                // buttons use a separate pager source. Neither reads itself.
+                canDrawArea = { true }
+            }
+            .border(1.dp, PreviewControlEdge, CircleShape)
+        PreviewChromeMode.LIQUID_GLASS -> liquidGlass(
+            CircleShape,
+            surfaceTint = PreviewControlFill.copy(alpha = 0.50f),
+            floatingChrome = true,
+        )
+    }
 
 /** Home screen banner card to jump directly into Preview reels. */
 @Composable
