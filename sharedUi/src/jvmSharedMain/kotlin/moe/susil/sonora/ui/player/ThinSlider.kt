@@ -227,7 +227,11 @@ fun ThinSlider(
                 .height(trackHeight)
                 .vibrantChrome(vibrant && !tokens.isBrutalist),
         ) {
-            val railHeight = if (slimIndustrial) minOf(size.height, (if (dragging) 6.dp else 4.dp).toPx()) else size.height
+            // Keep the industrial seek rail slim, but let volume use its own
+            // full animated capsule height instead of inheriting the seek cap.
+            val railHeight = if (slimIndustrial && !industrialCompact) {
+                minOf(size.height, (if (dragging) 6.dp else 4.dp).toPx())
+            } else size.height
             val railSize = Size(size.width, railHeight)
             val railTop = (size.height - railHeight) / 2f
             val railOrigin = Offset(0f, railTop)
