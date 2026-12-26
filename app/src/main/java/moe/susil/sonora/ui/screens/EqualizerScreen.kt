@@ -6,6 +6,21 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -306,6 +321,21 @@ private fun TonePad(
     val puckColor = if (tokens.isBrutalist) tokens.brutalistYellow else MaterialTheme.colorScheme.background
     val shadowColor = if (tokens.isBrutalist) tokens.shadowColor(MaterialTheme.colorScheme.background) else Color.Black.copy(alpha = 0.16f)
     val steps = EqLayout.TONE_STEPS
+    val tilt = stringResource(R.string.equalizer_tilt)
+    val contour = stringResource(R.string.equalizer_contour)
+    val increaseTilt = stringResource(R.string.equalizer_increase, tilt)
+    val decreaseTilt = stringResource(R.string.equalizer_decrease, tilt)
+    val increaseContour = stringResource(R.string.equalizer_increase, contour)
+    val decreaseContour = stringResource(R.string.equalizer_decrease, contour)
+    val padLabel = stringResource(R.string.equalizer_tone)
+    fun step(dx: Int, dy: Int): Boolean {
+        if (!enabled) return false
+        val nextX = (x + dx).coerceIn(-steps, steps)
+        val nextY = (y + dy).coerceIn(-steps, steps)
+        if (nextX == x && nextY == y) return false
+        onChange(nextX, nextY)
+        return true
+    }
 
     // The gesture block below is keyed on something that never changes, so it is
     // started once and captures whatever was in scope then. Read through these
@@ -333,6 +363,26 @@ private fun TonePad(
             .fillMaxWidth()
             .padding(horizontal = ROW_INSET, vertical = 18.dp)
             .height(PAD_HEIGHT)
+            .semantics {
+                contentDescription = padLabel
+                stateDescription = "$tilt: ${signed(x)}, $contour: ${signed(y)}"
+                if (!enabled) disabled() else customActions = listOf(
+                    CustomAccessibilityAction(increaseTilt) { step(1, 0) },
+                    CustomAccessibilityAction(decreaseTilt) { step(-1, 0) },
+                    CustomAccessibilityAction(increaseContour) { step(0, 1) },
+                    CustomAccessibilityAction(decreaseContour) { step(0, -1) },
+                )
+            }
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) false else when (event.key) {
+                    Key.DirectionLeft -> step(-1, 0)
+                    Key.DirectionRight -> step(1, 0)
+                    Key.DirectionUp -> step(0, 1)
+                    Key.DirectionDown -> step(0, -1)
+                    else -> false
+                }
+            }
+            .focusable(enabled)
             .pointerInput(steps, enabled) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
@@ -577,6 +627,7 @@ private fun BandSliders(
                 BandFader(
                     enabled = enabled,
                     value = value,
+                    label = stringResource(R.string.equalizer_band_frequency, formatFrequency(hz)),
                     accentColor = bandAccent,
                     onChange = { updated ->
                         onChange(bands.toMutableList().also { it[index] = updated })
@@ -601,6 +652,7 @@ private fun BandSliders(
 private fun BandFader(
     value: Float,
     enabled: Boolean,
+    label: String,
     accentColor: Color = MaterialTheme.colorScheme.primary,
     onChange: (Float) -> Unit,
 ) {
@@ -612,6 +664,13 @@ private fun BandFader(
     val fillColor = accentColor
     val knobColor = if (tokens.isBrutalist) accentColor else scheme.background
     val range = EqLayout.MANUAL_RANGE_DB
+    fun adjust(target: Float): Boolean {
+        if (!enabled) return false
+        val snapped = snapGain(target, range)
+        if (abs(snapped - value) < 0.001f) return false
+        onChange(snapped)
+        return true
+    }
     // See [TonePad]: the gesture block outlives the composition that made it.
     // [onChange] too, and that one matters most: the caller's lambda closes
     // over the whole band list, so a stale copy writes every *other* band
@@ -623,6 +682,21 @@ private fun BandFader(
         modifier = Modifier
             .width(FADER_WIDTH)
             .height(FADER_HEIGHT)
+            .semantics {
+                contentDescription = label
+                val current = value.coerceIn(-range, range)
+                progressBarRangeInfo = ProgressBarRangeInfo(current, -range..range, (range * 4f).roundToInt() - 1)
+                stateDescription = "${formatGain(current)} dB"
+                if (!enabled) disabled() else setProgress { adjust(it) }
+            }
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) false else when (event.key) {
+                    Key.DirectionUp, Key.DirectionRight -> adjust(value + 0.5f)
+                    Key.DirectionDown, Key.DirectionLeft -> adjust(value - 0.5f)
+                    else -> false
+                }
+            }
+            .focusable(enabled)
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
@@ -773,6 +847,15 @@ private fun BalanceControl(
     // See [TonePad]: the gesture block outlives the composition that made it.
     val latest by rememberUpdatedState(balance)
     val currentOnChange by rememberUpdatedState(onChange)
+    val label = stringResource(R.string.equalizer_balance)
+    fun adjust(target: Float): Boolean {
+        if (!enabled) return false
+        val clamped = target.coerceIn(-1f, 1f)
+        val snapped = if (abs(clamped) < BALANCE_DETENT) 0f else clamped
+        if (abs(snapped - balance) < 0.004f) return false
+        onChange(snapped)
+        return true
+    }
 
     Column(Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -799,6 +882,20 @@ private fun BalanceControl(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(KNOB_RADIUS * 2 + 8.dp)
+                .semantics {
+                    contentDescription = label
+                    progressBarRangeInfo = ProgressBarRangeInfo(balance.coerceIn(-1f, 1f), -1f..1f, 39)
+                    stateDescription = String.format(Locale.getDefault(), "%.2f", balance)
+                    if (!enabled) disabled() else setProgress { adjust(it) }
+                }
+                .onKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) false else when (event.key) {
+                        Key.DirectionRight, Key.DirectionUp -> adjust(balance + 0.05f)
+                        Key.DirectionLeft, Key.DirectionDown -> adjust(balance - 0.05f)
+                        else -> false
+                    }
+                }
+                .focusable(enabled)
                 .pointerInput(enabled) {
                     if (!enabled) return@pointerInput
                     awaitEachGesture {

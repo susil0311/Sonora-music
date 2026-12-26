@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
@@ -101,32 +102,48 @@ fun DriveBackupScreen(
     val available = remember { DriveAuth.available(context) }
 
     var connectError by remember { mutableStateOf<String?>(null) }
-    // What to do once the consent sheet is answered: connecting is its own
-    // errand, but "Sync now" on a lost grant should carry on afterwards.
-    var afterSignIn by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // ActivityResult can return after recreation. Persist only an intent code
+    // and opaque account fingerprint, never a token or a callback closure.
+    var pendingAction by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingRequest by rememberSaveable { mutableStateOf<String?>(null) }
+    var expectedAccount by rememberSaveable { mutableStateOf<String?>(null) }
+    var signingIn by remember { mutableStateOf(false) }
 
-    // After connecting: a Drive with devices in it means this phone has to be
-    // told which it is, so the chooser opens straight away — once, from here,
-    // rather than from an effect that would reopen it on every return.
-    val afterConnect: () -> Unit = {
-        if (DriveBackup.settings.value.needsDevice) onOpenDevices()
+    fun fingerprint(account: String?): String? = account?.let {
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(it.toByteArray(Charsets.UTF_8)).joinToString("") { byte -> "%02x".format(byte) }
+    }
+
+    fun consume(action: String?, expected: String?) {
+        val current = DriveBackup.settings.value
+        if (current.account == null || current.needsSignIn ||
+            (expected != null && fingerprint(current.account) != expected)
+        ) return
+        when (action) {
+            "connect" -> if (current.needsDevice) onOpenDevices()
+            "sync" -> if (!current.needsDevice && DriveBackup.progress.value == DriveBackup.Progress.Idle) {
+                DriveBackup.syncNow(context)
+            }
+        }
     }
 
     val consent = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { answer ->
-        val then = afterSignIn
-        afterSignIn = null
-        // Backed out of the sheet with nothing to say: nothing to report. A
-        // sheet that failed instead (an unregistered app, a network error)
-        // still comes back cancelled, but with the reason in its data.
-        if (answer.resultCode != Activity.RESULT_OK && answer.data == null) {
+        val action = pendingAction
+        val expected = expectedAccount
+        val request = pendingRequest
+        pendingAction = null
+        pendingRequest = null
+        expectedAccount = null
+        if (request == null || (answer.resultCode != Activity.RESULT_OK && answer.data == null)) {
             return@rememberLauncherForActivityResult
         }
+        signingIn = true
         scope.launch {
             try {
                 DriveBackup.finishSignIn(context, answer.data)
-                then?.invoke()
+                consume(action, expected)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
@@ -135,28 +152,40 @@ fun DriveBackupScreen(
                 }
             } catch (e: Exception) {
                 connectError = e.message ?: context.getString(R.string.unknown_error)
+            } finally {
+                signingIn = false
             }
         }
     }
 
-    fun signIn(then: () -> Unit) {
+    fun signIn(action: String = "connect") {
+        if (signingIn || pendingRequest != null) return
+        val expected = fingerprint(DriveBackup.settings.value.account)
+        signingIn = true
         connectError = null
         scope.launch {
             try {
                 when (val outcome = DriveBackup.beginSignIn(context)) {
                     is DriveAuth.Outcome.Granted -> {
                         DriveBackup.signedIn(context, outcome.accessToken)
-                        then()
+                        consume(action, expected)
                     }
                     is DriveAuth.Outcome.NeedsConsent -> {
-                        afterSignIn = then
+                        pendingAction = action
+                        pendingRequest = java.util.UUID.randomUUID().toString()
+                        expectedAccount = expected
                         consent.launch(IntentSenderRequest.Builder(outcome.intent.intentSender).build())
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                pendingAction = null
+                pendingRequest = null
+                expectedAccount = null
                 connectError = e.message ?: context.getString(R.string.unknown_error)
+            } finally {
+                signingIn = false
             }
         }
     }
@@ -219,11 +248,11 @@ fun DriveBackupScreen(
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
             PrimaryButton(
                 text = stringResource(R.string.drive_sync_now),
-                enabled = ready && !running,
+                enabled = ready && !running && !signingIn && pendingRequest == null,
                 onClick = {
                     DriveBackup.clearResult()
                     if (settings.needsSignIn) {
-                        signIn { DriveBackup.syncNow(context) }
+                        signIn("sync")
                     } else {
                         DriveBackup.syncNow(context)
                     }
@@ -242,14 +271,16 @@ fun DriveBackupScreen(
                     icon = SfIcons.Person,
                     title = stringResource(R.string.drive_connect),
                     subtitle = stringResource(R.string.drive_connect_subtitle),
-                    onClick = { signIn(afterConnect) },
+                    enabled = !signingIn && pendingRequest == null,
+                    onClick = { signIn("connect") },
                 )
                 settings.needsSignIn -> SettingsRow(
                     icon = SfIcons.Warning,
                     title = account,
                     subtitle = stringResource(R.string.drive_sign_in_again_subtitle),
                     value = stringResource(R.string.drive_sign_in_again),
-                    onClick = { signIn {} },
+                    enabled = !signingIn && pendingRequest == null,
+                    onClick = { signIn("reconnect") },
                 )
                 else -> SettingsRow(
                     icon = SfIcons.Person,

@@ -401,6 +401,7 @@ fun DetailScreen(
      * [ArtworkPalette] so it reads as this page rather than a sheet over it.
      */
     reorder: (@Composable (ArtworkPalette) -> Unit)? = null,
+    onSongOccurrenceLongPress: ((Song, Int, List<Song>) -> Unit)? = null,
 ) {
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
     // A folder keeps its own sort — the one its top bar menu sets — rather
@@ -899,7 +900,11 @@ fun DetailScreen(
                                     else -> onSongClick(queue, position)
                                 }
                             },
-                            onLongPress = { onSongLongPress(song) },
+                            onLongPress = {
+                                if (onSongOccurrenceLongPress != null && original in rawSongs.indices) {
+                                    onSongOccurrenceLongPress(song, original, rawSongs)
+                                } else onSongLongPress(song)
+                            },
                             onSwipeToQueue = { onSongSwipe(song) },
                             rowBackground = Color.Transparent,
                             // Track numbers follow the album's original running order.

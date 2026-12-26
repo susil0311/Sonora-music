@@ -245,6 +245,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _searchLoadingMore = MutableStateFlow(false)
     val searchLoadingMore: StateFlow<Boolean> = _searchLoadingMore.asStateFlow()
+    private val _searchPageError = MutableStateFlow<String?>(null)
+    val searchPageError: StateFlow<String?> = _searchPageError.asStateFlow()
 
     /** Increments once per first-page request so the UI can reset its list. */
     private val _searchScrollReset = MutableStateFlow(0)
@@ -294,6 +296,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _addonResults = MutableStateFlow<UiState<List<Song>>?>(null)
     val addonResults: StateFlow<UiState<List<Song>>?> = _addonResults.asStateFlow()
     private var addonSearchJob: Job? = null
+    private val _addonSearchWarning = MutableStateFlow<String?>(null)
+    val addonSearchWarning = _addonSearchWarning.asStateFlow()
+    private data class AddonSearchSession(
+        val query: String,
+        val account: String?,
+        val providerKeys: List<String>,
+        val outcomes: MutableMap<Int, Result<List<Song>>> = mutableMapOf(),
+    )
+    private var addonSession: AddonSearchSession? = null
+    private var addonGeneration = 0L
 
     /** The words typed into the Addons search before, newest first. */
     val addonSearchHistory: StateFlow<List<String>> = SearchHistory.addonRecent
@@ -305,6 +317,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Device files, downloads and complete audio cache, read when Library is picked. */
     private var libraryLoadJob: Job? = null
     private val _librarySongs = MutableStateFlow<UiState<List<Song>>>(UiState.Loading)
+    private val _librarySearchWarning = MutableStateFlow<String?>(null)
+    val librarySearchWarning = _librarySearchWarning.asStateFlow()
+    private val libraryOutcomes = mutableMapOf<Int, Result<List<Song>>>()
+    private var libraryGeneration = 0L
 
     /**
      * Search the offline library with the same matching rules as its folders.
@@ -2048,7 +2064,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (identity == listenerKey()) _mixes.value = state
     }
 
+    private var exploreGeneration = 0L
+    private var exploreArtworkJob: Job? = null
+    private var moodGeneration = 0L
+    private var moodJob: Job? = null
+
     private suspend fun fetchExplore() {
+        val generation = ++exploreGeneration
+        val identity = listenerKey()
+        exploreArtworkJob?.cancel()
         val state = YtMusicRepository.moodAndGenres().fold(
             onSuccess = { sections ->
                 if (sections.isEmpty()) {
@@ -2059,8 +2083,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             },
             onFailure = { UiState.Error(it.friendly()) },
         )
+        currentCoroutineContext().ensureActive()
+        if (generation != exploreGeneration || identity != listenerKey()) return
         _explore.value = state
-        (state as? UiState.Success)?.data?.let(::loadMoodGenreArtwork)
+        (state as? UiState.Success)?.data?.let { loadMoodGenreArtwork(it, generation, identity) }
     }
 
     /**
@@ -2068,47 +2094,75 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * number at a time from the shelves they open, so the grid gains real art
      * without saturating the browse client or delaying the category list.
      */
-    private fun loadMoodGenreArtwork(sections: List<MoodGenreSection>) {
-        viewModelScope.launch {
+    private fun loadMoodGenreArtwork(sections: List<MoodGenreSection>, generation: Long, identity: String?) {
+        exploreArtworkJob = viewModelScope.launch {
+            val locations = sections.flatMapIndexed { sectionIndex, section ->
+                section.items.mapIndexed { itemIndex, item ->
+                    (item.browseId to item.params) to (sectionIndex to itemIndex)
+                }
+            }.groupBy({ it.first }, { it.second })
             val limiter = Semaphore(4)
-            coroutineScope {
-                sections.flatMap(MoodGenreSection::items).forEach { item ->
-                    launch {
-                        val artwork = limiter.withPermit {
-                            YtMusicRepository.moodGenreArtwork(item.browseId, item.params).getOrNull()
-                        } ?: return@launch
-                        val current = (_explore.value as? UiState.Success)?.data ?: return@launch
-                        _explore.value = UiState.Success(current.map { section ->
-                            section.copy(items = section.items.map { currentItem ->
-                                if (currentItem.browseId == item.browseId && currentItem.params == item.params) {
-                                    currentItem.copy(thumbnailUrl = artwork)
-                                } else {
-                                    currentItem
-                                }
-                            })
+            val currentSections = sections.toMutableList()
+            // Publish in small batches; copy only the sections that changed.
+            locations.keys.chunked(12).forEach { batch ->
+                val art = coroutineScope {
+                    batch.map { key ->
+                        async {
+                            val url = limiter.withPermit {
+                                YtMusicRepository.moodGenreArtwork(key.first, key.second).getOrNull()
+                            }
+                            key to url
+                        }
+                    }.map { it.await() }
+                }
+                currentCoroutineContext().ensureActive()
+                if (generation != exploreGeneration || identity != listenerKey()) return@launch
+                val edits = mutableMapOf<Int, MutableMap<Int, String>>()
+                for ((key, url) in art) {
+                    if (url == null) continue
+                    locations[key].orEmpty().forEach { (sectionIndex, itemIndex) ->
+                        edits.getOrPut(sectionIndex) { mutableMapOf() }[itemIndex] = url
+                    }
+                }
+                if (edits.isNotEmpty()) {
+                    edits.forEach { (sectionIndex, rows) ->
+                        val section = currentSections[sectionIndex]
+                        currentSections[sectionIndex] = section.copy(items = section.items.mapIndexed { index, item ->
+                            rows[index]?.let { item.copy(thumbnailUrl = it) } ?: item
                         })
                     }
+                    _explore.value = UiState.Success(currentSections.toList())
                 }
             }
         }
     }
 
     fun openMoodGenre(item: MoodGenre) {
+        moodJob?.cancel()
+        val generation = ++moodGeneration
+        val identity = listenerKey()
         _selectedMoodGenre.value = item
         _moodGenreShelves.value = UiState.Loading
-        viewModelScope.launch {
-            _moodGenreShelves.value = YtMusicRepository.moodGenreShelves(item.browseId, item.params).fold(
+        moodJob = viewModelScope.launch {
+            val state = YtMusicRepository.moodGenreShelves(item.browseId, item.params).fold(
                 onSuccess = { shelves ->
                     if (shelves.isEmpty()) UiState.Error(text(R.string.nothing_to_explore))
                     else UiState.Success(shelves)
                 },
                 onFailure = { UiState.Error(it.friendly()) },
             )
+            currentCoroutineContext().ensureActive()
+            if (generation == moodGeneration && identity == listenerKey() && _selectedMoodGenre.value == item) {
+                _moodGenreShelves.value = state
+            }
         }
     }
 
     fun closeMoodGenre(): Boolean {
         if (_selectedMoodGenre.value == null) return false
+        moodGeneration++
+        moodJob?.cancel()
+        moodJob = null
         _selectedMoodGenre.value = null
         return true
     }
@@ -2733,6 +2787,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeSearch(id: String) = SearchHistory.remove(id)
+    fun removeSearchEntity(entity: SearchHistoryEntity) = SearchHistory.remove(entity)
 
     fun clearSearchHistory() = SearchHistory.clear()
 
@@ -2741,6 +2796,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _query.value = newValue
         invalidateSearch()
         addonSearchJob?.cancel()
+        addonGeneration++
+        addonSession = null
+        _addonSearchWarning.value = null
         _addonResults.value = null
         _typeaheadResults.value = emptyList()
         if (newValue.isBlank()) {
@@ -2788,52 +2846,86 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Searches enabled optional catalogues in parallel, using the same registry
      * order as playback. A slow source does not erase another source's results.
      */
-    private fun runAddonSearch(q: String, recordHistory: Boolean = true) {
+    fun retryAddonSearch() {
+        if (_searchSource.value != SearchSource.ADDONS) return
+        val q = _query.value.trim()
+        if (q.isNotEmpty() && addonSearchJob?.isActive != true) runAddonSearch(q, recordHistory = false, retryFailed = true)
+    }
+
+    private fun runAddonSearch(q: String, recordHistory: Boolean = true, retryFailed: Boolean = false) {
         if (recordHistory) SearchHistory.recordAddonQuery(q)
         addonSearchJob?.cancel()
-        _searchScrollReset.value += 1
-        // Search is independent of the playback quality ceiling, but still
-        // honours manifest output requirements, authentication and enablement.
+        val generation = ++addonGeneration
+        if (!retryFailed) _searchScrollReset.value += 1
         val addons = SourceRegistry.activeForAddonSearch()
         if (addons.isEmpty()) {
+            addonSession = null
+            _addonSearchWarning.value = null
             val configured = SourceRegistry.configs.value.any {
                 it.kind.isAddonSearchSource && it.enabled && it.isComplete
             }
-            val message = if (configured) R.string.search_addons_unavailable else R.string.search_addons_none
-            _addonResults.value = UiState.Error(text(message))
+            _addonResults.value = UiState.Error(text(if (configured) R.string.search_addons_unavailable else R.string.search_addons_none))
             return
         }
-        _addonResults.value = UiState.Loading
+        val freeText = addons.filter { it.kind.supportsFreeTextSearch }
+        val lookup = if (addons.any { !it.kind.supportsFreeTextSearch }) {
+            SourceRegistry.active().firstOrNull { it.kind == SourceKind.YOUTUBE }
+        } else null
+        val providers = freeText + listOfNotNull(lookup)
+        val keys = providers.map { it.configId }
+        val account = listenerKey()
+        val session = addonSession?.takeIf {
+            retryFailed && it.query == q && it.account == account && it.providerKeys == keys
+        } ?: AddonSearchSession(q, account, keys)
+        addonSession = session
+        val pending = providers.indices.filter { session.outcomes[it]?.isSuccess != true }
+        _addonSearchWarning.value = null
+        if (session.outcomes.values.none { it.isSuccess }) _addonResults.value = UiState.Loading
+        fun current() = generation == addonGeneration && addonSession === session &&
+            _searchSource.value == SearchSource.ADDONS && _query.value.trim() == q && listenerKey() == account
+        fun publish(finished: Boolean) {
+            if (!current()) return
+            val perAddon = freeText.indices.map { session.outcomes[it]?.getOrNull().orEmpty() }
+            val lookupRows = if (lookup != null) session.outcomes[freeText.size]?.getOrNull().orEmpty() else emptyList()
+            val merged = mergeAddonSearchRows(perAddon, lookupRows).distinctBy { it.videoId }
+            val failures = session.outcomes.filterValues { it.isFailure }.keys.sorted()
+            if (merged.isNotEmpty() || finished) {
+                _addonResults.value = if (finished && (providers.isEmpty() || session.outcomes.values.none { it.isSuccess })) {
+                    UiState.Error(text(R.string.search_addon_providers_failed))
+                } else UiState.Success(merged)
+            }
+            if (finished && failures.isNotEmpty() && session.outcomes.values.any { it.isSuccess }) {
+                _addonSearchWarning.value = getApplication<Application>().getString(
+                    R.string.search_providers_partial, failures.joinToString(", ") { providers[it].displayName },
+                )
+            }
+        }
         addonSearchJob = viewModelScope.launch {
-            suspend fun search(source: MusicSource): List<Song> = try {
-                withTimeoutOrNull(ADDON_SEARCH_TIMEOUT_MS) {
-                    source.search(q, limit = ADDON_SEARCH_LIMIT)
-                }.orEmpty()
+            suspend fun search(source: MusicSource): Result<List<Song>> = try {
+                val rows = withTimeoutOrNull(ADDON_SEARCH_TIMEOUT_MS) { source.search(q, limit = ADDON_SEARCH_LIMIT) }
+                if (rows == null) Result.failure(IllegalStateException("Search timeout")) else Result.success(rows)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                emptyList()
+            } catch (failure: Exception) {
+                Result.failure(failure)
             }
-
-            val (perAddon, lookupRows) = coroutineScope {
-                val jobs = addons.filter { it.kind.supportsFreeTextSearch }
-                    .map { source -> async { search(source) } }
-                // The FLAC extension accepts a concrete title/artist/duration,
-                // not free text. Use ordinary song metadata as its candidates;
-                // do not fabricate a provider ID, advertise FLAC availability,
-                // fetch audio during search or discard the original fallback.
-                val lookupSource = if (addons.any { !it.kind.supportsFreeTextSearch }) {
-                    SourceRegistry.active().firstOrNull { it.kind == SourceKind.YOUTUBE }
-                } else null
-                val lookup = lookupSource?.let { source ->
-                    async { search(source) }
+            coroutineScope {
+                val completions = kotlinx.coroutines.channels.Channel<Pair<Int, Result<List<Song>>>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+                pending.forEach { index ->
+                    launch { completions.send(index to search(providers[index])) }
                 }
-                jobs.map { it.await() } to lookup?.await().orEmpty()
+                repeat(pending.size) {
+                    val (index, outcome) = completions.receive()
+                    currentCoroutineContext().ensureActive()
+                    if (current()) {
+                        session.outcomes[index] = outcome
+                        publish(finished = false)
+                    }
+                }
+                completions.close()
             }
-            val merged = mergeAddonSearchRows(perAddon, lookupRows)
-            if (_searchSource.value == SearchSource.ADDONS && _query.value.trim() == q) {
-                _addonResults.value = UiState.Success(merged)
-            }
+            currentCoroutineContext().ensureActive()
+            publish(finished = true)
         }
     }
 
@@ -2849,7 +2941,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _searchSource.value = source
         invalidateSearch()
         addonSearchJob?.cancel()
-        if (source != SearchSource.LIBRARY) libraryLoadJob?.cancel()
+        addonGeneration++
+        addonSession = null
+        _addonSearchWarning.value = null
+        if (source != SearchSource.LIBRARY) {
+            libraryGeneration++
+            libraryLoadJob?.cancel()
+        }
         _suggestions.value = emptyList()
         _typeaheadResults.value = emptyList()
         _searchScrollReset.value += 1
@@ -2865,28 +2963,70 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * switch to it, so files added since — or a permission granted since —
      * are in the next answer; the last list stays up meanwhile.
      */
-    fun loadLibrarySongs() {
-        libraryLoadJob?.cancel()
-        libraryLoadJob = viewModelScope.launch {
-            val context = getApplication<Application>()
-            suspend fun readSongs(read: suspend () -> List<Song>): List<Song> =
-                try { read() } catch (cancelled: CancellationException) { throw cancelled }
-                catch (_: Exception) { emptyList() }
+    fun retryLibrarySearch() {
+        if (_searchSource.value == SearchSource.LIBRARY && libraryLoadJob?.isActive != true) {
+            loadLibrarySongs(retryFailed = true)
+        }
+    }
 
-            val hasPermission = LocalMediaRepository.hasStoragePermission(context)
-            val songs = coroutineScope {
-                val downloads = async(Dispatchers.IO) { readSongs { Downloads.getDownloadedSongs(context) } }
-                val local = async(Dispatchers.IO) {
-                    if (hasPermission) readSongs { LocalMediaRepository.getLocalMusic(context) } else emptyList()
+    fun loadLibrarySongs(retryFailed: Boolean = false) {
+        libraryLoadJob?.cancel()
+        val generation = ++libraryGeneration
+        if (!retryFailed) libraryOutcomes.clear()
+        _librarySearchWarning.value = null
+        val context = getApplication<Application>()
+        val permission = LocalMediaRepository.hasStoragePermission(context)
+        val labels = listOf(text(R.string.downloads), text(R.string.local_music), text(R.string.song_cache_limit))
+        val readers: List<suspend () -> List<Song>> = listOf(
+            { Downloads.getDownloadedSongs(context) },
+            {
+                if (!permission) throw IllegalStateException("Storage permission")
+                LocalMediaRepository.getLocalMusic(context)
+            },
+            { AudioCache.cachedSongs().filter { it.complete }.map { it.song } },
+        )
+        val pending = readers.indices.filter { libraryOutcomes[it]?.isSuccess != true }
+        fun current() = generation == libraryGeneration && _searchSource.value == SearchSource.LIBRARY
+        fun publish(finished: Boolean) {
+            if (!current()) return
+            val songs = readers.indices.flatMap { libraryOutcomes[it]?.getOrNull().orEmpty() }.distinctBy { it.videoId }
+            val failed = libraryOutcomes.filterValues { it.isFailure }.keys.sorted()
+            if (songs.isNotEmpty() || finished) {
+                _librarySongs.value = when {
+                    songs.isNotEmpty() -> UiState.Success(songs)
+                    failed.isNotEmpty() && !permission -> UiState.Error(text(R.string.storage_required_read))
+                    failed.isNotEmpty() -> UiState.Error(text(R.string.search_library_read_failed))
+                    else -> UiState.Success(emptyList())
                 }
-                val cached = async(Dispatchers.IO) { readSongs { AudioCache.cachedSongs().filter { it.complete }.map { it.song } } }
-                (downloads.await() + local.await() + cached.await()).distinctBy { it.videoId }
             }
-            _librarySongs.value = when {
-                songs.isNotEmpty() -> UiState.Success(songs)
-                !hasPermission -> UiState.Error(text(R.string.storage_required_read))
-                else -> UiState.Error(text(R.string.no_local_audio_found))
+            if (finished && failed.isNotEmpty() && songs.isNotEmpty()) {
+                _librarySearchWarning.value = context.getString(R.string.search_providers_partial, failed.joinToString(", ") { labels[it] })
             }
+        }
+        if (libraryOutcomes.values.none { it.isSuccess }) _librarySongs.value = UiState.Loading
+        libraryLoadJob = viewModelScope.launch {
+            coroutineScope {
+                val completions = kotlinx.coroutines.channels.Channel<Pair<Int, Result<List<Song>>>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+                pending.forEach { index ->
+                    launch(Dispatchers.IO) {
+                        val outcome = try { Result.success(readers[index]()) }
+                        catch (cancelled: CancellationException) { throw cancelled }
+                        catch (failure: Exception) { Result.failure(failure) }
+                        completions.send(index to outcome)
+                    }
+                }
+                repeat(pending.size) {
+                    val (index, outcome) = completions.receive()
+                    currentCoroutineContext().ensureActive()
+                    if (current()) {
+                        libraryOutcomes[index] = outcome
+                        publish(finished = false)
+                    }
+                }
+                completions.close()
+            }
+            currentCoroutineContext().ensureActive()
+            publish(finished = true)
         }
     }
 
@@ -2945,6 +3085,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         searchWarmJob = null
         searchSession = null
         failedSearchContinuation = null
+        _searchPageError.value = null
         _searchLoadingMore.value = false
         return id
     }
@@ -3031,6 +3172,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * deliberately separate from the first-page request: waiting for every
      * continuation was the reason a search sat on a spinner for seconds.
      */
+    fun retrySearchPage() {
+        if (_searchLoadingMore.value || failedSearchContinuation == null) return
+        failedSearchContinuation = null
+        _searchPageError.value = null
+        loadMoreSearchResults()
+    }
+
     fun loadMoreSearchResults() {
         if (_searchSource.value != SearchSource.YOUTUBE || !searchSubmitted || _suggestions.value.isNotEmpty()) return
         val session = searchSession ?: return
@@ -3057,6 +3205,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         _results.value = UiState.Success(merged)
                     }.onFailure {
                         failedSearchContinuation = token
+                        _searchPageError.value = text(R.string.search_page_failed)
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -3064,6 +3213,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (_: Exception) {
                 if (searchSession == session && session.requestId == newestRequestId.get()) {
                     failedSearchContinuation = token
+                    _searchPageError.value = text(R.string.search_page_failed)
                 }
             } finally {
                 if (session.requestId == newestRequestId.get()) _searchLoadingMore.value = false
@@ -4482,8 +4632,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun clearListenerState(restoreCached: Boolean = false) {
+        // Private pages must not survive a listener change.
+        navigator.clear()
         invalidateSearch()
         addonSearchJob?.cancel()
+        addonGeneration++
+        addonSession = null
+        _addonResults.value = null
+        _addonSearchWarning.value = null
+        exploreGeneration++
+        exploreArtworkJob?.cancel()
+        closeMoodGenre()
         searchCache.evictAll()
         completionCache.evictAll()
         _suggestions.value = emptyList()

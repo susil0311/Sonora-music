@@ -294,7 +294,13 @@ fun SettingsScreen(
     val context = LocalContext.current
     // Keep the query when navigating from a result to its category.
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    val searchingAllSettings = section == null && searchQuery.isNotBlank()
+    // Avoid building every matching settings group on every keystroke.
+    var effectiveSearchQuery by remember { mutableStateOf(searchQuery) }
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.isNotBlank()) kotlinx.coroutines.delay(90)
+        effectiveSearchQuery = searchQuery
+    }
+    val searchingAllSettings = section == null && effectiveSearchQuery.isNotBlank()
 
     var widgetPalette by remember { mutableStateOf(moe.susil.sonora.widget.WidgetAppearance.get(context)) }
     val wifiQuality by AppSettings.audioQualityWifi.collectForSettings(section == SettingsCategory.STREAMING || searchingAllSettings)
@@ -363,6 +369,10 @@ fun SettingsScreen(
     val previewVideoFirst by AppSettings.previewVideoFirst.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val previewMusicVideoFolderUri by AppSettings.previewMusicVideoFolderUri.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val previewLicensedHlsCatalog by AppSettings.previewLicensedHlsCatalog.collectAsStateWithLifecycle()
+    val catalogFeedback by moe.susil.sonora.data.preview.LicensedPreviewVideoCatalog.feedback.collectForSettings(
+        section == SettingsCategory.APPEARANCE || searchingAllSettings,
+    )
+    val catalogScope = rememberCoroutineScope()
     var showPreviewHlsCatalogDialog by rememberSaveable { mutableStateOf(false) }
     val appFont by AppSettings.appFont.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
@@ -450,11 +460,7 @@ fun SettingsScreen(
         currentDisplay.resolvePerformanceRefreshRate(performanceRefreshRate)
     }
 
-    LaunchedEffect(selectedPerformanceRefreshRate, performanceRefreshRate) {
-        if (selectedPerformanceRefreshRate != performanceRefreshRate) {
-            AppSettings.setPerformanceRefreshRate(selectedPerformanceRefreshRate)
-        }
-    }
+    // The supported value is a display-specific fallback, not a new preference.
 
     // Scrobbling states
     val lastfmEnabled by AppSettings.lastfmEnabled.collectAsStateWithLifecycle()
@@ -591,8 +597,8 @@ fun SettingsScreen(
     // A category page shows all of its rows, so it searches for nothing. The
     // main page searches every category at once: typed into, it lays out the
     // rows that answer from all of them, as the single page Settings once was.
-    val search = SettingsSearch(if (section == null) searchQuery else "", inPage = section != null)
-    val searching = section == null && searchQuery.isNotBlank()
+    val search = SettingsSearch(if (section == null) effectiveSearchQuery else "", inPage = section != null)
+    val searching = section == null && effectiveSearchQuery.isNotBlank()
     fun shows(category: SettingsCategory) = section == category || searching
     val watchAvailable = remember { WatchInstaller.available(context) }
 
@@ -1385,24 +1391,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            // Older builds offered a separate Laya model downloader under
-            // Appearance. Its files are not used by the current Automix /
-            // Karaoke engine. Keep a cleanup action only for existing packs;
-            // don't invite new downloads and don't delete user files silently.
-            val legacyVocals by ModelDownloads.vocals.status.collectAsStateWithLifecycle()
-            val legacyUvr by ModelDownloads.karaoke.status.collectAsStateWithLifecycle()
-            if (legacyVocals != ModelDownloads.State.Missing) {
-                val title = stringResource(R.string.legacy_vocals_model, ModelDownloads.vocals.megabytes)
-                row(title, "vocals", "models", "storage", "delete") {
-                    LegacyModelPackRow(title, legacyVocals) { ModelDownloads.delete(ModelDownloads.vocals) }
-                }
-            }
-            if (legacyUvr != ModelDownloads.State.Missing) {
-                val title = stringResource(R.string.legacy_uvr_model, ModelDownloads.karaoke.megabytes)
-                row(title, "karaoke", "uvr", "models", "storage", "delete") {
-                    LegacyModelPackRow(title, legacyUvr) { ModelDownloads.delete(ModelDownloads.karaoke) }
-                }
-            }
             val automixPerformanceTitle = stringResource(R.string.automix_performance)
             row(automixPerformanceTitle, "cpu", "battery") {
                 BypassedByBitPerfect(bitPerfectReady) {
@@ -1751,6 +1739,32 @@ fun SettingsScreen(
                         ?: stringResource(R.string.preview_licensed_hls_not_configured),
                     onClick = { showPreviewHlsCatalogDialog = true },
                 )
+            }
+            if (previewLicensedHlsCatalog.isNotBlank()) {
+                val feedback = catalogFeedback?.takeIf { it.catalogUrl == previewLicensedHlsCatalog.trim() }
+                val status = feedback?.status
+                row(licensedHlsTitle, "refresh", "catalog", "video", "preview") {
+                    SettingsRow(
+                        icon = SfIcons.Video,
+                        title = stringResource(R.string.preview_catalog_refresh),
+                        subtitle = when (status) {
+                            moe.susil.sonora.data.preview.LicensedPreviewVideoCatalog.Status.LOADING -> stringResource(R.string.preview_catalog_loading)
+                            moe.susil.sonora.data.preview.LicensedPreviewVideoCatalog.Status.READY -> stringResource(R.string.preview_catalog_ready, feedback?.count ?: 0)
+                            moe.susil.sonora.data.preview.LicensedPreviewVideoCatalog.Status.EMPTY -> stringResource(R.string.preview_catalog_empty)
+                            moe.susil.sonora.data.preview.LicensedPreviewVideoCatalog.Status.INVALID -> stringResource(R.string.preview_catalog_invalid)
+                            moe.susil.sonora.data.preview.LicensedPreviewVideoCatalog.Status.TOO_LARGE -> stringResource(R.string.preview_catalog_large)
+                            moe.susil.sonora.data.preview.LicensedPreviewVideoCatalog.Status.HTTP_ERROR,
+                            moe.susil.sonora.data.preview.LicensedPreviewVideoCatalog.Status.NETWORK_ERROR -> stringResource(R.string.preview_catalog_failed)
+                            null -> stringResource(R.string.preview_catalog_unchecked)
+                        },
+                        enabled = status != moe.susil.sonora.data.preview.LicensedPreviewVideoCatalog.Status.LOADING,
+                        onClick = {
+                            catalogScope.launch {
+                                moe.susil.sonora.data.preview.LicensedPreviewVideoCatalog.load(previewLicensedHlsCatalog, force = true)
+                            }
+                        },
+                    )
+                }
             }
             val musicVideoFolderTitle = stringResource(R.string.preview_music_video_folder)
             row(musicVideoFolderTitle, "preview", "video", "local", "folder") {
@@ -2567,6 +2581,9 @@ fun SettingsScreen(
                     SettingsRow(
                         icon = SfIcons.FrameRate,
                         title = refreshRateTitle,
+                        subtitle = if (selectedPerformanceRefreshRate != performanceRefreshRate) {
+                            stringResource(R.string.refresh_rate_fallback, performanceRefreshRate, selectedPerformanceRefreshRate)
+                        } else null,
                     )
                     SegmentedControl(
                         options = supportedRefreshRates.map { "$it Hz" },
@@ -2645,6 +2662,24 @@ fun SettingsScreen(
         val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
         val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
         if (shows(SettingsCategory.STORAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.storage)) {
+            // Older builds offered a separate Laya model downloader under
+            // Appearance. Its files are not used by the current Automix /
+            // Karaoke engine. Keep a cleanup action only for existing packs;
+            // don't invite new downloads and don't delete user files silently.
+            val legacyVocals by ModelDownloads.vocals.status.collectAsStateWithLifecycle()
+            val legacyUvr by ModelDownloads.karaoke.status.collectAsStateWithLifecycle()
+            if (legacyVocals != ModelDownloads.State.Missing) {
+                val title = stringResource(R.string.legacy_vocals_model, ModelDownloads.vocals.megabytes)
+                row(title, "vocals", "models", "storage", "delete") {
+                    LegacyModelPackRow(title, legacyVocals) { ModelDownloads.delete(ModelDownloads.vocals) }
+                }
+            }
+            if (legacyUvr != ModelDownloads.State.Missing) {
+                val title = stringResource(R.string.legacy_uvr_model, ModelDownloads.karaoke.megabytes)
+                row(title, "karaoke", "uvr", "models", "storage", "delete") {
+                    LegacyModelPackRow(title, legacyUvr) { ModelDownloads.delete(ModelDownloads.karaoke) }
+                }
+            }
             val showCacheFolderTitle = stringResource(R.string.show_cache_folder)
             row(showCacheFolderTitle, "cache", "cached songs", "library", "folder") {
                 SettingsRow(
@@ -2946,7 +2981,7 @@ fun SettingsScreen(
         // Read after every group above has had its turn at the query, which is
         // what makes this an accurate "nothing here" rather than a guess.
         if (searching && !search.anyMatch) {
-            MessageState(stringResource(R.string.settings_search_empty, searchQuery))
+            MessageState(stringResource(R.string.settings_search_empty, effectiveSearchQuery))
         }
 
         if (section == null && !searching) {

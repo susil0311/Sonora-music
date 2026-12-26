@@ -3,6 +3,12 @@ package moe.susil.sonora.data.preview
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -52,11 +58,14 @@ private fun JsonObject.stringField(key: String): String? =
  * "ageRestricted":false,"videoId":"optional","startMs":0}]}.
  * The provider supplies direct authorized manifests, never a video watch URL.
  */
-internal fun parseLicensedPreviewCatalog(raw: String): List<LicensedPreviewVideo> {
-    if (raw.length > MAX_CATALOG_BYTES) return emptyList()
-    val root = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return emptyList()
-    val rows = root["videos"] as? JsonArray ?: return emptyList()
-    return rows.asSequence().take(MAX_VIDEOS).mapNotNull { value ->
+internal fun parseLicensedPreviewCatalog(raw: String): List<LicensedPreviewVideo> =
+    parseValidatedCatalog(raw).orEmpty()
+
+private fun parseValidatedCatalog(raw: String): List<LicensedPreviewVideo>? {
+    if (raw.length > MAX_CATALOG_BYTES) return null
+    val root = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return null
+    val rows = root["videos"] as? JsonArray ?: return null
+    val entries = rows.asSequence().take(MAX_VIDEOS).mapNotNull { value ->
         val row = value as? JsonObject ?: return@mapNotNull null
         val title = row.stringField("title") ?: return@mapNotNull null
         val artist = row.stringField("artist") ?: return@mapNotNull null
@@ -70,6 +79,7 @@ internal fun parseLicensedPreviewCatalog(raw: String): List<LicensedPreviewVideo
         val startMs = (row["startMs"] as? JsonPrimitive)?.longOrNull ?: 0L
         LicensedPreviewVideo(title, artist, hls.toString(), videoId, startMs.coerceIn(0L, 7_200_000L))
     }.toList()
+    return entries.takeUnless { rows.isNotEmpty() && it.isEmpty() }
 }
 
 private val identitySeparator = Regex("""[^\p{L}\p{M}\p{N}]+""")
@@ -114,21 +124,51 @@ internal object LicensedPreviewVideoCatalog {
         transport.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
     }
 
-    suspend fun load(catalogUrl: String): List<LicensedPreviewVideo> = withContext(Dispatchers.IO) {
-        val url = approvedHttpsUrl(catalogUrl) ?: return@withContext emptyList()
-        try {
-            catalogClient.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
-                if (!response.isSuccessful) return@use emptyList()
-                val body = response.body
-                if (body.contentLength() > MAX_CATALOG_BYTES) return@use emptyList()
-                val source = body.source()
-                if (source.request(MAX_CATALOG_BYTES + 1L)) return@use emptyList()
-                parseLicensedPreviewCatalog(source.readUtf8())
+    enum class Status { LOADING, READY, EMPTY, INVALID, TOO_LARGE, HTTP_ERROR, NETWORK_ERROR }
+    data class Feedback(val catalogUrl: String, val status: Status, val count: Int = 0)
+    private data class Cached(val url: String, val status: Status, val videos: List<LicensedPreviewVideo>, val at: Long)
+    private val mutex = Mutex()
+    private var cached: Cached? = null
+    private val _feedback = MutableStateFlow<Feedback?>(null)
+    val feedback = _feedback.asStateFlow()
+
+    suspend fun load(catalogUrl: String, force: Boolean = false): List<LicensedPreviewVideo> = mutex.withLock {
+        val key = catalogUrl.trim()
+        val now = android.os.SystemClock.elapsedRealtime()
+        cached?.takeIf {
+            val ttl = if (it.status == Status.READY || it.status == Status.EMPTY) 120_000L else 20_000L
+            !force && it.url == key && now - it.at in 0L until ttl
+        }?.let { return@withLock it.videos }
+        val url = approvedHttpsUrl(key)
+        if (url == null) {
+            cached = null
+            _feedback.value = if (key.isEmpty()) null else Feedback(key, Status.INVALID)
+            return@withLock emptyList()
+        }
+        _feedback.value = Feedback(key, Status.LOADING)
+        val (status, entries) = try {
+            withContext(Dispatchers.IO) {
+                catalogClient.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
+                    if (!response.isSuccessful) return@use Status.HTTP_ERROR to emptyList<LicensedPreviewVideo>()
+                    val body = response.body
+                    if (body.contentLength() > MAX_CATALOG_BYTES) return@use Status.TOO_LARGE to emptyList<LicensedPreviewVideo>()
+                    val source = body.source()
+                    if (source.request(MAX_CATALOG_BYTES + 1L)) return@use Status.TOO_LARGE to emptyList<LicensedPreviewVideo>()
+                    val result = parseValidatedCatalog(source.readUtf8())
+                        ?: return@use Status.INVALID to emptyList<LicensedPreviewVideo>()
+                    (if (result.isEmpty()) Status.EMPTY else Status.READY) to result
+                }
             }
         } catch (e: CancellationException) {
+            // Don't leave a cancelled foreground request labelled as loading.
+            if (_feedback.value?.catalogUrl == key) _feedback.value = null
             throw e
         } catch (_: Exception) {
-            emptyList()
+            Status.NETWORK_ERROR to emptyList()
         }
+        currentCoroutineContext().ensureActive()
+        cached = Cached(key, status, entries, android.os.SystemClock.elapsedRealtime())
+        _feedback.value = Feedback(key, status, entries.size)
+        entries
     }
 }

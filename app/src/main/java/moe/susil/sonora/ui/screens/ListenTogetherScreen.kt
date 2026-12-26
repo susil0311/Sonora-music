@@ -259,7 +259,7 @@ fun ListenTogetherScreen(
 
     // A link tap is already an explicit request to join. Signed-out users keep
     // the populated code while the sign-in page is open.
-    LaunchedEffect(inviteCode, inviteServer, signedIn) {
+    LaunchedEffect(inviteCode, inviteServer, signedIn, busy, state.local) {
         val code = inviteCode ?: return@LaunchedEffect
         if (state.local) {
             failure = context.getString(R.string.party_nearby_leave_first)

@@ -39,6 +39,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,7 +85,6 @@ import moe.susil.sonora.ui.tv.screens.TvSearchScreen
 import moe.susil.sonora.ui.tv.screens.TvSettingsScreen
 import moe.susil.sonora.ui.tv.theme.TvGlass
 import moe.susil.sonora.ui.tv.theme.TvThemeColors
-import kotlinx.coroutines.delay
 
 /** The tabs of the top bar. Now Playing is a tab too, but it opens the player rather than a page. */
 enum class TvDestination(val label: String) {
@@ -346,26 +350,41 @@ private fun TvMainShell(
     val contentFocus = remember { FocusRequester() }
     val detailFocus = remember { FocusRequester() }
     var pendingReturn by remember { mutableStateOf<FocusRequester?>(null) }
+    var returnPending by remember { mutableStateOf(false) }
+    var inputEpoch by remember { mutableStateOf(0) }
+    // Request only after layout has had a frame; retry a not-yet-placed
+    // requester within a short bound and never override fresh remote input.
+    suspend fun restoreFocus(target: FocusRequester?, fallback: FocusRequester) {
+        val epoch = inputEpoch
+        val restored = if (target == null) false else withTimeoutOrNull(300L) {
+            repeat(12) {
+                withFrameNanos { }
+                if (inputEpoch != epoch) return@withTimeoutOrNull true
+                if (runCatching { target.requestFocus() }.getOrDefault(false)) return@withTimeoutOrNull true
+            }
+            false
+        } ?: false
+        if (!restored && inputEpoch == epoch) {
+            withFrameNanos { }
+            if (inputEpoch == epoch) runCatching { fallback.requestFocus() }
+        }
+    }
     val popDetail: () -> Unit = {
         detailStack.removeAt(detailStack.lastIndex)
         pendingReturn = returnFocus.removeLastOrNull()
+        returnPending = true
         chrome.epoch++
         viewModel.closeDetail()
     }
-    // Leaving the last pushed page: put focus back on the card that opened it.
-    var hadDetail by remember { mutableStateOf(false) }
-    LaunchedEffect(activeDetail == null) {
-        if (activeDetail != null) {
-            hadDetail = true
-            barHasFocus = false
-        } else if (hadDetail) {
-            hadDetail = false
-            delay(16)
+    // Return to the opening card after either a nested or final detail pop.
+    LaunchedEffect(activeDetail, returnPending) {
+        if (returnPending) {
             val back = pendingReturn
+            restoreFocus(back, if (activeDetail == null) contentFocus else detailFocus)
             pendingReturn = null
-            if (back == null || !runCatching { back.requestFocus() }.getOrDefault(false)) {
-                runCatching { contentFocus.requestFocus() }
-            }
+            returnPending = false
+        } else if (activeDetail != null) {
+            barHasFocus = false
         }
     }
 
@@ -387,8 +406,7 @@ private fun TvMainShell(
     }
 
     LaunchedEffect(Unit) {
-        delay(60)
-        runCatching { tabFocus.requestFocus() }
+        restoreFocus(tabFocus, contentFocus)
     }
     LaunchedEffect(focusHomeOnBack) {
         if (focusHomeOnBack) {
@@ -407,12 +425,9 @@ private fun TvMainShell(
             wasCovered = true
         } else if (wasCovered) {
             wasCovered = false
-            delay(40)
             val back = focusBeforePlayer
             focusBeforePlayer = null
-            if (back == null || !runCatching { back.requestFocus() }.getOrDefault(false)) {
-                runCatching { tabFocus.requestFocus() }
-            }
+            restoreFocus(back, tabFocus)
         }
     }
 
@@ -425,6 +440,10 @@ private fun TvMainShell(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = if (covered) 0f else 1f }
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown) inputEpoch++
+                    false
+                }
                 .focusProperties { onEnter = { if (covered) cancelFocusChange() } }
                 .focusGroup(),
         ) {

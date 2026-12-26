@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -143,11 +142,14 @@ import kotlin.random.Random
 interface ClipPlayer {
     fun play(url: String)
     fun prefetch(url: String)
+    fun retainPrefetch(urls: Set<String>) = Unit
     fun ready(url: String)
     fun setPaused(paused: Boolean)
     fun setMuted(muted: Boolean)
     val positionMs: Long
     val ended: Boolean
+    val failed: Boolean get() = false
+    val activelyPlaying: Boolean get() = positionMs >= 0 && !ended && !failed
     fun release()
 }
 
@@ -237,7 +239,6 @@ internal suspend fun withoutAi(songs: List<Song>): List<Song> {
 
 private const val READY_BEHIND = 1
 private const val READY_AHEAD = 2
-private val READY = -READY_BEHIND..READY_AHEAD
 
 internal const val PREVIEW_SEEDS = 15
 internal const val PER_SEED = 6
@@ -345,8 +346,19 @@ fun PreviewScreen(
     var audioStarted by remember(inView) { mutableStateOf(false) }
     val previewPaused = userPaused || !foreground || pager.isScrollInProgress
     val previewPausedNow by rememberUpdatedState(previewPaused)
+    val foregroundNow by rememberUpdatedState(foreground)
     LaunchedEffect(inView, previewPaused) {
         if (inView != null) clips.setPaused(previewPaused)
+    }
+    val previewMetered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
+    val previewLightweight by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    // The standby deck owns the next clip. At most one further speculative
+    // cache writer runs, never while paused, backgrounded or on metered data.
+    val prefetchUrl = feed.getOrNull(pager.settledPage + 2)?.preview?.clipUrl
+    LaunchedEffect(inView, prefetchUrl, previewPaused, previewMetered, previewLightweight) {
+        val target = prefetchUrl?.takeIf { !previewPaused && previewMetered != true && !previewLightweight }
+        clips.retainPrefetch(setOfNotNull(target))
+        target?.let(clips::prefetch)
     }
     LaunchedEffect(inView) {
         val page = pager.settledPage
@@ -358,26 +370,38 @@ fun PreviewScreen(
         }
         clips.play(item.preview.clipUrl)
         clips.setPaused(!foreground || pager.isScrollInProgress)
-        for (offset in READY) {
-            val url = feed.getOrNull(page + offset)?.preview?.clipUrl ?: continue
-            when (offset) {
-                0 -> Unit
-                1 -> clips.ready(url)
-                else -> clips.prefetch(url)
-            }
-        }
+        if (foreground) feed.getOrNull(page + 1)?.preview?.clipUrl?.let(clips::ready)
         var waited = 0L
-        while (clips.positionMs < 0 && !clips.ended && waited < 10_000) {
+        while (clips.positionMs < 0 && !clips.ended && !clips.failed && waited < 10_000) {
             delay(40)
             if (!previewPausedNow) waited += 40
         }
-        val start = SystemClock.elapsedRealtime()
         val played = clips.positionMs >= 0
         audioStarted = played
+        var heardMs = 0L
+        var lastPosition = clips.positionMs
+        var completed = false
         try {
-            if (played) while (!clips.ended) delay(250)
+            if (played) {
+                while (!clips.ended && !clips.failed) {
+                    delay(200)
+                    val position = clips.positionMs
+                    // Position advances only with actual media. Discard jumps
+                    // and any interval spent dragging, paused or backgrounded.
+                    if (!previewPausedNow && (clips.activelyPlaying || clips.ended) && lastPosition >= 0 && position >= 0) {
+                        heardMs += (position - lastPosition).coerceIn(0L, 1_000L)
+                    }
+                    lastPosition = position
+                }
+                completed = clips.ended && !clips.failed
+            }
         } finally {
-            if (played) PreviewTaste.watched(item.song, SystemClock.elapsedRealtime() - start, clips.ended)
+            // A lifecycle exit or failed clip is neutral. Only an actual swipe
+            // or natural completion is a preference signal.
+            val skipped = pager.settledPage != page && foregroundNow
+            if (played && (completed || skipped) && !clips.failed) {
+                PreviewTaste.watched(item.song, heardMs, completed)
+            }
         }
         // Do not start an automatic swipe while the user is paused or dragging.
         while (previewPausedNow) delay(100)

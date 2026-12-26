@@ -40,6 +40,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,12 +82,16 @@ fun SpotifyLibraryScreen(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val cookie by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
-    var playlists by remember { mutableStateOf<List<SpotifyPlaylist>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
-    var refreshing by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var reloadKey by remember { mutableIntStateOf(0) }
+    // The token stays in memory only. Changing it invalidates every result
+    // and pending error before the new account's request starts.
+    var playlists by remember(cookie) { mutableStateOf<List<SpotifyPlaylist>>(emptyList()) }
+    var loading by remember(cookie) { mutableStateOf(cookie.isNotBlank()) }
+    var loaded by remember(cookie) { mutableStateOf(false) }
+    var refreshing by remember(cookie) { mutableStateOf(false) }
+    var error by remember(cookie) { mutableStateOf<String?>(null) }
+    var reloadKey by remember(cookie) { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(LibrarySort.DEFAULT) }
     val pullState = rememberPullToRefreshState()
@@ -96,14 +104,29 @@ fun SpotifyLibraryScreen(
             refreshing = false
             return@LaunchedEffect
         }
-        val initial = playlists.isEmpty()
-        if (initial) loading = true else refreshing = true
+        val account = cookie
+        if (!loaded) loading = true else refreshing = true
         error = null
-        runCatching { SpotifyLibrary.playlists() }
-            .onSuccess { playlists = it }
-            .onFailure { error = it.message ?: "Failed to load Spotify playlists" }
-        loading = false
-        refreshing = false
+        try {
+            val result = SpotifyLibrary.playlists()
+            coroutineContext.ensureActive()
+            if (AppSettings.spotifySpdcToken.value == account) {
+                playlists = result
+                loaded = true
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            coroutineContext.ensureActive()
+            if (AppSettings.spotifySpdcToken.value == account) {
+                error = failure.message ?: context.getString(R.string.spotify_library_load_failed)
+            }
+        } finally {
+            if (AppSettings.spotifySpdcToken.value == account) {
+                loading = false
+                refreshing = false
+            }
+        }
     }
 
     val ordered = remember(playlists, sort) {
@@ -282,6 +305,15 @@ fun SpotifyLibraryScreen(
                     item(key = "error") {
                         MessageState(
                             message = message,
+                            actionLabel = stringResource(R.string.retry),
+                            onAction = { reloadKey++ },
+                        )
+                    }
+                }
+                if (loaded && !loading && !refreshing && error == null && playlists.isEmpty()) {
+                    item(key = "empty-account") {
+                        MessageState(
+                            message = stringResource(R.string.spotify_library_empty),
                             actionLabel = stringResource(R.string.retry),
                             onAction = { reloadKey++ },
                         )

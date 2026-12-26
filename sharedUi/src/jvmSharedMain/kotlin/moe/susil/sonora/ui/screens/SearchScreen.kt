@@ -181,6 +181,11 @@ fun SearchScreen(
      * message.
      */
     discoveryHeader: (@Composable () -> Unit)? = null,
+    pageError: String? = null,
+    onRetryPage: () -> Unit = {},
+    sourceWarning: String? = null,
+    onRetrySource: () -> Unit = {},
+    onHistoryRemoveEntity: ((SearchHistoryEntity) -> Unit)? = null,
 ) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val focusRequester = remember { FocusRequester() }
@@ -229,8 +234,8 @@ fun SearchScreen(
         }
     }
     val loadMore = rememberUpdatedState(onLoadMore)
-    LaunchedEffect(listState, results, loadingMore, searchingLibrary, searchingAddons, suggesting) {
-        if (results !is UiState.Success || searchingLibrary || searchingAddons || suggesting) return@LaunchedEffect
+    LaunchedEffect(listState, results, loadingMore, searchingLibrary, searchingAddons, suggesting, pageError) {
+        if (results !is UiState.Success || searchingLibrary || searchingAddons || suggesting || pageError != null) return@LaunchedEffect
         snapshotFlow {
             val layout = listState.layoutInfo
             val total = layout.totalItemsCount
@@ -308,6 +313,8 @@ fun SearchScreen(
                     isBlocked = if (searchingAddons) isBlocked else { _ -> false },
                     onBlockedSongClick = onBlockedSongClick,
                     reduced = reduced,
+                    warning = sourceWarning,
+                    onRetry = onRetrySource,
                 )
                 suggesting -> {
                     searchSuggestions(
@@ -359,7 +366,7 @@ fun SearchScreen(
                                 onHistoryClick(entity)
                             },
                             onSongLongPress = onSongLongPress,
-                            onRemove = onHistoryRemove,
+                            onRemove = onHistoryRemoveEntity ?: { onHistoryRemove(it.id) },
                             onClear = onHistoryClear,
                             onSongSwipe = onSongSwipe,
                         )
@@ -454,7 +461,11 @@ fun SearchScreen(
                             }
                         }
                     }
-                    if (loadingMore) {
+                    if (pageError != null) {
+                        item(key = "search:page-error") {
+                            MessageState(pageError, actionLabel = stringResource(Res.string.retry), onAction = onRetryPage)
+                        }
+                    } else if (loadingMore) {
                         songListSkeleton(
                             count = 3,
                             keyPrefix = "skeleton:search:more",
@@ -520,7 +531,14 @@ private fun LazyListScope.librarySearchResults(
     isBlocked: (Song) -> Boolean,
     onBlockedSongClick: (Song) -> Unit,
     reduced: Boolean = false,
+    warning: String? = null,
+    onRetry: () -> Unit = {},
 ) {
+    if (warning != null && results is UiState.Success) {
+        item(key = "library:partial-error") {
+            MessageState(warning, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+        }
+    }
     when (results) {
         null -> if (addons && query.isEmpty() && addonHistory.isNotEmpty()) {
             recentAddonSearches(addonHistory, onAddonHistoryClick, onAddonHistoryRemove, onAddonHistoryClear)
@@ -530,7 +548,9 @@ private fun LazyListScope.librarySearchResults(
             )
         }
         UiState.Loading -> songListSkeleton(keyPrefix = "skeleton:search:library")
-        is UiState.Error -> item(key = "library:error") { MessageState(results.message) }
+        is UiState.Error -> item(key = "library:error") {
+            MessageState(results.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+        }
         is UiState.Success -> if (results.data.isEmpty()) {
             item(key = "library:no-match") {
                 MessageState(
@@ -546,7 +566,7 @@ private fun LazyListScope.librarySearchResults(
             // Lossless FLAC's lookup candidates retain their original keys,
             // rather than falsely presenting them as confirmed addon streams.
             val firstLookup = if (addons) tracks.indexOfFirst { SourceTrackKeys.parse(it.videoId) == null } else -1
-            itemsIndexed(tracks, key = { index, song -> "${if (addons) "addon" else "library"}_${song.videoId}_$index" }) { index, song ->
+            itemsIndexed(tracks, key = { _, song -> "${if (addons) "addon" else "library"}_${song.videoId}" }) { index, song ->
                 val isCurrentRow = remember(tracks, currentSong) { playingRowMatcher(tracks, currentSong) }
                 val blocked = isBlocked(song)
                 Column(modifier = if (reduced) Modifier else Modifier.animateItem()) {
@@ -963,7 +983,7 @@ private fun LazyListScope.recentSearches(
     isPlaying: Boolean,
     onClick: (SearchHistoryEntity) -> Unit,
     onSongLongPress: (Song) -> Unit,
-    onRemove: (String) -> Unit,
+    onRemove: (SearchHistoryEntity) -> Unit,
     onClear: () -> Unit,
     onSongSwipe: (Song) -> Unit,
 ) {
@@ -995,7 +1015,7 @@ private fun LazyListScope.recentSearches(
             }
         }
     }
-    items(history, key = { "recent:${it.id}" }) { entity ->
+    items(history, key = { "recent:${it.entityType}:${it.id}" }) { entity ->
         // A recent track gets the same menu and swipe as a result row, so it can
         // be queued without interrupting what's playing. The ids an old build
         // saved as raw queries ("q:…") have no track behind them.
@@ -1006,7 +1026,7 @@ private fun LazyListScope.recentSearches(
             isPlaying = isPlaying,
             onClick = { onClick(entity) },
             onLongPress = song?.let { { onSongLongPress(it) } },
-            onRemove = { onRemove(entity.id) },
+            onRemove = { onRemove(entity) },
             onSwipeToQueue = song?.let { { onSongSwipe(it) } },
         )
     }

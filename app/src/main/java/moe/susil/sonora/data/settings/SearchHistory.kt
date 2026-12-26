@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import moe.susil.sonora.data.model.EntityType
 import moe.susil.sonora.data.model.SearchHistoryEntity
 import moe.susil.sonora.data.model.withCorrectedType
 
@@ -88,13 +89,27 @@ object SearchHistory {
      * Records [entity], or moves it back to the top if it's already there.
      * Matching is by id so re-tapping an existing entity updates its timestamp.
      */
+    private fun sameEntity(a: SearchHistoryEntity, b: SearchHistoryEntity): Boolean {
+        if (a.entityType != b.entityType) return false
+        // Provider IDs are case-sensitive. Only historical free-text query keys
+        // use case-insensitive comparison.
+        return if (a.entityType == EntityType.OTHER && a.id.startsWith("q:") && b.id.startsWith("q:")) {
+            a.id.equals(b.id, ignoreCase = true)
+        } else a.id == b.id
+    }
+
     fun record(entity: SearchHistoryEntity) {
-        val deduped = _recent.value.filterNot { it.id.equals(entity.id, ignoreCase = true) }
+        val deduped = _recent.value.filterNot { sameEntity(it, entity) }
         save((listOf(entity) + deduped).take(MAX_ENTRIES))
     }
 
+    fun remove(entity: SearchHistoryEntity) {
+        save(_recent.value.filterNot { sameEntity(it, entity) })
+    }
+
     fun remove(id: String) {
-        save(_recent.value.filterNot { it.id.equals(id, ignoreCase = true) })
+        // Compatibility for older callers that have only the exact ID.
+        save(_recent.value.filterNot { it.id == id })
     }
 
     fun clear() = save(emptyList())

@@ -105,6 +105,14 @@ class AppNavigator(
     /** Every route on the stack, bottom first. */
     val entries: List<RouteEntry> get() = stack
 
+    /** Restore one validated descriptor at the currently reconstructed depth. */
+    internal fun restoreEntry(id: Long, route: AppRoute, depth: Int): Boolean {
+        if (depth != detailDepth() || id <= 0L || id == Long.MAX_VALUE || stack.any { it.id == id }) return false
+        stack += RouteEntry(id, route, depth)
+        nextId = maxOf(nextId, id + 1L)
+        return true
+    }
+
     /** The route on screen, or null when a release page or the tab itself is. */
     fun visibleEntry(depth: Int = detailDepth()): RouteEntry? =
         stack.lastOrNull()?.takeIf { depth <= it.detailDepth }

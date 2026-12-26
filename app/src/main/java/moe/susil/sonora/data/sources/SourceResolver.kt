@@ -218,19 +218,35 @@ object SourceResolver {
         // expressible.
         // A row picked by hand is not up for substitution — see [MIX_PARAM].
         val picked = pickedMix != null && pinned is AddonSource
+        // One budget for the complete lookup. Keep a slice for fallback rather
+        // than spending a fresh full timeout on each stage. An explicit mix
+        // still excludes YouTube and a disabled source cannot be reopened.
+        val budgetMs = AppSettings.streamSearchTimeoutMs.coerceAtLeast(1L)
+        val started = System.nanoTime()
+        val deadline = started + budgetMs * 1_000_000L
+        val fallbacks = active.filterNot {
+            it.configId == configId || (pickedMix != null && it.kind == SourceKind.YOUTUBE)
+        }
+        val fallbackReserve = if (fallbacks.isEmpty()) 0L else (budgetMs / 3).coerceAtLeast(1L)
+        val beforeFallback = deadline - fallbackReserve * 1_000_000L
         if (!picked && request is StreamRequest.Lossless && pinned?.kind?.canServeLossless != true) {
-            val upgraded = bestAcross(
-                rankedAbove(configId, active).filter { it.kind.canServeLossless },
-                target, request, timeoutMs = AppSettings.streamSearchTimeoutMs,
-            ) { _, stream -> stream.format.isLossless == true }
-            if (upgraded != null) {
-                TrackLog.d(TAG, "lossless upgrade: '${target.title}' served by ${upgraded.first.displayName}")
-                return upgraded.second
+            val upgrades = rankedAbove(configId, active).filter { it.kind.canServeLossless }
+            val available = remainingMs(beforeFallback)
+            val upgradeBudget = if (pinned != null) available / 2 else available
+            if (upgradeBudget > 0L && upgrades.isNotEmpty()) {
+                val upgraded = bestAcross(
+                    upgrades, target, request, timeoutMs = upgradeBudget,
+                ) { _, stream -> stream.format.isLossless == true }
+                if (upgraded != null) {
+                    TrackLog.d(TAG, "lossless upgrade: '${target.title}' served by ${upgraded.first.displayName}")
+                    return upgraded.second
+                }
             }
         }
 
-        if (pinned != null) {
-            withTimeoutOrNull(AppSettings.streamSearchTimeoutMs) {
+        val pinBudget = remainingMs(beforeFallback)
+        if (pinned != null && pinBudget > 0L) {
+            withTimeoutOrNull(pinBudget) {
                 attempt(pinned) {
                     if (picked) {
                         (pinned as AddonSource).stream(trackId, request, stereoOnly = pickedMix == MIX_STEREO)
@@ -241,21 +257,13 @@ object SourceResolver {
             }?.let { return it.copy(sourceConfigId = pinned.configId) }
         }
 
-        // Last resort. A track whose own source is down is still a track the
-        // user asked for, and another source having it is not unlikely — this
-        // is the difference between a dead server skipping the queue forward
-        // and a dead server being invisible.
-        //
-        // Not YouTube, though, for a row picked from the Addons search: its
-        // Opus is a lesser copy of a different upload, and the listener chose
-        // this addon's precisely to not be hearing it — see [MIX_PARAM].
-        val fallbacks = active.filterNot {
-            it.configId == configId || (pickedMix != null && it.kind == SourceKind.YOUTUBE)
-        }
+        val fallbackBudget = remainingMs(deadline)
+        if (fallbackBudget <= 0L || fallbacks.isEmpty()) return null
         val (fallbackSource, stream) = bestAcross(
-            fallbacks, target, request, timeoutMs = AppSettings.streamSearchTimeoutMs,
+            fallbacks, target, request, timeoutMs = fallbackBudget,
         ) ?: return null
-        TrackLog.d(TAG, "fallback: '${target.title}' served by ${fallbackSource.displayName}")
+        TrackLog.d(TAG, "fallback: '${target.title}' served by ${fallbackSource.displayName} in ${(System.nanoTime() - started) / 1_000_000L}ms")
+
         return stream
     }
 

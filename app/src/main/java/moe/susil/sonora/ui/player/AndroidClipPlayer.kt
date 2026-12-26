@@ -19,6 +19,15 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import moe.susil.sonora.data.Http
 import moe.susil.sonora.data.canvas.CanvasCache
 import moe.susil.sonora.ui.screens.ClipPlayer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import okhttp3.Call
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Dual-ExoPlayer for Preview's 30-second audio clips, completely isolated from
@@ -32,6 +41,31 @@ class AndroidClipPlayer(context: Context) : ClipPlayer {
     private var standby = newPlayer()
     private var standbyUrl: String? = null
     private var muted = false
+    private var released = false
+    private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private class Prefetch {
+        private val cancelled = AtomicBoolean(false)
+        private val calls = ConcurrentHashMap.newKeySet<Call>()
+        @Volatile var writer: CacheWriter? = null
+        var job: Job? = null
+        val callFactory = Call.Factory { request ->
+            Http.client.newCall(request).also { call ->
+                calls.add(call)
+                if (cancelled.get()) call.cancel()
+            }
+        }
+        fun set(cacheWriter: CacheWriter) {
+            writer = cacheWriter
+            if (cancelled.get()) cacheWriter.cancel()
+        }
+        fun cancel() {
+            cancelled.set(true)
+            writer?.cancel()
+            calls.forEach { it.cancel() }
+            job?.cancel()
+        }
+    }
+    private val prefetches = mutableMapOf<String, Prefetch>()
 
     private fun newPlayer() = ExoPlayer.Builder(context)
         .setMediaSourceFactory(DefaultMediaSourceFactory(CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client))))
@@ -55,14 +89,30 @@ class AndroidClipPlayer(context: Context) : ClipPlayer {
         prepare()
     }
 
+    @Synchronized
     override fun prefetch(url: String) {
-        if (url.startsWith("file:")) return
-        Thread {
-            runCatching {
-                val source = CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client)).createDataSource() as CacheDataSource
-                CacheWriter(source, DataSpec(Uri.parse(url)), null, null).cache()
+        if (released || url.startsWith("file:") || url in prefetches || prefetches.size >= 1) return
+        val task = Prefetch()
+        prefetches[url] = task
+        task.job = prefetchScope.launch {
+            try {
+                val source = CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(task.callFactory)).createDataSource() as CacheDataSource
+                val cacheWriter = CacheWriter(source, DataSpec(Uri.parse(url)), null, null)
+                task.set(cacheWriter)
+                cacheWriter.cache()
+            } catch (_: java.io.IOException) {
+                // Cancelled or unreachable preview; playback can still try normally.
+            } finally {
+                synchronized(this@AndroidClipPlayer) {
+                    if (prefetches[url] === task) prefetches.remove(url)
+                }
             }
-        }.start()
+        }
+    }
+
+    @Synchronized
+    override fun retainPrefetch(urls: Set<String>) {
+        prefetches.keys.filter { it !in urls }.forEach { prefetches.remove(it)?.cancel() }
     }
 
     override fun ready(url: String) {
@@ -99,9 +149,21 @@ class AndroidClipPlayer(context: Context) : ClipPlayer {
         get() = if (player.isPlaying || player.currentPosition > 0) player.currentPosition else -1L
 
     override val ended: Boolean
-        get() = player.playbackState == Player.STATE_ENDED || player.playerError != null
+        get() = player.playbackState == Player.STATE_ENDED
 
+    override val failed: Boolean
+        get() = player.playerError != null
+
+    override val activelyPlaying: Boolean
+        get() = player.isPlaying
+
+    @Synchronized
     override fun release() {
+        if (released) return
+        released = true
+        prefetches.values.forEach { it.cancel() }
+        prefetches.clear()
+        prefetchScope.cancel()
         player.release()
         standby.release()
     }

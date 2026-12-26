@@ -860,6 +860,7 @@ private fun SonoraApp(
     var showSpotifyLogin by remember { mutableStateOf(false) }
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
+    var localPlaylistOccurrence by remember { mutableStateOf<moe.susil.sonora.data.spotify.LocalPlaylistStore.Occurrence?>(null) }
     var ringtoneTarget by remember { mutableStateOf<Song?>(null) }
     var ringtoneStartPosition by remember { mutableStateOf<Long?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
@@ -910,6 +911,7 @@ private fun SonoraApp(
     val pageBackdrop = rememberSnapshotBackdrop()
     /** Holding a row anywhere but the player — the menu without the player's rows. */
     val openSongMenu: (Song) -> Unit = { song ->
+        localPlaylistOccurrence = null
         menuFromPlayer = false
         menuFromQueue = false
         songMenuOrigin = LongPressOrigin.consume()
@@ -1159,6 +1161,9 @@ private fun SonoraApp(
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     val searchSuggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val searchLoadingMore by viewModel.searchLoadingMore.collectAsStateWithLifecycle()
+    val searchPageError by viewModel.searchPageError.collectAsStateWithLifecycle()
+    val addonSearchWarning by viewModel.addonSearchWarning.collectAsStateWithLifecycle()
+    val librarySearchWarning by viewModel.librarySearchWarning.collectAsStateWithLifecycle()
     val searchScrollReset by viewModel.searchScrollReset.collectAsStateWithLifecycle()
     val releaseLibrary by viewModel.releaseLibrary.collectAsStateWithLifecycle()
     // Local Music, Downloads and the other device folders draw as release
@@ -1268,6 +1273,8 @@ private fun SonoraApp(
     // Playlists imported without (or instead of) a YouTube Music account live
     // in the app's own store, and sit on the same shelf as the downloaded ones.
     val localPlaylists by moe.susil.sonora.data.spotify.LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
+    val playlistStorageStatus by moe.susil.sonora.data.spotify.LocalPlaylistStore.storageStatus.collectAsStateWithLifecycle()
+    var notifiedRecoveredPlaylists by rememberSaveable { mutableStateOf(false) }
     // These projections feed the same shelf and playlist picker across the UI.
     // Rebuild on library/locale changes, not unrelated player or settings updates.
     val playlistResources = context.resources
@@ -1554,6 +1561,8 @@ private fun SonoraApp(
     // bar can never disagree about whether this device may drive the music.
     val controlsLocked = partyState.controlsLocked
     var queueNotice by remember { mutableStateOf<QueueActionNotice?>(null) }
+    var localPlaylistUndo by remember { mutableStateOf<moe.susil.sonora.data.spotify.LocalPlaylistStore.Removed?>(null) }
+    var playlistRetryNotice by remember { mutableStateOf(false) }
     var queueNoticeId by remember { mutableIntStateOf(0) }
     var queueUndoNotice by remember { mutableStateOf<QueueActionNotice?>(null) }
     LaunchedEffect(queueUndo) {
@@ -1563,8 +1572,19 @@ private fun SonoraApp(
         }
     }
     val showQueueNotice: (String) -> Unit = { message ->
+        localPlaylistUndo = null
+        playlistRetryNotice = false
         queueNoticeId += 1
         queueNotice = QueueActionNotice(queueNoticeId, message)
+    }
+    LaunchedEffect(playlistStorageStatus) {
+        if (playlistStorageStatus.failure) {
+            showQueueNotice(context.getString(R.string.playlist_save_failed))
+            playlistRetryNotice = true
+        } else if (!playlistStorageStatus.pending && playlistStorageStatus.recovered && !notifiedRecoveredPlaylists) {
+            notifiedRecoveredPlaylists = true
+            Toast.makeText(context, R.string.playlist_recovered, Toast.LENGTH_LONG).show()
+        }
     }
     LaunchedEffect(privateRoomPlayback) {
         if (privateRoomPlayback) showQueueNotice(context.getString(R.string.listen_together_private_notice))
@@ -1578,8 +1598,12 @@ private fun SonoraApp(
     }
     LaunchedEffect(queueNotice?.id) {
         val shown = queueNotice ?: return@LaunchedEffect
-        delay(3_000)
-        if (queueNotice?.id == shown.id) queueNotice = null
+        delay(if (localPlaylistUndo != null || playlistRetryNotice) 8_000 else 3_000)
+        if (queueNotice?.id == shown.id) {
+            queueNotice = null
+            localPlaylistUndo = null
+            playlistRetryNotice = false
+        }
     }
     // Why a control did nothing, on the same strip above the mini player that
     // already answers "added to queue". Reached from every surface that had a
@@ -1704,6 +1728,15 @@ private fun SonoraApp(
     val historyListState = rememberLazyListState()
     val moodsGridState = rememberLazyGridState()
     val searchListState = rememberLazyListState()
+    var consumedSearchScrollReset by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(searchScrollReset) {
+        if (searchScrollReset > 0 && searchScrollReset != consumedSearchScrollReset) {
+            consumedSearchScrollReset = searchScrollReset
+            searchListState.scrollToItem(0)
+        } else if (searchScrollReset == 0) {
+            consumedSearchScrollReset = 0
+        }
+    }
     val mixesListState = rememberLazyListState()
     val currentListState = when (selectedTab) {
         TAB_HOME -> homeListState
@@ -1760,6 +1793,12 @@ private fun SonoraApp(
     // layout and unable to consume scroll gestures. Keep one state per page
     // while it is on the navigation stack instead.
     val detailListStates = remember { mutableMapOf<String, LazyListState>() }
+    moe.susil.sonora.ui.navigation.PersistNavigation(
+        viewModel = viewModel,
+        detailListStates = detailListStates,
+        canRestore = onboardingComplete && incomingJamInvite == null && activeJamInviteCode == null &&
+            MusicLink.pending.value == null,
+    )
     val libraryGridStates = remember { mutableMapOf<String, LazyGridState>() }
     // A device folder's tab and selection, kept the same way and for the same
     // reason: an album opened from the folder replaces its page until Back.
@@ -4239,6 +4278,14 @@ private fun SonoraApp(
                                 // the service, which then owns continuation loading.
                                 onSongClick = ::playDetailSongs,
                                 onSongLongPress = { openSongMenu(withAlbum(it)) },
+                                onSongOccurrenceLongPress = { row, index, original ->
+                                    openSongMenu(withAlbum(row))
+                                    if (localPlaylists.any { it.browseId == page.browseId }) {
+                                        localPlaylistOccurrence = moe.susil.sonora.data.spotify.LocalPlaylistStore.Occurrence(
+                                            page.browseId, index, original,
+                                        )
+                                    }
+                                },
                                 onSongSwipe = { onSongSwipe(withAlbum(it)) },
                                 onPlay = { songs ->
                                     if (songs.isNotEmpty() && !refusedByHost()) {
@@ -4564,7 +4611,14 @@ private fun SonoraApp(
                                 loadingMore = searchLoadingMore,
                                 onLoadMore = viewModel::loadMoreSearchResults,
                                 listState = searchListState,
-                                scrollResetTrigger = searchScrollReset,
+                                scrollResetTrigger = 0, // consumed by the persistent tab state
+                                pageError = searchPageError,
+                                onRetryPage = viewModel::retrySearchPage,
+                                sourceWarning = if (searchSource == SearchSource.ADDONS) addonSearchWarning else librarySearchWarning,
+                                onRetrySource = {
+                                    if (searchSource == SearchSource.ADDONS) viewModel.retryAddonSearch()
+                                    else viewModel.retryLibrarySearch()
+                                },
                                 // Search hits are alternatives to each other, not a running
                                 // order — play the one tapped and build a station from it.
                                 onSongClick = { songs, index ->
@@ -4674,6 +4728,7 @@ private fun SonoraApp(
                                     }
                                 },
                                 onHistoryRemove = viewModel::removeSearch,
+                                onHistoryRemoveEntity = viewModel::removeSearchEntity,
                                 onHistoryClear = viewModel::clearSearchHistory,
                                 onTypeaheadLongPress = openSongMenu,
                                 contentPadding = listPadding,
@@ -5298,7 +5353,27 @@ private fun SonoraApp(
                     if (!onboardingVisible && welcomeCueStartedAt != null) {
                         WelcomeCueContinuation(onStop = onboardingCue::stop)
                     }
-                    QueueActionNoticeHost(queueNotice)
+                    QueueActionNoticeHost(
+                        notice = queueNotice,
+                        actionLabel = when {
+                            playlistRetryNotice -> stringResource(R.string.retry)
+                            localPlaylistUndo != null -> stringResource(R.string.queue_undo_action)
+                            else -> null
+                        },
+                        onAction = {
+                            if (playlistRetryNotice) {
+                                playlistRetryNotice = false
+                                moe.susil.sonora.data.spotify.LocalPlaylistStore.retryPersistence()
+                                queueNotice = null
+                            } else {
+                                localPlaylistUndo?.let { removed ->
+                                    val restored = moe.susil.sonora.data.spotify.LocalPlaylistStore.undoRemoval(removed)
+                                    showQueueNotice(context.getString(if (restored) R.string.playlist_restored else R.string.playlist_changed))
+                                    viewModel.reloadLocalDetail(removed.occurrence.browseId)
+                                }
+                            }
+                        },
+                    )
                     // Liquid glass replaces the two stacked bars with the single
                     // component they are stacked to imitate: the now playing
                     // controls dock into the tab bar rather than riding above it,
@@ -5351,7 +5426,27 @@ private fun SonoraApp(
                     if (!onboardingVisible && welcomeCueStartedAt != null) {
                         WelcomeCueContinuation(onStop = onboardingCue::stop)
                     }
-                    QueueActionNoticeHost(queueNotice)
+                    QueueActionNoticeHost(
+                        notice = queueNotice,
+                        actionLabel = when {
+                            playlistRetryNotice -> stringResource(R.string.retry)
+                            localPlaylistUndo != null -> stringResource(R.string.queue_undo_action)
+                            else -> null
+                        },
+                        onAction = {
+                            if (playlistRetryNotice) {
+                                playlistRetryNotice = false
+                                moe.susil.sonora.data.spotify.LocalPlaylistStore.retryPersistence()
+                                queueNotice = null
+                            } else {
+                                localPlaylistUndo?.let { removed ->
+                                    val restored = moe.susil.sonora.data.spotify.LocalPlaylistStore.undoRemoval(removed)
+                                    showQueueNotice(context.getString(if (restored) R.string.playlist_restored else R.string.playlist_changed))
+                                    viewModel.reloadLocalDetail(removed.occurrence.browseId)
+                                }
+                            }
+                        },
+                    )
                     Column(Modifier.fillMaxWidth().onSizeChanged {
                         persistentChromeHeight.intValue = it.height
                     }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -5727,13 +5822,16 @@ private fun SonoraApp(
                             songActions = null
                             OfflinePlaylists.remove(id, song)
                         }
-                    } ?: detail?.browseId
-                    ?.takeIf { id -> !fromPlayer && localPlaylists.any { it.browseId == id } }
-                    ?.let { id ->
+                    } ?: localPlaylistOccurrence
+                    ?.takeIf { !fromPlayer && it.browseId == detail?.browseId }
+                    ?.let { occurrence ->
                         {
                             songActions = null
-                            moe.susil.sonora.data.spotify.LocalPlaylistStore.removeSong(id, song)
-                            viewModel.reloadLocalDetail(id)
+                            localPlaylistOccurrence = null
+                            val removed = moe.susil.sonora.data.spotify.LocalPlaylistStore.removeOccurrence(occurrence)
+                            showQueueNotice(context.getString(if (removed != null) R.string.release_removed else R.string.playlist_changed))
+                            localPlaylistUndo = removed
+                            viewModel.reloadLocalDetail(occurrence.browseId)
                         }
                     },
                 onRemoveFromCache = if (inCache) {

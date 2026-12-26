@@ -34,6 +34,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Add
@@ -220,10 +232,13 @@ fun SourcesScreen(
     // invisible to it.
     val anyLosslessSource = configs.any { it.enabled && it.isComplete && it.kind.canServeLossless }
 
+    val scroll = rememberScrollState()
+    var viewport by remember { mutableStateOf(Rect.Zero) }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .onGloballyPositioned { viewport = it.boundsInWindow() }
+            .verticalScroll(scroll)
             .padding(contentPadding),
     ) {
         SettingsPageTitle(stringResource(R.string.source))
@@ -297,6 +312,8 @@ fun SourcesScreen(
             ReorderableSourceGroup(
                 configs = addons,
                 startPosition = 1,
+                scroll = scroll,
+                viewport = { viewport },
                 onReorder = { SourceRegistry.reorderAddons(it.map(SourceConfig::id)) },
                 row = row,
             )
@@ -577,6 +594,8 @@ internal fun addonRowSlotTops(order: List<String>, heights: Map<String, Float>):
 private fun ReorderableSourceGroup(
     configs: List<SourceConfig>,
     startPosition: Int,
+    scroll: ScrollState,
+    viewport: () -> Rect,
     onReorder: (List<SourceConfig>) -> Unit,
     row: @Composable (Int, SourceConfig, (@Composable () -> Unit)?) -> Unit,
 ) {
@@ -603,6 +622,76 @@ private fun ReorderableSourceGroup(
     var slotShift by remember { mutableFloatStateOf(0f) }
     val heights = remember { mutableStateMapOf<String, Float>() }
     var lockedHeights by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
+    var fingerY by remember { mutableFloatStateOf(Float.NaN) }
+    val handles = remember { mutableMapOf<String, LayoutCoordinates>() }
+    val viewportNow by rememberUpdatedState(viewport)
+    val density = LocalDensity.current
+    val edge = with(density) { 72.dp.toPx() }
+    val maxScrollPerSecond = with(density) { 560.dp.toPx() }
+    val moveUp = stringResource(R.string.source_move_up)
+    val moveDown = stringResource(R.string.source_move_down)
+
+    fun moveBy(id: String, delta: Float) {
+        if (dragged != id) return
+        val height = { rowId: String -> lockedHeights[rowId] ?: 0f }
+        var at = liveIds.indexOf(id)
+        if (at < 0 || lockedHeights.isEmpty()) return
+        val others = liveIds.filterNot { it == id }
+        totalDrag = (totalDrag + delta).coerceIn(
+            -others.take(startIndex).sumOf { height(it).toDouble() }.toFloat(),
+            others.drop(startIndex).sumOf { height(it).toDouble() }.toFloat(),
+        )
+        while (true) {
+            val offset = totalDrag - slotShift
+            val below = liveIds.getOrNull(at + 1)?.let(height)
+            val above = liveIds.getOrNull(at - 1)?.let(height)
+            if (below != null && below > 0f && offset > below * SWAP_THRESHOLD) {
+                liveIds = liveIds.toMutableList().apply { add(at + 1, removeAt(at)) }
+                slotShift += below
+                at++
+            } else if (above != null && above > 0f && offset < -above * SWAP_THRESHOLD) {
+                liveIds = liveIds.toMutableList().apply { add(at - 1, removeAt(at)) }
+                slotShift -= above
+                at--
+            } else break
+        }
+    }
+    val moveDrag by rememberUpdatedState<(String, Float) -> Unit>(::moveBy)
+
+    fun moveAdjacent(id: String, direction: Int): Boolean {
+        if (dragged != null) return false
+        val current = latestConfigs
+        val from = current.indexOfFirst { it.id == id }
+        val to = from + direction
+        if (from < 0 || to !in current.indices) return false
+        val order = current.toMutableList().apply { add(to, removeAt(from)) }
+        liveIds = order.map(SourceConfig::id)
+        settling = null
+        commitOrder(order)
+        return true
+    }
+
+    LaunchedEffect(dragged) {
+        val id = dragged ?: return@LaunchedEffect
+        var previous = withFrameNanos { it }
+        while (dragged == id) {
+            val frame = withFrameNanos { it }
+            val seconds = ((frame - previous) / 1e9f).coerceIn(0f, 0.05f)
+            previous = frame
+            val bounds = viewportNow()
+            val y = fingerY
+            if (!y.isFinite() || bounds.height <= 0f) continue
+            val speed = when {
+                y < bounds.top + edge -> -((bounds.top + edge - y) / edge).coerceIn(0f, 1f)
+                y > bounds.bottom - edge -> ((y - bounds.bottom + edge) / edge).coerceIn(0f, 1f)
+                else -> 0f
+            } * maxScrollPerSecond
+            if (speed != 0f) {
+                val scrolled = scroll.scrollBy(speed * seconds)
+                if (scrolled != 0f) moveDrag(id, scrolled)
+            }
+        }
+    }
 
     LaunchedEffect(configIds) {
         // A real addition/removal during a drag invalidates its measured slots.
@@ -631,6 +720,7 @@ private fun ReorderableSourceGroup(
         val config = byId.getValue(id)
         key(id) {
             val isDragging = dragged == id
+            val rankDescription = stringResource(R.string.source_priority_rank, startPosition + index)
             val release = settling?.takeIf { it.id == id }
             val slotTop = slotTops.getValue(id)
             // Animate absolute slot positions instead of the pointer: after a
@@ -666,10 +756,19 @@ private fun ReorderableSourceGroup(
                         contentDescription = stringResource(R.string.drag_to_reorder),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDragging) 0.85f else 0.35f),
                         modifier = Modifier
-                            .size(20.dp)
+                            .size(40.dp)
+                            .semantics {
+                                stateDescription = rankDescription
+                                customActions = buildList {
+                                    if (index > 0) add(CustomAccessibilityAction(moveUp) { moveAdjacent(id, -1) })
+                                    if (index < renderIds.lastIndex) add(CustomAccessibilityAction(moveDown) { moveAdjacent(id, 1) })
+                                }
+                            }
+                            .onGloballyPositioned { handles[id] = it }
                             .pointerInput(id) {
                                 detectDragGestures(
-                                    onDragStart = {
+                                    onDragStart = { position ->
+                                        fingerY = handles[id]?.takeIf { it.isAttached }?.localToWindow(position)?.y ?: Float.NaN
                                         val indexAtStart = liveIds.indexOf(id)
                                         if (indexAtStart >= 0) {
                                             // Grabbing a row that is still settling
@@ -687,30 +786,8 @@ private fun ReorderableSourceGroup(
                                     onDrag = { change, delta ->
                                         change.consume()
                                         if (dragged != id) return@detectDragGestures
-                                        val height = { rowId: String -> lockedHeights[rowId] ?: 0f }
-                                        var at = liveIds.indexOf(id)
-                                        if (at < 0 || lockedHeights.isEmpty()) return@detectDragGestures
-                                        val others = liveIds.filterNot { it == id }
-                                        totalDrag = (totalDrag + delta.y).coerceIn(
-                                            -others.take(startIndex).sumOf { height(it).toDouble() }.toFloat(),
-                                            others.drop(startIndex).sumOf { height(it).toDouble() }.toFloat(),
-                                        )
-                                        // Retain the unequal-height hysteresis and
-                                        // multi-slot swaps of the original drag.
-                                        while (true) {
-                                            val offset = totalDrag - slotShift
-                                            val below = liveIds.getOrNull(at + 1)?.let(height)
-                                            val above = liveIds.getOrNull(at - 1)?.let(height)
-                                            if (below != null && below > 0f && offset > below * SWAP_THRESHOLD) {
-                                                liveIds = liveIds.toMutableList().apply { add(at + 1, removeAt(at)) }
-                                                slotShift += below
-                                                at++
-                                            } else if (above != null && above > 0f && offset < -above * SWAP_THRESHOLD) {
-                                                liveIds = liveIds.toMutableList().apply { add(at - 1, removeAt(at)) }
-                                                slotShift -= above
-                                                at--
-                                            } else break
-                                        }
+                                        fingerY = handles[id]?.takeIf { it.isAttached }?.localToWindow(change.position)?.y ?: Float.NaN
+                                        moveDrag(id, delta.y)
                                     },
                                     onDragEnd = {
                                         if (dragged == id) {
@@ -738,7 +815,8 @@ private fun ReorderableSourceGroup(
                                         }
                                     },
                                 )
-                            },
+                            }
+                            .padding(10.dp),
                     )
                 }
                 RowDivider()
