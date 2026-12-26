@@ -1647,7 +1647,7 @@ fun SettingsScreen(
                 )
             }
             val voiceTitle = stringResource(R.string.voice_title)
-            row(voiceTitle, "voice", "tone", "classic", "playful", "meme", "flirty") { VoiceSetting() }
+            row(voiceTitle, "voice", "tone", "classic", "playful", "meme", "charming", "flirty") { VoiceSetting() }
             val designStyleTitle = stringResource(R.string.appearance_design_style)
             row(designStyleTitle, "brutalist", "industrial", "midnight", "sharp", "teenage engineering", "style") {
                 SettingsRow(
