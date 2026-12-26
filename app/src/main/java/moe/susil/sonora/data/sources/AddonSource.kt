@@ -270,8 +270,11 @@ class AddonSource(
                 title = target?.title.orEmpty(),
                 artist = target?.artist.orEmpty(),
             ).getOrElse { failure ->
+                if (failure is AddonNotFound) return@withContext emptyList()
                 TrackLog.w(TAG, "${config.displayName}: search failed — ${failure.message}")
-                return@withContext emptyList()
+                // Let the caller tell provider failure from a valid empty
+                // catalogue; the automatic resolver still isolates exceptions.
+                throw failure
             }
             tracks.asSequence()
                 .filter { it.id.isNotBlank() && it.title.isNotBlank() }
@@ -300,6 +303,7 @@ class AddonSource(
                         },
                         sourceHiRes = !track.isDolbyAtmos && track.isHiRes,
                         isrc = TrackMatcher.normalizedIsrc(track.isrc),
+                        isExplicit = track.isExplicit,
                     )
                 }
                 .toList()
@@ -459,7 +463,7 @@ class AddonSource(
         return SourceStream(
             url = url,
             format = format,
-            durationSec = rows[trackId]?.durationSec,
+            durationSec = answer.durationSec ?: rows[trackId]?.durationSec,
             expiresAtMs = answer.expiresAtMillis,
         )
     }
@@ -487,11 +491,12 @@ class AddonSource(
                 .takeIf { it in SELF_DESCRIBING_CONTAINERS || it in setOf("alac", "aac", "opus", "vorbis") }
             ?: if (answer.isDolbyAtmos) {
                 "eac3-joc"
-            } else if (ModuleSource.qualityTier(answer.qualityText) == ModuleSource.LOSSLESS) {
-                "flac"
             } else {
+                // A concrete audio extension is better evidence of the
+                // returned file than a provider echoing the requested tier.
                 url.substringBefore('?').substringAfterLast('.')
                     .lowercase(Locale.ROOT).takeIf { it in AUDIO_CODECS }
+                    ?: "flac".takeIf { ModuleSource.qualityTier(answer.qualityText) == ModuleSource.LOSSLESS }
             }
 
         // The tier's own published meaning is the last resort and only for

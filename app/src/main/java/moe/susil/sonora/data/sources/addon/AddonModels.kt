@@ -210,10 +210,14 @@ data class AddonTrack(
     @SerialName("streamURL") val streamURL: String? = null,
     /** Optional recording code. A malformed value must not discard the search response. */
     @SerialName("isrc") val isrcValue: JsonElement? = null,
+    /** Some integrations explicitly provide millisecond runtime instead. */
+    @SerialName("durationMs") val durationMsValue: JsonElement? = null,
+    @SerialName("explicit") val explicitValue: JsonElement? = null,
 ) {
+    val isExplicit: Boolean? get() = (explicitValue as? JsonPrimitive)?.booleanOrNull
     val isrc: String? get() = (isrcValue as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-    val durationSec: Int? get() = duration?.takeIf { it > 0 }?.toInt()
+    val durationSec: Int? get() = validDurationSeconds(duration, durationMsValue.numberOrNull())
 
     /** Whichever artwork the addon filled in. */
     val artwork: String? get() = artworkURL?.ifBlank { null } ?: albumArtworkURL?.ifBlank { null }
@@ -246,6 +250,15 @@ data class AddonTrack(
     /** Whether the row names the hi-res tier — Tidal's `HI_RES_LOSSLESS`, `hires-96`, `24-bit`. */
     val isHiRes: Boolean get() = HI_RES_HINT.containsMatchIn("$audioQuality $format")
 }
+
+// Seconds are part of the protocol; accept only explicitly named milliseconds
+// as milliseconds, never guess units from a large or malformed number.
+private fun JsonElement?.numberOrNull(): Double? = (this as? JsonPrimitive)?.content?.toDoubleOrNull()
+
+private fun validDurationSeconds(seconds: Double?, millis: Double?): Int? =
+    (seconds?.takeIf { it.isFinite() && it >= 1.0 && it <= 86_400.0 }
+        ?: millis?.div(1_000.0)?.takeIf { it.isFinite() && it >= 1.0 && it <= 86_400.0 })
+        ?.toInt()
 
 /** How a row spells the hi-res lossless tier in its quality label. */
 private val HI_RES_HINT = Regex("""hi[-_ ]?res|24[-_ ]?bit|\buhd\b""", RegexOption.IGNORE_CASE)
@@ -323,7 +336,12 @@ data class AddonStream(
      */
     @SerialName("error") val error: String? = null,
     @SerialName("expiresAt") val expiresAt: JsonElement? = null,
+    /** Independent timing from the playable rendition, when supplied. */
+    @SerialName("duration") val durationValue: JsonElement? = null,
+    @SerialName("durationMs") val durationMsValue: JsonElement? = null,
 ) {
+    val durationSec: Int? get() = validDurationSeconds(durationValue.numberOrNull(), durationMsValue.numberOrNull())
+
     /** Optional expiry in Unix seconds/milliseconds or ISO-8601. */
     val expiresAtMillis: Long?
         get() {

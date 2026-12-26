@@ -88,7 +88,7 @@ class QobuzExtensionTest {
                           tracks: {
                             items: [
                               { id: 1, title: "Munbe Vaa (Lo-Fi Medley)", performer: { name: "Cover" }, duration: 293, streamable: true },
-                              { id: 226409273, title: "Munbe Vaa", performer: { name: "A.R. Rahman" }, album: { title: "Sillunu Oru Kaadhal", image: { large: "https://example.com/a.jpg" } }, duration: 359, maximum_bit_depth: 16, maximum_sampling_rate: 44.1, streamable: true }
+                              { id: 226409273, title: "Munbe Vaa", performer: { name: "A.R. Rahman" }, album: { title: "Sillunu Oru Kaadhal", image: { large: "https://example.com/a.jpg" } }, isrc: "USABC1234567", duration: 359, maximum_bit_depth: 16, maximum_sampling_rate: 44.1, streamable: true }
                             ]
                           }
                         });
@@ -133,6 +133,9 @@ class QobuzExtensionTest {
             assertTrue(output["hasSearch"]!!.jsonPrimitive.boolean)
             assertTrue(output["hasAudio"]!!.jsonPrimitive.boolean)
             assertEquals(2, output["search"]!!.jsonArray.size)
+            val qobuzRow = output["search"]!!.jsonArray[1].jsonObject
+            assertNull("Missing parental warning must stay unknown", qobuzRow["explicit"])
+            assertEquals("USABC1234567", qobuzRow["isrc"]?.jsonPrimitive?.content)
             val stream = output["stream"]!!.jsonObject
             assertEquals("https://cdn.example/track.flac", stream["url"]!!.jsonPrimitive.content)
             assertEquals(44_100, stream["sampleRate"]!!.jsonPrimitive.int)

@@ -104,6 +104,8 @@ internal class BundledExtensionSource(
         val metadata = JSONObject().put("title", track.title).put("artist", track.artist)
             .put("artists", JSONArray().put(track.artist)).put("album", track.album.orEmpty())
             .put("durationMs", track.durationSec?.times(1_000L) ?: 0L).put("ahead", false)
+        track.durationSec?.let { metadata.put("targetDurationSec", it) }
+        TrackMatcher.normalizedIsrc(track.isrc)?.let { metadata.put("isrc", it) }
         val reference = Base64.getUrlEncoder().withoutPadding().encodeToString(metadata.toString().encodeToByteArray())
         return listOf(
             Song(
@@ -288,7 +290,15 @@ internal class BundledExtensionSource(
                 thumbnailUrl = item.optString("coverUrl").takeIf { it.isNotBlank() },
                 albumName = album,
                 durationText = durationSec?.toDurationText(),
-                isExplicit = item.optBoolean("explicit"),
+                // An omitted explicit flag is unknown, not a clean edition.
+                // Treating it as false discarded valid Qobuz matches for
+                // explicit YouTube rows before the endpoint was even opened.
+                isExplicit = when (val explicit = item.opt("explicit")) {
+                    is Boolean -> explicit
+                    is String -> explicit.toBooleanStrictOrNull()
+                    else -> null
+                },
+                isrc = TrackMatcher.normalizedIsrc(item.optString("isrc")),
                 sourceQuality = if (mp3Selected) "HIGH" else ModuleSource.LOSSLESS,
                 sourceHiRes = !mp3Selected && item.optBoolean("isHiRes"),
             )

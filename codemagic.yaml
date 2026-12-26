@@ -121,6 +121,7 @@ workflows:
           --tests 'moe.susil.sonora.LosslessReliabilityTest' \
           --tests 'moe.susil.sonora.ModuleCodecResolutionTest' \
           --tests 'moe.susil.sonora.QobuzExtensionTest' \
+          --tests 'moe.susil.sonora.AddonMatchingRegressionTest' \
           --tests 'moe.susil.sonora.SourcesTest.*deadline*' \
           --tests 'moe.susil.sonora.playback.UpcomingPrefetchTest' \
           --tests 'moe.susil.sonora.playback.CrossfadeSelfTransitionTest' \

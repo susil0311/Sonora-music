@@ -343,13 +343,12 @@ object SourceResolver {
         sources: List<MusicSource>,
         target: TrackMatcher.Target,
     ): Song? = coroutineScope {
-        val queries = TrackMatcher.queries(target)
-        if (queries.isEmpty()) return@coroutineScope null
+        if (TrackMatcher.queries(target).isEmpty()) return@coroutineScope null
         val rank = sources.withIndex().associate { (index, source) -> source to index }
         val request = requestForNow()
         val running: MutableList<Deferred<Pair<MusicSource, Song?>>> = sources.map { source ->
             async {
-                source to searchAudioTrack(source, queries, target, request)
+                source to searchAudioTrack(source, target, request)
             }
         }.toMutableList()
         try {
@@ -376,19 +375,18 @@ object SourceResolver {
 
     private suspend fun searchAudioTrack(
         source: MusicSource,
-        queries: List<String>,
         target: TrackMatcher.Target,
         request: StreamRequest,
     ): Song? {
-        for (query in queries) {
+        for (lookup in lookupQueries(source, target)) {
             val candidates = attempt(source) {
                 source.search(
-                    query,
-                    limit = MATCH_CANDIDATES,
+                    lookup.query,
+                    limit = matchLimit(source),
                     request = request,
-                    target = target,
+                    target = lookup.hints,
                 )
-            } ?: return null
+            } ?: if (source.kind == SourceKind.ADDON && lookup.hints != null) continue else return null
             val audio = candidates.filterNot { it.isVideo }
             TrackMatcher.best(audio, target)?.let { return it }
             if (target.isVideo) {
@@ -411,10 +409,13 @@ object SourceResolver {
     fun directAddons(): List<MusicSource> {
         val active = SourceRegistry.activeForPlayback()
         val youtube = active.firstOrNull { it.kind == SourceKind.YOUTUBE } ?: return emptyList()
-        return rankedAbove(youtube.configId, active).filter {
-            it.kind == SourceKind.ADDON || it.kind == SourceKind.QOBUZ_EXTENSION
-        }
+        return rankedAbove(youtube.configId, active).filter { directSourceKind(it.kind) }
     }
+
+    // The direct path must use the same reorderable lossless integrations as
+    // automatic upgrades, including the recording-lookup-only FLAC extension.
+    internal fun directSourceKind(kind: SourceKind): Boolean =
+        kind.isReorderableAddon && kind.canServeLossless
 
     /**
      * The addon copy of a YouTube-queued track, for Direct Source Stream — or
@@ -476,6 +477,10 @@ object SourceResolver {
                 driftSec = upgradeSlackSec(),
                 lengthLater = length?.let { pending -> { pending.await() } },
                 checkFileLength = true,
+                // Direct mode explicitly asks for the best available addon
+                // copy. Keep a quick lossy answer in reserve, but allow an
+                // actual lossless answer to win inside the configured budget.
+                preferRequestedTier = true,
                 timeoutMs = AppSettings.streamSearchTimeoutMs,
             )
         } finally {
@@ -589,11 +594,9 @@ object SourceResolver {
      *   unknown, and an unknown floor is treated as one nothing lossy clears:
      *   a swap that might be a downgrade is worse than no swap at all.
      * @param servedBy the [MusicSource.configId] already serving the track, if
-     *   known. Asking it again is wasted: the same source, asked the same
-     *   query at the same tier, is deterministic and can only reproduce the
-     *   stream already playing — which [worthSwapping] would reject anyway,
-     *   but not before spending a search and a stream call on it. See the
-     *   'isn't worth swapping ... off' log line this was written to stop.
+     *   known. Skip it if the current rendition already meets the request;
+     *   a lossless-capable provider that supplied a lossy startup answer can
+     *   still hold a better row found by a patient free-text retry.
      */
     suspend fun upgradeFor(
         target: TrackMatcher.Target,
@@ -634,7 +637,9 @@ object SourceResolver {
         // and the seam then landed mid-song rather than near its start. Raced,
         // the same swap happens inside a second.
         val (source, chosen) = bestAcross(
-            rankedAbove(youtube.configId, active).filterNot { it.configId == servedBy },
+            rankedAbove(youtube.configId, active).filter {
+                shouldAskForUpgrade(it, servedBy, playing, request)
+            },
             target,
             request,
             waitForAll = true,
@@ -667,6 +672,18 @@ object SourceResolver {
         TrackLog.d(TAG, "upgrade found: '${target.title}' at ${chosen.format.summary} from ${source.displayName}")
         return chosen
     }
+
+    // A provider that supplied a quick lossy/unknown answer has not exhausted
+    // its catalogue. The patient lossless pass can try the free-text retry
+    // with the same provider rather than permanently excluding it.
+    internal fun shouldAskForUpgrade(
+        source: MusicSource,
+        servedBy: String?,
+        playing: StreamFormat?,
+        request: StreamRequest,
+    ): Boolean = source.configId != servedBy ||
+        (request is StreamRequest.Lossless && source.kind.canServeLossless &&
+            playing?.isLossless != true && playing?.isDolbyAtmos != true)
 
     /**
      * The copy of a track about to be downloaded that is worth keeping over
@@ -850,6 +867,7 @@ object SourceResolver {
                     request,
                     waitForAll = true,
                     strictLength = strictLength,
+                    deadlineNs = until,
                 )?.let { keep(it) }
             }
         }
@@ -1130,6 +1148,7 @@ object SourceResolver {
         refine: suspend (MusicSource, SourceStream) -> SourceStream? = { _, stream -> stream },
         timeoutMs: Long? = null,
         settleAfter: ((StreamFormat) -> Boolean)? = null,
+        preferRequestedTier: Boolean = false,
         accept: (MusicSource, SourceStream) -> Boolean = { _, _ -> true },
     ): Pair<MusicSource, SourceStream>? = coroutineScope {
         val until = timeoutMs?.let { System.nanoTime() + it * 1_000_000 }
@@ -1148,6 +1167,7 @@ object SourceResolver {
                         driftSec,
                         lengthLater,
                         checkFileLength,
+                        deadlineNs = until,
                     )?.let { refine(source, it) }
                     source to stream
                 }
@@ -1189,7 +1209,13 @@ object SourceResolver {
                 // playing, and its caller explicitly requested every source's
                 // patient result. Let every source finish so a fast lower tier
                 // cannot cancel a later, better rendition.
-                if (best != null && !waitForAll) break
+                val currentBest = best
+                if (currentBest != null && !waitForAll) {
+                    val format = currentBest.second.format
+                    val waitingForLossless = preferRequestedTier && request is StreamRequest.Lossless &&
+                        format.isLossless != true && !format.isDolbyAtmos
+                    if (!waitingForLossless) break
+                }
                 if (settledUntil == null && best?.second?.format?.let { settleAfter?.invoke(it) } == true) {
                     settledUntil = System.nanoTime() + UPGRADE_SETTLE_GRACE_MS * 1_000_000
                 }
@@ -1199,6 +1225,30 @@ object SourceResolver {
         }
         best
     }
+
+    private data class LookupQuery(val query: String, val hints: TrackMatcher.Target?)
+
+    /**
+     * The first HTTP add-on search gets the recording metadata. If it misses,
+     * use the exact same free-text protocol as the Addons tab, including the
+     * artist-free query. Repeating raw title/artist hints on every retry
+     * defeats the reason TrackMatcher generated those alternative queries.
+     * Lookup-only integrations receive the identified recording once.
+     */
+    private fun lookupQueries(source: MusicSource, target: TrackMatcher.Target): List<LookupQuery> {
+        val queries = TrackMatcher.queries(target)
+        val first = queries.firstOrNull() ?: return emptyList()
+        return when {
+            !source.kind.supportsFreeTextSearch -> listOf(LookupQuery(first, target))
+            source.kind == SourceKind.ADDON ->
+                listOf(LookupQuery(first, target)) + queries.map { LookupQuery(it, null) }
+            else -> queries.map { LookupQuery(it, target) }
+        }
+    }
+
+    private fun matchLimit(source: MusicSource): Int =
+        if (source.kind.isAddonSearchSource && source.kind.supportsFreeTextSearch) ADDON_MATCH_CANDIDATES
+        else MATCH_CANDIDATES
 
     /**
      * Searches [source] for the recording in [target] and streams it if one of
@@ -1242,22 +1292,37 @@ object SourceResolver {
         driftSec: Int = UPGRADE_DRIFT_SEC,
         lengthLater: (suspend () -> Int?)? = null,
         checkFileLength: Boolean = false,
+        deadlineNs: Long? = null,
     ): SourceStream? {
         var matchOn = target
+        // A recording-lookup extension needs the resolved duration in its
+        // synthetic row itself. Its search is not an independent text query.
+        if (!source.kind.supportsFreeTextSearch && matchOn.durationSec == null && lengthLater != null) {
+            lengthLater()?.let { matchOn = matchOn.copy(durationSec = it) }
+        }
         val attemptedRows = mutableSetOf<String>()
-        for (query in TrackMatcher.queries(target)) {
+        val seekLossless = request is StreamRequest.Lossless && source.kind.canServeLossless &&
+            (waitForAll || strictLength)
+        var fallback: SourceStream? = null
+        var searchFailed = false
+        var identifiedAnswer = false
+
+        suspend fun tryQuery(lookup: LookupQuery): SourceStream? {
             val candidates = attempt(source) {
                 source.search(
-                    query,
-                    limit = MATCH_CANDIDATES,
+                    lookup.query,
+                    limit = matchLimit(source),
                     waitForAll = waitForAll,
                     // The search and the stream are one question here: a
                     // catalogue that files its rows by tier should describe
                     // them at the tier this is about to ask for.
                     request = request,
-                    target = target,
+                    target = lookup.hints,
                 )
-            } ?: return null
+            } ?: run {
+                searchFailed = true
+                return null
+            }
             // A runtime the queue row never carried, looked up beside the
             // search by the caller and asked for only now that the search has
             // answered — so waiting on it costs the difference, if any, and
@@ -1270,7 +1335,7 @@ object SourceResolver {
             val strict = strictLength && matchOn.durationSec != null
             var matches = TrackMatcher.ranked(candidates, matchOn)
             if (requireSharedArtist) {
-                matches = matches.filter { TrackMatcher.sharesArtist(matchOn.artist, it.artist) }
+                matches = matches.filter { TrackMatcher.hasCorroboratedCredit(matchOn, it) }
             }
             // JioSaavn can return different audio under the same title and
             // artist on different releases. With no album on the requested
@@ -1287,7 +1352,7 @@ object SourceResolver {
                         TAG,
                         "${source.displayName} returned conflicting albums for '${matchOn.title}'; refusing to guess",
                     )
-                    continue
+                    return null
                 }
                 TrackLog.d(
                     TAG,
@@ -1304,7 +1369,9 @@ object SourceResolver {
             // on their device under the name of the track they asked for.
             if (strict) {
                 val (sameLength, otherLength) = matches.partition {
-                    TrackMatcher.withinSeconds(it, matchOn, driftSec)
+                    TrackMatcher.withinSeconds(it, matchOn, driftSec) ||
+                        (TrackMatcher.secondsOf(it.durationText) == null &&
+                            TrackMatcher.sameIsrc(matchOn, it))
                 }
                 // Named rather than dropped silently: a copy refused for its
                 // length reads in the log exactly like a source that never had
@@ -1319,7 +1386,13 @@ object SourceResolver {
                 }
                 matches = sameLength
             }
-            if (matches.isEmpty()) continue
+            if (matches.isEmpty()) {
+                if (candidates.isNotEmpty()) TrackLog.d(
+                    TAG, "${source.displayName}: ${candidates.size} search row(s) but no verified match " +
+                        "for '${matchOn.title}' (metadata hints=${lookup.hints != null})",
+                )
+                return null
+            }
             val unattempted = matches.filterNot { it.videoId in attemptedRows }.distinctBy { it.videoId }
             val identified = unattempted.filter { TrackMatcher.sameIsrc(matchOn, it) }
             // A known same recording outranks a higher-quality metadata-only
@@ -1342,10 +1415,37 @@ object SourceResolver {
                     compareRows = waitForAll,
                     checkFileLength = checkFileLength,
                 )
-                if (stream != null) return stream
+                if (stream != null) {
+                    identifiedAnswer = batch === identified
+                    return stream
+                }
             }
+            return null
         }
-        return null
+
+        for (lookup in lookupQueries(source, matchOn)) {
+            searchFailed = false
+            identifiedAnswer = false
+            // If a playable floor is already held, the optional retry must
+            // finish before the enclosing race's deadline, leaving time for
+            // the result to be delivered instead of losing that floor too.
+            val remaining = deadlineNs?.let { remainingMs(it) - FALLBACK_DELIVERY_MARGIN_MS }
+            if (remaining != null && remaining <= 0L && fallback != null) break
+            val stream = if (fallback != null && remaining != null) {
+                withTimeoutOrNull(remaining) { tryQuery(lookup) }
+            } else tryQuery(lookup)
+            if (stream != null) {
+                if (!seekLossless || stream.format.isLossless == true || stream.format.isDolbyAtmos ||
+                    identifiedAnswer
+                ) return stream
+                fallback = betterOf(fallback, stream)
+            }
+            // A hint-specific failure can be an unsupported API parameter.
+            // A failed ordinary query is a provider failure, not a reason
+            // to repeatedly hit it with variations.
+            if (searchFailed && !(source.kind == SourceKind.ADDON && lookup.hints != null)) break
+        }
+        return fallback
     }
 
     /**
@@ -1473,17 +1573,36 @@ object SourceResolver {
             }
             val trackId = SourceRegistry.parseTrackKey(match.videoId)?.second ?: match.videoId
             if (!attemptedRows.add(match.videoId)) continue
-            val opened = attempt(source) { source.stream(trackId, request) } ?: continue
+            val opened = attempt(source) {
+                if (source is AddonSource) {
+                    // A manually selected stereo row already does this. The
+                    // automatic route should not inherit an addon's Atmos
+                    // default when the listener/device does not want it.
+                    source.stream(trackId, request, stereoOnly = !atmosWanted())
+                } else source.stream(trackId, request)
+            } ?: continue
             // The row this URL came from knows how long the recording is; the
             // URL itself doesn't. Carried along so a caller swapping this into
             // a track already playing can check it — see [SourceStream.durationSec].
             val rowDuration = TrackMatcher.secondsOf(match.durationText)
             // Keep the actual details response runtime when available: the
             // search row must not overwrite contradictory evidence.
-            val stream = opened.copy(
+            var stream = opened.copy(
                 durationSec = opened.durationSec ?: rowDuration,
                 sourceConfigId = source.configId,
             )
+            // Only the patient/direct path spends another round trip, and
+            // only for an HTTP addon row that explicitly advertised lossless.
+            // A generic MP4/unknown MIME is not proof of FLAC.
+            if (source is AddonSource && wantsLossless &&
+                (compareRows || checkFileLength) &&
+                match.sourceQuality == ModuleSource.LOSSLESS && stream.format.isLossless == null
+            ) {
+                val codec = withTimeoutOrNull(LOSSLESS_MIME_PROBE_MS) {
+                    StreamLengthProbe.reportedLosslessCodec(stream)
+                }
+                if (codec != null) stream = stream.copy(format = stream.format.copy(codec = codec))
+            }
             if (strictDurationSlackSec != null &&
                 !sameRecordingAs(stream.durationSec, target.durationSec, strictDurationSlackSec)) {
                 continue
@@ -1514,7 +1633,13 @@ object SourceResolver {
                 // offers 160. Keep the good fallback while checking it.
                 continue
             }
-            if (!wantsLossless || served.isLossless == true || served.isDolbyAtmos || served.statesNothingLossy) {
+            if (wantsLossless && served.statesNothingLossy) {
+                // An unspecified stream may play, but it must not prevent a
+                // later confirmed FLAC/ALAC from being considered.
+                settleFor = betterOf(settleFor, stream)
+                continue
+            }
+            if (!wantsLossless || served.isLossless == true || served.isDolbyAtmos) {
                 TrackLog.d(
                     TAG,
                     "${source.displayName} matched '${match.title}' by '${match.artist}' " +
@@ -1662,6 +1787,11 @@ object SourceResolver {
      * somewhere, and the extra rows cost one response body, not one request.
      */
     private const val MATCH_CANDIDATES = 15
+    // Manual Addons search displays 20 rows; score at least as many rather
+    // than truncating away a valid result before identity checks.
+    private const val ADDON_MATCH_CANDIDATES = 25
+    private const val FALLBACK_DELIVERY_MARGIN_MS = 100L
+    private const val LOSSLESS_MIME_PROBE_MS = 1_200L
 
     /**
      * How many of the matching rows are worth actually opening.

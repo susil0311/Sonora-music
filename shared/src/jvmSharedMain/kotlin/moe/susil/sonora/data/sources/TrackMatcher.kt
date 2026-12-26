@@ -205,7 +205,7 @@ object TrackMatcher {
             // stream URLs while a correct lossy result waits to be returned.
             .let { scored ->
                 val credited = scored.filter { (candidate, _) ->
-                    artistScore(target.artist, candidate.artist) != null || sameIsrc(target, candidate)
+                    artistScore(target.artist, candidate.artist) != null || hasCorroboratedCredit(target, candidate)
                 }
                 credited.ifEmpty { scored }
             }
@@ -299,6 +299,30 @@ object TrackMatcher {
     fun sameIsrc(target: Target, candidate: Song): Boolean {
         val expected = normalizedIsrc(target.isrc) ?: return false
         return expected == normalizedIsrc(candidate.isrc)
+    }
+
+    /**
+     * The strict playback route normally requires a common artist. A shared
+     * recording ID is stronger, and soundtrack catalogues may list a composer
+     * on one side and a singer on the other. For that latter case require the
+     * exact canonical title, same known release and a two-second runtime match.
+     * A title and runtime alone are not enough to substitute an unrelated cover.
+     */
+    fun hasCorroboratedCredit(target: Target, candidate: Song): Boolean {
+        if (sameIsrc(target, candidate)) return true
+        if (sharesArtist(target.artist, candidate.artist)) return true
+        if (target.artist.isBlank() || candidate.artist.isBlank() || target.isVideo) return false
+        val expectedCode = normalizedIsrc(target.isrc)
+        val candidateCode = normalizedIsrc(candidate.isrc)
+        if (expectedCode != null && candidateCode != null && expectedCode != candidateCode) return false
+        val expectedAlbum = albumKey(target.album) ?: return false
+        if (expectedAlbum != albumKey(candidate.albumName)) return false
+        val wanted = parseTitle(target.title, target.artist)
+        val got = parseTitle(candidate.title, candidate.artist)
+        return wanted.core.isNotBlank() && wanted.core == got.core &&
+            versionsMatch(wanted, got, target, candidate) &&
+            explicitScore(target.isExplicit, candidate.isExplicit) != null &&
+            withinSeconds(candidate, target, CREDIT_OVERRIDE_SEC)
     }
 
     /** A track-level version is stronger than its album's packaging. */

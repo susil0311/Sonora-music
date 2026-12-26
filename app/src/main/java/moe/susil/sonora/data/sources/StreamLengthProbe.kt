@@ -36,9 +36,29 @@ internal object StreamLengthProbe {
      * `Content-Range`. A server that ignores the range answers 200 with the
      * whole file's `Content-Length`; the body is closed unread.
      */
-    private data class Probe(val rejected: Boolean, val bytes: Long? = null)
+    private data class Probe(
+        val rejected: Boolean,
+        val bytes: Long? = null,
+        val contentType: String? = null,
+    )
 
     suspend fun bytesOf(stream: SourceStream): Long? = probe(stream).bytes
+
+    /**
+     * A bare, extensionless URL is common in add-ons. If a row advertised a
+     * lossless rendition but the stream response does not identify the codec,
+     * ask for its explicit MIME type before rejecting it as unmeasurable.
+     * The playback audition still verifies the decoder format and duration.
+     */
+    suspend fun reportedLosslessCodec(stream: SourceStream): String? =
+        probe(stream).takeUnless { it.rejected }?.contentType?.let(::losslessCodecFromMime)
+
+    internal fun losslessCodecFromMime(contentType: String?): String? =
+        when (contentType?.substringBefore(';')?.trim()?.lowercase(java.util.Locale.ROOT)) {
+            "audio/flac", "audio/x-flac", "application/x-flac" -> "flac"
+            "audio/alac", "audio/x-alac" -> "alac"
+            else -> null
+        }
 
     private suspend fun probe(stream: SourceStream): Probe {
         val request = try {
@@ -77,7 +97,7 @@ internal object StreamLengthProbe {
                                     200 -> it.header("Content-Length")?.toLongOrNull()
                                     else -> null
                                 }?.takeIf { size -> size > 0 }
-                                Probe(rejected = false, bytes = bytes)
+                                Probe(rejected = false, bytes = bytes, contentType = contentType)
                             }
                         }
                     } catch (_: Exception) {
