@@ -32,8 +32,10 @@ internal object LockScreenController {
      * not unlocked since. Holds it down for the rest of this lock, so waking
      * the screen again doesn't put back what they just put away.
      */
-    @Volatile
-    var dismissedWhileLocked: Boolean = false
+    private val launchPolicy = LockScreenLaunchPolicy()
+    var dismissedWhileLocked: Boolean
+        get() = launchPolicy.dismissed
+        set(value) { launchPolicy.dismissed = value }
 
     /** The lock screen player's lyrics were up when it last closed; they come back up with it. */
     @Volatile
@@ -43,20 +45,24 @@ internal object LockScreenController {
         AppSettings.lockScreenPlayer.value && !ListenTogether.state.value.controlsLocked && LockScreenAccess.granted(context)
 
     fun onScreenOff(context: Context, playing: Boolean) {
-        dismissedWhileLocked = false
-        if (!playing || !wanted(context)) return
+        // Screen-off is not an unlock: the user may simply be turning the
+        // display off after dismissing our player. Keep that choice until the
+        // keyguard has actually opened (or we can observe it already open).
+        val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        launchPolicy.onScreenOff(keyguard?.isKeyguardLocked)
+        if (!launchPolicy.shouldLaunch(playing, isVisible, allowed = true) || !wanted(context)) return
         launch(context)
     }
 
     fun onScreenOn(context: Context, playing: Boolean) {
-        if (!playing || dismissedWhileLocked || isVisible || !wanted(context)) return
+        if (!launchPolicy.shouldLaunch(playing, isVisible, allowed = true) || !wanted(context)) return
         val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         if (keyguard?.isKeyguardLocked != true) return
         launch(context)
     }
 
     fun onUserPresent() {
-        dismissedWhileLocked = false
+        launchPolicy.onUserPresent()
     }
 
     private fun launch(context: Context) {

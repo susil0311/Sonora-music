@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -48,20 +49,36 @@ class LockScreenActivity : ComponentActivity() {
     private var unlockCancels by mutableIntStateOf(0)
 
     private var torchOn by mutableStateOf(false)
+    private var torchAvailable by mutableStateOf(false)
+    private var screenInteractive by mutableStateOf(false)
+    private var resumed by mutableStateOf(false)
+    private var unlockInProgress = false
+    private var onUnlockedAction: (() -> Unit)? = null
     private var torchCamera: String? = null
     private val cameraManager by lazy { getSystemService(CAMERA_SERVICE) as? CameraManager }
     private val torchCallback = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
-            if (cameraId == torchCamera) torchOn = enabled
+            if (cameraId == torchCamera) {
+                torchOn = enabled
+                torchAvailable = true
+            }
+        }
+
+        override fun onTorchModeUnavailable(cameraId: String) {
+            if (cameraId == torchCamera) {
+                torchOn = false
+                torchAvailable = false
+            }
         }
     }
 
     private var receiverRegistered = false
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_USER_PRESENT) {
-                LockScreenController.onUserPresent()
-                finishQuietly()
+            when (intent.action) {
+                Intent.ACTION_USER_PRESENT -> completeUnlock()
+                Intent.ACTION_SCREEN_ON -> screenInteractive = true
+                Intent.ACTION_SCREEN_OFF -> screenInteractive = false
             }
         }
     }
@@ -88,21 +105,31 @@ class LockScreenActivity : ComponentActivity() {
 
         // Already unlocked by the time it got here (a lock that waits a few
         // seconds, or a fast fingerprint): nothing to stand over.
-        if (!keyguardLocked()) {
+        if (!keyguardLocked() || !AppSettings.lockScreenPlayer.value ||
+            ListenTogether.state.value.controlsLocked || !LockScreenAccess.granted(this)) {
             finishQuietly()
             return
         }
 
+        screenInteractive = (getSystemService(POWER_SERVICE) as? PowerManager)?.isInteractive == true
         ContextCompat.registerReceiver(
             this,
             unlockReceiver,
-            IntentFilter(Intent.ACTION_USER_PRESENT),
+            IntentFilter(Intent.ACTION_USER_PRESENT).apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         receiverRegistered = true
-        torchCamera = findTorchCamera()
-        if (torchCamera != null) {
-            cameraManager?.registerTorchCallback(torchCallback, Handler(Looper.getMainLooper()))
+        if (AppSettings.lockScreenQuickActions.value) {
+            torchCamera = findTorchCamera()
+            if (torchCamera != null) {
+                runCatching {
+                    cameraManager?.registerTorchCallback(torchCallback, Handler(Looper.getMainLooper()))
+                    torchAvailable = true
+                }.onFailure { torchCamera = null }
+            }
         }
 
         setContent {
@@ -124,10 +151,12 @@ class LockScreenActivity : ComponentActivity() {
                     unlockCancels = unlockCancels,
                     onUnlock = ::requestUnlock,
                     quickActions = quickActions,
-                    torchAvailable = torchCamera != null,
+                    torchAvailable = torchAvailable,
                     torchOn = torchOn,
+                    screenActive = screenInteractive && resumed,
                     onToggleTorch = ::toggleTorch,
                     onOpenApp = ::openApp,
+                    onSessionGone = ::finishQuietly,
                 )
             }
         }
@@ -135,12 +164,20 @@ class LockScreenActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        LockScreenController.isVisible = true
+        LockScreenController.isVisible = !isFinishing
     }
 
     override fun onResume() {
         super.onResume()
-        if (!keyguardLocked()) finishQuietly()
+        resumed = true
+        if (!keyguardLocked()) completeUnlock()
+        else if (!AppSettings.lockScreenPlayer.value || ListenTogether.state.value.controlsLocked ||
+            !LockScreenAccess.granted(this)) finishQuietly()
+    }
+
+    override fun onPause() {
+        resumed = false
+        super.onPause()
     }
 
     override fun onStop() {
@@ -171,8 +208,7 @@ class LockScreenActivity : ComponentActivity() {
 
     /**
      * The Sonora button: unlocks as the swipe does, then opens the app.
-     * Where the keyguard won't step aside for this window, the app is started
-     * anyway — it waits behind the system lock screen until that is unlocked.
+     * The app opens only after the system confirms that the keyguard is gone.
      */
     private fun openApp() {
         val launch = packageManager.getLaunchIntentForPackage(packageName)
@@ -182,37 +218,61 @@ class LockScreenActivity : ComponentActivity() {
     }
 
     private fun requestUnlock(then: (() -> Unit)?) {
+        if (unlockInProgress || isFinishing || isDestroyed) return
         val keyguard = getSystemService(KEYGUARD_SERVICE) as? KeyguardManager
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1 || keyguard == null || !keyguard.isKeyguardLocked) {
-            then?.invoke()
+        onUnlockedAction = then
+        if (keyguard?.isKeyguardLocked == false) {
+            completeUnlock()
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || keyguard == null) {
             dismissToSystemLockScreen()
             return
         }
-        keyguard.requestDismissKeyguard(
-            this,
-            object : KeyguardManager.KeyguardDismissCallback() {
-                override fun onDismissSucceeded() {
-                    LockScreenController.onUserPresent()
-                    then?.invoke()
-                    finishQuietly()
-                }
+        unlockInProgress = true
+        try {
+            keyguard.requestDismissKeyguard(
+                this,
+                object : KeyguardManager.KeyguardDismissCallback() {
+                    override fun onDismissSucceeded() {
+                        completeUnlock()
+                    }
 
-                override fun onDismissCancelled() {
-                    unlockCancels++
-                }
+                    override fun onDismissCancelled() {
+                        unlockInProgress = false
+                        onUnlockedAction = null
+                        unlockCancels++
+                    }
 
-                override fun onDismissError() {
-                    // Some ROMs refuse to dismiss from an activity over the
-                    // keyguard at all. Their own lock screen is the way in.
-                    then?.invoke()
-                    dismissToSystemLockScreen()
-                }
-            },
-        )
+                    override fun onDismissError() {
+                        // The system lock screen remains in charge on ROMs that
+                        // do not allow the request.
+                        dismissToSystemLockScreen()
+                    }
+                },
+            )
+        } catch (_: SecurityException) {
+            dismissToSystemLockScreen()
+        } catch (_: IllegalStateException) {
+            dismissToSystemLockScreen()
+        }
+    }
+
+    private fun completeUnlock() {
+        // Never open the app if the keyguard manager cannot confirm unlock.
+        if ((getSystemService(KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked != false) return
+        LockScreenController.onUserPresent()
+        unlockInProgress = false
+        val action = onUnlockedAction
+        onUnlockedAction = null
+        action?.invoke()
+        finishQuietly()
     }
 
     private fun dismissToSystemLockScreen() {
-        LockScreenController.dismissedWhileLocked = true
+        unlockInProgress = false
+        onUnlockedAction = null
+        LockScreenController.dismissedWhileLocked = keyguardLocked()
         finishQuietly()
     }
 
@@ -226,8 +286,9 @@ class LockScreenActivity : ComponentActivity() {
     }.getOrNull()
 
     private fun toggleTorch() {
-        val id = torchCamera ?: return
+        val id = torchCamera?.takeIf { torchAvailable } ?: return
         runCatching { cameraManager?.setTorchMode(id, !torchOn) }
+            .onFailure { torchAvailable = false }
     }
 
     private fun finishQuietly() {

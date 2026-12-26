@@ -23,6 +23,9 @@ import moe.susil.sonora.data.model.LikeStatus
 import moe.susil.sonora.data.model.PlaylistMove
 import moe.susil.sonora.data.model.PlaylistPrivacy
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -42,6 +45,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.Locale
@@ -115,10 +119,19 @@ object Innertube {
 
     private const val TAG = "Sonora"
 
+    // Serialize short in-memory session transitions, never network I/O.
+    private val sessionStateLock = Any()
+    private var sessionGeneration = 0L
+    private var nextScopeAttemptNs = 0L
+    internal val sessionEpoch: Long get() = synchronized(sessionStateLock) { sessionGeneration }
+
     /** Session cookie captured by the login WebView; null = browse as guest. */
+    @Volatile
     var cookie: String? = null
-        set(value) {
+        set(value) = synchronized(sessionStateLock) {
             if (field != value) {
+                sessionGeneration++
+                nextScopeAttemptNs = 0L
                 // Both belong to the session that just left. A scope kept across
                 // a sign-in would credit the new account's plays to the old one,
                 // and a visitor id minted under the old session is not bound to
@@ -171,17 +184,24 @@ object Innertube {
      *   since an id can be burned while the session around it is fine.
      */
     suspend fun ensureVisitorData(refresh: Boolean = false): String? {
+        val before = sessionEpoch
         if (!refresh && visitorData != null) return visitorData
-        runCatching { fetchVisitorData() }
-            .onFailure { Log.w(TAG, "could not mint a visitor id: ${it.message}") }
-            .getOrNull()
-            ?.let {
-                if (refresh || !visitorDataIsSessionBound) {
-                    visitorData = it
-                    visitorDataIsSessionBound = false
-                }
+        val fresh = try {
+            fetchVisitorData()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "could not read visitor context: ${e.javaClass.simpleName}")
+            null
+        }
+        return synchronized(sessionStateLock) {
+            if (sessionGeneration != before) return@synchronized null
+            if (fresh != null && (refresh || !visitorDataIsSessionBound)) {
+                visitorData = fresh
+                visitorDataIsSessionBound = false
             }
-        return visitorData
+            visitorData
+        }
     }
 
     /**
@@ -242,6 +262,7 @@ object Innertube {
         val pageId: String?,
         val authUser: String,
         val clientVersion: String?,
+        val sessionVisitorData: String? = null,
     )
 
     @Volatile
@@ -284,17 +305,47 @@ object Innertube {
      * first request, which would make every earlier key look like another account.
      */
     val identity: String?
-        get() = cookie?.let { c -> channelOverride?.let { "$c|${it.pageId}|${it.dataSyncId}" } ?: c }
+        get() = synchronized(sessionStateLock) {
+            cookie?.let { c -> channelOverride?.let { "$c|${it.pageId}|${it.dataSyncId}" } ?: c }
+        }
+
+    private data class RequestSession(
+        val generation: Long,
+        val cookie: String?,
+        val scope: SessionScope?,
+        val channel: ChannelSelection?,
+        val visitor: String?,
+        val visitorSessionBound: Boolean,
+    )
+
+    private fun requestSession(): RequestSession = synchronized(sessionStateLock) {
+        RequestSession(sessionGeneration, cookie, scope, channelOverride, visitorData, visitorDataIsSessionBound)
+    }
+
+    private fun requireCurrent(generation: Long) {
+        if (sessionEpoch != generation) throw CancellationException("YouTube Music session changed")
+    }
 
     /**
      * Act as this channel from now on; both null goes back to the shell's
      * default. Takes effect on the next request — nothing is cached from it.
      */
     fun selectChannel(pageId: String?, dataSyncId: String?, authUser: String? = null) {
-        channelOverride = if (pageId == null && dataSyncId == null) {
-            null
-        } else {
-            ChannelSelection(pageId, dataSyncId, authUser)
+        synchronized(sessionStateLock) {
+            val current = channelOverride
+            val next = if (pageId == null && dataSyncId == null) null else ChannelSelection(pageId, dataSyncId, authUser)
+            if (current?.pageId != next?.pageId || current?.dataSyncId != next?.dataSyncId ||
+                current?.authUser != next?.authUser) {
+                sessionGeneration++
+                channelOverride = next
+                // A visitor attached to the previous profile is not suitable
+                // as a guest search or the new profile's context.
+                if (visitorDataIsSessionBound) {
+                    visitorData = null
+                    visitorDataIsSessionBound = false
+                }
+                nextScopeAttemptNs = 0L
+            }
         }
         Log.d(
             TAG,
@@ -328,19 +379,34 @@ object Innertube {
         visitorData: String?,
         clientVersion: String?,
         loggedIn: Boolean,
-    ) {
+    ) = synchronized(sessionStateLock) {
         val version = clientVersion ?: scope?.clientVersion
         if (!loggedIn) {
             Log.w(TAG, "captured page was signed out; not scoping requests to it")
+            if (scope?.pageId != null || scope?.dataSyncId != null || visitorDataIsSessionBound) sessionGeneration++
             scope = version?.let { SessionScope(null, null, "0", it) }
-            return
+            if (visitorDataIsSessionBound) {
+                this.visitorData = null
+                visitorDataIsSessionBound = false
+            }
+            return@synchronized
         }
-        scope = SessionScope(
+        val adopted = SessionScope(
             dataSyncId = dataSyncId?.takeIf { it.isNotBlank() },
             pageId = pageId?.takeIf { it.isNotBlank() },
             authUser = authUser?.takeIf { it.isNotBlank() } ?: "0",
             clientVersion = version,
         )
+        val previous = scope
+        if (previous != null && (previous.pageId != adopted.pageId ||
+            previous.dataSyncId != adopted.dataSyncId || previous.authUser != adopted.authUser)) {
+            sessionGeneration++
+            if (visitorDataIsSessionBound) {
+                this.visitorData = null
+                visitorDataIsSessionBound = false
+            }
+        }
+        scope = adopted
         // The page's own visitor id, bound to this session — strictly better
         // than the anonymous one [fetchVisitorData] mints. See [visitorData].
         visitorData?.takeIf { it.isNotBlank() }?.let {
@@ -351,8 +417,8 @@ object Innertube {
     }
 
     /** The brand channel to send, chosen one first. */
-    private fun pageIdFor(session: SessionScope?): String? =
-        (channelOverride ?: return session?.pageId).pageId
+    private fun pageIdFor(session: SessionScope?, selected: ChannelSelection? = channelOverride): String? =
+        (selected ?: return session?.pageId).pageId
 
     /**
      * The account to send as `onBehalfOfUser`, chosen one first.
@@ -362,12 +428,12 @@ object Innertube {
      * channel's [pageId] describes an account/page combination that doesn't
      * exist.
      */
-    private fun dataSyncIdFor(session: SessionScope?): String? =
-        (channelOverride ?: return session?.dataSyncId).dataSyncId
+    private fun dataSyncIdFor(session: SessionScope?, selected: ChannelSelection? = channelOverride): String? =
+        (selected ?: return session?.dataSyncId).dataSyncId
 
     /** Which account in the cookie jar, chosen channel's first. */
-    private fun authUserFor(session: SessionScope?): String =
-        channelOverride?.authUser ?: session?.authUser ?: "0"
+    private fun authUserFor(session: SessionScope?, selected: ChannelSelection? = channelOverride): String =
+        selected?.authUser ?: session?.authUser ?: "0"
 
     /**
      * The WEB_REMIX version to claim, live if the shell has been read.
@@ -389,43 +455,56 @@ object Innertube {
      * [SessionScope.dataSyncId] — see that field.
      */
     suspend fun ensureSessionScope() {
-        val session = cookie ?: return
-        if (scope != null) return
+        val initial = requestSession()
+        val session = initial.cookie ?: return
+        if (initial.scope != null) return
         scopeLock.withLock {
-            if (scope != null || cookie != session) return
-            runCatching { fetchSessionScope(session) }
-                .onFailure { Log.w(TAG, "could not read the session scope: ${it.message}") }
-                .getOrNull()
-                ?.let { fresh ->
-                    // A login/profile switch can happen while the shell is in
-                    // flight. Never install the old cookie's answer under the
-                    // new one: that is a guaranteed 401 and, worse, can credit
-                    // a play to the profile that just left.
-                    if (cookie != session) {
-                        Log.d(TAG, "discarding a session scope from an account that is no longer active")
-                        return@let
-                    }
-                    scope = fresh
-                    channelOverride?.let { selected ->
-                        if (selected.pageId != fresh.pageId || selected.dataSyncId != fresh.dataSyncId) {
-                            Log.w(TAG, "server shell identity differs from selected profile; retaining override")
-                        }
-                    }
-                    Log.d(
-                        TAG,
-                        "session scope: authUser=${fresh.authUser} " +
-                            "pageId=${fresh.pageId ?: "none"} " +
-                            "dataSyncId=${if (fresh.dataSyncId != null) "present" else "none"} " +
-                            "cver=${fresh.clientVersion ?: WEB_REMIX_VERSION}",
-                    )
+            val shouldFetch = synchronized(sessionStateLock) {
+                sessionGeneration == initial.generation && scope == null &&
+                    (nextScopeAttemptNs == 0L || System.nanoTime() - nextScopeAttemptNs >= 0L)
+            }
+            if (!shouldFetch) return
+            val fresh = try {
+                fetchSessionScope(session)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "could not read session context: ${e.javaClass.simpleName}")
+                null
+            }
+            synchronized(sessionStateLock) {
+                // A cookie/profile change or a more authoritative adopted
+                // browser scope wins over this earlier request.
+                if (sessionGeneration != initial.generation || scope != null) return@synchronized
+                if (fresh == null) {
+                    // Avoid queuing another shell fetch behind every Home,
+                    // Library or search request when connectivity is poor.
+                    nextScopeAttemptNs = System.nanoTime() + 15_000_000_000L
+                    return@synchronized
                 }
+                scope = fresh
+                nextScopeAttemptNs = 0L
+                fresh.sessionVisitorData?.let {
+                    visitorData = it
+                    visitorDataIsSessionBound = true
+                }
+                Log.d(TAG, "session context ready")
+            }
         }
     }
 
     /** Re-read request context once after an authenticated rejection. */
     suspend fun refreshSessionScope() {
         if (cookie == null) return
-        scopeLock.withLock { scope = null }
+        val generation = sessionEpoch
+        scopeLock.withLock {
+            synchronized(sessionStateLock) {
+                if (sessionGeneration != generation) return
+                scope = null
+                nextScopeAttemptNs = 0L
+            }
+        }
+        requireCurrent(generation)
         ensureSessionScope()
     }
 
@@ -439,6 +518,11 @@ object Innertube {
      */
     private suspend fun fetchSessionScope(session: String): SessionScope? {
         val html = client.get("$MUSIC_ORIGIN/") {
+            timeout {
+                requestTimeoutMillis = 6_000
+                connectTimeoutMillis = 4_000
+                socketTimeoutMillis = 5_000
+            }
             header("User-Agent", WEB_USER_AGENT)
             header("Accept-Language", acceptLanguageHeader)
             header("Cookie", session)
@@ -468,14 +552,8 @@ object Innertube {
         // pings are attributed against the visitor the player response was
         // issued to, so a signed-in play reported under an anonymous id is a
         // play reported about nobody.
-        CONFIG_VISITOR_DATA.find(html)?.groupValues?.get(1)
-            ?.takeIf { it.isNotBlank() }
-            ?.let {
-                visitorData = it
-                visitorDataIsSessionBound = true
-            }
-
-        return SessionScope(dataSyncId, pageId, authUser ?: "0", clientVersion)
+        val visitor = CONFIG_VISITOR_DATA.find(html)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
+        return SessionScope(dataSyncId, pageId, authUser ?: "0", clientVersion, visitor)
     }
 
     private val CONFIG_LOGGED_IN = Regex(""""LOGGED_IN"\s*:\s*(true|false)""")
@@ -491,9 +569,17 @@ object Innertube {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    private val client = HttpClient(OkHttp) {
-        // Same OkHttp instance ExoPlayer streams through — see Http.
-        engine { preconfigured = moe.susil.sonora.data.Http.client }
+    private val client = createClient(retryTransport = true)
+    private val mutationClient by lazy { createClient(retryTransport = false) }
+
+    private fun createClient(retryTransport: Boolean) = HttpClient(OkHttp) {
+        // Read requests can recover from a stale connection. A mutation may
+        // already have reached the server, so do not replay it at either layer.
+        engine {
+            val shared = moe.susil.sonora.data.Http.client
+            preconfigured = if (retryTransport) shared else shared.newBuilder()
+                .retryOnConnectionFailure(false).build()
+        }
         install(ContentNegotiation) { json(json) }
         // Without this the only bound is OkHttp's own read timeout, and the
         // failure it raises reads as "Socket timeout has expired […]
@@ -523,7 +609,7 @@ object Innertube {
      * user has typed past stops here instead of retrying on behalf of a query
      * nobody is waiting for.
      */
-    private suspend fun <T> withRetry(attempts: Int = 3, block: suspend () -> T): T {
+    private suspend fun <T> withRetry(attempts: Int = 2, block: suspend () -> T): T {
         var backoff = 500L
         repeat(attempts - 1) {
             try {
@@ -541,8 +627,11 @@ object Innertube {
                 // the caller move to the next one.
                 Log.d(TAG, "not retrying, request timed out: ${e.message}")
                 throw e
+            } catch (e: InterruptedIOException) {
+                throw e
             } catch (e: IOException) {
-                Log.d(TAG, "retrying: ${e.message}")
+                currentCoroutineContext().ensureActive()
+                Log.d(TAG, "retrying metadata transport: ${e.javaClass.simpleName}")
             }
             delay(backoff)
             backoff *= 2
@@ -629,24 +718,28 @@ object Innertube {
      * rather than being handed to the JSON reader as-is.
      */
     suspend fun accountSwitcher(): JsonObject {
+        val generation = sessionEpoch
         requireSession()
         ensureSessionScope()
-        val session = scope
+        val snapshot = requestSession()
+        requireCurrent(generation)
         val text = withRetry {
+            requireCurrent(generation)
             client.get("$YOUTUBE_ORIGIN/getAccountSwitcherEndpoint") {
                 header("User-Agent", WEB_USER_AGENT)
                 header("Accept-Language", acceptLanguageHeader)
                 header("X-Origin", YOUTUBE_ORIGIN)
                 header("Referer", "$YOUTUBE_ORIGIN/")
-                cookie?.let { c ->
+                snapshot.cookie?.let { c ->
                     header("Cookie", c)
-                    header("X-Goog-AuthUser", authUserFor(session))
+                    header("X-Goog-AuthUser", authUserFor(snapshot.scope, snapshot.channel))
                     sapisidFrom(c)?.let {
                         header("Authorization", sapisidHash(it, YOUTUBE_ORIGIN))
                     }
                 }
             }.bodyAsText()
         }
+        requireCurrent(generation)
         val body = text.substringAfter(")]}'", text).trim()
         return json.parseToJsonElement(body).jsonObject
     }
@@ -755,7 +848,7 @@ object Innertube {
      * it affordable per keystroke where a search is not.
      */
     suspend fun searchSuggestions(input: String): JsonObject =
-        postMusic("music/get_search_suggestions", region = searchRegion) {
+        postMusicAnonymous("music/get_search_suggestions", region = searchRegion) {
             put("input", input)
         }
 
@@ -1218,6 +1311,12 @@ object Innertube {
 
     // ---- Request plumbing ---------------------------------------------------
 
+    private val ACCOUNT_WRITES = setOf(
+        "like/like", "like/dislike", "like/removelike", "subscription/subscribe",
+        "subscription/unsubscribe", "feedback", "playlist/create", "playlist/delete",
+        "browse/edit_playlist",
+    )
+
     private suspend fun postMusic(
         endpoint: String,
         query: Map<String, String> = emptyMap(),
@@ -1232,11 +1331,18 @@ object Innertube {
         // likes, playlists, account menus and all their continuations pass
         // through it. Waiting here makes restoration process-wide rather than
         // a special case implemented by whichever screen happened to open.
+        val generation = sessionEpoch
         if (cookie != null) ensureSessionScope()
-        val session = scope
-        val clientVersion = webRemixVersion
-        val response = withRetry {
-            client.post("$MUSIC_BASE/$endpoint") {
+        val snapshot = requestSession()
+        requireCurrent(generation)
+        val session = snapshot.scope
+        val clientVersion = session?.clientVersion ?: WEB_REMIX_VERSION
+        val mutation = endpoint in ACCOUNT_WRITES
+        if (mutation && snapshot.cookie == null) throw NotSignedInException()
+        val requestClient = if (mutation) mutationClient else client
+        val response = withRetry(attempts = if (mutation) 1 else 2) {
+            requireCurrent(generation)
+            requestClient.post("$MUSIC_BASE/$endpoint") {
                 contentType(ContentType.Application.Json)
                 parameter("prettyPrint", "false")
                 parameter("hl", hl)
@@ -1250,14 +1356,14 @@ object Innertube {
                 // id is minted on the first call and reused for the session.
                 header("X-YouTube-Client-Name", WEB_REMIX_CLIENT_ID)
                 header("X-YouTube-Client-Version", clientVersion)
-                visitorData?.let { header("X-Goog-Visitor-Id", it) }
-                cookie?.let { c ->
+                snapshot.visitor?.let { header("X-Goog-Visitor-Id", it) }
+                snapshot.cookie?.let { c ->
                     header("Cookie", c)
                     // Which account in the jar, and which brand channel of it.
                     // Both were fixed at "the first one" before — see
                     // [SessionScope].
-                    header("X-Goog-AuthUser", authUserFor(session))
-                    pageIdFor(session)?.let { header("X-Goog-PageId", it) }
+                    header("X-Goog-AuthUser", authUserFor(session, snapshot.channel))
+                    pageIdFor(session, snapshot.channel)?.let { header("X-Goog-PageId", it) }
                     sapisidFrom(c)?.let { header("Authorization", sapisidHash(it)) }
                 }
                 setBody(
@@ -1268,7 +1374,7 @@ object Innertube {
                                 put("clientVersion", clientVersion)
                                 put("hl", hl)
                                 region?.let { put("gl", it) }
-                                visitorData?.let { put("visitorData", it) }
+                                snapshot.visitor?.let { put("visitorData", it) }
                             }
                             putJsonObject("user") {
                                 put("lockedSafetyMode", false)
@@ -1277,7 +1383,7 @@ object Innertube {
                                 // `onBehalfOfUser` it cannot tie to the cookie
                                 // with 401, so a guess here would take the
                                 // whole app down rather than just history.
-                                dataSyncIdFor(session)?.let { put("onBehalfOfUser", it) }
+                                dataSyncIdFor(session, snapshot.channel)?.let { put("onBehalfOfUser", it) }
                             }
                             putJsonObject("request") { put("useSsl", true) }
                         }
@@ -1287,9 +1393,18 @@ object Innertube {
             }.body<JsonObject>()
         }
 
-        if (visitorData == null) {
-            visitorData = response["responseContext"]?.jsonObject
-                ?.get("visitorData")?.jsonPrimitive?.content
+        synchronized(sessionStateLock) {
+            requireCurrent(generation)
+            if (visitorData == null) {
+                visitorData = (response["responseContext"] as? JsonObject)
+                    ?.get("visitorData")?.let { it as? JsonPrimitive }?.contentOrNull
+                visitorDataIsSessionBound = snapshot.cookie != null && visitorData != null
+            }
+        }
+        if (mutation) {
+            // Some account mutations return HTTP 200 with an error envelope.
+            // Treat that as failure rather than claiming a successful change.
+            if (response["error"] != null) error("YouTube Music refused $endpoint")
         }
         return response
     }
@@ -1311,8 +1426,19 @@ object Innertube {
         clientVersion: String = webRemixVersion,
         bodyExtras: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
+        // No account-bound visitor, cookies, or delegated channel in a
+        // guest search. Capture language once so header/body cannot disagree.
+        val snapshot = requestSession()
+        val anonymousVisitor = snapshot.visitor.takeUnless { snapshot.visitorSessionBound }
+        val hl = currentLanguage
+        val languageHeader = acceptLanguageHeader
         return withRetry {
             client.post("$MUSIC_BASE/$endpoint") {
+                if (endpoint == "music/get_search_suggestions") timeout {
+                    requestTimeoutMillis = 4_000
+                    connectTimeoutMillis = 3_000
+                    socketTimeoutMillis = 3_000
+                }
                 contentType(ContentType.Application.Json)
                 parameter("prettyPrint", "false")
                 header("X-Origin", MUSIC_ORIGIN)
@@ -1320,9 +1446,9 @@ object Innertube {
                 header("Referer", "$MUSIC_ORIGIN/")
                 header("X-YouTube-Client-Name", clientId)
                 header("X-YouTube-Client-Version", clientVersion)
-                header("Accept-Language", acceptLanguageHeader)
-                parameter("hl", currentLanguage)
-                visitorData?.let { header("X-Goog-Visitor-Id", it) }
+                header("Accept-Language", languageHeader)
+                parameter("hl", hl)
+                anonymousVisitor?.let { header("X-Goog-Visitor-Id", it) }
                 // No Cookie / Authorization headers — anonymous request.
                 setBody(
                     buildJsonObject {
@@ -1330,9 +1456,9 @@ object Innertube {
                             putJsonObject("client") {
                                 put("clientName", clientName)
                                 put("clientVersion", clientVersion)
-                                put("hl", currentLanguage)
+                                put("hl", hl)
                                 region?.let { put("gl", it) }
-                                visitorData?.let { put("visitorData", it) }
+                                anonymousVisitor?.let { put("visitorData", it) }
                             }
                             putJsonObject("user") {
                                 put("lockedSafetyMode", false)

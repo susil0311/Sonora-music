@@ -148,9 +148,10 @@ workflows:
           --tests 'moe.susil.sonora.playback.StreamChoiceExpiryTest' \
           --tests 'moe.susil.sonora.playback.DirectStartupBudgetTest' \
           --tests 'moe.susil.sonora.playback.FastStartRaceTest' \
+          --tests 'moe.susil.sonora.ui.lockscreen.LockScreenLaunchPolicyTest' \
           --tests 'moe.susil.sonora.SearchWorkPolicyTest' \
           --tests 'moe.susil.sonora.ui.navigation.MotionProfileTest'
-          ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest'
+          ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest' --tests 'moe.susil.sonora.data.innertube.InnertubeSessionEpochTest'
           ./gradlew :sharedUi:jvmTest \
             --tests 'moe.susil.sonora.ui.theme.BrutalistDesignTokensTest' \
             --tests 'moe.susil.sonora.ui.theme.MidnightAccentContrastTest'

@@ -29,6 +29,7 @@ import moe.susil.sonora.data.model.VersionTimeMap
 import moe.susil.sonora.data.model.WatchTarget
 import moe.susil.sonora.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
+import io.ktor.client.plugins.ClientRequestException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
@@ -464,7 +465,7 @@ object YtMusicRepository {
 
     /** One response provides both text completions and the ranked media cards. */
     suspend fun searchCompletions(input: String): Result<SearchCompletions> =
-        call("completions:$input") {
+        call("completions") {
             val payload = Innertube.searchSuggestions(input)
             SearchCompletions(
                 InnertubeParser.parseSearchSuggestions(payload),
@@ -474,13 +475,13 @@ object YtMusicRepository {
 
     /** Only call when the shared suggestion response did not contain media cards. */
     suspend fun searchTypeaheadFallback(input: String): Result<SearchPage> =
-        call("typeahead-fallback:$input") {
+        call("typeahead-fallback") {
             InnertubeParser.parseSearchPage(Innertube.searchTypeahead(input), includeVideos = false)
                 .let { SearchPage(it.rows.distinctBy { row -> row.identityKey() }, it.continuation) }
         }
 
     suspend fun searchTypeahead(input: String): Result<SearchPage> =
-        call("typeahead:$input") {
+        call("typeahead") {
             val cards = InnertubeParser.parseSearchSuggestionEntities(Innertube.searchSuggestions(input))
                 .distinctBy { it.identityKey() }
             if (cards.isNotEmpty()) return@call SearchPage(cards, continuation = null)
@@ -1415,18 +1416,29 @@ object YtMusicRepository {
 
     private const val HISTORY_MEMO_MS = 120_000L
 
-    private suspend fun <T> call(label: String, block: suspend () -> T): Result<T> =
-        withContext(Dispatchers.IO) {
+    private suspend fun <T> call(label: String, block: suspend () -> T): Result<T> {
+        // Capture on the caller's coroutine, before moving to IO. An edit
+        // queued immediately before an account switch must not begin on the
+        // replacement account once the dispatcher becomes available.
+        val epoch = Innertube.sessionEpoch
+        return withContext(Dispatchers.IO) {
+            if (Innertube.sessionEpoch != epoch) throw CancellationException("YouTube Music session changed")
             runCatching { block() }.recoverCatching { failure ->
-                // Context cookies can rotate while a process is alive. Refresh
-                // once and retry; never loop or silently sign the listener out.
-                val rejected = failure.message?.contains("401") == true ||
-                    failure.message?.contains("403") == true ||
-                    failure.message?.contains("rejected", true) == true
-                if (!rejected || Innertube.cookie == null) throw failure
-                Log.w(TAG, "$label rejected; refreshing active session context once")
+                // Only a real authentication status warrants a refresh;
+                // arbitrary failure text (or cancellation) is not an auth
+                // error and can represent an already-applied account change.
+                if (failure is CancellationException) throw failure
+                if (Innertube.sessionEpoch != epoch) throw CancellationException("YouTube Music session changed")
+                val rejected = (failure as? ClientRequestException)?.response?.status?.value == 401
+                if (!rejected || Innertube.cookie == null ||
+                    label == "suggest" || label == "completions" || label.startsWith("typeahead")) throw failure
+                Log.w(TAG, "YouTube Music request rejected; refreshing session context once")
                 Innertube.refreshSessionScope()
+                if (Innertube.sessionEpoch != epoch) throw CancellationException("YouTube Music session changed")
                 block()
+            }.mapCatching { result ->
+                if (Innertube.sessionEpoch != epoch) throw CancellationException("YouTube Music session changed")
+                result
             }
                 // runCatching catches Throwable, cancellation included, which
                 // would turn "the user typed another letter" into a failed
@@ -1434,6 +1446,7 @@ object YtMusicRepository {
                 // Cancellation isn't this call's to answer for.
                 .onFailure { if (it is CancellationException) throw it }
                 .onSuccess { Log.d(TAG, "$label ok") }
-                .onFailure { Log.w(TAG, "$label failed: ${it.message}") }
+                .onFailure { Log.w(TAG, "$label failed: ${it.javaClass.simpleName}") }
         }
+    }
 }

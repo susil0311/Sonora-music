@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,7 +76,7 @@ import org.jetbrains.compose.resources.vectorResource
 @Composable
 fun LockScreenNowPlaying(
     song: Song,
-    isPlaying: Boolean,
+    playRequested: Boolean,
     isLoading: Boolean,
     positionMs: () -> Long,
     durationMs: Long,
@@ -104,10 +103,13 @@ fun LockScreenNowPlaying(
                 modifier = Modifier.fillMaxWidth().additiveChrome(true),
             ) { infoSong -> LockCredits(infoSong) }
             Spacer(Modifier.height(10.dp))
-            LockScrubber(positionMs = positionMs, durationMs = durationMs, onSeek = onSeek)
+            // Do not carry an in-progress scrub into the next track.
+            androidx.compose.runtime.key(song.videoId) {
+                LockScrubber(positionMs = positionMs, durationMs = durationMs, onSeek = onSeek)
+            }
             Spacer(Modifier.height(4.dp))
             LockTransport(
-                isPlaying = isPlaying,
+                playRequested = playRequested,
                 isLoading = isLoading,
                 liked = liked,
                 canLike = canLike,
@@ -210,7 +212,7 @@ private fun lockTime(ms: Long): String {
 /** Star, previous, play/pause, next and output — the main player's glyphs, card-sized. */
 @Composable
 private fun LockTransport(
-    isPlaying: Boolean,
+    playRequested: Boolean,
     isLoading: Boolean,
     liked: Boolean,
     canLike: Boolean,
@@ -228,7 +230,7 @@ private fun LockTransport(
     val playVector = vectorResource(Res.drawable.ic_player_play)
     val pauseVector = vectorResource(Res.drawable.ic_player_pause)
     val playPauseMotion = rememberExpandedPlayPauseMotion(
-        isPlaying = isPlaying,
+        isPlaying = playRequested,
         active = !isLoading && playVector.root.size > 0 && pauseVector.root.size > 0,
         reduceMotion = reduceAnimation,
     )
@@ -261,21 +263,17 @@ private fun LockTransport(
             skipMotion = previousMotion,
             skipPrevious = true,
         )
-        if (isLoading && !isPlaying) {
-            Box(Modifier.size(LOCK_TOUCH_SIZE), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(26.dp))
-            }
-        } else {
-            TransportGlyph(
-                icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
-                contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                size = LOCK_PLAY_SIZE,
-                touchSize = LOCK_TOUCH_SIZE,
-                onClick = onPlayPause,
-                haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
-                playPauseMotion = playPauseMotion,
-            )
-        }
+        // Buffering is still a play request. Never replace this control
+        // with an inert spinner: the listener can pause even before audio starts.
+        TransportGlyph(
+            icon = if (playRequested) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
+            contentDescription = stringResource(if (playRequested) Res.string.pause else Res.string.play),
+            size = LOCK_PLAY_SIZE,
+            touchSize = LOCK_TOUCH_SIZE,
+            onClick = onPlayPause,
+            haptic = if (playRequested) Haptic.Pause else Haptic.Resume,
+            playPauseMotion = playPauseMotion,
+        )
         TransportGlyph(
             icon = Res.drawable.ic_player_next,
             contentDescription = stringResource(Res.string.widget_next),

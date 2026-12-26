@@ -61,6 +61,9 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.foundation.Canvas
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import moe.susil.sonora.ui.player.LockScreenLyrics
 import moe.susil.sonora.playback.PlaybackPosition
@@ -183,7 +186,7 @@ private val LYRICS_FADE_TOP = 120.dp
 private val LYRICS_FADE_BOTTOM = 80.dp
 
 /** How often a playing motion cover hands a frame to the backdrop, so its colour follows the clip. */
-private const val LIVE_BACKDROP_REFRESH_MS = 100L
+private const val LIVE_BACKDROP_REFRESH_MS = 250L
 
 /** The longest edge of those frames: nothing finer survives the blur. */
 private const val LIVE_BACKDROP_CAPTURE_PX = 64
@@ -216,18 +219,45 @@ internal fun LockScreenPlayer(
     quickActions: Boolean,
     torchAvailable: Boolean,
     torchOn: Boolean,
+    screenActive: Boolean,
     onToggleTorch: () -> Unit,
     onOpenApp: () -> Unit,
+    onSessionGone: () -> Unit,
 ) {
     val largeClock by AppSettings.lockScreenLargeClock.collectAsStateWithLifecycle()
+    val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
     val song = player.song
+    val currentSessionGone by rememberUpdatedState(onSessionGone)
+    LaunchedEffect(controller, player.queue.isEmpty(), song == null) {
+        // A service shutdown or cleared queue must not leave a blank clock
+        // standing over the keyguard. Give the controller time to restore its
+        // initial timeline, including on a slow cold start.
+        if (song == null && player.queue.isEmpty()) {
+            delay(if (controller == null) 4_000L else 1_500L)
+            currentSessionGone()
+        }
+    }
 
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val lift = remember { Animatable(0f) }
+    var dragLift by remember { mutableFloatStateOf(Float.NaN) }
+    var settleJob by remember { mutableStateOf<Job?>(null) }
+    val requestUnlock by rememberUpdatedState(onUnlock)
+    fun currentLift(): Float = if (dragLift.isNaN()) lift.value else dragLift
+    fun settle(from: Float, target: Float, unlock: Boolean = false) {
+        settleJob?.cancel()
+        settleJob = scope.launch {
+            lift.snapTo(from)
+            dragLift = Float.NaN
+            if (reduceMotion) lift.snapTo(target)
+            else if (unlock) lift.animateTo(target, tween(220, easing = FastOutSlowInEasing))
+            else lift.animateTo(target, spring(dampingRatio = 0.82f, stiffness = 420f))
+        }
+    }
     val unlockPx = with(density) { UNLOCK_DISTANCE.toPx() }
     var unlocking by remember { mutableStateOf(false) }
     // The card's top edge, in the sleeve's own coordinates: the sleeve centres
@@ -245,7 +275,7 @@ internal fun LockScreenPlayer(
     LaunchedEffect(unlockCancels) {
         if (unlockCancels == 0) return@LaunchedEffect
         unlocking = false
-        lift.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 380f))
+        settle(currentLift(), 0f)
     }
 
     BoxWithConstraints(
@@ -272,20 +302,26 @@ internal fun LockScreenPlayer(
                         dx += delta.x
                         dy += delta.y
                         velocity.addPosition(change.uptimeMillis, change.position)
-                        if (!claimed && -dy > touchSlop && abs(dy) > abs(dx) * 1.2f) claimed = true
+                        if (!claimed && -dy > touchSlop && abs(dy) > abs(dx) * 1.2f) {
+                            claimed = true
+                            settleJob?.cancel()
+                        }
                         if (claimed) {
                             change.consume()
-                            scope.launch { lift.snapTo(dy.coerceAtMost(0f)) }
+                            // Updating a draw-only state is cheaper and more
+                            // accurate than launching one coroutine per move.
+                            dragLift = dy.coerceAtMost(0f)
                         }
                     }
                     if (!claimed) return@awaitEachGesture
                     val flingUp = -velocity.calculateVelocity().y / density.density > UNLOCK_FLING_DP_S
-                    if (-lift.value >= unlockPx || flingUp) {
+                    val released = dy.coerceAtMost(0f)
+                    if (-released >= unlockPx || flingUp) {
                         unlocking = true
-                        scope.launch { lift.animateTo(-size.height * 0.22f, tween(220, easing = FastOutSlowInEasing)) }
-                        onUnlock()
+                        settle(released, -size.height * 0.22f, unlock = true)
+                        requestUnlock()
                     } else {
-                        scope.launch { lift.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f)) }
+                        settle(released, 0f)
                     }
                 }
             },
@@ -293,13 +329,13 @@ internal fun LockScreenPlayer(
         val width = maxWidth
         val height = maxHeight
         val heightPx = constraints.maxHeight.toFloat()
-        val liftShare = { (-lift.value / (heightPx * 0.35f)).coerceIn(0f, 1f) }
+        val liftShare = { (-currentLift() / (heightPx * 0.35f).coerceAtLeast(1f)).coerceIn(0f, 1f) }
 
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    translationY = lift.value
+                    translationY = currentLift()
                     alpha = 1f - liftShare() * 0.75f
                 },
         ) {
@@ -323,7 +359,8 @@ internal fun LockScreenPlayer(
                 ) {
                     LockScreenSleeve(
                         song = song,
-                        isPlaying = player.isPlaying,
+                        isPlaying = player.isPlaying && screenActive,
+                        screenActive = screenActive,
                         width = width,
                         height = height,
                         largeClock = largeClock,
@@ -334,6 +371,7 @@ internal fun LockScreenPlayer(
                             song = song,
                             controller = controller,
                             isPlaying = player.isPlaying,
+                            playRequested = player.playRequested,
                             isLoading = player.isLoading,
                             position = player.position,
                             durationMs = player.durationMs,
@@ -362,7 +400,7 @@ internal fun LockScreenPlayer(
             Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 8.dp)
-                .graphicsLayer { translationY = lift.value * 0.4f },
+                .graphicsLayer { translationY = currentLift() * 0.4f },
         )
     }
 }
@@ -379,6 +417,7 @@ private fun clockTop(): Dp =
 private fun LockScreenSleeve(
     song: Song,
     isPlaying: Boolean,
+    screenActive: Boolean,
     width: Dp,
     height: Dp,
     largeClock: Boolean,
@@ -396,16 +435,17 @@ private fun LockScreenSleeve(
     val tallArtwork by AppSettings.lockScreenTallArtwork.collectAsStateWithLifecycle()
     val animatedArtwork by AppSettings.lockScreenAnimatedArtwork.collectAsStateWithLifecycle()
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val reducedBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val canvas = rememberCanvasArtwork(song, enabled = animatedArtwork && !lightweightMotion)
+    val canvas = rememberCanvasArtwork(song, enabled = screenActive && animatedArtwork && !lightweightMotion)
     // The rendition the main player picks at this width, so the clip it has
     // already cached is the one played here rather than a second download.
-    val clip = remember(canvas, width) { canvas?.lockScreenRendition(width) }
+    val clip = remember(canvas, width, screenActive) { canvas?.takeIf { screenActive }?.lockScreenRendition(width) }
     val spotify = clip?.source == CanvasSource.SPOTIFY
     var clipAspect by remember(clip?.url) { mutableFloatStateOf(0f) }
     var clipRendered by remember(clip?.url) { mutableStateOf(false) }
     val clipShowing = clip != null && clipRendered
-    val stillAlpha by animateFloatAsState(if (clipShowing) 0f else 1f, tween(450), label = "lockStill")
+    val stillAlpha by animateFloatAsState(if (clipShowing) 0f else 1f, tween(if (reduceMotion) 0 else 450), label = "lockStill")
 
     val stillHeight = if (tallArtwork) width * 4f / 3f else width
     val clipPortrait = clipAspect > 0f && clipAspect < 1f
@@ -419,7 +459,7 @@ private fun LockScreenSleeve(
     // Frames off the playing clip, for a backdrop that follows its colour as
     // the main player's does. Not for a Canvas: it is the backdrop itself.
     var liveFrame by remember(clip?.url) { mutableStateOf<ImageBitmap?>(null) }
-    val followClip = clip != null && !spotify
+    val followClip = clip != null && !spotify && !reducedBlur && !lightweightMotion
     val backdropFrame = liveFrame.takeIf { followClip && clipShowing }
     val statusTop = stableStatusBarInsets().asPaddingValues().calculateTopPadding()
     // Behind the status bar and the clock, and a little past it.
@@ -461,7 +501,7 @@ private fun LockScreenSleeve(
                     onAspectRatioChanged = { clipAspect = it },
                     portraitRevealBounds = with(density) { IntSize(width.roundToPx(), height.roundToPx()) },
                     onRenderedChanged = { clipRendered = it },
-                    frameCapturePx = if (followClip) LIVE_BACKDROP_CAPTURE_PX else 0,
+                    frameCapturePx = if (followClip && screenActive) LIVE_BACKDROP_CAPTURE_PX else 0,
                     refreshFrameEveryMs = LIVE_BACKDROP_REFRESH_MS.takeIf { followClip && isPlaying },
                     onFrameCaptured = { if (followClip) liveFrame = it },
                     bottomFade = if (spotify) 0f else ART_FADE_FRACTION * (width / clipHeight).coerceAtMost(1f),
@@ -673,6 +713,7 @@ private fun LockScreenChrome(
     song: Song,
     controller: MediaController?,
     isPlaying: Boolean,
+    playRequested: Boolean,
     isLoading: Boolean,
     position: PlaybackPosition,
     durationMs: Long,
@@ -691,6 +732,7 @@ private fun LockScreenChrome(
     swipe: LockScreenTrackSwipe,
 ) {
     val density = LocalDensity.current
+    val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         // Soft dark shadow keeps white lock screen clock, lyrics, and credits
         // readable over pale/white album covers while disappearing on dark ones.
@@ -711,16 +753,16 @@ private fun LockScreenChrome(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = !lyricsOpen,
-                    enter = fadeIn(tween(320)),
-                    exit = fadeOut(tween(200)),
+                    enter = fadeIn(tween(if (reduceMotion) 0 else 320)),
+                    exit = fadeOut(tween(if (reduceMotion) 0 else 200)),
                     modifier = Modifier.align(Alignment.TopCenter),
                 ) {
                     LockScreenClock(largeClock, Modifier.padding(top = clockTop()))
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = lyricsOpen,
-                    enter = fadeIn(tween(320)),
-                    exit = fadeOut(tween(200)),
+                    enter = fadeIn(tween(if (reduceMotion) 0 else 320)),
+                    exit = fadeOut(tween(if (reduceMotion) 0 else 200)),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     val lyrics = rememberLockScreenLyrics(song, durationMs)
@@ -769,7 +811,7 @@ private fun LockScreenChrome(
             MediaCard(
                 song = song,
                 controller = controller,
-                isPlaying = isPlaying,
+                playRequested = playRequested,
                 isLoading = isLoading,
                 positionMs = { position.positionMs },
                 durationMs = durationMs,
@@ -1009,7 +1051,7 @@ private val clockGlassStyle = HazeStyle(
 private fun MediaCard(
     song: Song,
     controller: MediaController?,
-    isPlaying: Boolean,
+    playRequested: Boolean,
     isLoading: Boolean,
     positionMs: () -> Long,
     durationMs: Long,
@@ -1030,7 +1072,7 @@ private fun MediaCard(
 
     LockScreenNowPlaying(
         song = song,
-        isPlaying = isPlaying,
+        playRequested = playRequested,
         isLoading = isLoading,
         positionMs = positionMs,
         durationMs = durationMs,
@@ -1044,7 +1086,7 @@ private fun MediaCard(
         onPrevious = { controller?.seekToPrevious() },
         onPlayPause = {
             controller?.let {
-                if (it.isPlaying) {
+                if (it.playWhenReady && it.playbackState != Player.STATE_ENDED) {
                     it.pause()
                 } else {
                     if (it.playbackState == Player.STATE_ENDED) it.seekTo(0L)
@@ -1148,8 +1190,15 @@ private fun rememberLockScreenLyrics(song: Song, durationMs: Long): LockLyrics {
         // after the track, and this runs again when it does.
         if (durationMs <= 0L) return@LaunchedEffect
         val found = withContext(Dispatchers.IO) {
-            LyricsRepository.recent(song.videoId)?.let { pending -> runCatching { pending.await() }.getOrNull() }
-                ?: runCatching {
+            LyricsRepository.recent(song.videoId)?.let { pending ->
+                try { pending.await() } catch (e: CancellationException) {
+                    // A cancelled shared lookup is not necessarily our own
+                    // cancellation. Only a live coroutine may fall back.
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    null
+                } catch (_: Exception) { null }
+            }
+                ?: try {
                     LyricsRepository.lyrics(
                         videoId = song.videoId,
                         title = song.title,
@@ -1160,7 +1209,7 @@ private fun rememberLockScreenLyrics(song: Song, durationMs: Long): LockLyrics {
                         order = AppSettings.lyricsSourceOrder.value,
                         prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
                     )
-                }.getOrNull()
+                } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         }
         val lines = found?.lines?.takeIf { embedded == null || EmbeddedLyrics.isSynced(it) } ?: embedded ?: found?.lines
         result = LockLyrics(lines, true)
