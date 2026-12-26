@@ -115,12 +115,18 @@ fun <T : Any> HeldContextMenu(
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         }.getOrDefault(false)
     }
-    val reduceMotion = appReduceAnimation || systemAnimationsOff
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val reduceMotion = appReduceAnimation || systemAnimationsOff || lightweightMotion
+    val blurRequestedOff by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = blurRequestedOff || lightweightMotion
 
     val progress = remember { Animatable(0f) }
     LaunchedEffect(open) {
         if (open) {
+            if (systemAnimationsOff) {
+                progress.snapTo(1f)
+                return@LaunchedEffect
+            }
             progress.animateTo(
                 1f,
                 if (reduceMotion) {
@@ -132,7 +138,8 @@ fun <T : Any> HeldContextMenu(
                 },
             )
         } else {
-            progress.animateTo(
+            if (systemAnimationsOff) progress.snapTo(0f)
+            else progress.animateTo(
                 0f,
                 tween(durationMillis = if (reduceMotion) 110 else 230, easing = FastOutSlowInEasing),
             )

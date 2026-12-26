@@ -1897,6 +1897,10 @@ internal fun LyricsPanel(
     // even as later rows begin their own independent highlight animations.
     val scrollLine = activeRows.firstOrNull() ?: -1
     val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
+    // Keep the timed vocal sweep and smooth following; drop decorative row
+    // choreography when frame or memory pressure calls for simpler rendering.
+    val reduceDecorativeMotion = reduceMotion || lightweightMotion
     // Where the panel is heading, which is a beat ahead of where the singing
     // is. Movement that starts on the downbeat arrives after it — the line is
     // already being sung by the time it settles, and you read it late. Started
@@ -1904,7 +1908,7 @@ internal fun LyricsPanel(
     //
     // Kept apart from [scrollLine] on purpose: this leads, and the sweep must
     // not. Everything lit by the clock still goes through the real one.
-    val leadMs = lyricFollowDuration(reduceMotion, scrollLead(lines, activeRows.lastOrNull() ?: -1).toInt()).toLong()
+    val leadMs = lyricFollowDuration(reduceDecorativeMotion, scrollLead(lines, activeRows.lastOrNull() ?: -1).toInt()).toLong()
     val leadBoundary = if (boundaries != null) boundaries.currentBoundary(clock, leadMs) else boundary
     val leadLine = remember(lines, leadBoundary, boundary) {
         if (leadBoundary == boundary) scrollLine else activeLyricRows(lines, leadBoundary).firstOrNull() ?: -1
@@ -1943,7 +1947,6 @@ internal fun LyricsPanel(
     val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
         PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
     )
-    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     val lyricsBlur by PlayerSettings.lyricsBlur.collectAsStateWithLifecycle()
 
     val glowing = !lightweightMotion && !reduceDynamicBlur && lyricsBlur &&
@@ -2000,8 +2003,8 @@ internal fun LyricsPanel(
     // Animatable is sixty animations to start and stop on every handover.
     var run by remember(lines) { mutableStateOf(ScrollRun(0, 0f, LYRIC_SETTLE_MS)) }
     val since = remember(lines) { mutableFloatStateOf(0f) }
-    LaunchedEffect(run.id, active, browsing, reduceMotion) {
-        if (run.id == 0 || !active || browsing || reduceMotion) {
+    LaunchedEffect(run.id, active, browsing, reduceDecorativeMotion) {
+        if (run.id == 0 || !active || browsing || reduceDecorativeMotion) {
             since.floatValue = run.spanMs
             return@LaunchedEffect
         }
@@ -2045,7 +2048,7 @@ internal fun LyricsPanel(
     val targetLine = if (resuming && resumeLine in lines.indices) resumeLine else focusLine
     // Keep the tap's target stable while playback advances. Automatic
     // following can switch to the next line once the return scroll finishes.
-    LaunchedEffect(trackKey, targetLine, browsing, controlsOpen, active, resumeGeneration, isSynced, centered, lines.size, reduceMotion) {
+    LaunchedEffect(trackKey, targetLine, browsing, controlsOpen, active, resumeGeneration, isSynced, centered, lines.size, reduceDecorativeMotion) {
         if (active && isSynced && !browsing && targetLine in lines.indices) {
             // Centred, the top padding is half the viewport, and it only exists
             // a frame after the viewport does. Placing against the frame before
@@ -2069,9 +2072,9 @@ internal fun LyricsPanel(
                 // A visible row has a measured offset, so the list can ease
                 // directly to its reading position.
                 visible != null -> {
-                    val span = if (resuming) lyricFollowDuration(reduceMotion, LYRIC_SETTLE_MS) else leadMs.toInt()
+                    val span = if (resuming) lyricFollowDuration(reduceDecorativeMotion, LYRIC_SETTLE_MS) else leadMs.toInt()
                     val distance = (visible.offset - focusOffset(visible.size)).toFloat()
-                    if (!resuming && !reduceMotion) run = ScrollRun(run.id + 1, distance, span)
+                    if (!resuming && !reduceDecorativeMotion) run = ScrollRun(run.id + 1, distance, span)
                     // The same curve the rows catch up on. Two different
                     // curves and a row with no delay at all still trails the
                     // list it is sitting in, which is most of the way to
@@ -2093,7 +2096,7 @@ internal fun LyricsPanel(
                             ?.let {
                                 listState.animateScrollBy(
                                     value = (it.offset - focusOffset(it.size)).toFloat(),
-                                    animationSpec = tween(lyricFollowDuration(reduceMotion, LYRIC_SETTLE_MS), easing = LYRIC_EASING),
+                                    animationSpec = tween(lyricFollowDuration(reduceDecorativeMotion, LYRIC_SETTLE_MS), easing = LYRIC_EASING),
                                 )
                             }
                     }
@@ -2110,7 +2113,7 @@ internal fun LyricsPanel(
         // has actually come back with it.
         if (looking) {
             val foreground = rememberIsForeground()
-            LyricsSkeleton(empty, animate = active && foreground && !reduceMotion)
+            LyricsSkeleton(empty, animate = active && foreground && !reduceDecorativeMotion)
         } else {
             Box(empty, contentAlignment = Alignment.Center) {
                 Column(
@@ -2278,7 +2281,7 @@ internal fun LyricsPanel(
                     industrialLyrics -> maxOf(falloff[step], IndustrialPlayerStyle.lyricInactiveAlphaFloor)
                     else -> falloff[step]
                 },
-                animationSpec = if (!active) snap() else tween(lyricFollowDuration(reduceMotion, LYRIC_SETTLE_MS), easing = LYRIC_EASING),
+                animationSpec = if (!active) snap() else tween(lyricFollowDuration(reduceDecorativeMotion, LYRIC_SETTLE_MS), easing = LYRIC_EASING),
                 label = "lyricAlpha",
             )
             if (line.isGap) {
@@ -2307,7 +2310,7 @@ internal fun LyricsPanel(
                 val swell by animateFloatAsState(
                     targetValue = if (isActive) 1f else 0f,
                     animationSpec = if (!active) snap() else tween(
-                        durationMillis = lyricFollowDuration(reduceMotion, if (isActive) 400 else 350),
+                        durationMillis = lyricFollowDuration(reduceDecorativeMotion, if (isActive) 400 else 350),
                         easing = LYRIC_EASING,
                     ),
                     label = "gapSwell",
@@ -2418,12 +2421,12 @@ internal fun LyricsPanel(
                 val pressed by interaction.collectIsPressedAsState()
                 val scale by animateFloatAsState(
                     targetValue = when {
-                        reduceMotion || !active -> 1f
+                        reduceDecorativeMotion || !active -> 1f
                         pressed -> PRESSED_SCALE
                         isActive -> 1f
                         else -> INACTIVE_SCALE
                     },
-                    animationSpec = if (reduceMotion || !active) snap() else tween(
+                    animationSpec = if (reduceDecorativeMotion || !active) snap() else tween(
                         durationMillis = if (pressed) 120 else LYRIC_SETTLE_MS,
                         easing = LYRIC_EASING,
                     ),
@@ -2434,7 +2437,7 @@ internal fun LyricsPanel(
                 // light going down as the next one's comes up.
                 val glow by animateFloatAsState(
                     targetValue = if (isActive && glowing && active && !browsing && !reduceMotion) GLOW_ALPHA else 0f,
-                    animationSpec = if (browsing || reduceMotion || !active) snap() else tween(durationMillis = 420),
+                    animationSpec = if (browsing || reduceDecorativeMotion || !active) snap() else tween(durationMillis = 420),
                     label = "lyricGlow",
                 )
                 // No width held back for the swell any more: nothing draws past
@@ -2467,7 +2470,7 @@ internal fun LyricsPanel(
                         // Rows with nothing to catch up on never read the clock
                         // at all, so a handover only invalidates the handful of
                         // layers that are actually fanning out.
-                        translationY = if (reduceMotion || browsing || !active || staggerDelay <= 0f) {
+                        translationY = if (reduceDecorativeMotion || browsing || !active || staggerDelay <= 0f) {
                             0f
                         } else {
                             val elapsed = since.floatValue
@@ -2586,7 +2589,7 @@ internal fun LyricsPanel(
                         targetValue = if (wanted) 1f else 0f,
                         animationSpec = when {
                             !active -> snap()
-                            reduceMotion -> tween(lyricFollowDuration(true, BACKING_OPEN_MS), easing = LYRIC_EASING)
+                            reduceDecorativeMotion -> tween(lyricFollowDuration(true, BACKING_OPEN_MS), easing = LYRIC_EASING)
                             wanted -> tween(BACKING_OPEN_MS, easing = LYRIC_EASING)
                             else -> tween(
                                 BACKING_CLOSE_MS,
@@ -2716,15 +2719,15 @@ internal fun LyricsPanel(
         }
         AnimatedVisibility(
             visible = showBackToCurrentLine,
-            enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else fadeIn(tween(180)) + slideInVertically(tween(200)) { it / 2 },
-            exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(140)) + slideOutVertically(tween(140)) { it / 2 },
+            enter = if (reduceDecorativeMotion) androidx.compose.animation.EnterTransition.None else fadeIn(tween(180)) + slideInVertically(tween(200)) { it / 2 },
+            exit = if (reduceDecorativeMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(140)) + slideOutVertically(tween(140)) { it / 2 },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 12.dp, start = 52.dp, end = 52.dp),
         ) {
             BackToCurrentLineButton(
                 hazeState = hazeState.takeUnless { reduceDynamicBlur || lightweightMotion },
-                reduceMotion = reduceMotion,
+                reduceMotion = reduceDecorativeMotion,
                 onClick = {
                     haptics.play(Haptic.Tap)
                     followState = onLyricsResumeFollow(followState)

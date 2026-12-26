@@ -111,6 +111,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.susil.sonora.R
+import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.data.listentogether.ListenTogether
 import moe.susil.sonora.data.listentogether.PartyActivity
 import moe.susil.sonora.data.listentogether.PartyMember
@@ -487,7 +488,8 @@ fun ListenTogetherScreen(
         state.you == null -> "pairing"
         else -> "room"
     }
-    val reduced = rememberMixtapeReduceMotion()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val reduced = rememberMixtapeReduceMotion() || lightweightMotion
     val roomAccent = roomArtworkAccent(state, stage == "room")
     val scroll = rememberScrollState()
     val stageKey = stage to state.code?.takeIf { stage == "room" || stage == "pairing" }
@@ -849,7 +851,8 @@ internal fun PartyCodeField(
     onSubmit: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val reduced = rememberMixtapeReduceMotion()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val reduced = rememberMixtapeReduceMotion() || lightweightMotion
     // Rebuilt on every change so the selection is pinned back to the end. The
     // field spans the whole row and shows nothing, so without this a tap
     // anywhere along it would drop the caret into the middle of the code and
@@ -983,17 +986,17 @@ private fun InAParty(
     Column(Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET)) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (state.local) "Nearby room" else "Online room",
+                Text(stringResource(if (state.local) R.string.party_room_nearby else R.string.party_room_online),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                Text(if (state.you?.isHost == true) "You’re hosting" else "Listening with friends",
+                Text(stringResource(if (state.you?.isHost == true) R.string.party_room_hosting else R.string.party_room_listening),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Surface(onClick = onCopy, shape = RoundedCornerShape(MidnightTokens.artworkRadius), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(state.code.orEmpty(), fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
                     Spacer(Modifier.width(8.dp))
-                    Icon(SfIcons.ContentCopy, "Copy room code", Modifier.size(17.dp))
+                    Icon(SfIcons.ContentCopy, stringResource(R.string.copy_code), Modifier.size(17.dp))
                 }
             }
         }
@@ -1009,7 +1012,8 @@ private fun InAParty(
         ),
         footer = stringResource(R.string.listen_together_members_footer, state.maxMembers),
     ) {
-        val reduced = rememberMixtapeReduceMotion()
+        val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+        val reduced = rememberMixtapeReduceMotion() || lightweightMotion
         val initialIds = remember(state.code) { state.members.map { it.memberId }.toSet() }
         state.members.forEachIndexed { index, member ->
             key(state.code, member.memberId) {
@@ -1027,10 +1031,11 @@ private fun InAParty(
     if (state.you?.isHost == true) SettingsGroup {
         var expanded by remember(state.code) { mutableStateOf(false) }
         TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-            Text("Room settings", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.party_room_settings), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
             Icon(if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
         }
-        val duration = if (rememberMixtapeReduceMotion()) 0 else 210
+        val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+        val duration = if (rememberMixtapeReduceMotion() || lightweightMotion) 0 else 180
         androidx.compose.animation.AnimatedVisibility(
             visible = expanded,
             enter = androidx.compose.animation.expandVertically(tween(duration)) + androidx.compose.animation.fadeIn(tween(duration)),
@@ -1091,16 +1096,19 @@ private fun InAParty(
 @Composable
 private fun NowPlayingInTheParty(state: ListenTogether.State, accent: Color, privatePlayback: Boolean) {
     val foreground = moe.susil.sonora.ui.rememberIsForeground()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val track = state.playback.track
     var positionMs by remember(state.code, track?.videoId) { mutableLongStateOf(state.playback.effectivePositionMs) }
 
-    LaunchedEffect(state.playback, state.clockSynced, state.code, state.connection, foreground) {
+    LaunchedEffect(state.playback, state.clockSynced, state.code, state.connection, foreground, lightweightMotion) {
         if (!foreground) return@LaunchedEffect
         do {
             if (track == null) positionMs = 0L
             else ListenTogether.partyPositionMs()?.let { positionMs = it }
             if (track == null || !state.playback.isPlaying || !state.canSyncPlayback) break
-            delay(250)
+            // This is a visual estimate, not the synchronization loop.
+            // The server/player still uses its precise anchored clock.
+            delay(if (lightweightMotion) 1_000L else 250L)
         } while (true)
     }
 
@@ -1125,9 +1133,9 @@ private fun connectionLine(state: ListenTogether.State): String = when {
     // Live, but the clock has not been measured yet — so the position above is
     // the server's last word on it rather than this device's own reckoning, and
     // saying so is more use than a spinner.
-    !state.clockSynced -> "Syncing music…"
-    state.roundTripMs >= 350L -> "Slow connection"
-    else -> "Connected"
+    !state.clockSynced -> stringResource(R.string.listen_together_syncing_clock)
+    state.roundTripMs >= 350L -> stringResource(R.string.party_room_slow_connection)
+    else -> stringResource(R.string.party_room_connected)
 }
 
 @Composable
@@ -1181,7 +1189,7 @@ private fun PartyActivityList(entries: List<PartyActivity>) {
     var open by remember { mutableStateOf(false) }
     SettingsGroup {
         TextButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
-            Text("Room activity", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.party_room_activity), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
             Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
         }
         if (open) Column(Modifier.fillMaxWidth().heightIn(max = 220.dp)

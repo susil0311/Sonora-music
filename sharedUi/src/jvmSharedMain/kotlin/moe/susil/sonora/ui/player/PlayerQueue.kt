@@ -504,6 +504,9 @@ internal fun InlineQueue(
     )
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
+    // Keep row placement during an actual reorder, but avoid retaining and
+    // animating complete retired sections on constrained devices.
+    val reduceSectionMotion = reduceAnimation || lightweightMotion
     val swipeToPlayNext by AppUi.host.swipeToPlayNext.collectAsStateWithLifecycle()
     // A host that hands in no selection gets no Select button; this one just stays inactive.
     val selectionState = selection ?: remember { QueueSelectionState() }
@@ -656,10 +659,10 @@ internal fun InlineQueue(
     SideEffect { lastLayout[0] = tracks to headingGeometry }
     val sectionRows = key(listState, nowPlaying?.key) {
         mapOf(
-            QueueSection.USER to rememberQueueSectionRows(tracks.user, reduceAnimation),
-            QueueSection.CONTEXT to rememberQueueSectionRows(tracks.context, reduceAnimation),
+            QueueSection.USER to rememberQueueSectionRows(tracks.user, reduceSectionMotion),
+            QueueSection.CONTEXT to rememberQueueSectionRows(tracks.context, reduceSectionMotion),
             QueueSection.AUTOPLAY to rememberQueueSectionRows(
-                tracks.autoplay, reduceAnimation,
+                tracks.autoplay, reduceSectionMotion,
                 animateExit = headerRepeatMode == RepeatModes.ALL || !headerAutoplayEnabled,
             ),
         )
@@ -668,7 +671,7 @@ internal fun InlineQueue(
         (if (section == QueueSection.AUTOPLAY) showAutoplaySection else tracks[section].isNotEmpty()) &&
             (!useSourceHeaders || section != primarySection)
     }
-    val standaloneVisibility = if (!useSourceHeaders && !reduceAnimation) {
+    val standaloneVisibility = if (!useSourceHeaders && !reduceSectionMotion) {
         remember(listState) { visibleHeadings.mapValues { MutableTransitionState(it.value) } }
             .also { states -> states.forEach { (section, state) -> state.targetState = visibleHeadings.getValue(section) } }
     } else emptyMap()
@@ -714,13 +717,13 @@ internal fun InlineQueue(
             QueueSourceHeading(
                 source = retainVisibleHeading(source, visible),
                 primary = primary,
-                reduceAnimation = reduceAnimation,
+                reduceAnimation = reduceSectionMotion,
                 trailing = actions,
                 clearAtEnd = userSection && !canAddAll,
                 subtitleMaxLines = if (section == null || section == QueueSection.AUTOPLAY) Int.MAX_VALUE else 2,
             )
         } else if (section == QueueSection.AUTOPLAY) {
-            StandaloneAutoplayHeading(retainVisibleHeading(rows.isNotEmpty(), visible), reduceAnimation, trailing = actions)
+            StandaloneAutoplayHeading(retainVisibleHeading(rows.isNotEmpty(), visible), reduceSectionMotion, trailing = actions)
         } else {
             val contextTitle = contextSong?.playbackSource?.takeIf { it.isNotBlank() }
                 ?: contextSong?.albumName?.takeIf { it.isNotBlank() }
@@ -731,7 +734,7 @@ internal fun InlineQueue(
                 else stringResource(Res.string.queue)
             QueueHeading(
                 title = retainVisibleHeading(title, visible),
-                reduceAnimation = reduceAnimation,
+                reduceAnimation = reduceSectionMotion,
                 modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
                 clearAtEnd = userSection && !canAddAll,
                 trailing = actions,
@@ -746,7 +749,7 @@ internal fun InlineQueue(
         if (!useSourceHeaders && !selectionState.active) {
             nowPlaying?.song?.let { QueueCurrentTrackCard(it) }
         }
-        QueueSelectionHeading(!useSourceHeaders, selection, selectionState, allTracks, controlsLocked, reduceAnimation)
+        QueueSelectionHeading(!useSourceHeaders, selection, selectionState, allTracks, controlsLocked, reduceSectionMotion)
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -795,12 +798,12 @@ internal fun InlineQueue(
                 contentPadding = PaddingValues(start = PLAYER_GUTTER, end = PLAYER_GUTTER, bottom = footerHeight + scrollDeckInset),
             ) {
                 queueHeadingItem(
-                    "header-history", tracks.history.isNotEmpty(), reduceAnimation,
+                    "header-history", tracks.history.isNotEmpty(), reduceSectionMotion,
                     hasPreviousSection = false,
                 ) {
                     QueueHeading(
                         title = stringResource(Res.string.previously_played),
-                        reduceAnimation = reduceAnimation,
+                        reduceAnimation = reduceSectionMotion,
                         modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
                     ) { animate ->
                         QueueHeadingAction(!selectionState.active && canAddAll, animate) { interactive ->
@@ -826,14 +829,14 @@ internal fun InlineQueue(
                     }
                 }
                 if (useSourceHeaders) {
-                    queueHeadingItem("header-primary", true, reduceAnimation, hasPreviousSection = false) {
+                    queueHeadingItem("header-primary", true, reduceSectionMotion, hasPreviousSection = false) {
                         sectionHeading(primarySection, true, true)
                     }
                 }
                 var hasPreviousSection = useSourceHeaders || tracks.history.isNotEmpty()
                 for (section in QueueSection.entries) {
                     val visible = visibleHeadings.getValue(section)
-                    queueHeadingItem("header-${section.name}", visible, reduceAnimation, hasPreviousSection,
+                    queueHeadingItem("header-${section.name}", visible, reduceSectionMotion, hasPreviousSection,
                         visibility = standaloneVisibility[section]) {
                         sectionHeading(section, false, visible)
                     }

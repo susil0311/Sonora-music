@@ -258,7 +258,6 @@ private val BANNER_FOOT_DROP = 26.dp
  * way up has a fifth of the journey left and gets a fifth of the time for it.
  * Only the toggle, which travels end to end, ever spends all of it.
  */
-private const val QUEUE_TRAVEL_MS = 420
 /**
  * How far up the sleeve has to have been dragged for a release to carry on
  * opening the queue rather than falling back, as a share of the sleeve's travel.
@@ -1537,7 +1536,7 @@ fun NowPlayingScreen(
     // [QUEUE_CARRY_FRACTION] has to fall back to 0 just as surely as one that
     // carried has to finish reaching 1.
     var queueReleased by remember { mutableIntStateOf(0) }
-    LaunchedEffect(queueOpen, queueDragging, queueReleased, reduceMotion) {
+    LaunchedEffect(queueOpen, queueDragging, queueReleased, reduceMotion, lightweightMotion) {
         if (queueDragging) return@LaunchedEffect
         val target = if (queueOpen) 1f else 0f
         if (reduceMotion) {
@@ -1550,7 +1549,7 @@ fun NowPlayingScreen(
             initialValue = from,
             targetValue = target,
             animationSpec = tween(
-                durationMillis = (QUEUE_TRAVEL_MS * abs(target - from)).roundToInt(),
+                durationMillis = queueTravelDurationMs(from, target, lightweightMotion),
                 easing = FastOutSlowInEasing,
             ),
         ) { value, _ -> queueSlide.floatValue = value }
@@ -1571,12 +1570,13 @@ fun NowPlayingScreen(
     // draw-phase layers.
     val swipeSettle = remember { Animatable(0f) }
     val swipeTargets = remember { Channel<Float>(Channel.CONFLATED) }
-    LaunchedEffect(swipeTargets, reduceMotion) {
+    val reduceSwipeMotion by rememberUpdatedState(reduceMotion || lightweightMotion)
+    LaunchedEffect(swipeTargets) {
         for (target in swipeTargets) {
             val newest = swipeTargets.tryReceive().getOrNull() ?: target
             launch {
                 if (newest != swipeSettle.targetValue) {
-                    if (reduceMotion) swipeSettle.snapTo(newest)
+                    if (reduceSwipeMotion) swipeSettle.snapTo(newest)
                     else swipeSettle.animateTo(newest, spring(stiffness = Spring.StiffnessMediumLow))
                 }
             }
@@ -1587,7 +1587,7 @@ fun NowPlayingScreen(
     // Signature Apple Music touch: the sleeve shrinks back while paused.
     val artScale by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.86f,
-        animationSpec = if (reduceMotion) snap() else spring(
+        animationSpec = if (reduceMotion || lightweightMotion) snap() else spring(
             dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessLow,
         ),
@@ -1631,7 +1631,7 @@ fun NowPlayingScreen(
             // Opening and closing lyrics still eases the sleeve and panel,
             // even when the unrelated player/queue motion is reduced.
             if (reduceMotion && !initialState.first && !targetState.first) snap()
-            else tween(durationMillis = 420, easing = FastOutSlowInEasing)
+            else tween(durationMillis = playerPanelTravelMs(lightweightMotion), easing = FastOutSlowInEasing)
         },
         label = "sleeveCollapse",
     ) { (lyrics, queue) -> if (lyrics || queue) 1f else 0f }
@@ -1910,7 +1910,7 @@ fun NowPlayingScreen(
     // this pair at all but the header, worked out from the state instead — see
     // the gesture below. The two edges do travel with the sleeve as it collapses,
     // which reads like the band could simply follow them the whole way, and that
-    // is exactly what went wrong: the sleeve takes [QUEUE_TRAVEL_MS] to get
+    // is exactly what went wrong: the sleeve takes [playerPanelTravelMs] to get
     // there, and for that whole half second the queue was already listed and
     // scrollable underneath a band still lying across it. A drag on a row came
     // out as the player closing.
@@ -2344,7 +2344,7 @@ fun NowPlayingScreen(
     val portraitCoverArt by PlayerSettings.portraitCoverArt.collectAsStateWithLifecycle()
     val portraitCoverT = animateFloatAsState(
         targetValue = if (portraitCoverArt && heroMode && !videoMode && (heroClipMounted == null || clipPortrait)) 1f else 0f,
-        animationSpec = tween(durationMillis = if (lightweightMotion) 190 else 320, easing = FastOutSlowInEasing),
+        animationSpec = if (reduceMotion) snap() else tween(durationMillis = if (lightweightMotion) 190 else 320, easing = FastOutSlowInEasing),
         label = "portraitCover",
     )
     fun portraitCoverBottomPx(): Float {
@@ -2515,7 +2515,7 @@ fun NowPlayingScreen(
                     scrub.scrubbing -> ARTWORK_DRAG_SHRINK_SCALE
                     else -> ARTWORK_EXPANDED_SCALE
                 },
-                animationSpec = if (reduceMotion) snap() else tween(durationMillis = ARTWORK_SCALE_DURATION_MS, easing = ArtworkScaleEasing),
+                animationSpec = if (reduceMotion || lightweightMotion) snap() else tween(durationMillis = ARTWORK_SCALE_DURATION_MS, easing = ArtworkScaleEasing),
                 label = "landscapeArtworkScale",
             )
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
@@ -3080,7 +3080,7 @@ fun NowPlayingScreen(
                         (!spotifyCanvasPresentation || lyricsOpen || queueOpen) &&
                         (!artworkMeshBackdrop || lyricsOpen || queueOpen)
                     ) 1f else 0f,
-                    animationSpec = if (reduceMotion) snap() else tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                    animationSpec = if (reduceMotion || lightweightMotion) snap() else tween(durationMillis = 360, easing = FastOutSlowInEasing),
                     label = "fullArtworkBackdropCrossfade",
                 )
                 // One layer for all three, recorded for a shared lyrics card.
@@ -3582,7 +3582,7 @@ fun NowPlayingScreen(
                             //
                             // The header is worked out from the state rather than read
                             // off the sleeve, which is the whole point of doing it here:
-                            // the sleeve is still on its way for [QUEUE_TRAVEL_MS] after
+                            // the sleeve is still on its way for [playerPanelTravelMs] after
                             // the queue opens, and a hole that waited for it spent that
                             // half second lying across a list the finger was already
                             // scrolling.

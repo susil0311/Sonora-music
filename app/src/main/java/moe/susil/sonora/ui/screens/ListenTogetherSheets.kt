@@ -120,7 +120,8 @@ internal fun GlowingAvatar(
     val lightEffects = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
         AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
     )
-    val reduced = rememberMixtapeReduceMotion()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val reduced = rememberMixtapeReduceMotion() || lightweightMotion
     val breathe = if (reduced || lightEffects) null else rememberInfiniteTransition(label = "partyGlow")
     val spread = breathe?.animateFloat(
         initialValue = 0.92f,

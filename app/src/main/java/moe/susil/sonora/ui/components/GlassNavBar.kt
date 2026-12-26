@@ -362,8 +362,8 @@ private fun GlassNowPlaying(
     )
     val isPressed by pressSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed && animationsActive && !reduceAnimation) 0.98f else 1f,
-        animationSpec = if (reduceAnimation || !animationsActive) snap() else tween(if (isPressed) 90 else 130),
+        targetValue = if (isPressed && animationsActive && !reduceAnimation && !lightweightMotion) 0.98f else 1f,
+        animationSpec = if (reduceAnimation || lightweightMotion || !animationsActive) snap() else tween(if (isPressed) 90 else 130),
         label = "accessoryPressScale",
     )
 

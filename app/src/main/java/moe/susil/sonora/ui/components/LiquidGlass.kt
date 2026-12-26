@@ -254,7 +254,11 @@ fun Modifier.liquidGlass(
     } else {
         moe.susil.sonora.ui.theme.MidnightTokens.darkBackground
     }
-    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
+    // Frost has no lens to break up high-contrast artwork; give it a denser
+    // theme tint so labels remain readable without requiring extra blur passes.
+    val surfaceTintColor = surfaceTint ?: themeTint.copy(
+        alpha = if (glassPerformance) 0.64f else SURFACE_OPACITY,
+    )
 
     return drawBackdrop(
         backdrop = backdrop,

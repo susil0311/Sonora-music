@@ -190,7 +190,8 @@ internal fun Modifier.miniPlayerGestures(
     // Keep the gesture coroutine alive through those updates while still
     // dispatching to the latest controller callbacks when the drag finishes.
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val currentReduceMotion by rememberUpdatedState(reduceAnimation)
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val currentReduceMotion by rememberUpdatedState(reduceAnimation || lightweightMotion)
     val currentPull by rememberUpdatedState(pull)
     val currentOnNext by rememberUpdatedState(onNext)
     val currentOnPrevious by rememberUpdatedState(onPrevious)

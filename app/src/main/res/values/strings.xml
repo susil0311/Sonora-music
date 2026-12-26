@@ -2037,4 +2037,12 @@
     <string name="credential_storage_temporary">Secure storage unavailable. Account and source changes are temporary. Restart to retry.</string>
     <string name="settings_audio_output">Audio &amp; output</string>
     <string name="settings_player_controls">Player controls</string>
+    <string name="party_room_settings">Room settings</string>
+    <string name="party_room_activity">Room activity</string>
+    <string name="party_room_nearby">Nearby room</string>
+    <string name="party_room_online">Online room</string>
+    <string name="party_room_hosting">You’re hosting</string>
+    <string name="party_room_listening">Listening with friends</string>
+    <string name="party_room_slow_connection">Slow connection</string>
+    <string name="party_room_connected">Connected</string>
 </resources>

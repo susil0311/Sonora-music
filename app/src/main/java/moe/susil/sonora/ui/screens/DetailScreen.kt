@@ -579,7 +579,7 @@ fun DetailScreen(
     LaunchedEffect(searching) {
         if (searching) {
             focusSearch = true
-            if (reduced) listState.scrollToItem(SEARCH_ITEM_INDEX, -searchStop)
+            if (reduced || lightweightMotion) listState.scrollToItem(SEARCH_ITEM_INDEX, -searchStop)
             else listState.animateScrollToItem(SEARCH_ITEM_INDEX, -searchStop)
         } else {
             query = ""
@@ -589,11 +589,11 @@ fun DetailScreen(
     AnimatedContent(
         targetState = activeShelf,
         transitionSpec = {
-            if (reduced) {
+            if (reduced || lightweightMotion) {
                 androidx.compose.animation.EnterTransition.None togetherWith
                     androidx.compose.animation.ExitTransition.None
             } else {
-                fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(180))
+                fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(120))
             }
         },
         label = "artist_shelf_transition",
@@ -1361,6 +1361,7 @@ private fun PlaylistDescriptionBlock(description: String, palette: ArtworkPalett
     var expanded by rememberSaveable(description) { mutableStateOf(false) }
     var clipped by remember(description) { mutableStateOf(false) }
     val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     Spacer(Modifier.height(12.dp))
     Column(
         modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth().padding(horizontal = HEADER_GUTTER),
@@ -1372,7 +1373,7 @@ private fun PlaylistDescriptionBlock(description: String, palette: ArtworkPalett
             maxLines = if (expanded) Int.MAX_VALUE else 3,
             overflow = TextOverflow.Ellipsis,
             onTextLayout = { if (!expanded) clipped = it.hasVisualOverflow },
-            modifier = Modifier.fillMaxWidth().then(if (reduced) Modifier else Modifier.animateContentSize()),
+            modifier = Modifier.fillMaxWidth().then(if (reduced || lightweightMotion) Modifier else Modifier.animateContentSize()),
         )
         if (clipped || expanded) {
             TextButton(onClick = { expanded = !expanded }) {

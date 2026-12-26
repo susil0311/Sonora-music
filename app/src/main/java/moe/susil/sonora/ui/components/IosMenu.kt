@@ -187,7 +187,10 @@ fun Modifier.iosMenuPanel(
         AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
     )
     val plain by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
-    val blurs = translucent && !reduceDynamicBlur
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    // Popovers are short-lived and filled with text: a solid surface under
+    // pressure avoids a snapshot readback and repeated offscreen blur passes.
+    val blurs = translucent && !reduceDynamicBlur && !lightweightMotion
     val backdropFrost = blurs && backdrop != null && isGlassSupported()
     val hazeFrost = blurs && !backdropFrost && hazeState != null
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
@@ -479,7 +482,8 @@ fun <T : Any> IosMenuPopover(
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         }.getOrDefault(false)
     }
-    val reduceMotion = appReduceAnimation || systemAnimationsOff
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val reduceMotion = appReduceAnimation || systemAnimationsOff || lightweightMotion
     val reduceMenuBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
         AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
     )
@@ -495,14 +499,15 @@ fun <T : Any> IosMenuPopover(
             // not when it is coming back from part-way out. Only a still
             // the panel will frost with is waited for: with no glass, or the
             // blur reduced, none is taken.
-            if (progress.value == 0f) {
+            if (progress.value == 0f && !lightweightMotion && !reduceMenuBlur &&
+                backdrop is SnapshotBackdrop && isGlassSupported()) {
                 withFrameNanos { }
                 withFrameNanos { }
-                (backdrop as? SnapshotBackdrop)?.takeIf {
-                    isGlassSupported() && !reduceMenuBlur
-                }?.let { still ->
-                    withTimeoutOrNull(STILL_WAIT_MS) { snapshotFlow { still.hasStill }.first { it } }
-                }
+                withTimeoutOrNull(STILL_WAIT_MS) { snapshotFlow { backdrop.hasStill }.first { it } }
+            }
+            if (systemAnimationsOff) {
+                progress.snapTo(1f)
+                return@LaunchedEffect
             }
             progress.animateTo(
                 1f,
@@ -514,7 +519,8 @@ fun <T : Any> IosMenuPopover(
                 },
             )
         } else {
-            progress.animateTo(0f, tween(durationMillis = if (reduceMotion) 100 else 170, easing = FastOutSlowInEasing))
+            if (systemAnimationsOff) progress.snapTo(0f)
+            else progress.animateTo(0f, tween(durationMillis = if (reduceMotion) 100 else 170, easing = FastOutSlowInEasing))
             last = null
         }
     }
@@ -563,7 +569,7 @@ fun <T : Any> IosMenuPopover(
             // and panel.placeWithLayer adds another Offscreen layer; nesting
             // BlendMode.Plus + verticalScroll inside both can drop child text on
             // some GPUs, so SnapshotBackdrop popovers use crisp plain dark ink.
-            val useAdditiveChrome = dark && !plain && backdrop !is SnapshotBackdrop
+            val useAdditiveChrome = dark && !plain && !lightweightMotion && backdrop !is SnapshotBackdrop
             val colors = when {
                 !dark -> LightMenu
                 !useAdditiveChrome -> PlainDarkMenu
