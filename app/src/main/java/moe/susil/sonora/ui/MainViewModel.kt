@@ -1830,6 +1830,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val refreshing: StateFlow<Set<Feed>> = _refreshing.asStateFlow()
 
     private var exploreRequested = false
+    private var exploreJob: Job? = null
+    private var moodJob: Job? = null
 
     /** Whose mixes are on screen, so an account switch loads the new listener's. */
     private var mixesRequestedFor: String? = null
@@ -2016,7 +2018,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadExplore() {
         exploreRequested = true
         _explore.value = UiState.Loading
-        viewModelScope.launch { fetchExplore() }
+        exploreJob?.cancel()
+        exploreJob = viewModelScope.launch { fetchExplore() }
     }
 
     /** Call when the Explore tab becomes visible; loads it the first time. */
@@ -2062,8 +2065,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             },
             onFailure = { UiState.Error(it.friendly()) },
         )
+        currentCoroutineContext().ensureActive()
         _explore.value = state
-        (state as? UiState.Success)?.data?.let(::loadMoodGenreArtwork)
+        if (state is UiState.Success) loadMoodGenreArtwork(state.data)
     }
 
     /**
@@ -2071,23 +2075,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * number at a time from the shelves they open, so the grid gains real art
      * without saturating the browse client or delaying the category list.
      */
-    private fun loadMoodGenreArtwork(sections: List<MoodGenreSection>) {
-        viewModelScope.launch {
-            val limiter = Semaphore(4)
-            coroutineScope {
-                sections.flatMap(MoodGenreSection::items).forEach { item ->
-                    launch {
-                        val artwork = limiter.withPermit {
-                            YtMusicRepository.moodGenreArtwork(item.browseId, item.params).getOrNull()
-                        } ?: return@launch
-                        val current = (_explore.value as? UiState.Success)?.data ?: return@launch
+    private suspend fun loadMoodGenreArtwork(sections: List<MoodGenreSection>) = coroutineScope {
+        val limiter = Semaphore(4)
+        // Batch completions on the view model dispatcher and retain unchanged sections.
+        val pending = mutableMapOf<MoodGenre, String>()
+        var flush: Job? = null
+        sections.flatMap(MoodGenreSection::items).distinctBy { it.browseId to it.params }.forEach { item ->
+            launch {
+                val artwork = limiter.withPermit {
+                    YtMusicRepository.moodGenreArtwork(item.browseId, item.params).getOrNull()
+                } ?: return@launch
+                currentCoroutineContext().ensureActive()
+                pending[item] = artwork
+                if (flush == null) flush = launch {
+                    delay(16)
+                    flush = null
+                    val changes = pending.entries.associate { (key, url) -> (key.browseId to key.params) to url }
+                    pending.clear()
+                    val current = (_explore.value as? UiState.Success)?.data
+                    if (current != null) {
                         _explore.value = UiState.Success(current.map { section ->
-                            section.copy(items = section.items.map { currentItem ->
-                                if (currentItem.browseId == item.browseId && currentItem.params == item.params) {
-                                    currentItem.copy(thumbnailUrl = artwork)
-                                } else {
-                                    currentItem
-                                }
+                            if (section.items.none { (it.browseId to it.params) in changes }) section
+                            else section.copy(items = section.items.map { row ->
+                                changes[row.browseId to row.params]?.let { row.copy(thumbnailUrl = it) } ?: row
                             })
                         })
                     }
@@ -2097,21 +2107,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openMoodGenre(item: MoodGenre) {
+        moodJob?.cancel()
         _selectedMoodGenre.value = item
         _moodGenreShelves.value = UiState.Loading
-        viewModelScope.launch {
-            _moodGenreShelves.value = YtMusicRepository.moodGenreShelves(item.browseId, item.params).fold(
+        moodJob = viewModelScope.launch {
+            val result = YtMusicRepository.moodGenreShelves(item.browseId, item.params).fold(
                 onSuccess = { shelves ->
                     if (shelves.isEmpty()) UiState.Error(text(R.string.nothing_to_explore))
                     else UiState.Success(shelves)
                 },
                 onFailure = { UiState.Error(it.friendly()) },
             )
+            currentCoroutineContext().ensureActive()
+            if (_selectedMoodGenre.value == item) _moodGenreShelves.value = result
         }
     }
 
     fun closeMoodGenre(): Boolean {
         if (_selectedMoodGenre.value == null) return false
+        moodJob?.cancel()
         _selectedMoodGenre.value = null
         return true
     }

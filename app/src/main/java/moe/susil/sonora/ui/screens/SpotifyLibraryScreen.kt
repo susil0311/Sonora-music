@@ -79,7 +79,7 @@ fun SpotifyLibraryScreen(
     modifier: Modifier = Modifier,
 ) {
     val cookie by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
-    var playlists by remember { mutableStateOf<List<SpotifyPlaylist>>(emptyList()) }
+    var playlists by remember(cookie) { mutableStateOf<List<SpotifyPlaylist>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -100,6 +100,7 @@ fun SpotifyLibraryScreen(
         if (initial) loading = true else refreshing = true
         error = null
         runCatching { SpotifyLibrary.playlists() }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             .onSuccess { playlists = it }
             .onFailure { error = it.message ?: "Failed to load Spotify playlists" }
         loading = false
