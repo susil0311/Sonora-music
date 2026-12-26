@@ -79,8 +79,11 @@ workflows:
           #!/usr/bin/env bash
           set -euo pipefail
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          source .github/scripts/android-sdkmanager.sh
           if [ ! -d "$SDK_ROOT/platforms/android-37" ] || [ ! -d "$SDK_ROOT/platforms/android-36" ] || [ ! -d "$SDK_ROOT/cmake/3.22.1" ]; then
-            sdkmanager --sdk_root="$SDK_ROOT" "platforms;android-37" "platforms;android-36" "cmake;3.22.1"
+            SDK_MANAGER="$(resolve_sdkmanager "$SDK_ROOT")"
+            echo "Using Android SDK manager: $SDK_MANAGER"
+            "$SDK_MANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37" "platforms;android-36" "cmake;3.22.1"
           fi
           bash .github/scripts/setup-android-ndk.sh
           chmod +x gradlew

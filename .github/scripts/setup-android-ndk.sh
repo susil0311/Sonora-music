@@ -53,8 +53,11 @@ fi
 
 if [[ -z "$version" ]]; then
     echo "No complete compatible NDK installed; installing $default_version."
+    source "$(dirname "${BASH_SOURCE[0]}")/android-sdkmanager.sh"
+    sdk_manager="$(resolve_sdkmanager "$sdk_root")"
+    echo "Using Android SDK manager: $sdk_manager"
     for attempt in 1 2 3; do
-        if sdkmanager --sdk_root="$sdk_root" "ndk;$default_version" && valid_ndk "$default_version"; then
+        if "$sdk_manager" --sdk_root="$sdk_root" "ndk;$default_version" && valid_ndk "$default_version"; then
             version="$default_version"
             break
         fi
