@@ -239,10 +239,17 @@ fun FloatingTabBar(
 
     val isAccessoryShared = inlineAccessory != null && expandedAccessory != null
 
+    val reduceTabAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     SharedTransitionLayout(modifier = modifier) {
         AnimatedContent(
             targetState = scrollConnection.isInline,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = {
+                if (reduceTabAnimation) {
+                    androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                } else {
+                    fadeIn() togetherWith fadeOut()
+                }
+            },
             contentAlignment = Alignment.BottomCenter
         ) { isInline ->
             if (isInline) {
@@ -1167,7 +1174,9 @@ private fun Modifier.animateEnterExitTab(
         // on a wider and wider sample of empty space. 12 reaches the same nothing
         // over a quarter of the area, and there are six of these running at once
         // in the middle of the fold, over glass that is sampling the screen.
-        val blurRadius = if (LocalDesignTokens.current.disableBlur) 0f
+        val reduceTabBlur by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+        val lightweightTabMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+        val blurRadius = if (LocalDesignTokens.current.disableBlur || reduceTabBlur || lightweightTabMotion) 0f
         else with(LocalDensity.current) { 12.dp.toPx() }
         val animatedBlur by transition.animateFloat(
             transitionSpec = {

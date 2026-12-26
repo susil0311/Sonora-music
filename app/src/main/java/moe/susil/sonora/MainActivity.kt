@@ -3714,6 +3714,7 @@ private fun SonoraApp(
                             direction = navSlideDir,
                             reducedMotion = reducePlayerMotion,
                             lightweightMotion = lightweightMotion,
+                            snappy = designTokens.isBrutalist,
                         )
                     },
                     modifier = Modifier

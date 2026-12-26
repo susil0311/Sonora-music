@@ -45,18 +45,23 @@ internal fun AnimatedContentTransitionScope<AppDestination>.navigationTransition
     direction: Int,
     reducedMotion: Boolean,
     lightweightMotion: Boolean = false,
+    snappy: Boolean = false,
 ): ContentTransform {
     if (reducedMotion) return EnterTransition.None togetherWith ExitTransition.None
 
     val motion = navigationMotion(initialState, targetState, livePageKeys, libraryTab)
+    val tabMs = if (snappy) 90 else 160
+    val backMs = if (snappy) 110 else 180
+    val forwardMs = if (snappy) 120 else 210
+    val exitMs = if (snappy) 75 else 115
     if (lightweightMotion) {
         // Avoid two overlapping full-screen compositions and alpha layers;
         // keep a quick directional entrance with no outgoing-page animation.
         val enter = when (motion) {
-            NavigationMotion.TAB -> slideInVertically(tween(130, easing = FastOutSlowInEasing)) { it / 120 }
+            NavigationMotion.TAB -> slideInVertically(tween(if (snappy) 90 else 130, easing = FastOutSlowInEasing)) { it / 120 }
             NavigationMotion.FORWARD, NavigationMotion.BACK -> {
                 val sign = if (motion == NavigationMotion.BACK) -direction else direction
-                slideInHorizontally(tween(160, easing = FastOutSlowInEasing)) { sign * (it / 32) }
+                slideInHorizontally(tween(if (snappy) 110 else 160, easing = FastOutSlowInEasing)) { sign * (it / 32) }
             }
         }
         return enter togetherWith ExitTransition.None
@@ -64,18 +69,18 @@ internal fun AnimatedContentTransitionScope<AppDestination>.navigationTransition
     return when (motion) {
         NavigationMotion.TAB -> {
             // A quick entrance without a second overlapping feed or a dark crossfade.
-            (fadeIn(tween(160, easing = FastOutSlowInEasing), initialAlpha = .86f) +
-                slideInVertically(tween(160, easing = FastOutSlowInEasing)) { it / 100 }) togetherWith
+            (fadeIn(tween(tabMs, easing = FastOutSlowInEasing), initialAlpha = .86f) +
+                slideInVertically(tween(tabMs, easing = FastOutSlowInEasing)) { it / 100 }) togetherWith
                 ExitTransition.None
         }
         NavigationMotion.FORWARD, NavigationMotion.BACK -> {
             val back = motion == NavigationMotion.BACK
             val sign = if (back) -direction else direction
-            val duration = if (back) 180 else 210
+            val duration = if (back) backMs else forwardMs
             (fadeIn(tween(duration, easing = FastOutSlowInEasing), initialAlpha = .7f) +
                 slideInHorizontally(tween(duration, easing = FastOutSlowInEasing)) { sign * (it / 16) }) togetherWith
-                (fadeOut(tween(115, easing = FastOutSlowInEasing)) +
-                    slideOutHorizontally(tween(115, easing = FastOutSlowInEasing)) { -sign * (it / 36) })
+                (fadeOut(tween(exitMs, easing = FastOutSlowInEasing)) +
+                    slideOutHorizontally(tween(exitMs, easing = FastOutSlowInEasing)) { -sign * (it / 36) })
         }
     }
 }

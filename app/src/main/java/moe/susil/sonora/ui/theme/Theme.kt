@@ -233,6 +233,50 @@ private val VazirmatnTypography = Typography(
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, lineHeight = 15.sp),
 ).withFamily(Vazirmatn)
 
+/**
+ * Brutalist typography pairing using fonts already bundled for onboarding:
+ * variable Plus Jakarta Sans for crisp neo-grotesque headlines/body and
+ * Space Mono for technical labels, tabs, and badges.
+ */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+val BrutalistSans = FontFamily(
+    listOf(FontWeight.W400, FontWeight.W500, FontWeight.W600, FontWeight.W700, FontWeight.W800).map { weight ->
+        Font(
+            resId = R.font.pass_jakarta,
+            weight = weight,
+            variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+                androidx.compose.ui.text.font.FontVariation.weight(weight.weight),
+            ),
+        )
+    },
+)
+
+val BrutalistMono = FontFamily(
+    Font(R.font.pass_space_mono_regular, FontWeight.W400),
+    Font(R.font.pass_space_mono_regular, FontWeight.W500),
+    Font(R.font.pass_space_mono, FontWeight.W600),
+    Font(R.font.pass_space_mono, FontWeight.W700),
+    Font(R.font.pass_space_mono, FontWeight.W800),
+)
+
+private val BrutalistTypography = Typography(
+    displayLarge = TextStyle(fontFamily = BrutalistSans, fontWeight = FontWeight.W800, fontSize = 34.sp, lineHeight = 38.sp, letterSpacing = (-0.9).sp),
+    displayMedium = TextStyle(fontFamily = BrutalistSans, fontWeight = FontWeight.W800, fontSize = 32.sp, lineHeight = 37.sp, letterSpacing = (-0.8).sp),
+    displaySmall = TextStyle(fontFamily = BrutalistSans, fontWeight = FontWeight.W800, fontSize = 28.sp, lineHeight = 33.sp, letterSpacing = (-0.6).sp),
+    headlineLarge = TextStyle(fontFamily = BrutalistSans, fontWeight = FontWeight.W800, fontSize = 30.sp, lineHeight = 34.sp, letterSpacing = (-0.7).sp),
+    headlineMedium = TextStyle(fontFamily = BrutalistSans, fontWeight = FontWeight.W700, fontSize = 22.sp, lineHeight = 27.sp, letterSpacing = (-0.4).sp),
+    headlineSmall = TextStyle(fontFamily = BrutalistSans, fontWeight = FontWeight.W700, fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = (-0.3).sp),
+    titleLarge = TextStyle(fontFamily = BrutalistSans, fontWeight = FontWeight.W700, fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = (-0.3).sp),
+    titleMedium = TextStyle(fontFamily = BrutalistSans, fontWeight = FontWeight.W700, fontSize = 16.sp, lineHeight = 21.sp, letterSpacing = (-0.1).sp),
+    titleSmall = TextStyle(fontFamily = BrutalistSans, fontWeight = FontWeight.W600, fontSize = 14.sp, lineHeight = 19.sp, letterSpacing = 0.sp),
+    bodyLarge = TextStyle(fontFamily = BrutalistSans, fontWeight = FontWeight.W500, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
+    bodyMedium = TextStyle(fontFamily = BrutalistSans, fontWeight = FontWeight.W400, fontSize = 14.sp, lineHeight = 19.sp, letterSpacing = 0.05.sp),
+    bodySmall = TextStyle(fontFamily = BrutalistMono, fontWeight = FontWeight.W400, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.2.sp),
+    labelLarge = TextStyle(fontFamily = BrutalistMono, fontWeight = FontWeight.W700, fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.35.sp),
+    labelMedium = TextStyle(fontFamily = BrutalistMono, fontWeight = FontWeight.W700, fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.3.sp),
+    labelSmall = TextStyle(fontFamily = BrutalistMono, fontWeight = FontWeight.W400, fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 0.35.sp),
+)
+
 /** Applies [family] to every style in the scale, so nothing is left on Roboto. */
 private fun Typography.withFamily(family: FontFamily) = Typography(
     displayLarge = displayLarge.copy(fontFamily = family),
@@ -372,6 +416,7 @@ fun SonoraTheme(
             shapes = if (isBrutalist) BrutalistShapes else MidnightShapes,
             typography = when {
                 isPersian -> VazirmatnTypography
+                isBrutalist -> BrutalistTypography
                 font == AppFont.LEGACY -> LegacyTypography
                 else -> SonoraTypography
             },

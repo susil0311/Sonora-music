@@ -94,11 +94,13 @@ private class IosOverscrollEffect : OverscrollEffect {
         var stretchedY = 0f
         if (source == NestedScrollSource.UserInput) {
             if (leftover.x != 0f) {
-                rawPullX.floatValue += leftover.x
+                val maxPullX = containerWidthPx.takeIf { it > 0f } ?: fallbackContainerPx
+                rawPullX.floatValue = (rawPullX.floatValue + leftover.x).coerceIn(-maxPullX, maxPullX)
                 stretchedX = leftover.x
             }
             if (leftover.y != 0f) {
-                rawPullY.floatValue += leftover.y
+                val maxPullY = containerHeightPx.takeIf { it > 0f } ?: fallbackContainerPx
+                rawPullY.floatValue = (rawPullY.floatValue + leftover.y).coerceIn(-maxPullY, maxPullY)
                 stretchedY = leftover.y
             }
         }

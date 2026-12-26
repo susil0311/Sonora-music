@@ -224,12 +224,27 @@ internal fun MeshGradientBackground(
         val drift = phase.value
 
         val e = mix?.ease() ?: 0f
-        val slots = held?.slots ?: if (directStill) tuned else animatedColors.map { it.value }
-        if (held == null && trackKey != null) {
-            lastDrawn.colors = LegacyAmbientColors(slots, if (directStill) tuned.first().dimmed() else baseColor.value)
+        val base = if (directStill) tuned.first().dimmed() else baseColor.value
+        val heldSlots = held?.slots
+        val liveSlot: (Int) -> Color = { index ->
+            when {
+                heldSlots != null -> heldSlots[index]
+                directStill -> tuned[index]
+                else -> animatedColors[index].value
+            }
         }
-        slots.forEachIndexed { index, slot ->
-            val color = ambientColor(slot, target?.slots?.get(index), e)
+        if (held == null && trackKey != null) {
+            val saved = lastDrawn.colors ?: LegacyAmbientColors(MutableList(4) { liveSlot(it) }, base).also {
+                lastDrawn.colors = it
+            }
+            val savedSlots = saved.slots
+            if (savedSlots is MutableList<Color> && savedSlots.size == 4) {
+                for (i in 0 until 4) savedSlots[i] = liveSlot(i)
+            }
+            saved.base = base
+        }
+        for (index in 0 until 4) {
+            val color = ambientColor(liveSlot(index), target?.slots?.getOrNull(index), e)
             val anchor = meshAnchors[index]
             val center = Offset(
                 x = (anchor.x + 0.16f * cos(drift * meshSpeeds[index] + index * 1.7f)) * size.width,
@@ -270,7 +285,7 @@ private class BlobBrush {
 }
 
 private class LastLegacyAmbientColors(var colors: LegacyAmbientColors? = null)
-private class LegacyAmbientColors(val slots: List<Color>, val base: Color)
+private class LegacyAmbientColors(val slots: List<Color>, var base: Color)
 
 private fun MeshPalette.tunedSlots(): List<Color> =
     (colors.ifEmpty { FallbackColors } + FallbackColors).take(4).map { it.tuned() }
@@ -324,9 +339,10 @@ fun cyclingMeshPalette(
     running: Boolean = true,
 ): MeshPalette {
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     var step by remember { mutableIntStateOf(0) }
-    LaunchedEffect(reduceAnimation, stepMillis, running) {
-        if (reduceAnimation || !running) return@LaunchedEffect
+    LaunchedEffect(reduceAnimation, lightweightMotion, stepMillis, running) {
+        if (reduceAnimation || lightweightMotion || !running) return@LaunchedEffect
         while (isActive) {
             delay(stepMillis.toLong())
             step++
