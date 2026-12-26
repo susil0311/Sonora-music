@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
@@ -472,7 +473,7 @@ private fun NewPlaylistForm(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 22.dp, vertical = 16.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(MidnightTokens.fieldRadius))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -621,7 +622,7 @@ internal fun RenamePlaylistForm(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 22.dp, vertical = 16.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(MidnightTokens.fieldRadius))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

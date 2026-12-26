@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.replay
 
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -305,7 +306,7 @@ private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Uni
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius))
+            .clip(RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
             .background(textColor.copy(alpha = 0.10f))
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -327,7 +328,7 @@ private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Uni
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius))
+                    .clip(RoundedCornerShape(LocalDesignTokens.current.thumbnailRadius))
                     .background(background)
                     .clickable { onSelect(period) }
                     .padding(horizontal = 6.dp, vertical = 8.dp),
@@ -410,7 +411,7 @@ private fun ReplayActionRow(icon: ImageVector, label: String, dark: Boolean, onC
         Modifier
             .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 18.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius))
+            .clip(RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
             .background(textColor.copy(alpha = 0.12f))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -480,7 +481,7 @@ private fun SectionTitle(text: String, dark: Boolean) {
 private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onClick: () -> Unit) {
     val textColor = if (dark) Color.White else Color.Black
     val textVariant = if (dark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f)
-    val shape = if (circular) CircleShape else RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius)
+    val shape = if (circular) CircleShape else RoundedCornerShape(LocalDesignTokens.current.thumbnailRadius)
     Row(
         Modifier
             .fillMaxWidth()
@@ -576,7 +577,7 @@ private fun StatTile(label: String, value: String, dark: Boolean, modifier: Modi
     val textColor = if (dark) Color.White else Color.Black
     Column(
         modifier
-            .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius))
+            .clip(RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
             .background(textColor.copy(alpha = 0.09f))
             .padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

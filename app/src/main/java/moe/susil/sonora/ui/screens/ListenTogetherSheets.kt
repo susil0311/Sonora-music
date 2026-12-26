@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
@@ -446,7 +447,7 @@ internal fun CreatePartySheet(
         Button(
             onClick = onCreate,
             enabled = enabled && !busy,
-            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -526,7 +527,7 @@ internal fun JoinPartySheet(
         Button(
             onClick = onSubmit,
             enabled = enabled && !busy && code.length == ListenTogether.CODE_LENGTH,
-            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -686,7 +687,7 @@ internal fun JoinConfirmSheet(
         Button(
             onClick = onJoin,
             enabled = !busy && !preview.isFull,
-            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -742,7 +743,7 @@ internal fun InviteSheet(
     val code = state.code.orEmpty()
     val song = state.playback.track
     val haptics = rememberHaptics()
-    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val shape = RoundedCornerShape(LocalDesignTokens.current.cardRadius)
     val accent = rememberArtworkPalette(song?.thumbnailUrl).accent
     Column(
         modifier = Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
@@ -790,7 +791,7 @@ internal fun InviteSheet(
         Spacer(Modifier.height(14.dp))
         Button(
             onClick = { haptics.play(Haptic.Tap); onShareLink() },
-            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.chromeRadius),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(20.dp))

@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.theme.MidnightTokens
 import android.content.ClipboardManager
 import android.content.ClipData
@@ -224,7 +225,7 @@ fun AboutScreen(
 
         Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET).padding(top = 8.dp),
-            shape = GroupShape,
+            shape = LocalDesignTokens.current.cardShape,
             color = colors.surfaceContainerLow,
             border = BorderStroke(1.dp, colors.outlineVariant),
         ) {
@@ -319,7 +320,7 @@ private fun AboutHero() {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET),
-        shape = RoundedCornerShape(MidnightTokens.cardRadius),
+        shape = RoundedCornerShape(LocalDesignTokens.current.cardRadius),
         color = colors.surfaceContainerLow,
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
@@ -391,7 +392,7 @@ private fun AboutIdentity(modifier: Modifier = Modifier, centered: Boolean = fal
         Row(
             modifier = Modifier
                 .padding(top = 3.dp)
-                .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                .clip(RoundedCornerShape(LocalDesignTokens.current.thumbnailRadius))
                 .background(colors.surfaceContainerHigh)
                 .clickable(
                     role = Role.Button,
@@ -966,7 +967,7 @@ private fun DeveloperProfileContent(
         )
         Surface(
             modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().padding(top = 16.dp),
-            shape = RoundedCornerShape(MidnightTokens.cardRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.cardRadius),
             color = lerp(colors.paper, colors.panel, 0.72f),
             border = BorderStroke(1.dp, colors.rule.copy(alpha = 0.75f)),
         ) {
@@ -1018,7 +1019,7 @@ private fun DeveloperProfileContent(
                             }
                         },
                         enabled = active && !envelopeOpening,
-                        shape = RoundedCornerShape(MidnightTokens.artworkRadius),
+                        shape = RoundedCornerShape(LocalDesignTokens.current.artworkRadius),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = colors.panel,
                             contentColor = colors.ink,

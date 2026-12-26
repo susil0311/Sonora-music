@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.icons.SfIcons
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
@@ -417,7 +418,7 @@ private fun DiscordAccountCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
-            .clip(GroupShape)
+            .clip(LocalDesignTokens.current.cardShape)
             .background(cardColor)
             .then(if (connected) Modifier else Modifier.clickable(onClick = onConnect))
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -510,7 +511,7 @@ private fun NoticeCard(text: String, onDismiss: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(GroupShape)
+                .clip(LocalDesignTokens.current.cardShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
         ) {
@@ -525,7 +526,7 @@ private fun NoticeCard(text: String, onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .align(Alignment.End)
-                    .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius))
+                    .clip(RoundedCornerShape(LocalDesignTokens.current.thumbnailRadius))
                     .clickable(onClick = onDismiss)
                     .padding(horizontal = 8.dp, vertical = 10.dp),
             )
@@ -569,7 +570,7 @@ private fun RichPresencePreview(
         Spacer(Modifier.height(12.dp))
 
         Row(verticalAlignment = Alignment.Top) {
-            val artShape = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius)
+            val artShape = RoundedCornerShape(LocalDesignTokens.current.thumbnailRadius)
             if (song?.thumbnailUrl != null) {
                 AsyncImage(
                     model = song.artworkAt(CARD_ART_PX),
@@ -661,7 +662,7 @@ private fun PresenceButton(label: String, enabled: Boolean, onClick: () -> Unit)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius))
+            .clip(RoundedCornerShape(LocalDesignTokens.current.thumbnailRadius))
             .background(MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 0.9f else 0.4f))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 9.dp),

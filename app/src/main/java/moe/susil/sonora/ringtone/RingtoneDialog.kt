@@ -1,5 +1,6 @@
 package moe.susil.sonora.ringtone
 
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -77,7 +78,6 @@ import kotlinx.coroutines.delay
 import moe.susil.sonora.R
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.ui.icons.SfIcons
-import moe.susil.sonora.ui.theme.MidnightTokens
 import java.io.File
 import java.util.Locale
 import java.util.UUID
@@ -236,7 +236,7 @@ internal fun RingtoneDialog(song: Song, initialPositionMs: Long? = null, onDismi
                     TextButton(onClick = onDismiss) { Text(stringResource(if (saved != null) R.string.done else R.string.ringtone_close)) }
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(MidnightTokens.fieldRadius))
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
                         .background(lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.secondaryContainer, 0.35f)).padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -244,7 +244,7 @@ internal fun RingtoneDialog(song: Song, initialPositionMs: Long? = null, onDismi
                         model = song.thumbnailUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(if (prepared == null) 52.dp else 44.dp).clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                        modifier = Modifier.size(if (prepared == null) 52.dp else 44.dp).clip(RoundedCornerShape(LocalDesignTokens.current.thumbnailRadius))
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                     )
                     Column(Modifier.weight(1f)) {
@@ -299,7 +299,7 @@ internal fun RingtoneDialog(song: Song, initialPositionMs: Long? = null, onDismi
                                             if (work == null) changingQuality = false
                                         }
                                         Row(
-                                            Modifier.weight(1f).clip(RoundedCornerShape(MidnightTokens.fieldRadius))
+                                            Modifier.weight(1f).clip(RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
                                                 .background(if (quality == option) MaterialTheme.colorScheme.secondaryContainer
                                                     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
                                                 .selectable(

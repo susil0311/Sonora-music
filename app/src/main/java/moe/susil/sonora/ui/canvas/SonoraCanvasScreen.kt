@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.canvas
 
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -468,7 +469,7 @@ private fun PlaylistPosterPreviewStage(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.cardRadius))
+            .clip(RoundedCornerShape(LocalDesignTokens.current.cardRadius))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
             .clickable(enabled = previewBitmap != null, onClickLabel = expandLabel, onClick = onExpandClick),
         contentAlignment = Alignment.Center,
@@ -477,9 +478,9 @@ private fun PlaylistPosterPreviewStage(
             modifier = Modifier
                 .padding(14.dp)
                 .aspectRatio(animatedRatio, matchHeightConstraintsFirst = true)
-                .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius))
+                .clip(RoundedCornerShape(LocalDesignTokens.current.artworkRadius))
                 .background(Color(palette.ambientBottom))
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius)),
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), RoundedCornerShape(LocalDesignTokens.current.artworkRadius)),
             contentAlignment = Alignment.Center,
         ) {
             Crossfade(targetState = previewBitmap, label = "posterCrossfade") { bmp ->
@@ -530,7 +531,7 @@ private fun PlaylistPosterPreviewStage(
                 modifier = Modifier
                     .align(if (previewBitmap == null) Alignment.Center else Alignment.BottomCenter)
                     .padding(10.dp)
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius))
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -583,7 +584,7 @@ private fun StyleControlsTab(
                         scaleX = scale
                         scaleY = scale
                     }
-                    .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius))
+                    .clip(RoundedCornerShape(LocalDesignTokens.current.artworkRadius))
                     .background(
                         if (isSelected) {
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
@@ -598,7 +599,7 @@ private fun StyleControlsTab(
                         } else {
                             MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
                         },
-                        shape = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius),
+                        shape = RoundedCornerShape(LocalDesignTokens.current.artworkRadius),
                     )
                     .selectable(
                         selected = isSelected,
@@ -614,7 +615,7 @@ private fun StyleControlsTab(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(72.dp)
-                        .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius)),
+                        .clip(RoundedCornerShape(LocalDesignTokens.current.fieldRadius)),
                 )
                 Text(
                     text = title,
@@ -787,7 +788,7 @@ private fun LayoutControlsTab(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius))
+                        .clip(RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
                         .background(
                             if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
@@ -796,7 +797,7 @@ private fun LayoutControlsTab(
                             width = if (selected) 1.5.dp else 1.dp,
                             color = if (selected) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                            shape = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius),
+                            shape = RoundedCornerShape(LocalDesignTokens.current.fieldRadius),
                         )
                         .clickable { onRatioSelect(ratio) }
                         .padding(vertical = 10.dp, horizontal = 6.dp),
@@ -1058,7 +1059,7 @@ private fun ContentToggleRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius))
+            .clip(RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
             .alpha(if (enabled) 1f else 0.45f)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(horizontal = 4.dp, vertical = 6.dp),
@@ -1169,12 +1170,12 @@ private fun TrackPickerBottomSheet(
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = null)
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.clear_search))
                         }
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius),
+                shape = RoundedCornerShape(LocalDesignTokens.current.fieldRadius),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -1214,7 +1215,7 @@ private fun TrackPickerBottomSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius))
+                            .clip(RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
                             .clickable { onToggle(entry.key) }
                             .padding(horizontal = 4.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1230,7 +1231,7 @@ private fun TrackPickerBottomSheet(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(42.dp)
-                                .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.thumbnailRadius))
+                                .clip(RoundedCornerShape(LocalDesignTokens.current.thumbnailRadius))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                         )
                         Spacer(Modifier.width(12.dp))
@@ -1331,7 +1332,7 @@ private fun FullscreenPreviewDialog(
                             translationX = offset.x
                             translationY = offset.y
                         }
-                        .clip(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius)),
+                        .clip(RoundedCornerShape(LocalDesignTokens.current.artworkRadius)),
                 )
             }
             IconButton(

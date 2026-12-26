@@ -104,9 +104,6 @@ private val ROW_PADDING_VERTICAL = 6.dp
 /** Room for the artwork and trailing transport near the rounded card edges. */
 private val ROW_PADDING_HORIZONTAL = 12.dp
 
-/** Match the shared artwork treatment. */
-private val ART_CORNER = MidnightTokens.thumbnailRadius
-
 /** Distance that makes a horizontal drag an intentional track change. */
 private val TRACK_SWIPE_THRESHOLD = 72.dp
 
@@ -420,9 +417,9 @@ fun MiniPlayer(
             Box(
                 modifier = Modifier
                     .size(width = artWidth, height = MidnightTokens.miniPlayerArtworkSize)
-                    .playerDockArt(dock, ART_CORNER)
-                    .clip(RoundedCornerShape(ART_CORNER))
-                    .thumbnailBorder(RoundedCornerShape(ART_CORNER))
+                    .playerDockArt(dock, tokens.thumbnailRadius)
+                    .clip(RoundedCornerShape(tokens.thumbnailRadius))
+                    .thumbnailBorder(RoundedCornerShape(tokens.thumbnailRadius))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 MiniPlayerArtwork(song, autoMixArtwork, reduceMotion = reduceAnimation || lightweightMotion)

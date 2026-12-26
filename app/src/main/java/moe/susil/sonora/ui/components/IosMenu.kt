@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import android.provider.Settings
 import moe.susil.sonora.ui.player.PlayerBackHandler
 import moe.susil.sonora.ui.player.additiveChrome
@@ -310,7 +311,7 @@ fun RowScope.IosMenuQuickAction(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
+            .clip(RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
             .background(if (pressed) colors.pressed else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 8.dp),
@@ -367,7 +368,7 @@ fun IosMenuRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(MidnightTokens.fieldRadius))
+            .clip(RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
             .background(if (pressed) colors.pressed else Color.Transparent)
             .then(
                 if (onClick != null) {
