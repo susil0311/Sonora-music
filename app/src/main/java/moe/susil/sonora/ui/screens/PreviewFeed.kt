@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.susil.sonora.data.YtMusicRepository
 import moe.susil.sonora.data.model.HomeShelf
 import moe.susil.sonora.data.model.Song
@@ -113,6 +114,19 @@ internal object PreviewFeed {
                 _found.update { all ->
                     all.map { if (it.song.videoId == id) PreviewItem(it.song, prepared, it.preview) else it }
                 }
+            }
+        }
+    }
+
+    /** Resolve matching motion artwork for a nearby reel without a decoder. */
+    suspend fun prewarmMotion(item: PreviewItem) {
+        if (!previewMotionAllowedNow() || item.hasPreviewMotion()) return
+        val canvas = resolvePreviewCanvas(item.song) ?: return
+        if (!previewMotionAllowedNow() || !canvas.matchesPreview(item.song, AppSettings.disableSpotifyCanvas.value)) return
+        _found.update { all ->
+            all.map {
+                if (it.song.videoId == item.song.videoId && !it.hasPreviewMotion()) PreviewItem(it.song, canvas, it.preview)
+                else it
             }
         }
     }
@@ -258,18 +272,36 @@ internal object PreviewFeed {
             batch.forEach { pool.remove(it.song.videoId); taken += PreviewTaste.songKey(it.song) }
 
             val before = found.value.size
-            batch.map { offered ->
+            // Never delay a cold, empty feed for video lookup. With an existing
+            // buffer, spend a bounded interval preferring candidates with motion.
+            val preferMotion = AppSettings.previewVideoFirst.value && previewMotionAllowedNow() &&
+                (ahead.value ?: unseen().size) > 0
+            val pending = batch.map { offered ->
                 async {
                     val song = withoutAi(listOf(offered.song)).firstOrNull() ?: return@async null
-                    previewItem(song)?.let { offered to it }
-                        .also { if (it == null && offered === surprise) PreviewTaste.surpriseMissed() }
+                    val item = previewItem(song)
+                    if (item == null && offered === surprise) PreviewTaste.surpriseMissed()
+                    if (item == null) return@async null
+                    val resolved = if (preferMotion && ahead.value != null && !item.hasPreviewMotion()) {
+                        withTimeoutOrNull(3_500L) { resolvePreviewCanvas(song) }
+                    } else null
+                    offered to if (resolved != null) PreviewItem(song, resolved, item.preview) else item
                 }
-            }.forEach { pending ->
-                val (offered, item) = pending.await() ?: return@forEach
+            }
+            fun publish(candidate: Pair<PreviewTaste.Candidate, PreviewItem>) {
+                val (offered, item) = candidate
                 PreviewTaste.cameFrom(item.song.videoId, offered.source, offered.lane)
                 if (offered === surprise) PreviewTaste.surprised(item.song.videoId)
                 _found.update { all -> if (all.any { it.song.videoId == item.song.videoId }) all else all + item }
                 _exhausted.value = false
+            }
+            if (preferMotion) {
+                val ready = pending.mapNotNull { it.await() }
+                previewVideoOrder(
+                    ready, AppSettings.previewVideoFirst.value && previewMotionAllowedNow(),
+                ) { it.second.hasPreviewMotion() }.forEach(::publish)
+            } else {
+                pending.forEach { it.await()?.let(::publish) }
             }
             if (found.value.size == before) delay(3_000)
         }

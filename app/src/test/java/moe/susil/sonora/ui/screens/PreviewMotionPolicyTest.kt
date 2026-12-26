@@ -16,6 +16,17 @@ class PreviewMotionPolicyTest {
         assertTrue(previewMotionAllowed(true, false, true, true))
     }
 
+    @Test fun videoFirstIsStableAndKeepsStillFallbacks() {
+        val items = listOf("still1", "video1", "still2", "video2")
+        val hasMotion: (String) -> Boolean = { it.startsWith("video") }
+        org.junit.Assert.assertEquals(
+            listOf("video1", "video2", "still1", "still2"),
+            previewVideoOrder(items, true, hasMotion),
+        )
+        org.junit.Assert.assertEquals(items, previewVideoOrder(items, false, hasMotion))
+        org.junit.Assert.assertEquals(listOf("still1"), previewVideoOrder(listOf("still1"), true, hasMotion))
+    }
+
     @Test fun onlyShowsMatchingAndPermittedMotionArt() {
         val song = Song("song", "Track One", "Example Artist", null, albumName = "First Album")
         val canvas = CanvasArtwork("https://example.invalid/art.mp4", title = "Track One",

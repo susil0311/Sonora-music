@@ -93,8 +93,6 @@ import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -121,6 +119,7 @@ import moe.susil.sonora.ui.components.backdrop.backdrops.layerBackdrop
 import moe.susil.sonora.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import moe.susil.sonora.ui.components.isGlassSupported
 import moe.susil.sonora.ui.components.liquidGlass
+import moe.susil.sonora.ui.components.menuFrost
 import moe.susil.sonora.ui.components.optimizedHazeEffect
 import moe.susil.sonora.ui.icons.SonoraIcons
 import moe.susil.sonora.ui.player.AndroidCanvasArtworkPlayer
@@ -170,6 +169,16 @@ internal fun previewMotionAllowedNow(): Boolean = previewMotionAllowed(
 internal fun CanvasArtwork.matchesPreview(song: Song, spotifyDisabled: Boolean): Boolean =
     !(spotifyDisabled && source == CanvasSource.SPOTIFY) &&
         matches(song.title, song.artist, song.albumName)
+
+/** Keep discovery order within each group and never drop a playable audio preview. */
+internal fun <T> previewVideoOrder(
+    items: List<T>,
+    preferMotion: Boolean,
+    hasMotion: (T) -> Boolean,
+): List<T> = if (preferMotion) items.sortedByDescending(hasMotion) else items
+
+internal fun PreviewItem.hasPreviewMotion(): Boolean =
+    video?.matchesPreview(song, AppSettings.disableSpotifyCanvas.value) == true
 
 /** Use Sonora's existing matched artwork providers, not a Spotify-only lookup. */
 internal suspend fun resolvePreviewCanvas(song: Song): CanvasArtwork? {
@@ -275,7 +284,11 @@ fun PreviewScreen(
     }
     val unseenAtOpen = remember {
         val back = PreviewFeed.resume.also { PreviewFeed.resume = null }
-        listOfNotNull(back) + PreviewFeed.unseen().filter { it.song.videoId != back?.song?.videoId }
+        listOfNotNull(back) + previewVideoOrder(
+            PreviewFeed.unseen().filter { it.song.videoId != back?.song?.videoId },
+            AppSettings.previewVideoFirst.value && previewMotionAllowedNow(),
+            { it.hasPreviewMotion() },
+        )
     }
     var feed by remember { mutableStateOf(unseenAtOpen) }
     LaunchedEffect(Unit) {
@@ -326,6 +339,12 @@ fun PreviewScreen(
     DisposableEffect(clips) { onDispose { clips.release() } }
 
     val inView = feed.getOrNull(pager.settledPage)?.song?.videoId
+    var audioStarted by remember(inView) { mutableStateOf(false) }
+    val previewPaused = userPaused || !foreground || pager.isScrollInProgress
+    val previewPausedNow by rememberUpdatedState(previewPaused)
+    LaunchedEffect(inView, previewPaused) {
+        if (inView != null) clips.setPaused(previewPaused)
+    }
     LaunchedEffect(inView) {
         val page = pager.settledPage
         val item = feed.getOrNull(page) ?: return@LaunchedEffect
@@ -335,6 +354,7 @@ fun PreviewScreen(
             return@LaunchedEffect
         }
         clips.play(item.preview.clipUrl)
+        clips.setPaused(!foreground || pager.isScrollInProgress)
         for (offset in READY) {
             val url = feed.getOrNull(page + offset)?.preview?.clipUrl ?: continue
             when (offset) {
@@ -346,15 +366,18 @@ fun PreviewScreen(
         var waited = 0L
         while (clips.positionMs < 0 && !clips.ended && waited < 10_000) {
             delay(40)
-            waited += 40
+            if (!previewPausedNow) waited += 40
         }
         val start = SystemClock.elapsedRealtime()
         val played = clips.positionMs >= 0
+        audioStarted = played
         try {
-            while (!clips.ended && clips.positionMs >= 0) delay(250)
+            if (played) while (!clips.ended) delay(250)
         } finally {
             if (played) PreviewTaste.watched(item.song, SystemClock.elapsedRealtime() - start, clips.ended)
         }
+        // Do not start an automatic swipe while the user is paused or dragging.
+        while (previewPausedNow) delay(100)
         if (page + 1 < feed.size) pager.animateScrollToPage(page + 1)
     }
 
@@ -371,6 +394,15 @@ fun PreviewScreen(
     val spotifyDisabled by AppSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
     val spotifyFirst by AppSettings.effectivePrioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     val motionAllowed = previewMotionAllowed(canvasEnabled, lightweightMotion, metered, canvasOverCellular)
+    val videoFirst by AppSettings.previewVideoFirst.collectAsStateWithLifecycle()
+    val upcoming = feed.drop(pager.settledPage + 1).take(if (metered == true) 1 else READY_AHEAD)
+    LaunchedEffect(videoFirst, motionAllowed, foreground, spotifyDisabled, spotifyFirst, upcoming.map { it.song.videoId }) {
+        if (videoFirst && motionAllowed && foreground) {
+            // Resolve metadata ahead without creating another decoder or downloading
+            // additional video files. Actual rendering remains on the settled reel.
+            for (item in upcoming) PreviewFeed.prewarmMotion(item)
+        }
+    }
     val screenBackdrop = rememberLayerBackdrop()
     val screenHaze = remember { HazeState() }
     val screenChrome = PreviewChrome(chromeMode, screenHaze)
@@ -416,6 +448,7 @@ fun PreviewScreen(
                 spotifyDisabled = spotifyDisabled,
                 spotifyFirst = spotifyFirst,
                 userPaused = userPaused || !foreground,
+                motionPaused = previewPaused || !audioStarted,
                 chromeMode = chromeMode,
                 onMotionFrame = { frame ->
                     if (page == pager.settledPage) screenFrame = frame
@@ -502,6 +535,7 @@ private fun PreviewPage(
     spotifyDisabled: Boolean,
     spotifyFirst: Boolean,
     userPaused: Boolean,
+    motionPaused: Boolean,
     chromeMode: PreviewChromeMode,
     onMotionFrame: (ImageBitmap?) -> Unit,
     liked: Boolean,
@@ -563,10 +597,10 @@ private fun PreviewPage(
                 val sampleBackdrop = chromeMode != PreviewChromeMode.SOLID
                 AndroidCanvasArtworkPlayer(
                     canvas = motion,
-                    isPlaying = !userPaused,
+                    isPlaying = !motionPaused,
                     // For non-now-playing artwork the renderer otherwise loops
                     // independently; Preview's pause should stop the motion too.
-                    pausedForTransition = userPaused,
+                    pausedForTransition = motionPaused,
                     contentMode = CanvasContentMode.CROP,
                     onRenderedChanged = { rendered ->
                         if (!rendered) {
@@ -584,7 +618,7 @@ private fun PreviewPage(
                             reportFrame(frame)
                         }
                     },
-                    refreshFrameEveryMs = if (!userPaused && (sampleBackdrop || looks < 4)) 2_000L else null,
+                    refreshFrameEveryMs = if (!motionPaused && (sampleBackdrop || looks < 4)) 2_000L else null,
                     frameCapturePx = 96,
                     modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale },
                 )
@@ -862,30 +896,32 @@ private fun RoundButton(
     }
 }
 
-// Preview uses white controls over arbitrary artwork even in the light theme.
+// White glyphs sit on dark chrome in every theme. A light-theme haze
+// fallback must not be able to paint a white circle behind a white glyph.
 private val PreviewControlFill = Color(0xFF242428)
-private val PreviewControlEdge = Color.White.copy(alpha = 0.16f)
+private val PreviewControlEdge = Color.White.copy(alpha = 0.22f)
+internal val PreviewControlScrim = PreviewControlFill.copy(alpha = 0.72f)
 
-@OptIn(ExperimentalHazeMaterialsApi::class, ExperimentalHazeApi::class)
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 private fun Modifier.previewControlSurface(chrome: PreviewChrome): Modifier =
-    when (chrome.mode) {
-        PreviewChromeMode.SOLID -> clip(CircleShape)
-            .background(PreviewControlFill)
-            .border(1.dp, PreviewControlEdge, CircleShape)
-        PreviewChromeMode.FROSTED -> clip(CircleShape)
-            .optimizedHazeEffect(chrome.haze, HazeMaterials.regular(PreviewControlFill)) {
-                // Each page has its own source alongside the rail; the top
-                // buttons use a separate pager source. Neither reads itself.
+    clip(CircleShape).then(
+        when (chrome.mode) {
+            PreviewChromeMode.SOLID -> Modifier.background(PreviewControlFill)
+            PreviewChromeMode.FROSTED -> Modifier.optimizedHazeEffect(
+                chrome.haze,
+                menuFrost(PreviewControlFill, alpha = 0.10f),
+            ) {
+                // Each page has its own source beside the rail, not around it.
                 canDrawArea = { true }
-            }
-            .border(1.dp, PreviewControlEdge, CircleShape)
-        PreviewChromeMode.LIQUID_GLASS -> liquidGlass(
-            CircleShape,
-            surfaceTint = PreviewControlFill.copy(alpha = 0.50f),
-            floatingChrome = true,
-        )
-    }
+            }.background(PreviewControlScrim)
+            PreviewChromeMode.LIQUID_GLASS -> Modifier.liquidGlass(
+                CircleShape,
+                surfaceTint = Color.Transparent,
+                floatingChrome = true,
+            ).background(PreviewControlScrim)
+        },
+    ).border(1.dp, PreviewControlEdge, CircleShape)
 
 /** Home screen banner card to jump directly into Preview reels. */
 @Composable

@@ -357,6 +357,7 @@ fun SettingsScreen(
     val showHomeDials by AppSettings.showHomeDials.collectAsStateWithLifecycle()
     val showPreviewTab by AppSettings.showPreviewTab.collectAsStateWithLifecycle()
     val showPreviewHomeCard by AppSettings.showPreviewHomeCard.collectAsStateWithLifecycle()
+    val previewVideoFirst by AppSettings.previewVideoFirst.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -1698,6 +1699,21 @@ fun SettingsScreen(
                         AppSettings.setShowPreviewHomeCard(next)
                         if (!next && !showPreviewTab) stopPreviewWork()
                     },
+                )
+            }
+            val previewVideoFirstTitle = stringResource(R.string.preview_video_first_title)
+            row(previewVideoFirstTitle, "preview", "reels", "motion", "video", "canvas") {
+                SettingsRow(
+                    icon = SfIcons.Video,
+                    title = previewVideoFirstTitle,
+                    subtitle = stringResource(R.string.preview_video_first_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = previewVideoFirst,
+                            onCheckedChange = AppSettings::setPreviewVideoFirst,
+                        )
+                    },
+                    onClick = { AppSettings.setPreviewVideoFirst(!previewVideoFirst) },
                 )
             }
             val resetPreviewTasteTitle = stringResource(R.string.preview_reset_taste)
