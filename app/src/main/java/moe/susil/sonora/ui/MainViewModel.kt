@@ -1833,6 +1833,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var exploreRequested = false
     private var exploreJob: Job? = null
+    private var exploreArtworkJob: Job? = null
     private var moodJob: Job? = null
 
     /** Whose mixes are on screen, so an account switch loads the new listener's. */
@@ -2002,7 +2003,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if ((feed == Feed.LIBRARY || feed == Feed.MIXES) && !_signedIn.value) return
         val identity = listenerKey()
         _refreshing.value = _refreshing.value + feed
-        viewModelScope.launch {
+        if (feed == Feed.EXPLORE) exploreJob?.cancel()
+        val refreshJob = viewModelScope.launch {
             try {
                 when (feed) {
                     Feed.HOME -> _selectedHomeChip.value?.let { fetchHomeChip(it, identity, keepShown = true) }
@@ -2015,6 +2017,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _refreshing.value = _refreshing.value - feed
             }
         }
+        if (feed == Feed.EXPLORE) exploreJob = refreshJob
     }
 
     fun loadExplore() {
@@ -2057,6 +2060,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun fetchExplore() {
+        exploreArtworkJob?.cancel()
         val state = YtMusicRepository.moodAndGenres().fold(
             onSuccess = { sections ->
                 if (sections.isEmpty()) {
@@ -2069,7 +2073,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
         currentCoroutineContext().ensureActive()
         _explore.value = state
-        if (state is UiState.Success) loadMoodGenreArtwork(state.data)
+        if (state is UiState.Success) {
+            exploreArtworkJob = viewModelScope.launch { loadMoodGenreArtwork(state.data) }
+        }
     }
 
     /**

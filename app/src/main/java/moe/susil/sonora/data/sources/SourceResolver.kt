@@ -41,6 +41,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  * terms, whichever of them a track was queued from.
  */
 object SourceResolver {
+    internal fun remainingFallbackBudget(totalMs: Long, upgradeMs: Long): Long =
+        totalMs - upgradeMs.coerceIn(0L, totalMs / 2)
+
 
     private const val TAG = "Sonora"
 
@@ -218,15 +221,21 @@ object SourceResolver {
         // expressible.
         // A row picked by hand is not up for substitution — see [MIX_PARAM].
         val picked = pickedMix != null && pinned is AddonSource
+        val budget = AppSettings.streamSearchTimeoutMs
+        // Share the optional lookup allowance between upgrade and recovery.
+        // A directly selected server retains its own full connection allowance.
+        var fallbackBudget = budget
         if (!picked && request is StreamRequest.Lossless && pinned?.kind?.canServeLossless != true) {
+            val started = System.nanoTime()
             val upgraded = bestAcross(
                 rankedAbove(configId, active).filter { it.kind.canServeLossless },
-                target, request, timeoutMs = AppSettings.streamSearchTimeoutMs,
+                target, request, timeoutMs = budget / 2,
             ) { _, stream -> stream.format.isLossless == true }
             if (upgraded != null) {
                 TrackLog.d(TAG, "lossless upgrade: '${target.title}' served by ${upgraded.first.displayName}")
                 return upgraded.second
             }
+            fallbackBudget = remainingFallbackBudget(budget, (System.nanoTime() - started) / 1_000_000)
         }
 
         if (pinned != null) {
@@ -253,7 +262,7 @@ object SourceResolver {
             it.configId == configId || (pickedMix != null && it.kind == SourceKind.YOUTUBE)
         }
         val (fallbackSource, stream) = bestAcross(
-            fallbacks, target, request, timeoutMs = AppSettings.streamSearchTimeoutMs,
+            fallbacks, target, request, timeoutMs = fallbackBudget,
         ) ?: return null
         TrackLog.d(TAG, "fallback: '${target.title}' served by ${fallbackSource.displayName}")
         return stream

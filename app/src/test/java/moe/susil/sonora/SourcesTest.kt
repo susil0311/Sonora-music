@@ -36,6 +36,12 @@ import kotlin.system.measureTimeMillis
  * error, it plays a different recording under the right title.
  */
 class SourcesTest {
+    @Test fun optionalUpgradeLeavesTimeForRecovery() {
+        assertEquals(7000L, SourceResolver.remainingFallbackBudget(7000L, 0L))
+        assertEquals(6200L, SourceResolver.remainingFallbackBudget(7000L, 800L))
+        assertEquals(3500L, SourceResolver.remainingFallbackBudget(7000L, 3600L))
+    }
+
 
     private companion object {
         /** What the raced fakes below all claim to hold, so the matcher accepts them. */
