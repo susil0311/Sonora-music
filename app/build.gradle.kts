@@ -86,6 +86,8 @@ android {
     namespace = "moe.susil.sonora"
     // InnerTubeX's AAR requires compiling against 37; targetSdk (runtime behaviour) stays 36.
     compileSdk = 37
+    // API 37 is published as android-37.0; request its real SDK target hash.
+    compileSdkMinor = 0
     localProps.getProperty("ANDROID_NDK_VERSION")?.trim()?.takeIf { it.isNotEmpty() }?.let { ndkVersion = it }
 
     // Automix's models stay in src/main/assets (the desktop build and the
