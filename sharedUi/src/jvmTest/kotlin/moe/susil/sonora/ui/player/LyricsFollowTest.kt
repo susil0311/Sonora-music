@@ -100,5 +100,8 @@ class LyricsFollowTest {
             LyricLine(timeMs = 2400L, text = "Second line"),
         )
         assertEquals(LyricsPanelMode.SYNCED, classifyLyricsPanelMode(synced, looking = false))
+
+        val singleLineAtZero = listOf(LyricLine(timeMs = 0L, text = "Only line"))
+        assertEquals(LyricsPanelMode.SYNCED, classifyLyricsPanelMode(singleLineAtZero, looking = false))
     }
 }

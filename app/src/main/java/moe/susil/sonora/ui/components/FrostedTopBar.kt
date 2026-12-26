@@ -464,7 +464,7 @@ private fun artworkPageSurface(
     return Modifier
         .let { mod ->
             if (tokens.isBrutalist) {
-                mod.brutalistHardShadow(2.dp, tokens.shadowColor(colors.background), tokens.chromeRadius)
+                mod.brutalistHardShadow(tokens.hardShadowOffset.coerceAtMost(2.dp), tokens.shadowColor(colors.background), tokens.chromeRadius)
             } else mod
         }
         .clip(effectiveShape)

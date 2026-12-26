@@ -89,7 +89,7 @@ fun QueueActionNoticeHost(
                     .let { mod ->
                         if (tokens.isBrutalist) {
                             mod
-                                .brutalistHardShadow(3.dp, tokens.shadowColor(scheme.background), tokens.cardRadius)
+                                .brutalistHardShadow(tokens.hardShadowOffset.coerceAtMost(3.dp), tokens.shadowColor(scheme.background), tokens.cardRadius)
                                 .border(tokens.borderWidth, scheme.outline, shape)
                         } else if (hazeState != null) {
                             mod.playerBarSurface(RoundedCornerShape(16.dp), hazeState)

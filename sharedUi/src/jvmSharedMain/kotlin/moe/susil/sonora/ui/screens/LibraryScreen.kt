@@ -482,7 +482,7 @@ private fun LibraryBentoTile(
                 Modifier
                     .size(34.dp)
                     .background(iconBg, tokens.thumbnailShape)
-                    .then(if (tokens.isBrutalist) Modifier.border(1.5.dp, colors.outline, tokens.thumbnailShape) else Modifier),
+                    .then(if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, tokens.thumbnailShape) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 if (link.logo != null) {

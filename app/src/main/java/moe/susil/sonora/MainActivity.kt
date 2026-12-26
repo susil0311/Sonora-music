@@ -109,6 +109,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.withFrameNanos
@@ -825,11 +826,11 @@ private fun SonoraApp(
     // and the mini player, like every other alert in the app.
     var editingSource by remember { mutableStateOf<SourceConfig?>(null) }
     var editingSourceProxy by remember { mutableStateOf<SourceConfig?>(null) }
-    var showProxyEditor by remember { mutableStateOf(false) }
+    var showProxyEditor by rememberSaveable { mutableStateOf(false) }
     var choosingSourceQuality by remember { mutableStateOf<SourceConfig?>(null) }
-    var confirmJioSaavn by remember { mutableStateOf(false) }
+    var confirmJioSaavn by rememberSaveable { mutableStateOf(false) }
     var confirmBitPerfect by remember { mutableStateOf<BitPerfectMode?>(null) }
-    var confirmFixedVolume by remember { mutableStateOf(false) }
+    var confirmFixedVolume by rememberSaveable { mutableStateOf(false) }
     // Google Drive backup's questions, asked in the frosted alert like the rest.
     val driveAlerts = remember { DriveBackupAlerts() }
     /** An addon search row tapped while the quality setting skips its addon; see [AddonBlockedAlert]. */
@@ -838,31 +839,31 @@ private fun SonoraApp(
     var addonLeftOutOfDownload by remember {
         mutableStateOf<Pair<String, SourceRegistry.DownloadExclusion>?>(null)
     }
-    var editingPartyServer by remember { mutableStateOf(false) }
-    var editingSignatureApi by remember { mutableStateOf(false) }
+    var editingPartyServer by rememberSaveable { mutableStateOf(false) }
+    var editingSignatureApi by rememberSaveable { mutableStateOf(false) }
     var librarySortMenuOpen by remember { mutableStateOf(false) }
-    var showLyricsSources by remember { mutableStateOf(false) }
-    var showHomeLayoutEditor by remember { mutableStateOf(false) }
-    var showAppLanguage by remember { mutableStateOf(false) }
-    var showTranslationLanguage by remember { mutableStateOf(false) }
-    var showAccountSelector by remember { mutableStateOf(false) }
-    var showListenBrainzLogin by remember { mutableStateOf(false) }
-    var showLastfmLogin by remember { mutableStateOf(false) }
-    var showResonanceLogin by remember { mutableStateOf(false) }
-    var showWebDavEditor by remember { mutableStateOf(false) }
-    var showSmbEditor by remember { mutableStateOf(false) }
+    var showLyricsSources by rememberSaveable { mutableStateOf(false) }
+    var showHomeLayoutEditor by rememberSaveable { mutableStateOf(false) }
+    var showAppLanguage by rememberSaveable { mutableStateOf(false) }
+    var showTranslationLanguage by rememberSaveable { mutableStateOf(false) }
+    var showAccountSelector by rememberSaveable { mutableStateOf(false) }
+    var showListenBrainzLogin by rememberSaveable { mutableStateOf(false) }
+    var showLastfmLogin by rememberSaveable { mutableStateOf(false) }
+    var showResonanceLogin by rememberSaveable { mutableStateOf(false) }
+    var showWebDavEditor by rememberSaveable { mutableStateOf(false) }
+    var showSmbEditor by rememberSaveable { mutableStateOf(false) }
     // Discord Rich Presence: its own page under Account & integrations (a
     // route), its own full-screen sign-in, and one slot for whichever of its
     // alerts is open. The alerts live out here rather than on the page because
     // their scrim has to cover the tab bar and mini player, which are drawn
     // after it.
-    var showDiscordLogin by remember { mutableStateOf(false) }
-    var showSpotifyLogin by remember { mutableStateOf(false) }
+    var showDiscordLogin by rememberSaveable { mutableStateOf(false) }
+    var showSpotifyLogin by rememberSaveable { mutableStateOf(false) }
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var ringtoneTarget by remember { mutableStateOf<Song?>(null) }
     var ringtoneStartPosition by remember { mutableStateOf<Long?>(null) }
-    var showLyricsOffset by remember { mutableStateOf(false) }
+    var showLyricsOffset by rememberSaveable { mutableStateOf(false) }
     /**
      * Whether the track menu that is up was opened from the player.
      *
@@ -4964,7 +4965,11 @@ private fun SonoraApp(
                                         Box(
                                             Modifier
                                                 .size(7.dp)
-                                                .background(Color(0xFF34C759), CircleShape),
+                                                .background(
+                                                    if (MaterialTheme.colorScheme.background.luminance() >= 0.5f) Color(0xFF1F7A3D)
+                                                    else Color(0xFF34C759),
+                                                    CircleShape,
+                                                ),
                                         )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
@@ -4978,7 +4983,11 @@ private fun SonoraApp(
                                         Box(
                                             Modifier
                                                 .size(7.dp)
-                                                .background(Color(0xFF34C759), CircleShape),
+                                                .background(
+                                                    if (MaterialTheme.colorScheme.background.luminance() >= 0.5f) Color(0xFF1F7A3D)
+                                                    else Color(0xFF34C759),
+                                                    CircleShape,
+                                                ),
                                         )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
@@ -7914,7 +7923,11 @@ private fun UpdateAvailableAction(version: String, onClick: () -> Unit) {
                 )
                 Text(
                     text = "$percent",
-                    fontSize = 9.sp,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    ),
+                    maxLines = 1,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }

@@ -813,6 +813,13 @@ class CrossfadeController(
                     // The paused marker already has a one-second refresh cadence.
                     // A play, seek, queue edit or popup opening wakes this sooner.
                     idleWakeup.await(PAUSED_MARKER_STEP_MS)
+                } else if (phase == Phase.IDLE && easing == null && visualGeneration == null &&
+                    !AppSettings.mixViewOpen.value && player.duration > 0L &&
+                    (player.duration - player.currentPosition) > 20_000L
+                ) {
+                    // Far from track end: wake immediately on seek/queue/pause/settings change
+                    // rather than waking every 250ms for minutes.
+                    idleWakeup.await(1_000L)
                 } else {
                     delay(
                         when (phase) {

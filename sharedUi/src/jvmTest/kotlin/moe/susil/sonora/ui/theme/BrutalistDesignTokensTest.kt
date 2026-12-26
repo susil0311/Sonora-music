@@ -138,4 +138,12 @@ class BrutalistDesignTokensTest {
         assertFalse(MidnightDesignTokens.reduceDynamicBlur(false))
         assertTrue(MidnightDesignTokens.reduceDynamicBlur(true))
     }
+
+    @Test
+    fun negativeIndicesWrapSafelyWithoutThrowing() {
+        val paper = Color(0xFFF5F0E6)
+        assertEquals(tokens.brutalistAccentAt(5, paper), tokens.brutalistAccentAt(-1, paper))
+        assertEquals(tokens.brutalistCardFillAt(4, paper), tokens.brutalistCardFillAt(-2, paper))
+        assertEquals(tokens.brutalistAccentAt(0, paper), tokens.brutalistAccentAt(-6, paper))
+    }
 }
