@@ -2625,13 +2625,15 @@ fun NowPlayingScreen(
                                 backgroundModifier
                                     .recordBackdrop(backdropLayer)
                                     .hazeSource(playerHaze)
-                                    .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier),
+                                    .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
+                                    .then(if (industrialPlayer) Modifier.industrialBackdropShade() else Modifier),
                             )
                         } else {
                             Box(
                                 backgroundModifier
                                     .recordBackdrop(backdropLayer)
-                                    .hazeSource(playerHaze),
+                                    .hazeSource(playerHaze)
+                                    .then(if (industrialPlayer) Modifier.industrialBackdropShade() else Modifier),
                             ) {
                                 val queueFrost = if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier
                                 if (landscapeLegacyBackdrop) {
@@ -3086,7 +3088,8 @@ fun NowPlayingScreen(
                     Modifier
                         .fillMaxSize()
                         .recordBackdrop(backdropLayer)
-                        .hazeSource(playerHaze, zIndex = -1f),
+                        .hazeSource(playerHaze, zIndex = -1f)
+                        .then(if (industrialPlayer) Modifier.industrialBackdropShade() else Modifier),
                 ) {
                     if (legacyMeshBackdrop) {
                         // v1.5's backdrop, restored verbatim: no seam, because the blobs

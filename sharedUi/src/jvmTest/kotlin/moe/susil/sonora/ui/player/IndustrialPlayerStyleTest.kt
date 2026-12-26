@@ -1,6 +1,7 @@
 package moe.susil.sonora.ui.player
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import moe.susil.sonora.ui.theme.BrutalistDesignTokens
 import moe.susil.sonora.ui.theme.midnightContrast
@@ -33,6 +34,24 @@ class IndustrialPlayerStyleTest {
             assertEquals(1f, reveal.alpha, 0.001f)
             assertTrue("Swipe icon must contrast against its reveal", midnightContrast(tint, reveal) >= 4.5f)
         }
+    }
+
+    @Test
+    fun tintedQueueRowsAndUpcomingLyricsRemainReadable() {
+        val style = IndustrialPlayerStyle
+        for (backdrop in listOf(Color.Black, Color.White, Color(0xFF777777))) {
+            val card = style.queuePanel.compositeOver(backdrop)
+            assertTrue(midnightContrast(style.ink, card) >= 4.5f)
+            assertTrue(midnightContrast(style.secondaryInk, card) >= 4.5f)
+        }
+        val mutedBackdrop = Color(0xFF505050)
+        val upcoming = Color.White.copy(
+            alpha = style.lyricInactiveAlphaFloor * style.lyricUnsungAlpha,
+        ).compositeOver(mutedBackdrop)
+        assertTrue(midnightContrast(upcoming, mutedBackdrop) >= 4.5f)
+        assertTrue(style.lyricUnsungAlpha < 1f)
+        assertTrue(style.tamilFontScale < 1f)
+        assertTrue(style.tamilLineHeightEm >= 1.4f)
     }
 
     @Test

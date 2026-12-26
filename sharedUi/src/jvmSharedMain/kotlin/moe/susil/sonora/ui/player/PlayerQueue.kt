@@ -1677,7 +1677,7 @@ private fun InlineQueueRow(
             .background(when {
                 lifted -> if (industrial) IndustrialPlayerStyle.key else Color.White.copy(alpha = 0.10f)
                 selectionChecked == true -> if (industrial) IndustrialPlayerStyle.key else Color.White.copy(alpha = 0.13f)
-                industrial -> IndustrialPlayerStyle.panel
+                industrial -> if (preview) IndustrialPlayerStyle.panel else IndustrialPlayerStyle.queuePanel
                 else -> Color.Transparent
             })
             .then(

@@ -1,10 +1,12 @@
 package moe.susil.sonora.ui.player
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -14,6 +16,9 @@ import androidx.compose.ui.unit.dp
 /** The instrument-like surfaces of the optional Brutalist player. */
 internal object IndustrialPlayerStyle {
     val panel = Color(0xFF171716)
+    // A controlled amount of album colour can come through normal queue rows.
+    // Dragged and selected rows and swipe reveals retain solid surfaces.
+    val queuePanel = panel.copy(alpha = 0.80f)
     val key = Color(0xFF292927)
     val ink = Color(0xFFF4F2EC)
     val secondaryInk = Color(0xFFC7C3B9)
@@ -23,8 +28,33 @@ internal object IndustrialPlayerStyle {
     // Destructive actions keep a distinct warning colour without reintroducing orange.
     val destructiveInk = Color(0xFFFF9CA8)
 
+    // Upcoming words inherit their row's opacity, so avoid multiplying two
+    // overly faint alphas on top of the artwork.
+    const val lyricInactiveAlphaFloor = 0.82f
+    const val lyricUnsungAlpha = 0.80f
+    const val lyricBrowsingAlpha = 0.92f
+    const val tamilFontScale = 0.88f
+    const val tamilLineHeightEm = 1.42f
+
     /** Opaque reveal keeps swipe action contrast independent of the album gradient. */
     fun swipeBackground(tint: Color): Color = tint.copy(alpha = 0.22f).compositeOver(panel)
+}
+
+/**
+ * A quiet gradient over the backdrop only. The visible sleeve/video and all
+ * player controls are drawn by siblings above it, so their colours are untouched.
+ */
+internal fun Modifier.industrialBackdropShade(): Modifier = drawWithCache {
+    val shade = Brush.verticalGradient(
+        0f to Color.Black.copy(alpha = 0.18f),
+        0.38f to Color.Black.copy(alpha = 0.36f),
+        0.68f to Color.Black.copy(alpha = 0.50f),
+        1f to Color.Black.copy(alpha = 0.56f),
+    )
+    onDrawWithContent {
+        drawContent()
+        drawRect(brush = shade)
+    }
 }
 
 internal data class IndustrialTransportSizes(val play: Dp, val skip: Dp)

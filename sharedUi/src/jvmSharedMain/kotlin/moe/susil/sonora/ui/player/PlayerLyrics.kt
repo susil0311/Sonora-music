@@ -1876,6 +1876,7 @@ internal fun LyricsPanel(
     modifier: Modifier = Modifier,
 ) {
     val lyricScale = LocalLyricScale.current
+    val industrialLyrics = LocalDesignTokens.current.isBrutalist
     val centerSoloLines = LocalLyricCenter.current
     val panelPlaying = isPlaying && active
     val clock = rememberLyricClock(trackKey, playhead, isPlaying, active)
@@ -2273,7 +2274,8 @@ internal fun LyricsPanel(
                     isActive -> 1f
                     // Reading by hand is not following along: the stack flattens
                     // to one brightness so no row is being pointed at.
-                    browsing -> BROWSING_ALPHA
+                    browsing -> if (industrialLyrics) IndustrialPlayerStyle.lyricBrowsingAlpha else BROWSING_ALPHA
+                    industrialLyrics -> maxOf(falloff[step], IndustrialPlayerStyle.lyricInactiveAlphaFloor)
                     else -> falloff[step]
                 },
                 animationSpec = if (!active) snap() else tween(lyricFollowDuration(reduceMotion, LYRIC_SETTLE_MS), easing = LYRIC_EASING),
@@ -2368,18 +2370,25 @@ internal fun LyricsPanel(
                 val alignEnd = duet && line.alignment == LyricAlignment.End
                 val tamil = remember(line.text) { containsTamilLyricText(line.text) }
                 val compactTamil = picking && tamil
+                val industrialTamil = industrialLyrics && tamil && !picking
+                val originalFontSize = mainLyricFontSize(line.text, synced = isSynced, picking = picking).sp
+                // Tamil gets a slightly smaller headline so words have more
+                // room before wrapping. Respect the user's lyric size multiplier below.
+                val fontSize = if (industrialTamil) originalFontSize * IndustrialPlayerStyle.tamilFontScale
+                    else originalFontSize
+                val fontWeight = if (industrialTamil) FontWeight.Bold else FontWeight.ExtraBold
                 val baseStyle = if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = mainLyricFontSize(line.text, synced = true, picking = picking).sp,
+                        fontSize = fontSize,
                         lineHeight = if (compactTamil) 37.sp else 41.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = fontWeight,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
                 } else {
                     MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = mainLyricFontSize(line.text, synced = false, picking = picking).sp,
+                        fontSize = fontSize,
                         lineHeight = if (compactTamil) 36.sp else 38.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = fontWeight,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
                 }
@@ -2839,13 +2848,20 @@ private fun PanelVoice(
     // Leave room for stacked vowel marks in Indic scripts in every panel voice.
     // Resolve the same style before either the timed sweep or the plain Text
     // measures it, so the highlight cannot drift away from the glyphs.
-    val spacedStyle = remember(style, line.text) {
+    val industrial = LocalDesignTokens.current.isBrutalist
+    val tamil = remember(line.text) { containsTamilLyricText(line.text) }
+    val unsungAlpha = if (industrial) IndustrialPlayerStyle.lyricUnsungAlpha else UNSUNG_ALPHA
+    val spacedStyle = remember(style, line.text, industrial, tamil, picking) {
         if (needsIndicLyricSpacing(line.text)) {
+            val readableHeight = readableLyricLineHeight(
+                line.text, style.fontSize.value, style.lineHeight.value,
+            ).toFloat()
+            val lineHeight = if (industrial && tamil && !picking) {
+                maxOf(readableHeight, style.fontSize.value * IndustrialPlayerStyle.tamilLineHeightEm)
+            } else readableHeight
             style.copy(
-                lineHeight = readableLyricLineHeight(
-                    line.text, style.fontSize.value, style.lineHeight.value,
-                ).sp,
-                letterSpacing = if (containsTamilLyricText(line.text)) 0.sp else style.letterSpacing,
+                lineHeight = lineHeight.sp,
+                letterSpacing = if (tamil) 0.sp else style.letterSpacing,
                 lineHeightStyle = LineHeightStyle(
                     alignment = LineHeightStyle.Alignment.Center,
                     trim = LineHeightStyle.Trim.None,
@@ -2861,7 +2877,6 @@ private fun PanelVoice(
     } else spacedStyle
     // Tamil combining marks must stay attached to the shaped text. Keep the
     // timed sweep, but omit the individual-letter rise and halo for this script.
-    val tamil = remember(line.text) { containsTamilLyricText(line.text) }
     if (line.isWordSynced && !browsing) {
         // Every word-synced line goes through the sweep, not just the playing
         // one — a line that has already been sung is fully revealed and one
@@ -2873,7 +2888,7 @@ private fun PanelVoice(
         // popped up to meet the rest of it in a single frame. Animating the
         // tail instead lets a finished line close up as it dims away.
         val tail by animateFloatAsState(
-            targetValue = if (sung) 1f else UNSUNG_ALPHA,
+            targetValue = if (sung) 1f else unsungAlpha,
             label = "lyricTail",
         )
         SweptLyricLine(
@@ -2897,7 +2912,7 @@ private fun PanelVoice(
         // browsing or picking; only the unfocused-row blur is removed there.
         // Non-active lines get the same dim tail as when not browsing.
         val tail by animateFloatAsState(
-            targetValue = if (sung) 1f else UNSUNG_ALPHA,
+            targetValue = if (sung) 1f else unsungAlpha,
             label = "lyricTail",
         )
         SweptLyricLine(
@@ -2926,7 +2941,7 @@ private fun PanelVoice(
         // yet" looks like, or changing provider changes the panel rather than
         // the words. Lyrics with no timing at all are all "now", and stay lit.
         val lit by animateFloatAsState(
-            targetValue = if (!synced || sung || isActive) 1f else UNSUNG_ALPHA,
+            targetValue = if (!synced || sung || isActive) 1f else unsungAlpha,
             label = "lyricLit",
         )
         var layout by remember(line.text) { mutableStateOf<TextLayoutResult?>(null) }
