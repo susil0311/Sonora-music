@@ -1,24 +1,39 @@
 package moe.susil.sonora
 
+import moe.susil.sonora.ui.personality.MemeCopy
 import moe.susil.sonora.ui.personality.Voice
 import moe.susil.sonora.ui.personality.VoiceLine
 import org.junit.Assert.*
 import org.junit.Test
 
 class VoiceTest {
-    @Test fun memeLinesStayInMemeMode() {
-        val lines = mapOf(
-            VoiceLine.QUEUE_IS_EMPTY to "DJ, you've got one job.",
-            VoiceLine.SEARCH_NO_MATCHES to "Bro, does this song even exist?",
-            VoiceLine.NO_LYRICS_EMPTY_HINT to "Time to confidently sing the wrong lyrics",
+    @Test fun memeSelectionsStayStableAndPreserveVersionNumbers() {
+        val pairs = mapOf(
+            VoiceLine.QUEUE_IS_EMPTY to setOf("DJ, you've got one job.", "DJ, you had one job"),
+            VoiceLine.SEARCH_NO_MATCHES to setOf(
+                "Bro, does this song even exist?",
+                "Search party returned empty-handed. Check the spelling.",
+            ),
+            VoiceLine.NO_LYRICS_EMPTY_HINT to setOf(
+                "Time to confidently sing the wrong lyrics",
+                "Sing the wrong words with confidence.",
+            ),
+            VoiceLine.UPDATE_AVAILABLE_BODY to setOf(
+                "Sonora 2.0 is available. We fixed some bugs. Probably introduced others.",
+                "New build just dropped. Sonora 2.0 is available to download.",
+            ),
         )
-        for ((line, joke) in lines) {
-            assertEquals(joke, line.render(Voice.MEME))
-            Voice.entries.filterNot { it == Voice.MEME }.forEach { assertNotEquals(joke, line.render(it)) }
+        for ((line, options) in pairs) {
+            val selected = line.render(Voice.MEME, "2.0")
+            assertTrue(selected in options)
+            repeat(50) { assertEquals(selected, line.render(Voice.MEME, "2.0")) }
+            Voice.entries.filterNot { it == Voice.MEME }.forEach {
+                assertFalse(line.render(it, "2.0") in options)
+            }
         }
-        val update = VoiceLine.UPDATE_AVAILABLE_BODY.render(Voice.MEME, "2.0")
-        assertTrue(update.contains("2.0"))
-        assertTrue(update.contains("We fixed some bugs. Probably introduced others."))
+        val playlist = MemeCopy.EMPTY_PLAYLIST
+        assertTrue(playlist in setOf("Even my social life has more activity.", "Zero tracks. Peak silence."))
+        repeat(50) { assertEquals(playlist, MemeCopy.EMPTY_PLAYLIST) }
     }
 
     @Test fun allStylesPreserveNamesQueriesAndVersions() {

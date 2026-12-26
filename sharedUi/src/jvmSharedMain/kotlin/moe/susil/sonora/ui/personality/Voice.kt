@@ -12,8 +12,9 @@ val LocalVoice = compositionLocalOf<Voice?> { null }
 enum class VoiceLine(
     private val classic: String,
     private val playful: String,
-    private val meme: String,
+    meme: String,
     private val flirty: String,
+    alternateMeme: String? = null,
 ) {
     SUPPORT_REMINDER_TITLE(
         "Enjoying Sonora?",
@@ -116,6 +117,7 @@ enum class VoiceLine(
         "That one’s playing hide-and-seek. Try another spelling.",
         "Bro, does this song even exist?",
         "No sparks yet. Try another name or filter.",
+        alternateMeme = "Search party returned empty-handed. Check the spelling.",
     ),
     SEARCH_LIBRARY_EMPTY(
         "Search your local music.",
@@ -254,6 +256,7 @@ enum class VoiceLine(
         "Time for a little freestyle karaoke.",
         "Time to confidently sing the wrong lyrics",
         "No lyrics yet. A little mystery suits this one.",
+        alternateMeme = "Sing the wrong words with confidence.",
     ),
     NO_LYRICS_FOUND(
         "No lyrics found",
@@ -266,6 +269,7 @@ enum class VoiceLine(
         "Your pick, DJ",
         "DJ, you've got one job.",
         "Pick a song to fall for",
+        alternateMeme = "DJ, you had one job",
     ),
     AUTOPLAY_EMPTY_DESCRIPTION(
         "Autoplay continues with similar songs.",
@@ -380,13 +384,17 @@ enum class VoiceLine(
         "Sonora ~ is ready for its encore. Download the update when you like.",
         "Sonora ~ is available. We fixed some bugs. Probably introduced others.",
         "Sonora got a little glow-up. Version ~ is available to download.",
+        alternateMeme = "New build just dropped. Sonora ~ is available to download.",
     );
+
+    // Each entry chooses independently once per process, including the settings preview.
+    private val sessionMeme = if (alternateMeme != null && kotlin.random.Random.nextBoolean()) alternateMeme else meme
 
     fun render(voice: Voice, value: String = ""): String {
         val template = when (voice) {
             Voice.CLASSIC -> classic
             Voice.PLAYFUL -> playful
-            Voice.MEME -> meme
+            Voice.MEME -> sessionMeme
             Voice.FLIRTY -> flirty
         }
         // Replace once so user text is never interpreted as a format string.
@@ -400,7 +408,11 @@ fun voiceText(line: VoiceLine, localized: String, value: String = ""): String =
 
 /** Event-specific extras. Keep other voices and localized strings unchanged. */
 object MemeCopy {
-    const val EMPTY_PLAYLIST = "Even my social life has more activity."
+    val EMPTY_PLAYLIST = if (kotlin.random.Random.nextBoolean()) {
+        "Even my social life has more activity."
+    } else {
+        VoiceLine.NO_TRACKS_HERE.render(Voice.MEME)
+    }
     const val OFFLINE = "Your internet has left the chat."
     const val LOADING = "Cooking something good…"
     const val PLAYBACK_ERROR = "Well, that wasn't in the script."
