@@ -131,8 +131,6 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        // Media3's custom DataSource and session APIs are all marked unstable.
-        optIn.add("androidx.media3.common.util.UnstableApi")
     }
 }
 
