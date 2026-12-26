@@ -34,6 +34,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Add
@@ -220,10 +229,13 @@ fun SourcesScreen(
     // invisible to it.
     val anyLosslessSource = configs.any { it.enabled && it.isComplete && it.kind.canServeLossless }
 
+    val sourceScroll = rememberScrollState()
+    var viewportTop by remember { mutableFloatStateOf(0f) }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .onGloballyPositioned { viewportTop = it.positionInRoot().y }
+            .verticalScroll(sourceScroll)
             .padding(contentPadding),
     ) {
         SettingsPageTitle(stringResource(R.string.source))
@@ -296,6 +308,8 @@ fun SourcesScreen(
 
             ReorderableSourceGroup(
                 configs = addons,
+                scroll = sourceScroll,
+                viewportTop = viewportTop,
                 startPosition = 1,
                 onReorder = { SourceRegistry.reorderAddons(it.map(SourceConfig::id)) },
                 row = row,
@@ -575,6 +589,8 @@ internal fun addonRowSlotTops(order: List<String>, heights: Map<String, Float>):
  */
 @Composable
 private fun ReorderableSourceGroup(
+    scroll: ScrollState,
+    viewportTop: Float,
     configs: List<SourceConfig>,
     startPosition: Int,
     onReorder: (List<SourceConfig>) -> Unit,
@@ -603,6 +619,72 @@ private fun ReorderableSourceGroup(
     var slotShift by remember { mutableFloatStateOf(0f) }
     val heights = remember { mutableStateMapOf<String, Float>() }
     var lockedHeights by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
+
+    var fingerY by remember { mutableFloatStateOf(0f) }
+    val edge = with(LocalDensity.current) { 56.dp.toPx() }
+    val speed = with(LocalDensity.current) { 520.dp.toPx() }
+    val up = stringResource(R.string.addon_priority_up)
+    val down = stringResource(R.string.addon_priority_down)
+
+    fun move(id: String, delta: Int): Boolean {
+        val from = liveIds.indexOf(id)
+        val to = from + delta
+        if (dragged != null || from < 0 || to !in liveIds.indices) return false
+        val order = liveIds.toMutableList().apply { add(to, removeAt(from)) }
+        val current = latestConfigs.associateBy(SourceConfig::id)
+        if (current.keys != order.toSet()) return false
+        liveIds = order
+        commitOrder(order.map { current.getValue(it) })
+        return true
+    }
+
+    fun advance(id: String, distance: Float) {
+        val height = { rowId: String -> lockedHeights[rowId] ?: 0f }
+        var at = liveIds.indexOf(id)
+        if (at < 0 || lockedHeights.isEmpty()) return
+        val others = liveIds.filterNot { it == id }
+        totalDrag = (totalDrag + distance).coerceIn(
+            -others.take(startIndex).sumOf { height(it).toDouble() }.toFloat(),
+            others.drop(startIndex).sumOf { height(it).toDouble() }.toFloat(),
+        )
+        // Retain the unequal-height hysteresis and
+        // multi-slot swaps of the original drag.
+        while (true) {
+            val offset = totalDrag - slotShift
+            val below = liveIds.getOrNull(at + 1)?.let(height)
+            val above = liveIds.getOrNull(at - 1)?.let(height)
+            if (below != null && below > 0f && offset > below * SWAP_THRESHOLD) {
+                liveIds = liveIds.toMutableList().apply { add(at + 1, removeAt(at)) }
+                slotShift += below
+                at++
+            } else if (above != null && above > 0f && offset < -above * SWAP_THRESHOLD) {
+                liveIds = liveIds.toMutableList().apply { add(at - 1, removeAt(at)) }
+                slotShift -= above
+                at--
+            } else break
+        }
+    }
+
+    LaunchedEffect(dragged, edge, speed, viewportTop) {
+        val active = dragged ?: return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (dragged == active) {
+            val now = withFrameNanos { it }
+            val seconds = ((now - last) / 1_000_000_000f).coerceAtMost(1f / 30f)
+            last = now
+            val y = fingerY - viewportTop
+            val direction = when {
+                y < edge && liveIds.firstOrNull() != active -> (y - edge) / edge
+                y > scroll.viewportSize - edge && liveIds.lastOrNull() != active ->
+                    (y - scroll.viewportSize + edge) / edge
+                else -> 0f
+            }.coerceIn(-1f, 1f)
+            if (direction != 0f && dragged == active) {
+                val moved = scroll.scrollBy(direction * seconds * speed)
+                if (moved != 0f && dragged == active) advance(active, moved)
+            }
+        }
+    }
 
     LaunchedEffect(configIds) {
         // A real addition/removal during a drag invalidates its measured slots.
@@ -661,15 +743,24 @@ private fun ReorderableSourceGroup(
                     .then(if (isDragging || release != null) Modifier.background(movingFill) else Modifier),
             ) {
                 row(startPosition + index, config) {
+                    var handleY by remember { mutableFloatStateOf(0f) }
                     Icon(
                         imageVector = SfIcons.DragHandle,
                         contentDescription = stringResource(R.string.drag_to_reorder),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDragging) 0.85f else 0.35f),
                         modifier = Modifier
-                            .size(20.dp)
+                            .size(48.dp)
+                            .onGloballyPositioned { handleY = it.positionInRoot().y }
+                            .semantics {
+                                customActions = buildList {
+                                    if (index > 0) add(CustomAccessibilityAction(up) { move(id, -1) })
+                                    if (index < renderIds.lastIndex) add(CustomAccessibilityAction(down) { move(id, 1) })
+                                }
+                            }
                             .pointerInput(id) {
                                 detectDragGestures(
-                                    onDragStart = {
+                                    onDragStart = { start ->
+                                        fingerY = handleY + start.y
                                         val indexAtStart = liveIds.indexOf(id)
                                         if (indexAtStart >= 0) {
                                             // Grabbing a row that is still settling
@@ -687,30 +778,8 @@ private fun ReorderableSourceGroup(
                                     onDrag = { change, delta ->
                                         change.consume()
                                         if (dragged != id) return@detectDragGestures
-                                        val height = { rowId: String -> lockedHeights[rowId] ?: 0f }
-                                        var at = liveIds.indexOf(id)
-                                        if (at < 0 || lockedHeights.isEmpty()) return@detectDragGestures
-                                        val others = liveIds.filterNot { it == id }
-                                        totalDrag = (totalDrag + delta.y).coerceIn(
-                                            -others.take(startIndex).sumOf { height(it).toDouble() }.toFloat(),
-                                            others.drop(startIndex).sumOf { height(it).toDouble() }.toFloat(),
-                                        )
-                                        // Retain the unequal-height hysteresis and
-                                        // multi-slot swaps of the original drag.
-                                        while (true) {
-                                            val offset = totalDrag - slotShift
-                                            val below = liveIds.getOrNull(at + 1)?.let(height)
-                                            val above = liveIds.getOrNull(at - 1)?.let(height)
-                                            if (below != null && below > 0f && offset > below * SWAP_THRESHOLD) {
-                                                liveIds = liveIds.toMutableList().apply { add(at + 1, removeAt(at)) }
-                                                slotShift += below
-                                                at++
-                                            } else if (above != null && above > 0f && offset < -above * SWAP_THRESHOLD) {
-                                                liveIds = liveIds.toMutableList().apply { add(at - 1, removeAt(at)) }
-                                                slotShift -= above
-                                                at--
-                                            } else break
-                                        }
+                                        fingerY += delta.y
+                                        advance(id, delta.y)
                                     },
                                     onDragEnd = {
                                         if (dragged == id) {
@@ -738,7 +807,8 @@ private fun ReorderableSourceGroup(
                                         }
                                     },
                                 )
-                            },
+                            }
+                            .padding(14.dp),
                     )
                 }
                 RowDivider()

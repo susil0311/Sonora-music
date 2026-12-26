@@ -292,11 +292,10 @@ class PlayerSheetMotion(
     override fun release(velocity: Float) {
         if (!holding) return
         val travel = travel()
-        // The finger's speed as it lifted, or across the whole pull if that
-        // was faster — see [pullStartNanos].
+        // An intentional reversal at release takes precedence over the earlier pull.
         val seconds = (System.nanoTime() - pullStartNanos) / 1e9f
         val average = if (seconds > 0f) (held - pullStartAt) / seconds else 0f
-        val speed = if (abs(average) > abs(velocity)) average else velocity
+        val speed = sheetReleaseSpeed(average, velocity, flingVelocity)
         val flick = abs(speed) >= flingVelocity
         // A flick decides on its own, either way; otherwise it is where the
         // finger left it.
@@ -356,4 +355,12 @@ class PlayerSheetMotion(
         quietWindow()
         setShown(false)
     }
+}
+
+internal fun sheetReleaseSpeed(average: Float, recent: Float, threshold: Float): Float = when {
+    !recent.isFinite() -> average
+    !average.isFinite() -> recent
+    average * recent < 0f && abs(recent) >= threshold -> recent
+    abs(average) > abs(recent) -> average
+    else -> recent
 }

@@ -4,6 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AddonReorderMotionTest {
+    @Test fun recentFlickWinsOnReversalButNoiseDoesNot() {
+        assertEquals(900f, moe.susil.sonora.ui.player.sheetReleaseSpeed(-1800f, 900f, 800f), 0f)
+        assertEquals(-1800f, moe.susil.sonora.ui.player.sheetReleaseSpeed(-1800f, 30f, 800f), 0f)
+        assertEquals(-900f, moe.susil.sonora.ui.player.sheetReleaseSpeed(1800f, -900f, 800f), 0f)
+    }
+
     @Test fun absoluteSlotsAccountForUnequalRowsBeforeAndAfterSwap() {
         val heights = mapOf("a" to 80f, "b" to 140f, "c" to 60f)
         val before = addonRowSlotTops(listOf("a", "b", "c"), heights)

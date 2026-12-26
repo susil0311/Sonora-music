@@ -80,7 +80,7 @@ import moe.susil.sonora.ui.tv.screens.TvSearchScreen
 import moe.susil.sonora.ui.tv.screens.TvSettingsScreen
 import moe.susil.sonora.ui.tv.theme.TvGlass
 import moe.susil.sonora.ui.tv.theme.TvThemeColors
-import kotlinx.coroutines.delay
+import androidx.compose.runtime.withFrameNanos
 
 /** The tabs of the top bar. Now Playing is a tab too, but it opens the player rather than a page. */
 enum class TvDestination(val label: String) {
@@ -360,10 +360,9 @@ private fun TvMainShell(
             barHasFocus = false
         } else if (hadDetail) {
             hadDetail = false
-            delay(16)
             val back = pendingReturn
             pendingReturn = null
-            if (back == null || !runCatching { back.requestFocus() }.getOrDefault(false)) {
+            if (back == null || !back.requestWhenPlaced()) {
                 runCatching { contentFocus.requestFocus() }
             }
         }
@@ -387,8 +386,7 @@ private fun TvMainShell(
     }
 
     LaunchedEffect(Unit) {
-        delay(60)
-        runCatching { tabFocus.requestFocus() }
+        tabFocus.requestWhenPlaced()
     }
     LaunchedEffect(focusHomeOnBack) {
         if (focusHomeOnBack) {
@@ -407,10 +405,9 @@ private fun TvMainShell(
             wasCovered = true
         } else if (wasCovered) {
             wasCovered = false
-            delay(40)
             val back = focusBeforePlayer
             focusBeforePlayer = null
-            if (back == null || !runCatching { back.requestFocus() }.getOrDefault(false)) {
+            if (back == null || !back.requestWhenPlaced()) {
                 runCatching { tabFocus.requestFocus() }
             }
         }
@@ -672,4 +669,13 @@ fun TvAppMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp =
             modifier = Modifier.size(size * 0.66f),
         )
     }
+}
+
+// A return target can be off the composition tree until the next layout pass.
+private suspend fun FocusRequester.requestWhenPlaced(): Boolean {
+    repeat(3) {
+        withFrameNanos { }
+        if (runCatching { requestFocus() }.getOrDefault(false)) return true
+    }
+    return false
 }
