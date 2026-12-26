@@ -2036,4 +2036,6 @@
     <string name="lock_screen_keep_awake_subtitle">Stops the screen timing out while the player shows. Uses more battery</string>
     <string name="credential_storage_temporary">Secure storage unavailable. Account and source changes are temporary. Restart to retry.</string>
     <string name="local_playlist_storage_warning">Some playlist data could not be read or saved. Check your storage before making more edits.</string>
+    <string name="glass_reduced_subtitle">Reduce dynamic blur is on. Your glass preference is saved.</string>
+    <string name="glass_brutalist_subtitle">Adds glass to floating controls while keeping Brutalist pages solid.</string>
 </resources>

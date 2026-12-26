@@ -447,11 +447,7 @@ fun SettingsScreen(
         currentDisplay.resolvePerformanceRefreshRate(performanceRefreshRate)
     }
 
-    LaunchedEffect(selectedPerformanceRefreshRate, performanceRefreshRate) {
-        if (selectedPerformanceRefreshRate != performanceRefreshRate) {
-            AppSettings.setPerformanceRefreshRate(selectedPerformanceRefreshRate)
-        }
-    }
+    // Resolve against this display without overwriting the listener’s preferred rate.
 
     // Scrobbling states
     val lastfmEnabled by AppSettings.lastfmEnabled.collectAsStateWithLifecycle()
@@ -1866,10 +1862,11 @@ fun SettingsScreen(
                     icon = SfIcons.AutoAwesome,
                     title = liquidGlassTitle,
                     subtitle = stringResource(
-                        if (liquidGlassSupported) {
-                            R.string.liquid_glass_subtitle
-                        } else {
-                            R.string.liquid_glass_unavailable
+                        when {
+                            !liquidGlassSupported -> R.string.liquid_glass_unavailable
+                            reduceDynamicBlur -> R.string.glass_reduced_subtitle
+                            designStyle == DesignStyle.BRUTALIST -> R.string.glass_brutalist_subtitle
+                            else -> R.string.liquid_glass_subtitle
                         },
                     ),
                     enabled = liquidGlassSupported,

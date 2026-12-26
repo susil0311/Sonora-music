@@ -41,6 +41,12 @@ import androidx.compose.material3.MaterialTheme
 import moe.susil.sonora.ui.components.IosSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -178,7 +184,7 @@ fun EqualizerScreen(
                             onChange = { newX, newY -> AppSettings.setEqualizerTone(newX, newY) },
                             enabled = enabled,
                         )
-                        ToneReadout(x = toneX, y = toneY)
+                        ToneReadout(x = toneX, y = toneY, enabled = enabled)
                         RowDivider()
                         ChoiceRow(
                             label = stringResource(R.string.equalizer_broad),
@@ -433,7 +439,8 @@ private fun stepAt(offset: Offset, size: Size, inset: Float, steps: Int): Pair<I
 
 /** The two numbers under the pad: how far it is tilted, and how far contoured. */
 @Composable
-private fun ToneReadout(x: Int, y: Int) {
+private fun ToneReadout(x: Int, y: Int, enabled: Boolean) {
+    val steps = EqLayout.TONE_STEPS
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -450,6 +457,9 @@ private fun ToneReadout(x: Int, y: Int) {
         Spacer(Modifier.width(8.dp))
         Text(
             text = signed(x),
+            modifier = Modifier.adjustableAudio(
+                stringResource(R.string.equalizer_tilt), x.toFloat(), steps.toFloat(), steps * 2 - 1, enabled,
+            ) { AppSettings.setEqualizerTone(it.roundToInt(), y) },
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground,
         )
@@ -463,6 +473,9 @@ private fun ToneReadout(x: Int, y: Int) {
         Spacer(Modifier.width(8.dp))
         Text(
             text = signed(y),
+            modifier = Modifier.adjustableAudio(
+                stringResource(R.string.equalizer_contour), y.toFloat(), steps.toFloat(), steps * 2 - 1, enabled,
+            ) { AppSettings.setEqualizerTone(x, it.roundToInt()) },
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground,
         )
@@ -575,6 +588,7 @@ private fun BandSliders(
                 )
                 Spacer(Modifier.height(8.dp))
                 BandFader(
+                    label = formatFrequency(hz),
                     enabled = enabled,
                     value = value,
                     accentColor = bandAccent,
@@ -599,6 +613,7 @@ private fun BandSliders(
 
 @Composable
 private fun BandFader(
+    label: String,
     value: Float,
     enabled: Boolean,
     accentColor: Color = MaterialTheme.colorScheme.primary,
@@ -623,6 +638,9 @@ private fun BandFader(
         modifier = Modifier
             .width(FADER_WIDTH)
             .height(FADER_HEIGHT)
+            .adjustableAudio(label, value, range, (range * 4).roundToInt() - 1, enabled) {
+                currentOnChange(snapGain(it, range))
+            }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
@@ -799,6 +817,9 @@ private fun BalanceControl(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(KNOB_RADIUS * 2 + 8.dp)
+                .adjustableAudio(stringResource(R.string.equalizer_balance), balance, 1f, 0, enabled) {
+                    currentOnChange(if (abs(it) < BALANCE_DETENT) 0f else it)
+                }
                 .pointerInput(enabled) {
                     if (!enabled) return@pointerInput
                     awaitEachGesture {
@@ -944,3 +965,20 @@ private const val ZERO_DETENT_DB = 0.6f
 
 /** Same, for the balance trim's own centre. */
 private const val BALANCE_DETENT = 0.04f
+
+private fun Modifier.adjustableAudio(
+    label: String,
+    value: Float,
+    limit: Float,
+    steps: Int,
+    enabled: Boolean,
+    change: (Float) -> Unit,
+): Modifier = semantics {
+    contentDescription = label
+    progressBarRangeInfo = ProgressBarRangeInfo(value, -limit..limit, steps)
+    if (!enabled) disabled() else setProgress { target ->
+        val next = target.coerceIn(-limit, limit)
+        if (next != value) change(next)
+        next != value
+    }
+}

@@ -80,9 +80,9 @@ fun SpotifyLibraryScreen(
 ) {
     val cookie by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
     var playlists by remember(cookie) { mutableStateOf<List<SpotifyPlaylist>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
+    var loading by remember(cookie) { mutableStateOf(cookie.isNotBlank()) }
     var refreshing by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember(cookie) { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(LibrarySort.DEFAULT) }
@@ -288,7 +288,15 @@ fun SpotifyLibraryScreen(
                         )
                     }
                 }
-                if (!loading && error == null && playlists.isNotEmpty() && shownPlaylists.isEmpty()) {
+                if (!loading && error == null && playlists.isEmpty()) {
+                    item(key = "empty-account") {
+                        MessageState(
+                            message = stringResource(R.string.spotify_empty_playlists),
+                            actionLabel = stringResource(R.string.retry),
+                            onAction = { reloadKey++ },
+                        )
+                    }
+                } else if (!loading && error == null && playlists.isNotEmpty() && shownPlaylists.isEmpty()) {
                     item(key = "empty-filter") {
                         MessageState(message = stringResource(R.string.spotify_no_playlists_match, query))
                     }

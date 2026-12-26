@@ -103,13 +103,17 @@ fun DriveBackupScreen(
     var connectError by remember { mutableStateOf<String?>(null) }
     // What to do once the consent sheet is answered: connecting is its own
     // errand, but "Sync now" on a lost grant should carry on afterwards.
-    var afterSignIn by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var afterSignIn by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<DriveContinuation?>(null) }
 
     // After connecting: a Drive with devices in it means this phone has to be
     // told which it is, so the chooser opens straight away — once, from here,
     // rather than from an effect that would reopen it on every return.
-    val afterConnect: () -> Unit = {
-        if (DriveBackup.settings.value.needsDevice) onOpenDevices()
+    fun resumeAction(action: DriveContinuation) {
+        when (action) {
+            DriveContinuation.CONNECT -> if (DriveBackup.settings.value.needsDevice) onOpenDevices()
+            DriveContinuation.SYNC -> DriveBackup.syncNow(context)
+            DriveContinuation.REAUTHORIZE -> Unit
+        }
     }
 
     val consent = rememberLauncherForActivityResult(
@@ -126,7 +130,7 @@ fun DriveBackupScreen(
         scope.launch {
             try {
                 DriveBackup.finishSignIn(context, answer.data)
-                then?.invoke()
+                if (then != null) resumeAction(then)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
@@ -139,14 +143,14 @@ fun DriveBackupScreen(
         }
     }
 
-    fun signIn(then: () -> Unit) {
+    fun signIn(then: DriveContinuation) {
         connectError = null
         scope.launch {
             try {
                 when (val outcome = DriveBackup.beginSignIn(context)) {
                     is DriveAuth.Outcome.Granted -> {
                         DriveBackup.signedIn(context, outcome.accessToken)
-                        then()
+                        resumeAction(then)
                     }
                     is DriveAuth.Outcome.NeedsConsent -> {
                         afterSignIn = then
@@ -223,7 +227,7 @@ fun DriveBackupScreen(
                 onClick = {
                     DriveBackup.clearResult()
                     if (settings.needsSignIn) {
-                        signIn { DriveBackup.syncNow(context) }
+                        signIn(DriveContinuation.SYNC)
                     } else {
                         DriveBackup.syncNow(context)
                     }
@@ -242,14 +246,14 @@ fun DriveBackupScreen(
                     icon = SfIcons.Person,
                     title = stringResource(R.string.drive_connect),
                     subtitle = stringResource(R.string.drive_connect_subtitle),
-                    onClick = { signIn(afterConnect) },
+                    onClick = { signIn(DriveContinuation.CONNECT) },
                 )
                 settings.needsSignIn -> SettingsRow(
                     icon = SfIcons.Warning,
                     title = account,
                     subtitle = stringResource(R.string.drive_sign_in_again_subtitle),
                     value = stringResource(R.string.drive_sign_in_again),
-                    onClick = { signIn {} },
+                    onClick = { signIn(DriveContinuation.REAUTHORIZE) },
                 )
                 else -> SettingsRow(
                     icon = SfIcons.Person,
@@ -468,3 +472,5 @@ internal fun formatWhen(context: Context, millis: Long): String = DateUtils.form
     millis,
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
 )
+
+private enum class DriveContinuation { CONNECT, SYNC, REAUTHORIZE }
