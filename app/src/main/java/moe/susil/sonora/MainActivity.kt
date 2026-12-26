@@ -184,6 +184,7 @@ import moe.susil.sonora.ui.components.LocalPlayingBarsMotion
 import moe.susil.sonora.ui.components.handleDacVolumeKey
 import moe.susil.sonora.ui.components.VolumeHud
 import moe.susil.sonora.ui.navigation.AppDestination
+import moe.susil.sonora.ui.navigation.AppNavigator
 import moe.susil.sonora.ui.navigation.AppRoute
 import moe.susil.sonora.ui.navigation.navigationTransition
 import moe.susil.sonora.ui.screens.EqualizerPresetPage
@@ -1006,7 +1007,12 @@ private fun SonoraApp(
     // album / artist / playlist pages interleaved with them — see
     // [AppNavigator]. Whatever was opened last is what is on screen, and back
     // (the gesture or the bar's button alike) undoes exactly that.
-    val navigator = viewModel.navigator
+    val navigator = rememberSaveable(
+        saver = androidx.compose.runtime.saveable.Saver<AppNavigator, ArrayList<String>>(
+            save = { it.savedPath() },
+            restore = { path -> viewModel.navigator.apply { restorePath(path) } },
+        ),
+    ) { viewModel.navigator }
     val detailStack by viewModel.detailStack.collectAsStateWithLifecycle()
     val topEntry = navigator.visibleEntry(detailStack.size)
     // An artist's open shelf is drawn by the artist page itself, so it is not a

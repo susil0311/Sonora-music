@@ -102,6 +102,56 @@ class AppNavigator(
     // fresh one counting from zero would hand a new page an old one's state.
     private var nextId = System.currentTimeMillis()
 
+    // Only restore routes that need neither a live account nor a detail payload.
+    // Preserve entry ids so the SaveableStateHolder finds each page's scroll state.
+    internal fun savedPath(): ArrayList<String> {
+        val path = arrayListOf<String>()
+        for (entry in stack) {
+            if (entry.detailDepth != 0) break
+            val key = when (val route = entry.route) {
+                AppRoute.Settings -> "settings"
+                AppRoute.Sources -> "sources"
+                AppRoute.Equalizer -> "eq"
+                AppRoute.EqualizerPresets -> "presets"
+                AppRoute.About -> "about"
+                AppRoute.Support -> "support"
+                AppRoute.Downloads -> "downloads"
+                is AppRoute.SettingsSection -> "section:" + route.category.name
+                is AppRoute.SettingsChoice -> "choice:" + route.choice.name
+                else -> break
+            }
+            path.add(entry.id.toString() + ":" + key)
+        }
+        return path
+    }
+
+    internal fun restorePath(path: List<String>) {
+        if (stack.isNotEmpty() || detailDepth() != 0) return
+        for (item in path) {
+            val id = item.substringBefore(':').toLongOrNull() ?: break
+            if (id <= 0 || id == Long.MAX_VALUE || stack.any { it.id == id }) break
+            val key = item.substringAfter(':')
+            val route = when (key) {
+                "settings" -> AppRoute.Settings
+                "sources" -> AppRoute.Sources
+                "eq" -> AppRoute.Equalizer
+                "presets" -> AppRoute.EqualizerPresets
+                "about" -> AppRoute.About
+                "support" -> AppRoute.Support
+                "downloads" -> AppRoute.Downloads
+                else -> when (key.substringBefore(':')) {
+                    "section" -> SettingsCategory.entries.firstOrNull { it.name == key.substringAfter(':') }
+                        ?.let { AppRoute.SettingsSection(it) }
+                    "choice" -> SettingsChoiceKind.entries.firstOrNull { it.name == key.substringAfter(':') }
+                        ?.let { AppRoute.SettingsChoice(it) }
+                    else -> null
+                }
+            } ?: break
+            stack.add(RouteEntry(id, route, 0))
+            nextId = maxOf(nextId, id + 1)
+        }
+    }
+
     /** Every route on the stack, bottom first. */
     val entries: List<RouteEntry> get() = stack
 

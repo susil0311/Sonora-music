@@ -43,6 +43,21 @@ class AppNavigatorTest {
     }
 
     @Test
+    fun restoreKeepsStableIdsAndStopsAtPrivateOrUnknownPages() {
+        navigator.pushAll(AppRoute.Settings, AppRoute.Equalizer, AppRoute.EqualizerPresets)
+        val before = navigator.entries.toList()
+        navigator.push(AppRoute.Spotify)
+        val saved = navigator.savedPath()
+        navigator.clear()
+        navigator.restorePath(saved + listOf("10:section:REMOVED", "11:downloads"))
+        assertEquals(before, navigator.entries.toList())
+        navigator.restorePath(listOf("12:downloads"))
+        assertEquals(AppRoute.EqualizerPresets, navigator.visibleRoute())
+        assertTrue(navigator.pop())
+        assertEquals(AppRoute.Equalizer, navigator.visibleRoute())
+    }
+
+    @Test
     fun backUnwindsAPlaylistOpenedFromSpotifyUnderSettings() {
         navigator.push(AppRoute.Settings)
         navigator.push(AppRoute.AccountScrobbling)
