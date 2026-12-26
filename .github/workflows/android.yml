@@ -4,11 +4,26 @@ on:
   push:
     branches: [main, sonora-experience, lan-listen-together, sonora-recognition, ui-midnight-polish, ui-midnight-audit-polish]
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Platforms to build
+        type: choice
+        required: true
+        default: mobile
+        options:
+          - mobile
+          - tv
+          - wear
+          - all
+      upload_apks:
+        description: Upload APK artifacts (expire after 1 day)
+        type: boolean
+        default: true
 
-# Keep only the latest development build; do not cancel production releases.
+# Supersede development builds for the same branch and platform, never production builds.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/sonora-experience' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/sonora-experience' }}
+  group: ${{ github.workflow }}-${{ (github.ref_name == 'main' || github.ref_name == github.event.repository.default_branch) && github.run_id || format('{0}-{1}', github.ref, inputs.platform || 'mobile') }}
+  cancel-in-progress: ${{ !(github.ref_name == 'main' || github.ref_name == github.event.repository.default_branch) }}
 
 permissions:
   contents: read
@@ -17,6 +32,8 @@ jobs:
   build-universal-release:
     runs-on: ubuntu-latest
     env:
+      BUILD_PLATFORM: ${{ github.event_name == 'workflow_dispatch' && inputs.platform || (github.ref_name == 'main' && 'all' || 'mobile') }}
+      UPLOAD_APKS: ${{ github.event_name != 'workflow_dispatch' || inputs.upload_apks }}
       LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER || vars.LISTEN_TOGETHER_SERVER }}
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
@@ -35,7 +52,10 @@ jobs:
       with:
         java-version: '17'
         distribution: 'temurin'
-        cache: gradle
+    - name: Set up Gradle cache
+      uses: gradle/actions/setup-gradle@v4
+      with:
+        cache-read-only: ${{ github.ref_name != github.event.repository.default_branch }}
 
     - name: Validate Listen Together server
       run: |
@@ -106,28 +126,43 @@ jobs:
     - name: Discovery station regression tests
       run: ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest'
 
-    - name: Build Signed Prod Release APKs (mobile, TV, Wear OS)
-      run: ./gradlew :app:assembleProdRelease :tv:assembleProdRelease :wearos:assembleProdRelease
+    - name: Build selected signed Prod Release APKs
+      shell: bash
+      run: |
+        case "$BUILD_PLATFORM" in
+          mobile) tasks=(:app:assembleProdRelease) ;;
+          tv)     tasks=(:tv:assembleProdRelease) ;;
+          wear)   tasks=(:wearos:assembleProdRelease) ;;
+          all)    tasks=(:app:assembleProdRelease :tv:assembleProdRelease :wearos:assembleProdRelease) ;;
+          *) echo "::error::Unknown build platform: $BUILD_PLATFORM"; exit 1 ;;
+        esac
+        ./gradlew "${tasks[@]}"
 
     - name: Upload Mobile Universal APK
+      if: ${{ env.UPLOAD_APKS == 'true' && (env.BUILD_PLATFORM == 'mobile' || env.BUILD_PLATFORM == 'all') }}
       uses: actions/upload-artifact@v4
       with:
         name: sonora-mobile-universal-signed
         path: app/build/outputs/apk/prod/release/*universal*.apk
         if-no-files-found: error
+        retention-days: 1
 
     # Same key as the phone build: the watch app only pairs with a phone app
     # signed by the same key.
     - name: Upload Wear OS APK
+      if: ${{ env.UPLOAD_APKS == 'true' && (env.BUILD_PLATFORM == 'wear' || env.BUILD_PLATFORM == 'all') }}
       uses: actions/upload-artifact@v4
       with:
         name: sonora-wear-signed
         path: wearos/build/outputs/apk/prod/release/*.apk
         if-no-files-found: error
+        retention-days: 1
 
     - name: Upload TV Universal APK
+      if: ${{ env.UPLOAD_APKS == 'true' && (env.BUILD_PLATFORM == 'tv' || env.BUILD_PLATFORM == 'all') }}
       uses: actions/upload-artifact@v4
       with:
         name: sonora-tv-universal-signed
         path: tv/build/outputs/apk/prod/release/*universal*.apk
         if-no-files-found: error
+        retention-days: 1

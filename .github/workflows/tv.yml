@@ -30,6 +30,13 @@ on:
       - 'gradle/**'
       - '.github/workflows/tv.yml'
 
+  workflow_dispatch:
+    inputs:
+      upload_debug_apk:
+        description: Upload the debug APK for local testing
+        type: boolean
+        default: false
+
 concurrency:
   group: tv-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -51,6 +58,8 @@ jobs:
           distribution: 'temurin'
 
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref_name != github.event.repository.default_branch }}
 
       - name: Write local.properties
         run: |
@@ -73,10 +82,12 @@ jobs:
         run: ./gradlew :tv:assembleDevDebug
 
       - name: Upload the TV dev APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_debug_apk }}
         uses: actions/upload-artifact@v4
         with:
           name: sonora-tv-dev-debug
           path: tv/build/outputs/apk/dev/debug/*universal*.apk
+          retention-days: 1
 
       - name: Upload build reports
         if: failure()
@@ -84,3 +95,4 @@ jobs:
         with:
           name: tv-build-reports
           path: tv/build/reports/
+          retention-days: 3
