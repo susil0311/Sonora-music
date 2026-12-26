@@ -2,7 +2,7 @@ name: Check
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/brutalist-design-2.0]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -60,6 +60,10 @@ jobs:
 
       - name: Build the dev APK
         run: ./gradlew assembleDevDebug
+
+      - name: Lint the design branch
+        if: github.ref_name == 'feat/brutalist-design-2.0'
+        run: ./gradlew :app:lintDevDebug
 
       - name: Upload the dev APK
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_debug_apk }}
