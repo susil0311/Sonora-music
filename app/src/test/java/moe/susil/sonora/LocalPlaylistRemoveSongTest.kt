@@ -35,6 +35,14 @@ class LocalPlaylistRemoveSongTest {
     }
 
     @Test
+    fun `remove the exact occurrence and reject a stale menu`() {
+        val playlist = save("a", "b", "a")
+        assertTrue(LocalPlaylistStore.removeOccurrence(playlist.browseId, playlist.songs, 2, "a"))
+        assertEquals(listOf("a", "b"), idsOf(playlist.browseId))
+        assertFalse(LocalPlaylistStore.removeOccurrence(playlist.browseId, playlist.songs, 0, "a"))
+    }
+
+    @Test
     fun `a song held twice loses one copy`() {
         val playlist = save("a", "b", "a")
         LocalPlaylistStore.removeSong(playlist.browseId, song("a"))

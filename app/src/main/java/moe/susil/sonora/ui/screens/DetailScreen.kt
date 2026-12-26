@@ -337,6 +337,7 @@ fun DetailScreen(
     isPlaying: Boolean,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
+    onTrackMenu: (Song, Int, List<Song>) -> Unit = { song, _, _ -> onSongLongPress(song) },
     onSongSwipe: (Song) -> Unit,
     onShuffle: (List<Song>) -> Unit,
     /** The Play button: the songs from the top, in order. */
@@ -897,7 +898,7 @@ fun DetailScreen(
                                     else -> onSongClick(queue, position)
                                 }
                             },
-                            onLongPress = { onSongLongPress(song) },
+                            onLongPress = { onTrackMenu(song, original, rawSongs) },
                             onSwipeToQueue = { onSongSwipe(song) },
                             rowBackground = Color.Transparent,
                             // Track numbers follow the album's original running order.

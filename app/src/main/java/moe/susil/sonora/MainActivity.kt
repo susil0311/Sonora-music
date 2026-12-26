@@ -858,6 +858,7 @@ private fun SonoraApp(
     var showDiscordLogin by remember { mutableStateOf(false) }
     var showSpotifyLogin by remember { mutableStateOf(false) }
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
+    var localMenuRow by remember { mutableStateOf<Pair<List<Song>, Int>?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var ringtoneTarget by remember { mutableStateOf<Song?>(null) }
     var ringtoneStartPosition by remember { mutableStateOf<Long?>(null) }
@@ -909,6 +910,7 @@ private fun SonoraApp(
     val pageBackdrop = rememberSnapshotBackdrop()
     /** Holding a row anywhere but the player — the menu without the player's rows. */
     val openSongMenu: (Song) -> Unit = { song ->
+        localMenuRow = null
         menuFromPlayer = false
         menuFromQueue = false
         songMenuOrigin = LongPressOrigin.consume()
@@ -1268,6 +1270,12 @@ private fun SonoraApp(
     // Playlists imported without (or instead of) a YouTube Music account live
     // in the app's own store, and sit on the same shelf as the downloaded ones.
     val localPlaylists by moe.susil.sonora.data.spotify.LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
+    val playlistWarning by moe.susil.sonora.data.spotify.LocalPlaylistStore.storageWarning.collectAsStateWithLifecycle()
+    LaunchedEffect(playlistWarning) {
+        if (playlistWarning) android.widget.Toast.makeText(
+            context, R.string.local_playlist_storage_warning, android.widget.Toast.LENGTH_LONG,
+        ).show()
+    }
     // These projections feed the same shelf and playlist picker across the UI.
     // Rebuild on library/locale changes, not unrelated player or settings updates.
     val playlistResources = context.resources
@@ -4239,6 +4247,10 @@ private fun SonoraApp(
                                 // the service, which then owns continuation loading.
                                 onSongClick = ::playDetailSongs,
                                 onSongLongPress = { openSongMenu(withAlbum(it)) },
+                                onTrackMenu = { song, index, snapshot ->
+                                    openSongMenu(withAlbum(song))
+                                    localMenuRow = snapshot to index
+                                },
                                 onSongSwipe = { onSongSwipe(withAlbum(it)) },
                                 onPlay = { songs ->
                                     if (songs.isNotEmpty() && !refusedByHost()) {
@@ -5735,7 +5747,13 @@ private fun SonoraApp(
                     ?.let { id ->
                         {
                             songActions = null
-                            moe.susil.sonora.data.spotify.LocalPlaylistStore.removeSong(id, song)
+                            val row = localMenuRow
+                            val store = moe.susil.sonora.data.spotify.LocalPlaylistStore
+                            if (row != null) {
+                                if (!store.removeOccurrence(id, row.first, row.second, song.videoId)) {
+                                    showQueueNotice(context.getString(R.string.release_failed))
+                                }
+                            } else store.removeSong(id, song)
                             viewModel.reloadLocalDetail(id)
                         }
                     },
@@ -6220,6 +6238,7 @@ private fun SonoraApp(
             // whatever opens it next starts from nothing.
             LaunchedEffect(songActions == null) {
                 if (songActions == null) {
+                    localMenuRow = null
                     songMenuOrigin = null
                     songMenuAnchor = null
                     menuFromQueue = false
