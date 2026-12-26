@@ -1,5 +1,6 @@
 package moe.susil.sonora.wear.data
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -7,11 +8,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.PutDataMapRequest
@@ -149,6 +152,10 @@ object SelfUpdate {
     /** The installer needs the wearer's yes: held for the app, and offered as a notification too. */
     internal fun askToConfirm(context: Context, confirm: Intent) {
         pendingConfirm.value = confirm
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
@@ -167,7 +174,11 @@ object SelfUpdate {
             .setContentIntent(tap)
             .setAutoCancel(true)
             .build()
-        runCatching { manager.notify(NOTIFICATION_ID, notification) }
+        try {
+            manager.notify(NOTIFICATION_ID, notification)
+        } catch (_: SecurityException) {
+            // The pending confirmation is still available when the app opens.
+        }
     }
 
     internal fun done(context: Context) {
