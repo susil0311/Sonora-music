@@ -2,10 +2,14 @@ name: Check
 
 on:
   push:
-    branches: [main, feat/brutalist-design-2.0]
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:
+      run_android_lint:
+        description: Run full Android lint
+        type: boolean
+        default: false
       upload_debug_apk:
         description: Upload the debug APK for local testing
         type: boolean
@@ -61,12 +65,12 @@ jobs:
       - name: Build the dev APK
         run: ./gradlew assembleDevDebug
 
-      - name: Lint the design branch
-        if: github.ref_name == 'feat/brutalist-design-2.0'
+      - name: Lint Android
+        if: github.event_name == 'workflow_dispatch' && inputs.run_android_lint
         run: ./gradlew :app:lintDevDebug
 
       - name: Summarize Android lint errors
-        if: failure() && github.ref_name == 'feat/brutalist-design-2.0'
+        if: failure() && github.event_name == 'workflow_dispatch' && inputs.run_android_lint
         run: |
           python3 - <<'PY'
           from collections import Counter
