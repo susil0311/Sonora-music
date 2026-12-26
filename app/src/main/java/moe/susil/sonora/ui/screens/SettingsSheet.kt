@@ -358,6 +358,7 @@ fun SettingsScreen(
     val showPreviewTab by AppSettings.showPreviewTab.collectAsStateWithLifecycle()
     val showPreviewHomeCard by AppSettings.showPreviewHomeCard.collectAsStateWithLifecycle()
     val previewVideoFirst by AppSettings.previewVideoFirst.collectAsStateWithLifecycle()
+    val previewMusicVideoFolderUri by AppSettings.previewMusicVideoFolderUri.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -499,6 +500,27 @@ fun SettingsScreen(
         ActivityResultContracts.StartActivityForResult(),
     ) {
         showPerformanceConfirmation = true
+    }
+    val previewMusicVideoFolderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { folder ->
+        if (folder != null) {
+            val granted = runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    folder,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }.isSuccess
+            if (granted) {
+                AppSettings.setPreviewMusicVideoFolderUri(folder.toString())
+            } else {
+                android.widget.Toast.makeText(
+                    context,
+                    context.getString(R.string.preview_music_video_folder_permission),
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
     }
     val localMusicFolderPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
@@ -1715,6 +1737,27 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setPreviewVideoFirst(!previewVideoFirst) },
                 )
+            }
+            val musicVideoFolderTitle = stringResource(R.string.preview_music_video_folder)
+            row(musicVideoFolderTitle, "preview", "video", "local", "folder") {
+                SettingsRow(
+                    icon = SfIcons.Folder,
+                    title = musicVideoFolderTitle,
+                    subtitle = LocalMediaRepository.selectedFolderLabel(previewMusicVideoFolderUri)
+                        ?: stringResource(R.string.preview_music_video_folder_subtitle),
+                    onClick = { previewMusicVideoFolderPicker.launch(null) },
+                )
+            }
+            if (previewMusicVideoFolderUri.isNotBlank()) {
+                val removeVideoFolderTitle = stringResource(R.string.preview_music_video_folder_remove)
+                row(removeVideoFolderTitle, "preview", "video", "folder", "remove") {
+                    SettingsRow(
+                        icon = SfIcons.Folder,
+                        title = removeVideoFolderTitle,
+                        subtitle = stringResource(R.string.preview_music_video_folder_remove_subtitle),
+                        onClick = { AppSettings.setPreviewMusicVideoFolderUri("") },
+                    )
+                }
             }
             val resetPreviewTasteTitle = stringResource(R.string.preview_reset_taste)
             val resetPreviewTasteDone = stringResource(R.string.preview_reset_taste_done)

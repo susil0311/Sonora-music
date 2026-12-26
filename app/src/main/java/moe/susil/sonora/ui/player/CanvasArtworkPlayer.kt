@@ -235,6 +235,8 @@ internal fun AndroidCanvasArtworkPlayer(
     onStillCaptured: (ImageBitmap?, Long) -> Unit = { _, _ -> },
     onResumed: () -> Unit = {},
     nowPlaying: Boolean = false,
+    /** Fires only after both the primary and any alternate rendition fail. */
+    onPlaybackFailed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -269,6 +271,7 @@ internal fun AndroidCanvasArtworkPlayer(
     val currentStartPositionMs by rememberUpdatedState(startPositionMs)
     val currentResumeDelayMs by rememberUpdatedState(resumeDelayMs)
     val reportResumed by rememberUpdatedState(onResumed)
+    val reportPlaybackFailed by rememberUpdatedState(onPlaybackFailed)
     val teardown = remember { Teardown() }
     val gate = remember { ResumeGate() }
 
@@ -334,6 +337,8 @@ internal fun AndroidCanvasArtworkPlayer(
                 rendered = false
                 if (alternate != null && alternate != url) {
                     url = alternate
+                } else {
+                    reportPlaybackFailed()
                 }
             }
         }

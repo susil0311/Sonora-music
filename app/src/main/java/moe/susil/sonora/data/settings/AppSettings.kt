@@ -906,6 +906,8 @@ object AppSettings {
     val showPreviewHomeCard = MutableStateFlow(true)
     /** Prefer reels with matched playable motion artwork when it is available. */
     val previewVideoFirst = MutableStateFlow(true)
+    /** An explicitly selected document-tree library of music videos for Preview. */
+    val previewMusicVideoFolderUri = MutableStateFlow("")
     /** Tile IDs pinned to the top of the Home Speed Dial. */
     val homeDialPins = MutableStateFlow<Set<String>>(emptySet())
     /** Tile IDs removed/hidden from the Home Speed Dial and Artists dial. */
@@ -1526,6 +1528,7 @@ object AppSettings {
         showPreviewTab.value = prefs.getBoolean(KEY_SHOW_PREVIEW_TAB, true)
         showPreviewHomeCard.value = prefs.getBoolean(KEY_SHOW_PREVIEW_HOME_CARD, true)
         previewVideoFirst.value = prefs.getBoolean(KEY_PREVIEW_VIDEO_FIRST, true)
+        previewMusicVideoFolderUri.value = prefs.getString(KEY_PREVIEW_MUSIC_VIDEO_FOLDER, "").orEmpty()
         homeDialPins.value = prefs.getStringSet(KEY_HOME_DIAL_PINS, emptySet()).orEmpty().toSet()
         homeDialHidden.value = prefs.getStringSet(KEY_HOME_DIAL_HIDDEN, emptySet()).orEmpty().toSet()
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
@@ -2709,6 +2712,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_PREVIEW_VIDEO_FIRST, value).apply()
     }
 
+    fun setPreviewMusicVideoFolderUri(value: String) {
+        previewMusicVideoFolderUri.value = value
+        prefs.edit().putString(KEY_PREVIEW_MUSIC_VIDEO_FOLDER, value).apply()
+    }
+
     fun previewMemory(): String? = prefs.getString(KEY_PREVIEW_MEMORY, null)
 
     fun setPreviewMemory(value: String) {
@@ -3205,6 +3213,7 @@ object AppSettings {
     private const val KEY_SHOW_PREVIEW_TAB = "show_preview_tab"
     private const val KEY_SHOW_PREVIEW_HOME_CARD = "show_preview_home_card"
     private const val KEY_PREVIEW_VIDEO_FIRST = "preview_video_first"
+    private const val KEY_PREVIEW_MUSIC_VIDEO_FOLDER = "preview_music_video_folder"
     private const val KEY_PREVIEW_MEMORY = "preview_memory"
     private const val KEY_SHOW_CACHE_FOLDER = "show_cache_folder"
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"

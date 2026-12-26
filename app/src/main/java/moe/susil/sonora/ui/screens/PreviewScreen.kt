@@ -395,6 +395,13 @@ fun PreviewScreen(
     val spotifyFirst by AppSettings.effectivePrioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     val motionAllowed = previewMotionAllowed(canvasEnabled, lightweightMotion, metered, canvasOverCellular)
     val videoFirst by AppSettings.previewVideoFirst.collectAsStateWithLifecycle()
+    val musicVideoFolder by AppSettings.previewMusicVideoFolderUri.collectAsStateWithLifecycle()
+    val context = LocalContext.current.applicationContext
+    val musicVideos by key(musicVideoFolder) {
+        produceState(emptyList<PreviewMusicVideoFile>(), foreground, motionAllowed) {
+            value = if (foreground && motionAllowed) loadPreviewMusicVideos(context, musicVideoFolder) else emptyList()
+        }
+    }
     val upcoming = feed.drop(pager.settledPage + 1).take(if (metered == true) 1 else READY_AHEAD)
     LaunchedEffect(videoFirst, motionAllowed, foreground, spotifyDisabled, spotifyFirst, upcoming.map { it.song.videoId }) {
         if (videoFirst && motionAllowed && foreground) {
@@ -439,9 +446,15 @@ fun PreviewScreen(
         ) { page ->
             val item = feed[page]
             val song = item.song
+            val matchingMusicVideo = remember(musicVideos, song.title, song.artist, song.albumName) {
+                matchPreviewMusicVideo(musicVideos, song.title, song.artist)?.let {
+                    CanvasArtwork(url = it.uri, title = song.title, artist = song.artist, album = song.albumName)
+                }
+            }
             PreviewPage(
                 song = song,
                 video = item.video,
+                musicVideo = matchingMusicVideo,
                 artwork = item.preview.artworkUrl ?: song.artworkAt(1200),
                 active = page == pager.settledPage,
                 motionAllowed = motionAllowed,
@@ -529,6 +542,7 @@ fun PreviewScreen(
 private fun PreviewPage(
     song: Song,
     video: CanvasArtwork?,
+    musicVideo: CanvasArtwork?,
     artwork: String?,
     active: Boolean,
     motionAllowed: Boolean,
@@ -554,15 +568,39 @@ private fun PreviewPage(
         mutableStateOf<CanvasArtwork?>(null)
     }
     val preparedVideo = video?.takeIf { it.matchesPreview(song, spotifyDisabled) }
-    LaunchedEffect(active, motionAllowed, spotifyDisabled, spotifyFirst, song.videoId, song.albumName, preparedVideo) {
+    var canvasLookupComplete by remember(song.videoId, motionAllowed, spotifyDisabled, spotifyFirst) {
+        mutableStateOf(false)
+    }
+    LaunchedEffect(active, motionAllowed, spotifyDisabled, spotifyFirst, song.videoId, song.albumName, preparedVideo, musicVideo?.url) {
         if (active && motionAllowed) {
-            resolvedVideo = resolvedVideo ?: preparedVideo ?: resolvePreviewCanvas(song)
+            resolvedVideo = resolvedVideo ?: preparedVideo ?: if (musicVideo != null) {
+                // A known playable fallback should not sit behind a slow catalogue lookup.
+                withTimeoutOrNull(3_500L) { resolvePreviewCanvas(song) }
+            } else resolvePreviewCanvas(song)
+            canvasLookupComplete = true
         }
     }
-    // Only the settled reel owns a video decoder. Nearby cards keep their
-    // still covers instead of exhausting the phone's video codec instances.
-    val motion = if (active && motionAllowed) (resolvedVideo ?: preparedVideo)
-        ?.takeIf { it.matchesPreview(song, spotifyDisabled) } else null
+    var rejectedUrls by remember(song.videoId, motionAllowed, spotifyDisabled, spotifyFirst, musicVideo?.url) {
+        mutableStateOf(emptySet<String>())
+    }
+    var heldMusicVideo by remember(song.videoId, active, musicVideo?.url) { mutableStateOf(false) }
+    val canvas = (resolvedVideo ?: preparedVideo)
+        ?.takeIf { it.matchesPreview(song, spotifyDisabled) && it.url !in rejectedUrls }
+    val fallback = musicVideo?.takeIf { it.url !in rejectedUrls }
+    // Canvas first, then an exact match from the explicitly selected library.
+    // Once the video has rendered, don't swap it mid-reel for a late Canvas.
+    val motion = if (active && motionAllowed) {
+        previewVisualChoice(canvas, fallback, canvasLookupComplete, heldMusicVideo)
+    } else null
+    var renderedMotion by remember(motion?.url) { mutableStateOf(false) }
+    LaunchedEffect(motion?.url, motionPaused, renderedMotion, fallback?.url) {
+        // An unavailable Canvas must not permanently prevent the matched video.
+        // Leave the existing Canvas timing unchanged when no alternative exists.
+        if (motion != null && fallback != null && !motionPaused && !renderedMotion) {
+            delay(6_000)
+            if (!renderedMotion) rejectedUrls = rejectedUrls + motion.url
+        }
+    }
     var backdropFrame by remember(motion?.url, chromeMode) { mutableStateOf<ImageBitmap?>(null) }
     val reportFrame by rememberUpdatedState(onMotionFrame)
     LaunchedEffect(active, motion?.url, chromeMode) {
@@ -603,10 +641,17 @@ private fun PreviewPage(
                     pausedForTransition = motionPaused,
                     contentMode = CanvasContentMode.CROP,
                     onRenderedChanged = { rendered ->
+                        renderedMotion = rendered
+                        if (rendered && motion.url == fallback?.url) heldMusicVideo = true
                         if (!rendered) {
                             backdropFrame = null
                             reportFrame(null)
                         }
+                    },
+                    onPlaybackFailed = {
+                        rejectedUrls = rejectedUrls + motion.url
+                        backdropFrame = null
+                        reportFrame(null)
                     },
                     onFrameCaptured = { frame ->
                         if (looks < 4) {
