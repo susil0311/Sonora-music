@@ -236,7 +236,11 @@ fun Modifier.liquidGlass(
         return background(MaterialTheme.colorScheme.surface, shape)
             .border(GLASS_EDGE_WIDTH, MaterialTheme.colorScheme.outlineVariant, shape)
     }
-    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val glassPerformanceRequested by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    // Low-memory, power and thermal pressure reduce shader complexity without
+    // changing the listener's saved material choice.
+    val glassPerformance = glassPerformanceRequested || lightweightMotion
     val backdrop = LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
     val density = LocalDensity.current

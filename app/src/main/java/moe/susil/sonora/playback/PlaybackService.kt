@@ -7307,100 +7307,104 @@ class PlaybackService : MediaLibraryService() {
             }
         }
 
-        val quick = chooseFastStartSubstitute(fallback, lookup)
-        if (!SourceResolver.canSubstituteForYouTube()) {
-            lookup.cancel()
+        return withStartupRaceCleanup(fallback, lookup, onFailure = {
             NerdStats.onLosslessRaceEnd(videoId)
-            return Resolved.YouTube(fallback.await().getOrThrow())
-        }
+        }) {
+            val quick = chooseFastStartSubstitute(fallback, lookup)
+            if (!SourceResolver.canSubstituteForYouTube()) {
+                lookup.cancel()
+                NerdStats.onLosslessRaceEnd(videoId)
+                return@withStartupRaceCleanup Resolved.YouTube(fallback.await().getOrThrow())
+            }
 
-        // A manifest cannot be substituted here, however good it is. This
-        // function runs on the loader thread, *inside* the open of a media
-        // source that was built minutes ago from an extensionless
-        // `sonora://` URI — so the source is already progressive and cannot
-        // be told otherwise, and handing it a manifest is a track that fails
-        // at 0ms rather than a track that plays lossless. See [StreamContainer]
-        // for the log of exactly that.
-        //
-        // Nothing is thrown away for it. What the modules found is passed to
-        // the second look already answered, which is the same handover a lookup
-        // that merely lost the race gets — and [QualityUpgrade]'s swap does
-        // declare the type, so the manifest plays there. The cost is a seam a
-        // few seconds in instead of a clean start, which is the trade this
-        // whole path is built to make.
-        if (quick != null && StreamContainer.isManifest(quick.url)) {
-            val url = runCatching { fallback.await().getOrThrow() }
-                .onFailure { if (it is CancellationException) throw it }.getOrNull()
-            if (url != null) {
-                TrackLog.d(
+            // A manifest cannot be substituted here, however good it is. This
+            // function runs on the loader thread, *inside* the open of a media
+            // source that was built minutes ago from an extensionless
+            // `sonora://` URI — so the source is already progressive and cannot
+            // be told otherwise, and handing it a manifest is a track that fails
+            // at 0ms rather than a track that plays lossless. See [StreamContainer]
+            // for the log of exactly that.
+            //
+            // Nothing is thrown away for it. What the modules found is passed to
+            // the second look already answered, which is the same handover a lookup
+            // that merely lost the race gets — and [QualityUpgrade]'s swap does
+            // declare the type, so the manifest plays there. The cost is a seam a
+            // few seconds in instead of a clean start, which is the trade this
+            // whole path is built to make.
+            if (quick != null && StreamContainer.isManifest(quick.url)) {
+                val url = runCatching { fallback.await().getOrThrow() }
+                    .onFailure { if (it is CancellationException) throw it }.getOrNull()
+                if (url != null) {
+                    TrackLog.d(
+                        "Sonora",
+                        "'${target.title}' was offered ${quick.format.summary} as a manifest; " +
+                            "starting on YouTube and swapping to it under the music",
+                        about = videoId,
+                    )
+                    val handed = QualityUpgrade.settledForLess(
+                        mediaId = videoId,
+                        target = target,
+                        inFlight = CompletableDeferred(quick),
+                        playing = NerdStats.pickedBitrateKbps(videoId)?.let { StreamFormat(kbps = it) },
+                    )
+                    if (!handed) NerdStats.onLosslessRaceEnd(videoId)
+                    return@withStartupRaceCleanup Resolved.YouTube(url)
+                }
+                // YouTube cannot serve it either, so there is nothing to start on
+                // and nothing to swap from. The manifest goes out as it is: it will
+                // fail its first read, and [replayAsManifest] rebuilds the item
+                // with the type declared and prepares it again. A cut before the
+                // first note beats a track that does not play at all.
+                TrackLog.w(
                     "Sonora",
-                    "'${target.title}' was offered ${quick.format.summary} as a manifest; " +
-                        "starting on YouTube and swapping to it under the music",
+                    "'${target.title}' has only a manifest and YouTube cannot serve it; " +
+                        "letting it fail once to declare its type",
                     about = videoId,
                 )
-                val handed = QualityUpgrade.settledForLess(
+                NerdStats.onLosslessRaceEnd(videoId)
+                return@withStartupRaceCleanup Resolved.Module(quick)
+            }
+
+            if (quick != null) {
+                // The modules got there first, so the YouTube walk is genuinely
+                // spare work now. Cancelling drops only this service's wait on it;
+                // [StreamResolver] parents the walk itself elsewhere and lets it
+                // finish into its own cache.
+                fallback.cancel()
+                // Everything that was asked for, ahead of the fallback: the
+                // ordinary good case, and the one with no seam in it.
+                if (!quick.belowRequest) {
+                    NerdStats.onLosslessRaceEnd(videoId)
+                    return@withStartupRaceCleanup Resolved.Module(quick)
+                }
+                // Less than was asked for — but a lossy copy from a module still
+                // beats going back to YouTube for one. Worth a second look, and
+                // with this lookup already finished that look starts from scratch.
+                val settled = QualityUpgrade.settledForLess(
                     mediaId = videoId,
                     target = target,
-                    inFlight = CompletableDeferred(quick),
-                    playing = NerdStats.pickedBitrateKbps(videoId)?.let { StreamFormat(kbps = it) },
+                    playing = quick.format,
+                    servedBy = quick.sourceConfigId,
                 )
-                if (!handed) NerdStats.onLosslessRaceEnd(videoId)
-                return Resolved.YouTube(url)
+                if (!settled) NerdStats.onLosslessRaceEnd(videoId)
+                return@withStartupRaceCleanup Resolved.Module(quick)
             }
-            // YouTube cannot serve it either, so there is nothing to start on
-            // and nothing to swap from. The manifest goes out as it is: it will
-            // fail its first read, and [replayAsManifest] rebuilds the item
-            // with the type declared and prepares it again. A cut before the
-            // first note beats a track that does not play at all.
-            TrackLog.w(
-                "Sonora",
-                "'${target.title}' has only a manifest and YouTube cannot serve it; " +
-                    "letting it fail once to declare its type",
-                about = videoId,
-            )
-            NerdStats.onLosslessRaceEnd(videoId)
-            return Resolved.Module(quick)
-        }
 
-        if (quick != null) {
-            // The modules got there first, so the YouTube walk is genuinely
-            // spare work now. Cancelling drops only this service's wait on it;
-            // [StreamResolver] parents the walk itself elsewhere and lets it
-            // finish into its own cache.
-            fallback.cancel()
-            // Everything that was asked for, ahead of the fallback: the
-            // ordinary good case, and the one with no seam in it.
-            if (!quick.belowRequest) {
-                NerdStats.onLosslessRaceEnd(videoId)
-                return Resolved.Module(quick)
-            }
-            // Less than was asked for — but a lossy copy from a module still
-            // beats going back to YouTube for one. Worth a second look, and
-            // with this lookup already finished that look starts from scratch.
-            val settled = QualityUpgrade.settledForLess(
+            val url = fallback.await().getOrThrow()
+            // Marked pending only here, with the fallback's own bitrate in hand:
+            // that figure is the answer to "better than what?" the second look
+            // measures candidates against, and it isn't known until the client
+            // walk has picked a format. Keep even a just-completed addon answer:
+            // a YouTube win should not force the same search again.
+            val pending = QualityUpgrade.settledForLess(
                 mediaId = videoId,
                 target = target,
-                playing = quick.format,
-                servedBy = quick.sourceConfigId,
+                inFlight = lookup.takeUnless { it.isCancelled },
+                playing = NerdStats.pickedBitrateKbps(videoId)?.let { StreamFormat(kbps = it) },
             )
-            if (!settled) NerdStats.onLosslessRaceEnd(videoId)
-            return Resolved.Module(quick)
+            if (!pending) NerdStats.onLosslessRaceEnd(videoId)
+            return@withStartupRaceCleanup Resolved.YouTube(url)
         }
-
-        val url = fallback.await().getOrThrow()
-        // Marked pending only here, with the fallback's own bitrate in hand:
-        // that figure is the answer to "better than what?" the second look
-        // measures candidates against, and it isn't known until the client
-        // walk has picked a format. Keep even a just-completed addon answer:
-        // a YouTube win should not force the same search again.
-        val pending = QualityUpgrade.settledForLess(
-            mediaId = videoId,
-            target = target,
-            inFlight = lookup.takeUnless { it.isCancelled },
-            playing = NerdStats.pickedBitrateKbps(videoId)?.let { StreamFormat(kbps = it) },
-        )
-        if (!pending) NerdStats.onLosslessRaceEnd(videoId)
-        return Resolved.YouTube(url)
     }
 
     /**

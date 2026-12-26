@@ -262,7 +262,7 @@ fun SettingsScreen(
     var showLyricsStyle by remember { mutableStateOf(false) }
     if (showLyricsStyle && lyricsStyle != null) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showLyricsStyle = false },
             title = { Text(stringResource(R.string.lyrics_appearance_title)) },
@@ -292,113 +292,116 @@ fun SettingsScreen(
         )
     }
     val context = LocalContext.current
+    // Keep the query when navigating from a result to its category.
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val searchingAllSettings = section == null && searchQuery.isNotBlank()
 
     var widgetPalette by remember { mutableStateOf(moe.susil.sonora.widget.WidgetAppearance.get(context)) }
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
-    val crossfade by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
-    val smartFade by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
-    val hapticFeedback by AppSettings.hapticFeedbackEnabled.collectAsStateWithLifecycle()
-    val automixModels by AutomixModels.state.collectAsStateWithLifecycle()
-    val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
-    val automixSameAlbum by AppSettings.automixSameAlbum.collectAsStateWithLifecycle()
-    val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
-    val smartTrackBuffering by AppSettings.smartTrackBuffering.collectAsStateWithLifecycle()
-    val sleepTimerFadeOut by AppSettings.sleepTimerFadeOut.collectAsStateWithLifecycle()
+    val crossfade by AppSettings.crossfadeSeconds.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val smartFade by AppSettings.smartFadeEnabled.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val hapticFeedback by AppSettings.hapticFeedbackEnabled.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val automixModels by AutomixModels.state.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val automixPerformance by AppSettings.automixPerformanceMode.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val automixSameAlbum by AppSettings.automixSameAlbum.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val skipSilence by AppSettings.skipSilence.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val smartTrackBuffering by AppSettings.smartTrackBuffering.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val sleepTimerFadeOut by AppSettings.sleepTimerFadeOut.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
     val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
     val directSourceStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
     // A property of the hardware, so it is read once rather than remembered
     // against a key that can never change — see [DeviceCodecs.playsDolbyAtmos],
     // which caches the codec-list walk for the life of the process.
     val dolbyAtmosSupported = DeviceCodecs.playsDolbyAtmos
-    val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
-    val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
-    val bestPart by AppSettings.showBestPart.collectAsStateWithLifecycle()
-    val listenTogetherButton by AppSettings.showListenTogetherButton.collectAsStateWithLifecycle()
-    val keepScreenOn by AppSettings.keepScreenOn.collectAsStateWithLifecycle()
-    val lockScreenPlayer by AppSettings.lockScreenPlayer.collectAsStateWithLifecycle()
-    val lockScreenWhenPaused by AppSettings.lockScreenWhenPaused.collectAsStateWithLifecycle()
-    val lockScreenLargeClock by AppSettings.lockScreenLargeClock.collectAsStateWithLifecycle()
-    val lockScreenAnimatedArtwork by AppSettings.lockScreenAnimatedArtwork.collectAsStateWithLifecycle()
-    val lockScreenTallArtwork by AppSettings.lockScreenTallArtwork.collectAsStateWithLifecycle()
-    val lockScreenQuickActions by AppSettings.lockScreenQuickActions.collectAsStateWithLifecycle()
-    val lockScreenKeepAwake by AppSettings.lockScreenKeepAwake.collectAsStateWithLifecycle()
-    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
-    val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
-    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
-    val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
+    val spatialAudio by AppSettings.spatialAudio.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val nerdStats by AppSettings.showNerdStats.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val bestPart by AppSettings.showBestPart.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val listenTogetherButton by AppSettings.showListenTogetherButton.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val keepScreenOn by AppSettings.keepScreenOn.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val lockScreenPlayer by AppSettings.lockScreenPlayer.collectForSettings(section == SettingsCategory.LOCK_SCREEN || searchingAllSettings)
+    val lockScreenWhenPaused by AppSettings.lockScreenWhenPaused.collectForSettings(section == SettingsCategory.LOCK_SCREEN || searchingAllSettings)
+    val lockScreenLargeClock by AppSettings.lockScreenLargeClock.collectForSettings(section == SettingsCategory.LOCK_SCREEN || searchingAllSettings)
+    val lockScreenAnimatedArtwork by AppSettings.lockScreenAnimatedArtwork.collectForSettings(section == SettingsCategory.LOCK_SCREEN || searchingAllSettings)
+    val lockScreenTallArtwork by AppSettings.lockScreenTallArtwork.collectForSettings(section == SettingsCategory.LOCK_SCREEN || searchingAllSettings)
+    val lockScreenQuickActions by AppSettings.lockScreenQuickActions.collectForSettings(section == SettingsCategory.LOCK_SCREEN || searchingAllSettings)
+    val lockScreenKeepAwake by AppSettings.lockScreenKeepAwake.collectForSettings(section == SettingsCategory.LOCK_SCREEN || searchingAllSettings)
+    val reduceAnimation by AppSettings.reduceAnimation.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val disableBlendEffects by AppSettings.disableBlendEffects.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val liquidGlass by AppSettings.liquidGlass.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val glassPerformance by AppSettings.glassPerformance.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val progressiveBlur by AppSettings.progressiveBlur.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val liquidGlassSupported = isGlassSupported()
-    val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
-    val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
-    val disableArtistVideo by AppSettings.disableArtistVideo.collectAsStateWithLifecycle()
-    val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
-    val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
-    val signatureApiUrl by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
-    val proxyEnabled by AppSettings.proxyEnabled.collectAsStateWithLifecycle()
-    val proxyProtocol by AppSettings.proxyProtocol.collectAsStateWithLifecycle()
-    val proxyHost by AppSettings.proxyHost.collectAsStateWithLifecycle()
-    val proxyPort by AppSettings.proxyPort.collectAsStateWithLifecycle()
-    val fullBleedArtwork by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
-    val portraitCoverArt by AppSettings.portraitCoverArt.collectAsStateWithLifecycle()
-    val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
-    val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
-    val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
-    val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
-    val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
-    val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
-    val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
-    val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
-    val designStyle by AppSettings.designStyle.collectAsStateWithLifecycle()
-    val hideAiSongs by AppSettings.hideAiSongs.collectAsStateWithLifecycle()
-    val dacSoftwareVolume by AppSettings.dacSoftwareVolume.collectAsStateWithLifecycle()
-    val showHomeDials by AppSettings.showHomeDials.collectAsStateWithLifecycle()
-    val showPreviewTab by AppSettings.showPreviewTab.collectAsStateWithLifecycle()
-    val showPreviewHomeCard by AppSettings.showPreviewHomeCard.collectAsStateWithLifecycle()
-    val previewVideoFirst by AppSettings.previewVideoFirst.collectAsStateWithLifecycle()
-    val previewMusicVideoFolderUri by AppSettings.previewMusicVideoFolderUri.collectAsStateWithLifecycle()
+    val lyricsBlur by AppSettings.lyricsBlur.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val animatedCanvas by AppSettings.animatedCanvas.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val disableArtistVideo by AppSettings.disableArtistVideo.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val canvasOverCellular by AppSettings.canvasOverCellular.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val signatureApiEnabled by AppSettings.signatureApiEnabled.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val signatureApiUrl by AppSettings.signatureApiUrl.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val proxyEnabled by AppSettings.proxyEnabled.collectForSettings(section == SettingsCategory.NETWORK || searchingAllSettings)
+    val proxyProtocol by AppSettings.proxyProtocol.collectForSettings(section == SettingsCategory.NETWORK || searchingAllSettings)
+    val proxyHost by AppSettings.proxyHost.collectForSettings(section == SettingsCategory.NETWORK || searchingAllSettings)
+    val proxyPort by AppSettings.proxyPort.collectForSettings(section == SettingsCategory.NETWORK || searchingAllSettings)
+    val fullBleedArtwork by AppSettings.fullBleedArtwork.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val portraitCoverArt by AppSettings.portraitCoverArt.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val showTotalDuration by AppSettings.showTotalDuration.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val playerTheme by AppSettings.playerTheme.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val syncedLyrics by AppSettings.syncedLyrics.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val hideLyricsPreview by AppSettings.hideLyricsPreview.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val lyricsSources by AppSettings.lyricsSources.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val translationLanguage by AppSettings.translationLanguage.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val theme by AppSettings.themeMode.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val designStyle by AppSettings.designStyle.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val hideAiSongs by AppSettings.hideAiSongs.collectForSettings(section == SettingsCategory.LOCAL_MUSIC || searchingAllSettings)
+    val dacSoftwareVolume by AppSettings.dacSoftwareVolume.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val showHomeDials by AppSettings.showHomeDials.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val showPreviewTab by AppSettings.showPreviewTab.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val showPreviewHomeCard by AppSettings.showPreviewHomeCard.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val previewVideoFirst by AppSettings.previewVideoFirst.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val previewMusicVideoFolderUri by AppSettings.previewMusicVideoFolderUri.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val previewLicensedHlsCatalog by AppSettings.previewLicensedHlsCatalog.collectAsStateWithLifecycle()
     var showPreviewHlsCatalogDialog by rememberSaveable { mutableStateOf(false) }
-    val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+    val appFont by AppSettings.appFont.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
-    val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
-    val preferUsbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
-    val bitPerfectMode by AppSettings.bitPerfectMode.collectAsStateWithLifecycle()
-    val bitPerfectStatus by BitPerfectOutput.status.collectAsStateWithLifecycle()
+    val outputPcmMode by AppSettings.outputPcmMode.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val preferUsbDac by AppSettings.preferUsbDac.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val bitPerfectMode by AppSettings.bitPerfectMode.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val bitPerfectStatus by BitPerfectOutput.status.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
     val bitPerfectReady by BitPerfectOutput.ready.collectAsStateWithLifecycle()
-    val dacVolume by BitPerfectOutput.hardwareVolume.collectAsStateWithLifecycle()
-    val usbAllowFixedVolume by AppSettings.usbAllowFixedVolume.collectAsStateWithLifecycle()
-    val convertForLimitedDac by AppSettings.convertForLimitedDac.collectAsStateWithLifecycle()
-    val loudnessNormalization by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
-    val reverbEnabled by AppSettings.reverbEnabled.collectAsStateWithLifecycle()
-    val reverbSettings by AppSettings.reverbSettings.collectAsStateWithLifecycle()
-    val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
-    val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
+    val dacVolume by BitPerfectOutput.hardwareVolume.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val usbAllowFixedVolume by AppSettings.usbAllowFixedVolume.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val convertForLimitedDac by AppSettings.convertForLimitedDac.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val loudnessNormalization by AppSettings.loudnessNormalization.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val reverbEnabled by AppSettings.reverbEnabled.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val reverbSettings by AppSettings.reverbSettings.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val outputStatus by AudioOutputStatus.current.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
-    val cacheLimitBytes by AppSettings.audioCacheLimitBytes.collectAsStateWithLifecycle()
-    val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
-    val downloadQuality by AppSettings.downloadQuality.collectAsStateWithLifecycle()
-    val wifiOnlyDownloads by AppSettings.wifiOnlyDownloads.collectAsStateWithLifecycle()
-    val exportDownloads by AppSettings.exportDownloads.collectAsStateWithLifecycle()
-    val syncDownloadedPlaylists by AppSettings.syncDownloadedPlaylists.collectAsStateWithLifecycle()
-    val downloadLikedSongs by AppSettings.downloadLikedSongs.collectAsStateWithLifecycle()
-    val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
-    val hideVolumeBar by AppSettings.hideVolumeBar.collectAsStateWithLifecycle()
-    val hidePlayerHandle by AppSettings.hidePlayerHandle.collectAsStateWithLifecycle()
-    val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
-    val hideSongStatus by AppSettings.hideSongStatus.collectAsStateWithLifecycle()
-    val autoPlayOnBluetoothConnection by AppSettings.autoPlayOnBluetoothConnection.collectAsStateWithLifecycle()
-    val showQueueHistory by AppSettings.showQueueHistory.collectAsStateWithLifecycle()
-    val swipeToPlayNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
-    val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
+    val cacheLimitBytes by AppSettings.audioCacheLimitBytes.collectForSettings(section == SettingsCategory.STORAGE || searchingAllSettings)
+    val showCacheFolder by AppSettings.showCacheFolder.collectForSettings(section == SettingsCategory.STORAGE || searchingAllSettings)
+    val downloadQuality by AppSettings.downloadQuality.collectForSettings(section == SettingsCategory.DOWNLOADS || searchingAllSettings)
+    val wifiOnlyDownloads by AppSettings.wifiOnlyDownloads.collectForSettings(section == SettingsCategory.DOWNLOADS || searchingAllSettings)
+    val exportDownloads by AppSettings.exportDownloads.collectForSettings(section == SettingsCategory.DOWNLOADS || searchingAllSettings)
+    val syncDownloadedPlaylists by AppSettings.syncDownloadedPlaylists.collectForSettings(section == SettingsCategory.DOWNLOADS || searchingAllSettings)
+    val downloadLikedSongs by AppSettings.downloadLikedSongs.collectForSettings(section == SettingsCategory.DOWNLOADS || searchingAllSettings)
+    val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val hideVolumeBar by AppSettings.hideVolumeBar.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val hidePlayerHandle by AppSettings.hidePlayerHandle.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val hideSongStatus by AppSettings.hideSongStatus.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val autoPlayOnBluetoothConnection by AppSettings.autoPlayOnBluetoothConnection.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val showQueueHistory by AppSettings.showQueueHistory.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val swipeToPlayNext by AppSettings.swipeToPlayNext.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
     val recommendationExclusions by moe.susil.sonora.data.RecommendationPreferences.rules.collectAsStateWithLifecycle()
     var showRecommendationExclusions by remember { mutableStateOf(false) }
     if (showRecommendationExclusions) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showRecommendationExclusions = false },
             title = { Text(stringResource(R.string.manage_recommendation_exclusions)) },
@@ -426,18 +429,18 @@ fun SettingsScreen(
         )
     }
 
-    val preferMusicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
-    val squareVideoThumbnails by AppSettings.squareVideoThumbnails.collectAsStateWithLifecycle()
-    val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
-    val hideHomeVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
-    val hideTopPicks by AppSettings.hideTopPicks.collectAsStateWithLifecycle()
-    val homeSpeedDial by AppSettings.homeSpeedDial.collectAsStateWithLifecycle()
-    val hideHomeChips by AppSettings.hideHomeChips.collectAsStateWithLifecycle()
-    val hideHomeMoods by AppSettings.hideHomeMoods.collectAsStateWithLifecycle()
-    val smartVersionAlignment by AppSettings.smartVersionAlignment.collectAsStateWithLifecycle()
-    val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectAsStateWithLifecycle()
-    val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
-    val highPerformanceMode by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
+    val preferMusicOnly by AppSettings.preferMusicOnly.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
+    val squareVideoThumbnails by AppSettings.squareVideoThumbnails.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
+    val hideRecents by AppSettings.hideRecents.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
+    val hideHomeVideos by AppSettings.hideHomeVideos.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
+    val hideTopPicks by AppSettings.hideTopPicks.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
+    val homeSpeedDial by AppSettings.homeSpeedDial.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
+    val hideHomeChips by AppSettings.hideHomeChips.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
+    val hideHomeMoods by AppSettings.hideHomeMoods.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
+    val smartVersionAlignment by AppSettings.smartVersionAlignment.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectForSettings(section == SettingsCategory.LOCAL_MUSIC || searchingAllSettings)
+    val localMusicFolderUri by AppSettings.localMusicFolderUri.collectForSettings(section == SettingsCategory.LOCAL_MUSIC || searchingAllSettings)
+    val highPerformanceMode by AppSettings.highPerformanceMode.collectForSettings(section == SettingsCategory.PERFORMANCE || searchingAllSettings)
     val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
     val currentDisplay = LocalView.current.display
     val supportedRefreshRates = remember(currentDisplay) {
@@ -465,7 +468,7 @@ fun SettingsScreen(
     val listenBrainzEnabled by AppSettings.listenBrainzEnabled.collectAsStateWithLifecycle()
     val listenBrainzToken by AppSettings.listenBrainzToken.collectAsStateWithLifecycle()
 
-    val replayGenres by AppSettings.replayGenres.collectAsStateWithLifecycle()
+    val replayGenres by AppSettings.replayGenres.collectForSettings(section == SettingsCategory.YOUR_DATA || searchingAllSettings)
 
     // Read here so the row can say "In a party · ABC123" rather than making
     // somebody open the screen to find out whether they are still in one.
@@ -481,10 +484,7 @@ fun SettingsScreen(
         SoundprintDialog(nickname = nickname, onDismiss = { showingSoundprint = false }, onPlayEcho = onPlayEcho)
     }
 
-    // Filters the rows below — see [SettingsSearch]. Blank shows everything,
-    // exactly as if the field weren't there.
-    // Saveable so a search survives a trip into one of the pages it found.
-    var searchQuery by rememberSaveable { mutableStateOf("") }
+    // Search is declared before the collectors so only the visible category subscribes.
     // What the last export or import did, shown on the row that did it rather
     // than as a toast: a backup is the one action here whose outcome nobody can
     // check by looking at the app afterwards. Held per direction, or an import's
@@ -2953,7 +2953,7 @@ fun SettingsScreen(
     // Everything in the Cached songs folder goes with it, so say so first.
     if (confirmClearSongCache) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmClearSongCache = false },
             title = { Text(stringResource(R.string.clear_song_cache_title)) },
@@ -2980,7 +2980,7 @@ fun SettingsScreen(
     // download their models again.
     if (confirmDeleteAutomixModel) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmDeleteAutomixModel = false },
             title = { Text(stringResource(R.string.automix_model_delete_title)) },
@@ -3015,7 +3015,7 @@ fun SettingsScreen(
     // thrown away, and that is true whichever file gets picked.
     if (confirmImport) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmImport = false },
             title = { Text(stringResource(R.string.import_backup_title)) },
@@ -3040,7 +3040,7 @@ fun SettingsScreen(
 
     if (showPerformanceWarning) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPerformanceWarning = false },
             title = { Text(stringResource(R.string.high_performance_before_enabling)) },
@@ -3071,7 +3071,7 @@ fun SettingsScreen(
 
     if (showPerformanceConfirmation) {
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPerformanceConfirmation = false },
             title = { Text(stringResource(R.string.enable_high_performance_title)) },
@@ -3099,7 +3099,7 @@ fun SettingsScreen(
         val validCatalog = catalogInput.isBlank() ||
             moe.susil.sonora.data.preview.isLicensedPreviewCatalogUrl(catalogInput)
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPreviewHlsCatalogDialog = false },
             title = { Text(stringResource(R.string.preview_licensed_hls_catalog)) },
@@ -3140,7 +3140,7 @@ fun SettingsScreen(
     if (showListenBrainzTokenDialog) {
         var tokenInput by remember { mutableStateOf(listenBrainzToken) }
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showListenBrainzTokenDialog = false },
             title = { Text(stringResource(R.string.listenbrainz_token)) },
@@ -3175,7 +3175,7 @@ fun SettingsScreen(
         var lastfmError by remember { mutableStateOf<String?>(null) }
         var lastfmLoading by remember { mutableStateOf(false) }
         AlertDialog(
-            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { if (!lastfmLoading) showLastfmLoginDialog = false },
             title = { Text(stringResource(R.string.lastfm_login)) },
@@ -4160,11 +4160,34 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     FONT(R.string.font),
 }
 
+/** Observe only settings that are visible; inactive categories do not wake the whole page. */
+@Composable
+private fun <T> kotlinx.coroutines.flow.StateFlow<T>.collectForSettings(
+    visible: Boolean,
+): androidx.compose.runtime.State<T> =
+    if (visible) collectAsStateWithLifecycle()
+    else androidx.compose.runtime.rememberUpdatedState(value)
+
 /** The main page's list of categories: a glyph and a name each, and a chevron into it. */
 @Composable
 private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
     SettingsGroup {
-        SettingsCategory.entries.forEachIndexed { index, category ->
+        // Prioritize the settings a music listener reaches most. Keep enum
+        // ordinals unchanged for existing navigation and saved state.
+        listOf(
+            SettingsCategory.PLAYBACK,
+            SettingsCategory.APPEARANCE,
+            SettingsCategory.PERFORMANCE,
+            SettingsCategory.CONTENT_PREFERENCES,
+            SettingsCategory.DOWNLOADS,
+            SettingsCategory.STORAGE,
+            SettingsCategory.LOCAL_MUSIC,
+            SettingsCategory.LOCK_SCREEN,
+            SettingsCategory.NETWORK,
+            SettingsCategory.YOUR_DATA,
+            SettingsCategory.LANGUAGE,
+            SettingsCategory.MISCELLANEOUS,
+        ).forEachIndexed { index, category ->
             if (index > 0) RowDivider()
             SettingsRow(
                 icon = category.icon,

@@ -540,6 +540,8 @@ fun DetailScreen(
     // Albums only: a playlist's artwork is a collage and an artist page's is a
     // photograph, and neither is something a label publishes a canvas for.
     val canvasEnabled by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val detailCanvasEnabled = canvasEnabled && !lightweightMotion && !reduced
     val fullBleedArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val prioritizeSpotifyCanvas by AppSettings.effectivePrioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     val disableSpotifyCanvas by AppSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
@@ -548,10 +550,10 @@ fun DetailScreen(
     // which case the tracks themselves know who it is.
     val credit = page.headerLines(songs.size).first.ifBlank { songs.firstOrNull()?.artist.orEmpty() }
     var canvas by remember(page.browseId) { mutableStateOf<CanvasArtwork?>(null) }
-    LaunchedEffect(page.browseId, page.title, credit, canvasEnabled, prioritizeSpotifyCanvas, disableSpotifyCanvas) {
+    LaunchedEffect(page.browseId, page.title, credit, detailCanvasEnabled, prioritizeSpotifyCanvas, disableSpotifyCanvas) {
         // An artist's clip is set below, by the lookup that finds it.
         if (isArtist) return@LaunchedEffect
-        if (!canvasEnabled || page.type != BrowseType.ALBUM) {
+        if (!detailCanvasEnabled || page.type != BrowseType.ALBUM) {
             canvas = null
             return@LaunchedEffect
         }
@@ -563,10 +565,10 @@ fun DetailScreen(
     }
     // An artist's clip comes with the same Apple lookup as its photograph.
     val artistVideo = if (disableArtistVideo) null else appleArt?.videoUrl
-    LaunchedEffect(artistVideo, canvasEnabled, disableArtistVideo) {
-        if (isArtist) canvas = artistVideo?.takeIf { canvasEnabled && !disableArtistVideo }?.let { CanvasArtwork(url = it) }
+    LaunchedEffect(artistVideo, detailCanvasEnabled, disableArtistVideo) {
+        if (isArtist) canvas = artistVideo?.takeIf { detailCanvasEnabled && !disableArtistVideo }?.let { CanvasArtwork(url = it) }
     }
-    val visibleCanvas = canvas?.takeIf { !disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY }
+    val visibleCanvas = canvas?.takeIf { detailCanvasEnabled && (!disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY) }
 
     // Opening the search carries the page up to it, so the field lands just
     // clear of the frosted bar with the tracks under it rather than at the foot

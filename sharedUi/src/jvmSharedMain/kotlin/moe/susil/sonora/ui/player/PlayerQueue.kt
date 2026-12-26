@@ -753,12 +753,19 @@ internal fun InlineQueue(
                 .fillMaxWidth()
                 .bleedHorizontally(PLAYER_GUTTER),
         ) {
+            // Only the rows need to move during a drag. The full-list offscreen
+            // alpha mask and live backdrop add extra passes and can expose an
+            // opaque intermediate buffer on some GPUs.
+            val dragging = drag.held != null
             LazyColumn(
                 state = listState,
                 // Keep queue content at its scroll bounds without a separate elastic translation.
                 overscrollEffect = null,
                 modifier = (if (collapsePlayerOnScroll) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
-                    .fadingEdges(
+                    .then(if (dragging || lightweightMotion) Modifier.drawWithContent {
+                        val bottom = (size.height - playerDeckInset.toPx()).coerceAtLeast(0f)
+                        clipRect(bottom = bottom) { this@drawWithContent.drawContent() }
+                    } else Modifier.fadingEdges(
                         bottomInset = playerDeckInset,
                         bottomFade = edgeFade,
                         topFadePx = {
@@ -774,9 +781,9 @@ internal fun InlineQueue(
                                     .coerceAtMost(fullFade)
                             }
                         },
-                    )
+                    ))
                     .then(
-                        if (!reduceDynamicBlur) {
+                        if (!reduceDynamicBlur && !dragging && !lightweightMotion) {
                             // Composite queue rows above the sibling player artwork.
                             Modifier.hazeSource(hazeState, zIndex = 1f)
                         } else Modifier,

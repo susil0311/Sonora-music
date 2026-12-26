@@ -253,9 +253,10 @@ fun HomeScreen(
             tap()
         }
     }
+    val greetingMotionMs = moe.susil.sonora.ui.theme.LocalDesignTokens.current.standardMotionMs
     val greetingAlpha = remember { Animatable(if (animateGreeting && !reduceMotion) 0f else 1f) }
-    LaunchedEffect(animateGreeting, reduceMotion) {
-        if (animateGreeting && !reduceMotion) greetingAlpha.animateTo(1f, tween(MidnightTokens.standardMotionMs, easing = FastOutSlowInEasing))
+    LaunchedEffect(animateGreeting, reduceMotion, greetingMotionMs) {
+        if (animateGreeting && !reduceMotion) greetingAlpha.animateTo(1f, tween(greetingMotionMs, easing = FastOutSlowInEasing))
         else greetingAlpha.snapTo(1f)
     }
 
@@ -279,7 +280,11 @@ fun HomeScreen(
     val homeTokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val ambientScheme = MaterialTheme.colorScheme
     val ambientDark = ambientScheme.background.luminance() < 0.5f
-    val ambientArtwork = rememberArtworkAccent(currentSong?.thumbnailUrl)
+    // Flat themes never render the ambient glow. Avoid even scheduling palette
+    // extraction (including a new decode when the playing track changes).
+    val ambientArtwork = if (title != null && !homeTokens.isBrutalist) {
+        rememberArtworkAccent(currentSong?.thumbnailUrl)
+    } else Color.Transparent
     val ambientBrand = homeTokens.brandAccent(ambientScheme.background)
     val glowAlphaPrimary = if (ambientDark) 0.14f else 0.08f
     val glowAlphaSecondary = if (ambientDark) 0.11f else 0.06f

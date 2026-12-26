@@ -250,46 +250,59 @@ fun SongActionsMenu(
             }
         }
 
-        if (song.localUri == null) {
+        // Queue actions first; a menu opened from the queue omits them.
+        if (!fromQueue) {
             if (startsGroup()) IosMenuSeparator()
             ActionRow(
-                icon = SfIcons.MusicOff,
-                label = stringResource(if (song.videoId in exclusions.songs) R.string.recommend_song_again else R.string.dont_recommend_song),
+                icon = SfIcons.PlayNext,
+                label = stringResource(R.string.play_next),
                 accent = palette.accent,
-                onClick = { moe.susil.sonora.data.RecommendationPreferences.toggleSong(song) },
+                onClick = onPlayNext,
             )
-            if (leadArtist.isNotBlank()) {
+            ActionRow(
+                icon = SfIcons.PlayLast,
+                label = stringResource(R.string.add_to_queue),
+                accent = palette.accent,
+                onClick = onAddToQueue,
+            )
+        }
+
+        // The account's rows, or for a device-like song the offline
+        // player's own pair: a heart that files the track under this device's
+        // Liked playlist, and the device's playlists. [likeStatus] is that
+        // playlist's answer there, not YouTube's, and neither needs an account.
+        // Remove stands without an account too: a playlist imported onto
+        // this device is the user's to edit while signed out.
+        if (canRate || onRemoveFromPlaylist != null) {
+            if (startsGroup()) IosMenuSeparator()
+            if (canRate) {
                 ActionRow(
-                    icon = SfIcons.Person,
-                    label = stringResource(if (exclusions.artistBlocked(leadArtist)) R.string.unblock_recommendation_artist else R.string.block_recommendation_artist, leadArtist),
+                    icon = SfIcons.AddToPlaylist,
+                    label = stringResource(R.string.add_to_playlist),
                     accent = palette.accent,
-                    onClick = { moe.susil.sonora.data.RecommendationPreferences.toggleArtist(leadArtist) },
+                    onClick = onAddToPlaylist,
+                )
+            }
+            onRemoveFromPlaylist?.let {
+                ActionRow(
+                    icon = SfIcons.RemoveFromPlaylist,
+                    label = stringResource(R.string.remove_from_playlist),
+                    tint = MaterialTheme.colorScheme.error,
+                    onClick = it,
                 )
             }
         }
 
-        // Remove from history — only shown when opened from the History screen
-        // and the track has a feedback token. Sits at the top of the action
-        // list, directly below the quick actions and above Convert to video.
-        onRemoveFromHistory?.let {
-            if (startsGroup()) IosMenuSeparator()
-            ActionRow(
-                icon = SfIcons.History,
-                label = stringResource(R.string.remove_from_history),
-                accent = palette.accent,
-                onClick = it,
-            )
-        }
-
-        // Leads the list whenever it's available: which recording is playing
-        // is the one question that has to be answered before any of the rows
-        // below mean anything — there is no point rating, queueing or
-        // downloading the wrong version of a song.
-        //
-        // The two are never both present — one is offered for a track playing
-        // a substituted copy, the other for a track held on YouTube's own —
-        // and between them they are the whole of the choice, which is why they
-        // sit in the same group.
+        if (startsGroup()) IosMenuSeparator()
+        ActionRow(
+            icon = SfIcons.Radio,
+            label = stringResource(R.string.start_radio),
+            accent = palette.accent,
+            onClick = onStartRadio,
+        )
+        DownloadRow(song, palette, isOffline, onDownload)
+        // Recording and quality options remain available but follow everyday
+        // playback and library actions.
         if (onRollbackToOriginal != null || onUpgradeQuality != null || onToggleAudioVersion != null) {
             if (startsGroup()) IosMenuSeparator()
             (onRollbackToOriginal ?: onUpgradeQuality)?.let {
@@ -328,76 +341,6 @@ fun SongActionsMenu(
             }
         }
 
-        // The account's rows, or for a device-like song the offline
-        // player's own pair: a heart that files the track under this device's
-        // Liked playlist, and the device's playlists. [likeStatus] is that
-        // playlist's answer there, not YouTube's, and neither needs an account.
-        // Remove stands without an account too: a playlist imported onto
-        // this device is the user's to edit while signed out.
-        if (canRate || onRemoveFromPlaylist != null) {
-            if (startsGroup()) IosMenuSeparator()
-            if (canRate) {
-                ActionRow(
-                    icon = SfIcons.AddToPlaylist,
-                    label = stringResource(R.string.add_to_playlist),
-                    accent = palette.accent,
-                    onClick = onAddToPlaylist,
-                )
-            }
-            onRemoveFromPlaylist?.let {
-                ActionRow(
-                    icon = SfIcons.RemoveFromPlaylist,
-                    label = stringResource(R.string.remove_from_playlist),
-                    tint = MaterialTheme.colorScheme.error,
-                    onClick = it,
-                )
-            }
-        }
-
-        // Where the track goes next, and what is kept of it. The file rows
-        // ride in this group rather than one of their own because for a
-        // device file they can all be absent, and a group may not be empty.
-        if (startsGroup()) IosMenuSeparator()
-        ActionRow(
-            icon = SfIcons.Radio,
-            label = stringResource(R.string.start_radio),
-            accent = palette.accent,
-            onClick = onStartRadio,
-        )
-        if (!fromQueue) {
-            ActionRow(
-                icon = SfIcons.PlayNext,
-                label = stringResource(R.string.play_next),
-                accent = palette.accent,
-                onClick = onPlayNext,
-            )
-            ActionRow(
-                icon = SfIcons.PlayLast,
-                label = stringResource(R.string.add_to_queue),
-                accent = palette.accent,
-                onClick = onAddToQueue,
-            )
-        }
-
-        DownloadRow(song, palette, isOffline, onDownload)
-        onSetRingtone?.let {
-            ActionRow(
-                icon = SfIcons.MusicNote,
-                label = stringResource(R.string.ringtone_set),
-                accent = palette.accent,
-                onClick = it,
-            )
-        }
-        onRemoveFromCache?.let {
-            ActionRow(
-                icon = SfIcons.Trash,
-                label = stringResource(R.string.remove_from_cache),
-                tint = MaterialTheme.colorScheme.error,
-                onClick = it,
-            )
-        }
-        WebDavUploadRow(song, palette, song.localUri != null, onUploadToWebDav)
-
         if (startsGroup()) IosMenuSeparator()
         // Names where each one leads under it, as a menu's "Go to" does.
         when (val id = song.albumId) {
@@ -426,6 +369,58 @@ fun SongActionsMenu(
         }
         ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) {
             showingSongInfo = true
+        }
+
+        // File management is less frequent than queue and library actions.
+        if (onSetRingtone != null || onRemoveFromCache != null ||
+            (onUploadToWebDav != null && song.localUri != null && WebDavUploads.isUploadable(song))) {
+            if (startsGroup()) IosMenuSeparator()
+            onSetRingtone?.let {
+                ActionRow(
+                    icon = SfIcons.MusicNote,
+                    label = stringResource(R.string.ringtone_set),
+                    accent = palette.accent,
+                    onClick = it,
+                )
+            }
+            onRemoveFromCache?.let {
+                ActionRow(
+                    icon = SfIcons.Trash,
+                    label = stringResource(R.string.remove_from_cache),
+                    tint = MaterialTheme.colorScheme.error,
+                    onClick = it,
+                )
+            }
+            WebDavUploadRow(song, palette, song.localUri != null, onUploadToWebDav)
+        }
+
+        if (song.localUri == null) {
+            if (startsGroup()) IosMenuSeparator()
+            ActionRow(
+                icon = SfIcons.MusicOff,
+                label = stringResource(if (song.videoId in exclusions.songs) R.string.recommend_song_again else R.string.dont_recommend_song),
+                accent = palette.accent,
+                onClick = { moe.susil.sonora.data.RecommendationPreferences.toggleSong(song) },
+            )
+            if (leadArtist.isNotBlank()) {
+                ActionRow(
+                    icon = SfIcons.Person,
+                    label = stringResource(if (exclusions.artistBlocked(leadArtist)) R.string.unblock_recommendation_artist else R.string.block_recommendation_artist, leadArtist),
+                    accent = palette.accent,
+                    onClick = { moe.susil.sonora.data.RecommendationPreferences.toggleArtist(leadArtist) },
+                )
+            }
+        }
+
+        // History-specific removal belongs with recommendation management.
+        onRemoveFromHistory?.let {
+            if (startsGroup()) IosMenuSeparator()
+            ActionRow(
+                icon = SfIcons.History,
+                label = stringResource(R.string.remove_from_history),
+                accent = palette.accent,
+                onClick = it,
+            )
         }
 
         // The player's own: about the track playing right now rather than

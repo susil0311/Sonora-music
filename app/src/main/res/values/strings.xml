@@ -396,7 +396,7 @@
     <string name="liquid_glass">Liquid Glass</string>
     <string name="liquid_glass_subtitle">Refracting glass on the floating navigation and mini-player. Android 12+ only; uses more GPU.</string>
     <string name="progressive_blur">Progressive Blur</string>
-    <string name="glass_performance">Better Performance for Glass</string>
+    <string name="glass_performance">Frosted glass (lighter rendering)</string>
     <string name="liquid_glass_unavailable">Requires Android 12 or newer</string>
     <string name="full_screen_cover_art">Full-screen cover art</string>
     <string name="player_theme">Player theme</string>
@@ -457,7 +457,7 @@
     <string name="filter_non_music_audio_subtitle">Hides clips under 30 seconds, WAV files, voice notes, recordings and system sounds</string>
     <string name="performance">Performance</string>
     <string name="high_performance_mode">High performance mode</string>
-    <string name="high_performance_subtitle">Uses full animations and blur, and requests a higher display refresh rate</string>
+    <string name="high_performance_subtitle">Requests a higher display refresh rate and allows richer automatic motion without changing your animation or blur preferences</string>
     <string name="high_performance_active">%1$d Hz requested. Android may lower it when needed.</string>
     <string name="beta">Beta</string>
     <string name="refresh_rate">Refresh rate</string>

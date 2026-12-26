@@ -357,11 +357,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * a filter tab, which re-runs the same text against a different tab and
      * then usually goes back, and a term tapped out of the recent searches.
      *
-     * Its other half is [prefixMatch], which is what the typeahead makes worth
-     * keeping: picking "coldplay yellow" off a list is normally preceded by
-     * having searched "coldplay", and those results are close enough to leave
-     * up for the moment the narrower one takes rather than blanking the page
-     * to a spinner.
+     * Entries are scoped to the exact normalized query, filter and account.
+     * Suggestions remain a separate pipeline so partial matches are never
+     * mistaken for a committed result set.
      */
     private data class SearchCacheEntry(
         val rows: List<SearchResult>,
@@ -2922,19 +2920,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun cacheKey(query: String, filter: SearchFilter) =
         searchAccountPrefix() + "${filter.name}:" + normalizedSearch(query).lowercase(Locale.ROOT)
 
-    /**
-     * The results of the longest earlier query this one starts with — near
-     * enough to leave up while the narrower search runs.
-     */
-    private fun prefixMatch(query: String, filter: SearchFilter): List<SearchResult>? {
-        val prefix = searchAccountPrefix() + "${filter.name}:"
-        return searchCache.snapshot()
-            .filterKeys { it.startsWith(prefix) && normalizedSearch(query).startsWith(it.removePrefix(prefix), true) }
-            .maxByOrNull { it.key.length }
-            ?.value
-            ?.rows
-    }
-
     private fun invalidateSearch(): Long {
         val id = newestRequestId.incrementAndGet()
         searchSession = null
@@ -2978,12 +2963,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .collectLatest { request ->
                 if (request.requestId != newestRequestId.get()) return@collectLatest
                 val key = cacheKey(request.query, request.filter)
-                // Something to look at immediately: the exact answer if this
-                // query has been run before, otherwise the closest earlier
-                // one. Only fall back to a spinner with neither.
+                // Reuse exact-query results immediately. A broader prefix is not
+                // an answer to the submitted query and its rows must not be playable
+                // under the new query while the network request is pending.
                 val exact = searchCache.get(key)
-                val cached = exact?.rows ?: prefixMatch(request.query, request.filter)
-                _results.value = cached?.let { UiState.Success(it) } ?: UiState.Loading
+                _results.value = exact?.rows?.let { UiState.Success(it) } ?: UiState.Loading
                 // An explicit submit still has to reach the server even when
                 // the same query is cached: that call is what records it in
                 // the account's history.
@@ -3017,8 +3001,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _results.value = result.fold(
                     onSuccess = { page -> published(page, key, request.requestId) },
                     onFailure = { failure ->
-                        // Exact cached results are still useful offline; a broader
-                        // prefix is only a loading placeholder, not an exact answer.
+                        // Exact cached results are still useful offline.
                         if (exact != null) {
                             searchSession = SearchSession(key, request.requestId, request.filter, null)
                             UiState.Success(exact.rows)
