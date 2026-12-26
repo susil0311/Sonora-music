@@ -855,7 +855,7 @@ fun SettingsScreen(
         if (shows(SettingsCategory.STREAMING)) SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
             val sourceTitle = stringResource(R.string.source)
             val sourceSubtitle = stringResource(R.string.sources_subtitle)
-            row(sourceTitle, sourceSubtitle, stringResource(R.string.stream_search_timeout), "addon", "lossless", "qobuz", "timeout") {
+            row(sourceTitle, sourceSubtitle, stringResource(R.string.stream_search_timeout), stringResource(R.string.lossless_upgrade_timeout), "addon", "lossless", "qobuz", "timeout") {
                 SettingsRow(
                     icon = SfIcons.Extension,
                     title = sourceTitle,

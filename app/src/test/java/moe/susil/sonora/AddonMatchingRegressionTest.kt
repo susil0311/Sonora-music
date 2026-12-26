@@ -96,11 +96,54 @@ class AddonMatchingRegressionTest {
             },
             streams = mapOf("aac" to aac("aac")),
         )
+        val timedOut = java.util.concurrent.atomic.AtomicBoolean(false)
         val chosen = SourceResolver.bestAcross(
             listOf(source), target, StreamRequest.Lossless, waitForAll = true,
             strictLength = true, timeoutMs = 500,
+            onBudgetExhausted = { timedOut.set(true) },
         )
         assertEquals("https://example.invalid/aac", chosen?.second?.url)
+        assertTrue(timedOut.get())
+    }
+
+    @Test
+    fun `definitive empty search does not report deadline exhaustion`() = runBlocking {
+        val source = Catalogue(results = { _, _ -> emptyList() }, streams = emptyMap())
+        val timedOut = java.util.concurrent.atomic.AtomicBoolean(false)
+        assertNull(SourceResolver.bestAcross(
+            listOf(source), target, StreamRequest.Lossless, waitForAll = true,
+            timeoutMs = 2_000, onBudgetExhausted = { timedOut.set(true) },
+        ))
+        assertFalse(timedOut.get())
+    }
+
+    @Test
+    fun `matcher distinguishes upload and soundtrack packaging from alternate recordings`() {
+        fun score(title: String, expected: String = target.title) =
+            TrackMatcher.score(row("candidate").copy(title = title), target.copy(title = expected))
+        assertTrue(score("Evening Sky Official Music Video") != null)
+        assertTrue(score("Evening Sky", "Evening Sky (From \"Cover Story\")") != null)
+        assertTrue(score("Evening Sky", "Evening Sky (From \"Live Wire\")") != null)
+        assertTrue(score("Evening Sky (RMX)", "Evening Sky (Remix Version)") != null)
+        assertNull(score("Evening Sky Cover"))
+        assertNull(score("Evening Sky Live"))
+        assertNull(score("Evening Sky (Karaoke)"))
+        assertNull(score("Evening Sky (DJ Blue Remix)", "Evening Sky (DJ Red Remix)"))
+        assertTrue(score("Take Cover", "Take Cover") != null)
+        assertTrue(score("Let Me Live", "Let Me Live") != null)
+        assertNull(score("கல்", "கால்"))
+    }
+
+    @Test
+    fun `identical recording code and close duration can bridge an omitted remix label only`() {
+        val code = "USABC1234567"
+        val remix = target.copy(title = "Evening Sky (Remix)", isrc = code)
+        val candidate = row("same").copy(isrc = code)
+        assertTrue(TrackMatcher.score(candidate, remix) != null)
+        assertNull(TrackMatcher.score(candidate.copy(isrc = "USABC1234568"), remix))
+        assertNull(TrackMatcher.score(candidate.copy(durationText = "3:10"), remix))
+        assertNull(TrackMatcher.score(candidate.copy(title = "Evening Sky (Cover)"), remix))
+        assertEquals(TrackMatcher.Rejection.VERSION, TrackMatcher.assess(candidate.copy(title = "Evening Sky Cover"), target).rejection)
     }
 
     @Test

@@ -603,6 +603,7 @@ object SourceResolver {
         playing: StreamFormat? = null,
         servedBy: String? = null,
         maxWaitMs: Long? = null,
+        onBudgetExhausted: () -> Unit = {},
     ): SourceStream? {
         if (target.title.isBlank() || target.durationSec == null || target.isVideo) return null
         val request = requestForNow()
@@ -646,8 +647,9 @@ object SourceResolver {
             strictLength = true,
             requireSharedArtist = true,
             driftSec = upgradeSlackSec(),
-            timeoutMs = maxWaitMs?.let { minOf(it, AppSettings.streamSearchTimeoutMs) }
-                ?: AppSettings.streamSearchTimeoutMs,
+            timeoutMs = maxWaitMs?.let { minOf(it, AppSettings.losslessUpgradeTimeoutMs) }
+                ?: AppSettings.losslessUpgradeTimeoutMs,
+            onBudgetExhausted = onBudgetExhausted,
             // Once a requested top-tier rendition is found, collect near-ties
             // for a short grace period rather than waiting on a hanging source.
             settleAfter = { request is StreamRequest.Lossless && isStrongUpgrade(it) },
@@ -1149,6 +1151,7 @@ object SourceResolver {
         timeoutMs: Long? = null,
         settleAfter: ((StreamFormat) -> Boolean)? = null,
         preferRequestedTier: Boolean = false,
+        onBudgetExhausted: () -> Unit = {},
         accept: (MusicSource, SourceStream) -> Boolean = { _, _ -> true },
     ): Pair<MusicSource, SourceStream>? = coroutineScope {
         val until = timeoutMs?.let { System.nanoTime() + it * 1_000_000 }
@@ -1168,6 +1171,7 @@ object SourceResolver {
                         lengthLater,
                         checkFileLength,
                         deadlineNs = until,
+                        onBudgetExhausted = onBudgetExhausted,
                     )?.let { refine(source, it) }
                     source to stream
                 }
@@ -1187,7 +1191,12 @@ object SourceResolver {
                 val first = running.firstOrNull { it.isCompleted } ?: if (deadline == null) {
                     awaiting()
                 } else {
-                    withTimeoutOrNull(remainingMs(deadline)) { awaiting() } ?: break
+                    val completed = withTimeoutOrNull(remainingMs(deadline)) { awaiting() }
+                    if (completed == null) {
+                        if (deadline == until) onBudgetExhausted()
+                        break
+                    }
+                    completed
                 }
                 // Anything that crossed the line while that one was being waited
                 // on is already sitting there. Folding those in costs no time at
@@ -1293,6 +1302,7 @@ object SourceResolver {
         lengthLater: (suspend () -> Int?)? = null,
         checkFileLength: Boolean = false,
         deadlineNs: Long? = null,
+        onBudgetExhausted: () -> Unit = {},
     ): SourceStream? {
         var matchOn = target
         // A recording-lookup extension needs the resolved duration in its
@@ -1333,9 +1343,23 @@ object SourceResolver {
             // A strict search against no runtime at all is an empty one — see
             // [strictLength] — so with nothing to measure by, it is not strict.
             val strict = strictLength && matchOn.durationSec != null
-            var matches = TrackMatcher.ranked(candidates, matchOn)
+            val rejected = mutableListOf<String>()
+            var matches = TrackMatcher.ranked(candidates, matchOn) { song, reason ->
+                if (rejected.size < 8 && reason != TrackMatcher.Rejection.TITLE &&
+                    reason != TrackMatcher.Rejection.EMPTY_TITLE) {
+                    rejected += "'${song.title}' (${song.artist}, ${song.durationText ?: "?"}): $reason"
+                }
+            }
+            if (rejected.isNotEmpty()) {
+                TrackLog.d(TAG, "${source.displayName}: '${matchOn.title}' rejected " + rejected.joinToString())
+            }
             if (requireSharedArtist) {
-                matches = matches.filter { TrackMatcher.hasCorroboratedCredit(matchOn, it) }
+                val (verified, unverified) = matches.partition { TrackMatcher.hasCorroboratedCredit(matchOn, it) }
+                if (unverified.isNotEmpty()) {
+                    TrackLog.d(TAG, "${source.displayName}: '${matchOn.title}' CREDIT_NOT_CORROBORATED: " +
+                        unverified.take(8).joinToString { "'${it.title}' (${it.artist})" })
+                }
+                matches = verified
             }
             // JioSaavn can return different audio under the same title and
             // artist on different releases. With no album on the requested
@@ -1430,9 +1454,16 @@ object SourceResolver {
             // finish before the enclosing race's deadline, leaving time for
             // the result to be delivered instead of losing that floor too.
             val remaining = deadlineNs?.let { remainingMs(it) - FALLBACK_DELIVERY_MARGIN_MS }
-            if (remaining != null && remaining <= 0L && fallback != null) break
+            if (remaining != null && remaining <= 0L && fallback != null) {
+                onBudgetExhausted()
+                break
+            }
             val stream = if (fallback != null && remaining != null) {
-                withTimeoutOrNull(remaining) { tryQuery(lookup) }
+                // A null lookup result is a definitive miss; a null wrapper
+                // means the time budget expired. Only the latter is retryable.
+                val outcome = withTimeoutOrNull(remaining) { Result.success(tryQuery(lookup)) }
+                if (outcome == null) onBudgetExhausted()
+                outcome?.getOrNull()
             } else tryQuery(lookup)
             if (stream != null) {
                 if (!seekLossless || stream.format.isLossless == true || stream.format.isDolbyAtmos ||

@@ -8321,7 +8321,7 @@ class PlaybackService : MediaLibraryService() {
             LosslessPreloading.status.value = LosslessPreloading.Status(song.title, "Finding lossless")
             val stream = withContext(Dispatchers.IO) {
                 try {
-                    SourceResolver.upgradeFor(target, maxWaitMs = AppSettings.streamSearchTimeoutMs)
+                    SourceResolver.upgradeFor(target)
                 } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
             }?.takeIf {
                 it.format.isLossless == true && it.freshAt(System.currentTimeMillis()) &&

@@ -15,6 +15,8 @@ import moe.susil.sonora.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.MessageDigest
@@ -58,6 +60,8 @@ object QualityUpgrade {
 
     private const val TAG = "Sonora"
     private const val STARTUP_LOOKUP_GRACE_MS = 3_000L
+    private const val TIMEOUT_RETRY_WAIT_MS = 750L
+    private const val TIMEOUT_RETRY_BUDGET_MS = 10_000L
     private const val SWAP_BUFFER_MARGIN_MS = 1_500L
 
     /** The marker that distinguishes an upgraded item from the one it replaced. */
@@ -315,6 +319,7 @@ object QualityUpgrade {
      * seconds for as long as it lasts.
      */
     private val asked = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+    private val timeoutRetries = ConcurrentHashMap.newKeySet<String>()
 
     /**
      * Whether [mediaId] is worth *evaluating* for a second look, given that
@@ -586,16 +591,33 @@ object QualityUpgrade {
                 } else candidate
             }
             val target = waiting.target.copy(durationSec = effectiveDurationSec)
+            suspend fun patientLookup(playing: StreamFormat?, servedBy: String?): SourceStream? {
+                val timedOut = AtomicBoolean(false)
+                val first = SourceResolver.upgradeFor(target, playing, servedBy,
+                    onBudgetExhausted = { timedOut.set(true) })
+                if (!timedOut.get() || first?.format?.isLossless == true || first?.format?.isDolbyAtmos == true ||
+                    SourceResolver.requestForNow() !is StreamRequest.Lossless ||
+                    mediaId in refused || pending[mediaId] !== waiting || !timeoutRetries.add(mediaId)
+                ) return first
+                delay(TIMEOUT_RETRY_WAIT_MS)
+                currentCoroutineContext().ensureActive()
+                if (mediaId in refused || pending[mediaId] !== waiting ||
+                    SourceResolver.requestForNow() !is StreamRequest.Lossless) return first
+                TrackLog.d(TAG, "Lossless lookup timed out; making one background retry", about = mediaId)
+                val floor = first?.takeIf { SourceRegistry.permitsForPlayback(it.sourceConfigId) }
+                return SourceResolver.upgradeFor(
+                    target, playing = floor?.format ?: playing,
+                    servedBy = floor?.sourceConfigId ?: servedBy,
+                    maxWaitMs = TIMEOUT_RETRY_BUDGET_MS,
+                ) ?: floor
+            }
             // Keep a worthwhile lossy match in reserve while looking for lossless.
             val candidate = when {
-                lateMatch == null -> SourceResolver.upgradeFor(
-                    target, playing = waiting.playing, servedBy = waiting.servedBy,
-                )
+                lateMatch == null -> patientLookup(waiting.playing, waiting.servedBy)
                 lateMatch.format.isDolbyAtmos -> lateMatch
                 lateMatch.format.isLossless == true -> lateMatch
-                needsLosslessFollowUp(lateMatch.format) -> SourceResolver.upgradeFor(
-                    target, playing = lateMatch.format,
-                    servedBy = lateMatch.sourceConfigId ?: waiting.servedBy,
+                needsLosslessFollowUp(lateMatch.format) -> patientLookup(
+                    lateMatch.format, lateMatch.sourceConfigId ?: waiting.servedBy,
                 ) ?: lateMatch
                 else -> lateMatch
             }?.takeIf {
@@ -767,6 +789,7 @@ object QualityUpgrade {
         // and an exemption that outlived its moment would let the next visit to
         // the track re-run a search that has already been answered.
         handAsked -= mediaId
+        timeoutRetries -= mediaId
         NerdStats.onLosslessRaceEnd(mediaId)
     }
 
@@ -807,6 +830,7 @@ object QualityUpgrade {
         handAsked += mediaId
         asked -= mediaId
         refused -= mediaId
+        if (!activeLookups.containsKey(mediaId)) timeoutRetries -= mediaId
     }
 
     /**
@@ -857,6 +881,7 @@ object QualityUpgrade {
         asked.clear()
         refused.clear()
         handAsked.clear()
+        timeoutRetries.clear()
     }
 
     /**

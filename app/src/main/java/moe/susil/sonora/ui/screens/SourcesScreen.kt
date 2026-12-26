@@ -159,6 +159,7 @@ fun SourcesScreen(
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
     val streamSearchTimeout by AppSettings.streamSearchTimeoutSeconds.collectAsStateWithLifecycle()
+    val losslessUpgradeTimeout by AppSettings.losslessUpgradeTimeoutSeconds.collectAsStateWithLifecycle()
     val upgradeLengthSlackSeconds by AppSettings.upgradeLengthSlackSeconds.collectAsStateWithLifecycle()
     val preloadWifi by AppSettings.losslessPreloadWifiSeconds.collectAsStateWithLifecycle()
     val preloadMobile by AppSettings.losslessPreloadMobileSeconds.collectAsStateWithLifecycle()
@@ -361,6 +362,17 @@ fun SourcesScreen(
                 onSliderValue = { AppSettings.setStreamSearchTimeoutSeconds(it.roundToInt()) },
                 valueRange = 5f..30f,
                 steps = 24,
+            )
+            RowDivider()
+            SliderRow(
+                icon = SfIcons.Clock,
+                title = stringResource(R.string.lossless_upgrade_timeout),
+                subtitle = stringResource(R.string.lossless_upgrade_timeout_subtitle),
+                value = stringResource(R.string.seconds_short, losslessUpgradeTimeout),
+                sliderValue = losslessUpgradeTimeout.toFloat(),
+                onSliderValue = { AppSettings.setLosslessUpgradeTimeoutSeconds(it.roundToInt()) },
+                valueRange = 7f..30f,
+                steps = 22,
             )
         }
 

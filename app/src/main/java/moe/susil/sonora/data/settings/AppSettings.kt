@@ -256,6 +256,10 @@ object AppSettings {
     val streamSearchTimeoutSeconds = MutableStateFlow(DEFAULT_STREAM_SEARCH_TIMEOUT_SECONDS)
     val streamSearchTimeoutMs: Long get() = streamSearchTimeoutSeconds.value * 1_000L
 
+    /** Patient lookups run under already playing audio, not on the startup path. */
+    val losslessUpgradeTimeoutSeconds = MutableStateFlow(DEFAULT_LOSSLESS_UPGRADE_TIMEOUT_SECONDS)
+    val losslessUpgradeTimeoutMs: Long get() = losslessUpgradeTimeoutSeconds.value * 1_000L
+
     /**
      * What a saved file should be, answered on its own terms.
      *
@@ -1333,6 +1337,7 @@ object AppSettings {
             DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS,
         ).coerceIn(MIN_UPGRADE_LENGTH_SLACK_SECONDS, MAX_UPGRADE_LENGTH_SLACK_SECONDS)
         streamSearchTimeoutSeconds.value = prefs.getInt(KEY_STREAM_SEARCH_TIMEOUT, DEFAULT_STREAM_SEARCH_TIMEOUT_SECONDS).coerceIn(5, 30)
+        losslessUpgradeTimeoutSeconds.value = prefs.getInt(KEY_LOSSLESS_UPGRADE_TIMEOUT, DEFAULT_LOSSLESS_UPGRADE_TIMEOUT_SECONDS).coerceIn(7, 30)
         migrateDownloadQuality()
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
@@ -1712,6 +1717,12 @@ object AppSettings {
         val normalized = value.coerceIn(5, 30)
         streamSearchTimeoutSeconds.value = normalized
         prefs.edit().putInt(KEY_STREAM_SEARCH_TIMEOUT, normalized).apply()
+    }
+
+    fun setLosslessUpgradeTimeoutSeconds(value: Int) {
+        val normalized = value.coerceIn(7, 30)
+        losslessUpgradeTimeoutSeconds.value = normalized
+        prefs.edit().putInt(KEY_LOSSLESS_UPGRADE_TIMEOUT, normalized).apply()
     }
 
     fun setLosslessPreloadSeconds(wifi: Boolean, seconds: Int) {
@@ -3059,6 +3070,7 @@ object AppSettings {
 
     const val DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS = 7
     private const val DEFAULT_STREAM_SEARCH_TIMEOUT_SECONDS = 7
+    private const val DEFAULT_LOSSLESS_UPGRADE_TIMEOUT_SECONDS = 15
     const val MIN_UPGRADE_LENGTH_SLACK_SECONDS = 0
     const val MAX_UPGRADE_LENGTH_SLACK_SECONDS = 10
 
@@ -3074,6 +3086,7 @@ object AppSettings {
     private const val KEY_QUALITY_WIFI = "audio_quality_wifi"
     private const val KEY_QUALITY_CELLULAR = "audio_quality_cellular"
     private const val KEY_STREAM_SEARCH_TIMEOUT = "stream_search_timeout_seconds"
+    private const val KEY_LOSSLESS_UPGRADE_TIMEOUT = "lossless_upgrade_timeout_seconds"
     private const val KEY_UPGRADE_LENGTH_SLACK_SECONDS = "upgrade_length_slack_seconds"
     private const val KEY_QUALITY_DOWNLOAD = "audio_quality_download"
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"

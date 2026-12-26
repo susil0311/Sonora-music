@@ -84,7 +84,7 @@ object TrackMatcher {
      * in the other script (below).
      */
     fun queries(target: Target): List<String> {
-        val title = searchableTitle(target.title, target.artist)
+        val title = searchableTitle(target.title, target.artist, target.album)
         if (title.isBlank()) return emptyList()
         val artist = primaryArtist(target.artist)
         val out = if (artist.isBlank()) mutableListOf(title) else mutableListOf("$title $artist", title)
@@ -102,7 +102,7 @@ object TrackMatcher {
         otherScript?.let { out += it }
         // Some catalogues identify the take only on its album. Ask for the
         // version first, but keep the ordinary queries for plain-titled rows.
-        val parsed = parseTitle(target.title, target.artist)
+        val parsed = parseTitle(target.title, target.artist, target.album)
         val albumOnly = requestedVersions(parsed, target.album) - parsed.versions
         if (albumOnly.isNotEmpty()) {
             val versioned = "$title ${albumOnly.sorted().joinToString(" ")}"
@@ -113,8 +113,8 @@ object TrackMatcher {
     }
 
     /** The title with the packaging taken off, version markers kept. */
-    internal fun searchableTitle(title: String, artist: String = ""): String =
-        parseTitle(title, artist).let { (it.words + it.versions).joinToString(" ") }
+    internal fun searchableTitle(title: String, artist: String = "", album: String? = null): String =
+        parseTitle(title, artist, album).let { (it.words + it.versions).joinToString(" ") }
 
     /** The first credited artist — who a catalogue is most likely to file the track under. */
     internal fun primaryArtist(artist: String): String {
@@ -194,9 +194,17 @@ object TrackMatcher {
      * to [SourceResolver], which knows what was asked for. Confidence orders
      * what it is given; it does not get to spend it.
      */
-    fun ranked(candidates: List<Song>, target: Target): List<Song> =
+    fun ranked(
+        candidates: List<Song>,
+        target: Target,
+        onRejected: (Song, Rejection) -> Unit = { _, _ -> },
+    ): List<Song> =
         candidates
-            .mapNotNull { candidate -> score(candidate, target)?.let { candidate to it } }
+            .mapNotNull { candidate ->
+                val assessment = assess(candidate, target)
+                assessment.rejection?.let { onRejected(candidate, it) }
+                assessment.score?.let { candidate to it }
+            }
             // A runtime-identical cover is only a last-resort explanation for
             // catalogues crediting the same master differently. If this search
             // also returned anything carrying the requested artist, there is
@@ -219,10 +227,15 @@ object TrackMatcher {
      * and the next source — ultimately YouTube, which by definition has the
      * track — still plays what the user asked for.
      */
-    fun score(candidate: Song, target: Target): Int? {
-        val wanted = parseTitle(target.title, target.artist)
-        val got = parseTitle(candidate.title, candidate.artist)
-        if (wanted.core.isBlank() || got.core.isBlank()) return null
+    enum class Rejection { EMPTY_TITLE, TITLE, VERSION, DURATION, ARTIST, EXPLICIT }
+
+    data class Assessment(val score: Int? = null, val rejection: Rejection? = null)
+
+    fun score(candidate: Song, target: Target): Int? = assess(candidate, target).score
+
+    fun assess(candidate: Song, target: Target): Assessment {
+        val (wanted, got) = pairedTitles(target, candidate)
+        if (wanted.core.isBlank() || got.core.isBlank()) return Assessment(rejection = Rejection.EMPTY_TITLE)
         // Same word, different script: katakana vs romaji is bridged by
         // Hepburn transliteration; kanji has no algorithmic reading and stays
         // exact-only. Past that, a guarded containment absorbs minor
@@ -238,10 +251,10 @@ object TrackMatcher {
             wanted.core.length <= 3 || got.core.length <= 3 -> false
             else -> wanted.core.contains(got.core) || got.core.contains(wanted.core)
         }
-        if (!isTitleMatch) return null
+        if (!isTitleMatch) return Assessment(rejection = Rejection.TITLE)
         // Every automatic substitution, including the video-to-audio path,
         // checks the selected recording's version before scoring quality.
-        if (!versionsMatch(wanted, got, target, candidate)) return null
+        if (!versionsMatch(wanted, got, target, candidate)) return Assessment(rejection = Rejection.VERSION)
 
         val creditedArtist = artistScore(target.artist, candidate.artist)
         val duration = durationScore(
@@ -256,7 +269,7 @@ object TrackMatcher {
             // a shared artist is strong enough; a different artist still gets
             // the ordinary 30-second ceiling below.
             allowVideoDrift = creditedArtist != null,
-        ) ?: return null
+        ) ?: return Assessment(rejection = Rejection.DURATION)
         val artist = creditedArtist
         // The credits don't merely differ in spelling, they name different
         // people — and sometimes that is because they are describing the
@@ -284,10 +297,11 @@ object TrackMatcher {
             ?: CREDITS_DISAGREE.takeIf {
                 sameIsrc(target, candidate) || (!target.isVideo && withinSeconds(candidate, target, CREDIT_OVERRIDE_SEC))
             }
-            ?: return null
-        val explicit = explicitScore(target.isExplicit, candidate.isExplicit) ?: return null
-        return BASE + artist + duration + albumScore(target.album, candidate.albumName) + explicit +
-                contextScore(wanted, got) + if (sameIsrc(target, candidate)) 100 else 0
+            ?: return Assessment(rejection = Rejection.ARTIST)
+        val explicit = explicitScore(target.isExplicit, candidate.isExplicit)
+            ?: return Assessment(rejection = Rejection.EXPLICIT)
+        return Assessment(score = BASE + artist + duration + albumScore(target.album, candidate.albumName) + explicit +
+                contextScore(wanted, got) + if (sameIsrc(target, candidate)) 100 else 0)
     }
 
     /** Canonical ISRC, accepting display separators but not arbitrary provider IDs. */
@@ -317,8 +331,7 @@ object TrackMatcher {
         if (expectedCode != null && candidateCode != null && expectedCode != candidateCode) return false
         val expectedAlbum = albumKey(target.album) ?: return false
         if (expectedAlbum != albumKey(candidate.albumName)) return false
-        val wanted = parseTitle(target.title, target.artist)
-        val got = parseTitle(candidate.title, candidate.artist)
+        val (wanted, got) = pairedTitles(target, candidate)
         return wanted.core.isNotBlank() && wanted.core == got.core &&
             versionsMatch(wanted, got, target, candidate) &&
             explicitScore(target.isExplicit, candidate.isExplicit) != null &&
@@ -344,14 +357,21 @@ object TrackMatcher {
         val actual = (got.versions - ISOLATED_TAKES) + isolatedTakes(got, candidate.albumName) +
             (candidateAlbum intersect (expected - ISOLATED_TAKES))
 
-        if (expected == actual) return true
+        if (expected == actual) {
+            // Two explicitly named remixes or live takes need matching descriptors.
+            if (wanted.variantDetails.isNotEmpty() && got.variantDetails.isNotEmpty() &&
+                wanted.variantDetails != got.variantDetails) return false
+            return true
+        }
         // Only an identical recording ID can bridge a missing alternate label.
         // Never override an explicit incompatible take, or supply a labeled
         // alternate for an apparently original request.
         return actual.isEmpty() && expected.isNotEmpty() &&
-            expected.all { it in ISOLATED_TAKES } &&
+            wanted.core == got.core &&
+            (candidateAlbum - expected).isEmpty() &&
             !EXPLICIT_VOCAL_LABEL.containsMatchIn(normalize(candidate.title)) &&
-            sameIsrc(target, candidate)
+            sameIsrc(target, candidate) &&
+            (expected.all { it in ISOLATED_TAKES } || withinSeconds(candidate, target, 3))
     }
 
     /**
@@ -438,11 +458,36 @@ object TrackMatcher {
         val versions: Set<String>,
         /** Words dropped with the packaging. A hint for scoring, never a veto. */
         val context: Set<String>,
+        val variantDetails: Set<String> = emptySet(),
     )
 
-    internal fun parseTitle(raw: String, artist: String = ""): TitleParts {
+    private fun pairedTitles(target: Target, candidate: Song): Pair<TitleParts, TitleParts> {
+        val wanted = parseTitle(target.title, target.artist, target.album)
+        val got = parseTitle(candidate.title, candidate.artist, candidate.albumName)
+        return relativeTake(wanted, got) to relativeTake(got, wanted)
+    }
+
+    // Ambiguous bare words are versions only when the other listing establishes
+    // the complete title. "Take Cover" remains an ordinary title on its own.
+    private fun relativeTake(parts: TitleParts, reference: TitleParts): TitleParts {
+        if (parts.words.size <= reference.words.size || reference.words.isEmpty()) return parts
+        val prefix = parts.words.take(reference.words.size)
+        if (foldLatin(prefix.joinToString("")) != reference.core) return parts
+        val suffix = parts.words.drop(prefix.size)
+        val marks = versionMarkers(suffix)
+        if (marks.isEmpty() || marks.all { it == "version" }) return parts
+        return parts.copy(
+            words = prefix,
+            core = reference.core,
+            versions = normalizeIsolatedTakes(parts.versions + marks),
+            variantDetails = parts.variantDetails + variantDetails(suffix, marks),
+        )
+    }
+
+    internal fun parseTitle(raw: String, artist: String = "", album: String? = null): TitleParts {
         val versions = sortedSetOf<String>()
         val context = mutableSetOf<String>()
+        val details = mutableSetOf<String>()
         var text = normalize(raw)
 
         // A guest credit printed in Portuguese — YouTube Music Brazil writes
@@ -459,14 +504,14 @@ object TrackMatcher {
         repeat(BRACKET_PASSES) {
             if (!BRACKETED.containsMatchIn(text)) return@repeat
             text = BRACKETED.replace(text) { match ->
-                classify(match.groupValues[1], versions, context)
+                classify(match.groupValues[1], versions, context, details, album)
                 " "
             }
         }
         // An unbalanced bracket — a title truncated mid-aside — takes the rest
         // of the line with it rather than leaving half an aside in the core.
         text.indexOfFirst { it == '(' || it == '[' }.takeIf { it >= 0 }?.let { open ->
-            classify(text.substring(open), versions, context)
+            classify(text.substring(open), versions, context, details, album)
             text = text.substring(0, open)
         }
 
@@ -483,16 +528,16 @@ object TrackMatcher {
             val head = text.substring(0, dash.range.first)
             val tail = text.substring(dash.range.last + 1)
             text = if (isArtistName(head, artist)) {
-                classify(head, versions, context)
+                classify(head, versions, context, details, album)
                 tail
             } else if (!hasFilingLatin(head) && hasFilingLatin(tail) && !isArtistName(tail, artist)) {
                 // "紅蓮華 - LiSA" is the title and its artist, not a
                 // transliteration: the Latin tail only takes over when it
                 // isn't just the credit.
-                classify(head, versions, context)
+                classify(head, versions, context, details, album)
                 tail
             } else {
-                classify(tail, versions, context)
+                classify(tail, versions, context, details, album)
                 head
             }
         }
@@ -527,7 +572,11 @@ object TrackMatcher {
             val takeSuffix = (minOf(5, words.size - 1) downTo 1).firstNotNullOfOrNull { length ->
                 takeLabel(words.takeLast(length))?.let { length to it }
             }
-            if (takeSuffix != null) {
+            val uploadSuffix = UPLOAD_SUFFIXES.firstOrNull { words.size > it.size && words.takeLast(it.size) == it }
+            if (uploadSuffix != null) {
+                words = words.dropLast(uploadSuffix.size)
+                strippedIsolatedSuffix = true
+            } else if (takeSuffix != null) {
                 versions += takeSuffix.second
                 strippedIsolatedSuffix = true
                 words = words.dropLast(takeSuffix.first)
@@ -551,6 +600,7 @@ object TrackMatcher {
             core = coreString,
             versions = normalizeIsolatedTakes(versions),
             context = context,
+            variantDetails = details,
         )
     }
 
@@ -569,15 +619,25 @@ object TrackMatcher {
         segment: String,
         versions: MutableSet<String>,
         context: MutableSet<String>,
+        details: MutableSet<String>,
+        album: String?,
     ) {
         val words = segment.split(WORD_SPLIT)
             .map { it.replace(NON_ALNUM, "") }
             .filter { it.isNotEmpty() }
         if (words.isEmpty()) return
         if (words.joinToString("") in NEUTRAL_SEGMENTS) return
-        val marks = versionMarkers(words)
+        // Soundtrack titles are packaging, even when a film is named
+        // "Live Wire" or "Cover Story". A known release disambiguates a dash
+        // or bracket as well, but never neutralizes a standalone take label.
+        val explicitContext = words.first() == "from" ||
+            (words.first() in setOf("soundtrack", "ost") && words.getOrNull(1) in setOf("from", "of"))
+        val knownAlbumContext = albumKey(album) != null && albumKey(album) == albumKey(segment) &&
+            words.any { it in setOf("soundtrack", "ost") } && takeLabel(words) == null
+        val marks = if (explicitContext || knownAlbumContext) emptySet() else versionMarkers(words)
         if (marks.isNotEmpty()) {
             versions += marks
+            details += variantDetails(words, marks)
             return
         }
         // A single CJK syllable is a whole title: the length gate exists
@@ -614,9 +674,20 @@ object TrackMatcher {
     }
 
     private fun normalizeIsolatedTakes(marks: Set<String>): Set<String> =
-        // "Karaoke instrumental" and "instrumental backing track" specify the
-        // accompaniment more precisely than instrumental alone.
-        if ("karaoke" in marks || "backing" in marks) marks - "instrumental" else marks
+        marks.map { VERSION_ALIASES[it] ?: it }.toSet().let { canonical ->
+            val withoutGeneric = if (canonical.any { it != "version" }) canonical - "version" else canonical
+            val withoutMix = if ("remix" in withoutGeneric) withoutGeneric - "mix" else withoutGeneric
+            if ("karaoke" in withoutMix || "backing" in withoutMix) withoutMix - "instrumental" else withoutMix
+        }
+
+    private fun variantDetails(words: List<String>, marks: Set<String>): Set<String> {
+        if (marks.none { it in setOf("remix", "live", "cover", "acoustic") }) return emptySet()
+        val detail = words.filter {
+            it !in VERSION_WORDS && it !in TAKE_ALIASES && it !in NOISE_WORDS &&
+                it !in TAKE_LABEL_SUFFIXES && it !in setOf("at", "by", "of", "dj", "in")
+        }.joinToString(" ") { foldLatin(it) }
+        return if (detail.isBlank()) emptySet() else setOf(detail)
+    }
 
     /**
      * Whether a bracketed aside is the same title in another script rather
@@ -1024,7 +1095,7 @@ object TrackMatcher {
      * ASCII-only (`[^a-z0-9]`) is what emptied every CJK/Devanagari title to
      * `""` — and an empty core matches nothing and asks for nothing.
      */
-    private val NON_ALNUM = Regex("""[^\p{L}\p{N}]""")
+    private val NON_ALNUM = Regex("""[^\p{L}\p{N}\p{M}]""")
     private val LATIN = Regex("[a-z0-9]")
     private const val LATIN_QUERY_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789 "
     private val KANA_ROMAJI: Map<Char, String> = run {
@@ -1112,7 +1183,20 @@ object TrackMatcher {
         Regex("""(?:[\[(]|\s)(?:original\s+(?:version|track|mix)|vocal\s+version|with\s+vocals)\s*[\])]?\s*$""")
     private val TAKE_LABEL_SUFFIXES = setOf("version", "edition", "track", "mix")
     private val TAKE_COLLECTION_WORDS = setOf("hits", "collection", "songs", "tracks", "backing", "covers", "edition")
+    private val VERSION_ALIASES = mapOf(
+        "rmx" to "remix", "remixes" to "remix", "リミックス" to "remix", "混音" to "remix", "리믹스" to "remix",
+        "カバー" to "cover", "翻唱" to "cover", "커버" to "cover", "歌ってみた" to "cover",
+        "ライブ" to "live", "现场" to "live", "라이브" to "live",
+        "アコースティック" to "acoustic", "acappella" to "acapella", "バージョン" to "version",
+    )
+    private val UPLOAD_SUFFIXES = listOf(
+        listOf("official", "music", "video"), listOf("official", "lyric", "video"),
+        listOf("official", "lyrics", "video"), listOf("official", "audio"),
+        listOf("official", "video"), listOf("official", "visualizer"), listOf("music", "video"),
+    )
     private val TAKE_ALIASES = mapOf(
+        "remix" to "remix", "rmx" to "remix", "remixes" to "remix",
+        "リミックス" to "remix", "混音" to "remix", "리믹스" to "remix",
         "instrumental" to "instrumental", "inst" to "instrumental",
         "no vocals" to "instrumental", "no vocal" to "instrumental",
         "without vocals" to "instrumental", "without vocal" to "instrumental",
