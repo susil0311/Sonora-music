@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.screens
 
+import kotlinx.coroutines.runBlocking
+import moe.susil.sonora.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -35,6 +37,32 @@ class PreviewMusicVideosTest {
         assertEquals(video, matchPreviewMusicVideo(listOf(video), "பாடல்", "கலைஞர்"))
         assertNull(matchPreviewMusicVideo(listOf(video), "வேறு", "கலைஞர்"))
         assertNull(matchPreviewMusicVideo(listOf(video, video.copy(uri = "content://example.invalid/2")), "பாடல்", "கலைஞர்"))
+    }
+
+    @Test fun existingVideoSearchMetadataMatchesSelectedVideoByExactId() = runBlocking {
+        val song = Song("audioId0001", "Track One", "Example Artist", null)
+        val video = Song("videoId0001", "Track One (Official Video)", "Example Artist", null, isVideo = true)
+        val selected = file("videoId0001.mp4")
+        val wrong = file("videoId0002.mp4", 2)
+        assertEquals(selected, resolvePreviewMusicVideo(listOf(wrong, selected), song) { video })
+        assertNull(resolvePreviewMusicVideo(listOf(selected), song) { video.copy(title = "Track One (Karaoke)") })
+        assertNull(resolvePreviewMusicVideo(listOf(selected), song) { video.copy(artist = "Other Artist") })
+        assertNull(resolvePreviewMusicVideo(listOf(selected), song) { video.copy(isVideo = false) })
+        assertNull(resolvePreviewMusicVideo(listOf(wrong), song) { video })
+        assertEquals(selected, resolvePreviewMusicVideo(listOf(selected), video) { null })
+        assertNull(matchPreviewMusicVideoId(listOf(selected, selected.copy(uri = "content://example.invalid/2")), video.videoId))
+        assertNull(matchPreviewMusicVideoId(listOf(selected.copy(uri = "https://example.invalid/video.mp4")), video.videoId))
+    }
+
+    @Test fun skipsLookupWhenNoSelectedVideoCouldBeMatched() = runBlocking {
+        val song = Song("audioId0001", "Track One", "Example Artist", null)
+        var lookups = 0
+        val lookup: suspend (Song) -> Song? = { lookups++; null }
+        assertNull(resolvePreviewMusicVideo(emptyList(), song, lookup))
+        val direct = file("Example Artist - Track One.mp4")
+        assertEquals(direct, resolvePreviewMusicVideo(listOf(direct), song, lookup))
+        assertNull(resolvePreviewMusicVideo(listOf(file("Unrelated.mp4")), song, lookup))
+        assertEquals(0, lookups)
     }
 
     @Test fun onlyAcceptsAuthorizedDocumentUriAndSupportedVideoExtension() {

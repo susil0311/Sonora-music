@@ -249,7 +249,7 @@ fun previewSongs(shelves: List<HomeShelf>): List<Song> =
         .filter { it.title != RECENTS_SHELF }
         .flatMap { it.items.asSequence() }
         .mapNotNull { item ->
-            item.videoId?.let { Song(it, item.title, InnertubeParser.artistFromSubtitle(item.subtitle), item.thumbnailUrl) }
+            item.videoId?.let { Song(it, item.title, InnertubeParser.artistFromSubtitle(item.subtitle), item.thumbnailUrl, isVideo = item.isVideo) }
         }
         .distinctBy { it.videoId }
         .toList()
@@ -446,8 +446,23 @@ fun PreviewScreen(
         ) { page ->
             val item = feed[page]
             val song = item.song
-            val matchingMusicVideo = remember(musicVideos, song.title, song.artist, song.albumName) {
-                matchPreviewMusicVideo(musicVideos, song.title, song.artist)?.let {
+            val directVideo = remember(musicVideos, song.videoId, song.title, song.artist, song.isVideo) {
+                directPreviewMusicVideo(musicVideos, song)
+            }
+            val resolveVideoMetadata = foreground && motionAllowed && (
+                page == pager.settledPage ||
+                    (videoFirst && page > pager.settledPage && page <= pager.settledPage + (if (metered == true) 1 else READY_AHEAD))
+                )
+            val matchedFile by key(musicVideos, song.videoId, song.title, song.artist, song.isVideo, song.localUri) {
+                produceState(directVideo, resolveVideoMetadata) {
+                    if (resolveVideoMetadata) {
+                        value = existingPreviewVideoDocument(context, song) ?: value
+                            ?: resolvePreviewMusicVideo(musicVideos, song)
+                    }
+                }
+            }
+            val matchingMusicVideo = remember(matchedFile, song.title, song.artist, song.albumName) {
+                matchedFile?.let {
                     CanvasArtwork(url = it.uri, title = song.title, artist = song.artist, album = song.albumName)
                 }
             }
