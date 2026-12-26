@@ -113,6 +113,31 @@ class BrutalistDesignTokensTest {
     }
 
     @Test
+    fun playlistHeaderRespectsArtworkPreferenceAndLargeText() {
+        for (style in listOf(tokens, BrutalistDarkDesignTokens, BrutalistAmoledDesignTokens)) {
+            assertTrue(style.compactPlaylistHeaderEnabled(false, 320.dp, 1.3f))
+            assertFalse(style.compactPlaylistHeaderEnabled(true, 400.dp, 1f))
+            assertFalse(style.compactPlaylistHeaderEnabled(false, 319.dp, 1f))
+            assertFalse(style.compactPlaylistHeaderEnabled(false, 400.dp, 1.31f))
+        }
+        assertFalse(MidnightDesignTokens.compactPlaylistHeaderEnabled(false, 400.dp, 1f))
+    }
+
+    @Test
+    fun pastelCardsAndSelectedSearchChipsHaveReadableInk() {
+        val paper = Color(0xFFF5F0E6)
+        for (index in 0..5) {
+            val fill = tokens.brutalistCardFillAt(index, paper)
+            assertTrue(midnightContrast(tokens.brutalistOnAccent(fill), fill) >= 4.5f)
+        }
+        assertTrue(midnightContrast(tokens.brutalistOnAccent(tokens.brutalistYellow), tokens.brutalistYellow) >= 4.5f)
+        for (style in listOf(BrutalistDarkDesignTokens, BrutalistAmoledDesignTokens)) {
+            val fill = style.brutalistMint(Color.Black)
+            assertTrue(midnightContrast(style.brutalistOnAccent(fill), fill) >= 4.5f)
+        }
+    }
+
+    @Test
     fun foldingNavigationAndBlurAreIndependent() {
         assertTrue(tokens.foldingNavigationEnabled(false))
         assertTrue(tokens.foldingNavigationEnabled(true))

@@ -115,6 +115,10 @@ data class SonoraDesignTokens(
     fun brutalistReadableAccent(accent: Color, background: Color): Color =
         if (midnightContrast(accent, background) >= 4.5f) accent else brutalistOnAccent(background)
 
+    /** Prefer a side-by-side playlist header only when the artwork and text have room. */
+    fun compactPlaylistHeaderEnabled(fullBleed: Boolean, width: Dp, fontScale: Float): Boolean =
+        isBrutalist && !fullBleed && width >= 320.dp && fontScale <= 1.3f
+
     /** A visual style can disable frosting without changing the saved user preference. */
     fun reduceDynamicBlur(userPreference: Boolean): Boolean = userPreference || disableBlur
 

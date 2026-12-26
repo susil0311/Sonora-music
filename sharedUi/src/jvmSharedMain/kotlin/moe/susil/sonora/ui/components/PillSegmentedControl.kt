@@ -72,23 +72,28 @@ fun PillSegmentedControl(
     enabled: Boolean = true,
     /** Segments shown but not offered: their labels dimmed, taps ignored. */
     disabled: Set<Int> = emptySet(),
+    /** Search filters can opt into outlined individual chips in Brutalist. */
+    separateBrutalistChips: Boolean = false,
 ) {
     if (options.isEmpty()) return
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
+    val separateChips = tokens.isBrutalist && separateBrutalistChips
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val baseStyle = MaterialTheme.typography.labelMedium
     val style = if (tokens.isBrutalist) {
         baseStyle.copy(
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            letterSpacing = androidx.compose.ui.unit.TextUnit(0.6f, androidx.compose.ui.unit.TextUnitType.Sp),
+            letterSpacing = androidx.compose.ui.unit.TextUnit(if (separateChips) 0f else 0.6f, androidx.compose.ui.unit.TextUnitType.Sp),
         )
     } else baseStyle
     val measurer = rememberTextMeasurer()
     val light = colors.surface.luminance() > 0.5f
     val trackColor = if (tokens.isBrutalist) colors.surface else colors.surfaceContainerHigh
-    val brutalistAccent = tokens.brandAccent(colors.surface)
+    val brutalistAccent = if (separateChips) {
+        if (light) tokens.brutalistYellow else tokens.brutalistMint(colors.background)
+    } else tokens.brandAccent(colors.surface)
     val pillColor = when {
         tokens.isBrutalist -> brutalistAccent
         light -> colors.surfaceContainerLowest
@@ -102,25 +107,18 @@ fun PillSegmentedControl(
     val effectivePillShape = if (tokens.isBrutalist) tokens.fieldShape else PillShape
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val selected = selectedIndex.takeIf { it in options.indices }
-    val displayOptions = remember(options, tokens.isBrutalist) {
-        if (tokens.isBrutalist) options.map { it.uppercase() } else options
+    val displayOptions = remember(options, tokens.isBrutalist, separateChips) {
+        if (tokens.isBrutalist && !separateChips) options.map { it.uppercase() } else options
     }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .let { mod ->
-                if (tokens.isBrutalist) {
-                    mod.brutalistHardShadow(3.dp, tokens.shadowColor(colors.background), tokens.cardRadius)
-                } else mod
-            }
-            .clip(effectiveTrackShape)
-            .background(trackColor)
-            .then(
-                if (tokens.isBrutalist) {
-                    Modifier.border(tokens.borderWidth, colors.outline, effectiveTrackShape)
-                } else Modifier,
-            ),
+            .then(if (separateChips) Modifier else Modifier
+                .then(if (tokens.isBrutalist) Modifier.brutalistHardShadow(3.dp, tokens.shadowColor(colors.background), tokens.cardRadius) else Modifier)
+                .clip(effectiveTrackShape)
+                .background(trackColor)
+                .then(if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, effectiveTrackShape) else Modifier)),
     ) {
         val inset = with(density) { TRACK_PADDING.toPx() }
         val labelPadding = with(density) { LABEL_PADDING.toPx() }
@@ -182,7 +180,7 @@ fun PillSegmentedControl(
                     .width(with(density) { contentWidth.toDp() })
                     .padding(vertical = TRACK_PADDING),
             ) {
-                if (selected != null) {
+                if (selected != null && !separateChips) {
                     Box(
                         Modifier
                             .matchParentSize()
@@ -205,6 +203,10 @@ fun PillSegmentedControl(
                         modifier = Modifier
                             .atX(starts[index])
                             .width(with(density) { widths[index].toDp() })
+                            .then(if (separateChips) Modifier.padding(horizontal = 2.dp)
+                                .clip(effectivePillShape)
+                                .background(if (index == selected) pillColor else trackColor)
+                                .border(1.dp, colors.outline, effectivePillShape) else Modifier)
                             .semantics {
                                 this.semanticsSelected = index == selected
                                 this.role = Role.Tab

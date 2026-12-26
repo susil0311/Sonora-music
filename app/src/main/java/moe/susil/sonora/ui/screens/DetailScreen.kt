@@ -476,8 +476,11 @@ fun DetailScreen(
             if (signature != null) return@LaunchedEffect
         }
     }
+    val designTokens = LocalDesignTokens.current
+    val brutalistPlaylist = designTokens.isBrutalist && page.type == BrowseType.PLAYLIST
+    // Flat playlist chrome follows the user's theme, including true black in AMOLED.
     val palette = rememberArtworkPalette(
-        imageUrl = appleArt?.heroUrl ?: artPage.thumbnailUrl,
+        imageUrl = if (brutalistPlaylist) null else appleArt?.heroUrl ?: artPage.thumbnailUrl,
         keyColors = if (disableArtistVideo) appleArt?.stillKeyColors else appleArt?.keyColors(),
     )
 
@@ -614,6 +617,9 @@ fun DetailScreen(
                 val artHeight = (maxWidth / ARTIST_PHOTO_RATIO).coerceAtMost(maxHeight * 0.6f)
                 val sleeveSize = (maxWidth * SLEEVE_FRACTION).coerceAtMost(maxHeight * SLEEVE_MAX_HEIGHT)
                 val fullBleedSleeve = fullBleedArtwork && maxWidth <= maxHeight * FULL_BLEED_MAX_HEIGHT
+                val compactPlaylistHeader = isPlaylist && designTokens.compactPlaylistHeaderEnabled(
+                    fullBleed = fullBleedSleeve, width = maxWidth, fontScale = LocalDensity.current.fontScale,
+                )
                 // A folder's grid view: the same column count the Library's
                 // "Show all" grids reach at this width.
                 val gridColumns = libraryGrid(maxWidth - PAGE_GUTTER * 2).columns
@@ -658,6 +664,7 @@ fun DetailScreen(
                         palette = palette,
                         sleeveSize = sleeveSize,
                         fullBleed = fullBleedSleeve,
+                        compactPlaylist = compactPlaylistHeader,
                         canvas = visibleCanvas,
                         canvasActive = headerCanvasActive,
                         songs = songs,
@@ -875,6 +882,14 @@ fun DetailScreen(
                             )
                         }
                     }
+                    if (brutalistPlaylist && isPlaylist && matches.isNotEmpty()) {
+                        item(key = "playlist-track-heading") {
+                            Text(stringResource(R.string.songs),
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                color = palette.onBackground,
+                                modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp).semantics { heading() })
+                        }
+                    }
                     itemsIndexed(
                         items = matches,
                         key = { _, entry -> "${entry.index}_${entry.value.videoId}" },
@@ -908,7 +923,7 @@ fun DetailScreen(
                             activeTint = palette.accent,
                             searchPlayingStyle = true,
                         )
-                        if (position < matches.lastIndex) {
+                        if (position < matches.lastIndex && !designTokens.isBrutalist) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(
                                     start = if (numbered) NUMBERED_ROW_DIVIDER_INSET else ROW_DIVIDER_INSET,
@@ -1080,6 +1095,7 @@ private fun ReleaseHeader(
      * one. Everything under it is unchanged.
      */
     fullBleed: Boolean,
+    compactPlaylist: Boolean,
     canvas: CanvasArtwork?,
     canvasActive: Boolean = true,
     songs: List<Song>,
@@ -1090,6 +1106,7 @@ private fun ReleaseHeader(
     /** The Cached songs folder's: saves every track on it to Downloads. Null hides it. */
     onDownloadAll: (() -> Unit)? = null,
 ) {
+    val tokens = LocalDesignTokens.current
     val (credit, meta) = page.headerLines(songs.size, songs.playtime())
     // Every row on a release carries the same credit — see [pageCredit] — so
     // the first one speaks for the whole page, the same source the rows'
@@ -1099,6 +1116,107 @@ private fun ReleaseHeader(
     // A placeholder is a sleeve or it is nothing, as on the player: blown out
     // to the page's width it would only tint the top of the screen.
     val bleed = fullBleed && page.thumbnailUrl != null && !artFailed
+
+    val coverShape = if (tokens.isBrutalist) tokens.artworkShape else SLEEVE_SHAPE
+    val framedArtwork: @Composable (Dp) -> Unit = { size ->
+        Box(
+            Modifier
+                .size(size)
+                .then(if (tokens.isBrutalist) Modifier.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(palette.background), tokens.artworkRadius)
+                    else Modifier.shadow(SLEEVE_SHADOW, SLEEVE_SHAPE))
+                .clip(coverShape)
+                .background(palette.elevated)
+                .then(if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, MaterialTheme.colorScheme.outline, coverShape)
+                    else Modifier.thumbnailBorder(SLEEVE_SHAPE)),
+        ) {
+            // A cover that isn't there, or wouldn't load — a device folder, a
+            // playlist with nothing on it yet, files with no picture — gets a
+            // placeholder sleeve rather than an empty square. Not shown while a
+            // real one is still on its way, so a loading cover doesn't flash
+            // a glyph first.
+            if (page.thumbnailUrl == null || artFailed) {
+                CoverPlaceholder(
+                    icon = page.placeholderIcon(),
+                    base = palette.elevated,
+                    tint = palette.onBackgroundVariant,
+                    modifier = Modifier.matchParentSize(),
+                )
+                    val tiles = remember(songs) { songs.asSequence().mapNotNull { it.thumbnailUrl }.distinct().take(4).toList() }
+                    if (tiles.size == 4) Column(Modifier.matchParentSize()) {
+                        tiles.chunked(2).forEach { pair ->
+                            Row(Modifier.weight(1f).fillMaxWidth()) {
+                                pair.forEach { url ->
+                                    AsyncImage(model = url.artworkAt(480), contentDescription = null,
+                                        contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
+                                }
+                            }
+                        }
+                    }
+                } else AsyncImage(
+                model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onState = { artFailed = it is AsyncImagePainter.State.Error },
+                modifier = Modifier.matchParentSize(),
+            )
+            // Animated cover art, inside the same frame. Paused when scrolled
+            // away, during scroll, or under Reduce Animations.
+            canvas?.let { clip ->
+                CanvasArtworkPlayer(
+                    canvas = clip,
+                    isPlaying = canvasActive,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+        }
+    }
+    val credits: @Composable (Boolean) -> Unit = { compact ->
+        Text(
+            text = page.title,
+            style = if (tokens.isBrutalist) MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, fontSize = if (compact) 24.sp else 26.sp, lineHeight = 30.sp)
+                else MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = palette.onBackground,
+            textAlign = if (compact) TextAlign.Start else TextAlign.Center,
+            maxLines = if (compact) 3 else 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = if (compact) 0.dp else HEADER_GUTTER),
+        )
+        if (credit.isNotBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = credit,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal),
+                color = palette.onBackgroundVariant,
+                textAlign = if (compact) TextAlign.Start else TextAlign.Center,
+                maxLines = if (compact) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(horizontal = if (compact) 0.dp else HEADER_GUTTER)
+                    .let { m ->
+                        val id = artist?.artistId
+
+                        if (page.type == BrowseType.PLAYLIST || id == null || onArtistClick == null) {
+                            m
+                        } else {
+                            m.clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                                .clickable { onArtistClick(id, artist.artist) }
+                        }
+                    },
+            )
+        }
+        if (meta.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = meta,
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.onBackgroundVariant,
+                textAlign = if (compact) TextAlign.Start else TextAlign.Center,
+                maxLines = if (compact) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = if (compact) 0.dp else HEADER_GUTTER),
+            )
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -1167,99 +1285,22 @@ private fun ReleaseHeader(
                     )
                 }
             }
-        } else Box(
-            Modifier
-                .size(sleeveSize)
-                .shadow(SLEEVE_SHADOW, SLEEVE_SHAPE)
-                .clip(SLEEVE_SHAPE)
-                .background(palette.elevated)
-                .thumbnailBorder(SLEEVE_SHAPE),
-        ) {
-            // A cover that isn't there, or wouldn't load — a device folder, a
-            // playlist with nothing on it yet, files with no picture — gets a
-            // placeholder sleeve rather than an empty square. Not shown while a
-            // real one is still on its way, so a loading cover doesn't flash
-            // a glyph first.
-            if (page.thumbnailUrl == null || artFailed) {
-                CoverPlaceholder(
-                    icon = page.placeholderIcon(),
-                    base = palette.elevated,
-                    tint = palette.onBackgroundVariant,
-                    modifier = Modifier.matchParentSize(),
-                )
-                    val tiles = remember(songs) { songs.asSequence().mapNotNull { it.thumbnailUrl }.distinct().take(4).toList() }
-                    if (tiles.size == 4) Column(Modifier.matchParentSize()) {
-                        tiles.chunked(2).forEach { pair ->
-                            Row(Modifier.weight(1f).fillMaxWidth()) {
-                                pair.forEach { url ->
-                                    AsyncImage(model = url.artworkAt(480), contentDescription = null,
-                                        contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
-                                }
-                            }
-                        }
-                    }
-                } else AsyncImage(
-                model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                onState = { artFailed = it is AsyncImagePainter.State.Error },
-                modifier = Modifier.matchParentSize(),
-            )
-            // Animated cover art, inside the same frame. Paused when scrolled
-            // away, during scroll, or under Reduce Animations.
-            canvas?.let { clip ->
-                CanvasArtworkPlayer(
-                    canvas = clip,
-                    isPlaying = canvasActive,
-                    modifier = Modifier.matchParentSize(),
-                )
+        } else if (compactPlaylist) {
+            Row(
+                modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth().padding(horizontal = HEADER_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                framedArtwork(minOf(sleeveSize, 144.dp))
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) { credits(true) }
             }
+        } else {
+            framedArtwork(sleeveSize)
         }
 
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = page.title,
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = palette.onBackground,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = HEADER_GUTTER),
-        )
-        if (credit.isNotBlank()) {
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = credit,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal),
-                color = palette.onBackgroundVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .padding(horizontal = HEADER_GUTTER)
-                    .let { m ->
-                        val id = artist?.artistId
-
-                        if (page.type == BrowseType.PLAYLIST || id == null || onArtistClick == null) {
-                            m
-                        } else {
-                            m.clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                                .clickable { onArtistClick(id, artist.artist) }
-                        }
-                    },
-            )
-        }
-        if (meta.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = meta,
-                style = MaterialTheme.typography.labelMedium,
-                color = palette.onBackgroundVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = HEADER_GUTTER),
-            )
+        if (!compactPlaylist || bleed) {
+            Spacer(Modifier.height(20.dp))
+            credits(false)
         }
 
         if (canPlay) {
@@ -1310,16 +1351,19 @@ private fun ReleaseHeader(
                     }
                     return@Row
                 }
-                val tokens = LocalDesignTokens.current
-                CircleIconButton(
-                    icon = SonoraIcons.Shuffle,
-                    contentDescription = stringResource(R.string.shuffle),
-                    onClick = onShuffle,
-                    palette = palette,
-                    haptic = Haptic.Resume,
-                    size = RELEASE_SIDE_BUTTON,
-                    brutalistAccent = tokens.brutalistSky,
-                )
+                val playlistStyle = tokens.isBrutalist && page.type == BrowseType.PLAYLIST
+                val shuffleAction: @Composable () -> Unit = {
+                    CircleIconButton(
+                        icon = SonoraIcons.Shuffle,
+                        contentDescription = stringResource(R.string.shuffle),
+                        onClick = onShuffle,
+                        palette = palette,
+                        haptic = Haptic.Resume,
+                        size = RELEASE_SIDE_BUTTON,
+                        brutalistAccent = if (playlistStyle) null else tokens.brutalistSky,
+                    )
+                }
+                if (!playlistStyle) shuffleAction()
                 ActionPill(
                     icon = SonoraIcons.Play,
                     label = stringResource(R.string.play),
@@ -1329,6 +1373,7 @@ private fun ReleaseHeader(
                     size = RELEASE_SIDE_BUTTON,
                     modifier = Modifier.weight(1f),
                 )
+                if (playlistStyle) shuffleAction()
                 val library = page.library?.takeIf { onToggleLibrary != null }
                 val saved = library?.saved == true
                 CircleIconButton(
@@ -1341,7 +1386,7 @@ private fun ReleaseHeader(
                     haptic = if (saved) Haptic.ToggleOff else Haptic.ToggleOn,
                     size = RELEASE_SIDE_BUTTON,
                     enabled = library != null,
-                    brutalistAccent = tokens.brutalistPink,
+                    brutalistAccent = if (playlistStyle && !saved) null else tokens.brutalistPink,
                 )
             }
         }
@@ -2155,7 +2200,7 @@ private fun ActionPill(
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = if (tokens.isBrutalist) label.uppercase() else label,
+            text = label,
             style = if (tokens.isBrutalist) {
                 MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
             } else MaterialTheme.typography.titleMedium,

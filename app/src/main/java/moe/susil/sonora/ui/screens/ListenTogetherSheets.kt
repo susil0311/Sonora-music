@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -215,7 +217,9 @@ internal fun PartyLanding(
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.sheetRadius)
         val badgeShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
-        val mint = tokens.brutalistMint(colors.background)
+        val lightPaper = tokens.isBrutalist && colors.background.luminance() > 0.5f
+        val mint = if (lightPaper) tokens.brutalistCardFillAt(1, colors.background) else tokens.brutalistMint(colors.background)
+        val joinFill = if (lightPaper) tokens.brutalistCardFillAt(5, colors.background) else tokens.brutalistPink
         Column(
             Modifier.fillMaxWidth()
                 .let { mod ->
@@ -257,9 +261,9 @@ internal fun PartyLanding(
                 if (avatarUrl != null && signedIn) ListenTogetherAvatar(url = avatarUrl, size = 42.dp)
             }
             Text(
-                if (tokens.isBrutalist) "LISTEN FROM ANYWHERE" else "Listen from anywhere",
+                "Listen from anywhere",
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
+                fontWeight = if (tokens.isBrutalist) FontWeight.ExtraBold else FontWeight.SemiBold,
                 color = colors.onSurface,
             )
             Text("Play the same music with friends, wherever they are. Share a queue, chat and discover songs together.",
@@ -281,14 +285,12 @@ internal fun PartyLanding(
                 androidx.compose.material3.ButtonDefaults.buttonColors()
             },
             border = if (tokens.isBrutalist) androidx.compose.foundation.BorderStroke(tokens.borderWidth, colors.outline) else null,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.fillMaxWidth().then(if (tokens.isBrutalist) Modifier.heightIn(min = 52.dp) else Modifier.height(52.dp)),
         ) {
             Icon(if (signedIn) Icons.Rounded.GroupAdd else Icons.Rounded.Person, null, Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             Text(
-                stringResource(if (signedIn) R.string.listen_together_create_action else R.string.sign_in_youtube_music).let {
-                    if (tokens.isBrutalist) it.uppercase() else it
-                },
+                stringResource(if (signedIn) R.string.listen_together_create_action else R.string.sign_in_youtube_music),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
             )
@@ -299,17 +301,17 @@ internal fun PartyLanding(
             shape = btnShape,
             colors = if (tokens.isBrutalist) {
                 androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                    containerColor = tokens.brutalistPink,
-                    contentColor = tokens.brutalistOnAccent(tokens.brutalistPink),
+                    containerColor = joinFill,
+                    contentColor = tokens.brutalistOnAccent(joinFill),
                 )
             } else {
                 androidx.compose.material3.ButtonDefaults.outlinedButtonColors()
             },
             border = if (tokens.isBrutalist) androidx.compose.foundation.BorderStroke(tokens.borderWidth, colors.outline) else androidx.compose.material3.ButtonDefaults.outlinedButtonBorder(enabled),
-            modifier = Modifier.fillMaxWidth().height(50.dp),
+            modifier = Modifier.fillMaxWidth().then(if (tokens.isBrutalist) Modifier.heightIn(min = 50.dp) else Modifier.height(50.dp)),
         ) {
             Text(
-                if (tokens.isBrutalist) "JOIN WITH A ROOM CODE" else "Join with a room code",
+                "Join with a room code",
                 Modifier.weight(1f),
                 fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
             )

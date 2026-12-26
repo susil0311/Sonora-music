@@ -181,6 +181,7 @@ fun SearchScreen(
      */
     discoveryHeader: (@Composable () -> Unit)? = null,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -274,6 +275,7 @@ fun SearchScreen(
                     options = SearchFilter.entries.map { it.label },
                     selectedIndex = filter.ordinal,
                     onSelect = { onFilterChange(SearchFilter.entries[it]) },
+                    separateBrutalistChips = true,
                     modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 6.dp),
                 )
             }
@@ -401,7 +403,7 @@ fun SearchScreen(
                                         )
                                         .then(if (reduced) Modifier else Modifier.animateItem())
                                         .semantics { heading() },
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = if (tokens.isBrutalist) FontWeight.ExtraBold else FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onBackground,
                                 )
                             }
@@ -437,7 +439,7 @@ fun SearchScreen(
                                         onLongPress = onBrowseLongPress?.let { { it(row.item) } },
                                     )
                                 }
-                                if (index < section.rows.lastIndex) {
+                                if (index < section.rows.lastIndex && !tokens.isBrutalist) {
                                     HorizontalDivider(
                                         modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
                                         thickness = 0.5.dp,
@@ -586,7 +588,7 @@ private fun LazyListScope.librarySearchResults(
                         searchPlayingStyle = true,
                         showSourceQuality = addons,
                     )
-                    if (index < tracks.lastIndex) {
+                    if (index < tracks.lastIndex && !moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist) {
                         HorizontalDivider(
                             modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
                             thickness = 0.5.dp,
@@ -622,10 +624,10 @@ private fun TopResultCard(
             .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
     ) {
         Text(
-            text = stringResource(Res.string.top_result).let { if (tokens.isBrutalist) it.uppercase() else it },
+            text = stringResource(Res.string.top_result),
             style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
-                letterSpacing = if (tokens.isBrutalist) androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Sp) else androidx.compose.ui.unit.TextUnit.Unspecified,
+                fontWeight = if (tokens.isBrutalist) FontWeight.ExtraBold else FontWeight.SemiBold,
+                letterSpacing = if (tokens.isBrutalist) androidx.compose.ui.unit.TextUnit(-0.2f, androidx.compose.ui.unit.TextUnitType.Sp) else androidx.compose.ui.unit.TextUnit.Unspecified,
             ),
             color = colors.onBackground,
             modifier = Modifier.semantics { heading() },
@@ -689,6 +691,7 @@ private fun TopResultCard(
                     onClick = onLongPress,
                     tint = colors.onSurfaceVariant,
                     iconSize = 22.dp,
+                    keepWithinRow = tokens.isBrutalist,
                 )
             }
             Spacer(Modifier.height(14.dp))
@@ -699,7 +702,7 @@ private fun TopResultCard(
             ) {
                 androidx.compose.material3.Button(
                     onClick = onPlay,
-                    shape = CircleShape,
+                    shape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.primary,
                         contentColor = colors.onPrimary,
@@ -711,8 +714,8 @@ private fun TopResultCard(
                 }
                 OutlinedButton(
                     onClick = onPlaylist,
-                    shape = CircleShape,
-                    border = BorderStroke(0.75.dp, colors.outlineVariant),
+                    shape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape,
+                    border = BorderStroke(if (tokens.isBrutalist) tokens.borderWidth else 0.75.dp, if (tokens.isBrutalist) colors.outline else colors.outlineVariant),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -1177,16 +1180,21 @@ internal fun BrowseRow(
     onLongPress: (() -> Unit)? = null,
     isPinned: Boolean = false,
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val shape = tokens.fieldShape
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (tokens.isBrutalist) Modifier.padding(horizontal = PAGE_GUTTER, vertical = 4.dp)
+                .clip(shape).background(colors.surface).border(1.dp, colors.outline, shape) else Modifier)
             .longPressMenuClickable(
                 onClick = onClick,
                 onLongClick = onLongPress,
                 liftPadding = PaddingValues(horizontal = PAGE_GUTTER),
             )
             .contextClick(onLongPress)
-            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+            .padding(horizontal = if (tokens.isBrutalist) 8.dp else PAGE_GUTTER, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(

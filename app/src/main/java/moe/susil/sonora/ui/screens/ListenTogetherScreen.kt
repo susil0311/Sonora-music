@@ -19,6 +19,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Public
@@ -146,6 +150,7 @@ fun ListenTogetherScreen(
     privatePlayback: Boolean = false,
     onRejoinRoomPlayback: () -> Unit = {},
 ) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
@@ -520,7 +525,12 @@ fun ListenTogetherScreen(
                 .padding(contentPadding)
                 .padding(bottom = 12.dp),
         ) {
-            SettingsPageTitle(stringResource(R.string.listen_together))
+            if (tokens.isBrutalist) {
+                Text(stringResource(R.string.listen_together),
+                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp).semantics { heading() })
+            } else SettingsPageTitle(stringResource(R.string.listen_together))
             NearbyApprovalDialog()
             if (!state.inParty) {
                 ListenModePicker(nearby, !busy && !nearbyBusy) { selected ->
@@ -679,13 +689,19 @@ fun ListenTogetherScreen(
                     ListenTogether.Health.OFFLINE -> "Online rooms unavailable"
                     ListenTogether.Health.UNKNOWN -> "Check connection"
                 }
-                Surface(shape = RoundedCornerShape(MidnightTokens.chromeRadius), color = MaterialTheme.colorScheme.surfaceContainerLow,
+                Surface(shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.chromeRadius),
+                    color = if (tokens.isBrutalist) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = if (tokens.isBrutalist) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(8.dp).background(
-                                if (serverStatus.health == ListenTogether.Health.ONLINE) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outline, CircleShape))
+                                if (serverStatus.health == ListenTogether.Health.ONLINE) {
+                                     if (tokens.isBrutalist) {
+                                        if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFF2E7D52)
+                                        else tokens.brutalistMint(MaterialTheme.colorScheme.background)
+                                    } else MaterialTheme.colorScheme.primary
+                                 } else MaterialTheme.colorScheme.outline, CircleShape))
                             Text(statusText, Modifier.weight(1f).padding(start = 9.dp),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             TextButton(onClick = { ListenTogether.refreshServerHealth(showChecking = true) },
@@ -713,19 +729,25 @@ fun ListenTogetherScreen(
 
 @Composable
 private fun ListenModePicker(nearby: Boolean, enabled: Boolean, select: (Boolean) -> Unit) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val accent = MidnightTokens.brandAccent(colors.surfaceContainerHigh)
+    val accent = if (tokens.isBrutalist) {
+        if (colors.background.luminance() > 0.5f) tokens.brutalistYellow else tokens.brutalistMint(colors.background)
+    } else MidnightTokens.brandAccent(colors.surfaceContainerHigh)
+    val trackShape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.cardRadius)
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 9.dp).selectableGroup()
-        .background(colors.surfaceContainer, RoundedCornerShape(MidnightTokens.cardRadius)).padding(4.dp),
+        .clip(trackShape).background(if (tokens.isBrutalist) colors.surface else colors.surfaceContainer)
+        .then(if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, trackShape) else Modifier).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(false, true).forEach { local ->
             val active = nearby == local
-            val shape = RoundedCornerShape(MidnightTokens.chromeRadius)
+            val shape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(MidnightTokens.chromeRadius)
+            val selectedInk = if (tokens.isBrutalist) tokens.brutalistOnAccent(accent) else accent
             Column(Modifier.weight(1f).clip(shape)
-                .background(if (active) lerp(colors.surfaceContainerHigh, accent, .14f) else Color.Transparent)
+                .background(if (active) { if (tokens.isBrutalist) accent else lerp(colors.surfaceContainerHigh, accent, .14f) } else Color.Transparent)
                 .border(
-                    width = if (active) 0.75.dp else 0.dp,
-                    color = if (active) accent.copy(alpha = 0.42f) else Color.Transparent,
+                    width = if (active && tokens.isBrutalist) tokens.borderWidth else if (active) 0.75.dp else 0.dp,
+                    color = if (active) { if (tokens.isBrutalist) colors.outline else accent.copy(alpha = 0.42f) } else Color.Transparent,
                     shape = shape,
                 )
                 .selectable(selected = active, enabled = enabled, role = Role.Tab, onClick = { select(local) })
@@ -733,15 +755,15 @@ private fun ListenModePicker(nearby: Boolean, enabled: Boolean, select: (Boolean
                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (local) Icons.Rounded.Wifi else Icons.Rounded.Public, null, Modifier.size(20.dp),
-                        tint = if (active) accent else colors.onSurfaceVariant)
+                        tint = if (active) selectedInk else colors.onSurfaceVariant)
                     Spacer(Modifier.width(7.dp))
                     Text(stringResource(if (local) R.string.party_nearby else R.string.party_online),
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                        color = colors.onSurface, modifier = Modifier.weight(1f))
-                    if (active) Icon(Icons.Rounded.CheckCircle, "Selected", Modifier.size(16.dp), tint = accent)
+                        style = MaterialTheme.typography.titleMedium, fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (active && tokens.isBrutalist) selectedInk else colors.onSurface, modifier = Modifier.weight(1f))
+                    if (active) Icon(Icons.Rounded.CheckCircle, "Selected", Modifier.size(16.dp), tint = selectedInk)
                 }
                 Text(if (local) "Same Wi-Fi or hotspot" else "Friends anywhere",
-                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 2)
+                    style = MaterialTheme.typography.labelSmall, color = if (active && tokens.isBrutalist) selectedInk.copy(alpha = 0.85f) else colors.onSurfaceVariant, maxLines = 2)
             }
         }
     }

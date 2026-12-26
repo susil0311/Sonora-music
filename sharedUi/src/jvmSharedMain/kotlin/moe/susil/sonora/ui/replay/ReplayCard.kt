@@ -1,6 +1,8 @@
 package moe.susil.sonora.ui.replay
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import moe.susil.sonora.ui.theme.brutalistHardShadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -100,11 +102,16 @@ fun ReplayCreditCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = rememberArtworkColors(artworkUrl)
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val scheme = MaterialTheme.colorScheme
+    val shape = if (tokens.isBrutalist) tokens.cardShape else CardShape
     Box(
         modifier = modifier
             .aspectRatio(CARD_RATIO)
-            .shadow(16.dp, CardShape, clip = false)
-            .clip(CardShape)
+            .then(if (tokens.isBrutalist) Modifier.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(scheme.background), tokens.cardRadius)
+                else Modifier.shadow(16.dp, CardShape, clip = false))
+            .clip(shape)
+            .then(if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, scheme.outline, shape) else Modifier)
             .clickable(onClick = onClick),
     ) {
         MeshGradientBackground(
@@ -136,7 +143,7 @@ fun ReplayCreditCard(
             // a card and an advert.
             Row(verticalAlignment = Alignment.Top) {
                 Text(
-                    text = stringResource(Res.string.your_listening_experience).uppercase(Locale.getDefault()),
+                    text = stringResource(Res.string.your_listening_experience).let { if (tokens.isBrutalist) it else it.uppercase(Locale.getDefault()) },
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.W700,
                     letterSpacing = 1.4.sp,
@@ -182,8 +189,8 @@ fun ReplayCreditCard(
                 Text(
                     text = value,
                     style = MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 27.sp,
-                        lineHeight = 30.sp,
+                        fontSize = if (tokens.isBrutalist) 30.sp else 27.sp,
+                        lineHeight = if (tokens.isBrutalist) 34.sp else 30.sp,
                         fontWeight = FontWeight.W800,
                         brush = PolishedInk,
                         shadow = EmbossShadow,

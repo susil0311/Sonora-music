@@ -520,7 +520,7 @@ private fun SongRowContent(
     )
     val activeBackground by animateColorAsState(
         targetValue = when {
-            isActiveRow && tokens.isBrutalist -> accent.copy(alpha = 0.22f)
+            isActiveRow && tokens.isBrutalist -> tokens.brutalistCardFillAt(0, scheme.background)
             isActiveRow -> activeTint.copy(alpha = 0.14f)
             tokens.isBrutalist -> scheme.surface
             else -> Color.Transparent
@@ -548,7 +548,7 @@ private fun SongRowContent(
             .then(
                 if (tokens.isBrutalist) {
                     Modifier.border(
-                        width = if (isActiveRow) tokens.borderWidth else 1.5.dp,
+                        width = if (isActiveRow) tokens.borderWidth else 1.dp,
                         color = if (isActiveRow) accent else scheme.outline,
                         shape = rowShape,
                     )
@@ -686,7 +686,7 @@ private fun SongRowContent(
         }
         // Same sheet the long-press opens, for anyone who doesn't think to hold.
         if (onMore != null && !matching && !unavailable) {
-            RowMoreButton(onClick = onMore, tint = subtitleColor)
+            RowMoreButton(onClick = onMore, tint = subtitleColor, keepWithinRow = tokens.isBrutalist)
         }
     }
 }

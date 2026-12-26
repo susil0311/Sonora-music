@@ -196,7 +196,7 @@ fun LibraryScreen(
                 item(key = "library-title") {
                     Text(
                         text = stringResource(Res.string.library),
-                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = if (moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist) FontWeight.ExtraBold else FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
                             .semantics { heading() },
@@ -357,19 +357,15 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
         if (listLinks.isNotEmpty()) {
             val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
             val shape = tokens.cardShape
-            val shadowColor = tokens.shadowColor(colors.background)
             val borderColor = if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = .75f)
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .let { mod ->
-                        if (tokens.isBrutalist) {
-                            mod.brutalistHardShadow(tokens.hardShadowOffset, shadowColor, tokens.cardRadius)
-                        } else mod
-                    }
-                    .clip(shape)
-                    .background(colors.surfaceContainerLow)
-                    .border(tokens.borderWidth, borderColor, shape),
+                    .then(if (tokens.isBrutalist) Modifier else Modifier
+                        .clip(shape)
+                        .background(colors.surfaceContainerLow)
+                        .border(tokens.borderWidth, borderColor, shape)),
+                verticalArrangement = if (tokens.isBrutalist) Arrangement.spacedBy(7.dp) else Arrangement.Top,
             ) {
                 listLinks.forEachIndexed { index, link ->
                     val iconTint = libraryLinkAccent(link.item.browseId, colors.primary, dark)
@@ -381,6 +377,9 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
+                            .then(if (tokens.isBrutalist) Modifier.clip(shape)
+                                .background(colors.surface)
+                                .border(1.dp, borderColor, shape) else Modifier)
                             .clickable { haptics.play(Haptic.Tap); onClick(link.item) }
                             .padding(horizontal = 14.dp, vertical = 9.dp),
                     ) {
@@ -395,7 +394,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                         }
                         Spacer(Modifier.width(13.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(link.item.title, style = MaterialTheme.typography.titleMedium,
+                            Text(link.item.title, style = if (tokens.isBrutalist) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.titleMedium,
                                 color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             if (link.item.subtitle.isNotBlank()) {
                                 Text(link.item.subtitle, style = MaterialTheme.typography.bodyMedium,
@@ -405,7 +404,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                         Icon(SonoraIcons.ChevronRight, contentDescription = null,
                             tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
-                    if (index < listLinks.lastIndex) HorizontalDivider(
+                    if (index < listLinks.lastIndex && !tokens.isBrutalist) HorizontalDivider(
                         modifier = Modifier.padding(start = 65.dp, end = 14.dp),
                         thickness = if (tokens.isBrutalist) 1.dp else 0.5.dp,
                         color = if (tokens.isBrutalist) colors.outline.copy(alpha = 0.35f) else colors.outlineVariant.copy(alpha = 0.55f),
@@ -434,12 +433,12 @@ private fun LibraryBentoTile(
     val cardFill = if (tokens.isBrutalist) tokens.brutalistCardFillAt(colorIndex, colors.background) else colors.surfaceContainerLow
     val borderColor = if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = 0.65f)
     val iconBg = when {
-        tokens.isBrutalist -> accent
+        tokens.isBrutalist -> if (dark) accent else cardFill
         link.logo != null -> colors.surfaceContainerHigh
         else -> accent.copy(alpha = if (dark) 0.18f else 0.12f)
     }
     val iconTint = if (tokens.isBrutalist) {
-        tokens.brutalistOnAccent(accent)
+        tokens.brutalistOnAccent(iconBg)
     } else accent
     Column(
         modifier = modifier
@@ -502,7 +501,7 @@ private fun LibraryBentoTile(
                     )
                 }
             }
-            Icon(
+            if (!tokens.isBrutalist) Icon(
                 SonoraIcons.ChevronRight,
                 contentDescription = null,
                 tint = colors.onSurfaceVariant.copy(alpha = 0.7f),
@@ -510,22 +509,29 @@ private fun LibraryBentoTile(
             )
         }
         Spacer(Modifier.height(10.dp))
-        Column {
-            Text(
-                text = link.item.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (link.item.subtitle.isNotBlank()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = link.item.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
+                    text = link.item.title,
+                    style = if (tokens.isBrutalist) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface,
+                    maxLines = if (tokens.isBrutalist) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (link.item.subtitle.isNotBlank()) {
+                    Text(
+                        text = link.item.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (tokens.isBrutalist) {
+                Spacer(Modifier.width(6.dp))
+                Icon(SonoraIcons.ChevronRight, contentDescription = null,
+                    tint = colors.onSurface, modifier = Modifier.size(18.dp))
             }
         }
     }
