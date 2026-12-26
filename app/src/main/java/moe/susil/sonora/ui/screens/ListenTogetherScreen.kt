@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.haptics.Haptic
 import androidx.compose.animation.core.snap
@@ -1112,7 +1115,7 @@ private fun NowPlayingInTheParty(state: ListenTogether.State, accent: Color, pri
         } while (true)
     }
 
-    val nothingPlaying = stringResource(R.string.listen_together_nothing_playing)
+    val nothingPlaying = voiceText(VoiceLine.LISTEN_TOGETHER_NOTHING_PLAYING, stringResource(R.string.listen_together_nothing_playing))
 
     PartyHero(
         state = state,

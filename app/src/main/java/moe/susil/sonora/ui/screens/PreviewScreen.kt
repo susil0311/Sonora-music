@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -562,8 +565,8 @@ fun PreviewScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(R.string.preview_empty), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.preview_empty_hint), color = Color.White.copy(alpha = 0.68f), fontSize = 13.sp)
+                Text(voiceText(VoiceLine.PREVIEW_EMPTY, stringResource(R.string.preview_empty)), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(voiceText(VoiceLine.PREVIEW_EMPTY_HINT, stringResource(R.string.preview_empty_hint)), color = Color.White.copy(alpha = 0.68f), fontSize = 13.sp)
             }
         }
 

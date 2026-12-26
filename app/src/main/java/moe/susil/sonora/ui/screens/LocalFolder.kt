@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -299,13 +302,13 @@ internal fun LazyListScope.localFolderItems(
         item(key = "folder-empty") {
             MessageState(
                 if (query.isNotBlank()) {
-                    stringResource(R.string.nothing_matches, query)
+                    voiceText(VoiceLine.NOTHING_MATCHES, stringResource(R.string.nothing_matches, query), query)
                 } else if (state.tab == LocalFolderTab.ALBUMS) {
                     stringResource(R.string.no_local_albums)
                 } else if (state.tab == LocalFolderTab.FOLDERS) {
                     stringResource(R.string.no_local_folders)
                 } else {
-                    stringResource(R.string.no_tracks_here)
+                    voiceText(VoiceLine.NO_TRACKS_HERE, stringResource(R.string.no_tracks_here))
                 },
             )
         }

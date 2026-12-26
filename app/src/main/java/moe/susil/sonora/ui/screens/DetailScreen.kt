@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.components.trackArtSize
 import android.os.Build
@@ -868,12 +871,12 @@ fun DetailScreen(
                     val numbered = page.type == BrowseType.ALBUM
                     if (isPlaylist && state.data.isEmpty()) {
                         item(key = "empty-playlist") {
-                            MessageState(stringResource(R.string.no_tracks_here))
+                            MessageState(voiceText(VoiceLine.NO_TRACKS_HERE, stringResource(R.string.no_tracks_here)))
                         }
                     } else if (matches.isEmpty() && state.data.isNotEmpty()) {
                         item(key = "no-matches") {
                             MessageState(
-                                stringResource(R.string.nothing_matches, query),
+                                voiceText(VoiceLine.NOTHING_MATCHES, stringResource(R.string.nothing_matches, query), query),
                                 actionLabel = stringResource(R.string.release_reset),
                                 onAction = reset,
                             )

@@ -1,0 +1,9 @@
+<resources>
+    <string name="voice_title">App personality</string>
+    <string name="voice_description">Choose how Sonora greets you and talks about music.</string>
+    <string name="voice_english">Personality styles apply in English. Other languages keep their translations.</string>
+    <string name="voice_classic">Classic</string>
+    <string name="voice_playful">Playful</string>
+    <string name="voice_meme">Meme</string>
+    <string name="voice_flirty">Flirty</string>
+</resources>

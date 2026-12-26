@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import moe.susil.sonora.ui.components.PAGE_GUTTER
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.border
@@ -1643,6 +1646,8 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
+            val voiceTitle = stringResource(R.string.voice_title)
+            row(voiceTitle, "voice", "tone", "classic", "playful", "meme", "flirty") { VoiceSetting() }
             val designStyleTitle = stringResource(R.string.appearance_design_style)
             row(designStyleTitle, "brutalist", "industrial", "midnight", "sharp", "teenage engineering", "style") {
                 SettingsRow(
@@ -2991,7 +2996,7 @@ fun SettingsScreen(
         // Read after every group above has had its turn at the query, which is
         // what makes this an accurate "nothing here" rather than a guess.
         if (searching && !search.anyMatch) {
-            MessageState(stringResource(R.string.settings_search_empty, effectiveSearchQuery))
+            MessageState(voiceText(VoiceLine.SETTINGS_SEARCH_EMPTY, stringResource(R.string.settings_search_empty, effectiveSearchQuery), effectiveSearchQuery))
         }
 
         if (section == null && !searching) {

@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.theme.rememberArtworkAccent
 import androidx.compose.foundation.shape.CircleShape
@@ -399,7 +402,7 @@ fun HomeScreen(
                         recentlyPlayedSkeleton()
                     }
                     if (chipFeed && state.data.isEmpty()) {
-                        item { MessageState(stringResource(Res.string.home_chip_empty)) }
+                        item { MessageState(voiceText(VoiceLine.HOME_CHIP_EMPTY, stringResource(Res.string.home_chip_empty))) }
                     }
                     // A chip's feed is YouTube's category page: the page's own
                     // rows step aside, and the listener's Home order is not
@@ -427,7 +430,7 @@ fun HomeScreen(
                             MessageState(stringResource(Res.string.hq_failed), actionLabel = stringResource(Res.string.retry), onAction = retryPage)
                         } else if (loadingMore) feedMoreSkeleton()
                         else if (!chipFeed && state.data.isEmpty() && !recentlyPlayedLoading && !topPicksLoading) {
-                            item { MessageState(stringResource(Res.string.hq_empty), actionLabel = stringResource(Res.string.retry), onAction = onRetry) }
+                            item { MessageState(voiceText(VoiceLine.HQ_EMPTY, stringResource(Res.string.hq_empty)), actionLabel = stringResource(Res.string.retry), onAction = onRetry) }
                         }
                 }
             }
@@ -991,8 +994,20 @@ private fun HomeGreeting(
             else -> Res.array.greetings_night
         },
     )
-    val greeting = greetings[Math.floorMod(seed, greetings.size)]
-    val namedTemplate = stringResource(Res.string.greeting_named, greeting, "__NAME__\u00A0♡")
+    val greeting = voiceText(
+        when (hour) {
+            in 5..11 -> VoiceLine.MORNING
+            in 12..16 -> VoiceLine.AFTERNOON
+            in 17..21 -> VoiceLine.EVENING
+            else -> VoiceLine.NIGHT
+        },
+        greetings[Math.floorMod(seed, greetings.size)],
+    )
+    val suffix = when (moe.susil.sonora.ui.personality.LocalVoice.current) {
+        null, moe.susil.sonora.ui.personality.Voice.FLIRTY -> "\u00A0♡"
+        else -> ""
+    }
+    val namedTemplate = stringResource(Res.string.greeting_named, greeting, "__NAME__" + suffix)
     fun styledGreeting(name: String?): AnnotatedString {
         if (name == null) return AnnotatedString(greeting)
         val start = namedTemplate.indexOf("__NAME__")
@@ -1006,7 +1021,14 @@ private fun HomeGreeting(
         }.toAnnotatedString()
     }
     val lines = stringArrayResource(Res.array.home_quotes)
-    val line = lines[Math.floorMod(seed * 7 + 3, lines.size)]
+    val line = voiceText(
+        when (Math.floorMod(seed, 3)) {
+            0 -> VoiceLine.QUOTE1
+            1 -> VoiceLine.QUOTE2
+            else -> VoiceLine.QUOTE3
+        },
+        lines[Math.floorMod(seed * 7 + 3, lines.size)],
+    )
     val textMeasurer = rememberTextMeasurer()
 
     BoxWithConstraints(

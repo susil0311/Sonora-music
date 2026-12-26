@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.replay
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -633,7 +636,7 @@ private fun EmptyReplay(period: ReplayPeriod, dark: Boolean) {
             text = when (period) {
                 ReplayPeriod.THIS_WEEK -> stringResource(R.string.not_enough_this_week)
                 ReplayPeriod.THIS_MONTH -> stringResource(R.string.not_enough_this_month)
-                else -> stringResource(R.string.replay_empty_description)
+                else -> voiceText(VoiceLine.REPLAY_EMPTY_DESCRIPTION, stringResource(R.string.replay_empty_description))
             },
             style = MaterialTheme.typography.bodyMedium,
             color = emptyColor.copy(alpha = 0.6f),

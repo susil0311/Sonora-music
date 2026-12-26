@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -263,7 +266,15 @@ internal fun sessionText(id: Int): String {
         R.string.secret_mixtape_retry -> "secret_mixtape_retry"
         else -> return stringResource(id)
     }
-    return LocalSessionLabels.current[key] ?: stringResource(id)
+    val original = LocalSessionLabels.current[key] ?: stringResource(id)
+    return when (id) {
+        R.string.sessions_unlock_hint -> voiceText(VoiceLine.SESSIONS_UNLOCK_HINT, original)
+        R.string.sessions_unlock_curious -> voiceText(VoiceLine.SESSIONS_UNLOCK_CURIOUS, original)
+        R.string.sessions_unlock_intermediate -> voiceText(VoiceLine.SESSIONS_UNLOCK_INTERMEDIATE, original)
+        R.string.sessions_unlock_found -> voiceText(VoiceLine.SESSIONS_UNLOCK_FOUND, original)
+        R.string.sessions_unlock_private -> voiceText(VoiceLine.SESSIONS_UNLOCK_PRIVATE, original)
+        else -> original
+    }
 }
 
 @Composable
@@ -695,7 +706,7 @@ internal fun SecretMixtapeContent(
                         mixtape.subtitle?.takeUnless {
                             it.removeSuffix(" 👀") == "Psst... looking for the creator of Sonora?"
                         }
-                            ?: stringResource(R.string.sessions_subtitle),
+                            ?: voiceText(VoiceLine.SESSIONS_SUBTITLE, stringResource(R.string.sessions_subtitle)),
                         style = OnboardingType.ui(14),
                         color = colors.secondary,
                         modifier = Modifier.padding(top = 2.dp, bottom = 5.dp),

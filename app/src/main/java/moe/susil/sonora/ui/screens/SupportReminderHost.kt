@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -214,7 +217,7 @@ private fun SupportReminderSheet(
                     },
             )
             Text(
-                text = stringResource(R.string.support_reminder_title),
+                text = voiceText(VoiceLine.SUPPORT_REMINDER_TITLE, stringResource(R.string.support_reminder_title)),
                 style = if (tokens.isBrutalist) MaterialTheme.typography.headlineSmall.copy(
                     fontSize = 26.sp, fontWeight = FontWeight.Bold,
                 ) else OnboardingType.display(28, 34, weight = FontWeight.SemiBold),
@@ -222,7 +225,7 @@ private fun SupportReminderSheet(
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                text = stringResource(R.string.support_reminder_body),
+                text = voiceText(VoiceLine.SUPPORT_REMINDER_BODY, stringResource(R.string.support_reminder_body)),
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
                 color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -246,11 +249,7 @@ private fun SupportReminderSheet(
                     },
                     onSupport = { close(onSupport) },
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                val dismissActions: @Composable (Modifier) -> Unit = { buttonModifier ->
                     TextButton(
                         onClick = {
                             if (!closing) {
@@ -260,9 +259,9 @@ private fun SupportReminderSheet(
                         },
                         enabled = !closing,
                         colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurface),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        modifier = buttonModifier.heightIn(min = 48.dp),
                     ) {
-                        Text(stringResource(R.string.support_reminder_later), textAlign = TextAlign.Center)
+                        Text(voiceText(VoiceLine.SUPPORT_REMINDER_LATER, stringResource(R.string.support_reminder_later)), textAlign = TextAlign.Center)
                     }
                     TextButton(
                         onClick = {
@@ -273,10 +272,21 @@ private fun SupportReminderSheet(
                         },
                         enabled = !closing,
                         colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        modifier = buttonModifier.heightIn(min = 48.dp),
                     ) {
-                        Text(stringResource(R.string.support_reminder_optout), textAlign = TextAlign.Center)
+                        Text(voiceText(VoiceLine.SUPPORT_REMINDER_OPTOUT, stringResource(R.string.support_reminder_optout)), textAlign = TextAlign.Center)
                     }
+                }
+                if (moe.susil.sonora.ui.personality.LocalVoice.current == moe.susil.sonora.ui.personality.Voice.MEME ||
+                    LocalDensity.current.fontScale > 1.2f
+                ) {
+                    dismissActions(Modifier.fillMaxWidth())
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) { dismissActions(Modifier.weight(1f)) }
                 }
             }
         }
@@ -290,8 +300,8 @@ private fun SupportReminderActions(
     onStar: () -> Unit,
     onSupport: () -> Unit,
 ) {
-    val starLabel = stringResource(R.string.support_reminder_star)
-    val supportLabel = stringResource(R.string.support_reminder_donate)
+    val starLabel = voiceText(VoiceLine.SUPPORT_REMINDER_STAR, stringResource(R.string.support_reminder_star))
+    val supportLabel = voiceText(VoiceLine.SUPPORT_REMINDER_DONATE, stringResource(R.string.support_reminder_donate))
     val labelStyle = MaterialTheme.typography.labelLarge
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current

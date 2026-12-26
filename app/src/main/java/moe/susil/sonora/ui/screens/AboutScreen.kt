@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.theme.brutalistHardShadow
@@ -239,8 +242,8 @@ fun AboutScreen(
                         contentScale = ContentScale.Fit,
                     )
                 },
-                title = stringResource(R.string.about_feed_developer),
-                subtitle = stringResource(R.string.about_feed_developer_subtitle),
+                title = voiceText(VoiceLine.ABOUT_FEED_DEVELOPER, stringResource(R.string.about_feed_developer)),
+                subtitle = voiceText(VoiceLine.ABOUT_FEED_DEVELOPER_SUBTITLE, stringResource(R.string.about_feed_developer_subtitle)),
                 titleMaxLines = Int.MAX_VALUE,
                 modifier = Modifier.background(colors.secondaryContainer.copy(alpha = 0.25f)),
                 trailing = {

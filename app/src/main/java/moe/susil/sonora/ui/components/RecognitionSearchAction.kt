@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -435,7 +438,12 @@ private fun RecognitionDialog(
                     RecognitionStage.DEFERRED -> R.string.recognition_deferred
                     RecognitionStage.QUEUED -> R.string.recognition_queued
                 }
-                if (stage != RecognitionStage.FOUND) Text(stringResource(message),
+                if (stage != RecognitionStage.FOUND) Text(
+                    when (stage) {
+                        RecognitionStage.IDENTIFYING -> voiceText(VoiceLine.RECOGNITION_IDENTIFYING, stringResource(message))
+                        RecognitionStage.NO_MATCH -> voiceText(VoiceLine.RECOGNITION_NO_MATCH, stringResource(message))
+                        else -> stringResource(message)
+                    },
                     style = MaterialTheme.typography.bodyMedium, color = secondary, textAlign = TextAlign.Center)
 
                 found?.let { match ->

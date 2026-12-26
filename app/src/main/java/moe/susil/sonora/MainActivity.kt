@@ -1,5 +1,8 @@
 package moe.susil.sonora
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -569,6 +572,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
                 CompositionLocalProvider(
+                    moe.susil.sonora.ui.personality.LocalVoice provides moe.susil.sonora.ui.screens.appVoice(),
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides (liquidGlassEnabled && designStyle != moe.susil.sonora.ui.theme.DesignStyle.BRUTALIST),
                     LocalAppBackdrop provides appBackdrop,
@@ -3854,7 +3858,7 @@ private fun SonoraApp(
                                                 actionLabel = stringResource(R.string.retry),
                                                 onAction = viewModel::loadLibrary,
                                             )
-                                            is UiState.Success -> MessageState(stringResource(R.string.library_no_artists))
+                                            is UiState.Success -> MessageState(voiceText(VoiceLine.LIBRARY_NO_ARTISTS, stringResource(R.string.library_no_artists)))
                                         }
                                     }
                                 }

@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.onboarding
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
@@ -523,10 +526,10 @@ private fun NameEditorial(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.soundprint_name_title),
+                Text(voiceText(VoiceLine.SOUNDPRINT_NAME_TITLE, stringResource(R.string.soundprint_name_title)),
                     style = editorialHeading(32, 38, weight = FontWeight.SemiBold),
                     color = colors.onBackground, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-                Text(stringResource(R.string.soundprint_name_body), style = MaterialTheme.typography.bodyMedium,
+                Text(voiceText(VoiceLine.SOUNDPRINT_NAME_BODY, stringResource(R.string.soundprint_name_body)), style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             }
             OutlinedTextField(
@@ -598,7 +601,7 @@ private fun ReadyEditorial(
         ) {
             // Never wait for a network stream to show the greeting. Its entrance
             // is immediate; the single accent lands when the cue is actually audible.
-            Text(stringResource(R.string.soundprint_ready_title, name),
+            Text(voiceText(VoiceLine.SOUNDPRINT_READY_TITLE, stringResource(R.string.soundprint_ready_title, name), name),
                 style = editorialHeading(34, 40, weight = FontWeight.SemiBold),
                 color = colors.onBackground, textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() }.graphicsLayer {
@@ -609,7 +612,7 @@ private fun ReadyEditorial(
                     scaleX = 1f + (accent - 1f) * 0.4f
                     scaleY = scaleX
                 })
-            Text(stringResource(R.string.soundprint_ready_body), style = MaterialTheme.typography.bodyMedium,
+            Text(voiceText(VoiceLine.SOUNDPRINT_READY_BODY, stringResource(R.string.soundprint_ready_body)), style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
                 modifier = Modifier.graphicsLayer {
                     val p = if (reduceMotion) 1f else reveal.value
@@ -650,7 +653,7 @@ private fun ReadyEditorial(
                 }
             }
             if (cueStartedAt != null) WelcomeTrack(cue, song, controlsEnabled)
-            Text(stringResource(R.string.soundprint_card_onboarding_hint),
+            Text(voiceText(VoiceLine.SOUNDPRINT_CARD_ONBOARDING_HINT, stringResource(R.string.soundprint_card_onboarding_hint)),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             if (!signedIn) Text(stringResource(R.string.pass_optional), style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -742,13 +745,13 @@ private fun WelcomeHeadline() {
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            stringResource(R.string.soundprint_welcome_title),
+            voiceText(VoiceLine.SOUNDPRINT_WELCOME_TITLE, stringResource(R.string.soundprint_welcome_title)),
             style = editorialHeading(38, 44, weight = FontWeight.SemiBold),
             color = colors.onBackground, textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            stringResource(R.string.soundprint_welcome_body),
+            voiceText(VoiceLine.SOUNDPRINT_WELCOME_BODY, stringResource(R.string.soundprint_welcome_body)),
             style = MaterialTheme.typography.bodyLarge,
             color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
         )

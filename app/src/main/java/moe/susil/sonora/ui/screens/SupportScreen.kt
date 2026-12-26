@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -118,7 +121,7 @@ fun SupportScreen(
             Spacer(Modifier.height(26.dp))
 
             Text(
-                text = stringResource(R.string.about_feed_developer),
+                text = voiceText(VoiceLine.ABOUT_FEED_DEVELOPER, stringResource(R.string.about_feed_developer)),
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontSize = 34.sp,
                     lineHeight = 40.sp,
@@ -132,7 +135,7 @@ fun SupportScreen(
             Spacer(Modifier.height(14.dp))
 
             Text(
-                text = stringResource(R.string.about_feed_developer_subtitle),
+                text = voiceText(VoiceLine.ABOUT_FEED_DEVELOPER_SUBTITLE, stringResource(R.string.about_feed_developer_subtitle)),
                 style = MaterialTheme.typography.bodyLarge,
                 fontSize = 15.5.sp,
                 lineHeight = 22.sp,

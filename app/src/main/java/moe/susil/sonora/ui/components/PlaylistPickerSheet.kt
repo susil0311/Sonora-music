@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
@@ -236,7 +239,7 @@ fun PlaylistPickerSheet(
                     }
 
                     playlists.isEmpty() -> Text(
-                        text = stringResource(R.string.no_playlists_yet),
+                        text = voiceText(VoiceLine.NO_PLAYLISTS_YET, stringResource(R.string.no_playlists_yet)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 22.dp, vertical = 18.dp),
@@ -247,7 +250,7 @@ fun PlaylistPickerSheet(
                         val shown = rememberFilteredPlaylists(playlists, query) { it.title }
                         if (shown.isEmpty()) {
                             Text(
-                                text = stringResource(R.string.no_playlists_match, query.trim()),
+                                text = voiceText(VoiceLine.NO_PLAYLISTS_MATCH, stringResource(R.string.no_playlists_match, query.trim()), query.trim()),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 18.dp),

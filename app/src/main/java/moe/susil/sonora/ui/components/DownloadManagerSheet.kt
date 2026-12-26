@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
@@ -494,7 +497,7 @@ private fun DownloadSession.State.summary(): String {
     } else null
     val parts = listOfNotNull(waitingText, finishedText, failedText)
     return when {
-        parts.isEmpty() -> stringResource(R.string.nothing_downloading)
+        parts.isEmpty() -> voiceText(VoiceLine.NOTHING_DOWNLOADING, stringResource(R.string.nothing_downloading))
         busy -> parts.joinToString(" · ")
         failed > 0 -> parts.joinToString(" · ")
         else -> pluralStringResource(R.plurals.all_songs_downloaded, finished, finished)

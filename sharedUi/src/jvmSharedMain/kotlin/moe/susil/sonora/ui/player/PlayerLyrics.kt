@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.player
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import androidx.compose.foundation.layout.heightIn
 import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.theme.MidnightTokens
@@ -2128,14 +2131,14 @@ internal fun LyricsPanel(
                         modifier = Modifier.size(34.dp),
                     )
                     Text(
-                        text = stringResource(Res.string.no_lyrics_for_track),
+                        text = voiceText(VoiceLine.NO_LYRICS_FOR_TRACK, stringResource(Res.string.no_lyrics_for_track)),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White.copy(alpha = 0.92f),
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = stringResource(Res.string.no_lyrics_empty_hint),
+                        text = voiceText(VoiceLine.NO_LYRICS_EMPTY_HINT, stringResource(Res.string.no_lyrics_empty_hint)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.68f),
                         textAlign = TextAlign.Center,
@@ -3625,7 +3628,7 @@ internal fun rememberLyricsTranslation(
         romanizationState is LyricsTranslationUiState.SameLanguage ->
             stringResource(Res.string.lyrics_already_romanized)
         lyricsSource != null -> stringResource(Res.string.lyrics_by, lyricsSource.label)
-        lyricsUnavailable -> stringResource(Res.string.no_lyrics_found)
+        lyricsUnavailable -> voiceText(VoiceLine.NO_LYRICS_FOUND, stringResource(Res.string.no_lyrics_found))
         lyrics.isNullOrEmpty() -> loadingText
         else -> stringResource(Res.string.lyrics_saved_with_download)
     }

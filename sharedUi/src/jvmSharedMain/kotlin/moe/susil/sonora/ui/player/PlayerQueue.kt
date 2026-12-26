@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.player
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.ui.components.trackArtSize
@@ -710,9 +713,9 @@ internal fun InlineQueue(
                     RepeatModes.ONE -> Res.string.queue_from_autoplay_repeat_one
                     else -> Res.string.queue_from_autoplay
                 })
-                null -> stringResource(if (nowPlaying != null && headerAutoplayEnabled && headerRepeatMode == RepeatModes.ALL) {
-                    Res.string.queue_from_autoplay_repeat_all
-                } else Res.string.queue_is_empty)
+                null -> if (nowPlaying != null && headerAutoplayEnabled && headerRepeatMode == RepeatModes.ALL) {
+                    stringResource(Res.string.queue_from_autoplay_repeat_all)
+                } else voiceText(VoiceLine.QUEUE_IS_EMPTY, stringResource(Res.string.queue_is_empty))
             }
             QueueSourceHeading(
                 source = retainVisibleHeading(source, visible),
@@ -1321,9 +1324,8 @@ private fun StandaloneAutoplayHeading(
                 QueueHeadingText(stringResource(Res.string.autoplay), width, MaterialTheme.typography.titleMedium,
                     Color.White, reduceAnimation)
                 QueueHeadingText(
-                    text = stringResource(
-                        if (hasTracks) Res.string.autoplay_queue_description else Res.string.autoplay_empty_description,
-                    ),
+                    text = if (hasTracks) stringResource(Res.string.autoplay_queue_description)
+                        else voiceText(VoiceLine.AUTOPLAY_EMPTY_DESCRIPTION, stringResource(Res.string.autoplay_empty_description)),
                     width = width,
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.55f),

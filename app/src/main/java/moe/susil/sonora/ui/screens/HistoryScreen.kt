@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import moe.susil.sonora.R
 
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,7 +70,7 @@ fun HistoryScreen(
                 if (songs.isEmpty()) {
                     item(key = "history:empty") {
                         MessageState(
-                            message = stringResource(R.string.history_empty),
+                            message = voiceText(VoiceLine.HISTORY_EMPTY, stringResource(R.string.history_empty)),
                             actionLabel = stringResource(R.string.home),
                             onAction = onOpenHome,
                         )

@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -313,7 +316,7 @@ fun SpotifyLibraryScreen(
                 if (loaded && !loading && !refreshing && error == null && playlists.isEmpty()) {
                     item(key = "empty-account") {
                         MessageState(
-                            message = stringResource(R.string.spotify_library_empty),
+                            message = voiceText(VoiceLine.SPOTIFY_LIBRARY_EMPTY, stringResource(R.string.spotify_library_empty)),
                             actionLabel = stringResource(R.string.retry),
                             onAction = { reloadKey++ },
                         )

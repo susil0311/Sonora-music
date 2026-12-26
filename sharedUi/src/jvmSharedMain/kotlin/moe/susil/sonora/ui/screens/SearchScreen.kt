@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.ui.components.trackArtSize
@@ -354,7 +357,7 @@ fun SearchScreen(
                         }
                     }
                     if (history.isEmpty()) {
-                        item(key = "search:idle-empty") { MessageState(stringResource(Res.string.search_empty)) }
+                        item(key = "search:idle-empty") { MessageState(voiceText(VoiceLine.SEARCH_EMPTY, stringResource(Res.string.search_empty))) }
                     } else {
                         recentSearches(
                             history = history,
@@ -379,7 +382,7 @@ fun SearchScreen(
                 results is UiState.Success -> {
                     if (resultRows.isEmpty()) {
                         item(key = "search:no-matches") {
-                            MessageState(stringResource(Res.string.search_no_matches))
+                            MessageState(voiceText(VoiceLine.SEARCH_NO_MATCHES, stringResource(Res.string.search_no_matches)))
                         }
                     }
                     if (filter == SearchFilter.ALL && topResult != null) {
@@ -544,7 +547,8 @@ private fun LazyListScope.librarySearchResults(
             recentAddonSearches(addonHistory, onAddonHistoryClick, onAddonHistoryRemove, onAddonHistoryClear)
         } else item(key = "library:empty") {
             MessageState(
-                stringResource(if (addons) Res.string.search_addons_empty else Res.string.search_library_empty),
+                if (addons) voiceText(VoiceLine.SEARCH_ADDONS_EMPTY, stringResource(Res.string.search_addons_empty))
+                else voiceText(VoiceLine.SEARCH_LIBRARY_EMPTY, stringResource(Res.string.search_library_empty)),
             )
         }
         UiState.Loading -> songListSkeleton(keyPrefix = "skeleton:search:library")
@@ -555,9 +559,9 @@ private fun LazyListScope.librarySearchResults(
             item(key = "library:no-match") {
                 MessageState(
                     if (addons) {
-                        stringResource(Res.string.search_addons_no_results, query)
+                        voiceText(VoiceLine.SEARCH_ADDONS_NO_RESULTS, stringResource(Res.string.search_addons_no_results, query), query)
                     } else {
-                        stringResource(Res.string.search_library_no_results, query)
+                        voiceText(VoiceLine.SEARCH_LIBRARY_NO_RESULTS, stringResource(Res.string.search_library_no_results, query), query)
                     },
                 )
             }

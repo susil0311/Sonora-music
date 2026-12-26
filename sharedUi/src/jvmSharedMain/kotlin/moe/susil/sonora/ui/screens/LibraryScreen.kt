@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
+
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
@@ -764,7 +767,7 @@ fun LibraryGridPage(
             }
             if (playlists && ordered.isEmpty() && canCreate && pins == null) {
                 item(key = "first-playlist-hint", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(stringResource(Res.string.library_first_playlist_hint),
+                    Text(voiceText(VoiceLine.LIBRARY_FIRST_PLAYLIST_HINT, stringResource(Res.string.library_first_playlist_hint)),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = if (gridView) 0.dp else PAGE_GUTTER, vertical = 8.dp),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -790,7 +793,7 @@ fun LibraryGridPage(
                 item(key = "no-matches", span = { GridItemSpan(maxLineSpan) }) { LibraryNoMatches(query) }
             } else if (visible.isEmpty() && playlists && !canCreate) {
                 item(key = "empty-playlists", span = { GridItemSpan(maxLineSpan) }) {
-                    MessageState(stringResource(Res.string.no_playlists_in_filter))
+                    MessageState(voiceText(VoiceLine.NO_PLAYLISTS_IN_FILTER, stringResource(Res.string.no_playlists_in_filter)))
                 }
             }
             items(visible.size, key = { cardKeys[it] }) { index ->
@@ -1091,7 +1094,7 @@ private fun LibraryNoMatches(query: String) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
     ) {
         Text(
-            text = stringResource(Res.string.library_page_search_no_matches, query.trim()),
+            text = voiceText(VoiceLine.LIBRARY_PAGE_SEARCH_NO_MATCHES, stringResource(Res.string.library_page_search_no_matches, query.trim()), query.trim()),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
@@ -1099,7 +1102,7 @@ private fun LibraryNoMatches(query: String) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = stringResource(Res.string.library_page_search_no_matches_hint),
+            text = voiceText(VoiceLine.LIBRARY_PAGE_SEARCH_NO_MATCHES_HINT, stringResource(Res.string.library_page_search_no_matches_hint)),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
