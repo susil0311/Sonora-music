@@ -87,10 +87,12 @@ fun HomeDialSection(
     Column(modifier = modifier.fillMaxWidth()) {
         if (showSpeedDial && speedEntries.size >= 3) {
             Text(
-                text = if (tokens.isBrutalist) speedDialTitle.uppercase() else speedDialTitle,
+                text = speedDialTitle,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
-                    letterSpacing = if (tokens.isBrutalist) 0.9.sp else (-0.2).sp,
+                    fontWeight = if (tokens.isBrutalist) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    fontSize = if (tokens.isBrutalist) 19.sp else MaterialTheme.typography.titleMedium.fontSize,
+                    lineHeight = if (tokens.isBrutalist) 25.sp else MaterialTheme.typography.titleMedium.lineHeight,
+                    letterSpacing = (-0.2).sp,
                 ),
                 color = colors.onBackground,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
@@ -132,10 +134,12 @@ fun HomeDialSection(
         if (artists.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
             Text(
-                text = if (tokens.isBrutalist) artistsTitle.uppercase() else artistsTitle,
+                text = artistsTitle,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
-                    letterSpacing = if (tokens.isBrutalist) 0.9.sp else (-0.2).sp,
+                    fontWeight = if (tokens.isBrutalist) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    fontSize = if (tokens.isBrutalist) 19.sp else MaterialTheme.typography.titleMedium.fontSize,
+                    lineHeight = if (tokens.isBrutalist) 25.sp else MaterialTheme.typography.titleMedium.lineHeight,
+                    letterSpacing = (-0.2).sp,
                 ),
                 color = colors.onBackground,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),

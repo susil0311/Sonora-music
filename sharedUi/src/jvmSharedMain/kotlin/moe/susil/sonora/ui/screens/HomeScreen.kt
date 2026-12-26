@@ -525,7 +525,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .clip(chipShape)
+            .then(if (tokens.isBrutalist) Modifier else Modifier.clip(chipShape))
             .semantics { this.selected = selected }
             .clickable(
                 interactionSource = interaction,
@@ -538,9 +538,9 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
         Row(
             modifier = Modifier
                 .let { mod ->
-                    if (tokens.isBrutalist && selected) {
+                    if (tokens.isBrutalist) {
                         mod.brutalistKeycap(
-                            offset = 2.dp,
+                            offset = if (selected) 2.dp else 1.dp,
                             color = tokens.shadowColor(colors.background),
                             cornerRadius = tokens.fieldRadius,
                             pressed = pressed,
@@ -555,7 +555,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (selected) {
+            if (selected && !tokens.isBrutalist) {
                 Box(
                     Modifier
                         .size(6.dp)
@@ -563,7 +563,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
                 )
             }
             Text(
-                text = if (tokens.isBrutalist) title.uppercase() else title,
+                text = title,
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontSize = 13.sp,
                     fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.W600,
@@ -768,9 +768,9 @@ private fun RecentSectionHeader(title: String) {
             .fillMaxWidth(),
     ) {
         Text(
-            text = if (tokens.isBrutalist) title.uppercase() else title,
+            text = title,
             style = if (tokens.isBrutalist) {
-                largeSectionTitleStyle().copy(fontWeight = FontWeight.Bold)
+                largeSectionTitleStyle().copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp)
             } else {
                 largeSectionTitleStyle()
             },
@@ -827,22 +827,27 @@ fun CompactTrackRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (tokens.isBrutalist) Modifier.padding(vertical = 3.dp) else Modifier)
             .pressScale(interaction, targetScale = 0.985f)
             .clip(shape)
             .background(
                 when {
-                    isCurrent && tokens.isBrutalist -> accent.copy(alpha = 0.16f)
+                    isCurrent && tokens.isBrutalist -> tokens.brutalistCardFillAt(0, colors.background)
+                    tokens.isBrutalist -> colors.surface
                     isCurrent -> colors.primary.copy(alpha = 0.08f)
                     else -> Color.Transparent
                 },
             )
             .then(
-                if (isCurrent && tokens.isBrutalist) Modifier.border(tokens.borderWidth, accent, shape)
-                else Modifier,
+                if (tokens.isBrutalist) Modifier.border(
+                    if (isCurrent) tokens.borderWidth else 1.dp,
+                    if (isCurrent) accent else colors.outline,
+                    shape,
+                ) else Modifier,
             )
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress, interactionSource = interaction)
             .contextClick(onLongPress)
-            .padding(vertical = 4.dp),
+            .padding(horizontal = if (tokens.isBrutalist) 6.dp else 0.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.trackArtSize(48.dp, isVideo)) {
@@ -865,8 +870,9 @@ fun CompactTrackRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isCurrent) colors.primary else colors.onBackground,
+                style = if (tokens.isBrutalist) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                    else MaterialTheme.typography.titleMedium,
+                color = if (tokens.isBrutalist) colors.onSurface else if (isCurrent) colors.primary else colors.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -963,11 +969,13 @@ private fun HomeGreeting(
     family: FontFamily?,
     modifier: Modifier,
 ) {
+    val paperStyle = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
     val greetingStyle = MaterialTheme.typography.headlineMedium.copy(
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        fontFamily = family ?: MaterialTheme.typography.headlineMedium.fontFamily,
-        fontWeight = if (family == null) FontWeight.Bold else FontWeight.Medium,
+        fontSize = if (paperStyle) 27.sp else 24.sp,
+        lineHeight = if (paperStyle) 34.sp else 30.sp,
+        fontFamily = if (paperStyle) MaterialTheme.typography.headlineMedium.fontFamily
+            else family ?: MaterialTheme.typography.headlineMedium.fontFamily,
+        fontWeight = if (paperStyle) FontWeight.ExtraBold else if (family == null) FontWeight.Bold else FontWeight.Medium,
     )
     val greetings = stringArrayResource(
         when (hour) {
@@ -983,7 +991,7 @@ private fun HomeGreeting(
         if (name == null) return AnnotatedString(greeting)
         val start = namedTemplate.indexOf("__NAME__")
         val text = namedTemplate.replace("__NAME__", name)
-        if (family == null || start < 0) return AnnotatedString(text)
+        if (paperStyle || family == null || start < 0) return AnnotatedString(text)
         return AnnotatedString.Builder(text).apply {
             addStyle(
                 SpanStyle(fontWeight = FontWeight.SemiBold, fontStyle = FontStyle.Italic),
@@ -1040,7 +1048,7 @@ internal fun SectionHeader(
 ) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val displayTitle = localizeShelfTitle(title).let { if (tokens.isBrutalist) it.uppercase() else it }
+    val displayTitle = localizeShelfTitle(title)
     val displaySubtitle = localizeShelfSubtitle(subtitle)
     val baseTitleStyle = if (large) largeSectionTitleStyle() else MaterialTheme.typography.titleMedium
     Row(
@@ -1058,8 +1066,8 @@ internal fun SectionHeader(
                 modifier = Modifier.semantics { heading() },
                 style = if (tokens.isBrutalist) {
                     baseTitleStyle.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.2).sp,
                     )
                 } else baseTitleStyle,
                 color = colors.onBackground,

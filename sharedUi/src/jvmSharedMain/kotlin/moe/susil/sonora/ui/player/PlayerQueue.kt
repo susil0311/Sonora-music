@@ -1142,8 +1142,8 @@ private fun QueueSourceHeading(
                     text = stringResource(Res.string.queue_continue_playing),
                     width = width,
                     // The title's weight at the subtitle's size, so the two read as one block.
-                    style = if (industrial) MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
+                    style = if (industrial) MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.ExtraBold,
                     ) else MaterialTheme.typography.titleLarge.copy(
                         fontSize = MaterialTheme.typography.bodyMedium.fontSize,
                         lineHeight = MaterialTheme.typography.bodyMedium.lineHeight,
@@ -1200,6 +1200,7 @@ private fun QueueSectionHeadingActions(
 
 @Composable
 private fun QueueSelectButton(locked: Boolean, onSelect: () -> Unit, interactive: Boolean = true) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     Box(
         modifier = Modifier.widthIn(max = 88.dp).heightIn(min = 48.dp)
             .clip(RoundedCornerShape(percent = 50))
@@ -1210,9 +1211,12 @@ private fun QueueSelectButton(locked: Boolean, onSelect: () -> Unit, interactive
         Text(
             text = stringResource(Res.string.queue_select),
             style = MaterialTheme.typography.labelLarge,
-            color = Color.White.copy(alpha = if (locked) 0.25f else 0.75f),
+            color = Color.White.copy(alpha = if (locked) 0.25f else if (tokens.isBrutalist) 0.90f else 0.75f),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = if (tokens.isBrutalist) Modifier
+                .border(1.dp, IndustrialPlayerStyle.rim.copy(alpha = if (locked) 0.35f else 1f), tokens.fieldShape)
+                .padding(horizontal = 7.dp, vertical = 4.dp) else Modifier,
         )
     }
 }
@@ -1677,12 +1681,14 @@ private fun InlineQueueRow(
             .background(when {
                 lifted -> if (industrial) IndustrialPlayerStyle.key else Color.White.copy(alpha = 0.10f)
                 selectionChecked == true -> if (industrial) IndustrialPlayerStyle.key else Color.White.copy(alpha = 0.13f)
-                industrial -> if (preview) IndustrialPlayerStyle.panel else IndustrialPlayerStyle.queuePanel
+                industrial -> if (preview) IndustrialPlayerStyle.panel
+                    else if (tokens.pureBlackQueue) IndustrialPlayerStyle.amoledQueuePanel
+                    else IndustrialPlayerStyle.queuePanel
                 else -> Color.Transparent
             })
             .then(
                 when {
-                    selectionChecked == true && industrial -> Modifier.border(tokens.borderWidth, IndustrialPlayerStyle.signal, rowShape)
+                    selectionChecked == true && industrial -> Modifier.border(tokens.borderWidth, IndustrialPlayerStyle.queueAccent, rowShape)
                     selectionChecked == true -> Modifier.border(1.dp, Color.White.copy(alpha = 0.36f), rowShape)
                     lifted && industrial -> Modifier.border(tokens.borderWidth, IndustrialPlayerStyle.ink, rowShape)
                     industrial -> Modifier.border(1.dp, IndustrialPlayerStyle.rim, rowShape)
@@ -1709,7 +1715,7 @@ private fun InlineQueueRow(
                 // The album-driven player stays dark even when the app is light.
                 colors = if (industrial) {
                     CheckboxDefaults.colors(
-                        checkedColor = IndustrialPlayerStyle.signal,
+                        checkedColor = IndustrialPlayerStyle.queueAccent,
                         uncheckedColor = IndustrialPlayerStyle.secondaryInk,
                         checkmarkColor = IndustrialPlayerStyle.shadow,
                         disabledCheckedColor = IndustrialPlayerStyle.secondaryInk.copy(alpha = 0.38f),
@@ -1737,7 +1743,7 @@ private fun InlineQueueRow(
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
                 song = song,
-                style = if (industrial) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                style = if (industrial) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     else MaterialTheme.typography.titleMedium,
                 color = if (industrial) IndustrialPlayerStyle.ink else Color.White.copy(alpha = 0.92f),
             )

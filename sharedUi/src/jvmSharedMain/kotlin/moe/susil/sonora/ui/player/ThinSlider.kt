@@ -37,6 +37,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -110,7 +111,7 @@ fun ThinSlider(
      */
     vibrant: Boolean = false,
     reduceMotion: Boolean = false,
-    /** On the Brutalist seek rail only: regular duration marks and a playhead. */
+    /** On the Brutalist seek rail: a clean progress line with a round playhead. */
     industrialTicks: Boolean = false,
     /** A secondary rail, e.g. volume, retains its touch area but draws less chrome. */
     industrialCompact: Boolean = false,
@@ -217,18 +218,25 @@ fun ThinSlider(
         contentAlignment = Alignment.Center,
     ) {
         val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
-        val trackHeight = if (tokens.isBrutalist) {
-            maxOf(height, if (industrialCompact) 5.dp else 10.dp)
-        } else height
+        val slimIndustrial = tokens.isBrutalist && (industrialTicks || industrialCompact)
+        val trackHeight = if (tokens.isBrutalist) maxOf(height, 10.dp) else height
+        // Keep the same pointer region; only the visible rail is reduced.
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .height(trackHeight)
                 .vibrantChrome(vibrant && !tokens.isBrutalist),
         ) {
-            val radius = if (tokens.isBrutalist) CornerRadius(4.dp.toPx()) else CornerRadius(size.height / 2f)
+            val railHeight = if (slimIndustrial) minOf(size.height, (if (dragging) 6.dp else 4.dp).toPx()) else size.height
+            val railSize = Size(size.width, railHeight)
+            val railTop = (size.height - railHeight) / 2f
+            val railOrigin = Offset(0f, railTop)
+            val radius = if (tokens.isBrutalist && !slimIndustrial) CornerRadius(4.dp.toPx()) else CornerRadius(railHeight / 2f)
             drawRoundRect(
-                color = if (tokens.isBrutalist) Color(0xFF1A1A1A) else inactiveColor,
+                color = if (slimIndustrial) IndustrialPlayerStyle.rim.copy(alpha = 0.80f)
+                    else if (tokens.isBrutalist) Color(0xFF1A1A1A) else inactiveColor,
+                topLeft = railOrigin,
+                size = railSize,
                 cornerRadius = radius,
             )
             // Between the two track colours, and drawn *under* the played fill:
@@ -265,7 +273,8 @@ fun ThinSlider(
                             startX = from,
                             endX = to,
                         ),
-                        size = size,
+                        topLeft = railOrigin,
+                        size = railSize,
                         cornerRadius = radius,
                     )
                 }
@@ -289,49 +298,34 @@ fun ThinSlider(
                 drawRoundRect(
                     color = if (tokens.isBrutalist) tokens.accentDark.copy(alpha = if (dragging) 1f else alpha.coerceAtLeast(0.85f))
                     else activeColor.copy(alpha = alpha),
+                    topLeft = railOrigin,
                     size = Size(
-                        filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width),
-                        size.height,
+                        filled.coerceAtLeast(railHeight * fillFactor).coerceAtMost(size.width),
+                        railHeight,
                     ),
                     cornerRadius = radius,
                 )
             }
-            if (tokens.isBrutalist && industrialTicks && !sheenVisible && cover < 0.01f &&
-                size.width > 24.dp.toPx() && size.height > 4.dp.toPx()
-            ) {
-                // Quarter-duration marks, not a simulated audio waveform.
-                val inset = 2.dp.toPx()
-                for (step in 1..3) {
-                    val fractionAtMark = step / 4f
-                    val x = size.width * fractionAtMark
-                    drawLine(
-                        color = if (fractionAtMark <= base) IndustrialPlayerStyle.shadow.copy(alpha = 0.75f)
-                            else IndustrialPlayerStyle.secondaryInk.copy(alpha = 0.65f),
-                        start = androidx.compose.ui.geometry.Offset(x, inset),
-                        end = androidx.compose.ui.geometry.Offset(x, size.height - inset),
-                        strokeWidth = 1.dp.toPx(),
+            if (slimIndustrial && !sheenVisible && cover < 0.01f) {
+                val thumbRadius = minOf(size.height / 2f, size.width / 2f,
+                    (if (industrialCompact) 3.5.dp else 4.5.dp).toPx())
+                if (thumbRadius > 0f) {
+                    drawCircle(
+                        color = IndustrialPlayerStyle.signal,
+                        radius = thumbRadius,
+                        center = Offset(
+                            (size.width * base).coerceIn(thumbRadius, size.width - thumbRadius),
+                            size.height / 2f,
+                        ),
                     )
                 }
-                val playhead = (size.width * base).coerceIn(inset, size.width - inset)
-                drawLine(
-                    // The played rail is white now. Keep its end marker dark
-                    // against the fill, and white at the unplayed zero position.
-                    color = if (base > 0f) IndustrialPlayerStyle.shadow else IndustrialPlayerStyle.ink,
-                    start = androidx.compose.ui.geometry.Offset(playhead, inset),
-                    end = androidx.compose.ui.geometry.Offset(playhead, size.height - inset),
-                    strokeWidth = 2.dp.toPx(),
-                )
             }
-            if (tokens.isBrutalist) {
+            if (tokens.isBrutalist && !slimIndustrial) {
                 drawRoundRect(
-                    color = if (industrialCompact) IndustrialPlayerStyle.rim else IndustrialPlayerStyle.ink,
+                    color = IndustrialPlayerStyle.ink,
                     cornerRadius = radius,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = (when {
-                            industrialCompact -> 1.dp
-                            industrialTicks -> 1.5.dp
-                            else -> 1.75.dp
-                        }).toPx(),
+                        width = 1.75.dp.toPx(),
                     ),
                 )
             }
@@ -354,8 +348,9 @@ fun ThinSlider(
             exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing)),
         ) {
             // Outside the dodge, so in plain white rather than its grey ink.
+            val sheenHeight = if (slimIndustrial) minOf(height, if (dragging) 6.dp else 4.dp) else height
             if (reduceMotion) {
-                Canvas(Modifier.fillMaxWidth().height(height)) {
+                Canvas(Modifier.fillMaxWidth().height(sheenHeight)) {
                     val band = size.width * SHEEN_BAND_FRACTION
                     drawRoundRect(
                         color = activeColor.copy(alpha = 0.65f),
@@ -365,7 +360,7 @@ fun ThinSlider(
                     )
                 }
             } else {
-                MixSheen(height = height, color = if (vibrant) Color.White.copy(alpha = 0.92f) else activeColor)
+                MixSheen(height = sheenHeight, color = if (vibrant) Color.White.copy(alpha = 0.92f) else activeColor)
             }
         }
     }

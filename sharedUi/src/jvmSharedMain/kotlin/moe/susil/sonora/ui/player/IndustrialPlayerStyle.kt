@@ -18,11 +18,13 @@ internal object IndustrialPlayerStyle {
     val panel = Color(0xFF171716)
     // A controlled amount of album colour can come through normal queue rows.
     // Dragged and selected rows and swipe reveals retain solid surfaces.
-    val queuePanel = panel.copy(alpha = 0.80f)
-    val key = Color(0xFF292927)
+    val queuePanel = panel.copy(alpha = 0.88f)
+    val amoledQueuePanel = Color(0xFF161616)
+    val queueAccent = Color(0xFFC2DDB0)
+    val key = Color(0xFF252624)
     val ink = Color(0xFFF4F2EC)
     val secondaryInk = Color(0xFFC7C3B9)
-    val rim = Color(0xFF77756D)
+    val rim = Color(0xFFA09C93)
     val shadow = Color(0xFF090909)
     val signal = ink
     // Destructive actions keep a distinct warning colour without reintroducing orange.
@@ -44,16 +46,18 @@ internal object IndustrialPlayerStyle {
  * A quiet gradient over the backdrop only. The visible sleeve/video and all
  * player controls are drawn by siblings above it, so their colours are untouched.
  */
-internal fun Modifier.industrialBackdropShade(): Modifier = drawWithCache {
+internal fun Modifier.industrialBackdropShade(blackFraction: () -> Float = { 0f }): Modifier = drawWithCache {
     val shade = Brush.verticalGradient(
-        0f to Color.Black.copy(alpha = 0.18f),
-        0.38f to Color.Black.copy(alpha = 0.36f),
-        0.68f to Color.Black.copy(alpha = 0.50f),
-        1f to Color.Black.copy(alpha = 0.56f),
+        0f to Color.Black.copy(alpha = 0.25f),
+        0.38f to Color.Black.copy(alpha = 0.50f),
+        0.68f to Color.Black.copy(alpha = 0.68f),
+        1f to Color.Black.copy(alpha = 0.82f),
     )
     onDrawWithContent {
         drawContent()
         drawRect(brush = shade)
+        val black = blackFraction().coerceIn(0f, 1f)
+        if (black > 0f) drawRect(Color.Black.copy(alpha = black))
     }
 }
 

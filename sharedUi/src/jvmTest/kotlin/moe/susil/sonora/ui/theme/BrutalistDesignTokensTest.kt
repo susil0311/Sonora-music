@@ -88,6 +88,14 @@ class BrutalistDesignTokensTest {
     }
 
     @Test
+    fun pureBlackQueueIsExclusiveToAmoledBrutalist() {
+        assertTrue(BrutalistAmoledDesignTokens.pureBlackQueue)
+        assertFalse(BrutalistDarkDesignTokens.pureBlackQueue)
+        assertFalse(BrutalistDesignTokens.pureBlackQueue)
+        assertFalse(MidnightDesignTokens.pureBlackQueue)
+    }
+
+    @Test
     fun optionalFloatingGlassRespectsPreferenceAndDeviceSupportInEveryStyle() {
         for (style in listOf(tokens, BrutalistDarkDesignTokens, BrutalistAmoledDesignTokens, MidnightDesignTokens)) {
             for (requested in listOf(false, true)) {

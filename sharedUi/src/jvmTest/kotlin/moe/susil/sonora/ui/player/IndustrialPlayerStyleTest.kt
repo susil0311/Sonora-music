@@ -37,6 +37,17 @@ class IndustrialPlayerStyleTest {
     }
 
     @Test
+    fun amoledQueueAndSageSelectionMaintainContrast() {
+        val style = IndustrialPlayerStyle
+        assertEquals(1f, style.amoledQueuePanel.alpha, 0.001f)
+        assertTrue(midnightContrast(style.ink, style.amoledQueuePanel) >= 4.5f)
+        assertTrue(midnightContrast(style.secondaryInk, style.amoledQueuePanel) >= 4.5f)
+        assertTrue(midnightContrast(style.rim, style.amoledQueuePanel) >= 3f)
+        assertTrue(midnightContrast(style.queueAccent, style.amoledQueuePanel) >= 4.5f)
+        assertTrue(midnightContrast(style.shadow, style.queueAccent) >= 4.5f)
+    }
+
+    @Test
     fun tintedQueueRowsAndUpcomingLyricsRemainReadable() {
         val style = IndustrialPlayerStyle
         for (backdrop in listOf(Color.Black, Color.White, Color(0xFF777777))) {

@@ -48,6 +48,8 @@ data class SonoraDesignTokens(
     val standardMotionMs: Int,
     /** The dark-only industrial treatment; paper and Midnight retain their existing accents. */
     val mutedBrutalistAccents: Boolean = false,
+    /** Use an ink-black backdrop specifically while the queue is on screen. */
+    val pureBlackQueue: Boolean = false,
 ) {
     val isBrutalist: Boolean get() = style == DesignStyle.BRUTALIST
 
@@ -237,6 +239,7 @@ val BrutalistDarkDesignTokens = BrutalistDesignTokens.copy(
 /** A true-black page gets its depth from charcoal surfaces, not a white drop shadow. */
 val BrutalistAmoledDesignTokens = BrutalistDarkDesignTokens.copy(
     hardShadowOffset = 1.dp,
+    pureBlackQueue = true,
 )
 
 val LocalDesignTokens = compositionLocalOf { MidnightDesignTokens }

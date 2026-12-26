@@ -126,6 +126,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -1194,10 +1195,10 @@ private fun QueuePlaybackPill(
     val shape = if (industrial) tokens.fieldShape else CircleShape
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val targetFill = if (industrial) {
-        if (active) IndustrialPlayerStyle.signal else IndustrialPlayerStyle.panel
+        if (active) IndustrialPlayerStyle.queueAccent else IndustrialPlayerStyle.panel
     } else Color.White.copy(alpha = if (active) 0.76f else 0.14f)
     val targetInk = if (industrial) {
-        if (active) tokens.brutalistOnAccent(IndustrialPlayerStyle.signal) else IndustrialPlayerStyle.ink
+        if (active) tokens.brutalistOnAccent(IndustrialPlayerStyle.queueAccent) else IndustrialPlayerStyle.ink
     } else if (active) Color.Black.copy(alpha = 0.9f) else Color.White
     val fill by animateColorAsState(targetFill,
         animationSpec = if (reduceAnimation) snap() else tween(MidnightTokens.quickMotionMs), label = "queuePillFill")
@@ -1230,23 +1231,36 @@ private fun QueuePlaybackPill(
         contentAlignment = Alignment.Center,
     ) {
         // Keep the full touch target; center and clip press feedback to the slimmer capsule.
-        Box(
+        BoxWithConstraints(
             modifier = Modifier.fillMaxWidth()
-                .height(36.dp)
+                .height(if (industrial) 44.dp else 36.dp)
                 .pressScale(interaction, targetScale = 0.96f)
                 .clip(shape)
                 .background(fill)
                 .then(
                     if (industrial) Modifier.border(
                         1.dp,
-                        if (active) IndustrialPlayerStyle.signal else IndustrialPlayerStyle.rim,
+                        if (active) IndustrialPlayerStyle.queueAccent else IndustrialPlayerStyle.rim,
                         shape,
                     ) else Modifier,
                 )
                 .indication(interaction, ripple(bounded = false, color = ink)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
+            // Narrow windows and large font scales keep the existing icon-only option.
+            if (industrial && maxWidth >= 64.dp && LocalDensity.current.fontScale <= 1.15f) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 3.dp)) {
+                    Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold),
+                        color = ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                }
+            } else Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -1361,6 +1375,10 @@ internal fun CircleGlyph(
         modifier = modifier
             .size(34.dp)
             .clip(glyphShape)
+            .then(
+                if (tokens.isBrutalist && !showDisc) Modifier.border(1.dp, IndustrialPlayerStyle.rim, glyphShape)
+                else Modifier,
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -2079,7 +2097,7 @@ internal fun BottomGlyph(
     // The lit tile dodged like the glyphs around it, so lyrics or the queue
     // being up reads in the cover's colour rather than as a white patch.
     val tileDodged = tileChrome && vibrant && BOTTOM_ROW_BRIGHT
-    val tileColor = if (industrial) IndustrialPlayerStyle.signal
+    val tileColor = if (industrial) IndustrialPlayerStyle.queueAccent
         else if (tileDodged) brightRowInk() else chromeWhite(BOTTOM_ACTIVE_TILE_ALPHA)
     Box(
         modifier = Modifier
@@ -2136,7 +2154,7 @@ internal fun BottomGlyph(
         // layer above, which is blended as a whole.
         val chrome = LocalPlayerChrome.current && !highlighted && !industrial
         val tint = when {
-            industrial && highlighted -> tokens.brutalistOnAccent(IndustrialPlayerStyle.signal)
+            industrial && highlighted -> tokens.brutalistOnAccent(IndustrialPlayerStyle.queueAccent)
             industrial -> IndustrialPlayerStyle.secondaryInk
             vibrant && chrome -> brightRowInk()
             highlighted -> Color.White
