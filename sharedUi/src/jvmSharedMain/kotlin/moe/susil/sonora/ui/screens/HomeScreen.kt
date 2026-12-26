@@ -559,7 +559,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
                 Box(
                     Modifier
                         .size(6.dp)
-                        .background(accentDot, if (tokens.isBrutalist) chipShape else CircleShape),
+                        .background(accentDot, CircleShape),
                 )
             }
             Text(
@@ -575,7 +575,6 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
     }
 }
 
-private val ChipShape = RoundedCornerShape(MidnightTokens.fieldRadius)
 private val CHIP_SPACING = 6.dp
 
 /**
@@ -821,8 +820,8 @@ fun CompactTrackRow(
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    val shape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
-    val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
+    val shape = tokens.fieldShape
+    val thumbShape = tokens.thumbnailShape
     val accent = tokens.brandAccent(colors.background)
     Row(
         modifier = Modifier
@@ -1351,7 +1350,7 @@ fun VideoShelfCard(
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
-    val artShape = if (tokens.isBrutalist) tokens.artworkShape else RoundedCornerShape(MidnightTokens.artworkRadius)
+    val artShape = tokens.artworkShape
     Column(
         modifier = modifier
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
@@ -1423,7 +1422,7 @@ internal fun NewShelfCard(
     logo: DrawableResource? = null,
 ) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
-    val cardRadius = if (tokens.isBrutalist) tokens.artworkRadius else MidnightTokens.artworkRadius
+    val cardRadius = tokens.artworkRadius
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val dashedStrokeColor = if (tokens.isBrutalist) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)
     Column(
@@ -1508,7 +1507,7 @@ private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector
     val scheme = MaterialTheme.colorScheme
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
     val reduceBlur by moe.susil.sonora.ui.player.PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val artShape = if (tokens.isBrutalist) tokens.artworkShape else RoundedCornerShape(MidnightTokens.artworkRadius)
+    val artShape = tokens.artworkShape
     val palette = remember(colors) { MeshPalette(colors) }
     Box(
         modifier = Modifier
@@ -1562,7 +1561,7 @@ internal fun ShelfCard(
 ) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val scheme = MaterialTheme.colorScheme
-    val artShape = if (tokens.isBrutalist) tokens.artworkShape else RoundedCornerShape(MidnightTokens.artworkRadius)
+    val artShape = tokens.artworkShape
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier = modifier

@@ -1560,8 +1560,8 @@ private class QueueDrag(private val listState: LazyListState) {
 @Composable
 private fun QueueCurrentTrackCard(song: Song) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
-    val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.cardRadius)
-    val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
+    val shape = tokens.cardShape
+    val thumbShape = tokens.thumbnailShape
     val accent = if (tokens.isBrutalist) tokens.accentDark else MidnightTokens.crimsonDark
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PLAYER_GUTTER, vertical = 8.dp)
@@ -1633,8 +1633,8 @@ private fun InlineQueueRow(
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val industrial = tokens.isBrutalist
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
-    val rowShape = if (industrial) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
-    val thumbShape = if (industrial) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
+    val rowShape = tokens.fieldShape
+    val thumbShape = tokens.thumbnailShape
 
     val handle: @Composable () -> Unit = {
         if (draggable) {

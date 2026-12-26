@@ -5,7 +5,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.border
-import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -53,7 +51,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 /**
  * True where a search field sits on a surface its host draws — the top bar's
  * pill — so the field draws no fill of its own and takes that surface's height
- * rather than its own 46dp.
+ * rather than its own 48dp.
  */
 val LocalSearchFieldOnSurface = staticCompositionLocalOf { false }
 
@@ -78,7 +76,7 @@ fun SearchField(
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
-    val fieldShape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
+    val fieldShape = tokens.fieldShape
     val accent = tokens.brandAccent(colors.surface)
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
