@@ -22,7 +22,7 @@ workflows:
       vars:
         BUILD_PLATFORM: '${{ inputs.platform }}'
       groups:
-        - sonora_release
+        - sonora
     cache:
       cache_paths:
         - ~/.gradle/caches

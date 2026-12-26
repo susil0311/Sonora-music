@@ -6,7 +6,7 @@ The root `codemagic.yaml` configures the **Sonora Android Release (Mobile, TV, W
 
 1. In Codemagic, add the Sonora-music repository using the GitHub integration.
 2. Use the YAML workflow configuration, and choose the branch you want to build.
-3. In the app or team environment variables create a group called `sonora_release`.
+3. In the app or team environment variables create a group called `sonora`.
 4. Configure the following variables (the same values used for your working GitHub Actions release):
 
 | Variable | Required | Purpose |
