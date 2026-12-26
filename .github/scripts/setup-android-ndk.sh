@@ -9,13 +9,26 @@ if [[ -z "$sdk_root" || ! -d "$sdk_root" ]]; then
 fi
 
 default_version=27.0.12077973
+# Android ships the macOS NDK under darwin-x86_64 even on Apple silicon.
+# Accept a native darwin-arm64 host directory as well if provided by a newer NDK.
+case "$(uname -s)" in
+    Linux) host_tags=(linux-x86_64) ;;
+    Darwin) host_tags=(darwin-x86_64 darwin-arm64) ;;
+    *) echo "::error::Unsupported Android NDK build host." >&2; exit 1 ;;
+esac
 valid_ndk() {
     local dir="$sdk_root/ndk/$1"
     [[ -f "$dir/source.properties" &&
        -f "$dir/build/cmake/android.toolchain.cmake" &&
-       -x "$dir/ndk-build" &&
-       -x "$dir/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ]] &&
-       grep -Eq "^Pkg[.]Revision[[:space:]]*=[[:space:]]*${1//./[.]}[[:space:]]*$" "$dir/source.properties"
+       -x "$dir/ndk-build" ]] || return 1
+    grep -Eq "^Pkg[.]Revision[[:space:]]*=[[:space:]]*${1//./[.]}[[:space:]]*$" "$dir/source.properties" || return 1
+    local host
+    for host in "${host_tags[@]}"; do
+        if [[ -x "$dir/toolchains/llvm/prebuilt/$host/bin/clang" ]]; then
+            return 0
+        fi
+    done
+    return 1
 }
 
 version=""
@@ -32,7 +45,7 @@ else
             installed+=("$candidate")
         fi
     done
-    if (( ${#installed[@]} )); then
+    if [[ -n "${installed[0]:-}" ]]; then
         # Ascending major, then descending patch within that major.
         version="$(printf '%s\n' "${installed[@]}" | sort -t. -k1,1n -k2,2nr -k3,3nr | head -n 1)"
     fi
@@ -59,7 +72,15 @@ fi
 
 # Both app and TV already honor this local.properties override.
 # Preserve other properties written by signing or SDK setup.
-touch local.properties
-sed -i '/^[[:space:]]*ANDROID_NDK_VERSION[[:space:]]*=/d' local.properties
-printf '\nANDROID_NDK_VERSION=%s\n' "$version" >> local.properties
+# Avoid GNU/BSD sed -i differences on Linux and Codemagic macOS.
+python3 - "$version" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+path = Path("local.properties")
+lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+lines = [line for line in lines if not re.match(r"^\s*ANDROID_NDK_VERSION\s*=", line)]
+path.write_text("\n".join(lines + ["ANDROID_NDK_VERSION=" + sys.argv[1]]) + "\n", encoding="utf-8")
+PY
 echo "Using Android NDK $version from $sdk_root/ndk/$version"

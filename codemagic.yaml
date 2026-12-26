@@ -3,8 +3,24 @@ workflows:
     name: Sonora Android Release (Mobile, TV, Wear OS)
     instance_type: mac_mini_m2
     max_build_duration: 120
+    inputs:
+      platform:
+        description: Platform to build (APK)
+        type: choice
+        default: mobile
+        options:
+          - mobile
+          - tv
+          - wear
+          - all
+      run_regression_tests:
+        description: Run audio, design and discovery regression tests before packaging
+        type: boolean
+        default: true
     environment:
       java: 17
+      vars:
+        BUILD_PLATFORM: '${{ inputs.platform }}'
       groups:
         - sonora_release
     cache:
@@ -58,19 +74,98 @@ workflows:
               "".join(k + "=" + prop(v) + "\n" for k, v in signing.items()), encoding="ascii"
           )
           PY
-      - name: Ensure Android SDK platforms
+      - name: Prepare Android SDK and native tools
         script: |
-          set -eu
+          #!/usr/bin/env bash
+          set -euo pipefail
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-          if [ ! -d "$SDK_ROOT/platforms/android-37" ] || [ ! -d "$SDK_ROOT/platforms/android-36" ]; then
-            sdkmanager "platforms;android-37" "platforms;android-36"
+          if [ ! -d "$SDK_ROOT/platforms/android-37" ] || [ ! -d "$SDK_ROOT/platforms/android-36" ] || [ ! -d "$SDK_ROOT/cmake/3.22.1" ]; then
+            sdkmanager --sdk_root="$SDK_ROOT" "platforms;android-37" "platforms;android-36" "cmake;3.22.1"
           fi
-      - name: Build signed production APKs
-        script: |
-          set -eu
+          bash .github/scripts/setup-android-ndk.sh
           chmod +x gradlew
-          ./gradlew :app:assembleProdRelease :tv:assembleProdRelease :wearos:assembleProdRelease
+      - name: Audio and Sonora experience regression tests
+        when:
+          condition: ${{ inputs.run_regression_tests }}
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          ./gradlew :app:testProdReleaseUnitTest \
+          --tests 'moe.susil.sonora.MidnightThemeTest' \
+          --tests 'moe.susil.sonora.LosslessReliabilityTest' \
+          --tests 'moe.susil.sonora.ModuleCodecResolutionTest' \
+          --tests 'moe.susil.sonora.QobuzExtensionTest' \
+          --tests 'moe.susil.sonora.SourcesTest.*deadline*' \
+          --tests 'moe.susil.sonora.playback.UpcomingPrefetchTest' \
+          --tests 'moe.susil.sonora.playback.CrossfadeSelfTransitionTest' \
+          --tests 'moe.susil.sonora.QueueBuilderTest' \
+          --tests 'moe.susil.sonora.PlaylistFilterTest' \
+          --tests 'moe.susil.sonora.ui.canvas.PlaylistPosterModelsTest' \
+          --tests 'moe.susil.sonora.ui.player.LyricsCanvasModelsTest' \
+          --tests 'moe.susil.sonora.playback.CacheCoverageTest' \
+          --tests 'moe.susil.sonora.playback.ShortLivedCacheTest' \
+          --tests 'moe.susil.sonora.data.listentogether.NearbyRoomTest' \
+          --tests 'moe.susil.sonora.data.recognition.RecognitionTest' \
+          --tests 'moe.susil.sonora.ringtone.RingtoneSelectionTest' \
+          --tests 'moe.susil.sonora.ringtone.RingtoneTimelineTest' \
+          --tests 'moe.susil.sonora.ui.navigation.MotionPressurePolicyTest' \
+          --tests 'moe.susil.sonora.SupportReminderPolicyTest' \
+          --tests 'moe.susil.sonora.ui.onboarding.OnboardingWelcomeCueTest' \
+          --tests 'moe.susil.sonora.ui.screens.SecretMixtapeTest' \
+          --tests 'moe.susil.sonora.NavigationMotionTest' \
+          --tests 'moe.susil.sonora.SearchPagingTest' \
+          --tests 'moe.susil.sonora.auth.VolatileCredentialPreferencesTest' \
+          --tests 'moe.susil.sonora.auth.LegacyCredentialMigrationTest' \
+          --tests 'moe.susil.sonora.CredentialBackupPolicyTest' \
+          --tests 'moe.susil.sonora.playback.DirectLookupPolicyTest' \
+          --tests 'moe.susil.sonora.playback.StreamChoiceExpiryTest' \
+          --tests 'moe.susil.sonora.playback.DirectStartupBudgetTest' \
+          --tests 'moe.susil.sonora.playback.FastStartRaceTest' \
+          --tests 'moe.susil.sonora.SearchWorkPolicyTest' \
+          --tests 'moe.susil.sonora.ui.navigation.MotionProfileTest'
+          ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest'
+          ./gradlew :sharedUi:jvmTest \
+            --tests 'moe.susil.sonora.ui.theme.BrutalistDesignTokensTest' \
+            --tests 'moe.susil.sonora.ui.theme.MidnightAccentContrastTest'
+      - name: Build selected signed production APKs
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          case "$BUILD_PLATFORM" in
+            mobile) tasks=(:app:assembleProdRelease) ;;
+            tv)     tasks=(:tv:assembleProdRelease) ;;
+            wear)   tasks=(:wearos:assembleProdRelease) ;;
+            all)    tasks=(:app:assembleProdRelease :tv:assembleProdRelease :wearos:assembleProdRelease) ;;
+            *) echo "Unknown build platform: $BUILD_PLATFORM" >&2; exit 1 ;;
+          esac
+          ./gradlew "${tasks[@]}"
+      - name: Collect selected APK artifacts
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          mkdir -p codemagic-artifacts
+          collect() {
+            local label="$1"
+            shift
+            local apk
+            for apk in "$@"; do
+              if [[ ! -f "$apk" ]]; then
+                echo "Missing $label APK: $apk" >&2
+                return 1
+              fi
+              cp "$apk" "codemagic-artifacts/$label-${apk##*/}"
+            done
+          }
+          case "$BUILD_PLATFORM" in
+            mobile) collect mobile app/build/outputs/apk/prod/release/*universal*.apk ;;
+            tv)     collect tv tv/build/outputs/apk/prod/release/*universal*.apk ;;
+            wear)   collect wear wearos/build/outputs/apk/prod/release/*.apk ;;
+            all)
+              collect mobile app/build/outputs/apk/prod/release/*universal*.apk
+              collect tv tv/build/outputs/apk/prod/release/*universal*.apk
+              collect wear wearos/build/outputs/apk/prod/release/*.apk
+              ;;
+            *) exit 1 ;;
+          esac
     artifacts:
-      - app/build/outputs/apk/prod/release/*universal*.apk
-      - tv/build/outputs/apk/prod/release/*universal*.apk
-      - wearos/build/outputs/apk/prod/release/*.apk
+      - codemagic-artifacts/*.apk
