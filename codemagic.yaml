@@ -138,7 +138,7 @@ workflows:
           --tests 'moe.susil.sonora.ringtone.RingtoneTimelineTest' \
           --tests 'moe.susil.sonora.ui.navigation.MotionPressurePolicyTest' \
           --tests 'moe.susil.sonora.SupportReminderPolicyTest' \
-          --tests 'moe.susil.sonora.ui.onboarding.OnboardingWelcomeCueTest' \
+          --tests 'moe.susil.sonora.ui.onboarding.*Test' \
           --tests 'moe.susil.sonora.ui.screens.SecretMixtapeTest' \
           --tests 'moe.susil.sonora.NavigationMotionTest' \
           --tests 'moe.susil.sonora.SearchPagingTest' \

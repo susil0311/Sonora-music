@@ -136,6 +136,38 @@ internal class OnboardingWelcomeCueController(
     private val _startedAt = MutableStateFlow<Long?>(null)
     val startedAt: StateFlow<Long?> = _startedAt.asStateFlow()
 
+    private val _paused = MutableStateFlow(false)
+    val paused: StateFlow<Boolean> = _paused.asStateFlow()
+
+    fun togglePause() {
+        val player = activePlayer ?: return
+        if (fadingOut || !triggered) return
+        if (_paused.value) {
+            if (!shouldPlayOnboardingWelcomeCue(readWelcomeCueEnvironment(context, false, false))) return
+            _paused.value = false
+            player.play()
+            ramp(player, WELCOME_CUE_TARGET_VOLUME, WELCOME_CUE_FADE_IN_MILLIS)
+        } else if (player.playWhenReady) {
+            _paused.value = true
+            playJob?.cancel()
+            player.pause()
+            player.volume = 0f
+        }
+    }
+
+    fun progress(): Float {
+        val player = activePlayer ?: return 0f
+        val duration = player.duration
+        return if (duration > 0L) (player.currentPosition.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    }
+
+    // Only an explicit unmute can request another preview after a prior start.
+    fun replay(onMarkPlayed: () -> Unit) {
+        if (activePlayer != null || pendingStart != null) return
+        triggered = false
+        startOnce(alreadyPlayed = { false }, onMarkPlayed = onMarkPlayed)
+    }
+
     val isPlaying: Boolean get() = activePlayer?.isPlaying == true
 
     // Only an existing, requested cue may become a regular playback item.
@@ -208,7 +240,7 @@ internal class OnboardingWelcomeCueController(
                     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                         // A noisy-route event (e.g. unplugging headphones) must
                         // also dismiss the foreground continuation control.
-                        if (!playWhenReady && triggered && activePlayer === player) {
+                        if (!playWhenReady && triggered && !_paused.value && activePlayer === player) {
                             releasePlayer(player)
                         }
                     }
@@ -296,6 +328,7 @@ internal class OnboardingWelcomeCueController(
         activePlayer = null
         pendingStart = null
         fadingOut = false
+        _paused.value = false
         _startedAt.value = null
         runCatching { player.release() }
     }

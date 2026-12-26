@@ -8,6 +8,17 @@ import org.junit.Test
 
 class SoundprintTest {
     @Test
+    fun acceptedTermsAreSkippedInBothDirections() {
+        assertEquals(SoundprintPage.WELCOME, SoundprintPage.NAME.previous(accepted = true))
+        assertEquals(SoundprintPage.TERMS, SoundprintPage.NAME.previous(accepted = false))
+        assertEquals(SoundprintPage.NAME, SoundprintPage.READY.previous(accepted = true))
+        assertEquals(1f / 3, SoundprintPage.WELCOME.progress(skipTerms = true), 0f)
+        assertEquals(2f / 3, SoundprintPage.NAME.progress(skipTerms = true), 0f)
+        assertEquals(1f, SoundprintPage.READY.progress(skipTerms = true), 0f)
+        assertEquals(0.75f, SoundprintPage.NAME.progress(skipTerms = false), 0f)
+    }
+
+    @Test
     fun progressIncludesWelcomeAndClampsAtReady() {
         assertEquals(0.25f, onboardingStepProgress(0, 4), 0f)
         assertEquals(0.5f, onboardingStepProgress(1, 4), 0f)

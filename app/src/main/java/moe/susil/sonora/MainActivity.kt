@@ -90,6 +90,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Surface
@@ -1031,7 +1032,8 @@ private fun SonoraApp(
     }
 
     SystemBarIcons(
-        dark = !darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible,
+        dark = if (onboardingVisible) MaterialTheme.colorScheme.background.luminance() > 0.5f
+            else !darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null,
     )
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
@@ -6886,6 +6888,7 @@ private fun SonoraApp(
                     },
                     reduceMotion = reduceOnboardingMotion,
                     cue = onboardingCue,
+                    welcomeSong = warmedWelcomeSong,
                     onNameChosen = ListenTogether::setNickname,
                     onSignIn = {
                         onboardingSignInAccepted = false

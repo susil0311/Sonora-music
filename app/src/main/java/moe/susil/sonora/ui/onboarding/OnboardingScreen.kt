@@ -42,7 +42,8 @@ internal fun rememberOnboardingReduceMotion(): Boolean {
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
-    return appReduceMotion || systemAnimationsOff
+    val lightweight by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    return appReduceMotion || lightweight || systemAnimationsOff
 }
 
 /** Keeps the cue alive through the onboarding exit so it can finish fading. */
@@ -77,10 +78,11 @@ internal fun OnboardingScreen(
     onSignIn: () -> Unit,
     homeLogoBounds: () -> Rect?,
     onFinish: (Boolean) -> Unit,
+    welcomeSong: moe.susil.sonora.data.model.Song? = null,
     modifier: Modifier = Modifier,
 ) {
     SoundprintOnboarding(
         signedIn, signInActive, signInAccepted, initialName, reduceMotion, cue,
-        onNameChosen, onSignIn, homeLogoBounds, onFinish, modifier,
+        onNameChosen, onSignIn, homeLogoBounds, onFinish, modifier, welcomeSong,
     )
 }

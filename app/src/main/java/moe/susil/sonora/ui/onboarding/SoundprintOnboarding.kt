@@ -67,7 +67,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.LocalDesignTokens
+import moe.susil.sonora.data.model.Song
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
+import coil3.compose.AsyncImage
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -89,7 +93,25 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
 
-private enum class SoundprintPage { WELCOME, TERMS, NAME, READY }
+@Composable
+private fun editorialHeading(size: Int, lineHeight: Int, weight: FontWeight) =
+    if (LocalDesignTokens.current.isBrutalist) MaterialTheme.typography.headlineLarge.copy(
+        fontSize = size.sp, lineHeight = lineHeight.sp, fontWeight = FontWeight.Bold,
+    ) else OnboardingType.display(size, lineHeight, weight = weight)
+
+internal enum class SoundprintPage { WELCOME, TERMS, NAME, READY }
+
+internal fun SoundprintPage.previous(accepted: Boolean) = when (this) {
+    SoundprintPage.WELCOME, SoundprintPage.TERMS -> SoundprintPage.WELCOME
+    SoundprintPage.NAME -> if (accepted) SoundprintPage.WELCOME else SoundprintPage.TERMS
+    SoundprintPage.READY -> SoundprintPage.NAME
+}
+
+internal fun SoundprintPage.progress(skipTerms: Boolean): Float {
+    val skipped = if (skipTerms) 1 else 0
+    val position = if (this == SoundprintPage.WELCOME) 0 else ordinal - skipped
+    return onboardingStepProgress(position, SoundprintPage.entries.size - skipped)
+}
 
 private const val TERMS_URL = "https://sonora-music-production.up.railway.app/terms"
 private const val PRIVACY_URL = "https://sonora-music-production.up.railway.app/privacy"
@@ -135,6 +157,7 @@ internal fun SoundprintOnboarding(
     homeLogoBounds: () -> Rect?,
     onFinish: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    welcomeSong: Song? = null,
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -142,11 +165,13 @@ internal fun SoundprintOnboarding(
     val acceptedVersion by AppSettings.acceptedOnboardingTermsVersion.collectAsStateWithLifecycle()
     val accepted = acceptedVersion == AppSettings.ONBOARDING_TERMS_VERSION
     val colors = MaterialTheme.colorScheme
-    val accent = MidnightTokens.brandAccent(colors.background)
+    val accent = LocalDesignTokens.current.brandAccent(colors.background)
     val haptics = rememberHaptics()
     val focus = LocalFocusManager.current
     val finish by rememberUpdatedState(onFinish)
 
+    // Keep the denominator stable when the user accepts terms during this run.
+    var skipTerms by rememberSaveable(AppSettings.ONBOARDING_TERMS_VERSION) { mutableStateOf(accepted) }
     var page by rememberSaveable { mutableStateOf(SoundprintPage.WELCOME) }
     var name by rememberSaveable { mutableStateOf(limitOnboardingName(initialName)) }
     var termsChecked by rememberSaveable(AppSettings.ONBOARDING_TERMS_VERSION) { mutableStateOf(accepted) }
@@ -184,25 +209,16 @@ internal fun SoundprintOnboarding(
         if (completing || connecting || signInActive) return
         focus.clearFocus()
         haptics.play(Haptic.Tap)
-        page = when (page) {
-            SoundprintPage.WELCOME -> SoundprintPage.WELCOME
-            SoundprintPage.TERMS -> SoundprintPage.WELCOME
-            SoundprintPage.NAME -> {
-                cue.stop()
-                SoundprintPage.TERMS
-            }
-            SoundprintPage.READY -> {
-                cue.stop()
-                SoundprintPage.NAME
-            }
-        }
+        if (page == SoundprintPage.NAME || page == SoundprintPage.READY) cue.stop()
+        page = page.previous(accepted)
+        if (page == SoundprintPage.WELCOME) skipTerms = accepted
     }
 
     fun complete(continueCue: Boolean = false) {
         if (completing || chosen == null || !accepted) return
         // Keep already-started welcome audio at its current position on the listening exit.
         // The sign-in route still uses the original fade/cancel behaviour.
-        continueAfterFinish = continueCue && !muted
+        continueAfterFinish = continueCue && !muted && cue.hasPlaybackToContinue
         if (!continueAfterFinish) cue.fadeOutAndStop()
         // Freeze the source before the welcome content begins moving.
         handoffStart = logoBounds
@@ -303,13 +319,17 @@ internal fun SoundprintOnboarding(
                                 colorFilter = ColorFilter.tint(colors.onBackground))
                             Spacer(Modifier.width(7.dp))
                             Text(stringResource(R.string.pass_wordmark),
-                                style = OnboardingType.display(23, 28, weight = FontWeight.SemiBold),
+                                style = editorialHeading(23, 28, weight = FontWeight.SemiBold),
                                 color = colors.onBackground, maxLines = 1)
                         }
                         IconButton(enabled = !completing && !signInActive, onClick = {
                             muted = !muted
                             haptics.play(Haptic.Select)
-                            if (muted) cue.stop() else if (page == SoundprintPage.READY) startCue()
+                            if (muted) {
+                                cue.stop()
+                            } else if (page == SoundprintPage.READY && lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
+                                cue.replay(AppSettings::setOnboardingWelcomeCuePlayed)
+                            }
                         }, modifier = Modifier.size(48.dp)) {
                             Icon(androidx.compose.ui.res.painterResource(if (muted) R.drawable.pass_muted else R.drawable.pass_sound),
                                 stringResource(if (muted) R.string.pass_sound_off else R.string.pass_sound_on), Modifier.size(19.dp))
@@ -317,7 +337,7 @@ internal fun SoundprintOnboarding(
                     }
 
                     SoundprintProgress(
-                        progress = onboardingStepProgress(page.ordinal, SoundprintPage.entries.size),
+                        progress = page.progress(skipTerms),
                         reduceMotion = reduceMotion,
                     )
 
@@ -363,6 +383,9 @@ internal fun SoundprintOnboarding(
                                 signedIn = signedIn,
                                 reduceMotion = reduceMotion || lightweightMotion,
                                 cueStartedAt = if (muted) null else cueStartedAt,
+                                cue = cue,
+                                song = welcomeSong,
+                                controlsEnabled = !completing && !connecting && !signInActive && page == SoundprintPage.READY,
                             )
                         }
                     }
@@ -378,7 +401,7 @@ internal fun SoundprintOnboarding(
                     Button(
                         onClick = ::next, enabled = actionEnabled,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                        shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+                        shape = RoundedCornerShape(LocalDesignTokens.current.chromeRadius),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.onBackground,
                             contentColor = colors.background,
@@ -402,7 +425,7 @@ internal fun SoundprintOnboarding(
                                 onSignIn()
                             },
                             enabled = actionEnabled, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 50.dp),
-                            shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+                            shape = RoundedCornerShape(LocalDesignTokens.current.chromeRadius),
                         ) {
                             if (connecting || signInActive) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             else Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_onboarding_youtube_music), null, Modifier.size(20.dp))
@@ -451,7 +474,7 @@ private fun SoundprintProgress(progress: Float, reduceMotion: Boolean) {
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(Modifier.fillMaxWidth(displayed.coerceIn(0f, 1f)).fillMaxHeight().background(MidnightTokens.brandAccent(colors.background)))
+        Box(Modifier.fillMaxWidth(displayed.coerceIn(0f, 1f)).fillMaxHeight().background(LocalDesignTokens.current.brandAccent(colors.background)))
     }
 }
 
@@ -487,7 +510,7 @@ private fun NameEditorial(
     onDone: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val accent = MidnightTokens.brandAccent(colors.background)
+    val accent = LocalDesignTokens.current.brandAccent(colors.background)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val roomy = maxHeight >= 420.dp
         val waveHeight = if (roomy) (maxHeight * 0.38f).coerceIn(172.dp, 224.dp)
@@ -501,20 +524,21 @@ private fun NameEditorial(
             Column(horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(R.string.soundprint_name_title),
-                    style = OnboardingType.display(32, 38, weight = FontWeight.SemiBold),
+                    style = editorialHeading(32, 38, weight = FontWeight.SemiBold),
                     color = colors.onBackground, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
                 Text(stringResource(R.string.soundprint_name_body), style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             }
             OutlinedTextField(
                 value = name, onValueChange = onNameChange,
+                isError = name.isNotEmpty() && name.isBlank(),
                 modifier = Modifier.fillMaxWidth(),
                 enabled = active,
                 label = { Text(stringResource(R.string.pass_name_placeholder)) },
-                singleLine = true, shape = RoundedCornerShape(MidnightTokens.fieldRadius),
+                singleLine = true, shape = RoundedCornerShape(LocalDesignTokens.current.fieldRadius),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (active) onDone() }),
-                supportingText = { Text(stringResource(R.string.pass_name_help)) },
+                supportingText = { Text(stringResource(if (name.isNotEmpty() && name.isBlank()) R.string.echo_name_required else R.string.pass_name_help)) },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = accent, focusedLabelColor = accent, cursorColor = accent,
                     unfocusedBorderColor = colors.outlineVariant,
@@ -524,7 +548,7 @@ private fun NameEditorial(
             )
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(MidnightTokens.cardRadius),
+                shape = RoundedCornerShape(LocalDesignTokens.current.cardRadius),
                 color = lerp(colors.surfaceContainerLow, accent, 0.045f),
                 border = BorderStroke(1.dp, accent.copy(alpha = 0.22f)),
             ) {
@@ -538,7 +562,15 @@ private fun NameEditorial(
 
 /** The same generative Echo settles into the final card; no extra step or wait. */
 @Composable
-private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolean, cueStartedAt: Long?) {
+private fun ReadyEditorial(
+    name: String,
+    signedIn: Boolean,
+    reduceMotion: Boolean,
+    cueStartedAt: Long?,
+    cue: OnboardingWelcomeCueController,
+    song: Song?,
+    controlsEnabled: Boolean,
+) {
     val colors = MaterialTheme.colorScheme
     val reveal = remember { Animatable(if (reduceMotion) 1f else 0f) }
     val audioAccent = remember { Animatable(1f) }
@@ -567,7 +599,7 @@ private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolea
             // Never wait for a network stream to show the greeting. Its entrance
             // is immediate; the single accent lands when the cue is actually audible.
             Text(stringResource(R.string.soundprint_ready_title, name),
-                style = OnboardingType.display(34, 40, weight = FontWeight.SemiBold),
+                style = editorialHeading(34, 40, weight = FontWeight.SemiBold),
                 color = colors.onBackground, textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() }.graphicsLayer {
                     val p = if (reduceMotion) 1f else reveal.value
@@ -593,9 +625,9 @@ private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolea
                     alpha = 0.80f + 0.20f * progress
                     translationY = (1f - progress) * 8.dp.toPx()
                 },
-                shape = RoundedCornerShape(MidnightTokens.cardRadius),
-                color = lerp(colors.surfaceContainer, MidnightTokens.brandAccent(colors.background), 0.065f),
-                border = BorderStroke(1.dp, MidnightTokens.brandAccent(colors.background).copy(alpha = 0.32f)),
+                shape = RoundedCornerShape(LocalDesignTokens.current.cardRadius),
+                color = lerp(colors.surfaceContainer, LocalDesignTokens.current.brandAccent(colors.background), 0.065f),
+                border = BorderStroke(1.dp, LocalDesignTokens.current.brandAccent(colors.background).copy(alpha = 0.32f)),
                 contentColor = colors.onSurface,
             ) {
                 Column(
@@ -614,9 +646,10 @@ private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolea
                     Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                         color = colors.onSurface, textAlign = TextAlign.Center)
                     Text(stringResource(R.string.echo_forming),
-                        style = MaterialTheme.typography.labelMedium, color = MidnightTokens.brandAccent(colors.background))
+                        style = MaterialTheme.typography.labelMedium, color = LocalDesignTokens.current.brandAccent(colors.background))
                 }
             }
+            if (cueStartedAt != null) WelcomeTrack(cue, song, controlsEnabled)
             Text(stringResource(R.string.soundprint_card_onboarding_hint),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             if (!signedIn) Text(stringResource(R.string.pass_optional), style = MaterialTheme.typography.bodySmall,
@@ -625,11 +658,61 @@ private fun ReadyEditorial(name: String, signedIn: Boolean, reduceMotion: Boolea
     }
 }
 
+@Composable
+private fun WelcomeTrack(cue: OnboardingWelcomeCueController, song: Song?, enabled: Boolean) {
+    val paused by cue.paused.collectAsStateWithLifecycle()
+    val haptics = rememberHaptics()
+    val tokens = LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!song?.thumbnailUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = song?.thumbnailUrl, contentDescription = null,
+                    modifier = Modifier.size(44.dp).clip(tokens.artworkShape),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(song?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.soundprint_welcome_music),
+                    style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                song?.artist?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            TextButton(
+                enabled = enabled,
+                onClick = { haptics.play(Haptic.Select); cue.togglePause() },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(if (paused) R.string.echo_preview_resume else R.string.echo_preview_pause))
+            }
+        }
+        val position = remember(cue) { mutableFloatStateOf(cue.progress()) }
+        LaunchedEffect(cue, paused, enabled) {
+            position.floatValue = cue.progress()
+            while (enabled && !paused) {
+                kotlinx.coroutines.delay(500)
+                position.floatValue = cue.progress()
+            }
+        }
+        LinearProgressIndicator(
+            progress = { position.floatValue }, modifier = Modifier.fillMaxWidth().height(3.dp),
+            color = tokens.brandAccent(colors.background), trackColor = colors.outlineVariant,
+        )
+    }
+}
+
 /** The illustration is the hero, not a separate card. Compact windows remain scrollable. */
 @Composable
 private fun WelcomeEditorial(reduceMotion: Boolean, animateIdle: Boolean) {
     val colors = MaterialTheme.colorScheme
-    val accent = MidnightTokens.brandAccent(colors.background)
+    val accent = LocalDesignTokens.current.brandAccent(colors.background)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val largeText = LocalDensity.current.fontScale >= 1.3f
         val compact = maxHeight < 420.dp || maxWidth > maxHeight || largeText
@@ -642,7 +725,7 @@ private fun WelcomeEditorial(reduceMotion: Boolean, animateIdle: Boolean) {
             WelcomeHeadline()
             Box(Modifier.size(portraitSize), contentAlignment = Alignment.Center) {
                 // Soft accent lighting keeps the original mascot the focal point.
-                Box(Modifier.fillMaxSize().background(
+                if (!LocalDesignTokens.current.isBrutalist) Box(Modifier.fillMaxSize().background(
                     Brush.radialGradient(listOf(accent.copy(alpha = 0.12f), Color.Transparent)),
                     CircleShape,
                 ))
@@ -660,7 +743,7 @@ private fun WelcomeHeadline() {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(R.string.soundprint_welcome_title),
-            style = OnboardingType.display(38, 44, weight = FontWeight.SemiBold),
+            style = editorialHeading(38, 44, weight = FontWeight.SemiBold),
             color = colors.onBackground, textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() },
         )
@@ -685,7 +768,7 @@ private fun TermsEditorial(
     onPrivacy: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val accent = MidnightTokens.brandAccent(colors.background)
+    val accent = LocalDesignTokens.current.brandAccent(colors.background)
     val scroll = rememberScrollState()
     var measured by remember { mutableStateOf(false) }
     val reportReviewed by rememberUpdatedState(onReviewed)
@@ -696,58 +779,77 @@ private fun TermsEditorial(
             .first { it }
         reportReviewed()
     }
-    Column(
-        Modifier.fillMaxSize().onSizeChanged { measured = it.height > 0 }
-            .verticalScroll(scroll).padding(top = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Mascot(true, reduceMotion, Modifier.size(92.dp))
-            Text(stringResource(R.string.soundprint_terms_title),
-                style = OnboardingType.display(32, 38, weight = FontWeight.SemiBold),
-                textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-            Text(stringResource(R.string.soundprint_terms_scope), style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
-        }
-        PolicyLinks(onTerms, onPrivacy)
-        val sections = listOf(
-            R.string.soundprint_terms_section_use to R.string.soundprint_terms_use,
-            R.string.soundprint_terms_section_rooms to R.string.soundprint_terms_rooms,
-            R.string.soundprint_terms_section_rights to R.string.soundprint_terms_rights,
-            R.string.soundprint_terms_section_availability to R.string.soundprint_terms_availability,
-        )
-        Surface(
-            shape = RoundedCornerShape(MidnightTokens.cardRadius),
-            color = colors.surfaceContainerLow,
-            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxWidth().weight(1f).onSizeChanged { measured = it.height > 0 }
+                .verticalScroll(scroll).padding(top = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                sections.forEachIndexed { index, (title, body) ->
-                    if (index > 0) HorizontalDivider(color = colors.outlineVariant)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.semantics { heading() })
-                        Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Mascot(true, reduceMotion, Modifier.size(72.dp))
+                Text(stringResource(R.string.soundprint_terms_title),
+                    style = editorialHeading(32, 38, weight = FontWeight.SemiBold),
+                    textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.soundprint_terms_scope), style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+            PolicyLinks(onTerms, onPrivacy)
+            Text(
+                stringResource(R.string.echo_terms_instruction),
+                style = MaterialTheme.typography.bodyMedium,
+                color = accent,
+            )
+            val sections = listOf(
+                R.string.soundprint_terms_section_use to R.string.soundprint_terms_use,
+                R.string.soundprint_terms_section_rooms to R.string.soundprint_terms_rooms,
+                R.string.soundprint_terms_section_rights to R.string.soundprint_terms_rights,
+                R.string.soundprint_terms_section_availability to R.string.soundprint_terms_availability,
+            )
+            Surface(
+                shape = RoundedCornerShape(LocalDesignTokens.current.cardRadius),
+                color = colors.surfaceContainerLow,
+                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    sections.forEachIndexed { index, (title, body) ->
+                        if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.semantics { heading() })
+                            Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        }
                     }
                 }
             }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(LocalDesignTokens.current.fieldRadius))
+                    .background(colors.surfaceContainerLow)
+                    .toggleable(value = checked, enabled = reviewed && active, role = Role.Checkbox,
+                        onValueChange = { if (active && reviewed) onChecked(it) })
+                    .padding(vertical = 12.dp, horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = checked, enabled = reviewed && active, onCheckedChange = null,
+                    colors = CheckboxDefaults.colors(checkedColor = accent, checkmarkColor = colors.background))
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.soundprint_terms_checkbox),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (reviewed) colors.onBackground else colors.onSurfaceVariant)
+            }
         }
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(MidnightTokens.fieldRadius))
-                .background(colors.surfaceContainerLow)
-                .toggleable(value = checked, enabled = reviewed && active, role = Role.Checkbox,
-                    onValueChange = { if (active && reviewed) onChecked(it) })
-                .padding(vertical = 12.dp, horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(checked = checked, enabled = reviewed && active, onCheckedChange = null,
-                colors = CheckboxDefaults.colors(checkedColor = accent, checkmarkColor = colors.background))
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.soundprint_terms_checkbox),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (reviewed) colors.onBackground else colors.onSurfaceVariant)
-        }
+        LinearProgressIndicator(
+            progress = {
+                val max = scroll.maxValue
+                when {
+                    !measured || max == Int.MAX_VALUE -> 0f
+                    max <= 0 || reviewed -> 1f
+                    else -> (scroll.value.toFloat() / max).coerceIn(0f, 1f)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(2.dp),
+            color = accent, trackColor = colors.surfaceVariant,
+        )
     }
 }
 
@@ -859,13 +961,13 @@ internal fun WelcomeCueContinuation(onStop: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(MidnightTokens.chromeRadius),
+        shape = RoundedCornerShape(LocalDesignTokens.current.chromeRadius),
         color = colors.surfaceContainer,
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
     ) {
         TextButton(onClick = onStop, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.pass_sound), null,
-                Modifier.size(20.dp), tint = MidnightTokens.brandAccent(colors.background))
+                Modifier.size(20.dp), tint = LocalDesignTokens.current.brandAccent(colors.background))
             Spacer(Modifier.width(10.dp))
             Text(stringResource(R.string.pass_sound_on), color = colors.onSurface, textAlign = TextAlign.Center)
         }

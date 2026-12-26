@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="soundprint_welcome_title">Hey, good-looking.</string>
-    <string name="soundprint_welcome_body">You bring the good taste. I’ll bring the music. ♡</string>
+    <string name="soundprint_welcome_title">Music that feels like you.</string>
+    <string name="soundprint_welcome_body">Rediscover old favourites, find new sounds and listen with friends.</string>
     <string name="soundprint_begin">Get started</string>
     <string name="soundprint_terms_title">Before we listen</string>
     <string name="soundprint_terms_scope">Sonora website and Listen Together terms</string>
@@ -14,23 +14,23 @@
     <string name="soundprint_terms_checkbox">I accept the Terms of Service for the Sonora website and Listen Together.</string>
     <string name="soundprint_terms_accept">Accept and continue</string>
     <string name="soundprint_policy_open_failed">Could not open the policy. Please try again.</string>
-    <string name="soundprint_name_title">What should I call you?</string>
-    <string name="soundprint_name_body">Give your Echo a name. It grows with every song you listen to.</string>
+    <string name="soundprint_name_title">What should we call you?</string>
+    <string name="soundprint_name_body">Your name gives your Echo its first shape.</string>
     <string name="soundprint_discover">Create my Echo</string>
-    <string name="soundprint_ready_title">It’s a match, %1$s!</string>
-    <string name="soundprint_ready_body">Your Echo is taking shape. Every song adds a little more you. ♡</string>
+    <string name="soundprint_ready_title">Welcome to Sonora, %1$s!</string>
+    <string name="soundprint_ready_body">Your Echo grows with every song you play.</string>
     <string name="soundprint_welcome_music">Welcome music</string>
     <string name="soundprint_signature_label">Sonora Echo</string>
     <string name="soundprint_mascot_welcome">Sonora’s welcoming music-loving mascot</string>
     <string name="soundprint_mascot_terms">Sonora’s mascot holding a notebook</string>
-    <string name="soundprint_terms_read_to_end">Read to the end first</string>
+    <string name="soundprint_terms_read_to_end">Scroll to review the terms</string>
     <string name="soundprint_terms_section_use">Using Sonora</string>
     <string name="soundprint_terms_section_rooms">Shared rooms</string>
     <string name="soundprint_terms_section_rights">Music and artwork</string>
     <string name="soundprint_terms_section_availability">Availability</string>
     <string name="soundprint_card_profile_help">Your listener name is used in Home greetings and Listen Together, separate from your Google account.</string>
     <string name="soundprint_card_settings_subtitle">Your evolving musical identity</string>
-    <string name="soundprint_card_onboarding_hint">Meet your Echo in Settings and watch your musical personality grow.</string>
+    <string name="soundprint_card_onboarding_hint">Find your Echo in Settings.</string>
     <string name="soundprint_card_preview">Preview of your Sonora Echo card</string>
     <string name="soundprint_card_include_stats">Include my listening identity</string>
     <string name="soundprint_card_stats_help">Includes your listening persona, favourite artist and available genres. Turn off for a private, name-only card.</string>
@@ -64,4 +64,8 @@
     <string name="echo_curator">The Curator</string>
     <string name="echo_curator_desc">You balance familiar favourites with new artists.</string>
     <string name="echo_play_mix">Play my Echo · %1$d tracks</string>
+    <string name="echo_preview_pause">Pause</string>
+    <string name="echo_preview_resume">Resume</string>
+    <string name="echo_terms_instruction">Read to the end, then select the checkbox to continue.</string>
+    <string name="echo_name_required">Enter a name to continue.</string>
 </resources>
