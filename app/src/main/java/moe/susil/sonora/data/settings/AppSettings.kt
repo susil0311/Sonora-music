@@ -908,6 +908,8 @@ object AppSettings {
     val previewVideoFirst = MutableStateFlow(true)
     /** An explicitly selected document-tree library of music videos for Preview. */
     val previewMusicVideoFolderUri = MutableStateFlow("")
+    /** Optional, user-configured HTTPS catalogue of licensed preview HLS videos. */
+    val previewLicensedHlsCatalog = MutableStateFlow("")
     /** Tile IDs pinned to the top of the Home Speed Dial. */
     val homeDialPins = MutableStateFlow<Set<String>>(emptySet())
     /** Tile IDs removed/hidden from the Home Speed Dial and Artists dial. */
@@ -1529,6 +1531,7 @@ object AppSettings {
         showPreviewHomeCard.value = prefs.getBoolean(KEY_SHOW_PREVIEW_HOME_CARD, true)
         previewVideoFirst.value = prefs.getBoolean(KEY_PREVIEW_VIDEO_FIRST, true)
         previewMusicVideoFolderUri.value = prefs.getString(KEY_PREVIEW_MUSIC_VIDEO_FOLDER, "").orEmpty()
+        previewLicensedHlsCatalog.value = prefs.getString(KEY_PREVIEW_LICENSED_HLS_CATALOG, "").orEmpty()
         homeDialPins.value = prefs.getStringSet(KEY_HOME_DIAL_PINS, emptySet()).orEmpty().toSet()
         homeDialHidden.value = prefs.getStringSet(KEY_HOME_DIAL_HIDDEN, emptySet()).orEmpty().toSet()
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
@@ -2717,6 +2720,11 @@ object AppSettings {
         prefs.edit().putString(KEY_PREVIEW_MUSIC_VIDEO_FOLDER, value).apply()
     }
 
+    fun setPreviewLicensedHlsCatalog(value: String) {
+        previewLicensedHlsCatalog.value = value.trim()
+        prefs.edit().putString(KEY_PREVIEW_LICENSED_HLS_CATALOG, value.trim()).apply()
+    }
+
     fun previewMemory(): String? = prefs.getString(KEY_PREVIEW_MEMORY, null)
 
     fun setPreviewMemory(value: String) {
@@ -3214,6 +3222,7 @@ object AppSettings {
     private const val KEY_SHOW_PREVIEW_HOME_CARD = "show_preview_home_card"
     private const val KEY_PREVIEW_VIDEO_FIRST = "preview_video_first"
     private const val KEY_PREVIEW_MUSIC_VIDEO_FOLDER = "preview_music_video_folder"
+    private const val KEY_PREVIEW_LICENSED_HLS_CATALOG = "preview_licensed_hls_catalog"
     private const val KEY_PREVIEW_MEMORY = "preview_memory"
     private const val KEY_SHOW_CACHE_FOLDER = "show_cache_folder"
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"

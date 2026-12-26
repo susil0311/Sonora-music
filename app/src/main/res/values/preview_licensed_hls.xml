@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_licensed_hls_catalog">Licensed HLS video catalog</string>
+    <string name="preview_licensed_hls_not_configured">Not configured</string>
+    <string name="preview_licensed_hls_url">HTTPS catalog URL</string>
+    <string name="preview_licensed_hls_description">Use a provider that grants permission for direct music video playback. Videos are silent in Preview. Clear the URL to disable this source.</string>
+    <string name="preview_licensed_hls_contract">The provider catalog must return a videos JSON array with title, artist, hlsUrl and ageRestricted (false). Optional videoId and startMs identify and position a clip.</string>
+</resources>

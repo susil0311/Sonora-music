@@ -113,6 +113,9 @@ import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.model.artworkAt
 import moe.susil.sonora.data.preview.ItunesPreview
 import moe.susil.sonora.data.preview.ItunesPreviews
+import moe.susil.sonora.data.preview.LicensedPreviewVideo
+import moe.susil.sonora.data.preview.LicensedPreviewVideoCatalog
+import moe.susil.sonora.data.preview.matchLicensedPreviewVideo
 import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.ui.components.LocalAppBackdrop
 import moe.susil.sonora.ui.components.backdrop.backdrops.layerBackdrop
@@ -396,6 +399,16 @@ fun PreviewScreen(
     val motionAllowed = previewMotionAllowed(canvasEnabled, lightweightMotion, metered, canvasOverCellular)
     val videoFirst by AppSettings.previewVideoFirst.collectAsStateWithLifecycle()
     val musicVideoFolder by AppSettings.previewMusicVideoFolderUri.collectAsStateWithLifecycle()
+    val licensedHlsCatalogUrl by AppSettings.previewLicensedHlsCatalog.collectAsStateWithLifecycle()
+    val licensedHlsVideos by key(licensedHlsCatalogUrl) {
+        produceState(emptyList<LicensedPreviewVideo>(), foreground, motionAllowed) {
+            if (!motionAllowed || licensedHlsCatalogUrl.isBlank()) {
+                value = emptyList()
+            } else if (foreground) {
+                value = LicensedPreviewVideoCatalog.load(licensedHlsCatalogUrl)
+            }
+        }
+    }
     val context = LocalContext.current.applicationContext
     val musicVideos by key(musicVideoFolder) {
         produceState(emptyList<PreviewMusicVideoFile>(), foreground, motionAllowed) {
@@ -466,10 +479,17 @@ fun PreviewScreen(
                     CanvasArtwork(url = it.uri, title = song.title, artist = song.artist, album = song.albumName)
                 }
             }
+            val licensedHlsVideo = remember(licensedHlsVideos, song.videoId, song.title, song.artist, song.isVideo, matchedFile) {
+                val verifiedVideoId = if (licensedHlsVideos.isEmpty() || song.isVideo) null else
+                    YtMusicRepository.cachedVideoVersion(song.videoId)
+                        ?.takeIf { previewVideoMetadataMatches(song, it) }?.videoId
+                matchLicensedPreviewVideo(licensedHlsVideos, song, verifiedVideoId)
+            }
             PreviewPage(
                 song = song,
                 video = item.video,
                 musicVideo = matchingMusicVideo,
+                licensedHlsVideo = licensedHlsVideo,
                 artwork = item.preview.artworkUrl ?: song.artworkAt(1200),
                 active = page == pager.settledPage,
                 motionAllowed = motionAllowed,
@@ -558,6 +578,7 @@ private fun PreviewPage(
     song: Song,
     video: CanvasArtwork?,
     musicVideo: CanvasArtwork?,
+    licensedHlsVideo: LicensedPreviewVideo?,
     artwork: String?,
     active: Boolean,
     motionAllowed: Boolean,
@@ -586,27 +607,34 @@ private fun PreviewPage(
     var canvasLookupComplete by remember(song.videoId, motionAllowed, spotifyDisabled, spotifyFirst) {
         mutableStateOf(false)
     }
-    LaunchedEffect(active, motionAllowed, spotifyDisabled, spotifyFirst, song.videoId, song.albumName, preparedVideo, musicVideo?.url) {
+    val licensedArtwork = remember(licensedHlsVideo, song.title, song.artist, song.albumName) {
+        licensedHlsVideo?.let {
+            CanvasArtwork(url = it.hlsUrl, title = song.title, artist = song.artist, album = song.albumName)
+        }
+    }
+    LaunchedEffect(active, motionAllowed, spotifyDisabled, spotifyFirst, song.videoId, song.albumName, preparedVideo, musicVideo?.url, licensedArtwork?.url) {
         if (active && motionAllowed) {
-            resolvedVideo = resolvedVideo ?: preparedVideo ?: if (musicVideo != null) {
+            resolvedVideo = resolvedVideo ?: preparedVideo ?: if (musicVideo != null || licensedArtwork != null) {
                 // A known playable fallback should not sit behind a slow catalogue lookup.
                 withTimeoutOrNull(3_500L) { resolvePreviewCanvas(song) }
             } else resolvePreviewCanvas(song)
             canvasLookupComplete = true
         }
     }
-    var rejectedUrls by remember(song.videoId, motionAllowed, spotifyDisabled, spotifyFirst, musicVideo?.url) {
+    var rejectedUrls by remember(song.videoId, motionAllowed, spotifyDisabled, spotifyFirst) {
         mutableStateOf(emptySet<String>())
     }
-    var heldMusicVideo by remember(song.videoId, active, musicVideo?.url) { mutableStateOf(false) }
+    var heldMusicVideoUrl by remember(song.videoId, active) { mutableStateOf<String?>(null) }
     val canvas = (resolvedVideo ?: preparedVideo)
         ?.takeIf { it.matchesPreview(song, spotifyDisabled) && it.url !in rejectedUrls }
-    val fallback = musicVideo?.takeIf { it.url !in rejectedUrls }
-    // Canvas first, then an exact match from the explicitly selected library.
-    // Once the video has rendered, don't swap it mid-reel for a late Canvas.
+    val fallbacks = listOfNotNull(licensedArtwork, musicVideo).filter { it.url !in rejectedUrls }.distinctBy { it.url }
+    val fallback = fallbacks.firstOrNull { it.url == heldMusicVideoUrl } ?: fallbacks.firstOrNull()
+    // Canvas, licensed online video, selected local video, then still artwork.
+    // Once a video has rendered, don't swap it midway through the reel.
     val motion = if (active && motionAllowed) {
-        previewVisualChoice(canvas, fallback, canvasLookupComplete, heldMusicVideo)
+        previewVisualChoice(canvas, fallback, canvasLookupComplete, fallback != null && heldMusicVideoUrl == fallback.url)
     } else null
+    val playsLicensedHls = motion != null && motion.url == licensedArtwork?.url
     var renderedMotion by remember(motion?.url) { mutableStateOf(false) }
     LaunchedEffect(motion?.url, motionPaused, renderedMotion, fallback?.url) {
         // An unavailable Canvas must not permanently prevent the matched video.
@@ -643,7 +671,7 @@ private fun PreviewPage(
             }
         }
         if (motion != null) {
-            key(motion.url) {
+            key(motion.url, playsLicensedHls) {
                 var zoom by remember { mutableStateOf<Float?>(null) }
                 var looks by remember { mutableIntStateOf(0) }
                 val scale by animateFloatAsState(zoom ?: 1f, label = "previewZoom")
@@ -655,9 +683,11 @@ private fun PreviewPage(
                     // independently; Preview's pause should stop the motion too.
                     pausedForTransition = motionPaused,
                     contentMode = CanvasContentMode.CROP,
+                    licensedPreviewHls = playsLicensedHls,
+                    startPositionMs = if (playsLicensedHls) licensedHlsVideo?.startMs ?: 0L else 0L,
                     onRenderedChanged = { rendered ->
                         renderedMotion = rendered
-                        if (rendered && motion.url == fallback?.url) heldMusicVideo = true
+                        if (rendered && fallbacks.any { it.url == motion.url }) heldMusicVideoUrl = motion.url
                         if (!rendered) {
                             backdropFrame = null
                             reportFrame(null)

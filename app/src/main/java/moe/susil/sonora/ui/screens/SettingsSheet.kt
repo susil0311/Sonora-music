@@ -359,6 +359,8 @@ fun SettingsScreen(
     val showPreviewHomeCard by AppSettings.showPreviewHomeCard.collectAsStateWithLifecycle()
     val previewVideoFirst by AppSettings.previewVideoFirst.collectAsStateWithLifecycle()
     val previewMusicVideoFolderUri by AppSettings.previewMusicVideoFolderUri.collectAsStateWithLifecycle()
+    val previewLicensedHlsCatalog by AppSettings.previewLicensedHlsCatalog.collectAsStateWithLifecycle()
+    var showPreviewHlsCatalogDialog by rememberSaveable { mutableStateOf(false) }
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -1738,6 +1740,16 @@ fun SettingsScreen(
                     onClick = { AppSettings.setPreviewVideoFirst(!previewVideoFirst) },
                 )
             }
+            val licensedHlsTitle = stringResource(R.string.preview_licensed_hls_catalog)
+            row(licensedHlsTitle, "preview", "hls", "licensed", "video", "catalog") {
+                SettingsRow(
+                    icon = SfIcons.Video,
+                    title = licensedHlsTitle,
+                    subtitle = moe.susil.sonora.data.preview.licensedPreviewCatalogHost(previewLicensedHlsCatalog)
+                        ?: stringResource(R.string.preview_licensed_hls_not_configured),
+                    onClick = { showPreviewHlsCatalogDialog = true },
+                )
+            }
             val musicVideoFolderTitle = stringResource(R.string.preview_music_video_folder)
             row(musicVideoFolderTitle, "preview", "video", "local", "folder") {
                 SettingsRow(
@@ -3077,6 +3089,49 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { showPerformanceConfirmation = false }) {
                     Text(stringResource(R.string.not_yet))
+                }
+            },
+        )
+    }
+
+    if (showPreviewHlsCatalogDialog) {
+        var catalogInput by rememberSaveable { mutableStateOf(previewLicensedHlsCatalog) }
+        val validCatalog = catalogInput.isBlank() ||
+            moe.susil.sonora.data.preview.isLicensedPreviewCatalogUrl(catalogInput)
+        AlertDialog(
+            shape = RoundedCornerShape(MidnightTokens.sheetRadius),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            onDismissRequest = { showPreviewHlsCatalogDialog = false },
+            title = { Text(stringResource(R.string.preview_licensed_hls_catalog)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.preview_licensed_hls_description))
+                    OutlinedTextField(
+                        value = catalogInput,
+                        onValueChange = { catalogInput = it },
+                        label = { Text(stringResource(R.string.preview_licensed_hls_url)) },
+                        singleLine = true,
+                        isError = !validCatalog,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        stringResource(R.string.preview_licensed_hls_contract),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = validCatalog,
+                    onClick = {
+                        AppSettings.setPreviewLicensedHlsCatalog(catalogInput)
+                        showPreviewHlsCatalogDialog = false
+                    },
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPreviewHlsCatalogDialog = false }) {
+                    Text(stringResource(R.string.cancel))
                 }
             },
         )

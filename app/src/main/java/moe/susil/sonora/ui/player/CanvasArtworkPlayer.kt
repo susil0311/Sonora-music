@@ -59,6 +59,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -69,6 +70,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import moe.susil.sonora.data.Http
 import moe.susil.sonora.data.canvas.CanvasArtwork
 import moe.susil.sonora.data.canvas.CanvasCache
+import moe.susil.sonora.data.preview.LicensedPreviewVideoCatalog
 import moe.susil.sonora.data.settings.AppSettings
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -237,6 +239,8 @@ internal fun AndroidCanvasArtworkPlayer(
     nowPlaying: Boolean = false,
     /** Fires only after both the primary and any alternate rendition fail. */
     onPlaybackFailed: () -> Unit = {},
+    /** Use the explicit licensed HTTPS transport only for configured Preview HLS. */
+    licensedPreviewHls: Boolean = false,
 ) {
     val context = LocalContext.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -276,7 +280,7 @@ internal fun AndroidCanvasArtworkPlayer(
     val gate = remember { ResumeGate() }
 
     val owned = if (nowPlaying) rememberNowPlayingDecoder(context, teardown) else null
-    val player = if (nowPlaying) owned?.player ?: return else remember { newCanvasDecoder(context) }
+    val player = if (nowPlaying) owned?.player ?: return else remember { newCanvasDecoder(context, licensedPreviewHls) }
 
     fun confirmTextureFrame(surface: SurfaceTexture): Boolean {
         if (owned?.closed == true) return false
@@ -1179,19 +1183,23 @@ internal fun mimeTypeOf(url: String): String? {
 }
 
 /** Shared by the displayed clip and the AutoMix standby; silent and no audio focus. */
-internal fun newCanvasDecoder(context: Context): ExoPlayer {
-    val player = ExoPlayer.Builder(context)
-        .setMediaSourceFactory(
-            // Preview may have a prepared file on disk. Route file/content URIs
-            // through Media3's local sources and keep the existing network cache
-            // for remote artwork. A bare OkHttp source cannot open file: URIs.
-            DefaultMediaSourceFactory(
-                DefaultDataSource.Factory(
-                    context,
-                    CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client)),
-                ),
-            ),
+internal fun newCanvasDecoder(context: Context): ExoPlayer = newCanvasDecoder(context, false)
+
+private fun newCanvasDecoder(context: Context, licensedPreviewHls: Boolean): ExoPlayer {
+    val sourceFactory: DataSource.Factory = if (licensedPreviewHls) {
+        // The user-configured provider supplies already authorized manifests.
+        // Stream without writing those videos to the artwork cache, and do
+        // not pass unrelated account or WebDAV credentials to the provider.
+        OkHttpDataSource.Factory(LicensedPreviewVideoCatalog.transport)
+    } else {
+        // Keep existing file/content source routing and remote Canvas cache.
+        DefaultDataSource.Factory(
+            context,
+            CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client)),
         )
+    }
+    val player = ExoPlayer.Builder(context)
+        .setMediaSourceFactory(DefaultMediaSourceFactory(sourceFactory))
         .build()
     try {
         player.volume = 0f
