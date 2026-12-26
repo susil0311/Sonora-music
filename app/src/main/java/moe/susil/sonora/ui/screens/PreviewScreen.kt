@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -147,6 +146,7 @@ interface ClipPlayer {
     fun setPaused(paused: Boolean)
     fun setMuted(muted: Boolean)
     val positionMs: Long
+    val failed: Boolean get() = false
     val ended: Boolean
     fun release()
 }
@@ -155,6 +155,9 @@ interface ClipPlayer {
 internal class PreviewItem(val song: Song, val video: CanvasArtwork?, val preview: ItunesPreview)
 
 /** Match the picture to the reel and honour the existing motion artwork preferences. */
+internal fun shouldScorePreview(started: Boolean, failed: Boolean, ended: Boolean, changedPage: Boolean) =
+    started && !failed && (ended || changedPage)
+
 internal fun previewMotionAllowed(
     animatedCanvas: Boolean,
     lightweightMotion: Boolean,
@@ -341,6 +344,7 @@ fun PreviewScreen(
     KeepScreenOnEffect(enabled = !userPaused && feed.isNotEmpty())
     DisposableEffect(clips) { onDispose { clips.release() } }
 
+    val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
     val inView = feed.getOrNull(pager.settledPage)?.song?.videoId
     var audioStarted by remember(inView) { mutableStateOf(false) }
     val previewPaused = userPaused || !foreground || pager.isScrollInProgress
@@ -363,7 +367,7 @@ fun PreviewScreen(
             when (offset) {
                 0 -> Unit
                 1 -> clips.ready(url)
-                else -> clips.prefetch(url)
+                else -> if (metered != true) clips.prefetch(url)
             }
         }
         var waited = 0L
@@ -371,13 +375,15 @@ fun PreviewScreen(
             delay(40)
             if (!previewPausedNow) waited += 40
         }
-        val start = SystemClock.elapsedRealtime()
         val played = clips.positionMs >= 0
         audioStarted = played
         try {
             if (played) while (!clips.ended) delay(250)
         } finally {
-            if (played) PreviewTaste.watched(item.song, SystemClock.elapsedRealtime() - start, clips.ended)
+            // Disposal (including rotation) isn't a skip. A failed deck also signals ended.
+            if (shouldScorePreview(played, clips.failed, clips.ended, pager.settledPage != page)) {
+                PreviewTaste.watched(item.song, clips.positionMs.coerceAtLeast(0L), clips.ended)
+            }
         }
         // Do not start an automatic swipe while the user is paused or dragging.
         while (previewPausedNow) delay(100)
@@ -392,7 +398,6 @@ fun PreviewScreen(
     val chromeMode = previewChromeMode(glassRequested, reduceBlur, isGlassSupported())
     val canvasEnabled by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
-    val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val spotifyDisabled by AppSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
     val spotifyFirst by AppSettings.effectivePrioritizeSpotifyCanvas.collectAsStateWithLifecycle()

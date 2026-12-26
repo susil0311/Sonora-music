@@ -55,14 +55,30 @@ class AndroidClipPlayer(context: Context) : ClipPlayer {
         prepare()
     }
 
+    // Main-thread ownership. Only the previous and second-next clips are speculative.
+    private val workers = java.util.concurrent.Executors.newFixedThreadPool(2)
+    private val pending = mutableMapOf<String, Pair<CacheWriter, java.util.concurrent.Future<*>>>()
+
+    private fun cancelPrefetch() {
+        pending.values.forEach { (writer, task) ->
+            writer.cancel()
+            task.cancel(true)
+        }
+        pending.clear()
+    }
+
     override fun prefetch(url: String) {
-        if (url.startsWith("file:")) return
-        Thread {
-            runCatching {
-                val source = CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client)).createDataSource() as CacheDataSource
-                CacheWriter(source, DataSpec(Uri.parse(url)), null, null).cache()
+        if (url.startsWith("file:") || url in pending || workers.isShutdown) return
+        val source = CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client))
+            .createDataSource() as CacheDataSource
+        val writer = CacheWriter(source, DataSpec(Uri.parse(url)), null, null)
+        pending[url] = writer to workers.submit {
+            try {
+                writer.cache()
+            } catch (_: java.io.IOException) {
+                // Speculative reads are optional. The active deck retries on demand.
             }
-        }.start()
+        }
     }
 
     override fun ready(url: String) {
@@ -73,6 +89,7 @@ class AndroidClipPlayer(context: Context) : ClipPlayer {
     }
 
     override fun play(url: String) {
+        cancelPrefetch()
         if (url == standbyUrl) {
             player.stop()
             player.clearMediaItems()
@@ -98,10 +115,14 @@ class AndroidClipPlayer(context: Context) : ClipPlayer {
     override val positionMs: Long
         get() = if (player.isPlaying || player.currentPosition > 0) player.currentPosition else -1L
 
+    override val failed: Boolean get() = player.playerError != null
+
     override val ended: Boolean
         get() = player.playbackState == Player.STATE_ENDED || player.playerError != null
 
     override fun release() {
+        cancelPrefetch()
+        workers.shutdownNow()
         player.release()
         standby.release()
     }

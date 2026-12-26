@@ -8,6 +8,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreviewMotionPolicyTest {
+    @Test fun scoreOnlyPlaybackAndDeliberatePageChanges() {
+        assertFalse(shouldScorePreview(true, true, true, false))
+        assertFalse(shouldScorePreview(true, false, false, false))
+        assertFalse(shouldScorePreview(false, false, false, true))
+        assertTrue(shouldScorePreview(true, false, true, false))
+        assertTrue(shouldScorePreview(true, false, false, true))
+    }
+
     @Test fun respectsMotionAndMeteredPreferences() {
         assertTrue(previewMotionAllowed(true, false, false, false))
         assertFalse(previewMotionAllowed(false, false, false, true))
