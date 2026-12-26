@@ -65,6 +65,24 @@ jobs:
         if: github.ref_name == 'feat/brutalist-design-2.0'
         run: ./gradlew :app:lintDevDebug
 
+      - name: Summarize Android lint errors
+        if: failure() && github.ref_name == 'feat/brutalist-design-2.0'
+        run: |
+          python3 - <<'PY'
+          from collections import Counter
+          from pathlib import Path
+          for report in Path('app/build').rglob('lint-results-devDebug.txt'):
+              lines = report.read_text().splitlines()
+              issues = [line for line in lines if ': Error: ' in line or ': Fatal: ' in line]
+              print('Lint errors by rule', Counter(line.rpartition('[')[2].rstrip(']') for line in issues))
+              print('Lint errors by file', Counter(line.split(':')[0].split('/')[-1] for line in issues))
+              for line in issues:
+                  if line.endswith('[MissingTranslation]'):
+                      continue
+                  print('  ' + line[:320])
+              break
+          PY
+
       - name: Upload the dev APK
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_debug_apk }}
         uses: actions/upload-artifact@v4
