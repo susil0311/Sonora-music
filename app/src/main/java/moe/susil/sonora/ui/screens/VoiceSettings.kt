@@ -23,10 +23,14 @@ import moe.susil.sonora.ui.icons.SfIcons
 import moe.susil.sonora.ui.personality.*
 import moe.susil.sonora.ui.theme.LocalDesignTokens
 
-private object VoicePreferences {
+internal object VoicePreferences {
     private val selected = MutableStateFlow<Voice?>(null)
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences("sonora_personality", Context.MODE_PRIVATE)
+
+    fun usesMeme(context: Context): Boolean =
+        context.resources.configuration.locales[0].language == "en" &&
+            prefs(context).getString("voice", null) == Voice.MEME.name
 
     @Composable
     fun current(): Voice {

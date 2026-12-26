@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.MemeCopy
+import moe.susil.sonora.ui.personality.memeMode
+
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -271,6 +274,7 @@ fun HomeScreen(
     var moodSeed by rememberSaveable { mutableIntStateOf(Random.nextInt()) }
     LaunchedEffect(refreshing) { if (refreshing) moodSeed = Random.nextInt() }
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
+    val showCooking = memeMode()
     val feedReady = state !is UiState.Loading
     CompositionLocalProvider(
         LocalHomeDisplay provides displayFlags,
@@ -389,6 +393,14 @@ fun HomeScreen(
             }
             when (state) {
                 is UiState.Loading -> {
+                    if (showCooking) item(key = "home:loading-caption") {
+                        Text(
+                            text = MemeCopy.LOADING,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                        )
+                    }
                     if (recentlyPlayedLoading && !chipFeed && homeLayout.isVisible(HomeLayout.RECENTS)) {
                         recentlyPlayedSkeleton()
                     }

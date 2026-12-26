@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.MemeCopy
+import moe.susil.sonora.ui.personality.memeMode
+
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -262,6 +265,7 @@ fun SettingsScreen(
     lyricsStyle: Pair<Float, Boolean>? = null,
     onLyricsStyleChange: (Float, Boolean) -> Unit = { _, _ -> },
 ) {
+    val memeEnabled = memeMode()
     var showStudio by remember { mutableStateOf(false) }
     if (showStudio) moe.susil.sonora.playback.audio.StudioDialog { showStudio = false }
     var showLyricsStyle by remember { mutableStateOf(false) }
@@ -2160,7 +2164,8 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = SfIcons.BarChart,
                     title = showNerdStatsTitle,
-                    subtitle = stringResource(R.string.show_nerd_stats_subtitle),
+                    subtitle = stringResource(R.string.show_nerd_stats_subtitle) +
+                        if (memeEnabled) "\n" + MemeCopy.DEVELOPER else "",
                     trailing = {
                         IosSwitch(
                             checked = nerdStats,
@@ -2747,6 +2752,7 @@ fun SettingsScreen(
                     title = clearImageCacheTitle,
                     subtitle = stringResource(R.string.clear_image_cache_subtitle),
                     onClick = {
+                        if (memeEnabled) Toast.makeText(context, MemeCopy.CLEARING, Toast.LENGTH_SHORT).show()
                         val loader = SingletonImageLoader.get(context)
                         loader.memoryCache?.clear()
                         loader.diskCache?.clear()
@@ -3022,6 +3028,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmClearSongCache = false
+                    if (memeEnabled) Toast.makeText(context, MemeCopy.CLEARING, Toast.LENGTH_SHORT).show()
                     AudioCache.clear {
                         Toast.makeText(context, context.getString(R.string.song_cache_cleared), Toast.LENGTH_SHORT).show()
                     }

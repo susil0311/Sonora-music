@@ -1,5 +1,8 @@
 package moe.susil.sonora
 
+import moe.susil.sonora.ui.personality.MemeCopy
+import moe.susil.sonora.ui.personality.memeMode
+
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -1595,12 +1598,15 @@ private fun SonoraApp(
     LaunchedEffect(privateRoomPlayback) {
         if (privateRoomPlayback) showQueueNotice(context.getString(R.string.listen_together_private_notice))
     }
+    val memeEnabled = memeMode()
+    moe.susil.sonora.ui.screens.CrashReturnNotice(memeEnabled && appForeground && !onboardingVisible)
     LaunchedEffect(appForeground, player.error, player.song?.videoId, player.queueIndex) {
         if (!appForeground) return@LaunchedEffect
         val error = player.error ?: return@LaunchedEffect
         // Give automatic recovery a chance to clear the error first.
         delay(1_000)
-        Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+        val message = if (memeEnabled) "$error\n${MemeCopy.PLAYBACK_ERROR}" else error
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
     LaunchedEffect(queueNotice?.id) {
         val shown = queueNotice ?: return@LaunchedEffect
@@ -3516,7 +3522,10 @@ private fun SonoraApp(
             },
             queueUndoNotice = { queueHaze ->
                 QueueActionNoticeHost(
-                    notice = queueUndoNotice,
+                    notice = queueUndoNotice?.let { notice ->
+                        if (memeEnabled) notice.copy(message = "${notice.message}\n${MemeCopy.REMOVED}")
+                        else notice
+                    },
                     hazeState = queueHaze,
                     modifier = Modifier.navigationBarsPadding(),
                     actionLabel = stringResource(R.string.queue_undo_action),
@@ -5818,7 +5827,8 @@ private fun SonoraApp(
                     {
                         songActions = null
                         viewModel.removeFromPlaylist(it.browseId, song) { ok ->
-                            showQueueNotice(context.getString(if (ok) R.string.release_removed else R.string.release_failed))
+                            showQueueNotice(if (ok && memeEnabled) MemeCopy.REMOVED
+                                else context.getString(if (ok) R.string.release_removed else R.string.release_failed))
                         }
                     }
                 } ?: detail?.browseId
@@ -5835,7 +5845,8 @@ private fun SonoraApp(
                             songActions = null
                             localPlaylistOccurrence = null
                             val removed = moe.susil.sonora.data.spotify.LocalPlaylistStore.removeOccurrence(occurrence)
-                            showQueueNotice(context.getString(if (removed != null) R.string.release_removed else R.string.playlist_changed))
+                            showQueueNotice(if (removed != null && memeEnabled) MemeCopy.REMOVED
+                                else context.getString(if (removed != null) R.string.release_removed else R.string.playlist_changed))
                             localPlaylistUndo = removed
                             viewModel.reloadLocalDetail(occurrence.browseId)
                         }

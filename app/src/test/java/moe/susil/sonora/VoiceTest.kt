@@ -6,6 +6,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VoiceTest {
+    @Test fun memeLinesStayInMemeMode() {
+        val lines = mapOf(
+            VoiceLine.QUEUE_IS_EMPTY to "DJ, you've got one job.",
+            VoiceLine.SEARCH_NO_MATCHES to "Bro, does this song even exist?",
+            VoiceLine.NO_LYRICS_EMPTY_HINT to "Time to confidently sing the wrong lyrics",
+        )
+        for ((line, joke) in lines) {
+            assertEquals(joke, line.render(Voice.MEME))
+            Voice.entries.filterNot { it == Voice.MEME }.forEach { assertNotEquals(joke, line.render(it)) }
+        }
+        val update = VoiceLine.UPDATE_AVAILABLE_BODY.render(Voice.MEME, "2.0")
+        assertTrue(update.contains("2.0"))
+        assertTrue(update.contains("We fixed some bugs. Probably introduced others."))
+    }
+
     @Test fun allStylesPreserveNamesQueriesAndVersions() {
         val dynamic = setOf(
             VoiceLine.SOUNDPRINT_READY_TITLE,

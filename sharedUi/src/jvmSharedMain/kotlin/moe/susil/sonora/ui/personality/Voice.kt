@@ -114,7 +114,7 @@ enum class VoiceLine(
     SEARCH_NO_MATCHES(
         "No matches. Try another search or filter.",
         "That one’s playing hide-and-seek. Try another spelling.",
-        "Search party returned empty-handed. Check the spelling.",
+        "Bro, does this song even exist?",
         "No sparks yet. Try another name or filter.",
     ),
     SEARCH_LIBRARY_EMPTY(
@@ -252,7 +252,7 @@ enum class VoiceLine(
     NO_LYRICS_EMPTY_HINT(
         "No synced or plain lyrics are available.",
         "Time for a little freestyle karaoke.",
-        "Sing the wrong words with confidence.",
+        "Time to confidently sing the wrong lyrics",
         "No lyrics yet. A little mystery suits this one.",
     ),
     NO_LYRICS_FOUND(
@@ -264,7 +264,7 @@ enum class VoiceLine(
     QUEUE_IS_EMPTY(
         "Queue is empty",
         "Your pick, DJ",
-        "DJ, you had one job",
+        "DJ, you've got one job.",
         "Pick a song to fall for",
     ),
     AUTOPLAY_EMPTY_DESCRIPTION(
@@ -378,7 +378,7 @@ enum class VoiceLine(
     UPDATE_AVAILABLE_BODY(
         "Sonora ~ is available to download.",
         "Sonora ~ is ready for its encore. Download the update when you like.",
-        "New build just dropped. Sonora ~ is available to download.",
+        "Sonora ~ is available. We fixed some bugs. Probably introduced others.",
         "Sonora got a little glow-up. Version ~ is available to download.",
     );
 
@@ -397,3 +397,18 @@ enum class VoiceLine(
 @Composable
 fun voiceText(line: VoiceLine, localized: String, value: String = ""): String =
     LocalVoice.current?.let { line.render(it, value) } ?: localized
+
+/** Event-specific extras. Keep other voices and localized strings unchanged. */
+object MemeCopy {
+    const val EMPTY_PLAYLIST = "Even my social life has more activity."
+    const val OFFLINE = "Your internet has left the chat."
+    const val LOADING = "Cooking something good…"
+    const val PLAYBACK_ERROR = "Well, that wasn't in the script."
+    const val REMOVED = "Gone. Reduced to atoms."
+    const val CLEARING = "Evicting the unwanted guests…"
+    const val RECOVERED = "Let's pretend that never happened."
+    const val DEVELOPER = "Touch something. I dare you."
+}
+
+@Composable
+fun memeMode(): Boolean = LocalVoice.current == Voice.MEME

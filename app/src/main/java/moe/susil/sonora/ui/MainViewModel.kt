@@ -4726,7 +4726,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun Throwable.friendly(): String = when {
         message?.contains("resolve host", true) == true ||
-            message?.contains("Unable to resolve", true) == true -> text(R.string.no_internet_connection)
+            message?.contains("Unable to resolve", true) == true ->
+            if (moe.susil.sonora.ui.screens.VoicePreferences.usesMeme(getApplication<Application>()))
+                moe.susil.sonora.ui.personality.MemeCopy.OFFLINE
+            else text(R.string.no_internet_connection)
         message?.contains("401") == true || message?.contains("403") == true ->
             text(R.string.youtube_request_rejected)
         else -> message ?: text(R.string.something_went_wrong)
