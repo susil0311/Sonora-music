@@ -195,22 +195,10 @@ private class IosOverscrollNode(
     }
 }
 
-private class IosOverscrollFactory(
-    private val density: Density,
-    private val scope: CoroutineScope,
-) : OverscrollFactory {
+private object IosOverscrollFactory : OverscrollFactory {
     override fun createOverscrollEffect(): OverscrollEffect = IosOverscrollEffect()
-
-    override fun equals(other: Any?): Boolean =
-        other is IosOverscrollFactory && other.density == density && other.scope === scope
-
-    override fun hashCode(): Int = 31 * density.hashCode() + scope.hashCode()
 }
 
 /** Provides iOS-style rubber-band overscroll to every descendant scroll container. */
 @Composable
-fun rememberIosOverscrollFactory(): OverscrollFactory {
-    val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
-    return remember(density, scope) { IosOverscrollFactory(density, scope) }
-}
+fun rememberIosOverscrollFactory(): OverscrollFactory = IosOverscrollFactory

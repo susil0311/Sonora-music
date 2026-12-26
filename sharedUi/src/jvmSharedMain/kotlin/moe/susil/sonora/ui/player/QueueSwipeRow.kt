@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.player
 
+import androidx.compose.runtime.derivedStateOf
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -198,7 +200,7 @@ internal fun QueueSwipeRow(
         }
     }
 
-    val action = actionAt(offset)
+    val action by remember { derivedStateOf { actionAt(offset) } }
     val industrial = LocalDesignTokens.current.isBrutalist
     val tint = when {
         industrial && action == QueueSwipeAction.REMOVE -> IndustrialPlayerStyle.destructiveInk

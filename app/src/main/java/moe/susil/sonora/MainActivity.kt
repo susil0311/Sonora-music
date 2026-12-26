@@ -614,14 +614,15 @@ class MainActivity : AppCompatActivity() {
      * hardware limits, which is why Settings describes this as a preference.
      */
     private fun applyPerformanceMode(enabled: Boolean, refreshRate: Int, composeView: View) {
-        val supportedRefreshRate = composeView.display.resolvePerformanceRefreshRate(refreshRate)
+        val display = composeView.display
+        val supportedRefreshRate = display?.resolvePerformanceRefreshRate(refreshRate)?.toFloat() ?: 0f
         window.attributes = window.attributes.apply {
-            preferredRefreshRate = if (enabled) supportedRefreshRate.toFloat() else 0f
+            preferredRefreshRate = if (enabled) supportedRefreshRate else 0f
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.setFrameRatePowerSavingsBalanced(!enabled)
-            composeView.requestedFrameRate = if (enabled) {
-                supportedRefreshRate.toFloat()
+            composeView.requestedFrameRate = if (enabled && supportedRefreshRate > 0f) {
+                supportedRefreshRate
             } else {
                 View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
             }
@@ -4871,7 +4872,7 @@ private fun SonoraApp(
                             .rotate(180f)
                             .graphicsLayer { alpha = topFadeAlpha },
                     )
-                } else {
+                } else if (topFadeAlpha > 0f) {
                     TopFadeBlur(
                         hazeState = hazeState,
                         pageColor = chromePageColor,

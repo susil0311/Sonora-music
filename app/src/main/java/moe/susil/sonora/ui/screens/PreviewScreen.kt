@@ -1,5 +1,9 @@
 package moe.susil.sonora.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalConfiguration
+import moe.susil.sonora.ui.theme.AccentRed
+
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -564,7 +568,7 @@ fun PreviewScreen(
                 }
                 RoundButton(
                     if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                    stringResource(if (muted) R.string.preview_unmuted else R.string.preview_muted),
+                    stringResource(if (muted) R.string.preview_muted else R.string.preview_unmuted),
                     onClick = { muted = !muted },
                     chrome = screenChrome,
                 )
@@ -783,10 +787,11 @@ private fun PreviewPage(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .clip(ctaShape)
                         .background(Color.White)
-                        .clickable(onClick = onPlayFull),
+                        .clickable(onClick = onPlayFull)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -795,7 +800,7 @@ private fun PreviewPage(
                     Text(
                         stringResource(R.string.preview_play_full),
                         color = Color.Black,
-                        fontSize = 18.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -849,7 +854,7 @@ private fun HeartPop(burst: HeartBurst, onDone: () -> Unit) {
     Icon(
         SonoraIcons.HeartFilled,
         contentDescription = null,
-        tint = Color(0xFFFF375F),
+        tint = AccentRed,
         modifier = Modifier
             .offset { IntOffset(burst.at.x.roundToInt() - half, burst.at.y.roundToInt() - half) }
             .size(HEART_SIZE)
@@ -1071,11 +1076,12 @@ fun PreviewHomeCard(previews: List<Song>, onClick: () -> Unit, modifier: Modifie
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        val playAccent = tokens.brandAccent(scheme.surfaceContainerLow)
         Box(
-            Modifier.size(36.dp).clip(CircleShape).background(tokens.brandAccent(scheme.surfaceContainerLow)),
+            Modifier.size(36.dp).clip(CircleShape).background(playAccent),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            Icon(Icons.Rounded.PlayArrow, null, tint = tokens.brutalistOnAccent(playAccent), modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -1093,7 +1099,9 @@ private fun KeepScreenOnEffect(enabled: Boolean) {
 @Composable
 private fun LockPortraitEffect() {
     val context = LocalContext.current
-    DisposableEffect(context) {
+    val isCompact = LocalConfiguration.current.smallestScreenWidthDp < 600
+    DisposableEffect(context, isCompact) {
+        if (!isCompact) return@DisposableEffect onDispose {}
         val activity = context.findActivity()
         val previous = activity?.requestedOrientation
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT

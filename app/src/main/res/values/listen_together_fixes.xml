@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lt_connecting_nearby_title">Connecting to nearby room</string>
+    <string name="lt_connecting_online_title">Connecting to online room</string>
+    <string name="lt_connecting_nearby_body">Keep both devices on the same network and confirm the pairing code when asked.</string>
+    <string name="lt_connecting_online_body">Getting your music and listeners ready.</string>
+    <string name="lt_more_room_options">More room options</string>
+    <string name="lt_end_nearby_room_title">End this nearby room?</string>
+    <string name="lt_leave_room_title">Leave the room?</string>
+    <string name="lt_end_nearby_room_body">This ends the room for everyone. Use More room options to hand off hosting instead.</string>
+    <string name="lt_leave_room_body">You will stop listening with this room. You can join again when invited.</string>
+    <string name="lt_end_room">End room</string>
+    <string name="lt_leave">Leave</string>
+    <string name="lt_status_ready">Ready for online rooms</string>
+    <string name="lt_status_checking">Checking connection…</string>
+    <string name="lt_status_offline">Online rooms unavailable</string>
+    <string name="lt_status_unknown">Check connection</string>
+    <string name="lt_refresh">Refresh</string>
+    <string name="lt_advanced_settings">Advanced settings</string>
+    <string name="lt_default_server">Sonora default server</string>
+    <string name="lt_custom_server_configured">Custom server configured</string>
+</resources>

@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.player
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+
 import moe.susil.sonora.sharedui.resources.*
 
 import androidx.compose.animation.Crossfade
@@ -275,15 +278,20 @@ internal fun LandscapePlayerLayout(
                     }
                 }
 
+                val reducePaneAnimation by PlayerPlatform.host.settings.reduceAnimation.collectAsStateWithLifecycle()
                 AnimatedContent(
                     targetState = pane,
                     transitionSpec = {
-                        fadeIn(
-                            tween(
-                                LANDSCAPE_PANE_FADE_IN_MS,
-                                delayMillis = LANDSCAPE_PANE_FADE_IN_DELAY_MS,
-                            ),
-                        ) togetherWith fadeOut(tween(LANDSCAPE_PANE_FADE_OUT_MS))
+                        if (reducePaneAnimation) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            fadeIn(
+                                tween(
+                                    LANDSCAPE_PANE_FADE_IN_MS,
+                                    delayMillis = LANDSCAPE_PANE_FADE_IN_DELAY_MS,
+                                ),
+                            ) togetherWith fadeOut(tween(LANDSCAPE_PANE_FADE_OUT_MS))
+                        }
                     },
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -572,7 +580,7 @@ internal fun LandscapeCredits(
         ) { infoSong ->
             val song = infoSong
             Column {
-                var titleOverflowing by remember { mutableStateOf(false) }
+                var titleOverflowing by remember(song.videoId) { mutableStateOf(false) }
                 val industrial = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
                 val artistColor = if (industrial) IndustrialPlayerStyle.secondaryInk else chromeWhite(0.72f)
                 MarqueeText(

@@ -787,9 +787,12 @@ private fun SharedTransitionScope.ExpandedTabs(
     val selectedTabIndex = tabs.indexOfFirst { it.key == selectedTabKey }
     val currentSelectedTabIndex by rememberUpdatedState(selectedTabIndex)
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val liquidGlassSetting by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
         AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+        floatingChrome = liquidGlassSetting,
     )
+    val currentTabs by rememberUpdatedState(tabs)
     val selectionSpec: AnimationSpec<Float> = if (reduceAnimation) {
         snap()
     } else {
@@ -802,7 +805,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     pill.reduceMotion = reduceAnimation
     // The lens samples the recorded page, and "reduce dynamic blur" stops that
     // recording. There the flat pill carries the whole motion on its own.
-    val glassPill = isGlassSupported() && !reduceDynamicBlur
+    val glassPill = liquidGlassSetting && isGlassSupported() && !reduceDynamicBlur
     val barGlass = rememberLayerBackdrop()
     val tabRow = rememberLayerBackdrop()
 
@@ -937,19 +940,23 @@ private fun SharedTransitionScope.ExpandedTabs(
                                 onDragEnd = {
                                     if (!holding) return@detectHorizontalDragGestures
                                     holding = false
+                                    val liveTabs = currentTabs
+                                    if (liveTabs.isEmpty()) return@detectHorizontalDragGestures
                                     val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                        .coerceIn(0f, tabs.lastIndex.toFloat())
+                                        .coerceIn(0f, liveTabs.lastIndex.toFloat())
                                     val newIndex = absoluteIndexFloat.roundToInt()
                                     pill.release(newIndex)
                                     if (newIndex != currentSelectedTabIndex) {
-                                        tabs[newIndex].onClick()
+                                        liveTabs[newIndex].onClick()
                                     }
                                 },
                                 onHorizontalDrag = { _, delta ->
                                     if (!holding) return@detectHorizontalDragGestures
+                                    val liveTabs = currentTabs
+                                    if (liveTabs.isEmpty()) return@detectHorizontalDragGestures
                                     totalDrag += delta * direction
                                     val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                        .coerceIn(0f, tabs.lastIndex.toFloat())
+                                        .coerceIn(0f, liveTabs.lastIndex.toFloat())
                                     pill.dragTo(absoluteIndexFloat)
 
                                     val approximateTab = absoluteIndexFloat.roundToInt()

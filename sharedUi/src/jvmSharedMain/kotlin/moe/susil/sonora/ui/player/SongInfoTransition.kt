@@ -106,7 +106,9 @@ internal class SongInfoTransition(private val scope: CoroutineScope) {
         val existing = layers.firstOrNull { it.song.infoKey() == neighbour.infoKey() }
         val incoming = existing ?: SongInfoLayer(neighbour, if (total < 0f) 1f else -1f)
         val start = if (total < 0f) 1f else -1f
-        layers = dragStarts.map { it.first } + incoming
+        if (existing == null || layers.size != dragStarts.size + 1) {
+            layers = dragStarts.map { it.first } + incoming
+        }
         drag = (total / width).coerceIn(-1f, 1f)
         for ((layer, initial) in dragStarts) layer.x = initial + drag
         incoming.x = start + drag

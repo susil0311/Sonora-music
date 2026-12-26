@@ -620,7 +620,8 @@ internal fun InlineQueue(
         // Hidden history leaves nothing above, so this clamps to the top.
         listState.requestScrollToItem(upcomingStartIndex(tracks, useSourceHeaders), -tap.viewportOffset)
     }
-    LaunchedEffect(listState, currentIndex, nowPlaying?.key, showHistory) {
+    LaunchedEffect(listState, currentIndex, nowPlaying?.key, showHistory, gesturesEnabled) {
+        if (!gesturesEnabled) return@LaunchedEffect
         val target = upcomingStartIndex(latestTracks, useSourceHeaders)
         val scrolledAway = listState.firstVisibleItemIndex != target || listState.firstVisibleItemScrollOffset != 0
         val anchoredByTap = nowPlaying != null && anchoredTapKey[0] == nowPlaying.key
@@ -1721,7 +1722,13 @@ private fun InlineQueueRow(
                         disabledCheckedColor = IndustrialPlayerStyle.secondaryInk.copy(alpha = 0.38f),
                         disabledUncheckedColor = IndustrialPlayerStyle.secondaryInk.copy(alpha = 0.38f),
                     )
-                } else CheckboxDefaults.colors(),
+                } else CheckboxDefaults.colors(
+                    checkedColor = Color.White,
+                    uncheckedColor = Color.White.copy(alpha = 0.65f),
+                    checkmarkColor = Color.Black,
+                    disabledCheckedColor = Color.White.copy(alpha = 0.35f),
+                    disabledUncheckedColor = Color.White.copy(alpha = 0.35f),
+                ),
             )
         } else if (!preview && !ltr) {
             handle()

@@ -2192,7 +2192,10 @@ internal fun LyricsPanel(
         ),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        itemsIndexed(lines) { index, line ->
+        itemsIndexed(
+            items = lines,
+            key = { index, line -> "${line.timeMs}#$index#${line.text.hashCode()}" },
+        ) { index, line ->
             if (!isSynced && isGeniusSectionHeader(line.text)) {
                 val tokens = LocalDesignTokens.current
                 val sectionTitle = line.text.removePrefix("[").removeSuffix("]").trim()
@@ -2528,6 +2531,7 @@ internal fun LyricsPanel(
                                     if (picking) {
                                         onTogglePick(index)
                                     } else {
+                                        followState = onLyricsResumeFollow(followState)
                                         onSeekToLine(line.timeMs)
                                     }
                                 },
@@ -2541,7 +2545,10 @@ internal fun LyricsPanel(
                                 enabled = isSynced,
                                 interactionSource = interaction,
                                 indication = LocalIndication.current,
-                            ) { onSeekToLine(line.timeMs) }
+                            ) {
+                                followState = onLyricsResumeFollow(followState)
+                                onSeekToLine(line.timeMs)
+                            }
                         },
                     )
                 // Lead and answering vocal are one row: they are one line of
@@ -2877,40 +2884,13 @@ private fun PanelVoice(
     } else spacedStyle
     // Tamil combining marks must stay attached to the shaped text. Keep the
     // timed sweep, but omit the individual-letter rise and halo for this script.
-    if (line.isWordSynced && !browsing) {
+    if (line.isWordSynced) {
         // Every word-synced line goes through the sweep, not just the playing
         // one — a line that has already been sung is fully revealed and one
         // still to come is not, which falls out of the same arithmetic.
-        //
-        // Running it only on the active line meant swapping this composable
-        // for a plain Text the instant a line handed over, and the two
-        // disagreed about the brightness of the words: the tail of the line
-        // popped up to meet the rest of it in a single frame. Animating the
-        // tail instead lets a finished line close up as it dims away.
-        val tail by animateFloatAsState(
-            targetValue = if (sung) 1f else unsungAlpha,
-            label = "lyricTail",
-        )
-        SweptLyricLine(
-            line = line,
-            clock = clock,
-            style = lyricStyle,
-            dimAlpha = tail,
-            modifier = modifier,
-            glowAlpha = if (tamil) 0f else glowAlpha,
-            glowRoom = room,
-            feather = isActive,
-            rise = rise && !tamil,
-            alignEnd = alignEnd,
-            laneLocked = laneLocked,
-            translationProgress = translationProgress,
-            color = Color.White,
-        )
-    } else if (line.isWordSynced) {
-        // Browsing: keep the sweep so sung lines stay fully lit and unsung
-        // ones stay dim. The active line keeps its glow and feather while
-        // browsing or picking; only the unfocused-row blur is removed there.
-        // Non-active lines get the same dim tail as when not browsing.
+        // The active line keeps its glow and feather while browsing or picking;
+        // only the unfocused-row blur is removed there. Non-active lines get
+        // the same dim tail in either state.
         val tail by animateFloatAsState(
             targetValue = if (sung) 1f else unsungAlpha,
             label = "lyricTail",
@@ -3366,9 +3346,10 @@ private fun LyricsUnavailableLine(trackKey: Any, modifier: Modifier = Modifier) 
         delay(LYRICS_UNAVAILABLE_HOLD_MS)
         visible = false
     }
+    val reduceAnimation by PlayerPlatform.host.settings.reduceAnimation.collectAsStateWithLifecycle()
     val alpha by animateFloatAsState(
         targetValue = if (visible) 0.55f else 0f,
-        animationSpec = tween(durationMillis = LYRICS_UNAVAILABLE_FADE_MS),
+        animationSpec = if (reduceAnimation) snap() else tween(durationMillis = LYRICS_UNAVAILABLE_FADE_MS),
         label = "lyricsUnavailableAlpha",
     )
     Text(

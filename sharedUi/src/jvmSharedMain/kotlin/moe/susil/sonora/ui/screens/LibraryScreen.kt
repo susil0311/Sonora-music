@@ -379,7 +379,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                         modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
                             .then(if (tokens.isBrutalist) Modifier.clip(shape)
                                 .background(colors.surface)
-                                .border(1.dp, borderColor, shape) else Modifier)
+                                .border(tokens.borderWidth, borderColor, shape) else Modifier)
                             .clickable { haptics.play(Haptic.Tap); onClick(link.item) }
                             .padding(horizontal = 14.dp, vertical = 9.dp),
                     ) {
@@ -406,8 +406,8 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                     }
                     if (index < listLinks.lastIndex && !tokens.isBrutalist) HorizontalDivider(
                         modifier = Modifier.padding(start = 65.dp, end = 14.dp),
-                        thickness = if (tokens.isBrutalist) 1.dp else 0.5.dp,
-                        color = if (tokens.isBrutalist) colors.outline.copy(alpha = 0.35f) else colors.outlineVariant.copy(alpha = 0.55f),
+                        thickness = 0.5.dp,
+                        color = colors.outlineVariant.copy(alpha = 0.55f),
                     )
                 }
             }

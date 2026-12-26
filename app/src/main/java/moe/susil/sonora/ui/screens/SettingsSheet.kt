@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.screens
 
+import androidx.compose.ui.graphics.luminance
+
 import moe.susil.sonora.ui.components.PAGE_GUTTER
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.border
@@ -642,9 +644,10 @@ fun SettingsScreen(
                 val spotifyConnected by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
                 val discordToken by AppSettings.discordToken.collectAsStateWithLifecycle()
                 val discordRpcEnabled by AppSettings.discordRpcEnabled.collectAsStateWithLifecycle()
-                val ytDot = if (signedIn) Color(0xFF34C759) else heroColors.outline
-                val spotifyDot = if (spotifyConnected.isNotBlank()) Color(0xFF34C759) else heroColors.outline
-                val discordDot = if (discordToken.isNotEmpty() && discordRpcEnabled) Color(0xFF34C759) else heroColors.outline
+                val connectedColor = if (heroColors.background.luminance() >= 0.5f) Color(0xFF1F7A3D) else Color(0xFF34C759)
+                val ytDot = if (signedIn) connectedColor else heroColors.outline
+                val spotifyDot = if (spotifyConnected.isNotBlank()) connectedColor else heroColors.outline
+                val discordDot = if (discordToken.isNotEmpty() && discordRpcEnabled) connectedColor else heroColors.outline
                 val dotShape = if (tokens.isBrutalist) pillShape else CircleShape
                 Column(
                     modifier = Modifier
@@ -3769,7 +3772,7 @@ internal fun RowDivider() {
     val tokens = LocalDesignTokens.current
     HorizontalDivider(
         modifier = if (tokens.isBrutalist) Modifier else Modifier.padding(start = TEXT_INSET),
-        thickness = if (tokens.isBrutalist) 1.5.dp else 0.5.dp,
+        thickness = if (tokens.isBrutalist) tokens.borderWidth else 0.5.dp,
         color = if (tokens.isBrutalist) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
     )
 }

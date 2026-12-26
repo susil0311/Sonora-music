@@ -326,11 +326,11 @@ internal val BrutalistLightColors = lightColorScheme(
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFFFDF8),
     surfaceContainer = Color(0xFFF2ECE0),
-    surfaceContainerHigh = Color(0xFFFFE500),
+    surfaceContainerHigh = Color(0xFFEBE4D6),
     surfaceContainerHighest = Color(0xFFE5DEC9),
     surfaceTint = Color(0xFF111111),
     outline = Color(0xFF111111),
-    outlineVariant = Color(0xFF111111),
+    outlineVariant = Color(0xFFCFC7B8),
     inverseSurface = Color(0xFF111111),
     inverseOnSurface = Color(0xFFF5F0E6),
 )

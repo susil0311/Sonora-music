@@ -2,7 +2,6 @@ package moe.susil.sonora.ui.player
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -79,26 +78,36 @@ internal fun industrialTransportSizes(width: Dp, compact: Boolean): IndustrialTr
 internal fun Modifier.industrialArtworkFrame(
     strength: () -> Float,
     radius: Dp = 10.dp,
-): Modifier = drawWithContent {
-    val alpha = strength().coerceIn(0f, 1f)
-    if (alpha > 0f && size.width > 8.dp.toPx() && size.height > 8.dp.toPx()) {
-        val offset = 4.dp.toPx()
-        drawRoundRect(
-            color = IndustrialPlayerStyle.shadow.copy(alpha = alpha),
-            topLeft = Offset(offset, offset),
-            size = size,
-            cornerRadius = CornerRadius(radius.toPx()),
-        )
-        drawContent()
-        val inset = 1.dp.toPx()
-        drawRoundRect(
-            color = IndustrialPlayerStyle.ink.copy(alpha = alpha),
-            topLeft = Offset(inset, inset),
-            size = Size(size.width - 2f * inset, size.height - 2f * inset),
-            cornerRadius = CornerRadius((radius.toPx() - inset).coerceAtLeast(0f)),
-            style = Stroke(width = 2.dp.toPx()),
-        )
-    } else {
-        drawContent()
+): Modifier = drawWithCache {
+    val offset = 4.dp.toPx()
+    val strokeWidth = 2.dp.toPx()
+    val inset = 1.dp.toPx()
+    val minSize = 8.dp.toPx()
+    val outerRadius = CornerRadius(radius.toPx())
+    val innerRadius = CornerRadius((radius.toPx() - inset).coerceAtLeast(0f))
+    val shadowTopLeft = Offset(offset, offset)
+    val strokeTopLeft = Offset(inset, inset)
+    val strokeSize = Size((size.width - 2f * inset).coerceAtLeast(0f), (size.height - 2f * inset).coerceAtLeast(0f))
+    val stroke = Stroke(width = strokeWidth)
+    onDrawWithContent {
+        val alpha = strength().coerceIn(0f, 1f)
+        if (alpha > 0f && size.width > minSize && size.height > minSize) {
+            drawRoundRect(
+                color = IndustrialPlayerStyle.shadow.copy(alpha = alpha),
+                topLeft = shadowTopLeft,
+                size = size,
+                cornerRadius = outerRadius,
+            )
+            drawContent()
+            drawRoundRect(
+                color = IndustrialPlayerStyle.ink.copy(alpha = alpha),
+                topLeft = strokeTopLeft,
+                size = strokeSize,
+                cornerRadius = innerRadius,
+                style = stroke,
+            )
+        } else {
+            drawContent()
+        }
     }
 }

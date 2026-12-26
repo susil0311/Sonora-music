@@ -2,6 +2,7 @@ package moe.susil.sonora.ui.components
 
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.theme.brutalistHardShadow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
@@ -941,7 +942,7 @@ fun SignInBanner(
     )
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val accent = tokens.brandAccent(colors.surfaceContainerHigh)
+    val accent = tokens.brandAccent(colors.surface)
     val bannerShape = tokens.cardShape
     val shadowColor = tokens.shadowColor(colors.background)
     val borderColor = if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = 0.55f)
@@ -984,6 +985,7 @@ fun SignInBanner(
             Spacer(Modifier.height(14.dp))
             Row(
                 Modifier
+                    .heightIn(min = 48.dp)
                     .clip(tokens.pillShape)
                     .background(
                         when {
@@ -1029,15 +1031,22 @@ fun MessageState(
     onAction: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(MidnightTokens.cardRadius)
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val shape = tokens.cardShape
+    val borderColor = if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = .8f)
     Box(
         modifier = modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
-                .clip(shape).background(colors.surfaceContainerLow)
-                .border(0.75.dp, colors.outlineVariant.copy(alpha = .8f), shape)
+                .then(
+                    if (tokens.isBrutalist) {
+                        Modifier.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+                    } else Modifier,
+                )
+                .clip(shape).background(if (tokens.isBrutalist) colors.surface else colors.surfaceContainerLow)
+                .border(tokens.borderWidth, borderColor, shape)
                 .padding(horizontal = 22.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1045,7 +1054,7 @@ fun MessageState(
             Text(message, style = MaterialTheme.typography.bodyLarge,
                 color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             if (actionLabel != null && onAction != null) {
-                Button(onClick = onAction, shape = RoundedCornerShape(MidnightTokens.chromeRadius)) {
+                Button(onClick = onAction, shape = tokens.chromeShape) {
                     Text(actionLabel)
                 }
             }
@@ -1090,7 +1099,7 @@ fun PillTextField(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .heightIn(min = 40.dp)
             .background(if (tokens.isBrutalist) MaterialTheme.colorScheme.surface else container, shape)
             .then(
                 if (tokens.isBrutalist) {

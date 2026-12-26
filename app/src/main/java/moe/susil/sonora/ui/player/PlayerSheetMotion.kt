@@ -150,7 +150,7 @@ class PlayerSheetMotion(
             sampleSheet(sheetAt)
             return 0
         }
-        return target.toInt() - sheetAt.toInt()
+        return kotlin.math.round(target - sheetAt).toInt()
     }
 
     private fun sampleSheet(at: Float) {
@@ -213,7 +213,8 @@ class PlayerSheetMotion(
      */
     fun attachWindow(window: Window?) {
         this.window = window ?: return
-        windowAnimations = window.attributes.windowAnimations
+        val currentAnims = window.attributes.windowAnimations
+        if (currentAnims != 0) windowAnimations = currentAnims
         window.setWindowAnimations(0)
         windowRestore?.cancel()
         windowRestore = scope.launch {
@@ -250,6 +251,7 @@ class PlayerSheetMotion(
     /** A close caught before it finished: the player is staying up after all. */
     private fun reopening() {
         closing = false
+        windowRestore?.cancel()
         passTouchesThrough(false)
         window?.setWindowAnimations(windowAnimations)
     }

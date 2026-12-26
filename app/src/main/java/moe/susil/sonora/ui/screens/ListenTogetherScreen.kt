@@ -566,11 +566,18 @@ fun ListenTogetherScreen(
                         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             CircularProgressIndicator(Modifier.size(32.dp))
-                            Text(if (state.local) "Connecting to nearby room" else "Connecting to online room", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-                                textAlign = TextAlign.Center)
-                            Text(if (state.local) "Keep both devices on the same network and confirm the pairing code when asked." else "Getting your music and listeners ready.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                            TextButton(onClick = { scope.launch { ListenTogether.leaveParty() } }) { Text("Cancel") }
+                            Text(
+                                stringResource(if (state.local) R.string.lt_connecting_nearby_title else R.string.lt_connecting_online_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                            )
+                            Text(
+                                stringResource(if (state.local) R.string.lt_connecting_nearby_body else R.string.lt_connecting_online_body),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                            TextButton(onClick = { scope.launch { ListenTogether.leaveParty() } }) { Text(stringResource(R.string.cancel)) }
                         }
                     }
                 } else {
@@ -627,7 +634,7 @@ fun ListenTogetherScreen(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 7.dp)) {
                             Column {
                                 TextButton(onClick = { extrasOpen = !extrasOpen }, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
-                                    Text("More room options", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.lt_more_room_options), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                                     Icon(if (extrasOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
                                 }
                                 if (extrasOpen) {
@@ -646,13 +653,13 @@ fun ListenTogetherScreen(
                         Text(stringResource(R.string.listen_together_leave), color = MaterialTheme.colorScheme.error)
                     }
                     if (leaveConfirm) AlertDialog(onDismissRequest = { leaveConfirm = false },
-                        title = { Text(if (state.local && state.you?.isHost == true) "End this nearby room?" else "Leave the room?") },
-                        text = { Text(if (state.local && state.you?.isHost == true)
-                            "This ends the room for everyone. Use More room options to hand off hosting instead."
-                            else "You will stop listening with this room. You can join again when invited.") },
+                        title = { Text(stringResource(if (state.local && state.you?.isHost == true) R.string.lt_end_nearby_room_title else R.string.lt_leave_room_title)) },
+                        text = { Text(stringResource(if (state.local && state.you?.isHost == true)
+                            R.string.lt_end_nearby_room_body
+                            else R.string.lt_leave_room_body)) },
                         confirmButton = { TextButton(onClick = { leaveConfirm = false; sheet = null; scope.launch { ListenTogether.leaveParty() } }) {
-                            Text(if (state.local && state.you?.isHost == true) "End room" else "Leave", color = MaterialTheme.colorScheme.error)
-                        } }, dismissButton = { TextButton(onClick = { leaveConfirm = false }) { Text("Cancel") } })
+                            Text(stringResource(if (state.local && state.you?.isHost == true) R.string.lt_end_room else R.string.lt_leave), color = MaterialTheme.colorScheme.error)
+                        } }, dismissButton = { TextButton(onClick = { leaveConfirm = false }) { Text(stringResource(R.string.cancel)) } })
 
                 }
 
@@ -683,15 +690,17 @@ fun ListenTogetherScreen(
             }
 
             if (signedIn && !state.inParty && !nearby) {
-                val statusText = when (serverStatus.health) {
-                    ListenTogether.Health.ONLINE -> "Ready for online rooms"
-                    ListenTogether.Health.CHECKING -> "Checking connection…"
-                    ListenTogether.Health.OFFLINE -> "Online rooms unavailable"
-                    ListenTogether.Health.UNKNOWN -> "Check connection"
-                }
+                val statusText = stringResource(
+                    when (serverStatus.health) {
+                        ListenTogether.Health.ONLINE -> R.string.lt_status_ready
+                        ListenTogether.Health.CHECKING -> R.string.lt_status_checking
+                        ListenTogether.Health.OFFLINE -> R.string.lt_status_offline
+                        ListenTogether.Health.UNKNOWN -> R.string.lt_status_unknown
+                    },
+                )
                 Surface(shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.chromeRadius),
                     color = if (tokens.isBrutalist) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = if (tokens.isBrutalist) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+                    border = if (tokens.isBrutalist) BorderStroke(tokens.borderWidth, MaterialTheme.colorScheme.outline) else null,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -705,17 +714,17 @@ fun ListenTogetherScreen(
                             Text(statusText, Modifier.weight(1f).padding(start = 9.dp),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             TextButton(onClick = { ListenTogether.refreshServerHealth(showChecking = true) },
-                                enabled = serverStatus.health != ListenTogether.Health.CHECKING) { Text("Refresh") }
+                                enabled = serverStatus.health != ListenTogether.Health.CHECKING) { Text(stringResource(R.string.lt_refresh)) }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
                         TextButton(onClick = { advancedServer = !advancedServer }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Advanced settings", Modifier.weight(1f))
+                            Text(stringResource(R.string.lt_advanced_settings), Modifier.weight(1f))
                             Icon(if (advancedServer) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
                         }
                         if (advancedServer) {
                             ServerHealthRow(serverStatus, onRecheck = { ListenTogether.refreshServerHealth(showChecking = true) })
                             SettingsRow(icon = SfIcons.Dns, title = stringResource(R.string.listen_together_custom_server),
-                                subtitle = if (customServer.isBlank()) "Sonora default server" else "Custom server configured",
+                                subtitle = stringResource(if (customServer.isBlank()) R.string.lt_default_server else R.string.lt_custom_server_configured),
                                 enabled = !busy, onClick = onEditServer)
                         }
                     }

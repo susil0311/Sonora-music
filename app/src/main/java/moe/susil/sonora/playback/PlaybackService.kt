@@ -10092,7 +10092,6 @@ class PlaybackService : MediaLibraryService() {
         partySync = null
         player?.let {
             saveQueueSnapshot(it)
-            savePlaybackState(it)
         }
         // And to leave the widgets showing a play button. Nothing else reports a
         // swipe-away, so a widget left on the home screen would sit there with a

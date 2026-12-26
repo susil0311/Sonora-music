@@ -53,6 +53,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -333,6 +340,11 @@ private fun TonePad(
             .fillMaxWidth()
             .padding(horizontal = ROW_INSET, vertical = 18.dp)
             .height(PAD_HEIGHT)
+            .semantics {
+                contentDescription = "Tone pad"
+                stateDescription = "X $x of $steps, Y $y of $steps"
+                if (!enabled) disabled()
+            }
             .pointerInput(steps, enabled) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
@@ -623,6 +635,19 @@ private fun BandFader(
         modifier = Modifier
             .width(FADER_WIDTH)
             .height(FADER_HEIGHT)
+            .semantics {
+                stateDescription = "${if (value >= 0f) "+" else ""}${String.format(java.util.Locale.getDefault(), "%.1f", value)} dB"
+                progressBarRangeInfo = ProgressBarRangeInfo(value, -range..range)
+                if (!enabled) {
+                    disabled()
+                } else {
+                    setProgress { target ->
+                        val snapped = snapGain(target.coerceIn(-range, range), range)
+                        currentOnChange(snapped)
+                        true
+                    }
+                }
+            }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {

@@ -24,11 +24,12 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 // UI thread only. A driver/shader failure must not be retried on every transition.
-private var revealFailed = false
+private var blurFailed = false
+private var maskFailed = false
 private var cachedBlur: BlurSteps? = null
 
 /** Keep the outgoing video on its fallback when the incoming still cannot use AGSL. */
-internal fun stillRevealMaskAvailable(): Boolean = !revealFailed
+internal fun stillRevealMaskAvailable(): Boolean = !maskFailed
 
 @Composable
 internal fun androidAutoMixIncomingReveal(
@@ -38,27 +39,27 @@ internal fun androidAutoMixIncomingReveal(
     blurEnabled: Boolean,
 ): Modifier {
     val plain = Modifier.graphicsLayer { alpha = eased() }
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || revealFailed || reducedMotion()) return plain
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || reducedMotion()) return plain
 
-    val blur = if (blurEnabled) {
+    val blur = if (blurEnabled && !blurFailed) {
         val density = LocalDensity.current.density
         remember(density) {
             cachedBlur?.takeIf { it.density == density } ?: BlurSteps(density).also { cachedBlur = it }
         }
     } else null
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || maskFailed) {
         if (blur == null) return plain
         return Modifier.graphicsLayer {
             val e = eased()
             alpha = e
-            renderEffect = if (reducedMotion() || revealFailed) null else blur.at(e)
+            renderEffect = if (reducedMotion() || blurFailed) null else blur.at(e)
         }
     }
     val mask = remember(generation) { createMask(generation) } ?: return plain
     val reveal = mask.modifier(eased, reducedMotion)
     if (blur == null) return reveal
     return reveal.graphicsLayer {
-        renderEffect = if (reducedMotion() || revealFailed) null else blur.at(eased())
+        renderEffect = if (reducedMotion() || blurFailed) null else blur.at(eased())
     }
 }
 
@@ -76,13 +77,13 @@ private class BlurSteps(val density: Float) {
             val radius = Tuning.BLUR_START_DP * density * step / Tuning.BLUR_RADIUS_STEPS
             PlatformRenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
                 .asComposeRenderEffect().also { effects[step] = it }
-        }.onFailure { revealFailed = true }.getOrNull()
+        }.onFailure { blurFailed = true }.getOrNull()
     }
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun createMask(generation: Long): IncomingMask? = runCatching { IncomingMask(generation) }
-    .onFailure { revealFailed = true }.getOrNull()
+    .onFailure { maskFailed = true }.getOrNull()
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class IncomingMask(generation: Long) {
@@ -107,7 +108,7 @@ private class IncomingMask(generation: Long) {
             val width = size.width
             val height = size.height
             if (width <= 0f || height <= 0f) return@drawIntoCanvas
-            val useMask = !revealFailed && !reducedMotion() && canvas.isHardwareAccelerated && runCatching {
+            val useMask = !maskFailed && !reducedMotion() && canvas.isHardwareAccelerated && runCatching {
                 // Each uniform write discards Android's native shader instance.
                 // This mask belongs to one layer and can reuse unchanged inputs.
                 if (width != appliedWidth || height != appliedHeight) {
@@ -121,7 +122,7 @@ private class IncomingMask(generation: Long) {
                 }
                 true
             }.getOrElse {
-                revealFailed = true
+                maskFailed = true
                 false
             }
             val layer = if (useMask) canvas.saveLayer(0f, 0f, width, height, null)
@@ -273,9 +274,9 @@ internal class OutgoingStillRevealMask {
         }
         if (appliedStill !== still) {
             shader.setInputShader("stillFade", still)
-            shader.setFloatUniform("bounds", width, height)
             appliedStill = still
         }
+        shader.setFloatUniform("bounds", width, height)
         shader.setFloatUniform("progress", progress)
         return PlatformRenderEffect.createRuntimeShaderEffect(shader, "content")
     }

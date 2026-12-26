@@ -113,6 +113,8 @@ internal class StableSessionPlayer(
     fun switchTo(next: Player) {
         if (released || next === delegate) return
         delegate.removeListener(relay)
+        pendingDiscontinuity = null
+        playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
         delegate = next
         next.addListener(relay)
         invalidateState()

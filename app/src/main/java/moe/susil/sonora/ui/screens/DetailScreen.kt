@@ -2108,7 +2108,7 @@ private fun ActionPill(
             .let { mod ->
                 if (tokens.isBrutalist && fillAccent != null) {
                     mod.brutalistKeycap(
-                        offset = 3.dp,
+                        offset = tokens.hardShadowOffset.coerceAtMost(3.dp),
                         color = tokens.shadowColor(palette.background),
                         cornerRadius = tokens.cardRadius,
                         pressed = pressed,
@@ -2120,7 +2120,7 @@ private fun ActionPill(
                     }
                 }
             }
-            .height(size)
+            .heightIn(min = size)
             .clip(pillShape)
             .then(
                 when {
@@ -2144,7 +2144,7 @@ private fun ActionPill(
                 haptics.play(Haptic.Resume)
                 onClick()
             }
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 24.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2156,7 +2156,7 @@ private fun ActionPill(
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = if (tokens.isBrutalist) label.uppercase() else label,
+            text = if (tokens.isBrutalist) label.uppercase(java.util.Locale.getDefault()) else label,
             style = if (tokens.isBrutalist) {
                 MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
             } else MaterialTheme.typography.titleMedium,

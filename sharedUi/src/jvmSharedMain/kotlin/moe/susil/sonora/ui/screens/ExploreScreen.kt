@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -318,6 +319,8 @@ private fun moodColumns(available: Dp): Int {
 
 @Composable
 private fun ExploreSkeletonRows(columns: Int) {
+    val tokens = LocalDesignTokens.current
+    val shape = if (tokens.isBrutalist) tokens.cardShape else MOOD_CARD_SHAPE
     Column(Modifier.padding(horizontal = PAGE_GUTTER)) {
         repeat(6) {
             Row(
@@ -325,7 +328,7 @@ private fun ExploreSkeletonRows(columns: Int) {
                 modifier = Modifier.padding(bottom = MOOD_SPACING),
             ) {
                 repeat(columns) {
-                    ShimmerBox(Modifier.weight(1f).aspectRatio(MOOD_CARD_ASPECT), MOOD_CARD_SHAPE)
+                    ShimmerBox(Modifier.weight(1f).aspectRatio(MOOD_CARD_ASPECT), shape)
                 }
             }
         }
@@ -363,7 +366,7 @@ fun MoodGenrePlaylistsScreen(
             is UiState.Error -> item {
                 MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
             }
-            is UiState.Success -> items(state.data, key = { it.title }) { shelf ->
+            is UiState.Success -> itemsIndexed(state.data, key = { index, shelf -> "${shelf.title}#$index" }) { _, shelf ->
                 Shelf(shelf = shelf, onItemClick = onItemClick)
             }
         }

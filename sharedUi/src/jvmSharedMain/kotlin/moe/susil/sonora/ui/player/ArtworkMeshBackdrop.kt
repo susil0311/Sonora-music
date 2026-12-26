@@ -283,16 +283,25 @@ private class BlurLayers {
 private fun FullBlurTrackFade(image: ImageBitmap?, history: BlurLayers, draw: Boolean, immediate: Boolean) {
     val fade = updateTransition(image, label = "preparedBackdropImage")
     val visible = remember { mutableStateListOf(fade.currentState) }
-    if (immediate || (fade.currentState == fade.targetState && visible.size > 1)) {
-        visible.removeAll { it != fade.targetState }
+    val activeLayers = remember(visible.toList(), fade.currentState, fade.targetState, immediate) {
+        val list = if (immediate || (fade.currentState == fade.targetState && visible.size > 1)) {
+            mutableListOf(fade.targetState)
+        } else {
+            visible.toMutableList()
+        }
+        if (fade.targetState !in list) {
+            while (list.size >= 3) list.removeAt(0)
+            list.add(fade.targetState)
+        }
+        list
     }
-    if (fade.targetState !in visible) {
-        // Rapid skips can produce many targets before the transition settles.
-        // Keep at most the two most recent visible layers plus the new one.
-        while (visible.size >= 3) visible.removeAt(0)
-        visible.add(fade.targetState)
+    SideEffect {
+        if (visible.toList() != activeLayers) {
+            visible.clear()
+            visible.addAll(activeLayers)
+        }
     }
-    val layers = visible.mapNotNull { bitmap ->
+    val layers = activeLayers.mapNotNull { bitmap ->
         key(bitmap) {
             val alpha = fade.animateFloat(transitionSpec = { if (immediate) snap() else tween(320, easing = FastOutSlowInEasing) }) {
                 if (it == bitmap) 1f else 0f

@@ -21,7 +21,7 @@ internal fun classifyLyricsPanelMode(
 ): LyricsPanelMode = when {
     lines.isEmpty() && looking -> LyricsPanelMode.LOADING
     lines.isEmpty() -> LyricsPanelMode.EMPTY
-    lines.any { it.timeMs > 0L } -> LyricsPanelMode.SYNCED
+    lines.any { it.timeMs > 0L } || (lines.size == 1 && lines.first().timeMs == 0L) -> LyricsPanelMode.SYNCED
     else -> LyricsPanelMode.PLAIN_TEXT
 }
 

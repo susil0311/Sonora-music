@@ -419,6 +419,7 @@ fun SearchScreen(
                             },
                             contentType = { _, row -> if (row is SearchResult.Browse) "browse" else "track" },
                         ) { index, row ->
+                            if (row is SearchResult.TopTrack) return@itemsIndexed
                             Column(modifier = if (reduced) Modifier else Modifier.animateItem()) {
                                 when (row) {
                                     is SearchResult.TopTrack -> Unit

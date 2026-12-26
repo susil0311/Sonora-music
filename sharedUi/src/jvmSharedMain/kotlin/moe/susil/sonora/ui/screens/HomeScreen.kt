@@ -66,6 +66,7 @@ import androidx.compose.runtime.setValue
 import kotlin.random.Random
 import moe.susil.sonora.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -261,7 +262,7 @@ fun HomeScreen(
 
     // YouTube's Listen again drawn as Speed dial, a grid at the head of Home
     // (see [SpeedDialShelf]); off leaves the shelf as the feed's other rows are.
-    val speedDialOn by SpeedDialSetting.enabled.collectAsState()
+    val speedDialOn by SpeedDialSetting.enabled.collectAsStateWithLifecycle()
     val chipFeed = selectedChip != null
     var moodSeed by rememberSaveable { mutableIntStateOf(Random.nextInt()) }
     LaunchedEffect(refreshing) { if (refreshing) moodSeed = Random.nextInt() }
@@ -469,10 +470,10 @@ private fun HomeChipRow(
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(CHIP_SPACING),
     ) {
-        items(chips, key = { it.title }) { chip ->
+        itemsIndexed(chips, key = { index, chip -> "${chip.title}#$index" }) { index, chip ->
             HomeChipItem(
                 title = chip.title,
-                index = chips.indexOf(chip),
+                index = index,
                 selected = chip == selected,
                 onClick = {
                     haptics.play(Haptic.Select)
@@ -489,7 +490,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
     val colors = MaterialTheme.colorScheme
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
     val chipShape = tokens.fieldShape
-    val chipAccent = tokens.brutalistAccentAt(index, colors.background)
+    val chipAccent = if (tokens.isBrutalist) tokens.brutalistAccentAt(index, colors.background) else colors.primary
     val fill by animateColorAsState(
         when {
             selected && tokens.isBrutalist -> chipAccent
@@ -559,7 +560,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
                 Box(
                     Modifier
                         .size(6.dp)
-                        .background(accentDot, if (tokens.isBrutalist) chipShape else CircleShape),
+                        .background(accentDot, CircleShape),
                 )
             }
             Text(

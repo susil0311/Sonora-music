@@ -237,11 +237,17 @@ internal class GlassPillMotion(
         if (running) return
         running = true
         scope.launch {
+            val scale = coroutineContext[androidx.compose.ui.MotionDurationScale]?.scaleFactor ?: 1f
+            if (scale <= 0f || reduceMotion) {
+                snapTo(index)
+                running = false
+                return@launch
+            }
             var last = -1L
             try {
                 while (true) {
                     val now = withFrameNanos { it }
-                    val dt = if (last < 0) 0.0 else (now - last) / 1e9
+                    val dt = if (last < 0) 0.0 else (((now - last) / 1e9) / scale).coerceAtMost(0.05)
                     last = now
                     if (!tick(dt, now / 1e9)) break
                 }
@@ -538,6 +544,7 @@ internal fun GlassSelectionPill(
             else fillColor.copy(alpha = fillColor.alpha * (1f - motion.material))
         }
     }
+    val pillScale = 0.33f
     Box(
         modifier.drawBackdrop(
             backdrop = backdrop,
@@ -545,8 +552,8 @@ internal fun GlassSelectionPill(
             effects = {
                 if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     lens(
-                        refractionHeight = LENS_HEIGHT.toPx() * motion.glassPresence,
-                        refractionAmount = LENS_AMOUNT.toPx() * motion.material,
+                        refractionHeight = LENS_HEIGHT.toPx() * pillScale * motion.glassPresence,
+                        refractionAmount = LENS_AMOUNT.toPx() * pillScale * motion.material,
                         chromaticAberration = true,
                     )
                 }
@@ -559,6 +566,7 @@ internal fun GlassSelectionPill(
                 val alpha = motion.material * rimOf(motion.glassPresence)
                 if (alpha > 0f) PILL_SHADOW.copy(alpha = alpha) else null
             },
+            backdropScale = pillScale,
         ),
     )
 }

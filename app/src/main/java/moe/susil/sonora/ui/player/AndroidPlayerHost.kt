@@ -413,7 +413,10 @@ private class MusicStreamVolume(private val context: Context) : SystemVolume {
             Settings.System.CONTENT_URI,
             true,
             object : ContentObserver(Handler(Looper.getMainLooper())) {
-                override fun onChange(selfChange: Boolean) = refresh()
+                override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
+                    val key = uri?.lastPathSegment
+                    if (key == null || key.startsWith("volume_music")) refresh()
+                }
             },
         )
     }

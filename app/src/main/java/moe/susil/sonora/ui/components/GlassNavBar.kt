@@ -144,6 +144,7 @@ fun GlassNavBar(
     // Held through a state that is always current instead, which also keeps the
     // handler out of the key.
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
+    val currentOnActiveTabTap by rememberUpdatedState(onActiveTabTap)
 
     // Search is the odd one out when collapsed: a circle of its own at the end
     // of the row. It is the last tab in Sonora's order, which is where the
@@ -164,6 +165,7 @@ fun GlassNavBar(
                     shape = pillShape,
                     surfaceTint = scheme.surface.copy(alpha = tintAlpha),
                     floatingChrome = true,
+                    showShadow = false,
                 )
             } else {
                 base.clip(pillShape).background(scheme.surface, pillShape)
@@ -279,7 +281,7 @@ fun GlassNavBar(
             val tint = if (isSelected) selectedColor else unselectedColor
             val onClick = {
                 if (isSelected) {
-                    onActiveTabTap()
+                    currentOnActiveTabTap()
                 } else {
                     haptics.play(Haptic.Select)
                 }

@@ -158,7 +158,8 @@ fun Modifier.lightweightLiquidGlass(
     } else {
         moe.susil.sonora.ui.theme.MidnightTokens.darkBackground
     }
-    val shapeProvider = ShapeProvider { shape }
+    val shapeProvider = remember(shape) { ShapeProvider { shape } }
+    val cachedHighlight = remember { { Highlight.Default } }
 
     return clip(shape)
         .background(
@@ -169,7 +170,7 @@ fun Modifier.lightweightLiquidGlass(
             if (useGlass) {
                 HighlightElement(
                     shapeProvider = shapeProvider,
-                    highlight = { Highlight.Default },
+                    highlight = cachedHighlight,
                 )
             } else {
                 Modifier
@@ -226,6 +227,8 @@ fun Modifier.liquidGlass(
     surfaceTint: Color? = null,
     /** Opt in only for floating navigation chrome; still respect the user's blur preference. */
     floatingChrome: Boolean = false,
+    /** Allows callers painting their own shadow (e.g. Brutalist hard shadow) to skip Shadow.Default. */
+    showShadow: Boolean = true,
 ): Modifier {
     if (!isGlassSupported()) return this
     val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
@@ -251,11 +254,11 @@ fun Modifier.liquidGlass(
         moe.susil.sonora.ui.theme.MidnightTokens.darkBackground
     }
     val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
-
-    return drawBackdrop(
-        backdrop = backdrop,
-        shape = { shape },
-        effects = {
+    val shapeLambda = remember(shape) { { shape } }
+    val effectsLambda = remember<moe.susil.sonora.ui.components.backdrop.BackdropEffectScope.() -> Unit>(
+        glassPerformance, blurPx, lensHeightPx, lensAmountPx,
+    ) {
+        {
             colorControls(saturation = 1f + 0.5f * VIBRANCY)
             blur(blurPx)
             if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -266,12 +269,23 @@ fun Modifier.liquidGlass(
                     chromaticAberration = true,
                 )
             }
-        },
-        highlight = { Highlight.Default },
-        shadow = { Shadow.Default },
-        onDrawSurface = {
-            drawRect(color = surfaceTintColor, size = size)
-        },
+        }
+    }
+    val highlightLambda = remember { { Highlight.Default } }
+    val shadowLambda = remember(showShadow) {
+        if (showShadow) ({ Shadow.Default }) else null
+    }
+    val drawSurfaceLambda = remember<androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit>(surfaceTintColor) {
+        { drawRect(color = surfaceTintColor, size = size) }
+    }
+
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = shapeLambda,
+        effects = effectsLambda,
+        highlight = highlightLambda,
+        shadow = shadowLambda,
+        onDrawSurface = drawSurfaceLambda,
         exportedBackdrop = exportedBackdrop,
         backdropScale = resolutionScale,
     )

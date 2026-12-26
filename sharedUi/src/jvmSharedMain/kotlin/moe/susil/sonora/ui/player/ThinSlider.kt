@@ -187,29 +187,64 @@ fun ThinSlider(
             // — a drag one plus a tap one — meant taps never landed: the drag
             // detector took the pointer and a tap has no drag to report.
             .pointerInput(Unit) {
+                val touchSlop = viewConfiguration.touchSlop
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val initial = sliderFractionAt(down.position.x, size.width) ?: return@awaitEachGesture
-                    dragging = true
+                    var last = initial
+                    var engaged = false
+                    var cancelled = false
+                    var releasedCleanly = false
                     try {
-                        var last = initial
-                        change(initial)
-                        down.consume()
                         while (true) {
                             val event = awaitPointerEvent()
-                            val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!pointer.pressed || pointer.positionChanged()) {
-                                sliderFractionAt(pointer.position.x, size.width)?.let { next ->
-                                    if (next != last) {
-                                        last = next
-                                        change(next)
-                                    }
-                                }
-                                pointer.consume()
+                            val pointer = event.changes.firstOrNull { it.id == down.id }
+                            if (pointer == null) {
+                                cancelled = true
+                                break
                             }
-                            if (!pointer.pressed) break
+                            val dx = kotlin.math.abs(pointer.position.x - down.position.x)
+                            val dy = kotlin.math.abs(pointer.position.y - down.position.y)
+                            if (!engaged) {
+                                if (!pointer.pressed) {
+                                    // Clean tap: seek directly to the tapped position.
+                                    dragging = true
+                                    change(initial)
+                                    pointer.consume()
+                                    releasedCleanly = true
+                                    break
+                                }
+                                if (dy > touchSlop && dy > dx * 1.2f) {
+                                    // Vertical gesture (e.g. sheet dismiss/scroll): yield without seeking.
+                                    cancelled = true
+                                    break
+                                }
+                                if (dx > touchSlop) {
+                                    engaged = true
+                                    dragging = true
+                                    change(initial)
+                                    pointer.consume()
+                                }
+                            }
+                            if (engaged) {
+                                if (!pointer.pressed || pointer.positionChanged()) {
+                                    sliderFractionAt(pointer.position.x, size.width)?.let { next ->
+                                        if (next != last) {
+                                            last = next
+                                            change(next)
+                                        }
+                                    }
+                                    pointer.consume()
+                                }
+                                if (!pointer.pressed) {
+                                    releasedCleanly = true
+                                    break
+                                }
+                            }
                         }
-                        finish?.invoke()
+                        if (!cancelled && releasedCleanly) {
+                            finish?.invoke()
+                        }
                     } finally {
                         dragging = false
                     }
@@ -472,7 +507,8 @@ fun rememberMixPulse(mixBlend: () -> MixBlend?, enabled: Boolean): MixPulse {
                 var phase = pulse.phase
                 if (beatNanos != null) {
                     phase += dt / beatNanos
-                    val target = Math.floorMod(now - blend.beatAnchorNanos, beatNanos.toLong()) / beatNanos
+                    val beatLong = beatNanos.toLong().coerceAtLeast(1L)
+                    val target = Math.floorMod(now - blend.beatAnchorNanos, beatLong) / beatNanos
                     // Shortest way round the circle to where the beat should be. The very first
                     // lock snaps — nothing is showing yet — and every one after only leans.
                     val error = ((target - phase) % 1.0 + 1.5) % 1.0 - 0.5

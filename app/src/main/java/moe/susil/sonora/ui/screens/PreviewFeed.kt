@@ -57,9 +57,10 @@ internal object PreviewFeed {
     private var homeSeeds = emptyList<Song>()
 
     private var signOutsSeen = PreviewReset.signOuts.value
-    private val fetched = HashSet<String>()
+    private val fetched: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** Song currently in view when user jumps to an artist page; reopened first on return. */
+    @Volatile
     var resume: PreviewItem? = null
 
     fun warm(shelves: List<HomeShelf>) {

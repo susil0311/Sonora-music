@@ -1,6 +1,5 @@
 package moe.susil.sonora.ui.theme
 
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
@@ -10,6 +9,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -83,13 +83,13 @@ data class SonoraDesignTokens(
             mutedBrutalistAccents -> BrutalistIndustrialAccents
             else -> BrutalistAccentsDark
         }
-        return palette[Math.floorMod(index, palette.size)]
+        return palette[wrapIndex(index, palette.size)]
     }
 
     /** Flat Neo-Brutalist card fill: vibrant pastel on light paper, matte dark charcoal on dark mode. */
     fun brutalistCardFillAt(index: Int, background: Color): Color =
         if (background.luminance() >= 0.5f) {
-            BrutalistPastelFillsLight[Math.floorMod(index, BrutalistPastelFillsLight.size)]
+            BrutalistPastelFillsLight[wrapIndex(index, BrutalistPastelFillsLight.size)]
         } else {
             if (mutedBrutalistAccents) BrutalistIndustrialCardSurface else BrutalistDarkCardSurface
         }
@@ -140,6 +140,11 @@ data class SonoraDesignTokens(
         mutedBrutalistAccents -> Color(0xFFA8CBA7)
         else -> Color(0xFFB6FF3B)
     }
+}
+
+private fun wrapIndex(index: Int, size: Int): Int {
+    val mod = index % size
+    return if (mod < 0) mod + size else mod
 }
 
 private val BrutalistDarkCardSurface = Color(0xFF151515)
@@ -269,8 +274,8 @@ fun Modifier.brutalistHardShadow(
 
 /**
  * Mechanical keycap press effect: when [pressed], collapses the hard offset
- * shadow to 0 and shifts the control down-right by [offset] so it feels
- * physically pressed into its shadow.
+ * shadow to 0 and shifts the control down-right by [offset] in the layer phase
+ * (no relayout pass) so it feels physically pressed into its shadow.
  */
 fun Modifier.brutalistKeycap(
     offset: Dp,
@@ -291,7 +296,11 @@ fun Modifier.brutalistKeycap(
                 cornerRadius = CornerRadius(r, r),
             )
         }
-    }.let { mod ->
-        if (pressed) mod.offset(x = offset, y = offset) else mod
+    }.graphicsLayer {
+        if (pressed) {
+            val px = offset.toPx()
+            translationX = px
+            translationY = px
+        }
     }
 }

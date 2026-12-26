@@ -109,39 +109,54 @@ fun rememberArtworkPalette(
     // Always asked, so the composable call is unconditional; handed nothing to
     // read when the colours are already in hand.
     val decoded = rememberArtworkSeed(if (keyColors == null) imageUrl else null, artPx)
-    val seed = keyColors?.toSeed() ?: decoded
-    // Whether the colours were there from the first frame. If they were, there
-    // is nothing to crossfade *from* and animating would only put a delay in
-    // front of a surface that could already be right.
-    val knownUpFront = remember(imageUrl) { decoded != null }
+    val seed = remember(keyColors, decoded) { keyColors?.toSeed() ?: decoded }
+    // Whether the colours were there from the first frame. If they were (either
+    // cached or supplied via keyColors), animating would only delay a ready surface.
+    val knownUpFront = remember(imageUrl, keyColors) { keyColors != null || decoded != null }
 
-    val target = seed?.toPalette(dark) ?: ArtworkPalette(
-        background = scheme.background,
-        wash = scheme.background,
-        elevated = scheme.surfaceVariant,
-        accent = scheme.primary,
-        onBackground = scheme.onBackground,
-        onBackgroundVariant = scheme.onSurfaceVariant,
-        divider = scheme.outline,
-    )
-
-    val spec: AnimationSpec<Color> = if (reduceAnimation || lightweightMotion || knownUpFront) {
-        snap()
-    } else {
-        tween(TINT_FADE_MS)
+    val target = remember(seed, dark, scheme) {
+        seed?.toPalette(dark) ?: ArtworkPalette(
+            background = scheme.background,
+            wash = scheme.background,
+            elevated = scheme.surfaceVariant,
+            accent = scheme.primary,
+            onBackground = scheme.onBackground,
+            onBackgroundVariant = scheme.onSurfaceVariant,
+            divider = scheme.outline,
+        )
     }
-    return ArtworkPalette(
-        background = animateColorAsState(target.background, spec, label = "tintBackground").value,
-        wash = animateColorAsState(target.wash, spec, label = "tintWash").value,
-        elevated = animateColorAsState(target.elevated, spec, label = "tintElevated").value,
-        accent = animateColorAsState(target.accent, spec, label = "tintAccent").value,
-        onBackground = animateColorAsState(target.onBackground, spec, label = "tintOn").value,
-        onBackgroundVariant = animateColorAsState(
-            target.onBackgroundVariant, spec, label = "tintOnVariant",
-        ).value,
-        divider = animateColorAsState(target.divider, spec, label = "tintDivider").value,
-    )
+
+    val instant = reduceAnimation || lightweightMotion || knownUpFront
+    var from by remember { mutableStateOf(target) }
+    var currentTarget by remember { mutableStateOf(target) }
+    val progress = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(target, instant) {
+        if (target == currentTarget) return@LaunchedEffect
+        if (instant) {
+            from = target
+            currentTarget = target
+            progress.snapTo(1f)
+        } else {
+            from = lerpArtworkPalette(from, currentTarget, progress.value)
+            currentTarget = target
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(TINT_FADE_MS))
+        }
+    }
+    val t = progress.value
+    return if (t >= 1f || from == currentTarget) currentTarget else lerpArtworkPalette(from, currentTarget, t)
 }
+
+private fun lerpArtworkPalette(a: ArtworkPalette, b: ArtworkPalette, fraction: Float): ArtworkPalette =
+    ArtworkPalette(
+        background = androidx.compose.ui.graphics.lerp(a.background, b.background, fraction),
+        wash = androidx.compose.ui.graphics.lerp(a.wash, b.wash, fraction),
+        elevated = androidx.compose.ui.graphics.lerp(a.elevated, b.elevated, fraction),
+        accent = androidx.compose.ui.graphics.lerp(a.accent, b.accent, fraction),
+        onBackground = androidx.compose.ui.graphics.lerp(a.onBackground, b.onBackground, fraction),
+        onBackgroundVariant = androidx.compose.ui.graphics.lerp(a.onBackgroundVariant, b.onBackgroundVariant, fraction),
+        divider = androidx.compose.ui.graphics.lerp(a.divider, b.divider, fraction),
+    )
 
 /** A room or compact control needs one colour, not seven animated palette fields. */
 @Composable
