@@ -85,8 +85,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -326,27 +324,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // that is where the collector is started from and a property declared
     // below it would still be null when it runs. See [startSearchPipeline].
 
-    /**
-     * Buffered so an emission is never lost to a collector that happens to be
-     * mid-search, and [BufferOverflow.DROP_OLDEST] because when two arrive
-     * together the later one is the one meant.
-     */
-    private val searchRequests = MutableSharedFlow<SearchRequest>(
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
-
-    /**
-     * The same arrangement as [searchRequests], for the typeahead — where the
-     * drop policy earns its keep rather than just being safe: this one really
-     * does take a keystroke each, and a fast typist's backlog should collapse
-     * to the prefix they ended on instead of being worked through a letter at
-     * a time.
-     */
-    private val suggestRequests = MutableSharedFlow<String>(
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
+    // A null request is an explicit cancellation, including when Search is
+    // cleared or the source/account changes without submitting another query.
+    // StateFlow retains the newest intent even if the collector has not started.
+    private val searchRequests = MutableStateFlow<SearchRequest?>(null)
+    private data class SuggestRequest(val input: String, val requestId: Long)
+    private val suggestRequests = MutableStateFlow<SuggestRequest?>(null)
+    private var searchPageJob: Job? = null
+    private var searchWarmJob: Job? = null
 
     private val newestRequestId = AtomicLong(0L)
     private var failedSearchContinuation: String? = null
@@ -373,8 +358,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val continuation: String?,
     )
 
-    private val searchCache = LruCache<String, SearchCacheEntry>(SEARCH_CACHE_ENTRIES)
-    private val completionCache = LruCache<String, YtMusicRepository.SearchCompletions>(64)
+    // Bound retained rows as well as entry count: a long paginated query
+    // should not weigh the same as a single first page in memory.
+    private val searchCache = object : LruCache<String, SearchCacheEntry>(SEARCH_CACHE_ENTRIES * 15) {
+        override fun sizeOf(key: String, value: SearchCacheEntry): Int = maxOf(15, value.rows.size)
+    }
+    private data class CompletionCacheEntry(
+        val data: YtMusicRepository.SearchCompletions,
+        val mediaChecked: Boolean,
+        val storedAtMs: Long,
+    )
+    private val completionCache = LruCache<String, CompletionCacheEntry>(64)
+
+    private fun freshCompletion(key: String): CompletionCacheEntry? =
+        completionCache.get(key)?.takeIf {
+            isSearchCompletionFresh(it.storedAtMs, android.os.SystemClock.elapsedRealtime())
+        }
     private var searchSession: SearchSession? = null
 
     /** Synced lyrics for whatever is playing; null while unknown or absent. */
@@ -2171,17 +2170,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                 }
             }
-            YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
-                launch {
-                    try {
-                        YtMusicRepository.homeSupplement(browseId).onSuccess { shelves ->
-                            if (isCurrentHomeLoad(identity, generation)) publishHomeShelves(shelves)
-                        }
-                    } finally {
-                        homeShelfRequestSettled(identity, generation)
-                    }
-                }
-            }
+            loadHomeSupplements(identity, generation)
         }
     }
 
@@ -2335,6 +2324,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Keep discovery requests bounded so they don't crowd the core feed or playback. */
+    private suspend fun loadHomeSupplements(identity: String?, generation: Long) = coroutineScope {
+        val permits = Semaphore(if (AppSettings.runtimeResourcePressure.value) 1 else 2)
+        YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
+            launch {
+                try {
+                    permits.withPermit {
+                        if (!isCurrentHomeLoad(identity, generation)) return@withPermit
+                        YtMusicRepository.homeSupplement(browseId).onSuccess { shelves ->
+                            if (isCurrentHomeLoad(identity, generation)) publishHomeShelves(shelves)
+                        }
+                    }
+                } finally {
+                    homeShelfRequestSettled(identity, generation)
+                }
+            }
+        }
+    }
+
     private fun cancelHomeRequests() {
         homeInitialJob?.cancel()
         homePageJob?.cancel()
@@ -2379,13 +2387,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             homeContinuation = feed.continuation
             failedHomeContinuation.value = null
             _homeLoadingMore.value = false
-            _homePendingShelves.value = 0
+            _homePendingShelves.value = YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size
             _homeRecentlyPlayedLoading.value = false
             _homeChips.value = feed.chips
             homeSeenTitles.clear()
             val shelves = feed.shelves.withoutRepeatsOf(emptyList())
                 .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
             if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves)
+            // Refreshing the core page must not permanently remove its
+            // supplementary discovery shelves. They refill progressively.
+            launch { loadHomeSupplements(identity, generation) }
         }
         recent?.await()?.onSuccess { shelf ->
             if (isCurrentHomeLoad(identity, generation)) {
@@ -2748,12 +2759,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // The Library source answers from the device on every keystroke (see
         // [libraryResults]); YouTube's completions have nothing to add to it.
         if (_searchSource.value != SearchSource.YOUTUBE) return
-        val immediate = completionCache.get(completionKey(newValue))
+        val immediate = freshCompletion(completionKey(newValue))?.data
         _suggestions.value = completionRows(newValue, immediate?.suggestions.orEmpty())
         _typeaheadResults.value = immediate?.rows.orEmpty().take(TYPEAHEAD_MAX_RESULTS)
         // While typing, surface text completions — the pipeline already feeds
         // them through [suggestRequests] and publishes results via typeahead.
-        suggestRequests.tryEmit(newValue)
+        suggestRequests.value = SuggestRequest(newValue, newestRequestId.get())
     }
 
     /**
@@ -2838,6 +2849,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _searchSource.value = source
         invalidateSearch()
         addonSearchJob?.cancel()
+        if (source != SearchSource.LIBRARY) libraryLoadJob?.cancel()
         _suggestions.value = emptyList()
         _typeaheadResults.value = emptyList()
         _searchScrollReset.value += 1
@@ -2861,15 +2873,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 try { read() } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { emptyList() }
 
-            val downloads = readSongs { Downloads.getDownloadedSongs(context) }
-            val local = if (LocalMediaRepository.hasStoragePermission(context)) {
-                readSongs { LocalMediaRepository.getLocalMusic(context) }
-            } else emptyList()
-            val cached = readSongs { AudioCache.cachedSongs().filter { it.complete }.map { it.song } }
-            val songs = (downloads + local + cached).distinctBy { it.videoId }
+            val hasPermission = LocalMediaRepository.hasStoragePermission(context)
+            val songs = coroutineScope {
+                val downloads = async(Dispatchers.IO) { readSongs { Downloads.getDownloadedSongs(context) } }
+                val local = async(Dispatchers.IO) {
+                    if (hasPermission) readSongs { LocalMediaRepository.getLocalMusic(context) } else emptyList()
+                }
+                val cached = async(Dispatchers.IO) { readSongs { AudioCache.cachedSongs().filter { it.complete }.map { it.song } } }
+                (downloads.await() + local.await() + cached.await()).distinctBy { it.videoId }
+            }
             _librarySongs.value = when {
                 songs.isNotEmpty() -> UiState.Success(songs)
-                !LocalMediaRepository.hasStoragePermission(context) -> UiState.Error(text(R.string.storage_required_read))
+                !hasPermission -> UiState.Error(text(R.string.storage_required_read))
                 else -> UiState.Error(text(R.string.no_local_audio_found))
             }
         }
@@ -2922,6 +2937,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun invalidateSearch(): Long {
         val id = newestRequestId.incrementAndGet()
+        searchRequests.value = null
+        suggestRequests.value = null
+        searchPageJob?.cancel()
+        searchPageJob = null
+        searchWarmJob?.cancel()
+        searchWarmJob = null
         searchSession = null
         failedSearchContinuation = null
         _searchLoadingMore.value = false
@@ -2936,19 +2957,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         _searchScrollReset.value += 1
-        searchRequests.tryEmit(SearchRequest(query, _filter.value, id, refresh))
+        searchRequests.value = SearchRequest(query, _filter.value, id, refresh)
     }
 
     /**
-     * The search pipeline, started once and left running for the lifetime of
-     * the view model.
-     *
-     * The point of it being one long-lived collector is that a new search no
-     * longer cancels the request before it out of a fresh coroutine.
-     * Cancelling a call mid-flight tears down its socket, and on a pooled HTTP
-     * client that is felt by whatever picks that connection up next — which is
-     * how one search could end in "Software caused connection abort" for a
-     * request that was never itself in any trouble.
+     * The search pipeline, started once for the lifetime of the view model.
+     * A new intent replaces the previous request, and clearing Search cancels
+     * it without having to start another network call.
      *
      * There is no debounce here any more, and nothing to absorb: a search is
      * only ever asked for by a deliberate act — the search button, a
@@ -2961,7 +2976,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun startSearchPipeline() = viewModelScope.launch {
         searchRequests
             .collectLatest { request ->
-                if (request.requestId != newestRequestId.get()) return@collectLatest
+                if (request == null || request.requestId != newestRequestId.get()) return@collectLatest
                 val key = cacheKey(request.query, request.filter)
                 // Reuse exact-query results immediately. A broader prefix is not
                 // an answer to the submitted query and its rows must not be playable
@@ -3022,32 +3037,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val token = session.continuation ?: return
         if (_searchLoadingMore.value || token == failedSearchContinuation) return
         _searchLoadingMore.value = true
-        viewModelScope.launch {
-            val next = YtMusicRepository.searchContinuation(token, session.filter)
-            val stillCurrent = searchSession == session && session.requestId == newestRequestId.get()
-            if (stillCurrent) {
-                next.onSuccess { page ->
-                    val current = (_results.value as? UiState.Success)?.data.orEmpty()
-                    val seen = current.mapTo(HashSet(), ::searchResultKey)
-                    val added = page.rows.filter { seen.add(searchResultKey(it)) }
-                    val merged = current + added
-                    val continuation = page.continuation?.takeIf { it != token && added.isNotEmpty() }
-                    searchCache.put(session.key, SearchCacheEntry(merged, continuation))
-                    searchSession = session.copy(continuation = continuation)
-                    _results.value = UiState.Success(merged)
-                }.onFailure {
+        searchPageJob = viewModelScope.launch {
+            try {
+                val next = YtMusicRepository.searchContinuation(token, session.filter)
+                val stillCurrent = searchSession == session && session.requestId == newestRequestId.get()
+                if (stillCurrent) {
+                    next.onSuccess { page ->
+                        val current = (_results.value as? UiState.Success)?.data.orEmpty()
+                        val seen = current.mapTo(HashSet(), ::searchResultKey)
+                        val added = page.rows.filter { seen.add(searchResultKey(it)) }
+                        val merged = current + added
+                        val continuation = page.continuation?.takeIf { it != token && added.isNotEmpty() }
+                        if (merged.size <= SEARCH_CACHE_ENTRIES * 15) {
+                            searchCache.put(session.key, SearchCacheEntry(merged, continuation))
+                        } else {
+                            searchCache.remove(session.key)
+                        }
+                        searchSession = session.copy(continuation = continuation)
+                        _results.value = UiState.Success(merged)
+                    }.onFailure {
+                        failedSearchContinuation = token
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (searchSession == session && session.requestId == newestRequestId.get()) {
                     failedSearchContinuation = token
                 }
-                _searchLoadingMore.value = false
+            } finally {
+                if (session.requestId == newestRequestId.get()) _searchLoadingMore.value = false
             }
         }
     }
 
     /**
      * The typeahead pipeline, alongside [startSearchPipeline] and for the same
-     * structural reason — one long-lived collector rather than a coroutine per
-     * keystroke, so a lookup the user has typed past doesn't take a pooled
-     * socket down with it.
+     * structural reason — one long-lived, latest-only collector rather than
+     * independent coroutines accumulating for every keystroke.
      *
      * This one *does* debounce, and that isn't the timer that was taken off the
      * search. It's two orders of magnitude shorter, and it's paid for by the
@@ -3061,34 +3088,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * "couldn't suggest anything" in a list of suggestions, and the typed text
      * is standing there as a working first row regardless.
      */
-    @OptIn(FlowPreview::class)
     private fun startSuggestPipeline() = viewModelScope.launch {
-        suggestRequests.debounce(SUGGEST_DEBOUNCE_MS).collectLatest { input ->
-            if (!wantsTypeahead(input)) return@collectLatest
+        suggestRequests.collectLatest { request ->
+            if (request == null) return@collectLatest
+            val input = request.input
             val identity = listenerKey()
+            fun current() = wantsTypeahead(input) && identity == listenerKey() &&
+                request.requestId == newestRequestId.get()
+            if (!current()) return@collectLatest
+            // Debounce inside collectLatest so a clear or a newer keystroke
+            // cancels the old HTTP call immediately, not after the debounce.
+            delay(SUGGEST_DEBOUNCE_MS)
+            if (!current()) return@collectLatest
             val key = completionKey(input)
-            val cached = completionCache.get(key)
-            if (cached != null) {
-                _suggestions.value = completionRows(input, cached.suggestions)
-                _typeaheadResults.value = cached.rows.take(TYPEAHEAD_MAX_RESULTS)
-                return@collectLatest
-            }
+            val cached = freshCompletion(key)
             val query = normalizedSearch(input)
-            val fetched = YtMusicRepository.searchCompletions(query).getOrNull()
+            val fetched = cached?.data ?: YtMusicRepository.searchCompletions(query).getOrNull()
                 ?: return@collectLatest
-            if (!wantsTypeahead(input) || identity != listenerKey()) return@collectLatest
+            if (!current()) return@collectLatest
             _suggestions.value = completionRows(input, fetched.suggestions)
+            _typeaheadResults.value = fetched.rows.take(TYPEAHEAD_MAX_RESULTS)
             var completion = fetched
-            // Avoid a full anonymous search for very short inputs or while the
-            // phone is under load. The suggestions still answer immediately.
-            if (fetched.rows.isEmpty() && query.length >= 3 && !AppSettings.runtimeResourcePressure.value) {
+            var mediaChecked = cached?.mediaChecked == true || fetched.rows.isNotEmpty()
+            val storedAt = cached?.storedAtMs ?: android.os.SystemClock.elapsedRealtime()
+            // Cache text results immediately, even when the endpoint had no
+            // media rows. The media fallback is an independent optional step.
+            completionCache.put(key, CompletionCacheEntry(completion, mediaChecked, storedAt))
+            if (shouldFetchSearchMedia(query, fetched.rows.isNotEmpty(), mediaChecked, AppSettings.runtimeResourcePressure.value)) {
                 delay((TYPEAHEAD_MEDIA_DEBOUNCE_MS - SUGGEST_DEBOUNCE_MS).coerceAtLeast(0L))
-                if (!wantsTypeahead(input) || identity != listenerKey()) return@collectLatest
+                if (!current() || AppSettings.runtimeResourcePressure.value) return@collectLatest
                 val fallback = YtMusicRepository.searchTypeaheadFallback(query).getOrNull()
-                if (fallback != null) completion = fetched.copy(rows = fallback.rows)
+                if (fallback != null) {
+                    completion = fetched.copy(rows = fallback.rows)
+                    mediaChecked = true
+                }
             }
-            if (!wantsTypeahead(input) || identity != listenerKey()) return@collectLatest
-            if (completion.rows.isNotEmpty()) completionCache.put(key, completion)
+            if (!current()) return@collectLatest
+            completionCache.put(key, CompletionCacheEntry(completion, mediaChecked, storedAt))
             _typeaheadResults.value = completion.rows.take(TYPEAHEAD_MAX_RESULTS)
         }
     }
@@ -3185,10 +3221,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // only; pinning an optional source here made a later tap wait for its
         // media connection even when a YouTube URL was ready. The player races
         // enabled sources on tap, and can still upgrade while audio plays.
-        if (DirectSourceGate.isActive() || SourceRegistry.parseTrackKey(song.videoId) != null) return
-        viewModelScope.launch {
-            runCatching { StreamResolver.resolve(song.videoId) }
-                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        if (DirectSourceGate.isActive() || SourceRegistry.parseTrackKey(song.videoId) != null ||
+            AppSettings.runtimeResourcePressure.value) return
+        searchWarmJob?.cancel()
+        searchWarmJob = viewModelScope.launch {
+            // An actual tap is free to start resolution immediately; the
+            // shared resolver joins it if this speculative work is underway.
+            delay(250)
+            if (AppSettings.runtimeResourcePressure.value || DirectSourceGate.isActive()) return@launch
+            try {
+                withTimeoutOrNull(3_500L) { StreamResolver.resolve(song.videoId) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A speculative failure must not affect the search results.
+            }
         }
     }
 
@@ -4436,6 +4483,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun clearListenerState(restoreCached: Boolean = false) {
         invalidateSearch()
+        addonSearchJob?.cancel()
         searchCache.evictAll()
         completionCache.evictAll()
         _suggestions.value = emptyList()

@@ -253,14 +253,37 @@ object DirectSourceGate {
             // No audio bytes are prefetched here; the selected stream still wins.
             scope.launch(TrackLog.about(videoId)) {
                 val finished = withTimeoutOrNull(FALLBACK_WARM_DELAY_MS) { fresh.work.join() } != null
-                if (!finished && fresh.work.isActive && isActive()) {
-                    try {
-                        StreamResolver.resolve(videoId)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        TrackLog.d(TAG, "direct fallback warm-up failed for $videoId: ${e.message}", about = videoId)
-                    }
+                if (!finished && fresh.work.isActive && isActive() && open.value.admits(videoId)) {
+                    // This is only a speculative URL warm-up. If a skip or
+                    // queue edit closes the gate, stop its network work; if
+                    // the actual player needs the same URL, its own waiter in
+                    // the shared resolver keeps that resolve alive.
+                    runSpeculativeWarmup(
+                        warm = {
+                            try {
+                                StreamResolver.resolve(videoId)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                TrackLog.d(TAG, "direct fallback warm-up failed for $videoId: ${e.message}", about = videoId)
+                            }
+                        },
+                        invalidated = {
+                            combine(open, eligibilityChanges()) { state, _ ->
+                                !isActive() || !state.admits(videoId)
+                            }.first { it }
+                        },
+                        preferredReady = {
+                            val stream = try {
+                                fresh.work.await()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                null
+                            }
+                            stream != null && isActive() && isEligible(stream)
+                        },
+                    )
                 }
             }
         }
