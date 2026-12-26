@@ -143,4 +143,21 @@ class HomeLayoutTest {
         assertTrue(layout.isVisible(HomeLayout.shelfKey("New shelf")))
         assertTrue(HomeLayout.Default.isVisible(HomeLayout.TOP_PICKS))
     }
+
+    @Test
+    fun defaultExperiencePrioritizesRecentsAndTopPicks() {
+        val ordered = natural.prioritizeHomeSections()
+        assertEquals(HomeLayout.RECENTS, ordered[0].key)
+        assertEquals(HomeLayout.TOP_PICKS, ordered[1].key)
+        assertEquals(HomeLayout.FIND_YOUR_MOOD, ordered.last().key)
+    }
+
+    @Test
+    fun speedDialLeadsWhenEnabledAndSavedOrderStillWins() {
+        val speedDial = HomeLayout.shelfKey("Quick picks")
+        val ordered = natural.prioritizeHomeSections(speedDial)
+        assertEquals(speedDial, ordered.first().key)
+        val saved = HomeLayout(listOf(section(HomeLayout.TOP_PICKS, "Top Picks")))
+        assertEquals(HomeLayout.TOP_PICKS, saved.arrange(ordered).first().key)
+    }
 }

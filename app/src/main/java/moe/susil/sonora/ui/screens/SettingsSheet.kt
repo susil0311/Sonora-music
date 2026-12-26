@@ -297,9 +297,9 @@ fun SettingsScreen(
     val searchingAllSettings = section == null && searchQuery.isNotBlank()
 
     var widgetPalette by remember { mutableStateOf(moe.susil.sonora.widget.WidgetAppearance.get(context)) }
-    val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
-    val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
-    val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
+    val wifiQuality by AppSettings.audioQualityWifi.collectForSettings(section == SettingsCategory.STREAMING || searchingAllSettings)
+    val cellularQuality by AppSettings.audioQualityCellular.collectForSettings(section == SettingsCategory.STREAMING || searchingAllSettings)
+    val metered by AppSettings.meteredConnection.collectForSettings(section == SettingsCategory.STREAMING || section == SettingsCategory.DOWNLOADS || searchingAllSettings)
     val crossfade by AppSettings.crossfadeSeconds.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
     val smartFade by AppSettings.smartFadeEnabled.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
     val hapticFeedback by AppSettings.hapticFeedbackEnabled.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
@@ -309,17 +309,17 @@ fun SettingsScreen(
     val skipSilence by AppSettings.skipSilence.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
     val smartTrackBuffering by AppSettings.smartTrackBuffering.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
     val sleepTimerFadeOut by AppSettings.sleepTimerFadeOut.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
-    val directSourceStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
+    val dolbyAtmos by AppSettings.dolbyAtmos.collectForSettings(section == SettingsCategory.STREAMING || searchingAllSettings)
+    val directSourceStream by AppSettings.directSourceStream.collectForSettings(section == SettingsCategory.STREAMING || searchingAllSettings)
     // A property of the hardware, so it is read once rather than remembered
     // against a key that can never change — see [DeviceCodecs.playsDolbyAtmos],
     // which caches the codec-list walk for the life of the process.
     val dolbyAtmosSupported = DeviceCodecs.playsDolbyAtmos
-    val spatialAudio by AppSettings.spatialAudio.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val nerdStats by AppSettings.showNerdStats.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
-    val bestPart by AppSettings.showBestPart.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
-    val listenTogetherButton by AppSettings.showListenTogetherButton.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
-    val keepScreenOn by AppSettings.keepScreenOn.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val spatialAudio by AppSettings.spatialAudio.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
+    val nerdStats by AppSettings.showNerdStats.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
+    val bestPart by AppSettings.showBestPart.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
+    val listenTogetherButton by AppSettings.showListenTogetherButton.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
+    val keepScreenOn by AppSettings.keepScreenOn.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
     val lockScreenPlayer by AppSettings.lockScreenPlayer.collectForSettings(section == SettingsCategory.LOCK_SCREEN || searchingAllSettings)
     val lockScreenWhenPaused by AppSettings.lockScreenWhenPaused.collectForSettings(section == SettingsCategory.LOCK_SCREEN || searchingAllSettings)
     val lockScreenLargeClock by AppSettings.lockScreenLargeClock.collectForSettings(section == SettingsCategory.LOCK_SCREEN || searchingAllSettings)
@@ -334,7 +334,7 @@ fun SettingsScreen(
     val glassPerformance by AppSettings.glassPerformance.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val progressiveBlur by AppSettings.progressiveBlur.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val liquidGlassSupported = isGlassSupported()
-    val lyricsBlur by AppSettings.lyricsBlur.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val lyricsBlur by AppSettings.lyricsBlur.collectForSettings(section == SettingsCategory.LYRICS || searchingAllSettings)
     val animatedCanvas by AppSettings.animatedCanvas.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val disableArtistVideo by AppSettings.disableArtistVideo.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val canvasOverCellular by AppSettings.canvasOverCellular.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
@@ -344,19 +344,19 @@ fun SettingsScreen(
     val proxyProtocol by AppSettings.proxyProtocol.collectForSettings(section == SettingsCategory.NETWORK || searchingAllSettings)
     val proxyHost by AppSettings.proxyHost.collectForSettings(section == SettingsCategory.NETWORK || searchingAllSettings)
     val proxyPort by AppSettings.proxyPort.collectForSettings(section == SettingsCategory.NETWORK || searchingAllSettings)
-    val fullBleedArtwork by AppSettings.fullBleedArtwork.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
-    val portraitCoverArt by AppSettings.portraitCoverArt.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
-    val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
-    val showTotalDuration by AppSettings.showTotalDuration.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
-    val playerTheme by AppSettings.playerTheme.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
-    val syncedLyrics by AppSettings.syncedLyrics.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
-    val hideLyricsPreview by AppSettings.hideLyricsPreview.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
-    val lyricsSources by AppSettings.lyricsSources.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
-    val translationLanguage by AppSettings.translationLanguage.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val fullBleedArtwork by AppSettings.fullBleedArtwork.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
+    val portraitCoverArt by AppSettings.portraitCoverArt.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
+    val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
+    val showTotalDuration by AppSettings.showTotalDuration.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
+    val playerTheme by AppSettings.playerTheme.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
+    val syncedLyrics by AppSettings.syncedLyrics.collectForSettings(section == SettingsCategory.LYRICS || searchingAllSettings)
+    val hideLyricsPreview by AppSettings.hideLyricsPreview.collectForSettings(section == SettingsCategory.LYRICS || searchingAllSettings)
+    val lyricsSources by AppSettings.lyricsSources.collectForSettings(section == SettingsCategory.LYRICS || searchingAllSettings)
+    val translationLanguage by AppSettings.translationLanguage.collectForSettings(section == SettingsCategory.LYRICS || searchingAllSettings)
     val theme by AppSettings.themeMode.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val designStyle by AppSettings.designStyle.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val hideAiSongs by AppSettings.hideAiSongs.collectForSettings(section == SettingsCategory.LOCAL_MUSIC || searchingAllSettings)
-    val dacSoftwareVolume by AppSettings.dacSoftwareVolume.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val dacSoftwareVolume by AppSettings.dacSoftwareVolume.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
     val showHomeDials by AppSettings.showHomeDials.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val showPreviewTab by AppSettings.showPreviewTab.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val showPreviewHomeCard by AppSettings.showPreviewHomeCard.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
@@ -366,20 +366,20 @@ fun SettingsScreen(
     var showPreviewHlsCatalogDialog by rememberSaveable { mutableStateOf(false) }
     val appFont by AppSettings.appFont.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
-    val outputPcmMode by AppSettings.outputPcmMode.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val preferUsbDac by AppSettings.preferUsbDac.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val bitPerfectMode by AppSettings.bitPerfectMode.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val bitPerfectStatus by BitPerfectOutput.status.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
+    val outputPcmMode by AppSettings.outputPcmMode.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
+    val preferUsbDac by AppSettings.preferUsbDac.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
+    val bitPerfectMode by AppSettings.bitPerfectMode.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
+    val bitPerfectStatus by BitPerfectOutput.status.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
     val bitPerfectReady by BitPerfectOutput.ready.collectAsStateWithLifecycle()
-    val dacVolume by BitPerfectOutput.hardwareVolume.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val usbAllowFixedVolume by AppSettings.usbAllowFixedVolume.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val convertForLimitedDac by AppSettings.convertForLimitedDac.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val loudnessNormalization by AppSettings.loudnessNormalization.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val reverbEnabled by AppSettings.reverbEnabled.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val reverbSettings by AppSettings.reverbSettings.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val outputStatus by AudioOutputStatus.current.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
+    val dacVolume by BitPerfectOutput.hardwareVolume.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
+    val usbAllowFixedVolume by AppSettings.usbAllowFixedVolume.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
+    val convertForLimitedDac by AppSettings.convertForLimitedDac.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
+    val loudnessNormalization by AppSettings.loudnessNormalization.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
+    val reverbEnabled by AppSettings.reverbEnabled.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
+    val reverbSettings by AppSettings.reverbSettings.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
+    val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
+    val outputStatus by AudioOutputStatus.current.collectForSettings(section == SettingsCategory.PLAYBACK || section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
+    val playingFormat by NerdStats.current.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
     val cacheLimitBytes by AppSettings.audioCacheLimitBytes.collectForSettings(section == SettingsCategory.STORAGE || searchingAllSettings)
     val showCacheFolder by AppSettings.showCacheFolder.collectForSettings(section == SettingsCategory.STORAGE || searchingAllSettings)
@@ -389,12 +389,12 @@ fun SettingsScreen(
     val syncDownloadedPlaylists by AppSettings.syncDownloadedPlaylists.collectForSettings(section == SettingsCategory.DOWNLOADS || searchingAllSettings)
     val downloadLikedSongs by AppSettings.downloadLikedSongs.collectForSettings(section == SettingsCategory.DOWNLOADS || searchingAllSettings)
     val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
-    val hideVolumeBar by AppSettings.hideVolumeBar.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
-    val hidePlayerHandle by AppSettings.hidePlayerHandle.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
-    val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
-    val hideSongStatus by AppSettings.hideSongStatus.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val hideVolumeBar by AppSettings.hideVolumeBar.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
+    val hidePlayerHandle by AppSettings.hidePlayerHandle.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
+    val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
+    val hideSongStatus by AppSettings.hideSongStatus.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
     val autoPlayOnBluetoothConnection by AppSettings.autoPlayOnBluetoothConnection.collectForSettings(section == SettingsCategory.PLAYBACK || searchingAllSettings)
-    val showQueueHistory by AppSettings.showQueueHistory.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
+    val showQueueHistory by AppSettings.showQueueHistory.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
     val swipeToPlayNext by AppSettings.swipeToPlayNext.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
     val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
     val recommendationExclusions by moe.susil.sonora.data.RecommendationPreferences.rules.collectAsStateWithLifecycle()
@@ -834,96 +834,6 @@ fun SettingsScreen(
                 }
             }
 
-            // The row that used to sit at the top of this group was called
-            // "Lossless / HQ Audio" and toggled `SourceRegistry.setModuleEnabled` —
-            // it switched the *module source* on and off, not lossless. Sources
-            // above lists that as the module's own row now. Lossless itself is no
-            // longer a setting at all — see
-            // [SourceResolver.requestForNow][moe.susil.sonora.data.sources.SourceResolver.requestForNow].
-            SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
-                val sourceTitle = stringResource(R.string.source)
-                val sourceSubtitle = stringResource(R.string.sources_subtitle)
-                row(sourceTitle, sourceSubtitle, stringResource(R.string.stream_search_timeout), "addon", "lossless", "qobuz", "timeout") {
-                    SettingsRow(
-                        icon = SfIcons.Extension,
-                        title = sourceTitle,
-                        subtitle = sourceSubtitle,
-                        onClick = onSources,
-                    )
-                }
-                // One line on purpose: it qualifies the row above rather than
-                // being a setting of its own, so it reads as part of Sources.
-                val directSourceTitle = stringResource(R.string.direct_source_stream)
-                // Drawn like the animated-cover cellular line: no icon, no divider.
-                row(directSourceTitle, "addon", "direct", "prefetch", "read-ahead", divided = false) {
-                    // Off for the length of a party: holding every fetch until a
-                    // track is about to play would leave this phone behind the
-                    // others at each sync — see [DirectSourceGate.isActive].
-                    SettingsSubRow(
-                        title = directSourceTitle,
-                        checked = directSourceStream && !party.inParty,
-                        onCheckedChange = AppSettings::setDirectSourceStream,
-                        subtitle = stringResource(R.string.direct_source_stream_in_party).takeIf { party.inParty },
-                        enabled = !party.inParty,
-                    )
-                }
-                val onWifiTitle = stringResource(R.string.on_wifi)
-                row(onWifiTitle, "wi-fi", "streaming quality") {
-                    SettingsRow(
-                        icon = SfIcons.Wifi,
-                        title = onWifiTitle,
-                        badge = stringResource(R.string.in_use).takeIf { metered == false },
-                        value = wifiQuality.localizedLabel(),
-                        onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_WIFI) },
-                    )
-                }
-                val onMobileDataTitle = stringResource(R.string.on_mobile_data)
-                row(onMobileDataTitle, "cellular", "streaming quality") {
-                    SettingsRow(
-                        icon = SfIcons.SignalCellularAlt,
-                        title = onMobileDataTitle,
-                        badge = stringResource(R.string.in_use).takeIf { metered == true },
-                        value = cellularQuality.localizedLabel(),
-                        onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
-                    )
-                }
-                // Sits with the quality ceilings rather than with Playback: it
-                // decides which version of a track gets fetched, the same question
-                // the two rows above answer, and not how one is played back.
-                //
-                // Greyed rather than hidden where the device can't decode E-AC-3.
-                // A missing row reads as a feature the app doesn't have; a disabled
-                // one with a reason under it is the difference between "Sonora
-                // has no Atmos" and "this phone has no Dolby decoder", and only the
-                // second is true. The stored preference is left untouched either
-                // way — see [AppSettings.dolbyAtmos].
-                val dolbyAtmosTitle = stringResource(R.string.dolby_atmos)
-                row(dolbyAtmosTitle, "surround", "e-ac-3") {
-                    BypassedByBitPerfect(bitPerfectReady) {
-                        SettingsRow(
-                            iconPainter = painterResource(R.drawable.ic_dolby_atmos),
-                            title = dolbyAtmosTitle,
-                            subtitle = stringResource(
-                                if (dolbyAtmosSupported) {
-                                    R.string.dolby_atmos_subtitle
-                                } else {
-                                    R.string.dolby_atmos_unavailable
-                                },
-                            ),
-                            enabled = dolbyAtmosSupported,
-                            trailing = {
-                                IosSwitch(
-                                    checked = dolbyAtmos && dolbyAtmosSupported,
-                                    onCheckedChange = AppSettings::setDolbyAtmos,
-                                    enabled = dolbyAtmosSupported,
-                                )
-                            },
-                            onClick = { AppSettings.setDolbyAtmos(!dolbyAtmos) },
-                        )
-                    }
-                }
-            }
-
             // The categories, each a page of its own — until there is a query,
             // when their rows answer here instead (below).
             if (!searching) {
@@ -932,6 +842,90 @@ fun SettingsScreen(
                     SettingsGroup {
                         WearOsSettingsRow(onClick = onWearOs)
                     }
+                }
+            }
+        }
+
+        if (shows(SettingsCategory.STREAMING)) SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
+            val sourceTitle = stringResource(R.string.source)
+            val sourceSubtitle = stringResource(R.string.sources_subtitle)
+            row(sourceTitle, sourceSubtitle, stringResource(R.string.stream_search_timeout), "addon", "lossless", "qobuz", "timeout") {
+                SettingsRow(
+                    icon = SfIcons.Extension,
+                    title = sourceTitle,
+                    subtitle = sourceSubtitle,
+                    onClick = onSources,
+                )
+            }
+            // One line on purpose: it qualifies the row above rather than
+            // being a setting of its own, so it reads as part of Sources.
+            val directSourceTitle = stringResource(R.string.direct_source_stream)
+            // Drawn like the animated-cover cellular line: no icon, no divider.
+            row(directSourceTitle, "addon", "direct", "prefetch", "read-ahead", divided = false) {
+                // Off for the length of a party: holding every fetch until a
+                // track is about to play would leave this phone behind the
+                // others at each sync — see [DirectSourceGate.isActive].
+                SettingsSubRow(
+                    title = directSourceTitle,
+                    checked = directSourceStream && !party.inParty,
+                    onCheckedChange = AppSettings::setDirectSourceStream,
+                    subtitle = stringResource(R.string.direct_source_stream_in_party).takeIf { party.inParty },
+                    enabled = !party.inParty,
+                )
+            }
+            val onWifiTitle = stringResource(R.string.on_wifi)
+            row(onWifiTitle, "wi-fi", "streaming quality") {
+                SettingsRow(
+                    icon = SfIcons.Wifi,
+                    title = onWifiTitle,
+                    badge = stringResource(R.string.in_use).takeIf { metered == false },
+                    value = wifiQuality.localizedLabel(),
+                    onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_WIFI) },
+                )
+            }
+            val onMobileDataTitle = stringResource(R.string.on_mobile_data)
+            row(onMobileDataTitle, "cellular", "streaming quality") {
+                SettingsRow(
+                    icon = SfIcons.SignalCellularAlt,
+                    title = onMobileDataTitle,
+                    badge = stringResource(R.string.in_use).takeIf { metered == true },
+                    value = cellularQuality.localizedLabel(),
+                    onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
+                )
+            }
+            // Sits with the quality ceilings rather than with Playback: it
+            // decides which version of a track gets fetched, the same question
+            // the two rows above answer, and not how one is played back.
+            //
+            // Greyed rather than hidden where the device can't decode E-AC-3.
+            // A missing row reads as a feature the app doesn't have; a disabled
+            // one with a reason under it is the difference between "Sonora
+            // has no Atmos" and "this phone has no Dolby decoder", and only the
+            // second is true. The stored preference is left untouched either
+            // way — see [AppSettings.dolbyAtmos].
+            val dolbyAtmosTitle = stringResource(R.string.dolby_atmos)
+            row(dolbyAtmosTitle, "surround", "e-ac-3") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        iconPainter = painterResource(R.drawable.ic_dolby_atmos),
+                        title = dolbyAtmosTitle,
+                        subtitle = stringResource(
+                            if (dolbyAtmosSupported) {
+                                R.string.dolby_atmos_subtitle
+                            } else {
+                                R.string.dolby_atmos_unavailable
+                            },
+                        ),
+                        enabled = dolbyAtmosSupported,
+                        trailing = {
+                            IosSwitch(
+                                checked = dolbyAtmos && dolbyAtmosSupported,
+                                onCheckedChange = AppSettings::setDolbyAtmos,
+                                enabled = dolbyAtmosSupported,
+                            )
+                        },
+                        onClick = { AppSettings.setDolbyAtmos(!dolbyAtmos) },
+                    )
                 }
             }
         }
@@ -993,9 +987,9 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+        if (shows(SettingsCategory.AUDIO_OUTPUT)) SearchableSettingsGroup(
             search,
-            header = stringResource(R.string.playback),
+            header = stringResource(R.string.settings_audio_output),
             footer = stringResource(R.string.bit_perfect_bypassed_footer).takeIf { bitPerfectReady },
         ) {
             val outputPrecisionTitle = stringResource(R.string.output_precision)
@@ -1155,6 +1149,57 @@ fun SettingsScreen(
                     )
                 }
             }
+            val spatialAudioTitle = stringResource(R.string.spatial_audio)
+            row(spatialAudioTitle, "surround", "3d") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.SurroundSound,
+                        title = spatialAudioTitle,
+                        // Widening a JOC stream would fight the object-based mix
+                        // Dolby has already spatialized, so the service holds this
+                        // off for the duration of an Atmos track — see
+                        // `PlaybackService.applySpatialAudioEnabled`. Said on the
+                        // row because the switch stays where the listener left it,
+                        // and a switch reading "on" over an effect that is not
+                        // running is the same silent lie the equaliser screen used
+                        // to tell.
+                        subtitle = if (playingDolbyAtmos) {
+                            stringResource(R.string.spatial_audio_atmos_subtitle)
+                        } else {
+                            stringResource(R.string.spatial_audio_subtitle)
+                        },
+                        trailing = {
+                            IosSwitch(
+                                checked = spatialAudio,
+                                onCheckedChange = AppSettings::setSpatialAudio,
+                            )
+                        },
+                        onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
+                    )
+                }
+            }
+            // The system panel is not listed here as well. A device with a
+            // Dolby or Dirac panel has something Sonora cannot reproduce and
+            // keeps its row — but one level in, at the foot of the equaliser
+            // screen, rather than as a second equaliser entry alongside ours.
+            val equalizerTitle = stringResource(R.string.equalizer)
+            row(equalizerTitle, "eq", "bass", "treble") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.Tune,
+                        title = equalizerTitle,
+                        subtitle = stringResource(R.string.equalizer_subtitle),
+                        onClick = onEqualizer,
+                    )
+                }
+            }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.playback),
+            footer = stringResource(R.string.bit_perfect_bypassed_footer).takeIf { bitPerfectReady },
+        ) {
             // Automix decides its own length from each pair of tracks —
             // tempo, key, structure — so it replaces the manual slider rather
             // than needing it set to anything first.
@@ -1458,50 +1503,7 @@ fun SettingsScreen(
                     onClick = { AppSettings.setAutoPlayOnBluetoothConnection(!autoPlayOnBluetoothConnection) },
                 )
             }
-            val spatialAudioTitle = stringResource(R.string.spatial_audio)
-            row(spatialAudioTitle, "surround", "3d") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.SurroundSound,
-                        title = spatialAudioTitle,
-                        // Widening a JOC stream would fight the object-based mix
-                        // Dolby has already spatialized, so the service holds this
-                        // off for the duration of an Atmos track — see
-                        // `PlaybackService.applySpatialAudioEnabled`. Said on the
-                        // row because the switch stays where the listener left it,
-                        // and a switch reading "on" over an effect that is not
-                        // running is the same silent lie the equaliser screen used
-                        // to tell.
-                        subtitle = if (playingDolbyAtmos) {
-                            stringResource(R.string.spatial_audio_atmos_subtitle)
-                        } else {
-                            stringResource(R.string.spatial_audio_subtitle)
-                        },
-                        trailing = {
-                            IosSwitch(
-                                checked = spatialAudio,
-                                onCheckedChange = AppSettings::setSpatialAudio,
-                            )
-                        },
-                        onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
-                    )
-                }
-            }
-            // The system panel is not listed here as well. A device with a
-            // Dolby or Dirac panel has something Sonora cannot reproduce and
-            // keeps its row — but one level in, at the foot of the equaliser
-            // screen, rather than as a second equaliser entry alongside ours.
-            val equalizerTitle = stringResource(R.string.equalizer)
-            row(equalizerTitle, "eq", "bass", "treble") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.Tune,
-                        title = equalizerTitle,
-                        subtitle = stringResource(R.string.equalizer_subtitle),
-                        onClick = onEqualizer,
-                    )
-                }
-            }
+
         }
 
         if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
@@ -1907,10 +1909,10 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+        if (shows(SettingsCategory.PLAYER_LAYOUT)) SearchableSettingsGroup(
             search,
             header = stringResource(R.string.appearance_player_layout),
-            category = stringResource(R.string.appearance),
+            category = stringResource(R.string.appearance_player_layout),
             showHeaderOnPage = true,
             topSpacing = 18.dp,
         ) {
@@ -1993,6 +1995,150 @@ fun SettingsScreen(
                     selectedIndex = PlayerTheme.entries.indexOf(playerTheme),
                     onSelect = { AppSettings.setPlayerTheme(PlayerTheme.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.PLAYER_LAYOUT)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.settings_player_controls),
+            category = stringResource(R.string.appearance_player_layout),
+            showHeaderOnPage = true,
+            topSpacing = 18.dp,
+        ) {
+            val hideVolumeBarTitle = stringResource(R.string.hide_volume_bar)
+            row(hideVolumeBarTitle, "volume", "player") {
+                SettingsRow(
+                    icon = SfIcons.VolumeOff,
+                    title = hideVolumeBarTitle,
+                    subtitle = stringResource(R.string.hide_volume_bar_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = hideVolumeBar,
+                            onCheckedChange = AppSettings::setHideVolumeBar,
+                        )
+                    },
+                    onClick = { AppSettings.setHideVolumeBar(!hideVolumeBar) },
+                )
+            }
+            val hidePlayerHandleTitle = stringResource(R.string.hide_player_handle)
+            row(hidePlayerHandleTitle, "handle", "dash", "pill", "grabber", "player") {
+                SettingsRow(
+                    icon = SfIcons.DragHandle,
+                    title = hidePlayerHandleTitle,
+                    subtitle = stringResource(R.string.hide_player_handle_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = hidePlayerHandle,
+                            onCheckedChange = AppSettings::setHidePlayerHandle,
+                        )
+                    },
+                    onClick = { AppSettings.setHidePlayerHandle(!hidePlayerHandle) },
+                )
+            }
+            val listenTogetherButtonTitle = stringResource(R.string.show_listen_together_button)
+            row(listenTogetherButtonTitle, "party", "jam", "output", "headphones", "player") {
+                SettingsRow(
+                    icon = SfIcons.Groups,
+                    title = listenTogetherButtonTitle,
+                    subtitle = stringResource(R.string.show_listen_together_button_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = listenTogetherButton,
+                            onCheckedChange = AppSettings::setShowListenTogetherButton,
+                        )
+                    },
+                    onClick = { AppSettings.setShowListenTogetherButton(!listenTogetherButton) },
+                )
+            }
+            val keepScreenOnTitle = stringResource(R.string.keep_screen_on)
+            row(keepScreenOnTitle, "screen", "awake", "display", "timeout", "player") {
+                SettingsRow(
+                    icon = SfIcons.Brightness,
+                    title = keepScreenOnTitle,
+                    subtitle = stringResource(R.string.keep_screen_on_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = keepScreenOn,
+                            onCheckedChange = AppSettings::setKeepScreenOn,
+                        )
+                    },
+                    onClick = { AppSettings.setKeepScreenOn(!keepScreenOn) },
+                )
+            }
+            val hideStatusBarTitle = stringResource(R.string.hide_status_bar_in_player)
+            row(hideStatusBarTitle, "status bar", "immersive", "fullscreen", "player") {
+                SettingsRow(
+                    icon = SfIcons.WebAssetOff,
+                    title = hideStatusBarTitle,
+                    subtitle = stringResource(R.string.hide_status_bar_in_player_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = hideStatusBarInPlayer,
+                            onCheckedChange = AppSettings::setHideStatusBarInPlayer,
+                        )
+                    },
+                    onClick = { AppSettings.setHideStatusBarInPlayer(!hideStatusBarInPlayer) },
+                )
+            }
+            val showQueueHistoryTitle = stringResource(R.string.show_queue_history)
+            row(showQueueHistoryTitle, "player", "queue", "history", "previously played") {
+                SettingsRow(
+                    icon = SfIcons.History,
+                    title = showQueueHistoryTitle,
+                    subtitle = stringResource(R.string.show_queue_history_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = showQueueHistory,
+                            onCheckedChange = AppSettings::setShowQueueHistory,
+                        )
+                    },
+                    onClick = { AppSettings.setShowQueueHistory(!showQueueHistory) },
+                )
+            }
+            val hideSongStatusTitle = stringResource(R.string.hide_song_status)
+            row(hideSongStatusTitle, "player", "playing from", "played by") {
+                SettingsRow(
+                    icon = SfIcons.VisibilityOff,
+                    title = hideSongStatusTitle,
+                    subtitle = stringResource(R.string.hide_song_status_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = hideSongStatus,
+                            onCheckedChange = AppSettings::setHideSongStatus,
+                        )
+                    },
+                    onClick = { AppSettings.setHideSongStatus(!hideSongStatus) },
+                )
+            }
+            val bestPartTitle = stringResource(R.string.show_best_part)
+            row(bestPartTitle, "best part", "chorus", "skip", "replayed", "highlight") {
+                SettingsRow(
+                    icon = SfIcons.MusicNote,
+                    title = bestPartTitle,
+                    subtitle = stringResource(R.string.show_best_part_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = bestPart,
+                            onCheckedChange = AppSettings::setShowBestPart,
+                        )
+                    },
+                    onClick = { AppSettings.setShowBestPart(!bestPart) },
+                )
+            }
+            val showNerdStatsTitle = stringResource(R.string.show_nerd_stats)
+            row(showNerdStatsTitle, "debug", "bitrate", "codec") {
+                SettingsRow(
+                    icon = SfIcons.BarChart,
+                    title = showNerdStatsTitle,
+                    subtitle = stringResource(R.string.show_nerd_stats_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = nerdStats,
+                            onCheckedChange = AppSettings::setShowNerdStats,
+                        )
+                    },
+                    onClick = { AppSettings.setShowNerdStats(!nerdStats) },
                 )
             }
         }
@@ -2115,10 +2261,10 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+        if (shows(SettingsCategory.LYRICS)) SearchableSettingsGroup(
             search,
             header = stringResource(R.string.appearance_lyrics),
-            category = stringResource(R.string.appearance),
+            category = stringResource(R.string.appearance_lyrics),
             showHeaderOnPage = true,
             topSpacing = 18.dp,
         ) {
@@ -2705,111 +2851,6 @@ fun SettingsScreen(
                     onClick = { AppSettings.setStopOnTaskRemoved(!stopOnTaskRemoved) },
                 )
             }
-            val hideVolumeBarTitle = stringResource(R.string.hide_volume_bar)
-            row(hideVolumeBarTitle, "volume", "player") {
-                SettingsRow(
-                    icon = SfIcons.VolumeOff,
-                    title = hideVolumeBarTitle,
-                    subtitle = stringResource(R.string.hide_volume_bar_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = hideVolumeBar,
-                            onCheckedChange = AppSettings::setHideVolumeBar,
-                        )
-                    },
-                    onClick = { AppSettings.setHideVolumeBar(!hideVolumeBar) },
-                )
-            }
-            val hidePlayerHandleTitle = stringResource(R.string.hide_player_handle)
-            row(hidePlayerHandleTitle, "handle", "dash", "pill", "grabber", "player") {
-                SettingsRow(
-                    icon = SfIcons.DragHandle,
-                    title = hidePlayerHandleTitle,
-                    subtitle = stringResource(R.string.hide_player_handle_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = hidePlayerHandle,
-                            onCheckedChange = AppSettings::setHidePlayerHandle,
-                        )
-                    },
-                    onClick = { AppSettings.setHidePlayerHandle(!hidePlayerHandle) },
-                )
-            }
-            val listenTogetherButtonTitle = stringResource(R.string.show_listen_together_button)
-            row(listenTogetherButtonTitle, "party", "jam", "output", "headphones", "player") {
-                SettingsRow(
-                    icon = SfIcons.Groups,
-                    title = listenTogetherButtonTitle,
-                    subtitle = stringResource(R.string.show_listen_together_button_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = listenTogetherButton,
-                            onCheckedChange = AppSettings::setShowListenTogetherButton,
-                        )
-                    },
-                    onClick = { AppSettings.setShowListenTogetherButton(!listenTogetherButton) },
-                )
-            }
-            val keepScreenOnTitle = stringResource(R.string.keep_screen_on)
-            row(keepScreenOnTitle, "screen", "awake", "display", "timeout", "player") {
-                SettingsRow(
-                    icon = SfIcons.Brightness,
-                    title = keepScreenOnTitle,
-                    subtitle = stringResource(R.string.keep_screen_on_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = keepScreenOn,
-                            onCheckedChange = AppSettings::setKeepScreenOn,
-                        )
-                    },
-                    onClick = { AppSettings.setKeepScreenOn(!keepScreenOn) },
-                )
-            }
-            val hideStatusBarTitle = stringResource(R.string.hide_status_bar_in_player)
-            row(hideStatusBarTitle, "status bar", "immersive", "fullscreen", "player") {
-                SettingsRow(
-                    icon = SfIcons.WebAssetOff,
-                    title = hideStatusBarTitle,
-                    subtitle = stringResource(R.string.hide_status_bar_in_player_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = hideStatusBarInPlayer,
-                            onCheckedChange = AppSettings::setHideStatusBarInPlayer,
-                        )
-                    },
-                    onClick = { AppSettings.setHideStatusBarInPlayer(!hideStatusBarInPlayer) },
-                )
-            }
-            val showQueueHistoryTitle = stringResource(R.string.show_queue_history)
-            row(showQueueHistoryTitle, "player", "queue", "history", "previously played") {
-                SettingsRow(
-                    icon = SfIcons.History,
-                    title = showQueueHistoryTitle,
-                    subtitle = stringResource(R.string.show_queue_history_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = showQueueHistory,
-                            onCheckedChange = AppSettings::setShowQueueHistory,
-                        )
-                    },
-                    onClick = { AppSettings.setShowQueueHistory(!showQueueHistory) },
-                )
-            }
-            val hideSongStatusTitle = stringResource(R.string.hide_song_status)
-            row(hideSongStatusTitle, "player", "playing from", "played by") {
-                SettingsRow(
-                    icon = SfIcons.VisibilityOff,
-                    title = hideSongStatusTitle,
-                    subtitle = stringResource(R.string.hide_song_status_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = hideSongStatus,
-                            onCheckedChange = AppSettings::setHideSongStatus,
-                        )
-                    },
-                    onClick = { AppSettings.setHideSongStatus(!hideSongStatus) },
-                )
-            }
             val smartAlignmentTitle = stringResource(R.string.smart_version_alignment)
             row(smartAlignmentTitle, "alignment", "sync", "waveform", "video", "audio", "skit", "intro") {
                 SettingsRow(
@@ -2823,36 +2864,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setSmartVersionAlignment(!smartVersionAlignment) },
-                )
-            }
-            val bestPartTitle = stringResource(R.string.show_best_part)
-            row(bestPartTitle, "best part", "chorus", "skip", "replayed", "highlight") {
-                SettingsRow(
-                    icon = SfIcons.MusicNote,
-                    title = bestPartTitle,
-                    subtitle = stringResource(R.string.show_best_part_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = bestPart,
-                            onCheckedChange = AppSettings::setShowBestPart,
-                        )
-                    },
-                    onClick = { AppSettings.setShowBestPart(!bestPart) },
-                )
-            }
-            val showNerdStatsTitle = stringResource(R.string.show_nerd_stats)
-            row(showNerdStatsTitle, "debug", "bitrate", "codec") {
-                SettingsRow(
-                    icon = SfIcons.BarChart,
-                    title = showNerdStatsTitle,
-                    subtitle = stringResource(R.string.show_nerd_stats_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = nerdStats,
-                            onCheckedChange = AppSettings::setShowNerdStats,
-                        )
-                    },
-                    onClick = { AppSettings.setShowNerdStats(!nerdStats) },
                 )
             }
             val appIconTitle = stringResource(R.string.app_icon)
@@ -4114,9 +4125,9 @@ internal fun SegmentedControl(
 // ---- Pages ------------------------------------------------------------------
 
 /**
- * The groups of Settings that are pages of their own, in the order the main
- * page lists them. Account, Listen Together and Audio quality aren't here:
- * they stay on the main page, where they always were.
+ * The groups of Settings that are pages of their own. Keep existing enum
+ * ordinals stable; [SettingsCategoryList] defines the visible order.
+ * Account and Listen Together remain on the main page.
  */
 enum class SettingsCategory(@param:StringRes val title: Int) {
     DOWNLOADS(R.string.downloads),
@@ -4131,6 +4142,10 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
     YOUR_DATA(R.string.your_data),
     MISCELLANEOUS(R.string.miscellaneous),
     LANGUAGE(R.string.language),
+    STREAMING(R.string.audio_quality),
+    AUDIO_OUTPUT(R.string.settings_audio_output),
+    PLAYER_LAYOUT(R.string.appearance_player_layout),
+    LYRICS(R.string.appearance_lyrics),
     ;
 
     val icon: ImageVector
@@ -4147,6 +4162,10 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
             YOUR_DATA -> SfIcons.YourData
             MISCELLANEOUS -> SfIcons.Miscellaneous
             LANGUAGE -> SfIcons.Language
+            STREAMING -> SfIcons.Wifi
+            AUDIO_OUTPUT -> SfIcons.GraphicEq
+            PLAYER_LAYOUT -> SfIcons.PlayCircle
+            LYRICS -> SfIcons.Notes
         }
 }
 
@@ -4171,29 +4190,43 @@ private fun <T> kotlinx.coroutines.flow.StateFlow<T>.collectForSettings(
 /** The main page's list of categories: a glyph and a name each, and a chevron into it. */
 @Composable
 private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
-    SettingsGroup {
-        // Prioritize the settings a music listener reaches most. Keep enum
-        // ordinals unchanged for existing navigation and saved state.
+    // Separate related controls into compact cards rather than one long list.
+    val groups = listOf(
         listOf(
             SettingsCategory.PLAYBACK,
+            SettingsCategory.STREAMING,
+            SettingsCategory.AUDIO_OUTPUT,
+        ),
+        listOf(
             SettingsCategory.APPEARANCE,
+            SettingsCategory.PLAYER_LAYOUT,
+            SettingsCategory.LYRICS,
+            SettingsCategory.LOCK_SCREEN,
             SettingsCategory.PERFORMANCE,
+        ),
+        listOf(
             SettingsCategory.CONTENT_PREFERENCES,
             SettingsCategory.DOWNLOADS,
             SettingsCategory.STORAGE,
             SettingsCategory.LOCAL_MUSIC,
-            SettingsCategory.LOCK_SCREEN,
+        ),
+        listOf(
             SettingsCategory.NETWORK,
             SettingsCategory.YOUR_DATA,
             SettingsCategory.LANGUAGE,
             SettingsCategory.MISCELLANEOUS,
-        ).forEachIndexed { index, category ->
-            if (index > 0) RowDivider()
-            SettingsRow(
-                icon = category.icon,
-                title = stringResource(category.title),
-                onClick = { onOpen(category) },
-            )
+        ),
+    )
+    groups.forEachIndexed { groupIndex, categories ->
+        SettingsGroup(topSpacing = if (groupIndex == 0) 26.dp else 14.dp) {
+            categories.forEachIndexed { index, category ->
+                if (index > 0) RowDivider()
+                SettingsRow(
+                    icon = category.icon,
+                    title = stringResource(category.title),
+                    onClick = { onOpen(category) },
+                )
+            }
         }
     }
 }

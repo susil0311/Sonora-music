@@ -118,6 +118,7 @@ import coil3.compose.AsyncImage
 import moe.susil.sonora.data.model.CARD_ART_PX
 import moe.susil.sonora.data.model.HomeChip
 import moe.susil.sonora.data.model.HomeLayout
+import moe.susil.sonora.data.model.prioritizeHomeSections
 import moe.susil.sonora.data.model.HomeSectionPref
 import moe.susil.sonora.data.model.HomeShelf
 import moe.susil.sonora.data.model.arrange
@@ -623,7 +624,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
         }
         shelves.forEachIndexed { index, shelf ->
             add(HomeSectionPref(HomeLayout.keyForShelf(shelf.title, RECENTS_TITLE), shelf.title))
-            // Find Your Mood follows the lead shelf, as on Apple Music's Home.
+            // Include discovery as a configurable section; the shared default order positions it.
             if (index == 0 && onMoodClick != null) {
                 add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, "Find Your Mood"))
             }
@@ -636,7 +637,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     // reach the lazy list: two items with one key would crash on scroll.
     val shelfByKey = shelves.distinctBy { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
         .associateBy { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
-    layout.arrange(natural).withSpeedDialLeading(speedDialKey, layout).forEach { section ->
+    layout.arrange(natural.prioritizeHomeSections()).withSpeedDialLeading(speedDialKey, layout).forEach { section ->
         when (section.key) {
             HomeLayout.TOP_PICKS -> when {
                 !topPicks.isNullOrEmpty() -> item(key = "top-picks") {

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -217,10 +218,14 @@ fun SearchScreen(
     }
     val isCurrentRow = remember(tracks, currentSong) { playingRowMatcher(tracks, currentSong) }
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
-    LaunchedEffect(listState.isScrollInProgress) {
-        if (listState.isScrollInProgress) {
-            focusManager.clearFocus()
-            keyboardController?.hide()
+    // Only a deliberate drag dismisses the keyboard; resetting or restoring
+    // the list position on a query change must not steal typing focus.
+    LaunchedEffect(listState, focusManager, keyboardController) {
+        listState.interactionSource.interactions.collect { interaction ->
+            if (interaction is DragInteraction.Start) {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+            }
         }
     }
     val loadMore = rememberUpdatedState(onLoadMore)

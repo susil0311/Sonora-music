@@ -913,6 +913,8 @@ internal fun PlayerActionRow(
     onOpenListenTogetherMembers: () -> Unit,
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     val inParty = rememberPartyBadge().inParty
     // Just the output glyph in the middle.
     val compact = !showPartyButton && !inParty
@@ -928,8 +930,7 @@ internal fun PlayerActionRow(
         // the row — the capsule's own animation included — on every one.
         val compactness = animateFloatAsState(
             targetValue = if (compact) 1f else 0f,
-            // In step with the capsule's own width change.
-            animationSpec = tween(220),
+            animationSpec = if (reduceAnimation || lightweightMotion) snap() else tween(220),
             label = "actionRowCompact",
         )
         Box(
@@ -1033,13 +1034,13 @@ internal fun rememberQueueAutoplayBadgePresence(queueOpen: Boolean, autoplayEnab
 @Composable
 private fun rememberQueueBadgePresence(showBadge: Boolean, label: String): State<Float> {
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     // Follow selection rather than deck visibility. Keep the animation above the
     // deck so it can be in flight when the deck reappears on Back from the queue.
     val target = if (showBadge) 1f else 0f
-    if (reduceAnimation) return rememberUpdatedState(target)
     return animateFloatAsState(
         targetValue = target,
-        animationSpec = tween(180, easing = FastOutSlowInEasing),
+        animationSpec = if (reduceAnimation || lightweightMotion) snap() else tween(180, easing = FastOutSlowInEasing),
         label = label,
     )
 }

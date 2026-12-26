@@ -2035,4 +2035,6 @@
     <string name="lock_screen_keep_awake">Keep screen awake</string>
     <string name="lock_screen_keep_awake_subtitle">Stops the screen timing out while the player shows. Uses more battery</string>
     <string name="credential_storage_temporary">Secure storage unavailable. Account and source changes are temporary. Restart to retry.</string>
+    <string name="settings_audio_output">Audio &amp; output</string>
+    <string name="settings_player_controls">Player controls</string>
 </resources>

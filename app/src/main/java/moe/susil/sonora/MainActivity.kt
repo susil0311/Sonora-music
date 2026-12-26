@@ -150,6 +150,7 @@ import moe.susil.sonora.data.TrackLog
 import moe.susil.sonora.data.innertube.InnertubeParser
 import moe.susil.sonora.data.model.BrowseType
 import moe.susil.sonora.data.model.HomeLayout
+import moe.susil.sonora.data.model.prioritizeHomeSections
 import moe.susil.sonora.data.model.HomeSectionPref
 import moe.susil.sonora.data.model.HomeShelf
 import moe.susil.sonora.data.model.LikeStatus
@@ -8026,7 +8027,9 @@ private fun HomeLayoutEditorHost(
     val topPicksTitle = stringResource(R.string.home_section_top_picks)
     val moodsTitle = stringResource(R.string.find_your_mood)
     val recentsTitle = stringResource(R.string.shelf_recents)
-    val sections = remember(state, includeTopPicks, includeMoods, topPicksTitle, moodsTitle, recentsTitle) {
+    val speedDialEnabled by AppSettings.homeSpeedDial.collectAsStateWithLifecycle()
+    val speedDialTitle = stringResource(R.string.speed_dial).takeIf { speedDialEnabled }
+    val sections = remember(state, includeTopPicks, includeMoods, topPicksTitle, moodsTitle, recentsTitle, speedDialTitle) {
         homeSectionsFor(
             state = state,
             topPicksTitle = topPicksTitle,
@@ -8034,6 +8037,7 @@ private fun HomeLayoutEditorHost(
             recentsTitle = recentsTitle,
             includeTopPicks = includeTopPicks,
             includeMoods = includeMoods,
+            speedDialTitle = speedDialTitle,
         )
     }
     BackHandler(onBack = onDismiss)
@@ -8059,28 +8063,31 @@ private fun homeSectionsFor(
      * listed under that name, as Home shows it, rather than YouTube's.
      */
     speedDialTitle: String? = null,
-): List<HomeSectionPref> = buildList {
-    if (includeTopPicks) add(HomeSectionPref(HomeLayout.TOP_PICKS, topPicksTitle))
+): List<HomeSectionPref> {
     val shelves = (state as? UiState.Success)?.data.orEmpty()
     val speedDialShelf = speedDialTitle?.let {
         shelves.firstOrNull { shelf -> isSpeedDialSource(shelf.title) && shelf.items.isNotEmpty() }
     }
-    shelves.forEachIndexed { index, shelf ->
-        val key = HomeLayout.keyForShelf(shelf.title, YtMusicRepository.RECENT_TITLE)
-        val title = when {
-            key == HomeLayout.RECENTS -> recentsTitle
-            shelf === speedDialShelf -> speedDialTitle
-            else -> shelf.title
+    val speedDialKey = speedDialShelf?.let { HomeLayout.keyForShelf(it.title, YtMusicRepository.RECENT_TITLE) }
+    return buildList {
+        if (includeTopPicks) add(HomeSectionPref(HomeLayout.TOP_PICKS, topPicksTitle))
+        shelves.forEachIndexed { index, shelf ->
+            val key = HomeLayout.keyForShelf(shelf.title, YtMusicRepository.RECENT_TITLE)
+            val title = when {
+                shelf === speedDialShelf -> speedDialTitle ?: shelf.title
+                key == HomeLayout.RECENTS -> recentsTitle
+                else -> shelf.title
+            }
+            add(HomeSectionPref(key, title))
+            if (index == 0 && includeMoods) {
+                add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, moodsTitle))
+            }
         }
-        add(HomeSectionPref(key, title))
-        if (index == 0 && includeMoods) {
+        if (shelves.isEmpty() && includeMoods) {
             add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, moodsTitle))
         }
-    }
-    if (shelves.isEmpty() && includeMoods) {
-        add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, moodsTitle))
-    }
-}.distinctBy { it.key }
+    }.distinctBy { it.key }.prioritizeHomeSections(speedDialKey)
+}
 
 private class WebSessionRequest(
     val mode: WebSessionMode,

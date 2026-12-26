@@ -23,8 +23,8 @@ data class HomeSectionPref(
  * The listener's own order and visibility for Home's rows.
  *
  * An empty [sections] list is deliberately the default: it means "everything
- * the feed offers, in the order it arrives", which is what Home did before it
- * was adjustable and what "Restore default" goes back to. Storing choices only
+ * the feed offers, in the app's current default discovery order", which is
+ * what "Restore default" goes back to. Storing choices only
  * once they have been made also means a new built-in row, or a shelf YouTube
  * started serving, appears without anyone having to have toggled it on.
  */
@@ -105,3 +105,19 @@ fun HomeLayout.editableSections(natural: List<HomeSectionPref>): List<HomeSectio
     val savedKeys = saved.mapTo(HashSet()) { it.key }
     return saved + natural.filter { it.key !in savedKeys }
 }
+
+/**
+ * The app's default discovery hierarchy, shared by Home and its layout editor.
+ * The server order remains stable inside the remaining shelves. The listener's
+ * saved layout is applied afterwards, so updating never reorders their choices.
+ */
+fun List<HomeSectionPref>.prioritizeHomeSections(speedDialKey: String? = null): List<HomeSectionPref> =
+    sortedBy { section ->
+        when {
+            section.key == speedDialKey -> 0
+            section.key == HomeLayout.RECENTS -> 1
+            section.key == HomeLayout.TOP_PICKS -> 2
+            section.key == HomeLayout.FIND_YOUR_MOOD -> 4
+            else -> 3
+        }
+    }

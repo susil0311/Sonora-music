@@ -203,10 +203,12 @@ fun LibraryScreen(
                     )
                 }
             }
-            item(key = "replay") { replay() }
             if (links.isNotEmpty()) {
-                item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
+                item(key = "links", contentType = "library-shortcuts") {
+                    LibraryLinkList(links = links, onClick = onShelfItemClick)
+                }
             }
+            item(key = "replay") { replay() }
             if (deviceItems.isNotEmpty()) {
                 item(key = "library-on-device") {
                     val onDeviceShelf = HomeShelf(title = onDevice, items = deviceItems)

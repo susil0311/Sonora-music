@@ -58,13 +58,13 @@ fun libraryLinks(signedIn: Boolean): List<LibraryLink> {
     val likedBrowseId = if (signedIn) YtMusicRepository.LIKED_MUSIC else OfflinePlaylists.PREFIX + OfflinePlaylists.LIKED_ID
     return listOfNotNull(
         link(stringResource(R.string.auto_liked), "", likedBrowseId, SonoraIcons.HeartFilled),
-        link(stringResource(R.string.playlists), "", PLAYLISTS_SHORTCUT_ID, SonoraIcons.Library),
-        link(stringResource(R.string.artists), "", ARTISTS_SHORTCUT_ID, Icons.Rounded.Person),
         link(
             stringResource(R.string.downloads),
             stringResource(R.string.downloaded_songs),
             "local:downloads",
         ),
+        link(stringResource(R.string.playlists), "", PLAYLISTS_SHORTCUT_ID, SonoraIcons.Library),
+        link(stringResource(R.string.artists), "", ARTISTS_SHORTCUT_ID, Icons.Rounded.Person),
         link(
             stringResource(R.string.local_music),
             stringResource(R.string.audio_files_on_device),
