@@ -118,6 +118,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -2298,11 +2299,14 @@ private fun CircleIconButton(
     val btnShape = if (tokens.isBrutalist) tokens.cardShape else CircleShape
     val fillColor = when {
         tokens.isBrutalist && brutalistAccent != null -> brutalistAccent
-        tokens.isBrutalist -> palette.onBackground.copy(alpha = 0.08f)
+        // The keycap draws an offset shadow behind the face. Keep the face
+        // opaque even for a neutral action, so its dark shadow cannot bleed
+        // through and swallow the icon in the light theme.
+        tokens.isBrutalist -> palette.onBackground.copy(alpha = 0.08f).compositeOver(palette.background)
         else -> palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA)
     }
-    val iconTint = if (tokens.isBrutalist && brutalistAccent != null) {
-        tokens.brutalistOnAccent(brutalistAccent)
+    val iconTint = if (tokens.isBrutalist) {
+        tokens.brutalistOnAccent(fillColor)
     } else palette.onBackground
     Box(
         modifier = Modifier
@@ -3104,7 +3108,17 @@ private fun DetailPage.headerLines(trackCount: Int, playtime: String? = null): P
     val year = parts.lastOrNull { it.length == 4 && it.all(Char::isDigit) }
     val kind = parts.firstOrNull { it.lowercase(Locale.ROOT) in KIND_WORDS }
     val visibility = parts.firstOrNull { it.lowercase(Locale.ROOT) in VISIBILITY_WORDS }
-    val credit = parts.filter { it != year && it != kind && it != visibility }.joinToString(", ")
+    val creditParts = parts.filter { it != year && it != kind && it != visibility }
+    val playlistMeta = if (type == BrowseType.PLAYLIST) {
+        playlistHeaderMetadata(
+            author = playlistAuthor,
+            creditParts = creditParts,
+            reportedCount = playlistTrackCount,
+            loadedCount = trackCount,
+            hasContinuation = continuation != null,
+        )
+    } else null
+    val credit = playlistMeta?.credit ?: creditParts.joinToString(", ")
     // Title case, "Playlist · 2022 · 10 Tracks · 38 min" — except the
     // playtime, whose "min" and "1h 25m" are units, not words.
     // An artist grouped out of a device folder is a plain track list, not an
@@ -3115,17 +3129,22 @@ private fun DetailPage.headerLines(trackCount: Int, playtime: String? = null): P
         LocalGroups.isDirectory(browseId) -> stringResource(R.string.folder)
         else -> null
     }
-    val effectiveCount = trackCount.takeIf { it > 0 } ?: playlistTrackCount?.takeIf { type == BrowseType.PLAYLIST && it > 0 }
+    val effectiveCount = playlistMeta?.totalCount ?: trackCount.takeIf { it > 0 }
+    val trackLabel = when {
+        playlistMeta != null && playlistMeta.partial -> stringResource(
+            R.string.playlist_partial_track_count, playlistMeta.loadedCount, requireNotNull(playlistMeta.totalCount),
+        )
+        effectiveCount != null -> pluralStringResource(R.plurals.track_count_plural, effectiveCount, effectiveCount)
+        else -> null
+    }
     val meta = listOfNotNull(
         (kind ?: localKind ?: type.localizedLabel())?.capitalizeWords(),
         year,
-        effectiveCount?.let {
-            pluralStringResource(R.plurals.track_count_plural, it, it)
-        },
-        playtime,
+        trackLabel,
+        // A duration summed over a partial listing is not the playlist's full duration.
+        playtime.takeUnless { playlistMeta?.incomplete == true },
     ).joinToString(" · ")
-    val author = playlistAuthor?.takeIf { type == BrowseType.PLAYLIST && it.isNotBlank() }
-    return (author ?: credit) to meta
+    return credit to meta
 }
 
 /** The glyph on a release page's placeholder sleeve: what kind of thing has no cover. */
