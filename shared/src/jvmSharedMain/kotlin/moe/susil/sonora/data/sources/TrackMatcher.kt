@@ -550,7 +550,8 @@ object TrackMatcher {
             .map { it.replace(NON_ALNUM, "") }
             .filter { it.isNotEmpty() }
         if (words.isEmpty()) return
-        if (words.joinToString("") in NEUTRAL_SEGMENTS) return
+        val deYeared = words.filterNot { YEAR_TOKEN.matches(it) }
+        if (words.joinToString("") in NEUTRAL_SEGMENTS || deYeared.joinToString("") in NEUTRAL_SEGMENTS) return
         val marks = versionMarkers(words)
         if (marks.isNotEmpty()) {
             versions += marks
@@ -585,7 +586,9 @@ object TrackMatcher {
                 if (word in VERSION_WORDS) marks += word
             }
         }
-        if (marks.any { it in ISOLATED_TAKES }) marks.remove("version")
+        // Drop redundant "version" when paired with any concrete take marker
+        // ("Remix Version" == "Remix", "Acoustic Version" == "Acoustic", etc.).
+        if (marks.size > 1) marks.remove("version")
         return normalizeIsolatedTakes(marks)
     }
 
@@ -809,9 +812,10 @@ object TrackMatcher {
     internal fun artistNames(value: String): Set<List<String>> = foldLatin(normalize(value))
         .split(ARTIST_SEPARATORS)
         .map { name ->
-            name.split(WORD_SPLIT)
+            val tokens = name.split(WORD_SPLIT)
                 .map { it.replace(NON_ALNUM, "") }
-                .filter { it.length > 1 }
+                .filter { it.isNotEmpty() }
+            tokens.filter { it.length > 1 }.ifEmpty { tokens }
         }
         .filter { it.isNotEmpty() }
         .toSet()
@@ -996,11 +1000,12 @@ object TrackMatcher {
     /** `~` and the wave dash `〜` join words in Japanese titles ("真夜中のドア〜stay"). */
     private val WORD_SPLIT = Regex("""[\s.·~〜]+""")
     /**
-     * What survives into identity: any language's letters and digits.
-     * ASCII-only (`[^a-z0-9]`) is what emptied every CJK/Devanagari title to
-     * `""` — and an empty core matches nothing and asks for nothing.
+     * What survives into identity: any language's letters, combining marks
+     * (Indic matras/viramas), and digits. ASCII-only (`[^a-z0-9]`) emptied
+     * every CJK/Devanagari title, and omitting `\p{M}` stripped vowel signs
+     * from Hindi/Tamil queries (e.g. `दिल` → `दल`, `காதல்` → `கதல`).
      */
-    private val NON_ALNUM = Regex("""[^\p{L}\p{N}]""")
+    private val NON_ALNUM = Regex("""[^\p{L}\p{M}\p{N}]""")
     private val LATIN = Regex("[a-z0-9]")
     private const val LATIN_QUERY_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789 "
     private val KANA_ROMAJI: Map<Char, String> = run {
@@ -1111,11 +1116,17 @@ object TrackMatcher {
      * exception list to [VERSION_WORDS] — without it, "Song (Album Version)"
      * and "Song" would be two different recordings.
      */
+    private val YEAR_TOKEN = Regex("""(?:19|20)\d{2}""")
+
     private val NEUTRAL_SEGMENTS = setOf(
         "albumversion", "originalversion", "originalmix", "singleversion",
         "radioversion", "radioedit", "stereoversion", "monoversion",
         "studioversion", "fullversion", "standardversion", "explicitversion",
         "deluxeversion", "originaltrack", "vocalversion", "originalvocalversion", "withvocals",
+        "remasteredversion", "remasterversion", "stereomix", "monomix",
+        "albumedit", "singleedit", "mainversion", "fullmix", "standardmix",
+        "digitalversion", "cdversion", "masterversion", "bonusversion",
+        "rerecordedversion", "filmversion", "movieversion", "soundtrackversion", "ostversion",
     )
 
     /** Where YouTube Music prints a type instead of an artist: "… — Música". */

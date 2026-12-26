@@ -113,4 +113,21 @@ class TrackVersionIdentityTest {
         assertFalse(TrackMatcher.sameIsrc(TrackMatcher.targetOf(song()), song()))
         assertNotNull(TrackMatcher.score(song("絆ノ奇跡 インスト"), TrackMatcher.targetOf(song("絆ノ奇跡 (Instrumental)"))))
     }
+
+    @Test
+    fun neutralPackagingAndTakeVersionLabelsMatchSymmetrically() {
+        val plain = TrackMatcher.targetOf(song())
+        assertNotNull(TrackMatcher.score(song("Example Recording (2023 Remastered Version)"), plain))
+        assertNotNull(TrackMatcher.score(song("Example Recording (2024 Stereo Mix)"), plain))
+        assertNotNull(TrackMatcher.score(song("Example Recording (Film Version)"), plain))
+        assertNotNull(TrackMatcher.score(song("Example Recording (Single Edit)"), plain))
+        assertNotNull(TrackMatcher.score(song("Example Recording (Remix Version)"), TrackMatcher.targetOf(song("Example Recording (Remix)"))))
+        assertNotNull(TrackMatcher.score(song("Example Recording (Acoustic Version)"), TrackMatcher.targetOf(song("Example Recording (Acoustic)"))))
+        assertNotNull(TrackMatcher.score(song("Example Recording (Live Version)"), TrackMatcher.targetOf(song("Example Recording (Live)"))))
+        assertNotNull(TrackMatcher.score(song("Example Recording (Unplugged Version)"), TrackMatcher.targetOf(song("Example Recording (Unplugged)"))))
+        // Different takes and unverified clean editions stay guarded.
+        assertNull(TrackMatcher.score(song("Example Recording (Clean Version)"), plain))
+        assertNull(TrackMatcher.score(song("Example Recording (2024 Remix)"), plain))
+        assertNull(TrackMatcher.score(song("Example Recording (Live Version)"), plain))
+    }
 }

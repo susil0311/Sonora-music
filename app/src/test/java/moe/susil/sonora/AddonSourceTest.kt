@@ -1410,4 +1410,19 @@ class AddonSourceTest {
         )
         assertFalse(AddonClient.normalizeBase("https://a.example.com/").endsWith("/"))
     }
+
+    @Test
+    fun `an x-prefixed lossless mime type is recognised as lossless`() = runBlocking {
+        route("/manifest.json", manifest())
+        route(
+            "/stream/xflac",
+            json("""{"url":"https://cdn.example.com/stream/42","mimeType":"audio/x-flac"}"""),
+        )
+
+        val stream = source().stream("xflac", StreamRequest.Lossless)
+
+        assertNotNull(stream)
+        assertEquals("flac", stream!!.format.codec)
+        assertEquals(true, stream.format.isLossless)
+    }
 }

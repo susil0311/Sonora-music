@@ -104,6 +104,7 @@ internal class BundledExtensionSource(
         val metadata = JSONObject().put("title", track.title).put("artist", track.artist)
             .put("artists", JSONArray().put(track.artist)).put("album", track.album.orEmpty())
             .put("durationMs", track.durationSec?.times(1_000L) ?: 0L).put("ahead", false)
+        TrackMatcher.normalizedIsrc(track.isrc)?.let { metadata.put("isrc", it) }
         val reference = Base64.getUrlEncoder().withoutPadding().encodeToString(metadata.toString().encodeToByteArray())
         return listOf(
             Song(
@@ -197,7 +198,8 @@ internal class BundledExtensionSource(
             url = url.toString(),
             format = format,
             durationSec = durationSec,
-            belowRequest = mornye && request is StreamRequest.Lossless,
+            belowRequest = request is StreamRequest.Lossless &&
+                (mornye || (qobuz && format.isLossless == false && !isLossyCapSelected())),
             headers = streamHeaders(result.optJSONObject("headers")),
         )
     }
@@ -288,7 +290,7 @@ internal class BundledExtensionSource(
                 thumbnailUrl = item.optString("coverUrl").takeIf { it.isNotBlank() },
                 albumName = album,
                 durationText = durationSec?.toDurationText(),
-                isExplicit = item.optBoolean("explicit"),
+                isExplicit = if (item.has("explicit") && !item.isNull("explicit")) item.optBoolean("explicit") else null,
                 sourceQuality = if (mp3Selected) "HIGH" else ModuleSource.LOSSLESS,
                 sourceHiRes = !mp3Selected && item.optBoolean("isHiRes"),
             )

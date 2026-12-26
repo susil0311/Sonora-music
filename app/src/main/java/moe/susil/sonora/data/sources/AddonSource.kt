@@ -482,7 +482,7 @@ class AddonSource(
         val codec = answer.statedCodec?.takeIf { it in AUDIO_CODECS }
             ?: answer.statedContainer?.takeIf { it in SELF_DESCRIBING_CONTAINERS }
             ?: answer.mimeType?.substringAfterLast('/')?.substringBefore(';')?.trim()
-                ?.lowercase(Locale.ROOT)?.takeIf { it in AUDIO_CODECS }
+                ?.lowercase(Locale.ROOT)?.removePrefix("x-")?.takeIf { it in AUDIO_CODECS }
             ?: answer.format.trim().lowercase(Locale.ROOT)
                 .takeIf { it in SELF_DESCRIBING_CONTAINERS || it in setOf("alac", "aac", "opus", "vorbis") }
             ?: if (answer.isDolbyAtmos) {

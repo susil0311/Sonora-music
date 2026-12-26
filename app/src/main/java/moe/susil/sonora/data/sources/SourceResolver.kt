@@ -403,9 +403,7 @@ object SourceResolver {
     fun directAddons(): List<MusicSource> {
         val active = SourceRegistry.activeForPlayback()
         val youtube = active.firstOrNull { it.kind == SourceKind.YOUTUBE } ?: return emptyList()
-        return rankedAbove(youtube.configId, active).filter {
-            it.kind == SourceKind.ADDON || it.kind == SourceKind.QOBUZ_EXTENSION
-        }
+        return rankedAbove(youtube.configId, active).filter { it.kind.isReorderableAddon }
     }
 
     /**
@@ -1262,7 +1260,9 @@ object SourceResolver {
             val strict = strictLength && matchOn.durationSec != null
             var matches = TrackMatcher.ranked(candidates, matchOn)
             if (requireSharedArtist) {
-                matches = matches.filter { TrackMatcher.sharesArtist(matchOn.artist, it.artist) }
+                matches = matches.filter {
+                    TrackMatcher.sameIsrc(matchOn, it) || TrackMatcher.sharesArtist(matchOn.artist, it.artist)
+                }
             }
             // JioSaavn can return different audio under the same title and
             // artist on different releases. With no album on the requested
