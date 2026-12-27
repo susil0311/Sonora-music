@@ -1,5 +1,11 @@
 package moe.susil.sonora.ui.tv.onboarding
 
+import moe.susil.sonora.R
+import androidx.compose.ui.res.stringResource
+import moe.susil.sonora.ui.tv.theme.LocalTvReducedMotion
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -68,7 +74,7 @@ private enum class SetupStep { Welcome, SignIn, Appearance, Preferences, Done }
 /**
  * First-run setup, in the manner of Apple TV's: one decision per screen, a
  * centred title and explanation, and the choices stacked at the bottom. Back
- * steps back; nothing is saved until the last screen.
+ * steps back. Appearance and playback changes preview immediately.
  */
 @Composable
 fun TvSetupScreen(
@@ -76,6 +82,9 @@ fun TvSetupScreen(
     onComplete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val account by viewModel.account.collectAsState()
+    val styleChoice by TvSettings.style.collectAsState()
+    val reduced = LocalTvReducedMotion.current
     var step by remember { mutableStateOf(SetupStep.Welcome) }
     var theme by remember { mutableStateOf(AppThemeOption.fromId(TvSettings.tvTheme.value)) }
 
@@ -96,15 +105,15 @@ fun TvSetupScreen(
         targetState = step,
         transitionSpec = {
             val forward = targetState.ordinal > initialState.ordinal
-            (slideInHorizontally(tween(320)) { if (forward) it / 6 else -it / 6 } + fadeIn(tween(320)))
-                .togetherWith(slideOutHorizontally(tween(240)) { if (forward) -it / 6 else it / 6 } + fadeOut(tween(200)))
+            (slideInHorizontally(tween(if (reduced) 0 else 320)) { if (forward) it / 6 else -it / 6 } + fadeIn(tween(if (reduced) 0 else 320)))
+                .togetherWith(slideOutHorizontally(tween(if (reduced) 0 else 240)) { if (forward) -it / 6 else it / 6 } + fadeOut(tween(if (reduced) 0 else 200)))
         },
         label = "setupStep",
         modifier = modifier.fillMaxSize(),
     ) { current ->
         when (current) {
             SetupStep.Welcome -> TvSetupPage(
-                title = "Welcome to Sonora",
+                title = account?.name?.takeIf { it.isNotBlank() }?.let { "Welcome, $it" } ?: stringResource(R.string.tv_display_welcome),
                 message = "Your music, made for the big screen.",
                 hero = { TvAppMark(size = 106.dp) },
             ) {
@@ -119,7 +128,7 @@ fun TvSetupScreen(
                 title = "Choose a Look",
                 message = "You can change this later in Settings.",
                 hero = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                         AppThemeOption.entries.forEach { option ->
                             TvThemeSwatch(
                                 option = option,
@@ -131,6 +140,9 @@ fun TvSetupScreen(
                     }
                 },
             ) {
+                TvSetupButton("Style · " + listOf("Midnight", "Material You", "Brutalist")[styleChoice]) {
+                    TvSettings.cycleDisplayOption(TvSettings.style)
+                }
                 TvSetupButton("Continue") {
                     TvSettings.setTvTheme(theme.id)
                     step = SetupStep.Preferences
@@ -166,10 +178,12 @@ private fun TvSetupPage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 38.dp, vertical = 35.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 38.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(16.dp))
         hero()
         Spacer(modifier = Modifier.height(29.dp))
         Text(text = title, style = TvType.LargeTitle, color = TvGlass.TextPrimary, textAlign = TextAlign.Center)
@@ -181,7 +195,7 @@ private fun TvSetupPage(
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 448.dp),
         )
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(16.dp))
         Column(
             modifier = Modifier.width(304.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

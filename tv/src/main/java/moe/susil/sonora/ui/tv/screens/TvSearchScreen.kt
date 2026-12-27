@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.tv.screens
 
+import moe.susil.sonora.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,6 +84,7 @@ fun TvSearchScreen(
     onNavigateToNowPlaying: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val columns = tvColumns(tvWidth())
     val query by viewModel.query.collectAsState()
     val resultsState by viewModel.results.collectAsState()
     val filter by viewModel.filter.collectAsState()
@@ -96,6 +99,11 @@ fun TvSearchScreen(
     )
     LaunchedEffect(query) { voice.cancel() }
     val queryFocus = remember { FocusRequester() }
+    androidx.activity.compose.BackHandler(enabled = voice.active) {
+        voice.cancel()
+        keyboard?.hide()
+        runCatching { queryFocus.requestFocus() }
+    }
     val scope = rememberCoroutineScope()
     var menuSong by remember { mutableStateOf<Song?>(null) }
     val submitSearch = {
@@ -172,7 +180,7 @@ fun TvSearchScreen(
                 TvTextField(
                     value = voice.previewText ?: query,
                     onValueChange = { voice.cancel(); viewModel.onQueryChange(it) },
-                    placeholder = "Search songs, artists, albums, or playlists",
+                    placeholder = stringResource(R.string.tv_display_search),
                     leadingIcon = Icons.Rounded.Search,
                     imeAction = ImeAction.Search,
                     onImeAction = submitSearch,
@@ -221,6 +229,7 @@ fun TvSearchScreen(
                 }
             } else {
                 idleContent(
+                    columns = columns,
                     history = history,
                     onHistory = { entity ->
                         val type = when (entity.entityType) {
@@ -266,7 +275,7 @@ fun TvSearchScreen(
             } else if (filter == SearchFilter.ALL) {
                 groupedResults(deduped, playResult, openBrowse, onSongMenu = { menuSong = it })
             } else {
-                filteredResults(deduped, playResult, openBrowse, onSongMenu = { menuSong = it })
+                filteredResults(columns, deduped, playResult, openBrowse, onSongMenu = { menuSong = it })
                 if (loadingMore) {
                     item(key = "more") {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -294,6 +303,7 @@ fun TvSearchScreen(
  * a grid of lockups — with a Clear on its heading.
  */
 private fun LazyListScope.idleContent(
+    columns: Int,
     history: List<moe.susil.sonora.data.model.SearchHistoryEntity>,
     onHistory: (moe.susil.sonora.data.model.SearchHistoryEntity) -> Unit,
     onClearHistory: () -> Unit,
@@ -315,8 +325,8 @@ private fun LazyListScope.idleContent(
             modifier = Modifier.padding(top = 6.dp, bottom = 5.dp),
         )
     }
-    items(history.chunked(GridColumns), key = { row -> "recent:" + row.first().let { "${it.entityType}:${it.id}:${it.title}" } }) { row ->
-        TvGridRow(count = row.size) { index, cell ->
+    items(history.chunked(columns), key = { row -> "recent:" + row.first().let { "${it.entityType}:${it.id}:${it.title}" } }) { row ->
+        TvGridRow(columns, count = row.size) { index, cell ->
             val entity = row[index]
             TvLockup(
                 title = entity.title,
@@ -331,21 +341,19 @@ private fun LazyListScope.idleContent(
     }
 }
 
-/** Columns in Search's grids: the recent searches and a single-kind result list. */
-private const val GridColumns = 5
 
 /**
- * One row of a five-column grid, aligned to the safe margins. Short rows keep
+ * One row of a responsive grid, aligned to the safe margins. Short rows keep
  * their cells the width of a full row's.
  */
 @Composable
-private fun TvGridRow(count: Int, cell: @Composable RowScope.(index: Int, cell: Modifier) -> Unit) {
+private fun TvGridRow(columns: Int, count: Int, cell: @Composable RowScope.(index: Int, cell: Modifier) -> Unit) {
     Row(
         modifier = Modifier.padding(horizontal = TvDimensions.SafeMarginHorizontal, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(TvDimensions.CardSpacing),
     ) {
         repeat(count) { index -> cell(index, Modifier.weight(1f)) }
-        repeat(GridColumns - count) { Spacer(Modifier.weight(1f)) }
+        repeat(columns - count) { Spacer(Modifier.weight(1f)) }
     }
 }
 
@@ -394,6 +402,7 @@ private fun LazyListScope.groupedResults(
 
 /** One kind only: songs as a three-column list, everything else as a grid of lockups. */
 private fun LazyListScope.filteredResults(
+    columns: Int,
     results: List<SearchResult>,
     onPlaySong: (Song) -> Unit,
     onOpen: (BrowseItem) -> Unit,
@@ -405,8 +414,8 @@ private fun LazyListScope.filteredResults(
         return
     }
     val browse = results.filterIsInstance<SearchResult.Browse>().map { it.item }
-    items(browse.chunked(GridColumns), key = { row -> "frow:${row.first().browseId}" }) { row ->
-        TvGridRow(count = row.size) { index, cell ->
+    items(browse.chunked(columns), key = { row -> "frow:${row.first().browseId}" }) { row ->
+        TvGridRow(columns, count = row.size) { index, cell ->
             val item = row[index]
             TvLockup(
                 title = item.title,

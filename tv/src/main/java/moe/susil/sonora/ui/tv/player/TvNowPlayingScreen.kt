@@ -48,8 +48,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** How long the transport stays up after the last key press. */
-private const val ControlsTimeoutMs = 5_000L
 
 /** One D-pad press on the scrubber. */
 private const val ScrubStepMs = 10_000L
@@ -104,6 +102,7 @@ fun TvNowPlayingScreen(
     val isLiked = likeOverrides[song.videoId] == LikeStatus.LIKE
     val shuffle by moe.susil.sonora.playback.QueueShuffle.enabled.collectAsState()
     val autoplay by AppSettings.autoplay.collectAsState()
+    val delayChoice by TvSettings.hideDelay.collectAsState()
     val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
 
     LaunchedEffect(song.videoId, durationMs) {
@@ -187,9 +186,9 @@ fun TvNowPlayingScreen(
 
     // The transport steps away after a few idle seconds — never while Up Next
     // or a sheet is open, a scrub is pending, or the music is paused.
-    LaunchedEffect(controlsVisible, lastInput, upNextOpen, sheet, isPlaying, scrubTarget) {
+    LaunchedEffect(delayChoice, controlsVisible, lastInput, upNextOpen, sheet, isPlaying, scrubTarget) {
         if (controlsVisible && !upNextOpen && sheet == null && isPlaying && scrubTarget == null) {
-            delay(ControlsTimeoutMs)
+            delay(moe.susil.sonora.ui.tv.screens.tvTimeout(delayChoice))
             hideControls()
         }
     }

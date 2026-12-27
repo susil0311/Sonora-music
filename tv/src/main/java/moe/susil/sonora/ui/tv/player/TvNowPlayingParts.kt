@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.tv.player
 
+import moe.susil.sonora.ui.tv.theme.LocalTvReducedMotion
+import moe.susil.sonora.data.settings.TvSettings
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -172,28 +174,41 @@ internal fun TvNowPlayingStage(
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // While the transport is up the lyrics fade out above it rather than run under it.
-    val underControls by animateFloatAsState(if (controlsVisible) 1f else 0f, tween(320), label = "lyricsFade")
+    val layout by TvSettings.lyricLayout.collectAsState()
+    val sizeChoice by TvSettings.lyricSize.collectAsState()
+    val full = showLyrics && layout == 1
+    val reduced = LocalTvReducedMotion.current
+    val underControls by animateFloatAsState(if (controlsVisible) 1f else 0f, tween(if (reduced) 0 else 320), label = "lyricsFade")
     val canvasEnabled by AppSettings.animatedCanvas.collectAsState()
     val disableSpotifyCanvas by AppSettings.disableSpotifyCanvas.collectAsState()
     var canvas by remember(song.videoId) { mutableStateOf<CanvasArtwork?>(null) }
-    LaunchedEffect(song.videoId, canvasEnabled, disableSpotifyCanvas) {
+    LaunchedEffect(song.videoId, canvasEnabled, disableSpotifyCanvas, full, reduced) {
         canvas = null
-        canvas = if (canvasEnabled) CanvasRepository.canvasFor(song) else null
+        canvas = if (canvasEnabled && !full && !reduced) CanvasRepository.canvasFor(song) else null
     }
-    val side by animateFloatAsState(if (showLyrics) 1f else 0f, tween(520), label = "artToSide")
+    val side by animateFloatAsState(if (showLyrics) 1f else 0f, tween(if (reduced) 0 else 520), label = "artToSide")
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val centredSize = (maxHeight * 0.62f).coerceAtMost(320.dp)
         val sideSize = (maxHeight * 0.54f).coerceAtMost(272.dp)
         val sideStart = 51.dp
-        val lift = 21.dp // sit a little above centre, clear of the transport
+        var drift by remember { mutableStateOf(0) }
+        LaunchedEffect(isPlaying, controlsVisible, reduced, full) {
+            drift = 0
+            if (!controlsVisible && isPlaying && !reduced && !full) {
+                while (true) {
+                    delay(60_000L)
+                    drift = if (drift == 2) -2 else drift + 1
+                }
+            }
+        }
+        val lift = (21 + drift).dp // sit a little above centre, clear of the transport
         val centredX = (maxWidth - centredSize) / 2
         val centredY = (maxHeight - centredSize) / 2 - lift
         val sideY = (maxHeight - sideSize) / 2 - lift
         val shape = RoundedCornerShape(11.dp)
 
-        Box(
+        if (!full) Box(
             modifier = Modifier
                 .offset(x = centredX, y = centredY)
                 .size(centredSize)
@@ -217,8 +232,8 @@ internal fun TvNowPlayingStage(
 
         // With the transport away, the song is named under the cover: the title and
         // artist the transport carries, riding the same glide to the side.
-        val captionShown by animateFloatAsState(if (controlsVisible) 0f else 1f, tween(320), label = "captionFade")
-        if (captionShown > 0f) {
+        val captionShown by animateFloatAsState(if (controlsVisible) 0f else 1f, tween(if (reduced) 0 else 320), label = "captionFade")
+        if (!full && captionShown > 0f) {
             val captionGap = 14.dp
             val sideCaptionY = sideY + sideSize + captionGap
             Column(
@@ -260,7 +275,7 @@ internal fun TvNowPlayingStage(
         if (showLyrics || side > 0f) {
             Box(
                 modifier = Modifier
-                    .padding(start = sideStart + sideSize + 51.dp, end = 38.dp)
+                    .padding(start = if (full) 38.dp else sideStart + sideSize + 35.dp, end = 38.dp)
                     .fillMaxHeight()
                     .graphicsLayer {
                         alpha = side
@@ -287,8 +302,8 @@ internal fun TvNowPlayingStage(
                 // length. Shrink only the glyphs: density stays whole, so its
                 // dp geometry still lands on pixels.
                 val density = LocalDensity.current
-                val lyricDensity = remember(density) {
-                    Density(density = density.density, fontScale = density.fontScale * LYRIC_FONT_SCALE)
+                val lyricDensity = remember(density, sizeChoice) {
+                    Density(density = density.density, fontScale = density.fontScale * (0.8f + sizeChoice * 0.15f))
                 }
                 CompositionLocalProvider(LocalDensity provides lyricDensity) {
                     SyncedLyricsPanel(
@@ -298,7 +313,7 @@ internal fun TvNowPlayingStage(
                         looking = lyricsLoading,
                         isPlaying = isPlaying,
                         onSeekToLine = onSeek,
-                        centerFocus = true,
+                        centerFocus = layout != 2,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -311,7 +326,7 @@ internal fun TvNowPlayingStage(
 // Transport
 // ─────────────────────────────────────────────────────────────────────────────
 
-private const val LYRIC_FONT_SCALE = 0.8f
+
 
 private val TransportScrim = Brush.verticalGradient(
     0f to Color.Transparent,

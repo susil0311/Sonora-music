@@ -1,5 +1,19 @@
 package moe.susil.sonora.ui.tv.screens
 
+import moe.susil.sonora.R
+import androidx.compose.ui.res.stringResource
+import moe.susil.sonora.ui.tv.theme.LocalTvColors
+import moe.susil.sonora.ui.tv.theme.TvType
+import moe.susil.sonora.ui.tv.theme.TvGlass
+import moe.susil.sonora.ui.tv.components.TvArtwork
+import moe.susil.sonora.ui.tv.components.TvButton
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -133,6 +147,13 @@ internal fun TvShelfFeed(
     onNearEnd: (() -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
 ) {
+    val width = tvWidth()
+    val tile = ((width - 76) / tvColumns(width) - 14).coerceIn(108, 180).dp
+    val dial = remember(shelves, picksFirst) {
+        if (!picksFirst) emptyList() else shelves.asSequence()
+            .flatMap { it.items.asSequence() }.filter { !it.videoId.isNullOrBlank() }
+            .distinctBy { it.videoId }.take(12).toList()
+    }
     val listState = rememberLazyListState()
     TvChromeScrollEffect(listState)
 
@@ -158,6 +179,38 @@ internal fun TvShelfFeed(
         if (header != null) {
             item(key = "header", contentType = "header") { header() }
         }
+        if (dial.isNotEmpty()) {
+            item(key = "featured") {
+                val pick = dial.first()
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = TvDimensions.SafeMarginHorizontal)
+                        .background(Brush.horizontalGradient(listOf(LocalTvColors.current.surfaceVariant, TvGlass.Fill)), RoundedCornerShape(18.dp))
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    TvArtwork(pick.thumbnailUrl, modifier = Modifier.size(tile))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.tv_display_featured), style = TvType.Callout, color = TvGlass.TextSecondary)
+                        Text(pick.title, style = TvType.Title, color = TvGlass.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(pick.subtitle, style = TvType.Body, color = TvGlass.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            TvButton(stringResource(R.string.tv_display_play), onClick = { pick.toSong()?.let(onPlaySong) }, isPrimary = true)
+                            if (dial.size > 1) TvButton(stringResource(R.string.tv_display_surprise), onClick = {
+                                dial[kotlin.random.Random.nextInt(1, dial.size)].toSong()?.let(onPlaySong)
+                            })
+                        }
+                    }
+                }
+            }
+            if (dial.size > 1) item(key = "speed-dial") {
+                TvShelf(title = stringResource(R.string.tv_display_speed), items = dial.drop(1), key = { it.itemKey() }) { song ->
+                    TvCard(title = song.title, subtitle = song.subtitle, artworkUrl = song.thumbnailUrl,
+                        cardWidth = tile, onClick = { song.toSong()?.let(onPlaySong) },
+                        onLongClick = { song.toSong()?.let(onSongMenu) })
+                }
+            }
+        }
         itemsIndexed(
             items = shelves,
             key = { index, shelf -> "${shelf.title}#$index" },
@@ -177,7 +230,7 @@ internal fun TvShelfFeed(
             }
             when {
                 picksFirst && index == 0 -> TvShelf(
-                    title = shelf.title,
+                    title = if (picksFirst && shelf.title == "Recents") stringResource(R.string.tv_display_resume) else shelf.title,
                     subtitle = shelf.subtitle.takeIf { it.isNotBlank() },
                     items = shelf.items,
                     key = { it.itemKey() },
@@ -186,13 +239,13 @@ internal fun TvShelfFeed(
                         title = item.title,
                         subtitle = item.subtitle,
                         artworkUrl = item.thumbnailUrl,
-                        cardWidth = 163.dp,
+                        cardWidth = tile,
                         onClick = { onItem(item) },
                         onLongClick = onItemMenu(item),
                     )
                 }
                 shelf.isArtistShelf() -> TvShelf(
-                    title = shelf.title,
+                    title = if (picksFirst && shelf.title == "Recents") stringResource(R.string.tv_display_resume) else shelf.title,
                     subtitle = shelf.subtitle.takeIf { it.isNotBlank() },
                     items = shelf.items,
                     key = { it.itemKey() },
@@ -202,12 +255,12 @@ internal fun TvShelfFeed(
                         subtitle = null,
                         artworkUrl = item.thumbnailUrl,
                         circle = true,
-                        width = 120.dp,
+                        width = tile * 0.82f,
                         onClick = { onItem(item) },
                     )
                 }
                 else -> TvShelf(
-                    title = shelf.title,
+                    title = if (picksFirst && shelf.title == "Recents") stringResource(R.string.tv_display_resume) else shelf.title,
                     subtitle = shelf.subtitle.takeIf { it.isNotBlank() },
                     items = shelf.items,
                     key = { it.itemKey() },
@@ -216,7 +269,7 @@ internal fun TvShelfFeed(
                         title = item.title,
                         subtitle = item.subtitle,
                         artworkUrl = item.thumbnailUrl,
-                        width = 131.dp,
+                        width = tile * 0.9f,
                         onClick = { onItem(item) },
                         onLongClick = onItemMenu(item),
                     )

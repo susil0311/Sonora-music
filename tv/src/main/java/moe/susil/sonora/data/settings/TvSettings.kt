@@ -43,10 +43,31 @@ object TvSettings {
     val tvPlayerStyle = MutableStateFlow(TvPlayerStyle.DEFAULT)
 
     /** UI density/scale multiplier for the TV layout: 0.8 (Small) → 1.0 (Normal) → 1.2 (Large) → 1.4 (XL). */
+    val style = MutableStateFlow(0)
+    val lyricLayout = MutableStateFlow(0)
+    val lyricSize = MutableStateFlow(1)
+    val hideDelay = MutableStateFlow(1)
+
+    fun cycleDisplayOption(option: MutableStateFlow<Int>) {
+        val key = when (option) {
+            style -> "tv_visual_style"
+            lyricLayout -> "tv_lyrics_layout"
+            lyricSize -> "tv_lyrics_size"
+            hideDelay -> "tv_hide_delay"
+            else -> return
+        }
+        option.value = (option.value + 1) % 3
+        save { putInt(key, option.value) }
+    }
+
     val tvUiScale = MutableStateFlow(1.0f)
 
     fun init(preferences: SharedPreferences) {
         prefs = preferences
+        style.value = prefs.getInt("tv_visual_style", 0).coerceIn(0, 2)
+        lyricLayout.value = prefs.getInt("tv_lyrics_layout", 0).coerceIn(0, 2)
+        lyricSize.value = prefs.getInt("tv_lyrics_size", 1).coerceIn(0, 2)
+        hideDelay.value = prefs.getInt("tv_hide_delay", 1).coerceIn(0, 2)
         TvPinThrottle.init(preferences)
         tvRefreshRate.value = prefs.getString(KEY_TV_REFRESH_RATE, "AUTO") ?: "AUTO"
         tvNickname.value = prefs.getString(KEY_TV_NICKNAME, "Listener") ?: "Listener"

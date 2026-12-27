@@ -1,5 +1,10 @@
 package moe.susil.sonora.ui.tv.components
 
+import moe.susil.sonora.ui.tv.screens.tvEntryIndex
+import moe.susil.sonora.ui.tv.theme.LocalTvStyle
+import moe.susil.sonora.ui.tv.theme.LocalTvReducedMotion
+import moe.susil.sonora.ui.tv.theme.LocalTvColors
+import androidx.compose.foundation.border
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -115,11 +120,15 @@ fun Modifier.tvLift(
 ): Modifier {
     val focused by interactionSource.collectIsFocusedAsState()
     val pressed by interactionSource.collectIsPressedAsState()
+    val reduced = LocalTvReducedMotion.current
+    val style = LocalTvStyle.current
+    val outline = if (style == 0) Color.White else LocalTvColors.current.accentRed
     val chrome = LocalTvChrome.current
     val requester = remember { FocusRequester() }
     LaunchedEffect(focused) { if (focused) chrome.lastFocused = requester }
     val scale = animateFloatAsState(
         targetValue = when {
+            reduced -> 1f
             pressed -> 1f + (focusedScale - 1f) * 0.35f
             focused -> focusedScale
             else -> 1f
@@ -128,7 +137,7 @@ fun Modifier.tvLift(
         label = "tvLiftScale",
     )
     val shadow = animateDpAsState(
-        targetValue = if (focused && !pressed) elevation else 0.dp,
+        targetValue = if (focused && !pressed && !reduced) elevation else 0.dp,
         animationSpec = LiftDpSpring,
         label = "tvLiftShadow",
     )
@@ -144,6 +153,11 @@ fun Modifier.tvLift(
             ambientShadowColor = Color.Black
             spotShadowColor = Color.Black
         }
+        .then(when {
+            focused -> Modifier.border(if (style == 2) 4.dp else 2.dp, outline, shape)
+            style == 2 -> Modifier.border(1.dp, Color.White, shape)
+            else -> Modifier
+        })
 }
 
 /** Click (and optional long-press) with no ripple; on TV this is also the focus target. */
@@ -169,12 +183,12 @@ fun Modifier.tvClick(
 fun Modifier.tvPlatter(
     interactionSource: MutableInteractionSource,
     resting: Color,
-    focused: Color = TvGlass.Platter,
+    focused: Color = if (LocalTvStyle.current == 0) TvGlass.Platter else LocalTvColors.current.accentRed,
 ): Modifier {
     val isFocused by interactionSource.collectIsFocusedAsState()
     val color = animateColorAsState(
         targetValue = if (isFocused) focused else resting,
-        animationSpec = tween(140),
+        animationSpec = tween(if (LocalTvReducedMotion.current) 0 else 140),
         label = "tvPlatter",
     )
     return drawBehind { drawRect(color.value) }
@@ -296,8 +310,13 @@ fun <T> TvRow(
     val state = rememberLazyListState()
     var first by remember { mutableIntStateOf(state.firstVisibleItemIndex) }
     var focused by remember { mutableIntStateOf(-1) }
-    // Entering the row from above or below lands on its first card in view —
-    // the one on the margin — never on whichever card happened to be nearest.
+    val reduced = LocalTvReducedMotion.current
+    val itemCount = items.size
+    val returnIndex by remember(state, itemCount) {
+        derivedStateOf {
+            tvEntryIndex(focused, first, itemCount, state.layoutInfo.visibleItemsInfo.any { it.index == focused })
+        }
+    }
     val entry = remember { FocusRequester() }
     val density = LocalDensity.current
 
@@ -314,7 +333,7 @@ fun <T> TvRow(
         }
         if (next != first || state.firstVisibleItemIndex != next || state.firstVisibleItemScrollOffset != 0) {
             first = next
-            state.animateScrollToItem(next)
+            if (reduced) state.scrollToItem(next) else state.animateScrollToItem(next)
         }
     }
 
@@ -331,7 +350,7 @@ fun <T> TvRow(
             itemsIndexed(items = items, key = { _, item -> key(item) }, contentType = { _, item -> contentType(item) }) { index, item ->
                 Box(
                     modifier = Modifier
-                        .then(if (index == first) Modifier.focusRequester(entry) else Modifier)
+                        .then(if (index == returnIndex) Modifier.focusRequester(entry) else Modifier)
                         .onFocusChanged { if (it.hasFocus) focused = index },
                 ) {
                     itemContent(index, item)

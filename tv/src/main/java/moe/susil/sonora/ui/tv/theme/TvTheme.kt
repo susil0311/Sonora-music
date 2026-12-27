@@ -211,6 +211,8 @@ val TvMidnightPalette = TvColorPalette(
 // CompositionLocal & Static Accessors
 // ─────────────────────────────────────────────────────────────────────────────
 
+val LocalTvReducedMotion = compositionLocalOf { false }
+val LocalTvStyle = compositionLocalOf { 0 }
 val LocalTvColors = compositionLocalOf { TvDarkPalette }
 
 object TvColors {
@@ -509,14 +511,14 @@ object TvGlass {
 
 /** The 10-foot type ramp, in the dp space of a 1080p panel (960 × 540 dp). */
 object TvType {
-    val LargeTitle = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W700, fontSize = 29.sp, lineHeight = 34.sp, letterSpacing = (-0.3).sp)
-    val Title = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W700, fontSize = 22.sp, lineHeight = 27.sp, letterSpacing = (-0.3).sp)
-    val Headline = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W600, fontSize = 16.sp, lineHeight = 20.sp)
-    val Body = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W500, fontSize = 14.sp, lineHeight = 18.sp)
-    val Callout = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W400, fontSize = 13.sp, lineHeight = 18.sp)
-    val CardTitle = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W500, fontSize = 12.sp, lineHeight = 15.sp)
-    val Caption = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W400, fontSize = 11.sp, lineHeight = 14.sp)
-    val Tab = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W600, fontSize = 13.sp, lineHeight = 17.sp)
+    val LargeTitle = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W700, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp)
+    val Title = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W700, fontSize = 23.sp, lineHeight = 29.sp, letterSpacing = (-0.3).sp)
+    val Headline = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W600, fontSize = 17.sp, lineHeight = 22.sp)
+    val Body = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W500, fontSize = 15.sp, lineHeight = 20.sp)
+    val Callout = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W400, fontSize = 14.sp, lineHeight = 20.sp)
+    val CardTitle = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W500, fontSize = 13.sp, lineHeight = 17.sp)
+    val Caption = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W400, fontSize = 12.sp, lineHeight = 16.sp)
+    val Tab = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W600, fontSize = 14.sp, lineHeight = 19.sp)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -536,12 +538,23 @@ fun SonoraTvTheme(
     val tvThemeId by TvSettings.tvTheme.collectAsState()
     val tvUiScale by TvSettings.tvUiScale.collectAsState()
 
-    val palette = when (tvThemeId.lowercase()) {
+    val reduced by AppSettings.reduceAnimation.collectAsState()
+    val style by TvSettings.style.collectAsState()
+    val base = when (tvThemeId.lowercase()) {
         "pure_black", "oled", "pure_black_oled" -> TvOledPalette
         "midnight" -> TvMidnightPalette
         else -> TvDarkPalette // Dynamic Artwork (default) — light/white mode removed
     }
 
+    val palette = remember(base, style) {
+        when (style) {
+            1 -> base.copy(surface = Color(0xFF302B41), accentRed = Color(0xFFD5C1FF),
+                canvasTop = if (base == TvOledPalette) base.canvasTop else Color(0xFF392F50))
+            2 -> base.copy(surface = Color(0xFF191919), accentRed = Color(0xFFFFDD21),
+                canvasTop = Color.Black, canvasBottom = Color.Black, tintsCanvas = false)
+            else -> base
+        }
+    }
     val colorScheme = darkColorScheme(
         primary = palette.accentRed,
         onPrimary = Color.Black,
@@ -565,11 +578,13 @@ fun SonoraTvTheme(
     // Apply user DPI scale by overriding LocalDensity for the entire TV UI tree
     val baseDensity = LocalDensity.current
     val scaledDensity = remember(baseDensity, tvUiScale) {
-        Density(density = baseDensity.density * tvUiScale, fontScale = baseDensity.fontScale * tvUiScale)
+        Density(density = baseDensity.density * tvUiScale, fontScale = baseDensity.fontScale)
     }
 
     CompositionLocalProvider(
         LocalTvColors provides palette,
+        LocalTvReducedMotion provides reduced,
+        LocalTvStyle provides style,
         LocalTvFontFamily provides TvSFProDisplay,
         LocalDensity provides scaledDensity,
     ) {

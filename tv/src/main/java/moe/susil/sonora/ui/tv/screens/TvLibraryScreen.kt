@@ -109,7 +109,7 @@ fun TvLibraryScreen(
     ) {
         LazyColumn(
             modifier = Modifier
-                .width(240.dp)
+                .width((tvWidth() * 0.28f).coerceIn(180f, 280f).dp)
                 .fillMaxHeight(),
             contentPadding = PaddingValues(start = TvDimensions.SafeMarginHorizontal - 10.dp, end = 6.dp, bottom = 32.dp, top = 5.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
