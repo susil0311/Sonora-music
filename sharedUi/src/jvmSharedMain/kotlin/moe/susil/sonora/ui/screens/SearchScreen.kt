@@ -3,7 +3,12 @@ package moe.susil.sonora.ui.screens
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
-import moe.susil.sonora.ui.theme.MidnightTokens
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
@@ -63,6 +68,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -102,6 +108,44 @@ import moe.susil.sonora.ui.components.SearchPlayingBars
 import moe.susil.sonora.ui.components.thumbnailBorder
 import moe.susil.sonora.ui.components.songListSkeleton
 import java.util.Locale
+
+/** A record under a magnifier. Shared by empty search and library results. */
+@Composable
+internal fun RecordSearchMark() {
+    val colors = MaterialTheme.colorScheme
+    val tokens = LocalDesignTokens.current
+    val accent = tokens.brandAccent(colors.background)
+    androidx.compose.foundation.Canvas(Modifier.size(76.dp)) {
+        val disc = Offset(size.width * .43f, size.height * .43f)
+        val radius = size.minDimension * .38f
+        drawCircle(colors.onSurface, radius, disc)
+        repeat(4) {
+            drawCircle(colors.surface.copy(alpha = .28f), radius * (.48f + it * .12f), disc,
+                style = Stroke(1.dp.toPx()))
+        }
+        drawCircle(accent, radius * .36f, disc)
+        drawCircle(colors.surface, 2.dp.toPx(), disc)
+        val lens = Offset(size.width * .66f, size.height * .65f)
+        drawLine(colors.onSurface, lens, Offset(size.width * .94f, size.height * .93f),
+            strokeWidth = 6.dp.toPx(), cap = if (tokens.isBrutalist) StrokeCap.Square else StrokeCap.Round)
+        drawCircle(colors.surface, radius * .51f, lens)
+        drawCircle(accent, radius * .42f, lens, style = Stroke(4.dp.toPx()))
+    }
+}
+
+@Composable
+private fun SearchPrompt(message: String) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        RecordSearchMark()
+        Text(message, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.widthIn(max = 360.dp))
+    }
+}
 
 @Composable
 fun SearchScreen(
@@ -193,7 +237,7 @@ fun SearchScreen(
     onRetrySource: () -> Unit = {},
     onHistoryRemoveEntity: ((SearchHistoryEntity) -> Unit)? = null,
 ) {
-    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val tokens = LocalDesignTokens.current
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -365,7 +409,7 @@ fun SearchScreen(
                         }
                     }
                     if (history.isEmpty()) {
-                        item(key = "search:idle-empty") { MessageState(voiceText(VoiceLine.SEARCH_EMPTY, stringResource(Res.string.search_empty))) }
+                        item(key = "search:idle-empty") { SearchPrompt(voiceText(VoiceLine.SEARCH_EMPTY, stringResource(Res.string.search_empty))) }
                     } else {
                         recentSearches(
                             history = history,
@@ -391,7 +435,7 @@ fun SearchScreen(
                 results is UiState.Success -> {
                     if (resultRows.isEmpty()) {
                         item(key = "search:no-matches") {
-                            MessageState(voiceText(VoiceLine.SEARCH_NO_MATCHES, stringResource(Res.string.search_no_matches)))
+                            SearchPrompt(voiceText(VoiceLine.SEARCH_NO_MATCHES, stringResource(Res.string.search_no_matches)))
                         }
                     }
                     if (filter == SearchFilter.ALL && topResult != null) {
@@ -555,7 +599,7 @@ private fun LazyListScope.librarySearchResults(
         null -> if (addons && query.isEmpty() && addonHistory.isNotEmpty()) {
             recentAddonSearches(addonHistory, onAddonHistoryClick, onAddonHistoryRemove, onAddonHistoryClear)
         } else item(key = "library:empty") {
-            MessageState(
+            SearchPrompt(
                 if (addons) voiceText(VoiceLine.SEARCH_ADDONS_EMPTY, stringResource(Res.string.search_addons_empty))
                 else voiceText(VoiceLine.SEARCH_LIBRARY_EMPTY, stringResource(Res.string.search_library_empty)),
             )
@@ -566,7 +610,7 @@ private fun LazyListScope.librarySearchResults(
         }
         is UiState.Success -> if (results.data.isEmpty()) {
             item(key = "library:no-match") {
-                MessageState(
+                SearchPrompt(
                     if (addons) {
                         voiceText(VoiceLine.SEARCH_ADDONS_NO_RESULTS, stringResource(Res.string.search_addons_no_results, query), query)
                     } else {
@@ -630,7 +674,7 @@ private fun LazyListScope.librarySearchResults(
                         searchPlayingStyle = true,
                         showSourceQuality = addons,
                     )
-                    if (index < tracks.lastIndex && !moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist) {
+                    if (index < tracks.lastIndex && !LocalDesignTokens.current.isBrutalist) {
                         HorizontalDivider(
                             modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
                             thickness = 0.5.dp,
@@ -655,10 +699,10 @@ private fun TopResultCard(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
-    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val cardShape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.cardRadius)
-    val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
+    val cardShape = tokens.cardShape
+    val thumbShape = tokens.thumbnailShape
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -685,9 +729,18 @@ private fun TopResultCard(
                 }
                 .clip(cardShape)
                 .background(if (tokens.isBrutalist) colors.surface else colors.surfaceContainerLow)
+                .then(if (tokens.isBrutalist) Modifier else Modifier.drawWithCache {
+                    val tint = if (isCurrent) colors.primary else colors.tertiary
+                    val wash = Brush.linearGradient(listOf(tint.copy(alpha = .13f), Color.Transparent))
+                    onDrawBehind { drawRect(wash) }
+                })
                 .border(
                     width = if (tokens.isBrutalist) tokens.borderWidth else 0.75.dp,
-                    color = if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = 0.65f),
+                    color = when {
+                        tokens.isBrutalist -> colors.outline
+                        isCurrent -> colors.primary
+                        else -> colors.outlineVariant.copy(alpha = .65f)
+                    },
                     shape = cardShape,
                 )
                 .longPressMenuClickable(onClick = onPlay, onLongClick = onLongPress)
@@ -947,6 +1000,7 @@ private fun TypeaheadSongRow(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
+    val artworkShape = LocalDesignTokens.current.thumbnailShape
     SwipeToQueueBox(onSwipeToQueue = onSwipeToQueue, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -968,8 +1022,8 @@ private fun TypeaheadSongRow(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
-                        .thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius))
+                        .clip(artworkShape)
+                        .thumbnailBorder(artworkShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -1038,7 +1092,7 @@ private fun LazyListScope.recentSearches(
                 Text(
                     text = stringResource(Res.string.clear),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MidnightTokens.brandAccent(MaterialTheme.colorScheme.background),
+                    color = LocalDesignTokens.current.brandAccent(MaterialTheme.colorScheme.background),
                 )
             }
         }
@@ -1174,7 +1228,7 @@ private fun RecentSearchEntityRow(
             val artShape = if (entity.entityType == EntityType.ARTIST) {
                 CircleShape
             } else {
-                RoundedCornerShape(MidnightTokens.thumbnailRadius)
+                LocalDesignTokens.current.thumbnailShape
             }
             Box(Modifier.size(52.dp)) {
                 AsyncImage(
@@ -1235,8 +1289,9 @@ internal fun BrowseRow(
     onLongPress: (() -> Unit)? = null,
     isPinned: Boolean = false,
 ) {
-    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
+    val artworkShape = if (item.type == BrowseType.ARTIST) CircleShape else tokens.thumbnailShape
     val shape = tokens.fieldShape
     Row(
         modifier = Modifier
@@ -1258,14 +1313,8 @@ internal fun BrowseRow(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(52.dp)
-                .clip(
-                    if (item.type == BrowseType.ARTIST) CircleShape
-                    else RoundedCornerShape(MidnightTokens.thumbnailRadius),
-                )
-                .thumbnailBorder(
-                    if (item.type == BrowseType.ARTIST) CircleShape
-                    else RoundedCornerShape(MidnightTokens.thumbnailRadius),
-                )
+                .clip(artworkShape)
+                .thumbnailBorder(artworkShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Spacer(Modifier.width(14.dp))

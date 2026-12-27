@@ -19,7 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -92,6 +93,7 @@ fun MixesScreen(
     /** Holding a card: the playlist menu, as on Home. */
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
 ) {
+    val lightweight by moe.susil.sonora.ui.player.PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
     PullToRefresh(
         refreshing = refreshing,
@@ -106,19 +108,7 @@ fun MixesScreen(
         ) {
             if (title != null) {
                 item(key = "title") {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        // Explore's exact spacing, so the heading stays put when
-                        // switching between the tabs that carry one.
-                        modifier = Modifier.padding(
-                            start = PAGE_GUTTER,
-                            end = PAGE_GUTTER,
-                            top = 8.dp,
-                            bottom = 14.dp,
-                        ),
-                    )
+                    BrowsePageHeading(title)
                 }
             }
             // Every mix here is made from an account's listening; signed out
@@ -138,7 +128,7 @@ fun MixesScreen(
                     } else {
                         if (sections.stations.isNotEmpty()) {
                             item(key = "stations") {
-                                StationGrid(sections.stations, onItemClick, onItemLongPress)
+                                StationGrid(sections.stations, onItemClick, onItemLongPress, lightweight)
                             }
                         }
                         if (sections.yours.isNotEmpty()) {
@@ -146,6 +136,7 @@ fun MixesScreen(
                                 FeatureCarousel(
                                     title = stringResource(Res.string.mixes_yours),
                                     items = sections.yours,
+                                    lightweight = lightweight,
                                     onItemClick = onItemClick,
                                     onItemLongPress = onItemLongPress,
                                 )
@@ -178,6 +169,7 @@ private fun StationGrid(
     items: List<ShelfItem>,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
+    lightweight: Boolean,
 ) {
     BoxWithConstraints(
         Modifier
@@ -185,12 +177,20 @@ private fun StationGrid(
             .padding(horizontal = PAGE_GUTTER)
             .padding(bottom = 26.dp),
     ) {
-        val columns = if (maxWidth >= WIDE_GRID_WIDTH) 6 else 3
+        val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val columns = when {
+            maxWidth >= WIDE_GRID_WIDTH * scale -> 6
+            maxWidth >= 420.dp * scale -> 4
+            maxWidth >= 275.dp * scale -> 3
+            maxWidth >= 172.dp * scale -> 2
+            else -> 1
+        }
         Column(verticalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
             items.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
                     row.forEach { item ->
                         StationTile(
+                            lightweight = lightweight,
                             item = item,
                             onClick = { onItemClick(item) },
                             onLongPress = onItemLongPress?.let { { it(item) } },
@@ -222,10 +222,11 @@ private fun StationTile(
     onClick: () -> Unit,
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    lightweight: Boolean,
 ) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(TILE_CORNER)
+    val shape = tokens.cardShape
     Box(
         modifier = modifier
             .aspectRatio(1f)
@@ -250,7 +251,7 @@ private fun StationTile(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (tokens.disableBlur) Modifier
+                    if (lightweight || tokens.disableBlur) Modifier
                     else Modifier
                         .graphicsLayer {
                             scaleX = TILE_BLUR_OVERSCAN
@@ -263,7 +264,7 @@ private fun StationTile(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = if (tokens.isBrutalist) 0.45f else TILE_VEIL_ALPHA)),
+                .background(Color.Black.copy(alpha = if (tokens.isBrutalist || lightweight || tokens.disableBlur) .48f else TILE_VEIL_ALPHA)),
         )
         // The mark is centred in the room the name leaves above it, not in the
         // whole tile, so it sits in the middle of what is actually empty.
@@ -289,7 +290,7 @@ private fun StationTile(
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -311,6 +312,7 @@ private fun FeatureCarousel(
     items: List<ShelfItem>,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
+    lightweight: Boolean,
 ) {
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(title)
@@ -320,6 +322,7 @@ private fun FeatureCarousel(
         ) {
             items(items, key = { it.browseId ?: it.title }) { item ->
                 FeatureCard(
+                    lightweight = lightweight,
                     item = item,
                     onClick = { onItemClick(item) },
                     onLongPress = onItemLongPress?.let { { it(item) } },
@@ -337,11 +340,13 @@ private fun FeatureCard(
     onClick: () -> Unit,
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    lightweight: Boolean,
 ) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val palette = rememberArtworkPalette(item.thumbnailUrl, artPx = HEADER_ART_PX)
-    val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(FEATURE_CORNER)
+    val palette = if (tokens.isBrutalist || lightweight) null
+        else rememberArtworkPalette(item.thumbnailUrl, artPx = HEADER_ART_PX)
+    val shape = tokens.cardShape
     Column(
         modifier = modifier
             .let { mod ->
@@ -354,7 +359,7 @@ private fun FeatureCard(
                 if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, shape)
                 else Modifier.thumbnailBorder(shape),
             )
-            .background(if (tokens.isBrutalist) colors.surface else palette.wash)
+            .background(palette?.wash ?: colors.surface)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
@@ -371,14 +376,14 @@ private fun FeatureCard(
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (tokens.isBrutalist) colors.onSurface else palette.onBackground,
+                color = palette?.onBackground ?: colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = localizeCardSubtitle(item.subtitle),
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (tokens.isBrutalist) colors.onSurfaceVariant else palette.onBackgroundVariant,
+                color = palette?.onBackgroundVariant ?: colors.onSurfaceVariant,
                 // Two lines held even when the credit is short, so every card
                 // in the row stands the same height.
                 minLines = 2,
@@ -505,7 +510,6 @@ private val MOOD_SUPERMIX = Regex("""^(.+?)\s+supermix$""", RegexOption.IGNORE_C
 private val NUMBERED_MIX = Regex("""^(.+?)\s+mix\s*(\d+)$""", RegexOption.IGNORE_CASE)
 
 private val TILE_SPACING = 12.dp
-private val TILE_CORNER = moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius
 private val WIDE_GRID_WIDTH = 600.dp
 
 /** Small enough that stretching it to a tile leaves only colour. */
@@ -524,4 +528,3 @@ private const val LOGO_ASPECT = 1f
 
 /** One fixed width on every screen; about one and a half Home cards. */
 private val FEATURE_CARD_WIDTH = 240.dp
-private val FEATURE_CORNER = moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius

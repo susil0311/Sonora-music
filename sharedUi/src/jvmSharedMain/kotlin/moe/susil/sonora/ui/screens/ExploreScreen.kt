@@ -1,7 +1,6 @@
 package moe.susil.sonora.ui.screens
 
 import moe.susil.sonora.ui.theme.LocalDesignTokens
-import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -80,7 +78,13 @@ fun ExploreScreen(
         modifier = modifier,
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val columns = moodColumns(maxWidth)
+            val columns = moodColumns(maxWidth, androidx.compose.ui.platform.LocalDensity.current.fontScale)
+            val rows = remember(state, columns) {
+                if (state is UiState.Success) state.data.flatMap(MoodGenreSection::items)
+                    .distinctBy { it.browseId to it.params }
+                    .chunked(columns)
+                else emptyList()
+            }
             LazyColumn(
                 state = listState,
                 contentPadding = contentPadding,
@@ -88,19 +92,7 @@ fun ExploreScreen(
             ) {
                 if (showTitle) {
                     item {
-                        Text(
-                            text = stringResource(Res.string.explore),
-                            style = MaterialTheme.typography.displayLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            // 14dp under the title, the same gap Library leaves
-                            // above its first card (8dp title + 6dp Replay row).
-                            modifier = Modifier.padding(
-                                start = PAGE_GUTTER,
-                                end = PAGE_GUTTER,
-                                top = 8.dp,
-                                bottom = 14.dp,
-                            ),
-                        )
+                        BrowsePageHeading(stringResource(Res.string.explore))
                     }
                 }
                 when (state) {
@@ -111,9 +103,6 @@ fun ExploreScreen(
                     is UiState.Success -> {
                         // Moods and genres read as one grid; the server's
                         // grouping only decides the order.
-                        val rows = state.data.flatMap(MoodGenreSection::items)
-                            .distinctBy { it.browseId to it.params }
-                            .chunked(columns)
                         if (rows.isEmpty()) {
                             item(key = "explore:empty") {
                                 MessageState(stringResource(Res.string.explore_no_categories), actionLabel = stringResource(Res.string.retry), onAction = onRetry)
@@ -163,7 +152,7 @@ private fun MoodGenreCard(
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalDesignTokens.current
-    val shape = if (tokens.isBrutalist) tokens.cardShape else MOOD_CARD_SHAPE
+    val shape = tokens.cardShape
     val colors = MaterialTheme.colorScheme
     MoodGenreSleeve(
         item = item,
@@ -293,27 +282,20 @@ private fun fallbackMoodColor(title: String): Color = when ((title.hashCode() an
 /** Gap between mood cards, in both directions. */
 private val MOOD_SPACING = 12.dp
 
-private val MOOD_CARD_SHAPE = RoundedCornerShape(MidnightTokens.cardRadius)
 
 /** Width over height; a two-column phone row lands at about 100dp tall. */
 const val MOOD_CARD_ASPECT = 1.72f
 
-/** How much of the card the solid stripe covers before the artwork starts. */
-
-/**
- * The narrowest a mood card is let get before the row drops a column.
- *
- * Pitched so every phone still gets its two (the widest, 448dp, has room for
- * 1.8 of these), while a tablet or a window lays out as many as fit rather
- * than two cards each half a screen wide.
- */
+/** Prefer two phone columns unless the available width or text scale needs one. */
 private val MOOD_MIN_CARD_WIDTH = 220.dp
 
 private const val MOOD_MAX_COLUMNS = 6
 
-private fun moodColumns(available: Dp): Int {
+private fun moodColumns(available: Dp, fontScale: Float): Int {
     val row = available - PAGE_GUTTER * 2
-    return ((row + MOOD_SPACING) / (MOOD_MIN_CARD_WIDTH + MOOD_SPACING)).toInt().coerceIn(2, MOOD_MAX_COLUMNS)
+    val scale = fontScale.coerceAtLeast(1f)
+    if (row < 254.dp * scale) return 1
+    return ((row + MOOD_SPACING) / (MOOD_MIN_CARD_WIDTH * scale + MOOD_SPACING)).toInt().coerceIn(2, MOOD_MAX_COLUMNS)
 }
 
 @Composable
@@ -325,7 +307,7 @@ private fun ExploreSkeletonRows(columns: Int) {
                 modifier = Modifier.padding(bottom = MOOD_SPACING),
             ) {
                 repeat(columns) {
-                    ShimmerBox(Modifier.weight(1f).aspectRatio(MOOD_CARD_ASPECT), MOOD_CARD_SHAPE)
+                    ShimmerBox(Modifier.weight(1f).aspectRatio(MOOD_CARD_ASPECT), LocalDesignTokens.current.cardShape)
                 }
             }
         }

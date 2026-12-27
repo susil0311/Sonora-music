@@ -263,10 +263,12 @@ fun HomeScreen(
             tap()
         }
     }
+    val lightMotion by moe.susil.sonora.ui.player.PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
+    val moveGreeting = animateGreeting && !reduceMotion && !lightMotion
     val greetingMotionMs = moe.susil.sonora.ui.theme.LocalDesignTokens.current.standardMotionMs
-    val greetingAlpha = remember { Animatable(if (animateGreeting && !reduceMotion) 0f else 1f) }
-    LaunchedEffect(animateGreeting, reduceMotion, greetingMotionMs) {
-        if (animateGreeting && !reduceMotion) greetingAlpha.animateTo(1f, tween(greetingMotionMs, easing = FastOutSlowInEasing))
+    val greetingAlpha = remember { Animatable(if (moveGreeting) 0f else 1f) }
+    LaunchedEffect(moveGreeting, greetingMotionMs) {
+        if (moveGreeting) greetingAlpha.animateTo(1f, tween(greetingMotionMs, easing = FastOutSlowInEasing))
         else greetingAlpha.snapTo(1f)
     }
 
@@ -343,7 +345,7 @@ fun HomeScreen(
                                 family = greetingFontFamily,
                                 modifier = Modifier.graphicsLayer {
                                     alpha = greetingAlpha.value
-                                    translationY = 4.dp.toPx() * (1f - greetingAlpha.value)
+                                    translationY = 10.dp.toPx() * (1f - greetingAlpha.value)
                                 },
                             )
                         }
@@ -539,11 +541,6 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
         animationSpec = if (reduced) snap() else tween(tokens.quickMotionMs),
         label = "chipLabel",
     )
-    val accentDot = if (tokens.isMaterialYou) colors.onSecondaryContainer else if (tokens.isBrutalist) {
-        tokens.brutalistOnAccent(chipAccent)
-    } else {
-        tokens.brandAccent(colors.primary)
-    }
     val chipBorderColor = when {
         tokens.isMaterialYou -> Color.Transparent
         tokens.isBrutalist -> colors.outline
@@ -586,15 +583,9 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (selected && tokens.isBrutalist) {
-                Box(Modifier.size(7.dp).background(accentDot))
-            }
-            if (selected && !tokens.isBrutalist && !tokens.isMaterialYou) {
-                Box(
-                    Modifier
-                        .size(6.dp)
-                        .background(accentDot, if (tokens.isBrutalist) chipShape else CircleShape),
-                )
+            if (selected && !tokens.isMaterialYou) {
+                // The selected dot always uses the foreground of its actual fill.
+                Box(Modifier.size(7.dp).background(label, if (tokens.isBrutalist) chipShape else CircleShape))
             }
             Text(
                 text = title,
@@ -1005,8 +996,8 @@ private fun HomeGreeting(
 ) {
     val paperStyle = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
     val greetingStyle = MaterialTheme.typography.headlineMedium.copy(
-        fontSize = if (paperStyle) 27.sp else 26.sp,
-        lineHeight = if (paperStyle) 34.sp else 32.sp,
+        fontSize = if (paperStyle) 29.sp else 28.sp,
+        lineHeight = 36.sp,
         fontFamily = if (paperStyle) MaterialTheme.typography.headlineMedium.fontFamily
             else family ?: MaterialTheme.typography.headlineMedium.fontFamily,
         fontWeight = if (paperStyle) FontWeight.ExtraBold else if (family == null) FontWeight.Bold else FontWeight.Medium,
@@ -1064,12 +1055,14 @@ private fun HomeGreeting(
             .padding(top = 12.dp, bottom = 14.dp),
     ) {
         val maxWidthPx = constraints.maxWidth
-        val resolvedName = resolveHomeGreetingName(greetingName) { full ->
-            textMeasurer.measure(
-                text = styledGreeting(full),
-                style = greetingStyle,
-                maxLines = 1,
-            ).size.width <= maxWidthPx
+        val resolvedName = remember(greetingName, namedTemplate, greetingStyle, maxWidthPx, textMeasurer, paperStyle) {
+            resolveHomeGreetingName(greetingName) { full ->
+                textMeasurer.measure(
+                    text = styledGreeting(full),
+                    style = greetingStyle,
+                    maxLines = 1,
+                ).size.width <= maxWidthPx
+            }
         }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
@@ -1082,11 +1075,25 @@ private fun HomeGreeting(
             )
             if ((LocalHomeDisplay.current and 8) == 0) Text(
                 text = line,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 19.sp),
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
+}
+
+/** Keep the title baseline and accessible heading consistent when switching destinations. */
+@Composable
+internal fun BrowsePageHeading(title: String) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    Text(
+        text = title,
+        style = MaterialTheme.typography.headlineLarge,
+        fontWeight = if (tokens.isBrutalist) FontWeight.ExtraBold else FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = 14.dp)
+            .semantics { heading() },
+    )
 }
 
 /** Editorial shelf headings from the Midnight type scale. */
@@ -1106,7 +1113,8 @@ internal fun SectionHeader(
     val colors = MaterialTheme.colorScheme
     val displayTitle = localizeShelfTitle(title)
     val displaySubtitle = localizeShelfSubtitle(subtitle)
-    val baseTitleStyle = if (large) largeSectionTitleStyle() else MaterialTheme.typography.titleMedium
+    val baseTitleStyle = if (large) largeSectionTitleStyle()
+        else MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
     Row(
         modifier = Modifier
             .padding(horizontal = PAGE_GUTTER, vertical = if (large) 12.dp else 8.dp)
@@ -1143,9 +1151,11 @@ internal fun SectionHeader(
         if (onShowAll != null) {
             TextButton(
                 onClick = onShowAll,
-                modifier = Modifier.padding(start = 4.dp).widthIn(max = 140.dp),
+                modifier = Modifier.padding(start = 8.dp).widthIn(max = 140.dp).heightIn(min = 48.dp),
+                shape = tokens.pillShape,
                 colors = ButtonDefaults.textButtonColors(
-                    contentColor = tokens.brandAccent(colors.background),
+                    containerColor = if (tokens.isMaterialYou) colors.secondaryContainer else colors.surfaceContainerHigh,
+                    contentColor = if (tokens.isMaterialYou) colors.onSecondaryContainer else colors.onSurface,
                 ),
             ) {
                 Text(

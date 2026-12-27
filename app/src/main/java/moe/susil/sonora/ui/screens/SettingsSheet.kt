@@ -846,7 +846,9 @@ fun SettingsScreen(
                         val quiet by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
                         val light by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
                         moe.susil.sonora.ui.onboarding.AuraPass(
-                            name = nickname, portrait = null, reduce = quiet || light,
+                            name = nickname,
+                            portrait = moe.susil.sonora.ui.onboarding.rememberSetupPortrait().value,
+                            reduce = quiet || light,
                             silverDefault = false, modifier = Modifier.padding(12.dp),
                             onOpen = { showingSoundprint = true },
                         )
@@ -1707,13 +1709,7 @@ fun SettingsScreen(
                     }),
                 )
                 SegmentedControl(
-                    options = DesignStyle.entries.map {
-                        when (it) {
-                            DesignStyle.MIDNIGHT -> stringResource(R.string.appearance_design_midnight)
-                            DesignStyle.BRUTALIST -> stringResource(R.string.appearance_design_brutalist)
-                            DesignStyle.MATERIAL_YOU -> stringResource(R.string.appearance_design_material_you)
-                        }
-                    },
+                    options = DesignStyle.entries.map { it.localizedDesignName() },
                     selectedIndex = DesignStyle.entries.indexOf(designStyle),
                     onSelect = { AppSettings.setDesignStyle(DesignStyle.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
@@ -4321,11 +4317,39 @@ private fun <T> kotlinx.coroutines.flow.StateFlow<T>.collectForSettings(
     if (visible) collectAsStateWithLifecycle()
     else androidx.compose.runtime.rememberUpdatedState(value)
 
+@Composable
+private fun DesignStyle.localizedDesignName() = stringResource(when (this) {
+    DesignStyle.MIDNIGHT -> R.string.appearance_design_midnight
+    DesignStyle.BRUTALIST -> R.string.appearance_design_brutalist
+    DesignStyle.MATERIAL_YOU -> R.string.appearance_design_material_you
+})
+
+/** Keep observations local to the visible category list. */
+@Composable
+private fun categorySummary(category: SettingsCategory): String? = when (category) {
+    SettingsCategory.APPEARANCE -> {
+        val style by AppSettings.designStyle.collectAsStateWithLifecycle()
+        val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+        "${style.localizedDesignName()} · ${theme.localizedLabel()}"
+    }
+    SettingsCategory.STREAMING -> {
+        val wifi by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
+        val mobile by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
+        "${stringResource(R.string.on_wifi)} · ${wifi.localizedLabel()}\n" +
+            "${stringResource(R.string.on_mobile_data)} · ${mobile.localizedLabel()}"
+    }
+    SettingsCategory.DOWNLOADS -> {
+        val quality by AppSettings.downloadQuality.collectAsStateWithLifecycle()
+        "${stringResource(R.string.download_quality)} · ${quality.localizedLabel()}"
+    }
+    else -> null
+}
+
 /** The main page's list of categories: a glyph and a name each, and a chevron into it. */
 @Composable
 private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
     // Separate related controls into compact cards rather than one long list.
-    val groups = listOf(
+    val groups = remember { listOf(
         listOf(
             SettingsCategory.PLAYBACK,
             SettingsCategory.STREAMING,
@@ -4350,14 +4374,26 @@ private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
             SettingsCategory.LANGUAGE,
             SettingsCategory.MISCELLANEOUS,
         ),
-    )
+    ) }
+    val colors = MaterialTheme.colorScheme
+    val tokens = LocalDesignTokens.current
+    val accents = listOf(colors.primary, colors.tertiary, colors.secondary, colors.onSurfaceVariant)
     groups.forEachIndexed { groupIndex, categories ->
         SettingsGroup(topSpacing = if (groupIndex == 0) 26.dp else 14.dp) {
             categories.forEachIndexed { index, category ->
                 if (index > 0) RowDivider()
                 SettingsRow(
-                    icon = category.icon,
+                    iconContent = {
+                        val tint = if (tokens.isBrutalist) colors.onSurface else accents[groupIndex]
+                        Box(Modifier.size(38.dp).clip(tokens.thumbnailShape)
+                            .background(if (tokens.isBrutalist) colors.surface else tint.copy(alpha = .12f))
+                            .then(if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline,
+                                tokens.thumbnailShape) else Modifier), contentAlignment = Alignment.Center) {
+                            Icon(category.icon, contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
+                        }
+                    },
                     title = stringResource(category.title),
+                    subtitle = categorySummary(category),
                     onClick = { onOpen(category) },
                 )
             }

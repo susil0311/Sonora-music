@@ -65,7 +65,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
@@ -197,13 +198,7 @@ fun LibraryScreen(
         ) {
             if (showTitle) {
                 item(key = "library-title") {
-                    Text(
-                        text = stringResource(Res.string.library),
-                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = if (moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist) FontWeight.ExtraBold else FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
-                            .semantics { heading() },
-                    )
+                    BrowsePageHeading(stringResource(Res.string.library))
                 }
             }
             if (links.isNotEmpty()) {
@@ -339,22 +334,29 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (bentoLinks.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                bentoLinks.chunked(2).forEachIndexed { rowIndex, pair ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        pair.forEachIndexed { colIndex, link ->
-                            LibraryBentoTile(
-                                link = link,
-                                dark = dark,
-                                onClick = { haptics.play(Haptic.Tap); onClick(link.item) },
-                                modifier = Modifier.weight(1f),
-                                colorIndex = rowIndex * 2 + colIndex,
-                            )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val columns = when {
+                    maxWidth >= 640.dp * scale -> 4
+                    maxWidth >= 260.dp * scale -> 2
+                    else -> 1
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    bentoLinks.chunked(columns).forEachIndexed { rowIndex, row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            row.forEachIndexed { colIndex, link ->
+                                LibraryBentoTile(
+                                    link = link,
+                                    dark = dark,
+                                    onClick = { haptics.play(Haptic.Tap); onClick(link.item) },
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    colorIndex = rowIndex * columns + colIndex,
+                                )
+                            }
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -451,7 +453,7 @@ private fun LibraryBentoTile(
             .let { mod ->
                 if (tokens.isBrutalist) {
                     mod.brutalistKeycap(tokens.hardShadowOffset, shadowColor, tokens.cardRadius, pressed)
-                } else mod
+                } else mod.pressScale(interaction, targetScale = .975f)
             }
             .clip(shape)
             .background(cardFill)
@@ -459,17 +461,13 @@ private fun LibraryBentoTile(
                 if (tokens.isBrutalist) {
                     Modifier
                 } else {
-                    Modifier.drawBehind {
-                        drawRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    accent.copy(alpha = if (dark) 0.16f else 0.10f),
-                                    Color.Transparent,
-                                ),
-                                center = Offset(size.width * 0.92f, size.height * 0.88f),
-                                radius = maxOf(size.width, size.height) * 0.85f,
-                            ),
+                    Modifier.drawWithCache {
+                        val wash = Brush.radialGradient(
+                            colors = listOf(accent.copy(alpha = if (dark) .18f else .11f), Color.Transparent),
+                            center = Offset(size.width * .94f, size.height * .84f),
+                            radius = maxOf(size.width, size.height).coerceAtLeast(1f) * .85f,
                         )
+                        onDrawBehind { drawRect(wash) }
                     }
                 },
             )
@@ -520,7 +518,7 @@ private fun LibraryBentoTile(
                     text = link.item.title,
                     style = if (tokens.isBrutalist) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleMedium,
                     color = colors.onSurface,
-                    maxLines = if (tokens.isBrutalist) 2 else 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (link.item.subtitle.isNotBlank()) {
@@ -1103,6 +1101,8 @@ private fun LibraryNoMatches(query: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
     ) {
+        RecordSearchMark()
+        Spacer(Modifier.height(14.dp))
         Text(
             text = voiceText(VoiceLine.LIBRARY_PAGE_SEARCH_NO_MATCHES, stringResource(Res.string.library_page_search_no_matches, query.trim()), query.trim()),
             style = MaterialTheme.typography.titleMedium,
