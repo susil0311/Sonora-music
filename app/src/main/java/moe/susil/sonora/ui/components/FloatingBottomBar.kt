@@ -194,7 +194,7 @@ fun FloatingBottomBar(
 ) {
     val pillShape = RoundedCornerShape(percent = 50)
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
-    val container = if (tokens.isMaterialYou) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface
+    val container = if (tokens.isMaterialYou) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -287,7 +287,7 @@ fun FloatingBottomBar(
                 if (tokens.isMaterialYou) tokens.borderWidth else if (tokens.isBrutalist) effectiveBorder else GLASS_EDGE_WIDTH,
                 if (tokens.isBrutalist) MaterialTheme.colorScheme.outline
                 else if (useGlass && !reduceDynamicBlur) glassEdgeColor()
-                else MaterialTheme.colorScheme.outlineVariant,
+                else if (tokens.isMaterialYou) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
                 effectiveShape,
             )
             .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
@@ -385,7 +385,7 @@ fun FloatingBottomBar(
             // color instead and picks pure black or white, same as the tint
             // Echo's floating nav bar uses for its own liquid glass.
             val glassTint = glassContentColor()
-            val adaptiveTint = if (useGlass && !tokens.isBrutalist) glassTint else null
+            val adaptiveTint = if (useGlass && !tokens.isBrutalist && !tokens.isMaterialYou) glassTint else null
             val activeAccent = tokens.brutalistAccentAt(selectedIndex, MaterialTheme.colorScheme.background)
             val brutalistSelectedTint = if (tokens.isBrutalist) tokens.brutalistOnAccent(activeAccent) else null
             tabs.forEachIndexed { index, tab ->
@@ -479,7 +479,7 @@ private fun BottomBarItem(
         Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
         Text(
             text = tab.label,
-            style = if (tokens.isMaterialYou) MaterialTheme.typography.labelSmall else tabLabelStyle(),
+            style = if (tokens.isMaterialYou && selected) MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else if (tokens.isMaterialYou) MaterialTheme.typography.labelSmall else tabLabelStyle(),
             color = tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

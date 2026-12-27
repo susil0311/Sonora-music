@@ -109,7 +109,7 @@ fun HomeDialSection(
                 }
                 Text(
                     if (artistsPage) artistsTitle else speedDialTitle,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = if (tokens.isMaterialYou) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
                     fontWeight = if (tokens.isBrutalist) FontWeight.ExtraBold else FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth().padding(start = 2.dp, top = 12.dp, bottom = 8.dp),
                 )
@@ -203,7 +203,7 @@ private fun DialTrackCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val tokens = LocalDesignTokens.current
-    val shape = if (tokens.isBrutalist) tokens.cardShape else androidx.compose.foundation.shape.RoundedCornerShape(11.dp)
+    val shape = if (tokens.isMaterialYou) tokens.artworkShape else if (tokens.isBrutalist) tokens.cardShape else androidx.compose.foundation.shape.RoundedCornerShape(11.dp)
     val haptics = rememberHaptics()
     var menu by remember(entry.item.dialId) { mutableStateOf(false) }
     val accent = tokens.brandAccent(colors.surfaceContainerHigh)
@@ -214,7 +214,7 @@ private fun DialTrackCard(
             .clip(shape)
             .background(colors.surfaceContainerHigh)
             .border(if (current || entry.pinned) 2.dp else tokens.borderWidth,
-                if (current || entry.pinned) accent else if (tokens.isBrutalist) colors.outline else colors.outlineVariant, shape)
+                if (current || entry.pinned) accent else if (tokens.isMaterialYou) Color.Transparent else if (tokens.isBrutalist) colors.outline else colors.outlineVariant, shape)
             .combinedClickable(onClick = { haptics.play(Haptic.Tap); onClick() },
                 onLongClick = { haptics.play(Haptic.Select); menu = true }),
         contentAlignment = Alignment.Center,
@@ -245,9 +245,9 @@ private fun DialTrackCard(
                         .background(colors.secondaryContainer).padding(horizontal = 5.dp, vertical = 2.dp))
             }
         }
-        Text(entry.item.title, style = MaterialTheme.typography.labelMedium, color = Color.White, fontWeight = FontWeight.SemiBold,
+        Text(entry.item.title, style = if (tokens.isMaterialYou) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium, color = Color.White, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
-            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(6.dp))
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(if (tokens.isMaterialYou) 10.dp else 6.dp))
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             onPin?.let { pin ->
                 DropdownMenuItem(text = { Text(if (entry.pinned) unpinLabel else pinLabel) },
@@ -264,7 +264,7 @@ private fun DialActionCard(label: String, icon: ImageVector, onClick: () -> Unit
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
-    Box(modifier.aspectRatio(1f).clip(tokens.thumbnailShape).background(colors.secondaryContainer)
+    Box(modifier.aspectRatio(1f).clip(if (tokens.isMaterialYou) tokens.artworkShape else tokens.thumbnailShape).background(colors.secondaryContainer)
         .clickable { haptics.play(Haptic.Tap); onClick() }, contentAlignment = Alignment.Center) {
         if (covers.size == 4) {
             Column(Modifier.fillMaxSize()) {
@@ -305,7 +305,7 @@ private fun LuckyTile(label: String, pool: List<ShelfItem>, open: (ShelfItem) ->
         5 -> listOf(0, 2, 4, 6, 8)
         else -> listOf(0, 2, 3, 5, 6, 8)
     }
-    Box(modifier.aspectRatio(1f).clip(tokens.thumbnailShape)
+    Box(modifier.aspectRatio(1f).clip(if (tokens.isMaterialYou) tokens.artworkShape else tokens.thumbnailShape)
         .background(Brush.linearGradient(listOf(colors.surfaceContainerHigh, colors.tertiaryContainer)))
         .semantics { contentDescription = label }
         .clickable(enabled = !rolling && pool.isNotEmpty()) {

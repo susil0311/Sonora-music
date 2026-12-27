@@ -3829,7 +3829,7 @@ internal fun SettingsGroup(
             text = header,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (LocalDesignTokens.current.isMaterialYou) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.semantics { heading() }.padding(
                 start = GROUP_INSET + 4.dp,
                 end = GROUP_INSET,
@@ -3859,7 +3859,7 @@ internal fun SettingsGroup(
             }
             .clip(groupShape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(tokens.borderWidth, borderColor, groupShape),
+            .then(if (tokens.isMaterialYou) Modifier else Modifier.border(tokens.borderWidth, borderColor, groupShape)),
     ) {
         content()
     }
@@ -3880,6 +3880,10 @@ internal fun SettingsGroup(
 @Composable
 internal fun RowDivider() {
     val tokens = LocalDesignTokens.current
+    if (tokens.isMaterialYou) {
+        HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.background)
+        return
+    }
     HorizontalDivider(
         modifier = if (tokens.isBrutalist) Modifier else Modifier.padding(start = TEXT_INSET),
         thickness = if (tokens.isBrutalist) 1.5.dp else 0.5.dp,
@@ -3940,12 +3944,18 @@ internal fun SettingsRow(
     titleMaxLines: Int = 2,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val material = LocalDesignTokens.current.isMaterialYou
+    val scheme = MaterialTheme.colorScheme
+    val iconTint = if (material) scheme.onSecondaryContainer else scheme.onBackground
+    val leading = if (material) Modifier.size(38.dp)
+        .background(scheme.secondaryContainer, RoundedCornerShape(13.dp)).padding(8.dp)
+    else Modifier.size(ICON_SIZE)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
-            .heightIn(min = 56.dp)
+            .heightIn(min = if (material) 64.dp else 56.dp)
             .padding(horizontal = ROW_INSET, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3955,15 +3965,15 @@ internal fun SettingsRow(
             Icon(
                 painter = iconPainter,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(ICON_SIZE),
+                tint = iconTint,
+                modifier = leading,
             )
         } else if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(ICON_SIZE),
+                tint = iconTint,
+                modifier = leading,
             )
         }
         Spacer(Modifier.width(ICON_GAP))

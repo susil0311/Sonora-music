@@ -111,7 +111,7 @@ internal val MaterialYouShapes = Shapes(
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(32.dp),
 )
 
 private val materialType = Typography()
@@ -120,5 +120,8 @@ internal val MaterialYouTypography = materialType.copy(
     displayMedium = materialType.displayMedium.copy(fontWeight = FontWeight.SemiBold),
     headlineLarge = materialType.headlineLarge.copy(fontWeight = FontWeight.SemiBold),
     headlineMedium = materialType.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-    titleLarge = materialType.titleLarge.copy(fontWeight = FontWeight.Medium),
+    headlineSmall = materialType.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+    titleLarge = materialType.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+    titleMedium = materialType.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+    labelLarge = materialType.labelLarge.copy(fontWeight = FontWeight.SemiBold),
 )

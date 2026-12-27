@@ -388,7 +388,9 @@ fun MiniPlayer(
             .clip(shape)
             .then(
                 if (reduceDynamicBlur || tokens.disableBlur) {
-                    Modifier.background(if (tokens.isMaterialYou) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface)
+                    Modifier.background(if (tokens.isMaterialYou) androidx.compose.ui.graphics.lerp(
+                        MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.primaryContainer, .38f,
+                    ) else MaterialTheme.colorScheme.surface)
                 } else {
                     Modifier.optimizedHazeEffect(
                         state = hazeState,
@@ -396,7 +398,7 @@ fun MiniPlayer(
                     )
                 },
             )
-            .border(borderWidth, borderColor, shape)
+            .then(if (tokens.isMaterialYou) Modifier else Modifier.border(borderWidth, borderColor, shape))
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
             // its own confirmation. The glyphs on it still buzz.
@@ -470,12 +472,12 @@ fun MiniPlayer(
                 },
                 enabled = transportEnabled,
                 modifier = Modifier.size(GLYPH_SLOT).then(
-                    if (tokens.isMaterialYou) Modifier.background(MaterialTheme.colorScheme.primaryContainer, tokens.pillShape) else Modifier,
+                    if (tokens.isMaterialYou) Modifier.background(MaterialTheme.colorScheme.primary, if (isPlaying) tokens.fieldShape else tokens.pillShape) else Modifier,
                 ),
             ) {
                 if (showLoading) {
                     PlaybackLoadingGlyph(
-                        tint = if (tokens.isMaterialYou) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onBackground,
+                        tint = if (tokens.isMaterialYou) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
                         size = 22.dp,
                         strokeWidth = 2.dp,
                         actionLabel = actionLabel.takeIf { transportEnabled },
@@ -488,7 +490,7 @@ fun MiniPlayer(
                         playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
                         pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
                         contentDescription = actionLabel,
-                        tint = if (tokens.isMaterialYou) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onBackground,
+                        tint = if (tokens.isMaterialYou) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(GLYPH_SIZE),
                     )
                 }

@@ -79,7 +79,7 @@ fun SearchField(
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
-    val fieldShape = tokens.fieldShape
+    val fieldShape = if (tokens.isMaterialYou) tokens.pillShape else tokens.fieldShape
     val fieldHeight = (48f * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
     val accent = tokens.brandAccent(colors.surface)
     val focusManager = LocalFocusManager.current
@@ -112,6 +112,7 @@ fun SearchField(
                             color = when {
                                 tokens.isBrutalist && focused -> accent
                                 tokens.isBrutalist -> colors.outline
+                                tokens.isMaterialYou && !focused -> androidx.compose.ui.graphics.Color.Transparent
                                 focused -> colors.primary.copy(alpha = .72f)
                                 else -> colors.outlineVariant
                             },

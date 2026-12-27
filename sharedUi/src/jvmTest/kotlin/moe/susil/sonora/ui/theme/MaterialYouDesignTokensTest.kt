@@ -9,6 +9,16 @@ import org.junit.Test
 
 class MaterialYouDesignTokensTest {
     @Test
+    fun materialSurfaceHierarchy() {
+        val tokens = MaterialYouDesignTokens
+        assertEquals(12.dp, tokens.thumbnailRadius)
+        assertEquals(20.dp, tokens.artworkRadius)
+        assertEquals(24.dp, tokens.chromeRadius)
+        assertEquals(32.dp, tokens.sheetRadius)
+        assertTrue(tokens.disableBlur)
+    }
+
+    @Test
     fun materialYouIsOptInAndDoesNotChangeExistingStyles() {
         val tokens = MaterialYouDesignTokens
         assertEquals(DesignStyle.MATERIAL_YOU, tokens.style)
