@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.tv.player
 
+import moe.susil.sonora.ui.tv.theme.LocalTvReducedMotion
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -117,7 +118,11 @@ fun TvNowPlayingScreen(
 
     var lyricsHidden by rememberSaveable { mutableStateOf(false) }
     val hasLyrics = !lyrics.isNullOrEmpty()
-    val showLyrics = hasLyrics && !lyricsHidden
+    val reduced = LocalTvReducedMotion.current
+    val timed = remember(lyrics) { lyrics?.any { it.timeMs > 0L } == true }
+    var singing by rememberSaveable(song.videoId) { mutableStateOf(false) }
+    val karaoke = singing && timed
+    val showLyrics = hasLyrics && (karaoke || !lyricsHidden)
 
     var controlsVisible by remember { mutableStateOf(true) }
     var upNextOpen by remember { mutableStateOf(false) }
@@ -218,6 +223,7 @@ fun TvNowPlayingScreen(
                 runCatching { scrubberFocus.requestFocus() }
             }
             controlsVisible -> hideControls()
+            karaoke -> singing = false
             else -> onBack()
         }
     }
@@ -266,13 +272,14 @@ fun TvNowPlayingScreen(
                 .focusable(),
         )
 
-        val dim by animateFloatAsState(if (upNextOpen) 0.12f else 1f, tween(280), label = "stageDim")
+        val dim by animateFloatAsState(if (upNextOpen) 0.12f else 1f, tween(if (reduced) 0 else 280), label = "stageDim")
         TvNowPlayingStage(
             song = song,
             isPlaying = isPlaying,
             position = position,
             lyrics = lyrics.orEmpty(),
             showLyrics = showLyrics,
+            karaoke = karaoke,
             lyricsLoading = !lyricsChecked && lyrics == null && !lyricsHidden,
             controlsVisible = controlsVisible,
             onSeek = { mediaController?.seekTo(it) },
@@ -281,8 +288,8 @@ fun TvNowPlayingScreen(
 
         AnimatedVisibility(
             visible = controlsVisible,
-            enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 6 },
-            exit = fadeOut(tween(320)) + slideOutVertically(tween(320)) { it / 6 },
+            enter = fadeIn(tween(if (reduced) 0 else 240)) + slideInVertically(tween(if (reduced) 0 else 320)) { it / 6 },
+            exit = fadeOut(tween(if (reduced) 0 else 320)) + slideOutVertically(tween(if (reduced) 0 else 320)) { it / 6 },
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             TvTransport(
@@ -295,6 +302,12 @@ fun TvNowPlayingScreen(
                 isLiked = isLiked,
                 lyricsAvailable = hasLyrics,
                 lyricsOn = showLyrics,
+                timed = timed,
+                karaoke = karaoke,
+                onSing = {
+                    singing = !karaoke
+                    if (singing) hideControls()
+                },
                 upNextOpen = upNextOpen,
                 playButtonFocus = playButtonFocus,
                 scrubberFocus = scrubberFocus,
@@ -310,7 +323,7 @@ fun TvNowPlayingScreen(
                 },
                 onOpenUpNext = { upNextOpen = true },
                 onToggleLike = { viewModel.toggleLike(song.videoId) },
-                onToggleLyrics = { lyricsHidden = !lyricsHidden },
+                onToggleLyrics = { lyricsHidden = showLyrics; singing = false },
                 onToggleUpNext = { upNextOpen = !upNextOpen },
                 onMore = { sheet = PlayerSheet.Menu },
                 upNext = {

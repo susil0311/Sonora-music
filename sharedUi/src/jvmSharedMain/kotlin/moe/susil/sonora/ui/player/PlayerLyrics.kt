@@ -199,6 +199,7 @@ private fun usesArabicScript(text: String): Boolean = text.any { ch ->
 }
 
 val LocalLyricScale = androidx.compose.runtime.compositionLocalOf { 1f }
+val LocalTvLyricSpacing = androidx.compose.runtime.compositionLocalOf { false }
 val LocalLyricCenter = androidx.compose.runtime.compositionLocalOf { false }
 
 /** Whether this text should align to the right end of its box. */
@@ -1878,6 +1879,7 @@ internal fun LyricsPanel(
     hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
+    val tvLineScale = if (LocalTvLyricSpacing.current) 1.08f else 1f
     val lyricScale = LocalLyricScale.current
     val industrialLyrics = LocalDesignTokens.current.isBrutalist
     val centerSoloLines = LocalLyricCenter.current
@@ -2400,7 +2402,7 @@ internal fun LyricsPanel(
                 }
                 val style = baseStyle.copy(
                     fontSize = baseStyle.fontSize * lyricScale,
-                    lineHeight = baseStyle.lineHeight * lyricScale,
+                    lineHeight = baseStyle.lineHeight * lyricScale * tvLineScale,
                     textAlign = if (centerSoloLines && !duet) TextAlign.Center else baseStyle.textAlign,
                 )
                 // The stack sits fractionally back and the playing line comes
@@ -2857,7 +2859,8 @@ private fun PanelVoice(
     val industrial = LocalDesignTokens.current.isBrutalist
     val tamil = remember(line.text) { containsTamilLyricText(line.text) }
     val unsungAlpha = if (industrial) IndustrialPlayerStyle.lyricUnsungAlpha else UNSUNG_ALPHA
-    val spacedStyle = remember(style, line.text, industrial, tamil, picking) {
+    val tvSpacing = LocalTvLyricSpacing.current
+    val spacedStyle = remember(style, line.text, industrial, tamil, picking, tvSpacing) {
         if (needsIndicLyricSpacing(line.text)) {
             val readableHeight = readableLyricLineHeight(
                 line.text, style.fontSize.value, style.lineHeight.value,
@@ -2866,7 +2869,7 @@ private fun PanelVoice(
                 maxOf(readableHeight, style.fontSize.value * IndustrialPlayerStyle.tamilLineHeightEm)
             } else readableHeight
             style.copy(
-                lineHeight = lineHeight.sp,
+                lineHeight = (if (tvSpacing && tamil) maxOf(lineHeight, style.fontSize.value * 1.55f) else lineHeight).sp,
                 letterSpacing = if (tamil) 0.sp else style.letterSpacing,
                 lineHeightStyle = LineHeightStyle(
                     alignment = LineHeightStyle.Alignment.Center,

@@ -1,5 +1,11 @@
 package moe.susil.sonora.ui.tv.player
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import moe.susil.sonora.ui.player.LocalTvLyricSpacing
+import moe.susil.sonora.ui.player.LocalLyricCenter
+import moe.susil.sonora.ui.tv.theme.LocalTvColors
+import moe.susil.sonora.ui.tv.theme.LocalTvStyle
 import moe.susil.sonora.ui.tv.theme.LocalTvReducedMotion
 import moe.susil.sonora.data.settings.TvSettings
 import android.view.KeyEvent
@@ -139,6 +145,14 @@ fun TvPlayerBackground(
         Box(modifier = modifier.fillMaxSize().background(Color.Black))
         return
     }
+    val visual = LocalTvStyle.current
+    val shade = remember(visual) {
+        Brush.verticalGradient(listOf(
+            Color.Black.copy(alpha = if (visual == 1) 0.10f else 0.22f),
+            Color.Black.copy(alpha = if (visual == 2) 0.55f else 0.32f),
+            Color.Black.copy(alpha = 0.75f),
+        ))
+    }
     val mesh = rememberArtworkMesh(imageUrl = artworkUrl)
     Box(modifier = modifier.fillMaxSize()) {
         ArtworkMeshBackdrop(
@@ -148,7 +162,7 @@ fun TvPlayerBackground(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.22f)),
+                .background(shade),
         )
     }
 }
@@ -169,6 +183,7 @@ internal fun TvNowPlayingStage(
     position: PlaybackPosition,
     lyrics: List<LyricLine>,
     showLyrics: Boolean,
+    karaoke: Boolean,
     lyricsLoading: Boolean,
     controlsVisible: Boolean,
     onSeek: (Long) -> Unit,
@@ -176,7 +191,8 @@ internal fun TvNowPlayingStage(
 ) {
     val layout by TvSettings.lyricLayout.collectAsState()
     val sizeChoice by TvSettings.lyricSize.collectAsState()
-    val full = showLyrics && layout == 1
+    val full = showLyrics && (karaoke || layout == 1)
+    val visual = LocalTvStyle.current
     val reduced = LocalTvReducedMotion.current
     val underControls by animateFloatAsState(if (controlsVisible) 1f else 0f, tween(if (reduced) 0 else 320), label = "lyricsFade")
     val canvasEnabled by AppSettings.animatedCanvas.collectAsState()
@@ -191,7 +207,7 @@ internal fun TvNowPlayingStage(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val centredSize = (maxHeight * 0.62f).coerceAtMost(320.dp)
         val sideSize = (maxHeight * 0.54f).coerceAtMost(272.dp)
-        val sideStart = 51.dp
+        val sideStart = if (visual == 2) 38.dp else 51.dp
         var drift by remember { mutableStateOf(0) }
         LaunchedEffect(isPlaying, controlsVisible, reduced, full) {
             drift = 0
@@ -206,7 +222,7 @@ internal fun TvNowPlayingStage(
         val centredX = (maxWidth - centredSize) / 2
         val centredY = (maxHeight - centredSize) / 2 - lift
         val sideY = (maxHeight - sideSize) / 2 - lift
-        val shape = RoundedCornerShape(11.dp)
+        val shape = RoundedCornerShape(when (visual) { 1 -> 32.dp; 2 -> 2.dp; else -> 11.dp })
 
         if (!full) Box(
             modifier = Modifier
@@ -302,10 +318,14 @@ internal fun TvNowPlayingStage(
                 // length. Shrink only the glyphs: density stays whole, so its
                 // dp geometry still lands on pixels.
                 val density = LocalDensity.current
-                val lyricDensity = remember(density, sizeChoice) {
-                    Density(density = density.density, fontScale = density.fontScale * (0.8f + sizeChoice * 0.15f))
+                val lyricDensity = remember(density, sizeChoice, karaoke) {
+                    Density(density = density.density, fontScale = density.fontScale * ((if (karaoke) 1f else 0.8f) + sizeChoice * 0.15f))
                 }
-                CompositionLocalProvider(LocalDensity provides lyricDensity) {
+                CompositionLocalProvider(
+                    LocalDensity provides lyricDensity,
+                    LocalLyricCenter provides karaoke,
+                    LocalTvLyricSpacing provides true,
+                ) {
                     SyncedLyricsPanel(
                         lines = lyrics,
                         trackKey = song.videoId,
@@ -313,7 +333,7 @@ internal fun TvNowPlayingStage(
                         looking = lyricsLoading,
                         isPlaying = isPlaying,
                         onSeekToLine = onSeek,
-                        centerFocus = layout != 2,
+                        centerFocus = karaoke || layout != 2,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -350,6 +370,9 @@ internal fun TvTransport(
     isLiked: Boolean,
     lyricsAvailable: Boolean,
     lyricsOn: Boolean,
+    timed: Boolean,
+    karaoke: Boolean,
+    onSing: () -> Unit,
     upNextOpen: Boolean,
     playButtonFocus: FocusRequester,
     scrubberFocus: FocusRequester,
@@ -368,6 +391,8 @@ internal fun TvTransport(
     onMore: () -> Unit,
     upNext: @Composable () -> Unit,
 ) {
+    val reduced = LocalTvReducedMotion.current
+    val visual = LocalTvStyle.current
     val showStats by AppSettings.showNerdStats.collectAsState()
     Column(
         modifier = Modifier
@@ -396,7 +421,7 @@ internal fun TvTransport(
             val toScrubber = Modifier.focusProperties { down = scrubberFocus }
             Row(
                 modifier = Modifier.padding(start = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (visual == 2) 6.dp else 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TvTransportButton(
@@ -411,7 +436,8 @@ internal fun TvTransport(
                     contentDescription = if (isPlaying) "Pause" else "Play",
                     active = true,
                     enabled = canTogglePlay,
-                    size = 46.dp,
+                    size = 54.dp,
+                    primary = true,
                     onClick = onTogglePlay,
                     modifier = Modifier.focusRequester(playButtonFocus).then(toScrubber),
                 )
@@ -437,6 +463,17 @@ internal fun TvTransport(
                     onClick = onToggleLyrics,
                     modifier = toScrubber,
                 )
+                if (timed) {
+                    TvTransportButton(
+                        icon = null,
+                        badge = "Sing",
+                        contentDescription = if (karaoke) "Exit sing-along" else "Sing along",
+                        active = karaoke,
+                        size = 49.dp,
+                        onClick = onSing,
+                        modifier = toScrubber,
+                    )
+                }
                 TvTransportButton(
                     icon = SonoraIcons.Queue,
                     contentDescription = "Up Next",
@@ -467,8 +504,8 @@ internal fun TvTransport(
         )
         AnimatedVisibility(
             visible = upNextOpen,
-            enter = expandVertically(tween(300)) + fadeIn(tween(240)),
-            exit = shrinkVertically(tween(260)) + fadeOut(tween(180)),
+            enter = expandVertically(tween(if (reduced) 0 else 340), expandFrom = Alignment.Top) + fadeIn(tween(if (reduced) 0 else 220)),
+            exit = shrinkVertically(tween(if (reduced) 0 else 240), shrinkTowards = Alignment.Top) + fadeOut(tween(if (reduced) 0 else 150)),
         ) {
             Column {
                 Spacer(modifier = Modifier.height(18.dp))
@@ -489,15 +526,28 @@ private fun TvTransportButton(
     enabled: Boolean = true,
     size: androidx.compose.ui.unit.Dp = 37.dp,
     badge: String? = null,
+    primary: Boolean = false,
 ) {
+    val visual = LocalTvStyle.current
+    val shape = when (visual) {
+        1 -> RoundedCornerShape(if (primary) 20.dp else 14.dp)
+        2 -> RoundedCornerShape(3.dp)
+        else -> CircleShape
+    }
+    val highlight = if (visual == 0) Color.White else LocalTvColors.current.accentRed
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     Box(
         modifier = modifier
             .size(size)
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
-            .tvLift(interaction, CircleShape, focusedScale = 1.1f, elevation = 10.dp)
-            .tvPlatter(interaction, resting = if (active) TvGlass.FillSelected else TvGlass.Fill)
+            .tvLift(interaction, shape, focusedScale = if (primary) 1.13f else 1.08f, elevation = 10.dp)
+            .then(if (badge != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier)
+            .tvPlatter(interaction, resting = when {
+                primary -> highlight.copy(alpha = 0.78f)
+                active -> TvGlass.FillSelected
+                else -> TvGlass.Fill
+            })
             .tvClick(interaction, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -505,7 +555,7 @@ private fun TvTransportButton(
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = if (focused) TvGlass.OnPlatter else TvGlass.TextPrimary,
+                tint = if (focused || primary) TvGlass.OnPlatter else TvGlass.TextPrimary,
                 modifier = Modifier.size(size * 0.46f),
             )
         } else if (badge != null) {
