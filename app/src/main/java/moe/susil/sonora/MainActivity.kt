@@ -336,7 +336,7 @@ import moe.susil.sonora.ui.components.QueueActionNotice
 import moe.susil.sonora.ui.components.QueueActionNoticeHost
 import moe.susil.sonora.ui.components.TopBarAccountButton
 import moe.susil.sonora.ui.screens.SegmentedControl
-import moe.susil.sonora.ui.components.SearchField
+import moe.susil.sonora.ui.components.VoiceEnabledSearchField
 import moe.susil.sonora.ui.components.RecognitionDiscoveryCard
 import moe.susil.sonora.ui.components.RecognitionHost
 import moe.susil.sonora.sharedui.resources.Res as SharedRes
@@ -4991,10 +4991,17 @@ private fun SonoraApp(
                                     searchFocusRequested = false
                                 }
                             }
-                            SearchField(
+                            VoiceEnabledSearchField(
                                 query = query,
                                 onQueryChange = viewModel::onQueryChange,
                                 onSubmit = viewModel::submitSearch,
+                                onVoiceResult = viewModel::searchFor,
+                                sessionKey = Triple(searchSource, activeAccountId to activeProfileId, showNowPlaying),
+                                acquirePlaybackPause = {
+                                    moe.susil.sonora.data.recognition.RecognitionPlaybackLease.acquire(controller)?.let { lease ->
+                                        { lease.release() }
+                                    }
+                                },
                                 focusRequester = searchFieldFocus,
                                 placeholder = org.jetbrains.compose.resources.stringResource(
                                     if (searchSource == SearchSource.LIBRARY) {

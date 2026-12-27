@@ -226,7 +226,7 @@ internal fun RecognitionHost(
 }
 
 private enum class RecognitionStage {
-    READY, LISTENING, IDENTIFYING, FOUND, NO_MATCH, FAILED, RATE_LIMITED, PERMISSION_DENIED, DEFERRED, QUEUED
+    READY, LISTENING, IDENTIFYING, FOUND, NO_MATCH, FAILED, RATE_LIMITED, PERMISSION_DENIED, DEFERRED, QUEUED, MIC_BUSY
 }
 
 @Composable
@@ -336,12 +336,18 @@ private fun RecognitionDialog(
     LaunchedEffect(attempt) {
         if (attempt == 0) return@LaunchedEffect
         lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
-        val settings = withContext(Dispatchers.IO) {
-            providerSettings ?: RecognitionProviderSettings(context, historyStore.scope)
+        val micLease = moe.susil.sonora.data.search.MicrophoneCaptureGate.shared.tryAcquire()
+        if (micLease == null) {
+            stage = RecognitionStage.MIC_BUSY
+            return@LaunchedEffect
         }
-        val token = withContext(Dispatchers.IO) { settings.token() }
-        val lease = RecognitionPlaybackLease.acquire(latestController)
+        var lease: RecognitionPlaybackLease? = null
         try {
+            val settings = withContext(Dispatchers.IO) {
+                providerSettings ?: RecognitionProviderSettings(context, historyStore.scope)
+            }
+            val token = withContext(Dispatchers.IO) { settings.token() }
+            lease = RecognitionPlaybackLease.acquire(latestController)
             when (val result = SongRecognizer.recognize(
                 context = context,
                 auddToken = token,
@@ -349,7 +355,7 @@ private fun RecognitionDialog(
                     levels = levels.drop(1) + level
                     progress = fraction
                 },
-                onCaptureEnded = { lease?.release() },
+                onCaptureEnded = { lease?.release(); micLease.close() },
                 onIdentifying = { stage = RecognitionStage.IDENTIFYING },
             )) {
                 is RecognitionResult.Found -> {
@@ -368,6 +374,7 @@ private fun RecognitionDialog(
             }
         } finally {
             lease?.release()
+            micLease.close()
         }
     }
 
@@ -457,6 +464,7 @@ private fun RecognitionDialog(
                     RecognitionStage.PERMISSION_DENIED -> R.string.recognition_permission_denied
                     RecognitionStage.DEFERRED -> R.string.recognition_deferred
                     RecognitionStage.QUEUED -> R.string.recognition_queued
+                    RecognitionStage.MIC_BUSY -> R.string.recognition_mic_busy
                 }
                 if (stage != RecognitionStage.FOUND) Text(
                     when (stage) {

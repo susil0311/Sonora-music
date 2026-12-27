@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
@@ -46,6 +47,9 @@ import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.model.UiState
 import moe.susil.sonora.playback.playSongs
 import moe.susil.sonora.ui.MainViewModel
+import moe.susil.sonora.ui.components.VoiceSearchButton
+import moe.susil.sonora.ui.components.rememberVoiceSearchState
+import moe.susil.sonora.ui.components.requestVoiceAudioFocus
 import moe.susil.sonora.ui.tv.components.TvActivityIndicator
 import moe.susil.sonora.ui.tv.components.TvButton
 import moe.susil.sonora.ui.tv.components.TvChromeScrollEffect
@@ -85,12 +89,18 @@ fun TvSearchScreen(
     val suggestions by viewModel.suggestions.collectAsState()
     val loadingMore by viewModel.searchLoadingMore.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+    val voice = rememberVoiceSearchState(
+        acquirePlaybackPause = { requestVoiceAudioFocus(context) },
+        onResult = viewModel::searchFor,
+    )
+    LaunchedEffect(query) { voice.cancel() }
     val queryFocus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     var menuSong by remember { mutableStateOf<Song?>(null) }
     val submitSearch = {
         keyboard?.hide()
-        viewModel.submitSearch()
+        if (voice.active) voice.finishOrCancel() else viewModel.submitSearch()
     }
     val uniqueSuggestions = remember(suggestions) { suggestions.distinct() }
 
@@ -160,8 +170,8 @@ fun TvSearchScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 TvTextField(
-                    value = query,
-                    onValueChange = viewModel::onQueryChange,
+                    value = voice.previewText ?: query,
+                    onValueChange = { voice.cancel(); viewModel.onQueryChange(it) },
                     placeholder = "Search songs, artists, albums, or playlists",
                     leadingIcon = Icons.Rounded.Search,
                     imeAction = ImeAction.Search,
@@ -172,8 +182,10 @@ fun TvSearchScreen(
                     modifier = Modifier.padding(top = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    TvButton("Search", onClick = submitSearch, isPrimary = true, enabled = query.isNotBlank())
-                    TvButton("Clear", enabled = query.isNotEmpty(), onClick = {
+                    TvButton("Search", onClick = submitSearch, isPrimary = true, enabled = voice.active || query.isNotBlank())
+                    VoiceSearchButton(voice, showLabel = true)
+                    TvButton("Clear", enabled = voice.active || query.isNotEmpty(), onClick = {
+                        voice.cancel()
                         queryFocus.requestFocus()
                         viewModel.onQueryChange("")
                     })
@@ -201,6 +213,7 @@ fun TvSearchScreen(
                             modifier = Modifier.widthIn(max = 576.dp),
                             onClick = {
                                 keyboard?.hide()
+                                voice.cancel()
                                 viewModel.searchFor(suggestion)
                             },
                         )
