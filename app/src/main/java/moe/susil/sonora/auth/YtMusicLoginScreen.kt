@@ -41,6 +41,27 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import moe.susil.sonora.data.web.QuietWebChromeClient
 
+private fun isMusicPage(url: String?): Boolean {
+    val uri = url?.let { android.net.Uri.parse(it) } ?: return false
+    return uri.scheme == "https" && uri.host == "music.youtube.com" &&
+        (uri.port == -1 || uri.port == 443)
+}
+
+// Inspect layout only on Music. Never inspect Google's credential form.
+private const val MUSIC_LAYOUT = """
+(function() {
+    if (location.origin !== 'https://music.youtube.com' || document.readyState === 'loading') return 0;
+    const bar = document.querySelector('ytmusic-nav-bar, ytmusic-header-renderer, ytmusic-app-layout #nav-bar-background');
+    if (!bar || !bar.offsetWidth || !bar.offsetHeight || bar.offsetHeight > 160 ||
+        !document.styleSheets.length || getComputedStyle(bar).display === 'inline') return 0;
+    const avatar = document.querySelector('ytmusic-settings-button-renderer, #avatar-btn, ytmusic-nav-bar #avatar');
+    if (!window.ytcfg || typeof window.ytcfg.get !== 'function') return 0;
+    const signedIn = window.ytcfg.get('LOGGED_IN');
+    if (signedIn === false) return 1;
+    return signedIn && avatar && avatar.offsetWidth && avatar.offsetHeight ? 2 : 0;
+})()
+"""
+
 private const val MUSIC_ORIGIN = "https://music.youtube.com"
 
 private const val LOGIN_URL =
@@ -101,54 +122,125 @@ fun YtMusicLoginScreen(
     val navigation by rememberUpdatedState(onNavigation)
     val currentOnPageReady by rememberUpdatedState(onPageReady)
 
+    var generation by remember { mutableStateOf(0) }
+    var waiting by remember { mutableStateOf(false) }
+    var stalled by remember { mutableStateOf(false) }
+    var retried by remember { mutableStateOf(false) }
+    var confirmedPage by remember { mutableStateOf(false) }
+
+    LaunchedEffect(generation) {
+        val view = webView ?: return@LaunchedEffect
+        if (!waiting) return@LaunchedEffect
+        val token = generation
+        repeat(40) {
+            kotlinx.coroutines.delay(300)
+            if (!waiting || token != generation) return@LaunchedEffect
+            if (isMusicPage(view.url)) {
+                val result = kotlinx.coroutines.CompletableDeferred<String?>()
+                view.evaluateJavascript(MUSIC_LAYOUT) { result.complete(it) }
+                val state = kotlinx.coroutines.withTimeoutOrNull(500L) { result.await() }
+                if (token != generation) return@LaunchedEffect
+                if (!isMusicPage(view.url)) return@repeat
+                if (state == "1" || state == "2") {
+                    val session = CookieManager.getInstance().getCookie(MUSIC_ORIGIN)
+                    if (state == "2" && (session == null || !AuthStore.hasApiSid(session))) return@repeat
+                    confirmedPage = state == "2"
+                    view.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                    waiting = false
+                    retried = false
+                    navigation("music.youtube.com", false)
+                    currentOnPageReady(confirmedPage)
+                    return@LaunchedEffect
+                }
+            }
+        }
+        if (token != generation) return@LaunchedEffect
+        if (!isMusicPage(view.url)) {
+            waiting = false
+            return@LaunchedEffect
+        }
+        if (!retried && android.net.Uri.parse(view.url ?: "").path.orEmpty() in listOf("", "/")) {
+            retried = true
+            view.settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
+            view.reload()
+            generation++
+        } else {
+            view.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+            stalled = true
+            navigation("music.youtube.com", false)
+        }
+    }
+
     LaunchedEffect(captureRequest) {
         if (captureRequest == 0) return@LaunchedEffect
         val view = webView
-        if (view == null) currentOnUnavailable()
+        if (view == null || !confirmedPage || !isMusicPage(view.url)) currentOnUnavailable()
         else captureFrom(view, currentOnCaptured, currentOnUnavailable)
     }
 
-    AndroidView(
-        modifier = modifier.fillMaxSize(),
-        factory = { context ->
-            if (mode == WebSessionMode.SIGN_IN) {
-                BrowserSession.clearGoogleCookies()
-            } else initialCookie?.let(BrowserSession::installGoogleCookies)
-            WebView(context).apply {
+    Box(modifier.fillMaxSize()) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
                 if (mode == WebSessionMode.SIGN_IN) {
-                    clearCache(true)
-                    clearHistory()
-                    clearFormData()
-                }
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                webChromeClient = QuietWebChromeClient()
-                configureWebView(this)
+                    BrowserSession.clearGoogleCookies()
+                } else initialCookie?.let(BrowserSession::installGoogleCookies)
+                WebView(context).apply {
+                    if (mode == WebSessionMode.SIGN_IN) {
+                        clearCache(true)
+                        clearHistory()
+                        clearFormData()
+                    }
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    webChromeClient = QuietWebChromeClient()
+                    configureWebView(this)
 
-                webViewClient = object : WebViewClient() {
-                    override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                        currentOnPageReady(false)
-                        navigation(url?.let { android.net.Uri.parse(it).host }, true)
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                            generation++
+                            confirmedPage = false
+                            stalled = false
+                            waiting = isMusicPage(url)
+                            if (!waiting) retried = false
+                            if (!retried) view?.settings?.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                            currentOnPageReady(false)
+                            navigation(url?.let { android.net.Uri.parse(it).host }, true)
+                        }
+
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            if (url != view?.url || waiting) return
+                            navigation(url?.let { android.net.Uri.parse(it).host }, false)
+                        }
                     }
 
-                    override fun onPageFinished(view: WebView?, url: String?) {
-                        val address = (view?.url ?: url)?.let { android.net.Uri.parse(it) }
-                        navigation(address?.host, false)
-                        // Reaching the Music origin only enables confirmation.
-                        // A multi-channel login can still be waiting for the
-                        // listener to choose an identity on this very page.
-                        // Capturing automatically here is the race that used to
-                        // create a fake "Personal" profile and close too soon.
-                        currentOnPageReady(address?.scheme == "https" && address.host == "music.youtube.com" &&
-                            (address.port == -1 || address.port == 443))
+                    webView = this
+                    loadUrl(if (mode == WebSessionMode.SIGN_IN) LOGIN_URL else "$MUSIC_ORIGIN/")
+                }
+            },
+        )
+        if (waiting) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    if (stalled) {
+                        Text(stringResource(R.string.music_login_stalled))
+                        Button(onClick = {
+                            retried = false
+                            stalled = false
+                            generation++
+                            webView?.loadUrl("$MUSIC_ORIGIN/")
+                        }, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.retry)) }
+                    } else {
+                        CircularProgressIndicator()
+                        Text(stringResource(R.string.music_login_loading), Modifier.padding(top = 16.dp))
                     }
                 }
-
-                webView = this
-                loadUrl(if (mode == WebSessionMode.SIGN_IN) LOGIN_URL else "$MUSIC_ORIGIN/")
             }
-        },
-    )
+        }
+    }
 }
 
 /**

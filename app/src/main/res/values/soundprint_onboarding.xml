@@ -79,7 +79,9 @@
     <string name="setup_account_help">Manage your connected accounts in Settings.</string>
     <string name="setup_not_now">Not now</string>
     <string name="music_login_help">Sign-in help</string>
-    <string name="music_login_intro">Sign in on Google’s page to access your YouTube Music library and recommendations. Sonora saves your session on this device.</string>
+    <string name="music_login_intro">You sign in on YouTube Music’s own page. Only the sign-in is kept on this phone; your password never reaches Sonora.</string>
+    <string name="music_login_loading">Loading YouTube Music…</string>
+    <string name="music_login_stalled">YouTube Music didn’t finish loading. Check your connection and try again.</string>
     <string name="music_login_channel">When YouTube Music opens, check the profile in the account menu, then confirm it below.</string>
     <string name="music_login_browser">Android System WebView is unavailable. Enable or update it, then try again.</string>
 </resources>
