@@ -302,7 +302,7 @@ object TrackMatcher {
             ?: return Assessment(rejection = Rejection.ARTIST)
         val explicit = explicitScore(target.isExplicit, candidate.isExplicit)
             ?: return Assessment(rejection = Rejection.EXPLICIT)
-        return Assessment(score = BASE + artist + duration + albumScore(target.album, candidate.albumName) + explicit +
+        return Assessment(score = BASE + artist + duration + albumScore(target, candidate) + explicit +
                 contextScore(wanted, got) + if (sameIsrc(target, candidate)) 100 else 0)
     }
 
@@ -351,13 +351,13 @@ object TrackMatcher {
         if (candidates.size <= 1) return candidates
         val identified = candidates.filter { sameIsrc(target, it) }
         if (identified.isNotEmpty()) return identified
-        val album = albumKey(target.album)
+        val album = recordingReleaseKey(target.album, target.title)
         val exactRelease = if (album == null) emptyList() else
-            candidates.filter { albumKey(it.albumName) == album }
+            candidates.filter { recordingReleaseKey(it.albumName, it.title) == album }
         val comparable = exactRelease.ifEmpty { candidates }
         val codes = comparable.mapNotNull { normalizedIsrc(it.isrc) }.distinct()
         if (codes.size > 1) return emptyList()
-        val releases = comparable.mapNotNull { albumKey(it.albumName) }.distinct()
+        val releases = comparable.mapNotNull { recordingReleaseKey(it.albumName, it.title) }.distinct()
         if (releases.size > 1 && codes.isEmpty()) return emptyList()
         if (releases.size > 1 && comparable.any { normalizedIsrc(it.isrc) == null }) return emptyList()
         return comparable
@@ -378,8 +378,10 @@ object TrackMatcher {
         val expectedCode = normalizedIsrc(target.isrc)
         val candidateCode = normalizedIsrc(candidate.isrc)
         if (expectedCode != null && candidateCode != null && expectedCode != candidateCode) return false
-        val expectedAlbum = albumKey(target.album) ?: return false
-        if (expectedAlbum != albumKey(candidate.albumName)) return false
+        // A title-only film hint breaks release ties, but is not enough to
+        // override entirely disjoint credits. Require both real album fields.
+        val expectedAlbum = catalogueReleaseKey(target.album) ?: return false
+        if (expectedAlbum != catalogueReleaseKey(candidate.albumName)) return false
         val (wanted, got) = pairedTitles(target, candidate)
         return wanted.core.isNotBlank() && wanted.core == got.core &&
             versionsMatch(wanted, got, target, candidate) &&
@@ -1001,9 +1003,9 @@ object TrackMatcher {
      * A disagreement is not a veto: compilations and reissues can contain the
      * same master, and title/artist/runtime still have to do their usual work.
      */
-    private fun albumScore(wanted: String?, got: String?): Int {
-        val want = albumKey(wanted) ?: return 0
-        val have = albumKey(got) ?: return 0
+    private fun albumScore(target: Target, candidate: Song): Int {
+        val want = recordingReleaseKey(target.album, target.title) ?: return 0
+        val have = recordingReleaseKey(candidate.albumName, candidate.title) ?: return 0
         return if (want == have) ALBUM_EXACT else 0
     }
 
@@ -1038,6 +1040,25 @@ object TrackMatcher {
         }
         return normalizeIsolatedTakes(parsed + listOfNotNull(label, collection))
     }
+
+    /**
+     * A bracketed “From <film/album>” label is release evidence, not a take
+     * marker or an artist credit. Use it only when the actual album is unknown.
+     * An ambiguous pair of release asides cannot establish a release.
+     */
+    private fun recordingReleaseKey(album: String?, title: String): String? {
+        catalogueReleaseKey(album)?.let { return it }
+        return BRACKETED.findAll(normalize(title)).mapNotNull { aside ->
+            val release = FROM_RELEASE.matchEntire(aside.groupValues[1].trim())
+                ?.groupValues?.get(1)?.trim()
+                ?.trim('"', '\'', '“', '”', '‘', '’')?.trim()
+            catalogueReleaseKey(release)?.takeIf { it.length >= 3 }
+        }.distinct().toList().singleOrNull()
+    }
+
+    // Some catalogues spell out the soundtrack label without parentheses.
+    private fun catalogueReleaseKey(value: String?): String? =
+        albumKey(value?.let { SOUNDTRACK_SUFFIX.replace(normalize(it), "").trim() })
 
     /** Punctuation, spacing and a trailing edition label are catalogue formatting, not release identity. */
     private fun albumKey(value: String?): String? {
@@ -1124,6 +1145,8 @@ object TrackMatcher {
     )
 
     private val BRACKETED = Regex("""[(\[]([^()\[\]]*)[)\]]""")
+    private val FROM_RELEASE = Regex("""^(?:from|(?:ost|soundtrack)\s+(?:from|of))\s+(.+)$""")
+    private val SOUNDTRACK_SUFFIX = Regex("""\s+(?:[-–—|:]\s*)?(?:original\s+(?:motion\s+picture\s+)?soundtrack|motion\s+picture\s+soundtrack|original\s+motion\s+picture\s+score|ost)\s*$""")
     private val DASH = Regex("""\s+[-–—|]+\s+""")
     private val FEATURING = Regex("""\b(feat|ft|featuring|with)\b.*""")
     /**

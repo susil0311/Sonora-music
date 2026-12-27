@@ -83,6 +83,17 @@ class QobuzExtensionTest {
                   query: function(o) { return Object.keys(o).map(function(k){ return encodeURIComponent(k)+'='+encodeURIComponent(o[k]); }).join('&'); },
                   http: {
                     get: function(url) {
+                      if (url.indexOf('/search/tracks') >= 0 && url.indexOf('Oru%20Paarvaiyil%20yuvan%20shankar%20raja') >= 0) {
+                        var rows = { tracks: { items: [
+                          { id: 10, title: "Oru Paarvaiyil", performer: { name: "Yuvan Shankar Raja" }, album: { title: "Film Hits" }, duration: 200, isrc: "USABC2400010", maximum_bit_depth: 24 },
+                          { id: 11, title: "Oru Paarvaiyil", performer: { name: "Ranjith" }, album: { title: "Siva Manasula Sakthi - Original Motion Picture Soundtrack" }, duration: 200, isrc: "USABC2400011" },
+                          { id: 12, title: "Oru Paarvaiyil", version: "BGM", performer: { name: "Yuvan Shankar Raja" }, album: { title: "Siva Manasula Sakthi" }, duration: 200, isrc: "USABC2400012" }
+                        ] } };
+                        return { ok: true, status: 200, json: function() { return rows; } };
+                      }
+                      if (url.indexOf('/qobuz/tracks/11/file-url?format_id=27') >= 0) {
+                        return { ok: true, status: 200, json: function() { return { track_id: 11, url: "https://cdn.example/soundtrack.flac", format_id: 6 }; } };
+                      }
                       if (url.indexOf('/search/tracks') >= 0) {
                         var body = JSON.stringify({
                           tracks: {
@@ -132,6 +143,7 @@ class QobuzExtensionTest {
                           fallback: __hooks['audio-source']({ qobuzId: '2' }),
                            manualBgm: __hooks['audio-source']({ qobuzId: '3' }),
                            wrongId: __hooks['audio-source']({ qobuzId: '4' }),
+                           soundtrack: __hooks['audio-source']({ title: 'Oru Paarvaiyil (From "Siva Manasula Sakthi")', artist: 'Yuvan Shankar Raja, Na.Muthukumar, Ranjith Govind', durationMs: 200000 }),
                            noMatch: __hooks['audio-source']({ title: 'Different Recording', artist: 'Different Artist' })
                         })
                         """.trimIndent(),
@@ -149,6 +161,8 @@ class QobuzExtensionTest {
             assertEquals("https://cdn.example/bgm.flac", output["manualBgm"]!!.jsonObject["url"]!!.jsonPrimitive.content)
             assertEquals(kotlinx.serialization.json.JsonNull, output["wrongId"])
             assertEquals(kotlinx.serialization.json.JsonNull, output["noMatch"])
+            assertEquals("11", output["soundtrack"]!!.jsonObject["trackId"]!!.jsonPrimitive.content)
+            assertEquals("https://cdn.example/soundtrack.flac", output["soundtrack"]!!.jsonObject["url"]!!.jsonPrimitive.content)
             val qobuzRow = output["search"]!!.jsonArray[2].jsonObject
             assertNull("Missing parental warning must stay unknown", qobuzRow["explicit"])
             assertEquals("USABC1234567", qobuzRow["isrc"]?.jsonPrimitive?.content)

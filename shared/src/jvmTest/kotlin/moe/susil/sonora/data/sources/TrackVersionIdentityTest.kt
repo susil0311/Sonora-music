@@ -141,4 +141,32 @@ class TrackVersionIdentityTest {
         assertFalse(TrackMatcher.sameIsrc(TrackMatcher.targetOf(song()), song()))
         assertNotNull(TrackMatcher.score(song("絆ノ奇跡 インスト"), TrackMatcher.targetOf(song("絆ノ奇跡 (Instrumental)"))))
     }
+
+    @Test
+    fun soundtrackFromTitleIsReleaseEvidenceWhenAlbumIsMissing() {
+        val requested = song("Oru Paarvaiyil (From \"Siva Manasula Sakthi\")").copy(
+            artist = "Yuvan Shankar Raja, Na.Muthukumar, Ranjith Govind",
+        )
+        val target = TrackMatcher.targetOf(requested)
+        val original = song("Oru Paarvaiyil", "Siva Manasula Sakthi (Original Motion Picture Soundtrack)", "USABC2400001")
+            .copy(artist = "Yuvan Shankar Raja")
+        val compilation = original.copy(albumName = "Popular Film Songs", isrc = "USABC2400002")
+        val unbracketed = original.copy(albumName = "Siva Manasula Sakthi - Original Motion Picture Soundtrack")
+        assertNotNull(TrackMatcher.score(original, target))
+        assertFalse(TrackMatcher.hasCorroboratedCredit(target, original.copy(artist = "Different Artist")))
+        assertTrue(TrackMatcher.hasCorroboratedCredit(target.copy(album = "Siva Manasula Sakthi"),
+            original.copy(artist = "Different Artist")))
+        assertTrue(TrackMatcher.score(original, target)!! > TrackMatcher.score(compilation, target)!!)
+        assertEquals(listOf(original), TrackMatcher.unambiguousCatalogueRows(listOf(compilation, original), target))
+        assertEquals(listOf(unbracketed), TrackMatcher.unambiguousCatalogueRows(listOf(compilation, unbracketed), target))
+        assertEquals(listOf(compilation), TrackMatcher.unambiguousCatalogueRows(listOf(original, compilation),
+            target.copy(album = compilation.albumName)))
+        // An explicit code conflict and an instrumental label are never overridden by the film.
+        assertNull(TrackMatcher.score(original, target.copy(isrc = compilation.isrc)))
+        assertNull(TrackMatcher.score(original.copy(title = "Oru Paarvaiyil (BGM)"), target))
+        assertTrue(TrackMatcher.unambiguousCatalogueRows(listOf(original, original.copy(isrc = "USABC2400003")), target).isEmpty())
+        assertTrue(TrackMatcher.unambiguousCatalogueRows(listOf(original, compilation),
+            target.copy(title = "Oru Paarvaiyil (From \"Siva Manasula Sakthi\") (From \"Popular Film Songs\")")).isEmpty())
+    }
+
 }
