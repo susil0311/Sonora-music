@@ -31,6 +31,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -112,14 +114,15 @@ internal fun editorialHeading(size: Int, lineHeight: Int, weight: FontWeight) =
         else -> OnboardingType.display(size, lineHeight, weight = weight)
     }
 
-internal enum class SoundprintPage { WELCOME, TERMS, NAME, LANGUAGES, ARTISTS, READY }
+internal enum class SoundprintPage { WELCOME, TERMS, NAME, LANGUAGES, ARTISTS, SIGN_IN, READY }
 
 internal fun SoundprintPage.previous(accepted: Boolean) = when (this) {
     SoundprintPage.WELCOME, SoundprintPage.TERMS -> SoundprintPage.WELCOME
     SoundprintPage.NAME -> if (accepted) SoundprintPage.WELCOME else SoundprintPage.TERMS
     SoundprintPage.LANGUAGES -> SoundprintPage.NAME
     SoundprintPage.ARTISTS -> SoundprintPage.LANGUAGES
-    SoundprintPage.READY -> SoundprintPage.ARTISTS
+    SoundprintPage.SIGN_IN -> SoundprintPage.ARTISTS
+    SoundprintPage.READY -> SoundprintPage.SIGN_IN
 }
 
 internal fun SoundprintPage.progress(skipTerms: Boolean): Float {
@@ -167,6 +170,7 @@ internal fun SoundprintOnboarding(
     modifier: Modifier = Modifier,
     welcomeSong: Song? = null,
     onImportPlaylist: () -> Unit = {},
+    account: moe.susil.sonora.data.model.Account? = null,
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -232,7 +236,6 @@ internal fun SoundprintOnboarding(
     fun complete(continueCue: Boolean = false) {
         if (completing || chosen == null || !accepted) return
         // Keep already-started welcome audio at its current position on the listening exit.
-        // The sign-in route still uses the original fade/cancel behaviour.
         continueAfterFinish = continueCue && !muted && cue.hasPlaybackToContinue
         if (!continueAfterFinish) cue.fadeOutAndStop()
         // Freeze the source before the welcome content begins moving.
@@ -243,8 +246,13 @@ internal fun SoundprintOnboarding(
     }
 
     LaunchedEffect(connecting, signInAccepted, signInActive) {
-        if (connecting && signInAccepted) complete()
-        else if (connecting && !signInActive) connecting = false
+        if (connecting && signInAccepted) {
+            connecting = false
+            if (page == SoundprintPage.SIGN_IN) {
+                page = SoundprintPage.READY
+                startCue()
+            }
+        } else if (connecting && !signInActive) connecting = false
     }
     LaunchedEffect(completing, reduceMotion) {
         if (completing) {
@@ -300,6 +308,15 @@ internal fun SoundprintOnboarding(
                 if (chosen == null || !accepted) return
                 focus.clearFocus()
                 haptics.play(Haptic.Tap)
+                page = SoundprintPage.SIGN_IN
+            }
+            SoundprintPage.SIGN_IN -> {
+                if (!signedIn) {
+                    connecting = true
+                    cue.fadeOutAndStop()
+                    onSignIn()
+                    return
+                }
                 startCue()
                 page = SoundprintPage.READY
             }
@@ -420,10 +437,10 @@ internal fun SoundprintOnboarding(
                                 SoundprintPage.ARTISTS -> FavouriteArtistPicker(
                                     enabled = page == SoundprintPage.ARTISTS && !signInActive,
                                 )
+                                SoundprintPage.SIGN_IN -> MusicSignInStep(signedIn, account)
                                 SoundprintPage.READY -> ReadyEditorial(
                                     name = chosen.orEmpty(),
                                     portrait = portrait.value,
-                                    signedIn = signedIn,
                                     reduceMotion = reduceMotion || lightweightMotion,
                                     cueStartedAt = if (muted) null else cueStartedAt,
                                     cue = cue,
@@ -448,7 +465,7 @@ internal fun SoundprintOnboarding(
                         SoundprintPage.WELCOME -> true
                         SoundprintPage.TERMS -> termsReviewed && termsChecked
                         SoundprintPage.NAME, SoundprintPage.LANGUAGES, SoundprintPage.ARTISTS -> chosen != null && accepted
-                        SoundprintPage.READY -> chosen != null && accepted
+                        SoundprintPage.SIGN_IN, SoundprintPage.READY -> chosen != null && accepted
                     }
                     Button(
                         onClick = ::next, enabled = actionEnabled,
@@ -486,28 +503,28 @@ internal fun SoundprintOnboarding(
                             SoundprintPage.NAME -> R.string.taste_continue
                             SoundprintPage.LANGUAGES -> if (musicTaste.languages.isEmpty()) R.string.taste_skip else R.string.taste_continue
                             SoundprintPage.ARTISTS -> if (musicTaste.artists.isEmpty()) R.string.taste_skip else R.string.done
+                            SoundprintPage.SIGN_IN -> when {
+                                connecting || signInActive -> R.string.pass_connecting
+                                signedIn -> R.string.taste_continue
+                                else -> R.string.sign_in_youtube_music
+                            }
                             SoundprintPage.READY -> R.string.pass_start
                         })
                         Text(if (showPicks) "$actionLabel · ${musicTaste.artists.size}" else actionLabel,
                             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     }
-                    if (page == SoundprintPage.READY && !signedIn) {
-                        OutlinedButton(
+                    if (page == SoundprintPage.SIGN_IN && !signedIn) {
+                        TextButton(
+                            enabled = actionEnabled,
                             onClick = {
-                                if (!actionEnabled) return@OutlinedButton
-                                connecting = true
-                                cue.fadeOutAndStop()
-                                onSignIn()
+                                haptics.play(Haptic.Tap)
+                                page = SoundprintPage.READY
+                                startCue()
                             },
-                            enabled = actionEnabled, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 50.dp),
-                            shape = if (LocalDesignTokens.current.isBrutalist) RoundedCornerShape(0.dp) else CircleShape,
-                        ) {
-                            if (connecting || signInActive) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            else Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_onboarding_youtube_music), null, Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(if (connecting || signInActive) R.string.pass_connecting else R.string.onboarding_connect_music))
-                        }
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.setup_not_now), style = MaterialTheme.typography.titleMedium) }
                     }
+
                     Spacer(Modifier.height(12.dp))
                 }
             }
@@ -643,12 +660,45 @@ private fun NameEditorial(
     }
 }
 
+@Composable
+private fun MusicSignInStep(signedIn: Boolean, account: moe.susil.sonora.data.model.Account?) {
+    val colors = MaterialTheme.colorScheme
+    val accent = LocalDesignTokens.current.brandAccent(colors.background)
+    val name = account?.name?.takeIf { it.isNotBlank() }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+        Text(stringResource(if (signedIn) R.string.setup_connected else R.string.setup_sign_in),
+            style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { heading() })
+        Text(when {
+            !signedIn -> stringResource(R.string.setup_sign_in_intro)
+            name != null -> stringResource(R.string.setup_account_name, name)
+            else -> stringResource(R.string.setup_account_ready)
+        }, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp))
+        Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 32.dp, bottom = 28.dp)
+            .size(132.dp).clip(CircleShape)
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = .19f), colors.surfaceContainer)))
+            .border(1.dp, accent.copy(alpha = .24f), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Person, null, Modifier.size(72.dp), tint = accent)
+            if (signedIn && !account?.thumbnailUrl.isNullOrBlank()) AsyncImage(
+                model = account?.thumbnailUrl, contentDescription = null,
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        listOf(R.string.setup_library, R.string.setup_home, R.string.setup_account_help).forEach { line ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = accent)
+                Text(stringResource(line), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}
+
 /** The same generative Aura settles into the final card; no extra step or wait. */
 @Composable
 private fun ReadyEditorial(
     portrait: String?,
     name: String,
-    signedIn: Boolean,
     reduceMotion: Boolean,
     cueStartedAt: Long?,
     cue: OnboardingWelcomeCueController,
@@ -714,8 +764,7 @@ private fun ReadyEditorial(
             if (cueStartedAt != null) WelcomeTrack(cue, song, controlsEnabled)
             Text(voiceText(VoiceLine.SOUNDPRINT_CARD_ONBOARDING_HINT, stringResource(R.string.soundprint_card_onboarding_hint)),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
-            if (!signedIn) Text(stringResource(R.string.pass_optional), style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+
         }
     }
 }

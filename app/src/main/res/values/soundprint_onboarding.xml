@@ -69,4 +69,17 @@
     <string name="echo_terms_instruction">Read to the end, then select the checkbox to continue.</string>
     <string name="echo_name_required">Enter a name to continue.</string>
     <string name="aura_change_finish">Switch between silver and dark</string>
+    <string name="setup_sign_in">Sign in</string>
+    <string name="setup_connected">You’re signed in</string>
+    <string name="setup_sign_in_intro">Bring your YouTube Music library to Sonora. You can also sign in later from Settings.</string>
+    <string name="setup_account_name">Connected as %1$s</string>
+    <string name="setup_account_ready">Your YouTube Music account is connected.</string>
+    <string name="setup_library">Find your playlists and liked songs in Library.</string>
+    <string name="setup_home">Get recommendations from your account on Home.</string>
+    <string name="setup_account_help">Manage your connected accounts in Settings.</string>
+    <string name="setup_not_now">Not now</string>
+    <string name="music_login_help">Sign-in help</string>
+    <string name="music_login_intro">Sign in on Google’s page to access your YouTube Music library and recommendations. Sonora saves your session on this device.</string>
+    <string name="music_login_channel">When YouTube Music opens, check the profile in the account menu, then confirm it below.</string>
+    <string name="music_login_browser">Android System WebView is unavailable. Enable or update it, then try again.</string>
 </resources>

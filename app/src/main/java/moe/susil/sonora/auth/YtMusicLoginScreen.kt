@@ -4,7 +4,26 @@ import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material3.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import moe.susil.sonora.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,12 +90,15 @@ fun YtMusicLoginScreen(
     onCaptureUnavailable: () -> Unit = {},
     /** True once a signed-in YouTube Music page is available for confirmation. */
     onPageReady: (Boolean) -> Unit = {},
+    /** Display only the current hostname in the browser header. */
+    onNavigation: (String?, Boolean) -> Unit = { _, _ -> },
     /** For a host that needs the WebView set up differently — the TV app, for its remote. */
     configureWebView: (WebView) -> Unit = {},
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     val currentOnCaptured by rememberUpdatedState(onCaptured)
     val currentOnUnavailable by rememberUpdatedState(onCaptureUnavailable)
+    val navigation by rememberUpdatedState(onNavigation)
     val currentOnPageReady by rememberUpdatedState(onPageReady)
 
     LaunchedEffect(captureRequest) {
@@ -104,13 +126,21 @@ fun YtMusicLoginScreen(
                 configureWebView(this)
 
                 webViewClient = object : WebViewClient() {
+                    override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                        currentOnPageReady(false)
+                        navigation(url?.let { android.net.Uri.parse(it).host }, true)
+                    }
+
                     override fun onPageFinished(view: WebView?, url: String?) {
+                        val address = (view?.url ?: url)?.let { android.net.Uri.parse(it) }
+                        navigation(address?.host, false)
                         // Reaching the Music origin only enables confirmation.
                         // A multi-channel login can still be waiting for the
                         // listener to choose an identity on this very page.
                         // Capturing automatically here is the race that used to
                         // create a fake "Personal" profile and close too soon.
-                        currentOnPageReady(url?.startsWith(MUSIC_ORIGIN) == true)
+                        currentOnPageReady(address?.scheme == "https" && address.host == "music.youtube.com" &&
+                            (address.port == -1 || address.port == 443))
                     }
                 }
 
@@ -209,3 +239,116 @@ private fun String?.parseConfig(): JsonObject? =
 
 private fun JsonObject.string(key: String): String? =
     (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+
+@Composable
+internal fun MusicLoginPage(
+    mode: WebSessionMode, initialCookie: String?, captureRequest: Int,
+    ready: Boolean, failed: Boolean, checking: Boolean,
+    close: () -> Unit, confirm: () -> Unit,
+    onCaptured: (CapturedSession) -> Unit, onPageReady: (Boolean) -> Unit,
+    onCaptureUnavailable: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    var help by remember { mutableStateOf(false) }
+    var host by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var browser by remember { mutableStateOf<WebView?>(null) }
+    var shown by remember { mutableStateOf(false) }
+    val available = remember {
+        android.os.Build.VERSION.SDK_INT < 26 || runCatching { WebView.getCurrentWebViewPackage() != null }.getOrDefault(false)
+    }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        shown = true
+    }
+    androidx.activity.compose.BackHandler {
+        val page = browser
+        if (!checking && !ready && page != null && page.canGoBack()) page.goBack() else close()
+    }
+    Surface(Modifier.fillMaxSize(), color = colors.background) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalIconButton(onClick = close, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.close))
+                }
+                Surface(
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        .then(if (loading && available) Modifier.musicLoadingEdge() else Modifier),
+                    shape = RoundedCornerShape(20.dp), color = colors.surfaceContainer,
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Image(painterResource(R.drawable.ic_onboarding_youtube_music), null, Modifier.size(24.dp))
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text("YouTube Music", style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            host?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                FilledTonalIconButton(onClick = { help = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Rounded.Info, stringResource(R.string.music_login_help))
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+                if (!available) Text(stringResource(R.string.music_login_browser), Modifier.padding(24.dp))
+                else if (shown) YtMusicLoginScreen(
+                    mode = mode, initialCookie = initialCookie, onCaptured = onCaptured,
+                    captureRequest = captureRequest, onPageReady = onPageReady,
+                    onCaptureUnavailable = onCaptureUnavailable,
+                    onNavigation = { label, busy -> host = label; loading = busy },
+                    configureWebView = { browser = it },
+                )
+            }
+            if (ready) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(stringResource(if (failed) R.string.profile_unavailable else R.string.switch_profile_hint),
+                        color = if (failed) colors.error else colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(bottom = 6.dp))
+                    Button(onClick = confirm, enabled = !checking, shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+                        Text(stringResource(if (checking) R.string.checking else R.string.use_this_profile))
+                    }
+                }
+            }
+        }
+    }
+    if (help) AlertDialog(
+        onDismissRequest = { help = false },
+        icon = { Image(painterResource(R.drawable.ic_onboarding_youtube_music), null, Modifier.size(40.dp)) },
+        title = { Text("YouTube Music") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (mode == WebSessionMode.SIGN_IN) Text(stringResource(R.string.music_login_intro))
+                Text(stringResource(R.string.music_login_channel))
+            }
+        },
+        confirmButton = { TextButton(onClick = { help = false }) { Text(stringResource(R.string.done)) } },
+    )
+}
+
+@Composable
+private fun Modifier.musicLoadingEdge(): Modifier {
+    val reduce = moe.susil.sonora.ui.onboarding.rememberOnboardingReduceMotion()
+    val phase = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(reduce) {
+        if (!reduce) phase.animateTo(1f, androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(1450, easing = androidx.compose.animation.core.LinearEasing),
+        ))
+    }
+    val red = Color(0xFFFF354A)
+    return drawWithContent {
+        drawContent()
+        val x = (phase.value * 2f - .5f) * size.width
+        val brush = if (reduce) androidx.compose.ui.graphics.SolidColor(red) else Brush.horizontalGradient(
+            listOf(red.copy(alpha = .12f), red, red.copy(alpha = .12f)), x - size.width / 2, x + size.width / 2)
+        drawRoundRect(brush, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()),
+            style = Stroke(2.dp.toPx()))
+    }
+}

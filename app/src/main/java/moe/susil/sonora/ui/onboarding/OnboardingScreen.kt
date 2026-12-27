@@ -81,9 +81,10 @@ internal fun OnboardingScreen(
     onFinish: (Boolean) -> Unit,
     welcomeSong: moe.susil.sonora.data.model.Song? = null,
     modifier: Modifier = Modifier,
+    account: moe.susil.sonora.data.model.Account? = null,
 ) {
     SoundprintOnboarding(
         signedIn, signInActive, signInAccepted, initialName, reduceMotion, cue,
-        onNameChosen, onSignIn, homeLogoBounds, onFinish, modifier, welcomeSong, onImportPlaylist,
+        onNameChosen, onSignIn, homeLogoBounds, onFinish, modifier, welcomeSong, onImportPlaylist, account,
     )
 }

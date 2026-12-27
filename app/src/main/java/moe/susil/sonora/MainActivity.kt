@@ -147,7 +147,7 @@ import moe.susil.sonora.auth.DiscordLoginScreen
 import moe.susil.sonora.auth.SpotifyLoginScreen
 import moe.susil.sonora.auth.CapturedSession
 import moe.susil.sonora.auth.WebSessionMode
-import moe.susil.sonora.auth.YtMusicLoginScreen
+import moe.susil.sonora.auth.MusicLoginPage
 import moe.susil.sonora.data.AppUpdateChecker
 import moe.susil.sonora.data.LocalMediaRepository
 import moe.susil.sonora.data.listentogether.JamInviteLink
@@ -6887,6 +6887,7 @@ private fun SonoraApp(
                 OnboardingScreen(
                     onImportPlaylist = { setupImport = true; showSpotifyImportDialog = true },
                     signedIn = signedIn,
+                    account = account,
                     signInActive = webSession?.mode == WebSessionMode.SIGN_IN,
                     signInAccepted = onboardingSignInAccepted,
                     initialName = remember {
@@ -6944,7 +6945,6 @@ private fun SonoraApp(
         // ---- Google sign-in (full screen WebView) ----
         webSession?.let { request ->
             val mode = request.mode
-            BackHandler { webSession = null }
             // Raised by "Use this channel", read by the browser as "take the
             // session from the page as it now stands". A counter rather than a
             // flag so a second tap, after a failed first one, is still a new
@@ -6971,78 +6971,34 @@ private fun SonoraApp(
                     captureFailed = true
                 }
             }
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { webSession = null }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            )
+            key(request) {
+                MusicLoginPage(
+                    mode = mode,
+                    close = { webSession = null },
+                    ready = pageReady,
+                    failed = captureFailed,
+                    checking = confirmingProfile,
+                    confirm = {
+                        captureFailed = false
+                        confirmingProfile = true
+                        captureRequest++
+                    },
+                    initialCookie = if (mode == WebSessionMode.SWITCH_CHANNEL) {
+                        googleAccounts.firstOrNull { it.accountId == activeAccountId }?.cookie
+                    } else null,
+                    captureRequest = captureRequest,
+                    onPageReady = { pageReady = it },
+                    onCaptureUnavailable = {
+                        confirmingProfile = false
+                        captureFailed = true
+                    },
+                    onCaptured = { session ->
+                        if (webSession === request && capturedSession == null) {
+                            confirmingProfile = true
+                            capturedSession = session
                         }
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = when (mode) {
-                                    WebSessionMode.SIGN_IN -> stringResource(R.string.sign_in_youtube_music)
-                                    WebSessionMode.SWITCH_CHANNEL -> stringResource(R.string.choose_profile)
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                            )
-                            if (pageReady) {
-                                Text(
-                                    text = if (captureFailed) {
-                                         stringResource(R.string.profile_unavailable)
-                                     } else {
-                                         stringResource(R.string.switch_profile_hint)
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                )
-                            }
-                        }
-                        if (pageReady) {
-                            TextButton(onClick = {
-                                captureFailed = false
-                                confirmingProfile = true
-                                captureRequest++
-                            }, enabled = !confirmingProfile) {
-                                Text(
-                                    if (confirmingProfile) stringResource(R.string.checking)
-                                    else stringResource(R.string.use_this_profile),
-                                )
-                            }
-                        }
-                    }
-                    key(request) {
-                        YtMusicLoginScreen(
-                            mode = mode,
-                            initialCookie = if (mode == WebSessionMode.SWITCH_CHANNEL) {
-                                googleAccounts.firstOrNull { it.accountId == activeAccountId }?.cookie
-                            } else null,
-                            captureRequest = captureRequest,
-                            onPageReady = { pageReady = it },
-                            onCaptureUnavailable = {
-                                confirmingProfile = false
-                                captureFailed = true
-                            },
-                            onCaptured = { session ->
-                                if (webSession === request && capturedSession == null) {
-                                    confirmingProfile = true
-                                    capturedSession = session
-                                }
-                            },
-                        )
-                    }
-                }
+                    },
+                )
             }
         }
 
