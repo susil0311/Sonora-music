@@ -44,12 +44,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -57,7 +55,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
@@ -69,8 +66,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.theme.DesignStyle
@@ -373,6 +368,7 @@ internal fun SoundprintOnboarding(
                     }
 
                     SoundprintProgress(
+                        steps = SoundprintPage.entries.size - (if (skipTerms) 1 else 0),
                         progress = page.progress(skipTerms),
                         reduceMotion = reduceMotion,
                     )
@@ -397,7 +393,7 @@ internal fun SoundprintOnboarding(
                             when (shown) {
                                 SoundprintPage.WELCOME -> WelcomeEditorial(
                                     reduceMotion = reduceMotion,
-                                    animateIdle = page == SoundprintPage.WELCOME && lifecycle.isAtLeast(Lifecycle.State.RESUMED) && !signInActive,
+                                    appearanceEnabled = page == SoundprintPage.WELCOME && lifecycle.isAtLeast(Lifecycle.State.RESUMED) && !signInActive,
                                 )
                                 SoundprintPage.TERMS -> TermsEditorial(
                                     reduceMotion = reduceMotion,
@@ -458,7 +454,7 @@ internal fun SoundprintOnboarding(
                     Button(
                         onClick = ::next, enabled = actionEnabled,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                        shape = RoundedCornerShape(LocalDesignTokens.current.chromeRadius),
+                        shape = if (LocalDesignTokens.current.isBrutalist) RoundedCornerShape(0.dp) else CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (LocalDesignTokens.current.isMaterialYou) colors.primary else colors.onBackground,
                             contentColor = if (LocalDesignTokens.current.isMaterialYou) colors.onPrimary else colors.background,
@@ -484,7 +480,7 @@ internal fun SoundprintOnboarding(
                                 onSignIn()
                             },
                             enabled = actionEnabled, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 50.dp),
-                            shape = RoundedCornerShape(LocalDesignTokens.current.chromeRadius),
+                            shape = if (LocalDesignTokens.current.isBrutalist) RoundedCornerShape(0.dp) else CircleShape,
                         ) {
                             if (connecting || signInActive) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             else Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_onboarding_youtube_music), null, Modifier.size(20.dp))
@@ -517,9 +513,8 @@ internal fun SoundprintOnboarding(
 internal fun onboardingStepProgress(index: Int, total: Int): Float =
     if (total <= 0) 0f else ((index + 1f) / total).coerceIn(0f, 1f)
 
-/** Continuous progress track with no Material3 gap or stop indicator. */
 @Composable
-private fun SoundprintProgress(progress: Float, reduceMotion: Boolean) {
+private fun SoundprintProgress(steps: Int, progress: Float, reduceMotion: Boolean) {
     val colors = MaterialTheme.colorScheme
     val tokens = LocalDesignTokens.current
     val animated by animateFloatAsState(
@@ -528,14 +523,19 @@ private fun SoundprintProgress(progress: Float, reduceMotion: Boolean) {
         label = "soundprint-progress",
     )
     val displayed = if (reduceMotion) progress else animated
-    Box(
-        Modifier.fillMaxWidth().height(if (tokens.isBrutalist) 4.dp else 3.dp)
-            .clip(if (tokens.isBrutalist) RoundedCornerShape(0.dp) else CircleShape)
-            .background(colors.outlineVariant)
-            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) },
-        contentAlignment = Alignment.CenterStart,
+    Row(
+        Modifier.height(18.dp).semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.fillMaxWidth(displayed.coerceIn(0f, 1f)).fillMaxHeight().background(LocalDesignTokens.current.brandAccent(colors.background)))
+        repeat(steps) { index ->
+            val focus = (1f - kotlin.math.abs(displayed * steps - index - 1f)).coerceIn(0f, 1f)
+            Box(Modifier.size(6.dp + 20.dp * focus, 6.dp).background(
+                lerp(colors.outlineVariant, tokens.brandAccent(colors.background), focus),
+                if (tokens.isBrutalist) RoundedCornerShape(0.dp) else CircleShape,
+            ))
+        }
+
     }
 }
 
@@ -625,9 +625,18 @@ private fun NameEditorial(
                 color = lerp(colors.surfaceContainerLow, accent, 0.045f),
                 border = BorderStroke(1.dp, accent.copy(alpha = 0.22f)),
             ) {
-                // Keep the artwork visible with the keyboard up, and preserve
-                // its identity throughout the interrupted keystroke morphs.
-                SoundprintArt(name, Modifier.fillMaxWidth().height(waveHeight).padding(8.dp), reduceMotion = reduceMotion)
+                Box {
+                    SoundprintArt(name, Modifier.fillMaxWidth().height(waveHeight).padding(8.dp), reduceMotion = reduceMotion)
+                    if (name.isNotBlank()) Surface(
+                        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+                        shape = CircleShape, color = colors.surface,
+                    ) {
+                        Text(name.trim(), Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelLarge, color = colors.onSurface,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+
             }
         }
     }
@@ -815,9 +824,8 @@ private fun WelcomeTrack(cue: OnboardingWelcomeCueController, song: Song?, enabl
 
 /** The illustration is the hero, not a separate card. Compact windows remain scrollable. */
 @Composable
-private fun WelcomeEditorial(reduceMotion: Boolean, animateIdle: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    val accent = LocalDesignTokens.current.brandAccent(colors.background)
+private fun WelcomeEditorial(reduceMotion: Boolean, appearanceEnabled: Boolean) {
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val largeText = LocalDensity.current.fontScale >= 1.3f
         val compact = maxHeight < 420.dp || maxWidth > maxHeight || largeText
@@ -827,17 +835,10 @@ private fun WelcomeEditorial(reduceMotion: Boolean, animateIdle: Boolean) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 20.dp, Alignment.CenterVertically),
         ) {
+            RecordSleeve(reduceMotion, Modifier.fillMaxWidth().height(portraitSize * .83f))
             WelcomeHeadline()
-            Box(Modifier.size(portraitSize), contentAlignment = Alignment.Center) {
-                // Soft accent lighting keeps the original mascot the focal point.
-                if (!LocalDesignTokens.current.disableBlur) Box(Modifier.fillMaxSize().background(
-                    Brush.radialGradient(listOf(accent.copy(alpha = 0.12f), Color.Transparent)),
-                    CircleShape,
-                ))
-                Mascot(false, reduceMotion, Modifier.fillMaxSize(), animateIdle,
-                    alignment = Alignment.BottomCenter, contentScale = ContentScale.Fit)
-            }
-            OnboardingAppearanceControl(enabled = animateIdle)
+
+            OnboardingAppearanceControl(enabled = appearanceEnabled)
         }
     }
 }
@@ -850,7 +851,7 @@ private fun OnboardingAppearanceControl(enabled: Boolean) {
     val tokens = LocalDesignTokens.current
     val haptics = rememberHaptics()
     var open by rememberSaveable { mutableStateOf(false) }
-    TextButton(enabled = enabled, onClick = { haptics.play(Haptic.Tap); open = true }) {
+    OutlinedButton(enabled = enabled, onClick = { haptics.play(Haptic.Tap); open = true }) {
         Text(stringResource(R.string.taste_appearance, style.label))
     }
     if (open && enabled) AlertDialog(
@@ -937,7 +938,7 @@ private fun TermsEditorial(
         ) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Mascot(true, reduceMotion, Modifier.size(72.dp))
+                RecordSleeve(reduceMotion, Modifier.size(104.dp, 72.dp))
                 Text(stringResource(R.string.soundprint_terms_title),
                     style = editorialHeading(32, 38, weight = FontWeight.SemiBold),
                     textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
@@ -1004,52 +1005,62 @@ private fun TermsEditorial(
 }
 
 @Composable
-private fun Mascot(
-    terms: Boolean,
-    reduceMotion: Boolean,
-    modifier: Modifier = Modifier,
-    animateIdle: Boolean = false,
-    alignment: Alignment = Alignment.Center,
-    contentScale: ContentScale = ContentScale.Fit,
-) {
-    val reveal = remember(terms) { Animatable(if (reduceMotion) 1f else 0f) }
-    LaunchedEffect(reduceMotion, terms) {
-        if (reduceMotion) reveal.snapTo(1f)
-        else reveal.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+private fun RecordSleeve(reduceMotion: Boolean, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val accent = LocalDesignTokens.current.brandAccent(colors.background)
+    val reveal = remember(reduceMotion) { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(reduceMotion) {
+        if (!reduceMotion) reveal.animateTo(1f, tween(760, easing = FastOutSlowInEasing))
     }
-    val idle = remember(terms) { Animatable(0f) }
-    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
-    val foreground = moe.susil.sonora.ui.rememberIsForeground()
-    LaunchedEffect(animateIdle, reduceMotion, lightweightMotion, foreground) {
-        if (reduceMotion || lightweightMotion || !foreground || !animateIdle) {
-            idle.snapTo(0f)
-        } else {
-            while (true) {
-                idle.animateTo(1f, tween(2200, easing = FastOutSlowInEasing))
-                idle.animateTo(0f, tween(2200, easing = FastOutSlowInEasing))
+    Box(modifier, contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val side = minOf(size.width / 1.56f, size.height * .88f)
+            val disc = Offset(center.x + side * (.25f - .45f * (1f - reveal.value)), center.y)
+            val radius = side * .48f
+            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .21f), Color.Transparent),
+                center, side * .78f), side * .78f)
+            drawCircle(Brush.sweepGradient(listOf(Color(0xFF16151C), Color(0xFF494650),
+                Color(0xFF101015), Color(0xFF211F28), Color(0xFF514C59), Color(0xFF16151C)), disc), radius, disc)
+            repeat(22) { ring ->
+                drawCircle(Color.White.copy(alpha = if (ring % 5 == 0) .22f else .09f),
+                    radius * (.37f + ring * .029f), disc, style = Stroke(.7.dp.toPx()))
+            }
+            drawCircle(accent, radius * .34f, disc)
+            drawCircle(Color.Black, radius * .045f, disc)
+        }
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val side = minOf(maxWidth / 1.56f, maxHeight * .88f)
+            Box(Modifier.size(side).graphicsLayer {
+                translationX = -side.toPx() * .23f
+                rotationZ = -6f
+                shape = RoundedCornerShape(10.dp)
+                shadowElevation = 8.dp.toPx()
+                clip = true
+            }.background(Brush.verticalGradient(listOf(Color(0xFF251B49),
+                lerp(Color(0xFFDA527C), accent, .36f), Color(0xFFFFBC78)))),
+                contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val w = size.width
+                    drawCircle(Color(0xFFFFE3AF), w * .22f, Offset(w * .61f, w * .46f))
+                    repeat(5) { layer ->
+                        val y = w * (.52f + layer * .09f)
+                        val bend = w * (if (layer % 2 == 0) .19f else -.17f)
+                        val ridge = Path().apply {
+                            moveTo(0f, y)
+                            cubicTo(w * .32f, y - bend, w * .68f, y + bend, w, y - .08f * w)
+                            lineTo(w, w)
+                            lineTo(0f, w)
+                            close()
+                        }
+                        drawPath(ridge, lerp(Color(0xFFC25474), Color(0xFF16132F), layer / 4f))
+                    }
+                }
+                Image(sharedPainter(Res.drawable.ic_sonora_logo), null,
+                    Modifier.align(Alignment.TopStart).padding(side * .075f).size(side * .16f),
+                    colorFilter = ColorFilter.tint(Color.White))
             }
         }
     }
-    val sheet = ImageBitmap.imageResource(R.drawable.sonora_soundprint_mascot)
-    val portrait = remember(sheet, terms) {
-        val width = sheet.width / 2
-        BitmapPainter(
-            image = sheet,
-            srcOffset = IntOffset(if (terms) width else 0, 0),
-            srcSize = IntSize(width, sheet.height),
-        )
-    }
-    Image(portrait, stringResource(if (terms) R.string.soundprint_mascot_terms else R.string.soundprint_mascot_welcome),
-        modifier = modifier.graphicsLayer {
-            val progress = reveal.value
-            alpha = progress
-            translationY = 12.dp.toPx() * (1f - progress) - 2.dp.toPx() * idle.value
-            scaleX = 0.98f + progress * 0.02f
-            scaleY = scaleX * (1f + idle.value * 0.005f)
-        },
-        alignment = alignment,
-        contentScale = contentScale,
-    )
 }
 
 @Composable
@@ -1111,7 +1122,7 @@ internal fun WelcomeCueContinuation(onStop: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(LocalDesignTokens.current.chromeRadius),
+        shape = if (LocalDesignTokens.current.isBrutalist) RoundedCornerShape(0.dp) else CircleShape,
         color = colors.surfaceContainer,
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
     ) {
