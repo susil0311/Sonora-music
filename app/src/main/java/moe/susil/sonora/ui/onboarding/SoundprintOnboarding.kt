@@ -684,7 +684,7 @@ private fun MusicSignInStep(signedIn: Boolean, account: moe.susil.sonora.data.mo
                 model = account?.thumbnailUrl, contentDescription = null,
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
-        listOf(R.string.setup_library, R.string.setup_home, R.string.setup_account_help).forEach { line ->
+        listOf(R.string.setup_sign_in_library_benefit, R.string.setup_sign_in_home_benefit, R.string.setup_account_help).forEach { line ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = accent)
