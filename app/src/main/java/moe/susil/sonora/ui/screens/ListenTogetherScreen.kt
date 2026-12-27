@@ -23,6 +23,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.BorderStroke
@@ -571,11 +574,11 @@ fun ListenTogetherScreen(
                         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             CircularProgressIndicator(Modifier.size(32.dp))
-                            Text(if (state.local) "Connecting to nearby room" else "Connecting to online room", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                            Text(if (state.local) stringResource(R.string.room_ui_connecting_near) else stringResource(R.string.room_ui_connecting_remote), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center)
-                            Text(if (state.local) "Keep both devices on the same network and confirm the pairing code when asked." else "Getting your music and listeners ready.",
+                            Text(if (state.local) stringResource(R.string.room_ui_pair_help) else stringResource(R.string.room_ui_preparing),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                            TextButton(onClick = { scope.launch { ListenTogether.leaveParty() } }) { Text("Cancel") }
+                            TextButton(onClick = { scope.launch { ListenTogether.leaveParty() } }) { Text(stringResource(R.string.cancel)) }
                         }
                     }
                 } else {
@@ -631,8 +634,8 @@ fun ListenTogetherScreen(
                         Surface(shape = RoundedCornerShape(MidnightTokens.cardRadius), color = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 7.dp)) {
                             Column {
-                                TextButton(onClick = { extrasOpen = !extrasOpen }, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
-                                    Text("More room options", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                TextButton(onClick = { haptic.play(Haptic.Tap); extrasOpen = !extrasOpen }, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+                                    Text(stringResource(R.string.room_ui_more), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                                     Icon(if (extrasOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
                                 }
                                 if (extrasOpen) {
@@ -651,13 +654,13 @@ fun ListenTogetherScreen(
                         Text(stringResource(R.string.listen_together_leave), color = MaterialTheme.colorScheme.error)
                     }
                     if (leaveConfirm) AlertDialog(onDismissRequest = { leaveConfirm = false },
-                        title = { Text(if (state.local && state.you?.isHost == true) "End this nearby room?" else "Leave the room?") },
+                        title = { Text(if (state.local && state.you?.isHost == true) stringResource(R.string.room_ui_end_title) else stringResource(R.string.room_ui_leave_title)) },
                         text = { Text(if (state.local && state.you?.isHost == true)
-                            "This ends the room for everyone. Use More room options to hand off hosting instead."
-                            else "You will stop listening with this room. You can join again when invited.") },
+                            stringResource(R.string.room_ui_end_hint)
+                            else stringResource(R.string.room_ui_leave_hint)) },
                         confirmButton = { TextButton(onClick = { leaveConfirm = false; sheet = null; scope.launch { ListenTogether.leaveParty() } }) {
-                            Text(if (state.local && state.you?.isHost == true) "End room" else "Leave", color = MaterialTheme.colorScheme.error)
-                        } }, dismissButton = { TextButton(onClick = { leaveConfirm = false }) { Text("Cancel") } })
+                            Text(if (state.local && state.you?.isHost == true) stringResource(R.string.room_ui_end) else stringResource(R.string.room_ui_leave), color = MaterialTheme.colorScheme.error)
+                        } }, dismissButton = { TextButton(onClick = { leaveConfirm = false }) { Text(stringResource(R.string.cancel)) } })
 
                 }
 
@@ -674,7 +677,7 @@ fun ListenTogetherScreen(
                             "Nearby room ended or join declined.", "Nearby pairing cancelled.",
                             "Nearby join declined or room full.", "Nearby host stopped.",
                             "Nearby host is no longer reachable.", "Hosting transferred to another listener." -> raw
-                            else -> "The nearby connection was interrupted. Check your shared Wi-Fi or hotspot and try again."
+                            else -> stringResource(R.string.room_ui_interrupted)
                         }
                     } else raw
                 })?.let { message ->
@@ -689,10 +692,10 @@ fun ListenTogetherScreen(
 
             if (signedIn && !state.inParty && !nearby) {
                 val statusText = when (serverStatus.health) {
-                    ListenTogether.Health.ONLINE -> "Ready for online rooms"
-                    ListenTogether.Health.CHECKING -> "Checking connection…"
-                    ListenTogether.Health.OFFLINE -> "Online rooms unavailable"
-                    ListenTogether.Health.UNKNOWN -> "Check connection"
+                    ListenTogether.Health.ONLINE -> stringResource(R.string.room_ui_online)
+                    ListenTogether.Health.CHECKING -> stringResource(R.string.room_ui_checking)
+                    ListenTogether.Health.OFFLINE -> stringResource(R.string.room_ui_offline)
+                    ListenTogether.Health.UNKNOWN -> stringResource(R.string.room_ui_unknown)
                 }
                 Surface(shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.chromeRadius),
                     color = if (tokens.isBrutalist) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow,
@@ -707,20 +710,22 @@ fun ListenTogetherScreen(
                                         else tokens.brutalistMint(MaterialTheme.colorScheme.background)
                                     } else MaterialTheme.colorScheme.primary
                                  } else MaterialTheme.colorScheme.outline, CircleShape))
-                            Text(statusText, Modifier.weight(1f).padding(start = 9.dp),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(statusText, Modifier.weight(1f).padding(start = 9.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (serverStatus.health == ListenTogether.Health.OFFLINE)
+                                    MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                             TextButton(onClick = { ListenTogether.refreshServerHealth(showChecking = true) },
-                                enabled = serverStatus.health != ListenTogether.Health.CHECKING) { Text("Refresh") }
+                                enabled = serverStatus.health != ListenTogether.Health.CHECKING) { Text(stringResource(R.string.room_ui_refresh)) }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
-                        TextButton(onClick = { advancedServer = !advancedServer }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Advanced settings", Modifier.weight(1f))
+                        TextButton(onClick = { haptic.play(Haptic.Tap); advancedServer = !advancedServer }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.room_ui_advanced), Modifier.weight(1f))
                             Icon(if (advancedServer) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
                         }
                         if (advancedServer) {
                             ServerHealthRow(serverStatus, onRecheck = { ListenTogether.refreshServerHealth(showChecking = true) })
                             SettingsRow(icon = SfIcons.Dns, title = stringResource(R.string.listen_together_custom_server),
-                                subtitle = if (customServer.isBlank()) "Sonora default server" else "Custom server configured",
+                                subtitle = if (customServer.isBlank()) stringResource(R.string.room_ui_default_server) else stringResource(R.string.room_ui_custom_server),
                                 enabled = !busy, onClick = onEditServer)
                         }
                     }
@@ -734,6 +739,7 @@ fun ListenTogetherScreen(
 
 @Composable
 private fun ListenModePicker(nearby: Boolean, enabled: Boolean, select: (Boolean) -> Unit) {
+    val feedback = rememberHaptics()
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val accent = if (tokens.isBrutalist) {
@@ -755,7 +761,7 @@ private fun ListenModePicker(nearby: Boolean, enabled: Boolean, select: (Boolean
                     color = if (active) { if (tokens.isBrutalist) colors.outline else accent.copy(alpha = 0.42f) } else Color.Transparent,
                     shape = shape,
                 )
-                .selectable(selected = active, enabled = enabled, role = Role.Tab, onClick = { select(local) })
+                .selectable(selected = active, enabled = enabled, role = Role.Tab, onClick = { if (!active) { feedback.play(Haptic.Select); select(local) } })
                 .padding(horizontal = 10.dp, vertical = 11.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -765,9 +771,9 @@ private fun ListenModePicker(nearby: Boolean, enabled: Boolean, select: (Boolean
                     Text(stringResource(if (local) R.string.party_nearby else R.string.party_online),
                         style = MaterialTheme.typography.titleMedium, fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
                         color = if (active && tokens.isBrutalist) selectedInk else colors.onSurface, modifier = Modifier.weight(1f))
-                    if (active) Icon(Icons.Rounded.CheckCircle, "Selected", Modifier.size(16.dp), tint = selectedInk)
+                    if (active) Icon(Icons.Rounded.CheckCircle, null, Modifier.size(16.dp), tint = selectedInk)
                 }
-                Text(if (local) "Same Wi-Fi or hotspot" else "Friends anywhere",
+                Text(if (local) stringResource(R.string.room_ui_nearby_hint) else stringResource(R.string.room_ui_online_hint),
                     style = MaterialTheme.typography.labelSmall, color = if (active && tokens.isBrutalist) selectedInk.copy(alpha = 0.85f) else colors.onSurfaceVariant, maxLines = 2)
             }
         }
@@ -1056,9 +1062,15 @@ private fun InAParty(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.canSyncPlayback && state.maxMembers > maxOf(2, state.members.size)) { Text("−", color = MaterialTheme.colorScheme.onSurface) }
+                    TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.canSyncPlayback && state.maxMembers > maxOf(2, state.members.size)) {
+                            val label = stringResource(R.string.room_ui_decrease)
+                            Text("−", modifier = Modifier.semantics { contentDescription = label })
+                        }
                     Text("${state.maxMembers}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
-                    TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.canSyncPlayback && state.maxMembers < 10) { Text("+", color = MaterialTheme.colorScheme.onSurface) }
+                    TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.canSyncPlayback && state.maxMembers < 10) {
+                            val label = stringResource(R.string.room_ui_increase)
+                            Text("+", modifier = Modifier.semantics { contentDescription = label })
+                        }
                 }
                 RowDivider()
                 SettingsRow(

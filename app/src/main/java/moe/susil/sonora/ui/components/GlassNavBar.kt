@@ -378,7 +378,7 @@ private fun GlassNowPlaying(
         lineHeight = if (isInline) 16.sp else 18.sp,
         letterSpacing = ACCESSORY_ARTIST_TRACKING,
     )
-    val glyphSlot = if (isInline) 40.dp else MidnightTokens.miniPlayerControlSize
+    val glyphSlot = if (isInline) 44.dp else MidnightTokens.miniPlayerControlSize
     val glyphSize = if (isInline) 24.dp else EXPANDED_GLYPH_SIZE
     val artSize = if (isInline) ACCESSORY_ART_SIZE else MidnightTokens.miniPlayerArtworkSize
     val artCorner = if (isInline) ACCESSORY_ART_CORNER else MidnightTokens.thumbnailRadius
@@ -439,7 +439,7 @@ private fun GlassNowPlaying(
             val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
             val artWidth by animateDpAsState(
                 targetValue = if (showsPicture && !VideoThumbnails.square) artSize * (16f / 9f) else artSize,
-                animationSpec = if (reduceAnimation || !animationsActive) snap() else tween(if (lightweightMotion) 120 else 180),
+                animationSpec = if (reduceAnimation || lightweightMotion || !animationsActive) snap() else tween(180),
                 label = "glassMiniArtWidth",
             )
             val tokens = LocalDesignTokens.current

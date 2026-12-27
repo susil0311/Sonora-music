@@ -2315,7 +2315,7 @@ internal fun LyricsPanel(
                 val swell by animateFloatAsState(
                     targetValue = if (isActive) 1f else 0f,
                     animationSpec = if (!active) snap() else tween(
-                        durationMillis = lyricFollowDuration(reduceDecorativeMotion, if (isActive) 400 else 350),
+                        durationMillis = lyricFollowDuration(reduceDecorativeMotion, if (isActive) 320 else 260),
                         easing = LYRIC_EASING,
                     ),
                     label = "gapSwell",
@@ -2442,7 +2442,7 @@ internal fun LyricsPanel(
                 // light going down as the next one's comes up.
                 val glow by animateFloatAsState(
                     targetValue = if (isActive && glowing && active && !browsing && !reduceMotion) GLOW_ALPHA else 0f,
-                    animationSpec = if (browsing || reduceDecorativeMotion || !active) snap() else tween(durationMillis = 420),
+                    animationSpec = if (browsing || reduceDecorativeMotion || !active) snap() else tween(durationMillis = 300, easing = LYRIC_EASING),
                     label = "lyricGlow",
                 )
                 // No width held back for the swell any more: nothing draws past

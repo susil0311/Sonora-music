@@ -2,4 +2,32 @@
 <resources>
     <string name="room_queue_empty">Nothing up next yet. Pick something good ♡</string>
     <string name="room_queue_syncing">Getting the queue ready…</string>
+    <string name="room_ui_connecting_near">Connecting to nearby room</string>
+    <string name="room_ui_connecting_remote">Connecting to online room</string>
+    <string name="room_ui_pair_help">Keep both devices on the same network and confirm the pairing code when asked.</string>
+    <string name="room_ui_preparing">Getting your music and listeners ready.</string>
+    <string name="room_ui_more">More room options</string>
+    <string name="room_ui_end_title">End this nearby room?</string>
+    <string name="room_ui_leave_title">Leave the room?</string>
+    <string name="room_ui_end_hint">This ends the room for everyone. Use More room options to hand off hosting instead.</string>
+    <string name="room_ui_leave_hint">You will stop listening with this room. You can join again when invited.</string>
+    <string name="room_ui_end">End room</string>
+    <string name="room_ui_leave">Leave</string>
+    <string name="room_ui_online">Ready for online rooms</string>
+    <string name="room_ui_checking">Checking connection…</string>
+    <string name="room_ui_offline">Online rooms unavailable</string>
+    <string name="room_ui_unknown">Check connection</string>
+    <string name="room_ui_refresh">Refresh</string>
+    <string name="room_ui_advanced">Advanced settings</string>
+    <string name="room_ui_default_server">Sonora default server</string>
+    <string name="room_ui_custom_server">Custom server configured</string>
+    <string name="room_ui_nearby_hint">Same Wi-Fi or hotspot</string>
+    <string name="room_ui_online_hint">Friends anywhere</string>
+    <string name="room_ui_interrupted">The nearby connection was interrupted. Check your shared Wi-Fi or hotspot and try again.</string>
+    <string name="room_ui_decrease">Decrease room capacity</string>
+    <string name="room_ui_increase">Increase room capacity</string>
+    <string name="room_ui_title">Listen from anywhere</string>
+    <string name="room_ui_body">Play the same music with friends, wherever they are. Share a queue, chat and discover songs together.</string>
+    <string name="room_ui_login">Sign in to YouTube Music to create or join an online room.</string>
+    <string name="room_ui_join">Join with a room code</string>
 </resources>

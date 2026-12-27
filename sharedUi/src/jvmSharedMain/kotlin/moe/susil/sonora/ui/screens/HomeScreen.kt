@@ -1005,8 +1005,8 @@ private fun HomeGreeting(
 ) {
     val paperStyle = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
     val greetingStyle = MaterialTheme.typography.headlineMedium.copy(
-        fontSize = if (paperStyle) 27.sp else 24.sp,
-        lineHeight = if (paperStyle) 34.sp else 30.sp,
+        fontSize = if (paperStyle) 27.sp else 26.sp,
+        lineHeight = if (paperStyle) 34.sp else 32.sp,
         fontFamily = if (paperStyle) MaterialTheme.typography.headlineMedium.fontFamily
             else family ?: MaterialTheme.typography.headlineMedium.fontFamily,
         fontWeight = if (paperStyle) FontWeight.ExtraBold else if (family == null) FontWeight.Bold else FontWeight.Medium,
@@ -1061,7 +1061,7 @@ private fun HomeGreeting(
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
-            .padding(top = 8.dp, bottom = 10.dp),
+            .padding(top = 12.dp, bottom = 14.dp),
     ) {
         val maxWidthPx = constraints.maxWidth
         val resolvedName = resolveHomeGreetingName(greetingName) { full ->
@@ -1074,6 +1074,7 @@ private fun HomeGreeting(
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 text = styledGreeting(resolvedName),
+                modifier = Modifier.semantics { heading() },
                 style = greetingStyle,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
@@ -1081,7 +1082,7 @@ private fun HomeGreeting(
             )
             if ((LocalHomeDisplay.current and 8) == 0) Text(
                 text = line,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 19.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1108,7 +1109,7 @@ internal fun SectionHeader(
     val baseTitleStyle = if (large) largeSectionTitleStyle() else MaterialTheme.typography.titleMedium
     Row(
         modifier = Modifier
-            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
+            .padding(horizontal = PAGE_GUTTER, vertical = if (large) 12.dp else 8.dp)
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1351,9 +1352,15 @@ internal fun Shelf(
         SectionHeader(shelf.title, shelf.subtitle, large = largeHeader)
         val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
         val cardKeys = remember(shelf.items) { shelfCardKeys(shelf.items) }
+        val compactArt = (LocalHomeDisplay.current and 2) != 0
+        val artScale = when {
+            compactArt -> .82f
+            largeHeader -> 1.06f
+            else -> 1f
+        }
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compactArt) 10.dp else 14.dp),
         ) {
             leadingCard?.let { card -> item(key = "leading") { card() } }
             items(
@@ -1365,7 +1372,7 @@ internal fun Shelf(
                 val isCurrent = isCurrentItem(item)
                 if (shelf.layout == ShelfLayout.VIDEO) {
                     VideoShelfCard(
-                        modifier = Modifier.width(if ((LocalHomeDisplay.current and 2) != 0) VIDEO_CARD_WIDTH * 0.82f else VIDEO_CARD_WIDTH),
+                        modifier = Modifier.width(VIDEO_CARD_WIDTH * artScale),
                         item = item,
                         onClick = { onItemClick(item) },
                         onLongPress = onItemLongPress?.let { { it(item) } },
@@ -1375,7 +1382,7 @@ internal fun Shelf(
                 } else {
                     ShelfCard(
                         item = item,
-                        modifier = Modifier.width(if ((LocalHomeDisplay.current and 2) != 0) SHELF_CARD_WIDTH * 0.82f else SHELF_CARD_WIDTH),
+                        modifier = Modifier.width(SHELF_CARD_WIDTH * artScale),
                         onClick = { onItemClick(item) },
                         onLongPress = onItemLongPress?.let { { it(item) } },
                         isCurrent = isCurrent,

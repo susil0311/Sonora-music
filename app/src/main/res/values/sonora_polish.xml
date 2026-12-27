@@ -13,4 +13,7 @@
     <string name="polish_youtube_accounts">YouTube Music accounts</string>
     <string name="polish_youtube_status">YouTube Music · %1$s</string>
     <string name="polish_youtube_signin_help">Connect your Google account to access your YouTube Music library, playlists and likes.</string>
+    <string name="polish_studio_title">Sound Studio</string>
+    <string name="polish_studio_summary">Presets, effects and sound modules</string>
+    <string name="polish_open_aura">Open your Aura and sharing options</string>
 </resources>

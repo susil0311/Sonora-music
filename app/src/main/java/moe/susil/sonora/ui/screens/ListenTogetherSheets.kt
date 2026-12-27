@@ -262,14 +262,14 @@ internal fun PartyLanding(
                 if (avatarUrl != null && signedIn) ListenTogetherAvatar(url = avatarUrl, size = 42.dp)
             }
             Text(
-                "Listen from anywhere",
+                stringResource(R.string.room_ui_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = if (tokens.isBrutalist) FontWeight.ExtraBold else FontWeight.SemiBold,
                 color = colors.onSurface,
             )
-            Text("Play the same music with friends, wherever they are. Share a queue, chat and discover songs together.",
+            Text(stringResource(R.string.room_ui_body),
                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            if (!signedIn) Text("Sign in to YouTube Music to create or join an online room.",
+            if (!signedIn) Text(stringResource(R.string.room_ui_login),
                 color = colors.onSurface, style = MaterialTheme.typography.bodySmall)
         }
         val btnShape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.chromeRadius)
@@ -286,7 +286,7 @@ internal fun PartyLanding(
                 androidx.compose.material3.ButtonDefaults.buttonColors()
             },
             border = if (tokens.isBrutalist) androidx.compose.foundation.BorderStroke(tokens.borderWidth, colors.outline) else null,
-            modifier = Modifier.fillMaxWidth().then(if (tokens.isBrutalist) Modifier.heightIn(min = 52.dp) else Modifier.height(52.dp)),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
             Icon(if (signedIn) Icons.Rounded.GroupAdd else Icons.Rounded.Person, null, Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
@@ -309,10 +309,10 @@ internal fun PartyLanding(
                 androidx.compose.material3.ButtonDefaults.outlinedButtonColors()
             },
             border = if (tokens.isBrutalist) androidx.compose.foundation.BorderStroke(tokens.borderWidth, colors.outline) else androidx.compose.material3.ButtonDefaults.outlinedButtonBorder(enabled),
-            modifier = Modifier.fillMaxWidth().then(if (tokens.isBrutalist) Modifier.heightIn(min = 50.dp) else Modifier.height(50.dp)),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
         ) {
             Text(
-                "Join with a room code",
+                stringResource(R.string.room_ui_join),
                 Modifier.weight(1f),
                 fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
             )
@@ -448,7 +448,7 @@ internal fun CreatePartySheet(
             onClick = onCreate,
             enabled = enabled && !busy,
             shape = RoundedCornerShape(MidnightTokens.chromeRadius),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
             Text(
                 text = stringResource(
@@ -528,7 +528,7 @@ internal fun JoinPartySheet(
             onClick = onSubmit,
             enabled = enabled && !busy && code.length == ListenTogether.CODE_LENGTH,
             shape = RoundedCornerShape(MidnightTokens.chromeRadius),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
             Text(
                 text = stringResource(
@@ -688,7 +688,7 @@ internal fun JoinConfirmSheet(
             onClick = onJoin,
             enabled = !busy && !preview.isFull,
             shape = RoundedCornerShape(MidnightTokens.chromeRadius),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
             Text(
                 text = stringResource(
@@ -792,7 +792,7 @@ internal fun InviteSheet(
         Button(
             onClick = { haptics.play(Haptic.Tap); onShareLink() },
             shape = RoundedCornerShape(MidnightTokens.chromeRadius),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
             Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))

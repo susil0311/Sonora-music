@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import moe.susil.sonora.ui.haptics.Haptic
+import moe.susil.sonora.ui.haptics.rememberHaptics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -225,7 +228,10 @@ fun SearchScreen(
         resultRows.firstNotNullOfOrNull { it as? SearchResult.TopTrack }
     }
     val isCurrentRow = remember(tracks, currentSong) { playingRowMatcher(tracks, currentSong) }
-    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val reduceMotion by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val lightweight by moe.susil.sonora.ui.player.PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
+    val reduced = reduceMotion || lightweight
+    val suggestionFeedback = rememberHaptics()
     // Only a deliberate drag dismisses the keyboard; resetting or restoring
     // the list position on a query change must not steal typing focus.
     LaunchedEffect(listState, focusManager, keyboardController) {
@@ -322,13 +328,15 @@ fun SearchScreen(
                 suggesting -> {
                     searchSuggestions(
                         suggestions = suggestions,
+                        reduced = reduced,
                         // Picking one is done typing, so the keyboard comes down
                         // with it and the results get the whole screen.
                         onClick = { term ->
+                            suggestionFeedback.play(Haptic.Select)
                             onSuggestionClick(term)
                             focusManager.clearFocus()
                         },
-                        onFill = onQueryChange,
+                        onFill = { term -> suggestionFeedback.play(Haptic.Tap); onQueryChange(term) },
                     )
                     if (showTypeahead) {
                         searchTypeaheadDropdown(
@@ -361,6 +369,7 @@ fun SearchScreen(
                     } else {
                         recentSearches(
                             history = history,
+                            reduced = reduced,
                             currentSong = currentSong,
                             isPlaying = isPlaying,
                             onClick = { entity ->
@@ -760,6 +769,13 @@ private fun TopResultCard(
     }
 }
 
+internal fun searchCompletions(suggestions: List<String>): List<String> {
+    val exact = suggestions.firstOrNull()?.trim().orEmpty()
+    return suggestions.asSequence().drop(1).map { it.trim() }
+        .filter { it.isNotEmpty() && !it.equals(exact, ignoreCase = true) }
+        .distinctBy { it.lowercase() }.take(3).toList()
+}
+
 /**
  * What YouTube would complete the half-typed query to, in place of the results
  * while it is being typed.
@@ -770,6 +786,7 @@ private fun TopResultCard(
  * past.
  */
 private fun LazyListScope.searchSuggestions(
+    reduced: Boolean,
     suggestions: List<String>,
     onClick: (String) -> Unit,
     onFill: (String) -> Unit,
@@ -778,15 +795,15 @@ private fun LazyListScope.searchSuggestions(
     // row. It keeps the gap under the field stable even when that row changes
     // its text or icon treatment.
     item(key = "suggestions:top-inset") { Spacer(Modifier.height(8.dp)) }
-    // Skip the echo of the typed text (element 0) — it's already visible in
-    // the search field itself — and cap at N so the list stays compact above
-    // the playable-media cards.
-    itemsIndexed(suggestions.drop(1).take(3), key = { _, term -> "suggest:$term" }) { _, term ->
+    val exact = suggestions.firstOrNull()?.trim().orEmpty()
+    if (exact.isNotEmpty()) item(key = "suggestions:query") {
+        SuggestionRow(term = exact, isQueryAction = true, onFill = null, onClick = { onClick(exact) })
+    }
+    val choices = searchCompletions(suggestions)
+    itemsIndexed(choices, key = { _, term -> "suggest:$term" }) { _, term ->
         SuggestionRow(
-            term = term,
-            isQueryAction = false,
-            onFill = { onFill(term) },
-            onClick = { onClick(term) },
+            term = term, isQueryAction = false, onFill = { onFill(term) }, onClick = { onClick(term) },
+            modifier = if (reduced) Modifier else Modifier.animateItem(placementSpec = null),
         )
     }
 }
@@ -803,9 +820,10 @@ private fun SuggestionRow(
     isQueryAction: Boolean,
     onFill: (() -> Unit)?,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier.heightIn(min = 52.dp)
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(
@@ -829,6 +847,7 @@ private fun SuggestionRow(
             // the otherwise duplicated wording read as intentional.
             text = if (isQueryAction) """${stringResource(Res.string.search)} "$term"""" else term,
             style = MaterialTheme.typography.titleMedium,
+            fontWeight = if (isQueryAction) FontWeight.SemiBold else FontWeight.Normal,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -986,6 +1005,7 @@ private fun TypeaheadSongRow(
  * blank search page isn't just a sentence any more.
  */
 private fun LazyListScope.recentSearches(
+    reduced: Boolean,
     history: List<SearchHistoryEntity>,
     currentSong: Song?,
     isPlaying: Boolean,
@@ -1011,7 +1031,7 @@ private fun LazyListScope.recentSearches(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
-                    .clickable(onClick = onClear)
+                    .heightIn(min = 48.dp).clickable(onClick = onClear)
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1028,15 +1048,17 @@ private fun LazyListScope.recentSearches(
         // be queued without interrupting what's playing. The ids an old build
         // saved as raw queries ("q:…") have no track behind them.
         val song = entity.toSong()
-        RecentSearchEntityRow(
-            entity = entity,
-            isCurrent = entity.entityType == EntityType.TRACK && entity.id == currentSong?.videoId,
-            isPlaying = isPlaying,
-            onClick = { onClick(entity) },
-            onLongPress = song?.let { { onSongLongPress(it) } },
-            onRemove = { onRemove(entity) },
-            onSwipeToQueue = song?.let { { onSongSwipe(it) } },
-        )
+        Box(if (reduced) Modifier else Modifier.animateItem()) {
+            RecentSearchEntityRow(
+                entity = entity,
+                isCurrent = entity.entityType == EntityType.TRACK && entity.id == currentSong?.videoId,
+                isPlaying = isPlaying,
+                onClick = { onClick(entity) },
+                onLongPress = song?.let { { onSongLongPress(it) } },
+                onRemove = { onRemove(entity) },
+                onSwipeToQueue = song?.let { { onSongSwipe(it) } },
+            )
+        }
     }
 }
 
@@ -1063,7 +1085,7 @@ private fun LazyListScope.recentAddonSearches(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
-                    .clickable(onClick = onClear)
+                    .heightIn(min = 48.dp).clickable(onClick = onClear)
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {

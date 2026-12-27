@@ -288,7 +288,7 @@ fun IosMenuQuickActions(content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 76.dp)
+            .heightIn(min = 80.dp)
             .height(IntrinsicSize.Min)
             .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -329,8 +329,9 @@ fun RowScope.IosMenuQuickAction(
         Spacer(Modifier.height(6.dp))
         Text(
             text = label,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             color = color,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             lineHeight = 15.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 2,
@@ -385,8 +386,8 @@ fun IosMenuRow(
                     Modifier
                 },
             )
-            .heightIn(min = 48.dp)
-            .padding(start = 12.dp, end = 14.dp, top = 11.dp, bottom = 11.dp),
+            .heightIn(min = 52.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {

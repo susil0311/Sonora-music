@@ -1109,15 +1109,16 @@ private fun AuraBadge(name: String, taste: MusicTaste, reduce: Boolean) {
 }
 
 @Composable
-private fun AuraPass(
+internal fun AuraPass(
     name: String, portrait: String?, reduce: Boolean, silverDefault: Boolean, modifier: Modifier = Modifier,
+    onOpen: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val taste by MusicTastePreferences.state.collectAsStateWithLifecycle()
     val samples = remember(name, taste) { auraSamples(soundprintSamples(name.ifBlank { "Sonora" }), taste) }
     val orb = remember(samples) { AuraOrb(samples) }
     val listener = name.trim().ifBlank { stringResource(R.string.pass_name_placeholder) }
-    val caption = stringResource(R.string.echo_forming)
+    val caption = stringResource(if (onOpen == null) R.string.echo_forming else R.string.polish_listener_profile)
     val tagline = stringResource(R.string.echo_tagline)
     val detail = remember(taste) {
         (taste.languages.map { it.label } + taste.artists.take(2).map { it.name }).joinToString("  /  ")
@@ -1134,10 +1135,12 @@ private fun AuraPass(
         }
     }
     val label = stringResource(R.string.soundprint_signature_label)
-    val switch = stringResource(R.string.aura_change_finish)
+    val switch = stringResource(if (onOpen == null) R.string.aura_change_finish else R.string.polish_open_aura)
     Box(modifier.fillMaxWidth().aspectRatio(AURA_ASPECT).clip(RoundedCornerShape(24.dp))
         .semantics { contentDescription = "$label, $listener, $detail" }
-        .clickable(onClickLabel = switch) { silver = !silver }) {
+        .clickable(onClickLabel = switch) {
+            if (onOpen != null) onOpen() else silver = !silver
+        }) {
         // Isolate text and metal texture from the animated canvas.
         Canvas(Modifier.matchParentSize().graphicsLayer { }) {
             drawIntoCanvas {

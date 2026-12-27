@@ -1079,7 +1079,7 @@ fun MessageState(
             Text(message, style = MaterialTheme.typography.bodyLarge,
                 color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             if (actionLabel != null && onAction != null) {
-                Button(onClick = onAction, shape = tokens.chromeShape) {
+                Button(onClick = onAction, shape = tokens.chromeShape, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(actionLabel)
                 }
             }

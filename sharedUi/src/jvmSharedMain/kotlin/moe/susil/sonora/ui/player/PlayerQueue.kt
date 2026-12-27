@@ -20,6 +20,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -1289,15 +1290,23 @@ private fun QueueAddAllButton(locked: Boolean, interactive: Boolean, onClick: ()
 
 @Composable
 private fun QueueClearButton(style: TextStyle, locked: Boolean, onClear: () -> Unit, modifier: Modifier, interactive: Boolean) {
-    Text(
-        text = stringResource(Res.string.clear),
-        style = style,
-        color = Color.White.copy(alpha = if (locked) 0.25f else 0.75f),
-        modifier = modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .clickable(enabled = !locked && interactive, onClick = onClear)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-    )
+    val feedback = rememberHaptics()
+    Box(
+        modifier = modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(percent = 50))
+            .clickable(enabled = !locked && interactive, role = Role.Button) {
+                feedback.play(Haptic.Tap)
+                onClear()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(Res.string.clear), style = style, fontWeight = FontWeight.SemiBold,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            color = Color.White.copy(alpha = if (locked) .38f else .94f),
+            modifier = Modifier.background(Color.White.copy(alpha = if (locked) .04f else .12f),
+                RoundedCornerShape(percent = 50)).padding(horizontal = 12.dp, vertical = 7.dp),
+        )
+    }
 }
 
 @Composable
@@ -1712,7 +1721,9 @@ private fun InlineQueueRow(
             // nothing reads as the app having missed it.
             .then(
                 if (!interactive) Modifier
-                else if (selectionChecked != null) Modifier.clickable(enabled = !locked, onClick = onClick)
+                else if (selectionChecked != null) Modifier.toggleable(
+                    value = selectionChecked, enabled = !locked, role = Role.Checkbox, onValueChange = { onClick() },
+                )
                 else Modifier.longPressMenuClickable(enabled = !locked, onClick = onClick, onLongClick = onLongPress),
             )
             .padding(horizontal = if (industrial) 8.dp else 0.dp, vertical = 6.dp),
@@ -1721,7 +1732,7 @@ private fun InlineQueueRow(
         if (selectionChecked != null) {
             Checkbox(
                 checked = selectionChecked,
-                onCheckedChange = { onClick() },
+                onCheckedChange = null,
                 enabled = !locked && interactive,
                 modifier = Modifier.size(32.dp),
                 // The album-driven player stays dark even when the app is light.

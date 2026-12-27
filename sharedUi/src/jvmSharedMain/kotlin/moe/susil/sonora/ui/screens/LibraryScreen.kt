@@ -690,7 +690,7 @@ fun LibraryGridPage(
     onUseCustomOrder: (() -> Unit)? = null,
     onEditCustomOrder: (() -> Unit)? = null,
 ) {
-    var draftPins by remember(shelf.title, playlistScope) { mutableStateOf<List<String>?>(null) }
+    var draftPins by rememberSaveable(shelf.title, playlistScope) { mutableStateOf<List<String>?>(null) }
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val librarySort by AppUi.host.librarySort.collectAsStateWithLifecycle()
     val playlists = shelf.title.trim().equals(PLAYLISTS, ignoreCase = true)
@@ -744,7 +744,7 @@ fun LibraryGridPage(
                         onUseCustomOrder = onUseCustomOrder,
                         onEditCustomOrder = onEditCustomOrder,
                         onManagePins = if (manageAvailable) {
-                            { query = ""; draftPins = pinnedPlaylists }
+                            { query = ""; draftPins = ArrayList(pinnedPlaylists) }
                         } else null,
                         modifier = Modifier.padding(horizontal = if (gridView) 0.dp else PAGE_GUTTER),
                     )
@@ -909,20 +909,25 @@ private fun LibrarySortViewRow(
     onManagePins: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val controlsHaptics = rememberHaptics()
     var menuOpen by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Box {
             Row(verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                    .clickable(enabled = onSortChange != null || onManagePins != null) { menuOpen = true }
+                    .heightIn(min = 48.dp)
+                    .clickable(enabled = onSortChange != null || onManagePins != null, role = Role.Button) {
+                        controlsHaptics.play(Haptic.Tap)
+                        menuOpen = true
+                    }
                     .padding(vertical = 6.dp, horizontal = 2.dp)) {
                 Icon(Icons.Rounded.SwapVert, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(if (custom && customOrderLabel.isNotBlank()) customOrderLabel else sort.libraryPageLabel(),
                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 160.dp))
+                    modifier = Modifier.widthIn(max = 140.dp))
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 LibrarySort.entries.forEach { option ->
@@ -948,7 +953,12 @@ private fun LibrarySortViewRow(
         if (onToggleView != null) Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                .clickable(role = Role.Button, onClick = onToggleView)
+                .size(48.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable(role = Role.Button) {
+                    controlsHaptics.play(Haptic.Select)
+                    onToggleView()
+                }
                 .padding(vertical = 6.dp, horizontal = 2.dp),
         ) {
             Icon(if (gridView) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,

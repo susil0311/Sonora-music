@@ -257,7 +257,7 @@ private val FULL_BLEED_TITLE_OVERLAP = 44.dp
 
 /** Shuffle and Add to Library either side of the release page's Play pill. */
 private val RELEASE_SIDE_BUTTON = 50.dp
-private val RELEASE_ACTION_GAP = 14.dp
+private val RELEASE_ACTION_GAP = 10.dp
 
 /** Past this the Play pill stops growing, so a tablet doesn't get a bar. */
 private val RELEASE_ACTIONS_MAX_WIDTH = 420.dp
@@ -666,11 +666,12 @@ fun DetailScreen(
                 ) {
             item(key = "header") {
                 if (isArtist) {
-                    ArtistHeader(page = page, palette = palette, artHeight = artHeight, appleArt = appleArt, signature = signature)
+                    ArtistHeader(page = page, palette = palette, artHeight = artHeight, appleArt = appleArt, signature = signature, motion = !reduced && !lightweightMotion)
                 } else {
                     ReleaseHeader(
                         page = artPage,
                         canPlay = playable.isNotEmpty(),
+                        motion = !reduced && !lightweightMotion,
                         palette = palette,
                         sleeveSize = sleeveSize,
                         fullBleed = fullBleedSleeve,
@@ -879,7 +880,12 @@ fun DetailScreen(
                     // already the largest thing on the page — numbers replace
                     // duplicate artwork there.
                     val numbered = page.type == BrowseType.ALBUM
-                    if (isPlaylist && state.data.isEmpty()) {
+                    if (page.type == BrowseType.ALBUM && state.data.isEmpty()) {
+                            item(key = "empty-album") {
+                                MessageState(stringResource(R.string.no_tracks_here),
+                                    actionLabel = stringResource(R.string.retry), onAction = onRetry)
+                            }
+                        } else if (isPlaylist && state.data.isEmpty()) {
                         item(key = "empty-playlist") {
                             MessageState(if (memeMode()) MemeCopy.EMPTY_PLAYLIST else voiceText(VoiceLine.NO_TRACKS_HERE, stringResource(R.string.no_tracks_here)))
                         }
@@ -1093,6 +1099,7 @@ fun DetailScreen(
  */
 @Composable
 private fun ReleaseHeader(
+    motion: Boolean,
     canPlay: Boolean,
     page: DetailPage,
     palette: ArtworkPalette,
@@ -1122,6 +1129,12 @@ private fun ReleaseHeader(
     // A placeholder is a sleeve or it is nothing, as on the player: blown out
     // to the page's width it would only tint the top of the screen.
     val bleed = fullBleed && page.thumbnailUrl != null && !artFailed
+    var loaded by remember(page.thumbnailUrl) { mutableStateOf(false) }
+    val sleeveAlpha = animateFloatAsState(
+        targetValue = if (loaded) 1f else 0f,
+        animationSpec = if (motion && loaded) tween(180) else androidx.compose.animation.core.snap(),
+        label = "releaseCover",
+    )
 
     Column(
         modifier = Modifier
@@ -1149,7 +1162,10 @@ private fun ReleaseHeader(
                     model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    onState = { artFailed = it is AsyncImagePainter.State.Error },
+                    onState = {
+                        artFailed = it is AsyncImagePainter.State.Error
+                        loaded = it is AsyncImagePainter.State.Success
+                    },
                     modifier = Modifier
                         .matchParentSize()
                         // The mask below erases part of what this layer drew,
@@ -1158,7 +1174,7 @@ private fun ReleaseHeader(
                             compositingStrategy = CompositingStrategy.Offscreen
                             // Hand off to the clip so its dissolve reveals the
                             // page colour, not the still sleeve underneath.
-                            alpha = 1f - canvasCover
+                            alpha = (1f - canvasCover) * sleeveAlpha.value
                         }
                         .drawWithContent {
                             drawContent()
@@ -1225,8 +1241,11 @@ private fun ReleaseHeader(
                 model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                onState = { artFailed = it is AsyncImagePainter.State.Error },
-                modifier = Modifier.matchParentSize(),
+                onState = {
+                        artFailed = it is AsyncImagePainter.State.Error
+                        loaded = it is AsyncImagePainter.State.Success
+                    },
+                modifier = Modifier.matchParentSize().graphicsLayer { alpha = sleeveAlpha.value },
             )
             // Animated cover art, inside the same frame. Paused when scrolled
             // away, during scroll, or under Reduce Animations.
@@ -1268,6 +1287,7 @@ private fun ReleaseHeader(
                         } else {
                             m.clip(RoundedCornerShape(MidnightTokens.thumbnailRadius))
                                 .clickable { onArtistClick(id, artist.artist) }
+                                .padding(vertical = 6.dp, horizontal = 8.dp)
                         }
                     },
             )
@@ -1752,6 +1772,7 @@ internal fun List<Song>.matching(query: String): List<IndexedValue<Song>> {
  */
 @Composable
 private fun ArtistHeader(
+    motion: Boolean,
     page: DetailPage,
     palette: ArtworkPalette,
     artHeight: Dp,
@@ -1777,6 +1798,11 @@ private fun ArtistHeader(
         // of an Apple logo is a few hundred KB the CDN may still be resizing — the
         // name stands in for it, so the header is never left with nothing in it.
         var logoShown by remember(imageUrl) { mutableStateOf(false) }
+        val identityAlpha = animateFloatAsState(
+            targetValue = if (logoShown) 1f else 0f,
+            animationSpec = if (motion && logoShown) tween(200) else androidx.compose.animation.core.snap(),
+            label = "artistIdentity",
+        )
         if (imageUrl != null) {
             val context = LocalPlatformContext.current
             var attempt by remember(imageUrl) { mutableIntStateOf(0) }
@@ -1821,7 +1847,7 @@ private fun ArtistHeader(
             val sizeFactor = if (isSignature) SIGNATURE_SCALE else 1f
             val maxLogoHeight = artHeight * ARTIST_LOGO_MAX_HEIGHT * sizeFactor
             Column(
-                modifier = Modifier.align(Alignment.BottomCenter),
+                modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = identityAlpha.value },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
             AsyncImage(
@@ -1862,7 +1888,7 @@ private fun ArtistHeader(
             }
             }
         }
-        if (!logoShown) Text(
+        if (!logoShown || identityAlpha.value < 1f) Text(
             text = page.title,
             style = MaterialTheme.typography.displayLarge,
             color = palette.onBackground,
@@ -1871,6 +1897,8 @@ private fun ArtistHeader(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .graphicsLayer { alpha = 1f - identityAlpha.value }
+                .semantics { heading() }
                 // Bottom is half the top inset — the stats pills (or, absent
                 // those, the action row) sit closer under the name than the
                 // name sits under the artwork.
@@ -1910,9 +1938,11 @@ private fun PageBackground(
     )
     // Not under a canvas: a still blurred over the foot of a moving clip would
     // freeze the bottom of the video into the wrong picture.
-    val softenFoot = canvas == null && !reduceDynamicBlur &&
+    val lowMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val softenFoot = canvas == null && !reduceDynamicBlur && !lowMotion &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val art = heroUrl ?: page.thumbnailUrl.artworkAt(HEADER_ART_PX)
+    var failedHero by remember(page.browseId, heroUrl) { mutableStateOf(false) }
+    val art = heroUrl?.takeUnless { failedHero || it.isBlank() } ?: page.thumbnailUrl.artworkAt(HEADER_ART_PX)
     val artHeightPx = with(LocalDensity.current) { artHeight.toPx() }
     val artVisible by remember(listState, artHeightPx) {
         derivedStateOf {
@@ -1934,6 +1964,7 @@ private fun PageBackground(
                 model = art,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onError = { if (art == heroUrl) failedHero = true },
                 modifier = Modifier
                     .matchParentSize()
                     .background(palette.elevated),
@@ -1984,8 +2015,8 @@ private fun PageBackground(
                     .background(
                         Brush.verticalGradient(
                             0.45f to Color.Transparent,
-                            0.65f to palette.wash.copy(alpha = 0.30f),
-                            0.82f to palette.wash.copy(alpha = 0.72f),
+                            0.65f to palette.wash.copy(alpha = 0.36f),
+                            0.82f to palette.wash.copy(alpha = 0.78f),
                             0.94f to palette.wash.copy(alpha = 0.95f),
                             1.00f to palette.wash,
                         ),

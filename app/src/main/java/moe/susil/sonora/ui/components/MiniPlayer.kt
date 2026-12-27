@@ -281,7 +281,7 @@ internal fun Modifier.miniPlayerGestures(
                     initialValue = from,
                     targetValue = 0f,
                     animationSpec = spring(
-                        dampingRatio = 0.65f,
+                        dampingRatio = 0.86f,
                         stiffness = Spring.StiffnessMediumLow,
                     ),
                 ) { value, _ -> lift.floatValue = value }
@@ -418,7 +418,7 @@ fun MiniPlayer(
             val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
             val artWidth by animateDpAsState(
                 targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else MidnightTokens.miniPlayerArtworkSize,
-                animationSpec = if (reduceAnimation || !animationsActive) snap() else tween(if (lightweightMotion) 120 else 180),
+                animationSpec = if (reduceAnimation || lightweightMotion || !animationsActive) snap() else tween(180),
                 label = "miniArtWidth",
             )
             Box(

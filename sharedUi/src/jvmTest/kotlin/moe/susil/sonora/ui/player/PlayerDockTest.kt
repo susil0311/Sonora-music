@@ -5,6 +5,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerDockTest {
+    @Test fun overdragStaysAtTheNearestArtworkEndpoint() {
+        assertEquals(0f, dockGrowth(-.1f), 0f)
+        assertEquals(1f, dockGrowth(1.1f), 0f)
+    }
+
     @Test fun growthKeepsBothEndpointsAndNeverOvershoots() {
         assertEquals(0f, dockGrowth(0f), 0f)
         assertEquals(1f, dockGrowth(1f), 0f)

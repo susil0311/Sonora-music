@@ -1898,7 +1898,7 @@ fun NowPlayingScreen(
     )
     val spotifyChromeAlpha by animateFloatAsState(
         targetValue = if (!spotifyCanvasPresentation || spotifyCanvasControlsOpen) 1f else 0f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        animationSpec = if (reduceMotion || lightweightMotion) snap() else tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "spotifyCanvasChrome",
     )
     // How tall that banner is, worked out down in the layout where the sleeve's
@@ -2584,7 +2584,7 @@ fun NowPlayingScreen(
                     panelOpen && blurAvailable && !landscapeClipLive -> 1f
                     else -> 0f
                 },
-                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                animationSpec = if (reduceMotion || lightweightMotion) snap() else tween(durationMillis = 360, easing = FastOutSlowInEasing),
                 label = "landscapeArtworkBackdropCrossfade",
             )
 

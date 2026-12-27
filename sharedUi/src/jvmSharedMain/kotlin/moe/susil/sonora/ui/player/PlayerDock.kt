@@ -126,4 +126,8 @@ val LocalPlayerDock = staticCompositionLocalOf<PlayerDock?> { null }
 
 // Ease the initial growth without delaying the sheet under the finger.
 // The slope returns to 1 at full size, preserving the existing landing.
-internal fun dockGrowth(t: Float): Float = t * t * (2f - t)
+internal fun dockGrowth(t: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    // Pick up the sleeve earlier without moving ahead of the drag.
+    return x - x * (1f - x) * (1f - x) * (1f - .5f * x)
+}

@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
@@ -92,13 +93,14 @@ fun ShimmerBox(modifier: Modifier = Modifier, shape: Shape = BlockShape) {
                 // other, which leaves a beat of flat grey between passes rather
                 // than a highlight permanently parked somewhere on the block.
                 val band = (size.width * 0.5f).coerceAtLeast(1f)
-                val startX = -band + sweep.value * (size.width + band * 2)
-                val brush = Brush.horizontalGradient(
-                    colors = listOf(base, highlight, base),
-                    startX = startX,
-                    endX = startX + band,
-                )
-                onDrawBehind { drawRect(brush) }
+                val brush = Brush.horizontalGradient(listOf(base, highlight, base), 0f, band)
+                val strip = androidx.compose.ui.geometry.Size(band, size.height)
+                onDrawBehind {
+                    drawRect(base)
+                    translate(left = -band + sweep.value * (size.width + band * 2)) {
+                        drawRect(brush, size = strip)
+                    }
+                }
             },
     )
 }

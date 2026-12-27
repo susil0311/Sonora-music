@@ -649,7 +649,7 @@ fun SettingsScreen(
                 val shadowColor = tokens.shadowColor(heroColors.background)
                 val accent = tokens.brandAccent(heroColors.surfaceContainerLow)
                 val heroBorder = if (tokens.isBrutalist) heroColors.outline else heroColors.outlineVariant.copy(alpha = 0.65f)
-                val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
+                val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn && it.isNotBlank() }
                 val displayName = account?.name?.takeIf { signedIn && it.isNotBlank() }
                     ?: stringResource(if (signedIn) R.string.connected else R.string.not_signed_in)
                 val spotifyConnected by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
@@ -669,7 +669,11 @@ fun SettingsScreen(
                             } else mod
                         }
                         .clip(heroShape)
-                        .background(heroColors.surfaceContainerLow)
+                        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                listOf(if (tokens.isBrutalist) heroColors.surfaceContainerLow else
+                                    androidx.compose.ui.graphics.lerp(heroColors.surfaceContainerLow, accent, .08f),
+                                    heroColors.surfaceContainerLow),
+                            ))
                         .border(tokens.borderWidth, heroBorder, heroShape)
                         .clickable(onClick = onAccountScrobbling)
                         .padding(14.dp),
@@ -681,12 +685,12 @@ fun SettingsScreen(
                                 model = avatarUrl,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(42.dp).clip(CircleShape),
+                                modifier = Modifier.size(46.dp).clip(CircleShape),
                             )
                         } else {
                             Box(
                                 Modifier
-                                    .size(42.dp)
+                                    .size(46.dp)
                                     .background(accent.copy(alpha = 0.16f), if (tokens.isBrutalist) pillShape else CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -837,8 +841,16 @@ fun SettingsScreen(
                 }
                 val soundprintTitle = stringResource(R.string.soundprint_signature_label)
                 val soundprintSubtitle = stringResource(R.string.soundprint_card_settings_subtitle)
-                row(soundprintTitle, soundprintSubtitle, "echo", "soundprint", "share", "identity", "listening mix") {
-                    SettingsRow(
+                row(soundprintTitle, soundprintSubtitle, "aura", "echo", "soundprint", "share", "identity", "listening mix") {
+                    if (!searching && section == null && nickname.isNotBlank()) {
+                        val quiet by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+                        val light by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+                        moe.susil.sonora.ui.onboarding.AuraPass(
+                            name = nickname, portrait = null, reduce = quiet || light,
+                            silverDefault = false, modifier = Modifier.padding(12.dp),
+                            onOpen = { showingSoundprint = true },
+                        )
+                    } else SettingsRow(
                         icon = SfIcons.Waves,
                         title = soundprintTitle,
                         subtitle = soundprintSubtitle,
@@ -1195,11 +1207,13 @@ fun SettingsScreen(
             // Dolby or Dirac panel has something Sonora cannot reproduce and
             // keeps its row — but one level in, at the foot of the equaliser
             // screen, rather than as a second equaliser entry alongside ours.
-            row("Sound Studio", "effects", "DSP", "modules") {
+            val studioTitle = stringResource(R.string.polish_studio_title)
+            val studioSummary = stringResource(R.string.polish_studio_summary)
+            row(studioTitle, studioSummary, "Sound Studio", "presets", "effects", "DSP", "modules", "audio") {
                 SettingsRow(
                     icon = SfIcons.Tune,
-                    title = "Sound Studio",
-                    subtitle = "Presets, effects and sound modules",
+                    title = studioTitle,
+                    subtitle = studioSummary,
                     onClick = { showStudio = true },
                 )
             }

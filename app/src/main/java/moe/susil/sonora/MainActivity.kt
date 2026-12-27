@@ -519,10 +519,9 @@ class MainActivity : AppCompatActivity() {
         val greeting = getPreferences(MODE_PRIVATE)
         val newTask = greeting.getInt("greetingTask", -1) != taskId
         val seed = greeting.getInt("greetingSeed", 0) + if (newTask) 1 else 0
-        val hour = if (newTask) java.time.LocalTime.now().hour else greeting.getInt("greetingHour", 0)
         if (newTask) {
             greeting.edit().putInt("greetingTask", taskId)
-                .putInt("greetingSeed", seed).putInt("greetingHour", hour).apply()
+                .putInt("greetingSeed", seed).apply()
         }
         setContent {
             LaunchedEffect(Unit) {
@@ -598,7 +597,6 @@ class MainActivity : AppCompatActivity() {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     SonoraApp(
                         homeGreetingSeed = seed,
-                        homeGreetingHour = hour,
                         darkTheme = darkTheme,
                         windowWidth = maxWidth,
                         windowHeight = maxHeight,
@@ -662,7 +660,6 @@ class MainActivity : AppCompatActivity() {
 @Composable
 private fun SonoraApp(
     homeGreetingSeed: Int,
-    homeGreetingHour: Int,
     darkTheme: Boolean,
     /** The width of the window this is laid out in — see the call site. */
     windowWidth: Dp,
@@ -741,6 +738,15 @@ private fun SonoraApp(
     // The Top Picks and mood artwork loop forever; nobody sees it with the
     // app in the background or Now Playing pulled up over the page.
     val appForeground = moe.susil.sonora.ui.rememberIsForeground()
+    // Keep the wording stable per task, but follow local time after resume or a time-zone change.
+    var homeGreetingHour by remember { mutableIntStateOf(java.time.LocalTime.now().hour) }
+    LaunchedEffect(appForeground) {
+        if (!appForeground) return@LaunchedEffect
+        while (true) {
+            homeGreetingHour = java.time.LocalTime.now().hour
+            delay(60_000L - System.currentTimeMillis() % 60_000L)
+        }
+    }
     val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val artworkMotion = appForeground && !showNowPlaying && !reducePlayerMotion && !lightweightMotion
     // Top Picks turns over each hour; coming back to the app after a
