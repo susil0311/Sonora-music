@@ -30,6 +30,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import moe.susil.sonora.data.home.DialEntry
 import moe.susil.sonora.data.home.SpeedDial
 import moe.susil.sonora.data.home.dialId
@@ -83,6 +86,7 @@ fun HomeDialSection(
     isPlaying: Boolean = false,
     modifier: Modifier = Modifier,
     reduceMotion: Boolean = false,
+    cachedPortrait: (String) -> String? = { null },
     portraitLookup: (suspend (String) -> String?)? = null,
 ) {
     if (!data.showSpeedDial && data.artists.isEmpty()) return
@@ -137,7 +141,7 @@ fun HomeDialSection(
                                                     DialTrackCard(
                                                         entry = entry,
                                                         artist = artistsPage,
-                                                        portraitLookup = portraitLookup,
+                                                        cachedPortrait = cachedPortrait, portraitLookup = portraitLookup,
                                                         current = entry.item.videoId != null && entry.item.videoId == currentId,
                                                         isPlaying = isPlaying,
                                                         newBadgeLabel = newBadgeLabel,
@@ -187,6 +191,7 @@ fun HomeDialSection(
 private fun DialTrackCard(
     entry: DialEntry,
     artist: Boolean,
+    cachedPortrait: (String) -> String?,
     portraitLookup: (suspend (String) -> String?)?,
     current: Boolean,
     isPlaying: Boolean,
@@ -227,18 +232,20 @@ private fun DialTrackCard(
     ) {
         val id = entry.item.browseId
         val original = entry.item.thumbnailUrl?.takeIf { it.isNotBlank() }
-        var model by remember(id, original) { mutableStateOf(original?.artworkAt(CARD_ART_PX)) }
+        var fallback by remember(id, original, artist) {
+            mutableStateOf(if (artist && id != null) cachedPortrait(id) else null)
+        }
         var failed by remember(id, original) { mutableStateOf(false) }
         LaunchedEffect(id, original, failed) {
-            if (artist && id != null && portraitLookup != null && (original == null || failed)) {
-                delay(240)
-                model = portraitLookup(id) ?: original
+            if (artist && id != null && portraitLookup != null && fallback == null && (original == null || failed)) {
+                fallback = portraitLookup(id)
             }
         }
+        val model = rememberTileArtwork(fallback ?: original)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (artist) Text(entry.item.title.take(1).uppercase(), style = MaterialTheme.typography.headlineLarge)
             else Icon(Icons.Rounded.MusicNote, null, tint = colors.onSurfaceVariant)
-            AsyncImage(model = model, contentDescription = null, onError = { failed = true },
+            if (model != null) AsyncImage(model = model, contentDescription = null, onError = { failed = true },
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             if (!tokens.isBrutalist) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                 0f to Color.Transparent, 0.52f to Color.Transparent, 1f to Color.Black.copy(alpha = .83f))))
@@ -289,7 +296,7 @@ private fun DialActionCard(label: String, icon: ImageVector, onClick: () -> Unit
                 covers.chunked(2).forEach { pair ->
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         pair.forEach { entry ->
-                            AsyncImage(model = entry.item.thumbnailUrl.artworkAt(CARD_ART_PX), contentDescription = null,
+                            AsyncImage(model = rememberTileArtwork(entry.item.thumbnailUrl), contentDescription = null,
                                 contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
                         }
                     }
@@ -351,5 +358,18 @@ private fun LuckyTile(label: String, pool: List<ShelfItem>, open: (ShelfItem) ->
                 drawCircle(ink.copy(alpha = if (i in dots) .98f else .08f), unit * .34f, center)
             }
         }
+    }
+}
+
+/** Keep the same decoded size and memory key across grid layouts and navigation. */
+@Composable
+fun rememberTileArtwork(url: String?): ImageRequest? {
+    val context = LocalPlatformContext.current
+    return remember(context, url) {
+        val source = url?.takeIf { it.isNotBlank() }.artworkAt(CARD_ART_PX) ?: return@remember null
+        val key = "sonora:tile:320:$source"
+        ImageRequest.Builder(context).data(source).size(320, 320)
+            .memoryCacheKey(key).placeholderMemoryCacheKey(key)
+            .crossfade(false).build()
     }
 }

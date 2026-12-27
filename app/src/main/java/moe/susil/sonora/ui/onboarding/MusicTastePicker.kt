@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import moe.susil.sonora.ui.home.rememberTileArtwork
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -158,8 +159,6 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var completedQuery by remember { mutableStateOf("") }
-    val portraitPermits = remember { Semaphore(2) }
-    val portraits = remember { mutableMapOf<String, String?>() }
     val input = query.trim()
     val languages = remember(taste.languages) {
         taste.languages.filter { it != MusicLanguage.OTHER }.sortedBy { it.ordinal }
@@ -389,7 +388,7 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                         placementSpec = spring(dampingRatio = .85f, stiffness = 380f),
                         fadeOutSpec = tween(160),
                     )
-                    ArtistTile(artist, portraits, portraitPermits, selected,
+                    ArtistTile(artist, selected,
                         enabled && (selected || taste.artists.size < MusicTastePreferences.MAX_ARTISTS),
                         motion, reduce, growing.containsKey(artist.id),
                         if (searching) null else reasons[artist.id], english) { toggle(artist) }
@@ -418,28 +417,16 @@ private fun ArtistPickerMessage(message: String, enabled: Boolean, retry: () -> 
 }
 
 @Composable
-private fun ArtistTile(artist: FavouriteArtist, portraits: MutableMap<String, String?>,
-    permits: Semaphore, selected: Boolean, enabled: Boolean, modifier: Modifier,
+private fun ArtistTile(artist: FavouriteArtist, selected: Boolean, enabled: Boolean, modifier: Modifier,
     reduce: Boolean, busy: Boolean, reason: String?, english: Boolean, onToggle: () -> Unit) {
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val accent = tokens.brandAccent(colors.background)
     var portrait by remember(artist.id, artist.artwork) {
-        mutableStateOf(artist.artwork?.takeIf { it.isNotBlank() } ?: portraits[artist.id])
+        mutableStateOf(artist.artwork?.takeIf { it.isNotBlank() } ?: ArtistPortraits.cached(artist.id))
     }
     LaunchedEffect(artist.id, artist.artwork, enabled) {
-        if (!enabled || portrait != null || portraits.containsKey(artist.id)) return@LaunchedEffect
-        delay(350)
-        permits.withPermit {
-            if (!portraits.containsKey(artist.id)) {
-                val page = withTimeoutOrNull(4500L) {
-                    YtMusicRepository.artistLanding(artist.id).getOrNull()
-                } ?: return@withPermit
-                if (portraits.size >= 96) portraits.clear()
-                portraits[artist.id] = page.thumbnailUrl?.takeIf { it.startsWith("https://") }
-            }
-            portrait = portraits[artist.id]
-        }
+        if (enabled && portrait == null) portrait = ArtistPortraits.load(artist.id)
     }
     val scale by animateFloatAsState(if (selected) .9f else 1f,
         animationSpec = if (reduce) snap() else spring(dampingRatio = .55f, stiffness = 420f),
@@ -456,7 +443,7 @@ private fun ArtistTile(artist: FavouriteArtist, portraits: MutableMap<String, St
                 .clip(CircleShape).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
                 Text(artist.name.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)
-                if (portrait != null) AsyncImage(model = portrait, contentDescription = null,
+                if (portrait != null) AsyncImage(model = rememberTileArtwork(portrait), contentDescription = null,
                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
             if (busy && !reduce) CircularProgressIndicator(Modifier.fillMaxSize(),

@@ -1,5 +1,11 @@
 package moe.susil.sonora.data
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
+
 /**
  * The pictures behind the artists in the "Open artist" picker.
  *
@@ -13,7 +19,9 @@ package moe.susil.sonora.data
  * that fails is not, so a later menu can try again.
  */
 object ArtistPortraits {
-    private const val CACHE_SIZE = 64
+    private const val CACHE_SIZE = 192
+    private val permits = Semaphore(4)
+    private val locks = Array(64) { Mutex() }
 
     private val cache = object : LinkedHashMap<String, String?>(CACHE_SIZE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String?>): Boolean =
@@ -31,14 +39,18 @@ object ArtistPortraits {
      * while this is missing.
      */
     suspend fun load(browseId: String): String? {
-        synchronized(cache) {
-            if (cache.containsKey(browseId)) return cache[browseId]
-        }
-        val page = YtMusicRepository.artistLanding(browseId)
-        val url = if (page.isSuccess) page.getOrNull()?.thumbnailUrl else null
-        if (page.isSuccess) {
+        if (browseId.isBlank()) return null
+        // Fixed stripes bound lock storage even during long discovery sessions.
+        return locks[browseId.hashCode() and 63].withLock {
+            synchronized(cache) {
+                if (cache.containsKey(browseId)) return@withLock cache[browseId]
+            }
+            val page = permits.withPermit {
+                withTimeoutOrNull(4500L) { YtMusicRepository.artistLanding(browseId).getOrNull() }
+            } ?: return@withLock null
+            val url = page.thumbnailUrl?.takeIf { it.startsWith("https://") }
             synchronized(cache) { cache[browseId] = url }
+            url
         }
-        return url
     }
 }

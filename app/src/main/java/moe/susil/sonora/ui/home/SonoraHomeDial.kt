@@ -4,7 +4,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.sync.withPermit
+import moe.susil.sonora.data.ArtistPortraits
 import moe.susil.sonora.R
 import moe.susil.sonora.data.YtMusicRepository
 import moe.susil.sonora.data.MusicTastePreferences
@@ -128,24 +128,10 @@ internal fun SonoraHomeDial(
 ) {
     val reduce by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lightweight by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
-    val permits = remember { kotlinx.coroutines.sync.Semaphore(2) }
-    val portraits = remember { mutableMapOf<String, String?>() }
     HomeDialSection(
         reduceMotion = reduce || lightweight,
-        portraitLookup = { id ->
-            permits.withPermit {
-                if (!portraits.containsKey(id)) {
-                    val page = kotlinx.coroutines.withTimeoutOrNull(4500L) {
-                        YtMusicRepository.artistLanding(id).getOrNull()
-                    }
-                    if (page != null) {
-                        if (portraits.size >= 96) portraits.clear()
-                        portraits[id] = page.thumbnailUrl?.takeIf { it.startsWith("https://") }
-                    }
-                }
-                portraits[id]
-            }
-        },
+        cachedPortrait = ArtistPortraits::cached,
+        portraitLookup = ArtistPortraits::load,
         data = data,
         speedDialTitle = moodTitle ?: stringResource(R.string.home_dial_speed_dial),
         artistsTitle = stringResource(R.string.home_dial_artists),
