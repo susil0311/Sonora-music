@@ -1,0 +1,22 @@
+<resources>
+    <string name="card_picture">Add a photo to your Soundprint</string>
+    <string name="card_change">Change photo</string>
+    <string name="card_remove">Remove</string>
+    <string name="card_picture_error">This photo could not be saved. Try another image.</string>
+    <string name="setup_restored">Backup restored. Review your settings before continuing.</string>
+    <string name="setup_restore_failed">Could not restore this file. Check your Sonora backup.</string>
+    <string name="setup_restoring">Restoring backup…</string>
+    <string name="setup_restore">Restore a Sonora backup</string>
+    <string name="setup_replace">Restoring replaces your current preferences and listening history. Choose a trusted Sonora backup to continue. This cannot be undone.</string>
+    <string name="setup_choose_file">Choose backup</string>
+    <string name="setup_frame_hint">Some animations ran slowly. Reducing blur may help. You can change this later in Settings.</string>
+    <string name="setup_less_blur">Reduce dynamic blur</string>
+    <string name="setup_collapse">Hide import options</string>
+    <string name="setup_transfer">Returning or moving music? Restore or import</string>
+    <string name="setup_playlist">Import a playlist</string>
+    <string name="setup_practice">Practise player gestures</string>
+    <string name="setup_swipe_next">Swipe left across the practice card to skip to the next track. Your music keeps playing.</string>
+    <string name="setup_swipe_back">Now swipe right to go back. In the player, this may restart the current song.</string>
+    <string name="setup_swipe_complete">You’ve tried both directions. Your queue is unchanged.</string>
+    <string name="setup_demo_track">Practice track %1$d</string>
+</resources>

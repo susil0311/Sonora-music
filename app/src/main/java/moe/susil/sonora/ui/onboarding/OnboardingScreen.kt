@@ -68,6 +68,7 @@ internal fun rememberOnboardingWelcomeCueController(): OnboardingWelcomeCueContr
 
 @Composable
 internal fun OnboardingScreen(
+    onImportPlaylist: () -> Unit,
     signedIn: Boolean,
     signInActive: Boolean,
     signInAccepted: Boolean,
@@ -83,6 +84,6 @@ internal fun OnboardingScreen(
 ) {
     SoundprintOnboarding(
         signedIn, signInActive, signInAccepted, initialName, reduceMotion, cue,
-        onNameChosen, onSignIn, homeLogoBounds, onFinish, modifier, welcomeSong,
+        onNameChosen, onSignIn, homeLogoBounds, onFinish, modifier, welcomeSong, onImportPlaylist,
     )
 }

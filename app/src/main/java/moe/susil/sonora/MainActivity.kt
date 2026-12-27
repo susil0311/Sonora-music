@@ -954,6 +954,7 @@ private fun SonoraApp(
     var offlinePlaylistTarget by remember { mutableStateOf<Song?>(null) }
     var creatingOfflinePlaylist by remember { mutableStateOf(false) }
     var showSpotifyImportDialog by remember { mutableStateOf(false) }
+    var setupImport by remember { mutableStateOf(false) }
     // Which album or playlist the collection menu is open on, or null when it
     // is shut. One slot for every surface that can open it — the shelves on
     // three tabs, the search rows, the artist page's carousels, the release
@@ -6536,34 +6537,6 @@ private fun SonoraApp(
             )
         }
 
-        if (showSpotifyImportDialog) {
-            BackHandler { showSpotifyImportDialog = false }
-            SpotifyImportAlert(
-                hazeState = hazeState,
-                signedIn = signedIn,
-                onImported = { title, privacy, songs ->
-                    viewModel.createPlaylistWithVideoIds(
-                        title,
-                        privacy,
-                        songs.map { it.videoId },
-                        songs,
-                    ) { browseId, pTitle, savedLocally ->
-                        showQueueNotice(
-                            context.getString(
-                                if (savedLocally && signedIn) R.string.spotify_import_local_fallback
-                                else R.string.spotify_import_done,
-                                pTitle,
-                            ),
-                        )
-                        browseId?.let { id ->
-                            viewModel.openDetail(id, pTitle, "${songs.size} songs", songs.firstOrNull()?.thumbnailUrl)
-                        }
-                    }
-                },
-                onDismiss = { showSpotifyImportDialog = false },
-            )
-        }
-
         // ---- Album / playlist actions ----
         // Opened by holding a card on any tab, or from the release page's own
         // overflow. What a track's long-press menu is to one song, this is to
@@ -6912,6 +6885,7 @@ private fun SonoraApp(
                 exit = if (reduceOnboardingMotion) ExitTransition.None else fadeOut(tween(250)),
             ) {
                 OnboardingScreen(
+                    onImportPlaylist = { setupImport = true; showSpotifyImportDialog = true },
                     signedIn = signedIn,
                     signInActive = webSession?.mode == WebSessionMode.SIGN_IN,
                     signInAccepted = onboardingSignInAccepted,
@@ -6933,6 +6907,38 @@ private fun SonoraApp(
                     },
                 )
             }
+        }
+
+        if (showSpotifyImportDialog) {
+            val importingDuringSetup = setupImport
+            BackHandler { showSpotifyImportDialog = false; setupImport = false }
+            SpotifyImportAlert(
+                hazeState = hazeState,
+                signedIn = signedIn,
+                onImported = { title, privacy, songs ->
+                    viewModel.createPlaylistWithVideoIds(
+                        title,
+                        privacy,
+                        songs.map { it.videoId },
+                        songs,
+                    ) { browseId, pTitle, savedLocally ->
+                        showQueueNotice(
+                            context.getString(
+                                if (savedLocally && signedIn) R.string.spotify_import_local_fallback
+                                else R.string.spotify_import_done,
+                                pTitle,
+                            ),
+                        )
+                        if (importingDuringSetup) {
+                            android.widget.Toast.makeText(context, context.getString(R.string.spotify_import_done, pTitle),
+                                android.widget.Toast.LENGTH_SHORT).show()
+                        } else browseId?.let { id ->
+                            viewModel.openDetail(id, pTitle, "${songs.size} songs", songs.firstOrNull()?.thumbnailUrl)
+                        }
+                    }
+                },
+                onDismiss = { showSpotifyImportDialog = false; setupImport = false },
+            )
         }
 
         // ---- Google sign-in (full screen WebView) ----

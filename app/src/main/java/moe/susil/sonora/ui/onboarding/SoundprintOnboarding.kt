@@ -175,6 +175,7 @@ internal fun SoundprintOnboarding(
     onFinish: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     welcomeSong: Song? = null,
+    onImportPlaylist: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -206,6 +207,9 @@ internal fun SoundprintOnboarding(
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val musicTaste by MusicTastePreferences.state.collectAsStateWithLifecycle()
     val pageState = rememberSaveableStateHolder()
+    val portrait = rememberSetupPortrait()
+    val suggestBlur = rememberBlurAdvice(page == SoundprintPage.WELCOME && !reduceMotion &&
+        lifecycle.isAtLeast(Lifecycle.State.RESUMED) && !LocalDesignTokens.current.disableBlur)
     val brutalist = LocalDesignTokens.current.isBrutalist
 
     fun startCue() {
@@ -411,6 +415,9 @@ internal fun SoundprintOnboarding(
                                     reduceMotion = reduceMotion || lightweightMotion,
                                     onNameChange = { if (page == SoundprintPage.NAME) name = limitOnboardingName(it) },
                                     onDone = { focus.clearFocus() },
+                                    extras = {
+                                        SetupOptions(portrait, suggestBlur, onImportPlaylist)
+                                    },
                                 )
                                 SoundprintPage.LANGUAGES -> MusicLanguagePicker(
                                     enabled = page == SoundprintPage.LANGUAGES && !signInActive,
@@ -420,6 +427,7 @@ internal fun SoundprintOnboarding(
                                 )
                                 SoundprintPage.READY -> ReadyEditorial(
                                     name = chosen.orEmpty(),
+                                    portrait = portrait.value,
                                     signedIn = signedIn,
                                     reduceMotion = reduceMotion || lightweightMotion,
                                     cueStartedAt = if (muted) null else cueStartedAt,
@@ -568,6 +576,7 @@ private fun NameEditorial(
     reduceMotion: Boolean,
     onNameChange: (String) -> Unit,
     onDone: () -> Unit,
+    extras: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val accent = LocalDesignTokens.current.brandAccent(colors.background)
@@ -609,6 +618,7 @@ private fun NameEditorial(
                 ),
             )
             moe.susil.sonora.ui.screens.OnboardingVoicePicker(name, enabled = active)
+            if (active) extras()
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(LocalDesignTokens.current.cardRadius),
@@ -626,6 +636,7 @@ private fun NameEditorial(
 /** The same generative Echo settles into the final card; no extra step or wait. */
 @Composable
 private fun ReadyEditorial(
+    portrait: String?,
     name: String,
     signedIn: Boolean,
     reduceMotion: Boolean,
@@ -699,6 +710,7 @@ private fun ReadyEditorial(
                     Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    SetupPortraitImage(portrait)
                     SoundprintArt(
                         name,
                         Modifier.fillMaxWidth().height(artHeight).graphicsLayer {
@@ -855,7 +867,6 @@ private fun OnboardingAppearanceControl(enabled: Boolean) {
                     }
                 }
                 AppearanceSample()
-                moe.susil.sonora.ui.screens.VoiceSetting()
                 Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ThemeMode.entries.forEach { option ->
