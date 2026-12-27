@@ -1,0 +1,93 @@
+package moe.susil.sonora.data
+
+import kotlinx.coroutines.runBlocking
+import moe.susil.sonora.data.model.ArtistRef
+import moe.susil.sonora.data.model.BrowseItem
+import moe.susil.sonora.data.model.BrowseType
+import moe.susil.sonora.data.model.SearchFilter
+import moe.susil.sonora.data.model.SearchResult
+import moe.susil.sonora.data.model.Song
+import org.junit.Assert.*
+import org.junit.Test
+
+class FavouriteArtistDiscoveryTest {
+    private fun id(n: Int) = "UCartist_test_" + n.toString().padStart(10, '0')
+    private fun artist(n: Int) = FavouriteArtist(id(n), "Artist $n")
+    private fun browse(n: Int, type: BrowseType = BrowseType.ARTIST) = SearchResult.Browse(
+        BrowseItem(id(n), "Artist $n", "", "https://example.test/$n", type),
+    )
+    private fun track(n: Int) = SearchResult.Track(Song(
+        "track$n", "Track", "Artist $n", "https://example.test/album",
+        artists = listOf(ArtistRef("Artist $n", id(n))),
+    ))
+
+    @Test fun selectedLanguagesHaveSeparateRealCatalogueQueries() = runBlocking {
+        val queries = mutableListOf<Pair<String, SearchFilter>>()
+        val tamil = findLanguageArtists(MusicLanguage.TAMIL) { query, filter ->
+            queries += query to filter
+            Result.success(if (filter == SearchFilter.SONGS) (1..12).map { track(it) } else (1..12).map { browse(it) })
+        }.getOrThrow()
+        val english = findLanguageArtists(MusicLanguage.ENGLISH) { query, filter ->
+            queries += query to filter
+            Result.success(if (filter == SearchFilter.SONGS) (21..32).map { track(it) } else (21..32).map { browse(it) })
+        }.getOrThrow()
+        assertEquals(listOf("Tamil popular songs", "Tamil music artists", "English popular songs", "English music artists"), queries.map { it.first })
+        assertEquals(listOf(SearchFilter.SONGS, SearchFilter.ARTISTS, SearchFilter.SONGS, SearchFilter.ARTISTS), queries.map { it.second })
+        assertEquals(listOf(id(1), id(21), id(2), id(22)),
+            wovenArtists(listOf(tamil, english), 4).map { it.id })
+    }
+
+    @Test fun linkedSongCreditsArePrioritizedAndEnrichedWithMatchingPortraits() = runBlocking {
+        val result = findLanguageArtists(MusicLanguage.TAMIL) { _, filter ->
+            if (filter == SearchFilter.ARTISTS) Result.success(listOf(browse(1), browse(2, BrowseType.PLAYLIST)))
+            else Result.success(listOf(track(1), track(3)))
+        }.getOrThrow()
+        assertEquals(listOf(id(1), id(3)), result.map { it.id })
+        assertNotNull(result.first().artwork)
+        assertNull(result.last().artwork) // A track cover is not an artist portrait.
+    }
+
+    @Test fun groupsAreFairAndDuplicatesAppearOnce() {
+        assertEquals(listOf(id(1), id(3), id(2), id(4)),
+            wovenArtists(listOf(listOf(artist(1), artist(2), artist(4)), listOf(artist(3), artist(2))), 4)
+                .map { it.id })
+        assertTrue(wovenArtists(listOf(listOf(artist(1))), 0).isEmpty())
+    }
+
+    @Test fun otherDoesNotInventLanguageOrSendLookup() = runBlocking {
+        var calls = 0
+        val result = findLanguageArtists(MusicLanguage.OTHER) { _, _ ->
+            calls++
+            Result.success(emptyList())
+        }.getOrThrow()
+        assertEquals(0, calls)
+        assertTrue(result.isEmpty())
+    }
+
+    @Test fun oneUnavailableLanguageDoesNotHideOtherSuggestions() {
+        val available = listOf(artist(1), artist(2))
+        assertEquals(available, wovenArtists(listOf(emptyList(), available, emptyList())))
+    }
+
+    @Test fun trackCreditsSurviveAnUnavailableArtistPortraitLookup() = runBlocking {
+        val result = findLanguageArtists(MusicLanguage.MALAYALAM) { _, filter ->
+            if (filter == SearchFilter.SONGS) Result.success(listOf(track(5)))
+            else Result.failure(IllegalStateException("Offline"))
+        }.getOrThrow()
+        assertEquals(listOf(id(5)), result.map { it.id })
+        assertNull(result.single().artwork)
+    }
+
+    @Test fun networkFailureIsNotReportedAsSuccessfulEmptyArtists() = runBlocking {
+        val result = findLanguageArtists(MusicLanguage.ENGLISH) { _, _ ->
+            Result.failure(IllegalStateException("Offline"))
+        }
+        assertTrue(result.isFailure)
+    }
+
+    @Test fun artistRowsRejectNonArtistTypesAndMalformedIds() {
+        val invalid = SearchResult.Browse(BrowseItem("PLfake", "Playlist", "", null, BrowseType.ARTIST))
+        assertEquals(listOf(id(1)), catalogueArtists(listOf(browse(1), browse(1), browse(2, BrowseType.ALBUM), invalid))
+            .map { it.id })
+    }
+}

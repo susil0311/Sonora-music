@@ -2,9 +2,6 @@ package moe.susil.sonora.ui.screens
 
 import android.content.Context
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.border
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -176,6 +173,7 @@ private fun VoicePreviewLine(label: String, message: String) {
 }
 
 /** Preview the same greeting used on the Ready page without saving the draft name. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun OnboardingVoicePicker(name: String, enabled: Boolean) {
     val selected = LocalVoice.current ?: return
@@ -203,41 +201,23 @@ internal fun OnboardingVoicePicker(name: String, enabled: Boolean) {
             textAlign = TextAlign.Center,
             color = accent,
         )
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val optionWidth = 54.dp + 114.dp * LocalDensity.current.fontScale
-            val columns = if (maxWidth < optionWidth * 2 + 8.dp) 1 else 2
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Voice.entries.chunked(columns).forEach { options ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        options.forEach { option ->
-                            val chosen = selected == option
-                            Row(
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                    .clip(tokens.fieldShape)
-                                    .border(if (chosen) 2.dp else 1.dp,
-                                        if (chosen) accent else colors.outlineVariant, tokens.fieldShape)
-                                    .selectable(
-                                        selected = chosen,
-                                        enabled = enabled,
-                                        role = Role.RadioButton,
-                                        onClick = {
-                                            focus.clearFocus()
-                                            if (!chosen) {
-                                                haptics.play(Haptic.Select)
-                                                VoicePreferences.select(context, option)
-                                            }
-                                        },
-                                    ).padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                RadioButton(selected = chosen, enabled = enabled, onClick = null,
-                                    colors = RadioButtonDefaults.colors(selectedColor = accent))
-                                Text(stringResource(option.label), style = MaterialTheme.typography.labelLarge)
-                            }
+        FlowRow(
+            Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Voice.entries.forEach { option ->
+                FilterChip(
+                    selected = selected == option, enabled = enabled, shape = tokens.fieldShape,
+                    onClick = {
+                        focus.clearFocus()
+                        if (selected != option) {
+                            haptics.play(Haptic.Select)
+                            VoicePreferences.select(context, option)
                         }
-                    }
-                }
+                    },
+                    label = { Text(stringResource(option.label)) },
+                )
             }
         }
         Text(stringResource(R.string.voice_change_later), style = MaterialTheme.typography.bodySmall,

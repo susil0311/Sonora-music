@@ -72,7 +72,7 @@ enum class VoiceLine(
         "Welcome to Sonora",
         "Music that feels like you.",
         "Main character mode: on.",
-        "Well, hello, heartbreaker.",
+        "Every great soundtrack starts somewhere.",
     ),
     SOUNDPRINT_WELCOME_BODY(
         "Search for music, build playlists and listen with friends.",
@@ -96,13 +96,25 @@ enum class VoiceLine(
         "Welcome, ~",
         "You’re all set, ~!",
         "DJ ~ has entered the chat.",
-        "Looking cute, ~ ♡",
+        "Your soundtrack is ready, ~ ♡",
     ),
     SOUNDPRINT_READY_BODY(
         "Your Echo changes as you listen.",
         "Your Echo grows with every song you play.",
         "Your listening stats are about to become lore.",
         "A little more you with every song. Your Echo grows with every play. ♡",
+    ),
+    TASTE_LANGUAGES_TITLE(
+        "Choose your music languages",
+        "What languages are on repeat?",
+        "What language is your aux cable speaking?",
+        "What languages have your heart?",
+    ),
+    TASTE_ARTISTS_TITLE(
+        "Choose favourite artists",
+        "Who is on your playlist?",
+        "Who owns your queue?",
+        "Which artists make your heart sing?",
     ),
     SOUNDPRINT_CARD_ONBOARDING_HINT(
         "Find your Echo in Settings.",

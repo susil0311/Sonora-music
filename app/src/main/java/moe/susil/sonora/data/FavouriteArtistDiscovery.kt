@@ -1,0 +1,91 @@
+package moe.susil.sonora.data
+
+import kotlinx.coroutines.withTimeoutOrNull
+import moe.susil.sonora.data.model.BrowseType
+import moe.susil.sonora.data.model.SearchFilter
+import moe.susil.sonora.data.model.SearchResult
+import java.util.concurrent.ConcurrentHashMap
+
+internal fun catalogueArtists(rows: List<SearchResult>): List<FavouriteArtist> =
+    rows.mapNotNull { result ->
+        val item = (result as? SearchResult.Browse)?.item ?: return@mapNotNull null
+        if (item.type != BrowseType.ARTIST) return@mapNotNull null
+        FavouriteArtist(item.browseId, item.title.trim(), item.thumbnailUrl)
+            .takeIf(MusicTastePreferences::valid)
+    }.distinctBy { it.id }
+
+/** Use linked, credited artists from real catalogue tracks as a fallback.
+ * Never present a track's album cover as an artist portrait. */
+internal fun creditedArtists(rows: List<SearchResult>): List<FavouriteArtist> =
+    rows.flatMap { row ->
+        val song = when (row) {
+            is SearchResult.Track -> row.song
+            is SearchResult.TopTrack -> row.song
+            else -> null
+        } ?: return@flatMap emptyList()
+        if (song.isVideo) return@flatMap emptyList()
+        song.artists.mapNotNull { ref ->
+            ref.browseId?.let { id -> FavouriteArtist(id, ref.name.trim()) }
+        }.ifEmpty {
+            listOfNotNull(song.artistId?.let { id ->
+                FavouriteArtist(id, song.artist.substringBefore('•').substringBefore(',').trim())
+            })
+        }
+    }.filter(MusicTastePreferences::valid).distinctBy { it.id }
+
+/** First-page relevance is approximate, but each selected language has its own
+ * catalogue lookup. A round robin gives small language groups visible space. */
+internal fun wovenArtists(groups: List<List<FavouriteArtist>>, limit: Int = 72): List<FavouriteArtist> {
+    if (limit <= 0) return emptyList()
+    val unique = HashSet<String>()
+    val result = ArrayList<FavouriteArtist>(minOf(limit, 72))
+    for (index in 0 until (groups.maxOfOrNull { it.size } ?: 0)) {
+        for (group in groups) {
+            val artist = group.getOrNull(index) ?: continue
+            if (!unique.add(artist.id)) continue
+            result += artist
+            if (result.size == limit) return result
+        }
+    }
+    return result
+}
+
+private const val ARTISTS_PER_LANGUAGE = 12
+
+internal suspend fun findLanguageArtists(
+    language: MusicLanguage,
+    lookup: suspend (String, SearchFilter) -> Result<List<SearchResult>>,
+): Result<List<FavouriteArtist>> {
+    if (language == MusicLanguage.OTHER) return Result.success(emptyList())
+    // Language-specific tracks provide stronger relevance than an artist-name
+    // keyword alone. Use the actual linked credits first, then enrich matching
+    // channel ids with artist portraits and fill remaining slots.
+    val songs = lookup("${language.label} popular songs", SearchFilter.SONGS)
+    val credits = creditedArtists(songs.getOrNull().orEmpty())
+    val named = lookup("${language.label} music artists", SearchFilter.ARTISTS)
+    val portraits = catalogueArtists(named.getOrNull().orEmpty())
+    val byId = portraits.associateBy { it.id }
+    val all = (credits.map { byId[it.id] ?: it } + portraits).distinctBy { it.id }.take(ARTISTS_PER_LANGUAGE)
+    return if (all.isNotEmpty() || (named.isSuccess && songs.isSuccess)) Result.success(all)
+    else Result.failure(named.exceptionOrNull() ?: songs.exceptionOrNull()
+        ?: IllegalStateException("Artist suggestions unavailable"))
+}
+
+/** Small, process-local metadata cache. No persistent profile or playback work. */
+internal object FavouriteArtistDiscovery {
+    private const val TTL_MS = 10 * 60_000L
+    private data class Cached(val time: Long, val artists: List<FavouriteArtist>)
+    private val cache = ConcurrentHashMap<MusicLanguage, Cached>()
+
+    suspend fun forLanguage(language: MusicLanguage): Result<List<FavouriteArtist>> {
+        val now = android.os.SystemClock.elapsedRealtime()
+        cache[language]?.takeIf { now - it.time in 0L until TTL_MS }?.let { return Result.success(it.artists) }
+        return findLanguageArtists(language) { query, filter ->
+            withTimeoutOrNull(4_500L) {
+                YtMusicRepository.searchPage(query, filter, anonymous = true).map { it.rows }
+            } ?: Result.failure(IllegalStateException("Artist lookup timed out"))
+        }.onSuccess { artists ->
+            if (artists.isNotEmpty()) cache[language] = Cached(android.os.SystemClock.elapsedRealtime(), artists)
+        }
+    }
+}

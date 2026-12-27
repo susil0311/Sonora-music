@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -71,7 +73,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import moe.susil.sonora.ui.theme.LocalDesignTokens
+import moe.susil.sonora.ui.theme.DesignStyle
 import moe.susil.sonora.data.MusicTastePreferences
+import moe.susil.sonora.data.MusicTaste
 import moe.susil.sonora.data.model.Song
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,6 +86,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import moe.susil.sonora.R
 import moe.susil.sonora.data.settings.AppSettings
+import moe.susil.sonora.data.settings.ThemeMode
 import moe.susil.sonora.sharedui.resources.Res
 import moe.susil.sonora.sharedui.resources.ic_sonora_logo
 import org.jetbrains.compose.resources.painterResource as sharedPainter
@@ -98,7 +103,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 @Composable
-private fun editorialHeading(size: Int, lineHeight: Int, weight: FontWeight) =
+internal fun editorialHeading(size: Int, lineHeight: Int, weight: FontWeight) =
     if (LocalDesignTokens.current.isBrutalist) MaterialTheme.typography.headlineLarge.copy(
         fontSize = size.sp, lineHeight = lineHeight.sp, fontWeight = FontWeight.Bold,
     ) else OnboardingType.display(size, lineHeight, weight = weight)
@@ -194,6 +199,8 @@ internal fun SoundprintOnboarding(
     val cueStartedAt by cue.startedAt.collectAsStateWithLifecycle()
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val musicTaste by MusicTastePreferences.state.collectAsStateWithLifecycle()
+    val pageState = rememberSaveableStateHolder()
+    val brutalist = LocalDesignTokens.current.isBrutalist
 
     fun startCue() {
         if (!muted && lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -205,7 +212,7 @@ internal fun SoundprintOnboarding(
     }
 
     LaunchedEffect(page, muted, owner, cue) {
-        if (page == SoundprintPage.NAME && !muted) {
+        if ((page == SoundprintPage.LANGUAGES || page == SoundprintPage.ARTISTS) && !muted) {
             owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 cue.prepare(AppSettings.onboardingWelcomeCuePlayed.value)
             }
@@ -216,7 +223,7 @@ internal fun SoundprintOnboarding(
         if (completing || connecting || signInActive) return
         focus.clearFocus()
         haptics.play(Haptic.Tap)
-        if (page == SoundprintPage.NAME || page == SoundprintPage.READY) cue.stop()
+        if (page == SoundprintPage.LANGUAGES || page == SoundprintPage.READY) cue.stop()
         page = page.previous(accepted)
         if (page == SoundprintPage.WELCOME) skipTerms = accepted
     }
@@ -365,6 +372,7 @@ internal fun SoundprintOnboarding(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         transitionSpec = {
                             if (reduceMotion) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                            else if (brutalist) fadeIn(tween(120)) togetherWith fadeOut(tween(90))
                             else {
                                 val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
                                 (fadeIn(tween(220, delayMillis = 40)) +
@@ -375,43 +383,53 @@ internal fun SoundprintOnboarding(
                         },
                         label = "soundprint-page",
                     ) { shown ->
-                        when (shown) {
-                            SoundprintPage.WELCOME -> WelcomeEditorial(
-                                reduceMotion = reduceMotion,
-                                animateIdle = page == SoundprintPage.WELCOME && lifecycle.isAtLeast(Lifecycle.State.RESUMED) && !signInActive,
-                            )
-                            SoundprintPage.TERMS -> TermsEditorial(
-                                reduceMotion = reduceMotion,
-                                active = page == SoundprintPage.TERMS,
-                                reviewed = termsReviewed,
-                                onReviewed = { termsReviewed = true },
-                                checked = termsChecked,
-                                onChecked = { termsChecked = it },
-                                onTerms = { openPolicy(TERMS_URL) },
-                                onPrivacy = { openPolicy(PRIVACY_URL) },
-                            )
-                            SoundprintPage.NAME -> NameEditorial(
-                                name = name,
-                                active = page == SoundprintPage.NAME && !signInActive,
-                                reduceMotion = reduceMotion || lightweightMotion,
-                                onNameChange = { if (page == SoundprintPage.NAME) name = limitOnboardingName(it) },
-                                onDone = { focus.clearFocus() },
-                            )
-                            SoundprintPage.LANGUAGES -> MusicLanguagePicker(
-                                enabled = page == SoundprintPage.LANGUAGES && !signInActive,
-                            )
-                            SoundprintPage.ARTISTS -> FavouriteArtistPicker(
-                                enabled = page == SoundprintPage.ARTISTS && !signInActive,
-                            )
-                            SoundprintPage.READY -> ReadyEditorial(
-                                name = chosen.orEmpty(),
-                                signedIn = signedIn,
-                                reduceMotion = reduceMotion || lightweightMotion,
-                                cueStartedAt = if (muted) null else cueStartedAt,
-                                cue = cue,
-                                song = welcomeSong,
-                                controlsEnabled = !completing && !connecting && !signInActive && page == SoundprintPage.READY,
-                            )
+                        pageState.SaveableStateProvider(shown.name) {
+                            when (shown) {
+                                SoundprintPage.WELCOME -> WelcomeEditorial(
+                                    reduceMotion = reduceMotion,
+                                    animateIdle = page == SoundprintPage.WELCOME && lifecycle.isAtLeast(Lifecycle.State.RESUMED) && !signInActive,
+                                )
+                                SoundprintPage.TERMS -> TermsEditorial(
+                                    reduceMotion = reduceMotion,
+                                    active = page == SoundprintPage.TERMS,
+                                    reviewed = termsReviewed,
+                                    onReviewed = { termsReviewed = true },
+                                    checked = termsChecked,
+                                    onChecked = { termsChecked = it },
+                                    onTerms = { openPolicy(TERMS_URL) },
+                                    onPrivacy = { openPolicy(PRIVACY_URL) },
+                                )
+                                SoundprintPage.NAME -> NameEditorial(
+                                    name = name,
+                                    active = page == SoundprintPage.NAME && !signInActive,
+                                    reduceMotion = reduceMotion || lightweightMotion,
+                                    onNameChange = { if (page == SoundprintPage.NAME) name = limitOnboardingName(it) },
+                                    onDone = { focus.clearFocus() },
+                                )
+                                SoundprintPage.LANGUAGES -> MusicLanguagePicker(
+                                    enabled = page == SoundprintPage.LANGUAGES && !signInActive,
+                                )
+                                SoundprintPage.ARTISTS -> FavouriteArtistPicker(
+                                    enabled = page == SoundprintPage.ARTISTS && !signInActive,
+                                )
+                                SoundprintPage.READY -> ReadyEditorial(
+                                    name = chosen.orEmpty(),
+                                    signedIn = signedIn,
+                                    reduceMotion = reduceMotion || lightweightMotion,
+                                    cueStartedAt = if (muted) null else cueStartedAt,
+                                    cue = cue,
+                                    song = welcomeSong,
+                                    musicTaste = musicTaste,
+                                    controlsEnabled = !completing && !connecting && !signInActive && page == SoundprintPage.READY,
+                                    onEditTaste = {
+                                        if (page == SoundprintPage.READY && !completing && !connecting && !signInActive) {
+                                            haptics.play(Haptic.Tap)
+                                            cue.stop()
+                                            page = SoundprintPage.LANGUAGES
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
 
@@ -439,7 +457,7 @@ internal fun SoundprintOnboarding(
                             SoundprintPage.TERMS -> if (termsReviewed) R.string.soundprint_terms_accept else R.string.soundprint_terms_read_to_end
                             SoundprintPage.NAME -> R.string.taste_continue
                             SoundprintPage.LANGUAGES -> if (musicTaste.languages.isEmpty()) R.string.taste_skip else R.string.taste_continue
-                            SoundprintPage.ARTISTS -> if (musicTaste.artists.isEmpty()) R.string.taste_skip else R.string.soundprint_discover
+                            SoundprintPage.ARTISTS -> if (musicTaste.artists.isEmpty()) R.string.taste_skip else R.string.taste_continue
                             SoundprintPage.READY -> R.string.pass_start
                         }), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     }
@@ -489,14 +507,16 @@ internal fun onboardingStepProgress(index: Int, total: Int): Float =
 @Composable
 private fun SoundprintProgress(progress: Float, reduceMotion: Boolean) {
     val colors = MaterialTheme.colorScheme
+    val tokens = LocalDesignTokens.current
     val animated by animateFloatAsState(
         targetValue = progress,
-        animationSpec = if (reduceMotion) snap() else tween(240, easing = FastOutSlowInEasing),
+        animationSpec = if (reduceMotion) snap() else tween(if (tokens.isBrutalist) 120 else 240, easing = FastOutSlowInEasing),
         label = "soundprint-progress",
     )
     val displayed = if (reduceMotion) progress else animated
     Box(
-        Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)
+        Modifier.fillMaxWidth().height(if (tokens.isBrutalist) 4.dp else 3.dp)
+            .clip(if (tokens.isBrutalist) RoundedCornerShape(0.dp) else CircleShape)
             .background(colors.outlineVariant)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) },
         contentAlignment = Alignment.CenterStart,
@@ -506,24 +526,31 @@ private fun SoundprintProgress(progress: Float, reduceMotion: Boolean) {
 }
 
 @Composable
-private fun PolicyLinks(onTerms: () -> Unit, onPrivacy: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton(
-            onClick = onTerms,
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-        ) {
-            Text(stringResource(R.string.soundprint_terms_read), color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center)
+private fun PolicyLinks(active: Boolean, onTerms: () -> Unit, onPrivacy: () -> Unit) {
+    val terms = stringResource(R.string.soundprint_terms_read)
+    val privacy = stringResource(R.string.soundprint_privacy_read)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 320.dp || LocalDensity.current.fontScale >= 1.3f
+        if (compact) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PolicyButton(terms, onTerms, active, Modifier.fillMaxWidth())
+            PolicyButton(privacy, onPrivacy, active, Modifier.fillMaxWidth())
+        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PolicyButton(terms, onTerms, active, Modifier.weight(1f))
+            PolicyButton(privacy, onPrivacy, active, Modifier.weight(1f))
         }
-        TextButton(
-            onClick = onPrivacy,
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-        ) {
-            Text(stringResource(R.string.soundprint_privacy_read), color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center)
-        }
+    }
+}
+
+@Composable
+private fun PolicyButton(label: String, action: () -> Unit, enabled: Boolean, modifier: Modifier) {
+    val tokens = LocalDesignTokens.current
+    OutlinedButton(
+        onClick = action, enabled = enabled,
+        modifier = modifier.heightIn(min = 48.dp), shape = tokens.fieldShape,
+        border = BorderStroke(tokens.borderWidth, MaterialTheme.colorScheme.outlineVariant),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+    ) {
+        Text(label, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
     }
 }
 
@@ -541,7 +568,7 @@ private fun NameEditorial(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val roomy = maxHeight >= 420.dp
         val waveHeight = if (moe.susil.sonora.ui.personality.LocalVoice.current != null)
-            (maxHeight * 0.18f).coerceIn(64.dp, 116.dp)
+            (maxHeight * 0.23f).coerceIn(68.dp, 144.dp)
         else if (roomy) (maxHeight * 0.38f).coerceIn(172.dp, 224.dp)
             else (maxHeight * 0.30f).coerceIn(64.dp, 112.dp)
         Column(
@@ -599,7 +626,9 @@ private fun ReadyEditorial(
     cueStartedAt: Long?,
     cue: OnboardingWelcomeCueController,
     song: Song?,
+    musicTaste: MusicTaste,
     controlsEnabled: Boolean,
+    onEditTaste: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val reveal = remember { Animatable(if (reduceMotion) 1f else 0f) }
@@ -679,11 +708,39 @@ private fun ReadyEditorial(
                         style = MaterialTheme.typography.labelMedium, color = LocalDesignTokens.current.brandAccent(colors.background))
                 }
             }
+            if (!musicTaste.isEmpty) ReadyTasteSummary(musicTaste, controlsEnabled, onEditTaste)
             if (cueStartedAt != null) WelcomeTrack(cue, song, controlsEnabled)
             Text(voiceText(VoiceLine.SOUNDPRINT_CARD_ONBOARDING_HINT, stringResource(R.string.soundprint_card_onboarding_hint)),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             if (!signedIn) Text(stringResource(R.string.pass_optional), style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun ReadyTasteSummary(taste: MusicTaste, enabled: Boolean, onEdit: () -> Unit) {
+    val tokens = LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val languages = taste.languages.sortedBy { it.ordinal }.map { it.label }
+    val languageText = languages.take(3).joinToString(" · ")
+    val remainder = (languages.size - 3).coerceAtLeast(0)
+    Surface(
+        modifier = Modifier.fillMaxWidth(), shape = tokens.cardShape,
+        color = colors.surfaceContainerLow, border = BorderStroke(tokens.borderWidth, colors.outlineVariant),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(stringResource(R.string.taste_settings), style = MaterialTheme.typography.titleSmall)
+                if (languages.isNotEmpty()) Text(
+                    if (remainder > 0) stringResource(R.string.taste_summary_more, languageText, remainder) else languageText,
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                )
+                if (taste.artists.isNotEmpty()) Text(pluralStringResource(R.plurals.taste_ready_artist_count, taste.artists.size, taste.artists.size),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+            TextButton(onClick = onEdit, enabled = enabled) { Text(stringResource(R.string.taste_edit)) }
         }
     }
 }
@@ -746,7 +803,7 @@ private fun WelcomeEditorial(reduceMotion: Boolean, animateIdle: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val largeText = LocalDensity.current.fontScale >= 1.3f
         val compact = maxHeight < 420.dp || maxWidth > maxHeight || largeText
-        val portraitSize = minOf(maxWidth, (maxHeight * (if (compact) 0.62f else 0.72f)).coerceIn(140.dp, 390.dp))
+        val portraitSize = minOf(maxWidth, (maxHeight * (if (compact) 0.55f else 0.65f)).coerceIn(132.dp, 360.dp))
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -762,8 +819,52 @@ private fun WelcomeEditorial(reduceMotion: Boolean, animateIdle: Boolean) {
                 Mascot(false, reduceMotion, Modifier.fillMaxSize(), animateIdle,
                     alignment = Alignment.BottomCenter, contentScale = ContentScale.Fit)
             }
+            OnboardingAppearanceControl(enabled = animateIdle)
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OnboardingAppearanceControl(enabled: Boolean) {
+    val style by AppSettings.designStyle.collectAsStateWithLifecycle()
+    val mode by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val tokens = LocalDesignTokens.current
+    val haptics = rememberHaptics()
+    var open by rememberSaveable { mutableStateOf(false) }
+    TextButton(enabled = enabled, onClick = { haptics.play(Haptic.Tap); open = true }) {
+        Text(stringResource(R.string.taste_appearance, style.label))
+    }
+    if (open && enabled) AlertDialog(
+        onDismissRequest = { open = false },
+        shape = RoundedCornerShape(tokens.sheetRadius),
+        title = { Text(stringResource(R.string.appearance)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DesignStyle.entries.forEach { option ->
+                        FilterChip(selected = style == option, shape = tokens.fieldShape,
+                            onClick = { haptics.play(Haptic.Select); AppSettings.setDesignStyle(option) },
+                            label = { Text(option.label) })
+                    }
+                }
+                Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ThemeMode.entries.forEach { option ->
+                        FilterChip(selected = mode == option, shape = tokens.fieldShape,
+                            onClick = { haptics.play(Haptic.Select); AppSettings.setThemeMode(option) },
+                            label = { Text(stringResource(when (option) {
+                                ThemeMode.SYSTEM -> R.string.system
+                                ThemeMode.LIGHT -> R.string.light
+                                ThemeMode.DARK -> R.string.dark
+                                ThemeMode.AMOLED -> R.string.amoled
+                            })) })
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.done)) } },
+    )
 }
 
 @Composable
@@ -824,7 +925,7 @@ private fun TermsEditorial(
                 Text(stringResource(R.string.soundprint_terms_scope), style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             }
-            PolicyLinks(onTerms, onPrivacy)
+            PolicyLinks(active, onTerms, onPrivacy)
             Text(
                 stringResource(R.string.echo_terms_instruction),
                 style = MaterialTheme.typography.bodyMedium,
@@ -839,9 +940,9 @@ private fun TermsEditorial(
             Surface(
                 shape = RoundedCornerShape(LocalDesignTokens.current.cardRadius),
                 color = colors.surfaceContainerLow,
-                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
+                border = BorderStroke(LocalDesignTokens.current.borderWidth, colors.outlineVariant),
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     sections.forEachIndexed { index, (title, body) ->
                         if (index > 0) HorizontalDivider(color = colors.outlineVariant)
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

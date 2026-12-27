@@ -25,43 +25,58 @@ internal fun wovenTasteSongs(groups: List<List<Song>>, limit: Int = 48): List<So
     return out
 }
 
-/** Metadata only; a bounded first look at selected artists and languages.
- * The existing Top Picks engine also receives the remaining selected artists. */
+internal sealed interface TasteSeedTarget {
+    data class Language(val language: MusicLanguage) : TasteSeedTarget
+    data class Artist(val artist: FavouriteArtist) : TasteSeedTarget
+}
+
+/** Alternate explicit language and artist preferences. Rotate the start on
+ * subsequent days so a long selection isn't permanently truncated to the
+ * same initial four artists and two languages. The startup budget stays fixed. */
+internal fun tasteSeedPlan(taste: MusicTaste, rotation: Int, limit: Int = 8): List<TasteSeedTarget> {
+    if (limit <= 0) return emptyList()
+    fun <T> rotate(list: List<T>): List<T> {
+        if (list.isEmpty()) return list
+        val start = Math.floorMod(rotation, list.size)
+        return list.drop(start) + list.take(start)
+    }
+    val languages = rotate(taste.languages.filter { it != MusicLanguage.OTHER }.sortedBy { it.ordinal })
+    val artists = rotate(taste.artists)
+    return buildList {
+        for (i in 0 until maxOf(languages.size, artists.size)) {
+            if (i < languages.size && size < limit) add(TasteSeedTarget.Language(languages[i]))
+            if (i < artists.size && size < limit) add(TasteSeedTarget.Artist(artists[i]))
+            if (size >= limit) break
+        }
+    }
+}
+
+/** Metadata only; at most eight requests, two in flight, with progressive
+ * publication and the original eight-second ceiling. */
 internal suspend fun seedTaste(taste: MusicTaste, onProgress: (TasteHome) -> Unit): TasteHome {
     val permits = Semaphore(2)
-    val requests = taste.artists.take(4).map { artist ->
-        suspend {
-            YtMusicRepository.artistLanding(artist.id).getOrNull()?.songs.orEmpty().take(8)
-        }
-    } + taste.languages.filter { it != MusicLanguage.OTHER }
-        .sortedBy { it.ordinal }.take(2).map { language ->
-            suspend {
-                YtMusicRepository.searchPage("${language.label} popular songs", SearchFilter.SONGS)
-                    .getOrNull()?.rows.orEmpty().mapNotNull { row ->
-                        when (row) {
-                            is SearchResult.Track -> row.song
-                            is SearchResult.TopTrack -> row.song
-                            else -> null
-                        }
-                    }.take(8)
-            }
-        }
-    val groups = MutableList(requests.size) { emptyList<Song>() }
+    val plan = tasteSeedPlan(taste, (System.currentTimeMillis() / 86_400_000L).toInt())
+    val groups = MutableList(plan.size) { emptyList<Song>() }
     withTimeoutOrNull(8_000L) {
         coroutineScope {
-            // Alternate artist and language requests so neither has to wait
-            // for the entire other group. All results are published on caller context.
-            val artistCount = minOf(taste.artists.size, 4)
-            val order = buildList {
-                for (i in 0 until maxOf(artistCount, requests.size - artistCount)) {
-                    if (i < artistCount) add(i)
-                    if (artistCount + i < requests.size) add(artistCount + i)
-                }
-            }
-            order.map { index ->
+            plan.mapIndexed { index, target ->
                 async {
                     groups[index] = permits.withPermit {
-                        withTimeoutOrNull(4_000L) { requests[index]() }.orEmpty()
+                        withTimeoutOrNull(4_000L) {
+                            when (target) {
+                                is TasteSeedTarget.Artist ->
+                                    YtMusicRepository.artistLanding(target.artist.id).getOrNull()?.songs.orEmpty().take(8)
+                                is TasteSeedTarget.Language ->
+                                    YtMusicRepository.searchPage("${target.language.label} popular songs", SearchFilter.SONGS)
+                                        .getOrNull()?.rows.orEmpty().mapNotNull { row ->
+                                            when (row) {
+                                                is SearchResult.Track -> row.song
+                                                is SearchResult.TopTrack -> row.song
+                                                else -> null
+                                            }
+                                        }.take(8)
+                            }
+                        }.orEmpty()
                     }
                     if (groups[index].isNotEmpty()) onProgress(TasteHome(taste, wovenTasteSongs(groups)))
                 }

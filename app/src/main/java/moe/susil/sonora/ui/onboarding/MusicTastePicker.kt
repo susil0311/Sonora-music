@@ -1,12 +1,22 @@
 package moe.susil.sonora.ui.onboarding
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as rowItems
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,51 +29,111 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.susil.sonora.R
 import moe.susil.sonora.data.*
-import moe.susil.sonora.data.model.BrowseType
 import moe.susil.sonora.data.model.SearchFilter
-import moe.susil.sonora.data.model.SearchResult
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
+import moe.susil.sonora.ui.personality.VoiceLine
+import moe.susil.sonora.ui.personality.voiceText
 import moe.susil.sonora.ui.theme.LocalDesignTokens
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TasteHeader(title: String?, body: String) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        title?.let {
+            Text(it, style = editorialHeading(32, 38, FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() })
+        }
+        Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+    }
+}
+
 @Composable
 internal fun MusicLanguagePicker(enabled: Boolean, modifier: Modifier = Modifier, showHeading: Boolean = true) {
     val taste by MusicTastePreferences.state.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
-    val shape = LocalDesignTokens.current.fieldShape
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (showHeading) Text(stringResource(R.string.taste_languages_title), style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        Text(stringResource(R.string.taste_languages_body), color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            MusicLanguage.entries.forEach { language ->
-                FilterChip(selected = language in taste.languages, enabled = enabled, shape = shape,
-                    onClick = {
-                        haptics.play(Haptic.Select)
-                        MusicTastePreferences.toggle(language)
-                    }, label = { Text(language.label) })
+    val title = if (showHeading) voiceText(VoiceLine.TASTE_LANGUAGES_TITLE,
+        stringResource(R.string.taste_languages_title)) else null
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(132.dp),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(key = "intro", span = { GridItemSpan(maxLineSpan) }) {
+            TasteHeader(title, stringResource(R.string.taste_languages_body))
+        }
+        gridItems(MusicLanguage.entries, key = { it.name }) { language ->
+            LanguageTile(language, language in taste.languages, enabled) {
+                haptics.play(Haptic.Select)
+                MusicTastePreferences.toggle(language)
             }
         }
-        Text(stringResource(R.string.taste_optional), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        item(key = "optional", span = { GridItemSpan(maxLineSpan) }) {
+            Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                if (MusicLanguage.OTHER in taste.languages) Text(stringResource(R.string.taste_other_help),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                Text(stringResource(R.string.taste_optional), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+        }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LanguageTile(language: MusicLanguage, selected: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+    val tokens = LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val accent = tokens.brandAccent(colors.background)
+    Surface(
+        shape = tokens.cardShape,
+        color = if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
+        contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
+        border = BorderStroke(if (selected) tokens.borderWidth.coerceAtLeast(1.5.dp) else tokens.borderWidth,
+            if (selected) accent else colors.outlineVariant),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                .toggleable(selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle() })
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(language.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                if (language.nativeLabel != language.label) Text(language.nativeLabel,
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
+        }
+    }
+}
+
+private sealed interface LanguageArtists {
+    data object Loading : LanguageArtists
+    data class Ready(val artists: List<FavouriteArtist>) : LanguageArtists
+    data object Failed : LanguageArtists
+}
+
 @Composable
 internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifier, showHeading: Boolean = true) {
     val taste by MusicTastePreferences.state.collectAsStateWithLifecycle()
@@ -72,114 +142,253 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     var query by rememberSaveable { mutableStateOf("") }
-    var retry by remember { mutableIntStateOf(0) }
+    var languageFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var searchRetry by remember { mutableIntStateOf(0) }
+    var suggestionRetry by remember { mutableIntStateOf(0) }
     var results by remember { mutableStateOf(emptyList<FavouriteArtist>()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var completedQuery by remember { mutableStateOf("") }
+    val suggestions = remember { mutableStateMapOf<MusicLanguage, LanguageArtists>() }
     val input = query.trim()
-    LaunchedEffect(input, retry, enabled) {
-        results = emptyList()
-        completedQuery = ""
-        error = false
-        loading = false
-        if (!enabled || input.length < 2) return@LaunchedEffect
+    val languages = remember(taste.languages) {
+        taste.languages.filter { it != MusicLanguage.OTHER }.sortedBy { it.ordinal }
+    }
+    val activeLanguage = languages.find { it.name == languageFilter }
+    val languagesInView = activeLanguage?.let { listOf(it) } ?: languages
+
+    // One independent metadata lookup per chosen language, two in flight.
+    // Stop suggestions while the listener searches or leaves this screen.
+    // Already completed results survive typing; the process cache covers Back.
+    LaunchedEffect(languages, enabled, input.isEmpty(), suggestionRetry) {
+        suggestions.keys.toList().filterNot { it in languages }.forEach { suggestions.remove(it) }
+        if (!enabled || input.isNotEmpty()) return@LaunchedEffect
+        val pending = languages.filter { suggestions[it] !is LanguageArtists.Ready }
+        val permits = Semaphore(2)
+        coroutineScope {
+            pending.forEach { language ->
+                suggestions[language] = LanguageArtists.Loading
+                launch {
+                    permits.withPermit {
+                        val found = FavouriteArtistDiscovery.forLanguage(language)
+                        suggestions[language] = found.fold(
+                            onSuccess = { LanguageArtists.Ready(it) },
+                            onFailure = { LanguageArtists.Failed },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // The manual search is independent of the language filter. A listener can
+    // always add artists outside their selected languages, without signing in.
+    LaunchedEffect(input, searchRetry, enabled) {
+        if (!enabled || input.length < 2) {
+            results = emptyList()
+            completedQuery = ""
+            loading = false
+            error = false
+            return@LaunchedEffect
+        }
         loading = true
+        error = false
         delay(320)
         val page = withTimeoutOrNull(8_000L) {
             YtMusicRepository.searchPage(input, SearchFilter.ARTISTS, anonymous = true)
         }
         error = page == null || page.isFailure
-        results = page?.getOrNull()?.rows.orEmpty().mapNotNull { result ->
-            val item = (result as? SearchResult.Browse)?.item ?: return@mapNotNull null
-            if (item.type != BrowseType.ARTIST) return@mapNotNull null
-            FavouriteArtist(item.browseId, item.title, item.thumbnailUrl)
-                .takeIf(MusicTastePreferences::valid)
-        }.distinctBy { it.id }.take(30)
+        results = catalogueArtists(page?.getOrNull()?.rows.orEmpty()).take(40)
         completedQuery = input
         loading = false
     }
+
+    // Keep scroll and search saved across onboarding-page navigation; reset
+    // the result position only when the query or language actually changes.
+    val gridState = rememberLazyGridState()
+    var previousFilterKey by rememberSaveable { mutableStateOf("") }
+    val filterKey = if (input.isNotEmpty()) "search:$input" else "language:${activeLanguage?.name.orEmpty()}"
+    LaunchedEffect(filterKey) {
+        if (previousFilterKey != filterKey) {
+            gridState.scrollToItem(0)
+            previousFilterKey = filterKey
+        }
+    }
+
     fun toggle(artist: FavouriteArtist) {
         if (!enabled) return
+        val selected = taste.artists.any { it.id == artist.id }
+        if (!selected && taste.artists.size >= MusicTastePreferences.MAX_ARTISTS) return
         haptics.play(Haptic.Select)
         MusicTastePreferences.toggle(artist)
     }
 
-    LazyColumn(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(vertical = 8.dp)) {
-        item(key = "intro") {
-            Column(horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (showHeading) Text(stringResource(R.string.taste_artists_title), style = MaterialTheme.typography.headlineSmall,
-                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { heading() })
-                Text(stringResource(R.string.taste_artists_body), style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            }
-        }
-        item(key = "search") {
-            OutlinedTextField(query, { query = it.take(100) }, enabled = enabled,
+    val suggestedArtists = wovenArtists(languagesInView.map { language ->
+        (suggestions[language] as? LanguageArtists.Ready)?.artists.orEmpty()
+    })
+    val suggestionLoading = languagesInView.any { suggestions[it] == null || suggestions[it] == LanguageArtists.Loading }
+    val suggestionFailed = languagesInView.any { suggestions[it] == LanguageArtists.Failed }
+    val searching = input.isNotEmpty()
+    val visible = if (searching) {
+        if (completedQuery == input && !loading && !error) results else emptyList()
+    } else suggestedArtists
+    val title = if (showHeading) voiceText(VoiceLine.TASTE_ARTISTS_TITLE,
+        stringResource(R.string.taste_artists_title)) else null
+
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val compact = maxHeight < 350.dp
+        val showSelected = maxHeight >= 200.dp
+        Column(Modifier.fillMaxSize().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!compact) TasteHeader(title, stringResource(R.string.taste_artists_body))
+            OutlinedTextField(
+                value = query, onValueChange = { query = it.take(100) }, enabled = enabled,
                 modifier = Modifier.fillMaxWidth(), singleLine = true, shape = tokens.fieldShape,
-                label = { Text(stringResource(R.string.taste_artist_search)) })
-        }
-        if (taste.artists.isNotEmpty()) item(key = "chosen") {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                label = { Text(stringResource(R.string.taste_artist_search)) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                trailingIcon = if (query.isNotEmpty()) {
+                    { IconButton(onClick = { query = "" }, enabled = enabled) {
+                        Icon(Icons.Rounded.Close, stringResource(R.string.taste_clear_search))
+                    } }
+                } else null,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            )
+            if (taste.artists.isNotEmpty() && showSelected) {
                 Text(stringResource(R.string.taste_artist_count, taste.artists.size, MusicTastePreferences.MAX_ARTISTS),
-                    style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    taste.artists.forEach { artist ->
-                        FilterChip(selected = true, enabled = enabled, onClick = { toggle(artist) }, shape = tokens.fieldShape,
-                            label = { Text(artist.name, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                    color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    rowItems(taste.artists, key = { it.id }) { artist ->
+                        InputChip(selected = true, enabled = enabled, onClick = { toggle(artist) },
+                            shape = tokens.fieldShape, label = {
+                                Text(artist.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 140.dp))
+                            }, trailingIcon = {
+                                Icon(Icons.Rounded.Close, stringResource(R.string.taste_remove_artist, artist.name),
+                                    Modifier.size(16.dp))
+                            })
+                    }
+                }
+            }
+            if (!searching && languages.isNotEmpty() && !compact) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item(key = "all") {
+                        FilterChip(selected = activeLanguage == null, enabled = enabled, shape = tokens.fieldShape,
+                            onClick = { haptics.play(Haptic.Select); languageFilter = null },
+                            label = { Text(stringResource(R.string.taste_all_languages)) })
+                    }
+                    rowItems(languages, key = { it.name }) { language ->
+                        FilterChip(selected = activeLanguage == language, enabled = enabled, shape = tokens.fieldShape,
+                            onClick = { haptics.play(Haptic.Select); languageFilter = language.name },
+                            label = { Text(language.label) })
+                    }
+                }
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(100.dp),
+                state = gridState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (searching && input.length < 2) item(key = "short", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(stringResource(R.string.taste_search_minimum), color = colors.onSurfaceVariant)
+                }
+                if (searching && input.length >= 2 && (loading || completedQuery != input)) {
+                    item(key = "searching", span = { GridItemSpan(maxLineSpan) }) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                }
+                if (searching && input.length >= 2 && completedQuery == input && !loading && error) {
+                    item(key = "search-error", span = { GridItemSpan(maxLineSpan) }) {
+                        ArtistPickerMessage(stringResource(R.string.taste_search_failed), enabled) { searchRetry++ }
+                    }
+                }
+                if (searching && input.length >= 2 && completedQuery == input && !loading && !error && visible.isEmpty()) {
+                    item(key = "empty-search", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(R.string.taste_no_artists), color = colors.onSurfaceVariant)
+                    }
+                }
+
+                if (!searching && languages.isNotEmpty()) {
+                    item(key = "suggestions-heading", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(R.string.taste_suggested_artists),
+                            style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+                    }
+                    if (suggestionLoading) item(key = "suggestion-loading", span = { GridItemSpan(maxLineSpan) }) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                }
+                if (!searching && languages.isEmpty()) {
+                    item(key = "no-languages", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(R.string.taste_artist_hint), color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                if (!searching && languages.isNotEmpty() && !suggestionLoading && !suggestionFailed && visible.isEmpty()) {
+                    item(key = "empty-suggestions", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(R.string.taste_suggestions_empty), color = colors.onSurfaceVariant)
+                    }
+                }
+                gridItems(visible, key = { "artist:${it.id}" }) { artist ->
+                    val selected = taste.artists.any { it.id == artist.id }
+                    ArtistTile(artist, selected, enabled && (selected || taste.artists.size < MusicTastePreferences.MAX_ARTISTS)) {
+                        toggle(artist)
+                    }
+                }
+                if (!searching && suggestionFailed) {
+                    item(key = "suggestion-error", span = { GridItemSpan(maxLineSpan) }) {
+                        ArtistPickerMessage(stringResource(R.string.taste_suggestions_failed), enabled) { suggestionRetry++ }
                     }
                 }
             }
         }
-        if (input.isEmpty()) item(key = "hints") {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.taste_artist_hint), style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    taste.languages.filter { it != MusicLanguage.OTHER }.sortedBy { it.ordinal }.forEach { language ->
-                        AssistChip(enabled = enabled, onClick = {
-                            query = "${language.label} music"
-                            focus.clearFocus()
-                        }, label = { Text(language.label) }, shape = tokens.fieldShape)
+    }
+}
+
+@Composable
+private fun ArtistPickerMessage(message: String, enabled: Boolean, retry: () -> Unit) {
+    Column {
+        Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = retry, enabled = enabled) { Text(stringResource(R.string.retry)) }
+    }
+}
+
+@Composable
+private fun ArtistTile(artist: FavouriteArtist, selected: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+    val tokens = LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val accent = tokens.brandAccent(colors.background)
+    Surface(
+        shape = tokens.cardShape,
+        color = if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
+        contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
+        border = BorderStroke(if (selected) tokens.borderWidth.coerceAtLeast(1.5.dp) else tokens.borderWidth,
+            if (selected) accent else colors.outlineVariant),
+    ) {
+        Column(Modifier.fillMaxWidth()
+            .toggleable(selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle() })
+            .padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(tokens.artworkShape)
+                .background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
+                Text(artist.name.take(1).uppercase(), color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.headlineMedium)
+                if (artist.artwork != null) AsyncImage(model = artist.artwork, contentDescription = null,
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (selected) Surface(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(26.dp),
+                    shape = tokens.fieldShape, color = colors.surface, contentColor = colors.onSurface,
+                    border = BorderStroke(1.dp, accent),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
                     }
                 }
             }
-        }
-        if (input.length >= 2 && (loading || completedQuery != input)) item(key = "loading") {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
-        if (input.length >= 2 && completedQuery == input && error) item(key = "error") {
-            Column {
-                Text(stringResource(R.string.taste_search_failed), color = colors.onSurfaceVariant)
-                TextButton(enabled = enabled, onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
-            }
-        }
-        if (input.length >= 2 && completedQuery == input && !error && results.isEmpty()) item(key = "empty") {
-            Text(stringResource(R.string.taste_no_artists), color = colors.onSurfaceVariant)
-        }
-        if (completedQuery == input) items(results, key = { "artist:" + it.id }) { artist ->
-            val selected = taste.artists.any { it.id == artist.id }
-            val available = enabled && (selected || taste.artists.size < MusicTastePreferences.MAX_ARTISTS)
-            val shape = tokens.cardShape
-            Surface(shape = shape, color = colors.surfaceContainerLow,
-                border = if (selected) BorderStroke(tokens.borderWidth.coerceAtLeast(1.dp),
-                    tokens.brandAccent(colors.background)) else null) {
-                Row(Modifier.fillMaxWidth().toggleable(selected, enabled = available, role = Role.Checkbox,
-                    onValueChange = { toggle(artist) }).padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(modifier = Modifier.size(52.dp), shape = tokens.artworkShape, color = colors.surfaceVariant) {
-                        if (artist.artwork != null) AsyncImage(model = artist.artwork, contentDescription = null,
-                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        else Box(contentAlignment = Alignment.Center) {
-                            Text(artist.name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
-                    Text(artist.name, Modifier.weight(1f), color = colors.onSurface,
-                        style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Checkbox(selected, onCheckedChange = null, enabled = available)
-                }
+            Box(Modifier.fillMaxWidth().heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
+                Text(artist.name, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

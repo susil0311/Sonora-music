@@ -62,6 +62,27 @@ class MusicTasteHomeTest {
         assertNotEquals(a.cacheKey, a.copy(languages = setOf(MusicLanguage.ENGLISH)).cacheKey)
     }
 
+    @Test fun startupPlanBalancesEverySmallSelectionAndExcludesOther() {
+        val selected = MusicTaste(
+            languages = setOf(MusicLanguage.TAMIL, MusicLanguage.ENGLISH, MusicLanguage.MALAYALAM, MusicLanguage.OTHER),
+            artists = listOf(FavouriteArtist("UCabcdefghijklmno", "First"), FavouriteArtist("UCabcdefghijklmnp", "Second")),
+        )
+        val plan = tasteSeedPlan(selected, rotation = 0)
+        assertEquals(listOf(MusicLanguage.TAMIL, MusicLanguage.ENGLISH, MusicLanguage.MALAYALAM),
+            plan.filterIsInstance<TasteSeedTarget.Language>().map { it.language })
+        assertEquals(selected.artists, plan.filterIsInstance<TasteSeedTarget.Artist>().map { it.artist })
+    }
+
+    @Test fun startupPlanIsBoundedAndRotatesLargeSelections() {
+        val selected = MusicTaste(languages = MusicLanguage.entries.toSet())
+        val first = tasteSeedPlan(selected, rotation = 0)
+        val later = tasteSeedPlan(selected, rotation = 8)
+        assertEquals(8, first.size)
+        assertEquals(8, later.size)
+        assertNotEquals(first, later)
+        assertTrue(tasteSeedPlan(selected, rotation = 0, limit = 0).isEmpty())
+    }
+
     @Test fun artistIdentityIsValidated() {
         assertTrue(MusicTastePreferences.valid(FavouriteArtist("UCabcdefghijklmno", "Artist")))
         assertFalse(MusicTastePreferences.valid(FavouriteArtist("PLabcdefghijklmno", "Playlist")))

@@ -9,10 +9,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-internal enum class MusicLanguage(val label: String) {
-    TAMIL("Tamil"), ENGLISH("English"), HINDI("Hindi"), MALAYALAM("Malayalam"),
-    TELUGU("Telugu"), KANNADA("Kannada"), PUNJABI("Punjabi"), BENGALI("Bengali"),
-    KOREAN("Korean"), JAPANESE("Japanese"), SPANISH("Spanish"), OTHER("Other");
+internal enum class MusicLanguage(val label: String, val nativeLabel: String = label) {
+    TAMIL("Tamil", "தமிழ்"), ENGLISH("English"), HINDI("Hindi", "हिन्दी"),
+    MALAYALAM("Malayalam", "മലയാളം"), TELUGU("Telugu", "తెలుగు"),
+    KANNADA("Kannada", "ಕನ್ನಡ"), PUNJABI("Punjabi", "ਪੰਜਾਬੀ"), BENGALI("Bengali", "বাংলা"),
+    KOREAN("Korean", "한국어"), JAPANESE("Japanese", "日本語"), SPANISH("Spanish", "Español"),
+    MARATHI("Marathi", "मराठी"), GUJARATI("Gujarati", "ગુજરાતી"),
+    ODIA("Odia", "ଓଡ଼ିଆ"), URDU("Urdu", "اردو"), FRENCH("French", "Français"),
+    ARABIC("Arabic", "العربية"), PORTUGUESE("Portuguese", "Português"),
+    GERMAN("German", "Deutsch"), OTHER("Other");
 }
 
 internal data class FavouriteArtist(val id: String, val name: String, val artwork: String? = null) {
@@ -64,8 +69,10 @@ internal object MusicTastePreferences {
         mutable.value = taste
     }
 
+    private val channelId = Regex("UC[A-Za-z0-9_-]{10,62}")
+
     internal fun valid(artist: FavouriteArtist) =
-        artist.id.matches(Regex("UC[A-Za-z0-9_-]{10,62}")) &&
+        artist.id.matches(channelId) &&
             artist.name.isNotBlank() && artist.name.length <= 180
 
     internal fun encode(taste: MusicTaste): String = JSONObject()
