@@ -6,4 +6,7 @@
     <string name="voice_playful">Playful</string>
     <string name="voice_meme">Meme</string>
     <string name="voice_flirty">Charming</string>
+    <string name="voice_onboarding_title">What’s your vibe?</string>
+    <string name="voice_example_name">Alex</string>
+    <string name="voice_change_later">Change your app personality anytime in Settings → Appearance.</string>
 </resources>

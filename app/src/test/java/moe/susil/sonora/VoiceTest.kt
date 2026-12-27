@@ -7,6 +7,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VoiceTest {
+    @Test fun onboardingGreetingIsDistinctAndKeepsTheEnteredName() {
+        val name = "தமிழ் 🎧"
+        val greetings = Voice.entries.map { VoiceLine.SOUNDPRINT_READY_TITLE.render(it, name) }
+        assertEquals(Voice.entries.size, greetings.distinct().size)
+        assertTrue(greetings.all { name in it })
+    }
+
     @Test fun memeSelectionsStayStableAndPreserveVersionNumbers() {
         val pairs = mapOf(
             VoiceLine.QUEUE_IS_EMPTY to setOf("DJ, you've got one job.", "DJ, you had one job"),

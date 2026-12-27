@@ -379,7 +379,7 @@ internal fun SoundprintOnboarding(
                                 active = page == SoundprintPage.NAME && !signInActive,
                                 reduceMotion = reduceMotion || lightweightMotion,
                                 onNameChange = { if (page == SoundprintPage.NAME) name = limitOnboardingName(it) },
-                                onDone = { if (page == SoundprintPage.NAME) next() },
+                                onDone = { focus.clearFocus() },
                             )
                             SoundprintPage.READY -> ReadyEditorial(
                                 name = chosen.orEmpty(),
@@ -503,7 +503,7 @@ private fun PolicyLinks(onTerms: () -> Unit, onPrivacy: () -> Unit) {
     }
 }
 
-/** The three logical groups use the available height, without hiding the field behind the IME. */
+/** Keep the name field and optional voice preview scrollable above the keyboard. */
 @Composable
 private fun NameEditorial(
     name: String,
@@ -516,7 +516,9 @@ private fun NameEditorial(
     val accent = LocalDesignTokens.current.brandAccent(colors.background)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val roomy = maxHeight >= 420.dp
-        val waveHeight = if (roomy) (maxHeight * 0.38f).coerceIn(172.dp, 224.dp)
+        val waveHeight = if (moe.susil.sonora.ui.personality.LocalVoice.current != null)
+            (maxHeight * 0.18f).coerceIn(64.dp, 116.dp)
+        else if (roomy) (maxHeight * 0.38f).coerceIn(172.dp, 224.dp)
             else (maxHeight * 0.30f).coerceIn(64.dp, 112.dp)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -549,6 +551,7 @@ private fun NameEditorial(
                     unfocusedContainerColor = colors.surfaceContainerLow,
                 ),
             )
+            moe.susil.sonora.ui.screens.OnboardingVoicePicker(name, enabled = active)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(LocalDesignTokens.current.cardRadius),

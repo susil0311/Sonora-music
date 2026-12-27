@@ -2,6 +2,13 @@ package moe.susil.sonora.ui.screens
 
 import android.content.Context
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -104,4 +111,73 @@ internal fun VoiceSetting() {
         },
         confirmButton = { TextButton(onClick = { show = false }) { Text(stringResource(R.string.done)) } },
     )
+}
+
+/** Preview the same greeting used on the Ready page without saving the draft name. */
+@Composable
+internal fun OnboardingVoicePicker(name: String, enabled: Boolean) {
+    val selected = LocalVoice.current ?: return
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    val haptics = rememberHaptics()
+    val colors = MaterialTheme.colorScheme
+    val tokens = LocalDesignTokens.current
+    val accent = tokens.brandAccent(colors.background)
+    val previewName = name.trim().ifEmpty { stringResource(R.string.voice_example_name) }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(R.string.voice_onboarding_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            VoiceLine.SOUNDPRINT_READY_TITLE.render(selected, previewName),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            color = accent,
+        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = if (maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.5f) 1 else 2
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Voice.entries.chunked(columns).forEach { options ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        options.forEach { option ->
+                            val chosen = selected == option
+                            Row(
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    .clip(tokens.fieldShape)
+                                    .border(if (chosen) 2.dp else 1.dp,
+                                        if (chosen) accent else colors.outlineVariant, tokens.fieldShape)
+                                    .selectable(
+                                        selected = chosen,
+                                        enabled = enabled,
+                                        role = Role.RadioButton,
+                                        onClick = {
+                                            focus.clearFocus()
+                                            if (!chosen) {
+                                                haptics.play(Haptic.Select)
+                                                VoicePreferences.select(context, option)
+                                            }
+                                        },
+                                    ).padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                RadioButton(selected = chosen, enabled = enabled, onClick = null,
+                                    colors = RadioButtonDefaults.colors(selectedColor = accent))
+                                Text(stringResource(option.label), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Text(stringResource(R.string.voice_change_later), style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
 }
