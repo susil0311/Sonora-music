@@ -249,6 +249,8 @@ private fun SupportReminderSheet(
                     },
                     onSupport = { close(onSupport) },
                 )
+                val charming = moe.susil.sonora.ui.personality.LocalVoice.current ==
+                    moe.susil.sonora.ui.personality.Voice.FLIRTY
                 val dismissActions: @Composable (Modifier) -> Unit = { buttonModifier ->
                     TextButton(
                         onClick = {
@@ -263,21 +265,23 @@ private fun SupportReminderSheet(
                     ) {
                         Text(voiceText(VoiceLine.SUPPORT_REMINDER_LATER, stringResource(R.string.support_reminder_later)), textAlign = TextAlign.Center)
                     }
-                    TextButton(
-                        onClick = {
-                            if (!closing) {
-                                onOptOut()
-                                close(onDismiss)
-                            }
-                        },
-                        enabled = !closing,
-                        colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
-                        modifier = buttonModifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(voiceText(VoiceLine.SUPPORT_REMINDER_OPTOUT, stringResource(R.string.support_reminder_optout)), textAlign = TextAlign.Center)
+                    if (!charming) {
+                        TextButton(
+                            onClick = {
+                                if (!closing) {
+                                    onOptOut()
+                                    close(onDismiss)
+                                }
+                            },
+                            enabled = !closing,
+                            colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+                            modifier = buttonModifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(voiceText(VoiceLine.SUPPORT_REMINDER_OPTOUT, stringResource(R.string.support_reminder_optout)), textAlign = TextAlign.Center)
+                        }
                     }
                 }
-                if (moe.susil.sonora.ui.personality.LocalVoice.current == moe.susil.sonora.ui.personality.Voice.MEME ||
+                if (charming || moe.susil.sonora.ui.personality.LocalVoice.current == moe.susil.sonora.ui.personality.Voice.MEME ||
                     LocalDensity.current.fontScale > 1.2f
                 ) {
                     dismissActions(Modifier.fillMaxWidth())
