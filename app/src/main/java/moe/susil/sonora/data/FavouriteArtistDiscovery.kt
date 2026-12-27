@@ -50,7 +50,42 @@ internal fun wovenArtists(groups: List<List<FavouriteArtist>>, limit: Int = 72):
     return result
 }
 
-private const val ARTISTS_PER_LANGUAGE = 12
+internal const val ARTISTS_PER_LANGUAGE = 96
+private val discoveryThemes = listOf(
+    "classic hits", "composers", "playback singers", "independent music",
+    "trending songs", "1980s hits", "1990s hits", "2000s hits", "2010s hits",
+    "legendary singers", "1970s hits", "new releases",
+)
+internal val artistDiscoveryPages get() = discoveryThemes.size + 1
+
+internal fun mergeArtistPage(current: List<FavouriteArtist>, incoming: List<FavouriteArtist>) =
+    (current + incoming).distinctBy { it.id }.take(ARTISTS_PER_LANGUAGE)
+
+internal suspend fun discoverArtistPage(
+    language: MusicLanguage,
+    page: Int,
+    lookup: suspend (String, SearchFilter) -> Result<List<SearchResult>>,
+): Result<List<FavouriteArtist>> {
+    if (page == 0 && language == MusicLanguage.OTHER) {
+        return lookup("top music artists", SearchFilter.ARTISTS).map { catalogueArtists(it) }
+    }
+    if (page == 0) {
+        val initial = findLanguageArtists(language, lookup)
+        if (language != MusicLanguage.TAMIL) return initial
+        // Resolve the catalogue channel rather than embedding a potentially stale ID.
+        val matches = lookup("Ilaiyaraaja", SearchFilter.ARTISTS)
+        val composer = catalogueArtists(matches.getOrNull().orEmpty()).firstOrNull {
+            it.name.lowercase().filter(Char::isLetter) in setOf("ilaiyaraaja", "ilaiyaraja", "ilayaraja")
+        } ?: return initial
+        return Result.success(mergeArtistPage(listOf(composer), initial.getOrNull().orEmpty()))
+    }
+    val theme = discoveryThemes[page - 1]
+    val filter = if (theme == "composers" || theme.endsWith("singers")) SearchFilter.ARTISTS else SearchFilter.SONGS
+    val query = if (language == MusicLanguage.OTHER) theme else "${language.label} $theme"
+    return lookup(query, filter).map { rows ->
+        if (filter == SearchFilter.ARTISTS) catalogueArtists(rows) else creditedArtists(rows)
+    }
+}
 
 internal suspend fun findLanguageArtists(
     language: MusicLanguage,
@@ -65,7 +100,7 @@ internal suspend fun findLanguageArtists(
     val named = lookup("${language.label} music artists", SearchFilter.ARTISTS)
     val portraits = catalogueArtists(named.getOrNull().orEmpty())
     val byId = portraits.associateBy { it.id }
-    val all = (credits.map { byId[it.id] ?: it } + portraits).distinctBy { it.id }.take(ARTISTS_PER_LANGUAGE)
+    val all = (credits.map { byId[it.id] ?: it } + portraits).distinctBy { it.id }.take(16)
     return if (all.isNotEmpty() || (named.isSuccess && songs.isSuccess)) Result.success(all)
     else Result.failure(named.exceptionOrNull() ?: songs.exceptionOrNull()
         ?: IllegalStateException("Artist suggestions unavailable"))
@@ -75,17 +110,17 @@ internal suspend fun findLanguageArtists(
 internal object FavouriteArtistDiscovery {
     private const val TTL_MS = 10 * 60_000L
     private data class Cached(val time: Long, val artists: List<FavouriteArtist>)
-    private val cache = ConcurrentHashMap<MusicLanguage, Cached>()
+    private val cache = ConcurrentHashMap<Pair<MusicLanguage, Int>, Cached>()
 
-    suspend fun forLanguage(language: MusicLanguage): Result<List<FavouriteArtist>> {
+    suspend fun forLanguage(language: MusicLanguage, page: Int = 0): Result<List<FavouriteArtist>> {
         val now = android.os.SystemClock.elapsedRealtime()
-        cache[language]?.takeIf { now - it.time in 0L until TTL_MS }?.let { return Result.success(it.artists) }
-        return findLanguageArtists(language) { query, filter ->
+        cache[language to page]?.takeIf { now - it.time in 0L until TTL_MS }?.let { return Result.success(it.artists) }
+        return discoverArtistPage(language, page) { query, filter ->
             withTimeoutOrNull(4_500L) {
                 YtMusicRepository.searchPage(query, filter, anonymous = true).map { it.rows }
             } ?: Result.failure(IllegalStateException("Artist lookup timed out"))
         }.onSuccess { artists ->
-            if (artists.isNotEmpty()) cache[language] = Cached(android.os.SystemClock.elapsedRealtime(), artists)
+            if (artists.isNotEmpty()) cache[language to page] = Cached(android.os.SystemClock.elapsedRealtime(), artists)
         }
     }
 }
