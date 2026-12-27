@@ -150,6 +150,8 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
     var error by remember { mutableStateOf(false) }
     var completedQuery by remember { mutableStateOf("") }
     val suggestions = remember { mutableStateMapOf<MusicLanguage, LanguageArtists>() }
+    val portraitPermits = remember { Semaphore(2) }
+    val portraits = remember { mutableMapOf<String, String?>() }
     val input = query.trim()
     val languages = remember(taste.languages) {
         taste.languages.filter { it != MusicLanguage.OTHER }.sortedBy { it.ordinal }
@@ -349,7 +351,7 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                             style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                     }
                     gridItems(recommendations, key = { "related:${it.id}" }) { artist ->
-                        ArtistTile(artist, false, enabled) { toggle(artist) }
+                        ArtistTile(artist, portraits, portraitPermits, false, enabled) { toggle(artist) }
                     }
                 }
                 if (!searching && languages.isNotEmpty()) {
@@ -374,7 +376,7 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                 }
                 gridItems(visible, key = { "artist:${it.id}" }) { artist ->
                     val selected = taste.artists.any { it.id == artist.id }
-                    ArtistTile(artist, selected, enabled && (selected || taste.artists.size < MusicTastePreferences.MAX_ARTISTS)) {
+                    ArtistTile(artist, portraits, portraitPermits, selected, enabled && (selected || taste.artists.size < MusicTastePreferences.MAX_ARTISTS)) {
                         toggle(artist)
                     }
                 }
@@ -397,10 +399,28 @@ private fun ArtistPickerMessage(message: String, enabled: Boolean, retry: () -> 
 }
 
 @Composable
-private fun ArtistTile(artist: FavouriteArtist, selected: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+private fun ArtistTile(artist: FavouriteArtist, portraits: MutableMap<String, String?>,
+    permits: Semaphore, selected: Boolean, enabled: Boolean, onToggle: () -> Unit) {
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val accent = tokens.brandAccent(colors.background)
+    var portrait by remember(artist.id, artist.artwork) {
+        mutableStateOf(artist.artwork?.takeIf { it.isNotBlank() } ?: portraits[artist.id])
+    }
+    LaunchedEffect(artist.id, artist.artwork, enabled) {
+        if (!enabled || portrait != null || portraits.containsKey(artist.id)) return@LaunchedEffect
+        delay(350)
+        permits.withPermit {
+            if (!portraits.containsKey(artist.id)) {
+                val page = withTimeoutOrNull(4500L) {
+                    YtMusicRepository.artistLanding(artist.id).getOrNull()
+                } ?: return@withPermit
+                if (portraits.size >= 96) portraits.clear()
+                portraits[artist.id] = page.thumbnailUrl?.takeIf { it.startsWith("https://") }
+            }
+            portrait = portraits[artist.id]
+        }
+    }
     Surface(
         shape = tokens.cardShape,
         color = if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
@@ -416,7 +436,7 @@ private fun ArtistTile(artist: FavouriteArtist, selected: Boolean, enabled: Bool
                 .background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
                 Text(artist.name.take(1).uppercase(), color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.headlineMedium)
-                if (artist.artwork != null) AsyncImage(model = artist.artwork, contentDescription = null,
+                if (portrait != null) AsyncImage(model = portrait, contentDescription = null,
                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 if (selected) Surface(
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(26.dp),

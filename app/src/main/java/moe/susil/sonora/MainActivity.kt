@@ -1016,7 +1016,8 @@ private fun SonoraApp(
     // the mesh while it is still on its way off the screen.
     val homeLogo = remember { mutableStateOf<Rect?>(null) }
     val onboardingShown = remember { MutableTransitionState(!onboardingComplete) }
-    onboardingShown.targetState = !onboardingComplete
+    var replaySetup by rememberSaveable { mutableStateOf(false) }
+    onboardingShown.targetState = !onboardingComplete || replaySetup
     val onboardingVisible = onboardingShown.currentState || onboardingShown.targetState
 
     // ---- Navigation ----
@@ -4035,6 +4036,7 @@ private fun SonoraApp(
                             WearOsScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.About) {
                             AboutScreen(
+                                onReplaySetup = { replaySetup = true },
                                 contentPadding = listPadding,
                                 onOpenSupport = { navigator.push(AppRoute.Support) },
                                 onShowUpdateDialog = { showUpdateDialog = true },
@@ -6899,6 +6901,10 @@ private fun SonoraApp(
         var onboardingSignInAccepted by rememberSaveable { mutableStateOf(false) }
         // Keep the controller through the exit transition, then release its lifecycle observers.
         if (onboardingVisible) {
+            BackHandler(enabled = replaySetup && webSession == null) {
+                onboardingCue.stop()
+                replaySetup = false
+            }
             val reduceOnboardingMotion = rememberOnboardingReduceMotion()
             AnimatedVisibility(
                 visibleState = onboardingShown,
@@ -6923,7 +6929,7 @@ private fun SonoraApp(
                     homeLogoBounds = { if (selectedTab == TAB_HOME && route == null) homeLogo.value else null },
                     onFinish = { continueCue ->
                         welcomeHandoffRequested = continueCue && onboardingCue.hasPlaybackToContinue
-                        AppSettings.setOnboardingComplete()
+                        if (replaySetup) replaySetup = false else AppSettings.setOnboardingComplete()
                     },
                 )
             }

@@ -855,6 +855,7 @@ private fun OnboardingAppearanceControl(enabled: Boolean) {
                     }
                 }
                 AppearanceSample()
+                moe.susil.sonora.ui.screens.VoiceSetting()
                 Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ThemeMode.entries.forEach { option ->
@@ -1112,19 +1113,29 @@ internal fun WelcomeCueContinuation(onStop: () -> Unit) {
     }
 }
 
-/** A static sample of current theme tokens. No player, network or blur work. */
+/** Local simulation only. Never change the real queue or audio focus. */
 @Composable
 private fun AppearanceSample() {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var playing by rememberSaveable { mutableStateOf(false) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(playing) {
+        while (playing) {
+            kotlinx.coroutines.delay(250)
+            progress = (progress + 0.025f) % 1f
+        }
+    }
+    val tabs = listOf(R.string.setup_home, R.string.setup_library)
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val accent = tokens.brandAccent(colors.background)
     Surface(shape = tokens.cardShape, color = colors.background,
         border = BorderStroke(tokens.borderWidth.coerceAtLeast(1.dp), colors.outlineVariant)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.pass_wordmark), style = editorialHeading(22, 26, FontWeight.SemiBold),
+            Text(stringResource(tabs[tab]), style = editorialHeading(22, 26, FontWeight.SemiBold),
                 color = colors.onBackground)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(colors.primaryContainer, colors.secondaryContainer, colors.tertiaryContainer).forEach { tint ->
+                listOf(colors.primaryContainer, colors.secondaryContainer, colors.tertiaryContainer).let { if (tab == 0) it else it.reversed() }.forEach { tint ->
                     Box(Modifier.weight(1f).aspectRatio(1.6f).clip(tokens.artworkShape).background(tint))
                 }
             }
@@ -1132,8 +1143,20 @@ private fun AppearanceSample() {
                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(sharedPainter(Res.drawable.ic_sonora_logo), null, Modifier.size(28.dp), tint = accent)
-                    Text(stringResource(R.string.soundprint_welcome_music), style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurface)
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.setup_demo), style = MaterialTheme.typography.labelLarge,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, color = colors.onSurface)
+                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                    }
+                    TextButton(onClick = { playing = !playing }) {
+                        Text(stringResource(if (playing) R.string.setup_pause else R.string.setup_play))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                tabs.forEachIndexed { index, label ->
+                    FilterChip(selected = tab == index, onClick = { tab = index },
+                        label = { Text(stringResource(label)) })
                 }
             }
         }

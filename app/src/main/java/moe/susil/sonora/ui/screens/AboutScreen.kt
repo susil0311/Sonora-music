@@ -171,6 +171,7 @@ private enum class UpdateCheckStatus { IDLE, CHECKING, UP_TO_DATE, ERROR }
 fun AboutScreen(
     contentPadding: PaddingValues,
     onOpenSupport: () -> Unit,
+    onReplaySetup: () -> Unit = {},
     onShowUpdateDialog: () -> Unit,
     onPlayMixtape: suspend (List<Song>) -> Boolean,
     player: PlayerState,
@@ -194,6 +195,13 @@ fun AboutScreen(
         AboutHero()
 
         SettingsGroup(topSpacing = 14.dp) {
+            SettingsRow(
+                icon = Icons.Rounded.Palette,
+                title = stringResource(R.string.setup_revisit),
+                subtitle = stringResource(R.string.setup_revisit_hint),
+                onClick = onReplaySetup,
+            )
+            RowDivider()
             AboutUpdateRow(onShowUpdateDialog)
             RowDivider()
             SettingsRow(
@@ -279,6 +287,15 @@ fun AboutScreen(
                 subtitle = stringResource(R.string.about_report_issue_subtitle),
                 titleMaxLines = Int.MAX_VALUE,
                 onClick = { openLink(ISSUES_URL) },
+            )
+        }
+
+        SettingsGroup(header = stringResource(R.string.setup_community)) {
+            SettingsRow(
+                icon = Icons.Rounded.Code,
+                title = stringResource(R.string.setup_contributors),
+                subtitle = stringResource(R.string.setup_contributors_hint),
+                onClick = { openLink("$GITHUB_URL/graphs/contributors") },
             )
         }
 
