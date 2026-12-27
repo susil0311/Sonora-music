@@ -45,6 +45,7 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
@@ -154,36 +155,12 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var completedQuery by remember { mutableStateOf("") }
-    val suggestions = remember { mutableStateMapOf<MusicLanguage, LanguageArtists>() }
     val portraitPermits = remember { Semaphore(2) }
     val portraits = remember { mutableMapOf<String, String?>() }
     val input = query.trim()
     val languages = remember(taste.languages) {
         taste.languages.filter { it != MusicLanguage.OTHER }.sortedBy { it.ordinal }
-    }
-
-    // One independent metadata lookup per chosen language, two in flight.
-    // Stop suggestions while the listener searches or leaves this screen.
-    // Already completed results survive typing; the process cache covers Back.
-    LaunchedEffect(languages, enabled, input.isEmpty(), suggestionRetry) {
-        suggestions.keys.toList().filterNot { it in languages }.forEach { suggestions.remove(it) }
-        if (!enabled || input.isNotEmpty()) return@LaunchedEffect
-        val pending = languages.filter { suggestions[it] !is LanguageArtists.Ready }
-        val permits = Semaphore(2)
-        coroutineScope {
-            pending.forEach { language ->
-                suggestions[language] = LanguageArtists.Loading
-                launch {
-                    permits.withPermit {
-                        val found = FavouriteArtistDiscovery.forLanguage(language)
-                        suggestions[language] = found.fold(
-                            onSuccess = { LanguageArtists.Ready(it) },
-                            onFailure = { LanguageArtists.Failed },
-                        )
-                    }
-                }
-            }
-        }
+            .ifEmpty { listOf(MusicLanguage.OTHER) }
     }
 
     // The manual search is independent of the language filter. A listener can
@@ -217,26 +194,70 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
     val reasons = remember(languages) { mutableStateMapOf<String, String>() }
     val growing = remember(languages) { mutableStateMapOf<String, Boolean>() }
     val expanded = remember(languages) { mutableSetOf<String>() }
-    var loadingPopular by remember(languages) { mutableStateOf(languages.isEmpty()) }
+    val suggestions = remember(languages) { mutableStateMapOf<MusicLanguage, LanguageArtists>() }
+    val nextPages = remember(languages) { mutableStateMapOf<MusicLanguage, Int>() }
+    val failures = remember(languages) { mutableStateMapOf<MusicLanguage, Int>() }
+    var paging by remember(languages) { mutableStateOf(false) }
     val loadingSeeds = languages.any { suggestions[it] == null || suggestions[it] == LanguageArtists.Loading }
-    val failedSeeds = languages.any { suggestions[it] == LanguageArtists.Failed }
+    val failedSeeds = failures.isNotEmpty()
     val searching = input.isNotEmpty()
     LaunchedEffect(input) {
         if (searching) searchState.scrollToItem(0)
     }
-    // Late language responses must never reorder picks or break an existing chain.
-    LaunchedEffect(languages, suggestions.toMap(), suggestionRetry) {
-        if (languages.isEmpty()) {
-            loadingPopular = true
-            val popular = withTimeoutOrNull(8000L) {
-                YtMusicRepository.searchPage("top music artists", SearchFilter.ARTISTS, anonymous = true)
-                    .getOrNull()?.rows?.let { catalogueArtists(it) }
-            }.orEmpty()
-            loadingPopular = false
-            grid.addAll(popular.distinctBy { it.id }.filterNot { a -> grid.any { it.id == a.id } })
-        } else {
-            val seeds = wovenArtists(languages.map { (suggestions[it] as? LanguageArtists.Ready)?.artists.orEmpty() })
-            grid.addAll(seeds.filterNot { a -> grid.any { it.id == a.id } })
+    // Keep the cursor per language so search cancellation and retries don't replay completed pages.
+    LaunchedEffect(languages, enabled, searching, suggestionRetry) {
+        if (!enabled || searching) return@LaunchedEffect
+        val slots = Semaphore(2)
+        if (suggestionRetry > 0 && grid.isEmpty() && failures.isEmpty()) nextPages.clear()
+        failures.clear()
+        try {
+            while (true) {
+                val pending = languages.filter { language ->
+                    val size = (suggestions[language] as? LanguageArtists.Ready)?.artists?.size ?: 0
+                    (nextPages[language] ?: 0) < artistDiscoveryPages &&
+                        size < ARTISTS_PER_LANGUAGE && !failures.containsKey(language)
+                }
+                if (pending.isEmpty()) break
+                val initial = pending.filter { nextPages[it] == null }
+                if (initial.isEmpty()) {
+                    snapshotFlow {
+                        val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                        grid.isEmpty() || last >= grid.size - 10
+                    }.first { it }
+                    paging = true
+                }
+                coroutineScope {
+                    initial.ifEmpty { pending }.forEach { language ->
+                        launch {
+                            slots.withPermit {
+                                val page = nextPages[language] ?: 0
+                                if (page == 0) suggestions[language] = LanguageArtists.Loading
+                                val result = FavouriteArtistDiscovery.forLanguage(language, page)
+                                val previous = (suggestions[language] as? LanguageArtists.Ready)?.artists.orEmpty()
+                                result.fold(
+                                    onSuccess = { batch ->
+                                        val merged = mergeArtistPage(previous, batch)
+                                        suggestions[language] = LanguageArtists.Ready(merged)
+                                        // Append only new IDs, including after concurrent inline recommendations.
+                                        val existing = grid.mapTo(hashSetOf()) { it.id }
+                                        grid.addAll(merged.drop(previous.size).filter { existing.add(it.id) })
+                                        nextPages[language] = page + 1
+                                    },
+                                    onFailure = {
+                                        failures[language] = page
+                                        if (page == 0) suggestions[language] = LanguageArtists.Failed
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                paging = false
+                // Avoid a tight loop when cached pages contain only duplicates.
+                if (initial.isEmpty()) delay(120)
+            }
+        } finally {
+            paging = false
         }
     }
 
@@ -314,7 +335,7 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                     Text(stringResource(R.string.taste_search_minimum), color = colors.onSurfaceVariant)
                 }
                 if ((searching && input.length >= 2 && (loading || completedQuery != input)) ||
-                    (!searching && visible.isEmpty() && (loadingSeeds || loadingPopular))) {
+                    (!searching && visible.isEmpty() && (loadingSeeds || paging))) {
                     items(12, key = { "placeholder:$it" }) {
                         Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -348,7 +369,12 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                         motion, reduce, growing.containsKey(artist.id),
                         if (searching) null else reasons[artist.id], english) { toggle(artist) }
                 }
-                if (!searching && (failedSeeds || (grid.isEmpty() && !loadingSeeds && !loadingPopular))) {
+                if (!searching && paging && grid.isNotEmpty()) {
+                    item(key = "more-artists", span = { GridItemSpan(maxLineSpan) }) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                }
+                if (!searching && (failedSeeds || (grid.isEmpty() && !loadingSeeds && !paging))) {
                     item(key = "suggestion-error", span = { GridItemSpan(maxLineSpan) }) {
                         ArtistPickerMessage(stringResource(R.string.taste_suggestions_failed), enabled) { suggestionRetry++ }
                     }
