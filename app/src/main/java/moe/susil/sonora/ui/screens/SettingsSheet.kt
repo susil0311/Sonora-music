@@ -1512,6 +1512,9 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
+            row(stringResource(R.string.taste_settings), "artists", "music languages", "favourites", "recommendations", "taste") {
+                MusicTasteSetting()
+            }
             val customizeHomeTitle = stringResource(R.string.customize_home)
             row(customizeHomeTitle, "home", "feed", "sections", "reorder", "layout") {
                 SettingsRow(

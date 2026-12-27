@@ -144,11 +144,16 @@ internal object PreviewSources {
     private var genreTurn = 0
 
     suspend fun genre(): Pair<String, List<Song>>? {
+        val chosen = if (moe.susil.sonora.data.settings.AppSettings.onboardingComplete.value) {
+            moe.susil.sonora.data.MusicTastePreferences.state.value.languages
+                .filter { it != moe.susil.sonora.data.MusicLanguage.OTHER }.map { it.label }
+        } else emptyList()
+        val preferredLanguages = languages + chosen
         val queue = categories ?: YtMusicRepository.moodAndGenres().getOrNull().orEmpty()
             .flatMap { it.items }.distinctBy { it.title }.shuffled()
             .takeIf { it.isNotEmpty() }?.let(::ArrayDeque)?.also { categories = it } ?: return null
         repeat(3) {
-            val own = if (genreTurn++ % 2 == 0) queue.indexOfFirst { c -> languages.any { c.title.contains(it, ignoreCase = true) } } else -1
+            val own = if (genreTurn++ % 2 == 0) queue.indexOfFirst { c -> preferredLanguages.any { c.title.contains(it, ignoreCase = true) } } else -1
             val category = queue.removeAt(own.coerceAtLeast(0)).also(queue::addLast)
             val playlist = YtMusicRepository.moodGenreShelves(category.browseId, category.params).getOrNull().orEmpty()
                 .flatMap { it.items }.filter { it.browseId != null && it.videoId == null }.randomOrNull() ?: return@repeat

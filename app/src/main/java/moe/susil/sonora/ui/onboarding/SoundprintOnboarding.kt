@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import moe.susil.sonora.ui.theme.LocalDesignTokens
+import moe.susil.sonora.data.MusicTastePreferences
 import moe.susil.sonora.data.model.Song
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
@@ -102,12 +103,14 @@ private fun editorialHeading(size: Int, lineHeight: Int, weight: FontWeight) =
         fontSize = size.sp, lineHeight = lineHeight.sp, fontWeight = FontWeight.Bold,
     ) else OnboardingType.display(size, lineHeight, weight = weight)
 
-internal enum class SoundprintPage { WELCOME, TERMS, NAME, READY }
+internal enum class SoundprintPage { WELCOME, TERMS, NAME, LANGUAGES, ARTISTS, READY }
 
 internal fun SoundprintPage.previous(accepted: Boolean) = when (this) {
     SoundprintPage.WELCOME, SoundprintPage.TERMS -> SoundprintPage.WELCOME
     SoundprintPage.NAME -> if (accepted) SoundprintPage.WELCOME else SoundprintPage.TERMS
-    SoundprintPage.READY -> SoundprintPage.NAME
+    SoundprintPage.LANGUAGES -> SoundprintPage.NAME
+    SoundprintPage.ARTISTS -> SoundprintPage.LANGUAGES
+    SoundprintPage.READY -> SoundprintPage.ARTISTS
 }
 
 internal fun SoundprintPage.progress(skipTerms: Boolean): Float {
@@ -190,6 +193,7 @@ internal fun SoundprintOnboarding(
     var handoffStart by remember { mutableStateOf<Rect?>(null) }
     val cueStartedAt by cue.startedAt.collectAsStateWithLifecycle()
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val musicTaste by MusicTastePreferences.state.collectAsStateWithLifecycle()
 
     fun startCue() {
         if (!muted && lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -251,7 +255,7 @@ internal fun SoundprintOnboarding(
     // Never restore a later screen after process recreation unless terms were actually accepted.
     LaunchedEffect(accepted, page) {
         if (AppSettings.acceptedOnboardingTermsVersion.value != AppSettings.ONBOARDING_TERMS_VERSION &&
-            (page == SoundprintPage.NAME || page == SoundprintPage.READY)) {
+            page.ordinal >= SoundprintPage.NAME.ordinal) {
             page = SoundprintPage.TERMS
         }
     }
@@ -273,6 +277,18 @@ internal fun SoundprintOnboarding(
                 page = SoundprintPage.NAME
             }
             SoundprintPage.NAME -> {
+                if (chosen == null || !accepted) return
+                focus.clearFocus()
+                haptics.play(Haptic.Tap)
+                page = SoundprintPage.LANGUAGES
+            }
+            SoundprintPage.LANGUAGES -> {
+                if (chosen == null || !accepted) return
+                focus.clearFocus()
+                haptics.play(Haptic.Tap)
+                page = SoundprintPage.ARTISTS
+            }
+            SoundprintPage.ARTISTS -> {
                 if (chosen == null || !accepted) return
                 focus.clearFocus()
                 haptics.play(Haptic.Tap)
@@ -381,6 +397,12 @@ internal fun SoundprintOnboarding(
                                 onNameChange = { if (page == SoundprintPage.NAME) name = limitOnboardingName(it) },
                                 onDone = { focus.clearFocus() },
                             )
+                            SoundprintPage.LANGUAGES -> MusicLanguagePicker(
+                                enabled = page == SoundprintPage.LANGUAGES && !signInActive,
+                            )
+                            SoundprintPage.ARTISTS -> FavouriteArtistPicker(
+                                enabled = page == SoundprintPage.ARTISTS && !signInActive,
+                            )
                             SoundprintPage.READY -> ReadyEditorial(
                                 name = chosen.orEmpty(),
                                 signedIn = signedIn,
@@ -398,7 +420,7 @@ internal fun SoundprintOnboarding(
                     val actionEnabled = !completing && !connecting && !signInActive && when (page) {
                         SoundprintPage.WELCOME -> true
                         SoundprintPage.TERMS -> termsReviewed && termsChecked
-                        SoundprintPage.NAME -> chosen != null && accepted
+                        SoundprintPage.NAME, SoundprintPage.LANGUAGES, SoundprintPage.ARTISTS -> chosen != null && accepted
                         SoundprintPage.READY -> chosen != null && accepted
                     }
                     Button(
@@ -415,7 +437,9 @@ internal fun SoundprintOnboarding(
                         Text(stringResource(when (page) {
                             SoundprintPage.WELCOME -> R.string.soundprint_begin
                             SoundprintPage.TERMS -> if (termsReviewed) R.string.soundprint_terms_accept else R.string.soundprint_terms_read_to_end
-                            SoundprintPage.NAME -> R.string.soundprint_discover
+                            SoundprintPage.NAME -> R.string.taste_continue
+                            SoundprintPage.LANGUAGES -> if (musicTaste.languages.isEmpty()) R.string.taste_skip else R.string.taste_continue
+                            SoundprintPage.ARTISTS -> if (musicTaste.artists.isEmpty()) R.string.taste_skip else R.string.soundprint_discover
                             SoundprintPage.READY -> R.string.pass_start
                         }), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     }

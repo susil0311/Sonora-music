@@ -140,6 +140,7 @@ workflows:
           --tests 'moe.susil.sonora.SupportReminderPolicyTest' \
           --tests 'moe.susil.sonora.VoiceTest' \
           --tests 'moe.susil.sonora.ui.onboarding.*Test' \
+          --tests 'moe.susil.sonora.data.MusicTasteHomeTest' \
           --tests 'moe.susil.sonora.ui.screens.SecretMixtapeTest' \
           --tests 'moe.susil.sonora.NavigationMotionTest' \
           --tests 'moe.susil.sonora.SearchPagingTest' \

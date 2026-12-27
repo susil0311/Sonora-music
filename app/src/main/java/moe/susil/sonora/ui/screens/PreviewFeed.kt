@@ -65,7 +65,15 @@ internal object PreviewFeed {
     fun warm(shelves: List<HomeShelf>) {
         if (!AppSettings.showPreviewTab.value && !AppSettings.showPreviewHomeCard.value) return
         forgetIfReset()
-        if (shelves.isNotEmpty()) homeSeeds = previewSongs(shelves).shuffled()
+        if (shelves.isNotEmpty()) {
+            val all = previewSongs(shelves).shuffled()
+            val taste = moe.susil.sonora.data.MusicTastePreferences.state.value
+            // The merged Home presents the preference shelf first. Start there,
+            // without replacing the existing history and discovery sources.
+            homeSeeds = if (AppSettings.onboardingComplete.value && taste.canSeed) {
+                (previewSongs(shelves.take(1)).shuffled() + all).distinctBy { it.videoId }
+            } else all
+        }
         if (job?.isActive != true) job = scope.launch { fill() }
         if (filesJob?.isActive != true) filesJob = scope.launch { fetchAhead() }
     }

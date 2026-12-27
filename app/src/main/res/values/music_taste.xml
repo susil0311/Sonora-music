@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="taste_languages_title">What languages are on repeat?</string>
+    <string name="taste_languages_body">Choose the languages you like listening to, not the language you speak.</string>
+    <string name="taste_optional">Optional · You can always change this in Settings.</string>
+    <string name="taste_continue">Continue</string>
+    <string name="taste_skip">Skip for now</string>
+    <string name="taste_artists_title">Who is on your playlist?</string>
+    <string name="taste_artists_body">Pick your favourite artists for a more personal Home. You can continue without choosing any.</string>
+    <string name="taste_artist_search">Search artists</string>
+    <string name="taste_artist_count">%1$d of %2$d artists selected</string>
+    <string name="taste_artist_hint">Search for an artist by name or try a language below.</string>
+    <string name="taste_search_failed">Could not load artists. Try again or continue for now.</string>
+    <string name="taste_no_artists">No artists found. Try a different name.</string>
+    <string name="taste_settings">Music taste</string>
+    <string name="taste_settings_summary">%1$d languages · %2$d favourite artists</string>
+    <string name="taste_languages_tab">Languages</string>
+    <string name="taste_artists_tab">Artists</string>
+    <string name="taste_home_title">From your music taste</string>
+</resources>

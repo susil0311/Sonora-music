@@ -4423,8 +4423,8 @@ private fun SonoraApp(
                         } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
                             TAB_HOME -> {
                                 val currentHomeShelves = (visibleHomeState as? UiState.Success)?.data.orEmpty()
-                                LaunchedEffect(currentHomeShelves, showPreviewTab, showPreviewHomeCard) {
-                                    if (currentHomeShelves.isNotEmpty() && (showPreviewTab || showPreviewHomeCard)) {
+                                LaunchedEffect(currentHomeShelves, showPreviewTab, showPreviewHomeCard, onboardingComplete) {
+                                    if (onboardingComplete && currentHomeShelves.isNotEmpty() && (showPreviewTab || showPreviewHomeCard)) {
                                         moe.susil.sonora.ui.screens.PreviewFeed.warm(currentHomeShelves)
                                     }
                                 }

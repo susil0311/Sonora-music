@@ -11,11 +11,13 @@ class SoundprintTest {
     fun acceptedTermsAreSkippedInBothDirections() {
         assertEquals(SoundprintPage.WELCOME, SoundprintPage.NAME.previous(accepted = true))
         assertEquals(SoundprintPage.TERMS, SoundprintPage.NAME.previous(accepted = false))
-        assertEquals(SoundprintPage.NAME, SoundprintPage.READY.previous(accepted = true))
-        assertEquals(1f / 3, SoundprintPage.WELCOME.progress(skipTerms = true), 0f)
-        assertEquals(2f / 3, SoundprintPage.NAME.progress(skipTerms = true), 0f)
+        assertEquals(SoundprintPage.NAME, SoundprintPage.LANGUAGES.previous(accepted = true))
+        assertEquals(SoundprintPage.LANGUAGES, SoundprintPage.ARTISTS.previous(accepted = true))
+        assertEquals(SoundprintPage.ARTISTS, SoundprintPage.READY.previous(accepted = true))
+        assertEquals(1f / 5, SoundprintPage.WELCOME.progress(skipTerms = true), 0f)
+        assertEquals(2f / 5, SoundprintPage.NAME.progress(skipTerms = true), 0f)
         assertEquals(1f, SoundprintPage.READY.progress(skipTerms = true), 0f)
-        assertEquals(0.75f, SoundprintPage.NAME.progress(skipTerms = false), 0f)
+        assertEquals(3f / 6, SoundprintPage.NAME.progress(skipTerms = false), 0f)
     }
 
     @Test

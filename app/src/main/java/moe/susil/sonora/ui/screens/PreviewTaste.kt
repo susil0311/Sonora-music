@@ -2,6 +2,7 @@ package moe.susil.sonora.ui.screens
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import moe.susil.sonora.data.MusicTastePreferences
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.settings.AppSettings
 import kotlin.math.abs
@@ -55,7 +56,9 @@ internal object PreviewTaste {
     var playlistArtists: Map<String, Double> = emptyMap()
 
     fun affinity(song: Song): Double = artistKey(song).let {
-        (playlistArtists[it] ?: 0.0) + (memory().artists[it] ?: 0.0) + 2 * (mood.value[it] ?: 0.0)
+        val learned = (playlistArtists[it] ?: 0.0) + (memory().artists[it] ?: 0.0) + 2 * (mood.value[it] ?: 0.0)
+        if (learned <= BLOCKED || !AppSettings.onboardingComplete.value) learned
+        else learned + MusicTastePreferences.affinityFor(song)
     }
 
     fun sourceRate(source: PreviewSource): Double = (memory().sources[source] ?: SourceStats()).rate

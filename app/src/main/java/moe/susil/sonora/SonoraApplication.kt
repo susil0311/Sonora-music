@@ -175,6 +175,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        moe.susil.sonora.data.MusicTastePreferences.init(this)
         // Cache index opening, directory migration and metadata invalidation are
         // disk work. Start them alongside the remaining independent setup, with
         // the settings already loaded and a join at the old readiness boundary.

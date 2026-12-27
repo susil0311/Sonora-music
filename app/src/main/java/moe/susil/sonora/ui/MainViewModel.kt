@@ -17,6 +17,14 @@ import moe.susil.sonora.data.LikeState
 import moe.susil.sonora.data.YtMusicRepository
 import moe.susil.sonora.playback.ChristmasProgress
 import moe.susil.sonora.data.TopPicks
+import moe.susil.sonora.data.MusicLanguage
+import moe.susil.sonora.data.MusicTaste
+import moe.susil.sonora.data.MusicTastePreferences
+import moe.susil.sonora.data.TasteHome
+import moe.susil.sonora.data.mergeTasteHome
+import moe.susil.sonora.data.seedTaste
+import moe.susil.sonora.data.wovenTasteSongs
+import moe.susil.sonora.ui.screens.isSpeedDialSource
 import moe.susil.sonora.data.AppleArtistPhotos
 import moe.susil.sonora.data.model.ArtistRef
 import moe.susil.sonora.data.model.TopPick
@@ -133,7 +141,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
     private val _home = MutableStateFlow<UiState<List<HomeShelf>>>(UiState.Loading)
-    val home: StateFlow<UiState<List<HomeShelf>>> = _home.asStateFlow()
+    private val tasteHome = MutableStateFlow<TasteHome?>(null)
+    private fun currentMusicTaste() =
+        if (AppSettings.onboardingComplete.value) MusicTastePreferences.state.value else MusicTaste()
+    val home: StateFlow<UiState<List<HomeShelf>>> = combine(
+        _home, tasteHome, MusicTastePreferences.state, _signedIn, AppSettings.onboardingComplete,
+    ) { base, seed, taste, signedIn, complete ->
+        mergeTasteHome(base, seed, if (complete) taste else MusicTaste(), signedIn,
+            app.getString(R.string.taste_home_title), ::isSpeedDialSource)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, UiState.Loading)
 
     /**
      * Token for the next page of Home shelves; null once there's nothing
@@ -1882,6 +1898,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
         }
         loadHome()
+        observeMusicTaste()
         // Explore waits for its tab (see [onExploreShown]): its category list
         // and the dozen-odd artwork browses after it went out at launch with
         // Home's own requests, to the same host, for a page not yet opened.
@@ -2173,6 +2190,46 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         navigator.onDetailStackShrunk(0)
     }
 
+    private fun observeMusicTaste() {
+        viewModelScope.launch {
+            var previous = currentMusicTaste()
+            combine(AppSettings.onboardingComplete, MusicTastePreferences.state) { complete, taste ->
+                if (complete) taste else MusicTaste()
+            }.distinctUntilChanged().collectLatest { taste ->
+                val changed = previous != taste
+                previous = taste
+                if (changed) {
+                    topPicksJob?.cancel()
+                    _topPicks.value = null
+                    _topPicksLoading.value = true
+                    topPicksSlotShown = null
+                }
+                if (!taste.canSeed) {
+                    tasteHome.value = null
+                    if (changed) loadTopPicks(listenerKey(), rebuild = false)
+                    return@collectLatest
+                }
+                // Coalesce rapid chip edits. Do not send requests during onboarding.
+                delay(350)
+                val history = try {
+                    withTimeoutOrNull(700L) { ListeningStats.summary(ReplayPeriod.THIS_MONTH).songs }
+                        .orEmpty().map { it.song }.take(12)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                fun publish(seed: TasteHome) {
+                    val songs = wovenTasteSongs(listOf(history, seed.songs))
+                    tasteHome.value = seed.copy(songs = songs)
+                }
+                val final = seedTaste(taste, ::publish)
+                publish(final)
+                loadTopPicks(listenerKey(), rebuild = changed)
+            }
+        }
+    }
+
     fun loadHome() {
         val identity = listenerKey()
         val generation = homeLoadGeneration.incrementAndGet()
@@ -2190,7 +2247,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // out: it has its own skeleton at the head of the page rather than the
         // one at the tail.
         _homePendingShelves.value = 1 + YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size
-        loadTopPicks(identity, rebuild = false)
+        if (!currentMusicTaste().canSeed || tasteHome.value?.taste == currentMusicTaste()) {
+            loadTopPicks(identity, rebuild = false)
+        }
         homeInitialJob = viewModelScope.launch {
             launch {
                 try {
@@ -2239,15 +2298,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         topPicksJob?.cancel()
         val file = File(getApplication<Application>().filesDir, TOP_PICKS_FILE)
         val slot = topPicksSlot()
+        val taste = currentMusicTaste()
+        val cacheListener = if (taste.isEmpty) identity else (identity ?: "guest") + "|taste:" + taste.cacheKey
         topPicksJob = viewModelScope.launch {
             val stored = withContext(Dispatchers.IO) {
                 runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()?.let(TopPicks::decode)
-            }?.takeIf { it.listener == identity && it.picks.isNotEmpty() }
+            }?.takeIf { it.listener == cacheListener && it.picks.isNotEmpty() }
+            if (identity != listenerKey() || currentMusicTaste() != taste) return@launch
             stored?.let { AppleArtistPhotos.seed(it.photos) }
             if (stored != null) {
                 _topPicks.value = stored.picks
                 topPicksSlotShown = stored.day
-            } else if (!rebuild) {
+            } else {
                 _topPicks.value = null
                 topPicksSlotShown = null
             }
@@ -2256,8 +2318,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             _topPicksLoading.value = _topPicks.value == null
-            val built = buildTopPicks(stored)
-            if (identity != listenerKey()) return@launch
+            val built = buildTopPicks(stored, taste)
+            if (identity != listenerKey() || currentMusicTaste() != taste) return@launch
             _topPicksLoading.value = false
             if (built == null || built.picks.isEmpty()) {
                 if (_topPicks.value == null) _topPicks.value = emptyList()
@@ -2270,7 +2332,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     file.writeText(
                         TopPicks.encode(
                             TopPicks.Stored(
-                                listener = identity,
+                                listener = cacheListener,
                                 day = slot,
                                 picks = built.picks,
                                 photos = AppleArtistPhotos.snapshot(),
@@ -2300,12 +2362,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun topPicksSlot(now: LocalDateTime = LocalDateTime.now()): String =
         "${now.toLocalDate()}T%02d".format(now.hour)
 
-    private suspend fun buildTopPicks(stored: TopPicks.Stored?): TopPicks.Build? = try {
+    private suspend fun buildTopPicks(stored: TopPicks.Stored?, preferences: MusicTaste): TopPicks.Build? = try {
         coroutineScope {
             // Read local listening/likes while Home's first page is coming in,
             // so neither makes the other start from cold.
-            val taste = async { localTaste() }
-            val shelves = withTimeoutOrNull(8_000L) { _home.first { it !is UiState.Loading } }
+            val taste = async { localTaste(preferences) }
+            val shelves = withTimeoutOrNull(8_000L) { home.first { it !is UiState.Loading } }
                 .let { (it as? UiState.Success)?.data.orEmpty() }
             TopPicks.build(
                 homeShelves = moe.susil.sonora.data.RecommendationPreferences.rules.value.filterShelves(shelves),
@@ -2322,7 +2384,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Use the local chart, older favourites, recent listening and account likes. */
-    private suspend fun localTaste(): TopPicks.LocalTaste = coroutineScope {
+    private suspend fun localTaste(preferences: MusicTaste): TopPicks.LocalTaste = coroutineScope {
         val likes = async {
             val cached = (_library.value as? UiState.Success)?.data?.likedSongs
             val songs = cached?.takeUnless { libraryStale }
@@ -2352,9 +2414,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val knownLikes = (month?.songs.orEmpty() + lifetime?.songs.orEmpty()).map { it.song }
             .filter { rated[it.videoId] == LikeStatus.LIKE }
         TopPicks.LocalTaste(
-            artists = month?.artists.orEmpty().filterNot { rules.artistBlocked(it.title) }.take(15).map { ArtistRef(name = it.title, browseId = it.browseId) },
-            songs = month?.songs.orEmpty().map { it.song }.filter(rules::allows).take(60),
-            genres = (month?.genres.orEmpty() + lifetime?.genres.orEmpty()).map { it.title }.distinct().take(5),
+            artists = (month?.artists.orEmpty().filterNot { rules.artistBlocked(it.title) }.take(15)
+                .map { ArtistRef(name = it.title, browseId = it.browseId) } +
+                preferences.artists.filterNot { rules.artistBlocked(it.name) }.map { it.ref() })
+                .distinctBy { it.browseId ?: it.name }.take(20),
+            songs = (month?.songs.orEmpty().map { it.song } +
+                tasteHome.value?.takeIf { it.taste == preferences }?.songs.orEmpty())
+                .distinctBy { it.videoId }.filter(rules::allows).take(60),
+            genres = ((month?.genres.orEmpty() + lifetime?.genres.orEmpty()).map { it.title } +
+                preferences.languages.filter { it != MusicLanguage.OTHER }.map { it.label }).distinct().take(5),
             artistPlays = month?.artists.orEmpty().mapNotNull { entry ->
                 entry.browseId?.let { it to entry.plays }
             }.toMap(),
