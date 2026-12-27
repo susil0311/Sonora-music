@@ -5827,8 +5827,8 @@ private fun SonoraApp(
                     {
                         songActions = null
                         viewModel.removeFromPlaylist(it.browseId, song) { ok ->
-                            showQueueNotice(if (ok && memeEnabled) MemeCopy.REMOVED
-                                else context.getString(if (ok) R.string.release_removed else R.string.release_failed))
+                            showQueueNotice(context.getString(if (ok) R.string.release_removed else R.string.release_failed) +
+                                if (ok && memeEnabled) "\n${MemeCopy.REMOVED}" else "")
                         }
                     }
                 } ?: detail?.browseId
@@ -5845,8 +5845,8 @@ private fun SonoraApp(
                             songActions = null
                             localPlaylistOccurrence = null
                             val removed = moe.susil.sonora.data.spotify.LocalPlaylistStore.removeOccurrence(occurrence)
-                            showQueueNotice(if (removed != null && memeEnabled) MemeCopy.REMOVED
-                                else context.getString(if (removed != null) R.string.release_removed else R.string.playlist_changed))
+                            showQueueNotice(context.getString(if (removed != null) R.string.release_removed else R.string.playlist_changed) +
+                                if (removed != null && memeEnabled) "\n${MemeCopy.REMOVED}" else "")
                             localPlaylistUndo = removed
                             viewModel.reloadLocalDetail(occurrence.browseId)
                         }

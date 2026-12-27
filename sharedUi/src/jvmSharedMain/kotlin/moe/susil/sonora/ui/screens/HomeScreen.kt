@@ -1014,6 +1014,7 @@ private fun HomeGreeting(
             else -> VoiceLine.NIGHT
         },
         greetings[Math.floorMod(seed, greetings.size)],
+        seed = seed,
     )
     val suffix = when (moe.susil.sonora.ui.personality.LocalVoice.current) {
         null, moe.susil.sonora.ui.personality.Voice.FLIRTY -> "\u00A0♡"
@@ -1040,6 +1041,7 @@ private fun HomeGreeting(
             else -> VoiceLine.QUOTE3
         },
         lines[Math.floorMod(seed * 7 + 3, lines.size)],
+        seed = Math.floorDiv(seed, 3),
     )
     val textMeasurer = rememberTextMeasurer()
 

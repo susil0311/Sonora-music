@@ -16,18 +16,18 @@ class VoiceTest {
 
     @Test fun memeSelectionsStayStableAndPreserveVersionNumbers() {
         val pairs = mapOf(
-            VoiceLine.QUEUE_IS_EMPTY to setOf("DJ, you've got one job.", "DJ, you had one job"),
+            VoiceLine.QUEUE_IS_EMPTY to setOf("The aux is free. Pick a song.", "The queue has no plot yet. Pick a song."),
             VoiceLine.SEARCH_NO_MATCHES to setOf(
-                "Bro, does this song even exist?",
+                "The song pulled a disappearing act. Try another spelling.",
                 "Search party returned empty-handed. Check the spelling.",
             ),
             VoiceLine.NO_LYRICS_EMPTY_HINT to setOf(
-                "Time to confidently sing the wrong lyrics",
-                "Sing the wrong words with confidence.",
+                "No lyrics available. Time for the unofficial freestyle.",
+                "No lyrics available. The chorus is yours to improvise.",
             ),
             VoiceLine.UPDATE_AVAILABLE_BODY to setOf(
-                "Sonora 2.0 is available. We fixed some bugs. Probably introduced others.",
-                "New build just dropped. Sonora 2.0 is available to download.",
+                "New build just dropped. Sonora 2.0 is ready to download.",
+                "Fresh build, same aux. Download Sonora 2.0 when you’re ready.",
             ),
         )
         for ((line, options) in pairs) {
@@ -39,7 +39,7 @@ class VoiceTest {
             }
         }
         val playlist = MemeCopy.EMPTY_PLAYLIST
-        assertTrue(playlist in setOf("Even my social life has more activity.", "Zero tracks. Peak silence."))
+        assertTrue(playlist in setOf("A little quiet in here. Add a song to start the story.", "Zero tracks. Peak silence."))
         repeat(50) { assertEquals(playlist, MemeCopy.EMPTY_PLAYLIST) }
     }
 
@@ -71,4 +71,28 @@ class VoiceTest {
             assertNotEquals(later, never)
         }
     }
+
+
+    @Test fun supportActionsStayLiteralAndOptional() {
+        for (voice in Voice.entries) {
+            assertTrue(VoiceLine.SUPPORT_REMINDER_STAR.render(voice).contains("GitHub", ignoreCase = true))
+            assertTrue(VoiceLine.SUPPORT_REMINDER_DONATE.render(voice).contains("support", ignoreCase = true))
+            assertTrue(VoiceLine.SUPPORT_REMINDER_BODY.render(voice).contains("optional", ignoreCase = true))
+        }
+    }
+
+    @Test fun homeGreetingAndQuotesVaryDeterministicallyBySession() {
+        val lines = listOf(VoiceLine.MORNING, VoiceLine.AFTERNOON, VoiceLine.EVENING, VoiceLine.NIGHT,
+            VoiceLine.QUOTE1, VoiceLine.QUOTE2, VoiceLine.QUOTE3)
+        for (line in lines) for (voice in Voice.entries) {
+            val variants = (0..12).map { line.render(voice, seed = it) }
+            assertTrue("${line.name} ${voice.name} should have at least three options", variants.distinct().size >= 3)
+            for (seed in listOf(0, 1, -1, Int.MIN_VALUE, Int.MAX_VALUE)) {
+                val copy = line.render(voice, seed = seed)
+                assertTrue(copy.isNotBlank())
+                repeat(10) { assertEquals(copy, line.render(voice, seed = seed)) }
+            }
+        }
+    }
+
 }
