@@ -2,6 +2,8 @@ package moe.susil.sonora.data.sources.module
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 
 /** One track returned by a module's `searchTracks()` export. */
 @Serializable
@@ -26,7 +28,14 @@ data class ModuleSearchResult(
     @SerialName("format") val format: String = "",
     /** Tiers this row can be fetched at, for the modules that enumerate them. */
     @SerialName("availableQualities") val availableQualities: List<String> = emptyList(),
-)
+    @SerialName("version") val versionValue: JsonElement? = null,
+    @SerialName("albumVersion") val albumVersionValue: JsonElement? = null,
+    @SerialName("isrc") val isrcValue: JsonElement? = null,
+) {
+    val version: String? get() = (versionValue as? JsonPrimitive)?.takeIf { it.isString }?.content
+    val albumVersion: String? get() = (albumVersionValue as? JsonPrimitive)?.takeIf { it.isString }?.content
+    val isrc: String? get() = (isrcValue as? JsonPrimitive)?.takeIf { it.isString }?.content
+}
 
 /** The top-level response object from `searchTracks()`. */
 @Serializable

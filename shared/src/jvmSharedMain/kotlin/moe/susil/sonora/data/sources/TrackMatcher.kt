@@ -169,7 +169,8 @@ object TrackMatcher {
         return candidates
             .mapNotNull { candidate ->
                 val got = parseTitle(candidate.title, candidate.artist)
-                if (wanted.core != got.core || !versionsMatch(wanted, got, target, candidate)) return@mapNotNull null
+                if (wanted.core != got.core || !versionsMatch(wanted, got, target, candidate) ||
+                    conflictingIsrc(target.isrc, candidate.isrc)) return@mapNotNull null
                 val artist = artistScore(target.artist, candidate.artist)
                     ?: CREDITS_DISAGREE.takeIf { sameIsrc(target, candidate) }
                     ?: return@mapNotNull null
@@ -227,7 +228,7 @@ object TrackMatcher {
      * and the next source — ultimately YouTube, which by definition has the
      * track — still plays what the user asked for.
      */
-    enum class Rejection { EMPTY_TITLE, TITLE, VERSION, DURATION, ARTIST, EXPLICIT }
+    enum class Rejection { EMPTY_TITLE, TITLE, VERSION, DURATION, ARTIST, EXPLICIT, RECORDING_ID }
 
     data class Assessment(val score: Int? = null, val rejection: Rejection? = null)
 
@@ -255,6 +256,7 @@ object TrackMatcher {
         // Every automatic substitution, including the video-to-audio path,
         // checks the selected recording's version before scoring quality.
         if (!versionsMatch(wanted, got, target, candidate)) return Assessment(rejection = Rejection.VERSION)
+        if (conflictingIsrc(target.isrc, candidate.isrc)) return Assessment(rejection = Rejection.RECORDING_ID)
 
         val creditedArtist = artistScore(target.artist, candidate.artist)
         val duration = durationScore(
@@ -315,6 +317,52 @@ object TrackMatcher {
         return expected == normalizedIsrc(candidate.isrc)
     }
 
+    /** Unknown or malformed codes are not conflicts. Two valid, different codes are. */
+    fun conflictingIsrc(expected: String?, actual: String?): Boolean {
+        val wanted = normalizedIsrc(expected) ?: return false
+        val got = normalizedIsrc(actual) ?: return false
+        return wanted != got
+    }
+
+    /**
+     * Some catalogues split the recording version from its title. Keep it visible in
+     * both manual results and automatic matching without duplicating an existing suffix.
+     */
+    fun withRecordingVersion(title: String, version: String?): String {
+        val label = version?.trim()?.takeIf { it.isNotEmpty() && it.length <= 160 &&
+            !it.equals("null", ignoreCase = true) } ?: return title
+        if (title.isBlank()) return label
+        val suffix = normalize(label).trim()
+        val normalizedTitle = normalize(title).trim()
+        if (normalizedTitle == suffix || normalizedTitle.endsWith(" ($suffix)") ||
+            normalizedTitle.endsWith(" [$suffix]") || normalizedTitle.endsWith(" $suffix")) return title
+        return "$title ($label)"
+    }
+
+    /**
+     * Automatic catalogue substitution is not a user's explicit choice of a row.
+     * Resolve known recording IDs and release evidence before ranking format. If
+     * otherwise plausible rows identify different recordings/releases, refuse to
+     * guess. Manual add-on search does not go through this method.
+     *
+     * Candidates are already version-, artist- and duration-checked by the caller.
+     */
+    fun unambiguousCatalogueRows(candidates: List<Song>, target: Target): List<Song> {
+        if (candidates.size <= 1) return candidates
+        val identified = candidates.filter { sameIsrc(target, it) }
+        if (identified.isNotEmpty()) return identified
+        val album = albumKey(target.album)
+        val exactRelease = if (album == null) emptyList() else
+            candidates.filter { albumKey(it.albumName) == album }
+        val comparable = exactRelease.ifEmpty { candidates }
+        val codes = comparable.mapNotNull { normalizedIsrc(it.isrc) }.distinct()
+        if (codes.size > 1) return emptyList()
+        val releases = comparable.mapNotNull { albumKey(it.albumName) }.distinct()
+        if (releases.size > 1 && codes.isEmpty()) return emptyList()
+        if (releases.size > 1 && comparable.any { normalizedIsrc(it.isrc) == null }) return emptyList()
+        return comparable
+    }
+
     /**
      * The strict playback route normally requires a common artist. A shared
      * recording ID is stronger, and soundtrack catalogues may list a composer
@@ -323,6 +371,7 @@ object TrackMatcher {
      * A title and runtime alone are not enough to substitute an unrelated cover.
      */
     fun hasCorroboratedCredit(target: Target, candidate: Song): Boolean {
+        if (conflictingIsrc(target.isrc, candidate.isrc)) return false
         if (sameIsrc(target, candidate)) return true
         if (sharesArtist(target.artist, candidate.artist)) return true
         if (target.artist.isBlank() || candidate.artist.isBlank() || target.isVideo) return false
@@ -1182,7 +1231,7 @@ object TrackMatcher {
     private val EXPLICIT_VOCAL_LABEL =
         Regex("""(?:[\[(]|\s)(?:original\s+(?:version|track|mix)|vocal\s+version|with\s+vocals)\s*[\])]?\s*$""")
     private val TAKE_LABEL_SUFFIXES = setOf("version", "edition", "track", "mix")
-    private val TAKE_COLLECTION_WORDS = setOf("hits", "collection", "songs", "tracks", "backing", "covers", "edition")
+    private val TAKE_COLLECTION_WORDS = setOf("hits", "collection", "songs", "tracks", "backing", "covers", "edition", "album", "soundtrack")
     private val VERSION_ALIASES = mapOf(
         "rmx" to "remix", "remixes" to "remix", "リミックス" to "remix", "混音" to "remix", "리믹스" to "remix",
         "カバー" to "cover", "翻唱" to "cover", "커버" to "cover", "歌ってみた" to "cover",
@@ -1198,6 +1247,13 @@ object TrackMatcher {
         "remix" to "remix", "rmx" to "remix", "remixes" to "remix",
         "リミックス" to "remix", "混音" to "remix", "리믹스" to "remix",
         "instrumental" to "instrumental", "inst" to "instrumental",
+        "bgm" to "instrumental", "b g m" to "instrumental",
+        "background music" to "instrumental", "background score" to "instrumental",
+        "music only" to "instrumental", "musiconly" to "instrumental",
+        "instrumental only" to "instrumental", "instrumentalonly" to "instrumental",
+        "no voice" to "instrumental", "no voices" to "instrumental",
+        "without voice" to "instrumental", "without voices" to "instrumental",
+        "no singing" to "instrumental", "without singing" to "instrumental",
         "no vocals" to "instrumental", "no vocal" to "instrumental",
         "without vocals" to "instrumental", "without vocal" to "instrumental",
         "novocals" to "instrumental", "withoutvocals" to "instrumental",

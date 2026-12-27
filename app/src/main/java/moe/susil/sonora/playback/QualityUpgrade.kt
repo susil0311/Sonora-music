@@ -67,6 +67,9 @@ object QualityUpgrade {
     /** The marker that distinguishes an upgraded item from the one it replaced. */
     const val MARKER = "q"
     private const val UPGRADED = "hifi"
+    // Separate automatic matches made before recording-version validation.
+    private const val RECORDING_MATCH_SCHEMA = "v4"
+    private val verifiedUpgradePattern = Regex("^hifi-[0-9]+-$RECORDING_MATCH_SCHEMA-[0-9a-f]{24}$")
 
     /** What a revert tags its rendition with — see [Song.toDirectYouTubeMediaItem]. */
     private const val ORIGINAL = "original"
@@ -934,7 +937,10 @@ object QualityUpgrade {
     internal fun isUpgradeRendition(tag: String?): Boolean =
         tag == UPGRADED || tag?.startsWith("$UPGRADED-") == true
 
-    /** Supports legacy hifi/hifi-2 as well as hifi-1-<fingerprint>. */
+    internal fun isLegacyUpgradeRendition(tag: String?): Boolean =
+        isUpgradeRendition(tag) && (tag == null || !verifiedUpgradePattern.matches(tag))
+
+    /** Supports legacy hifi/hifi-2 and versioned hifi-1-v4-<fingerprint>. */
     internal fun upgradeStage(tag: String?): Int =
         when {
             tag == UPGRADED -> 1
@@ -1000,7 +1006,7 @@ object QualityUpgrade {
             ?.takeUnless { it == ORIGINAL }
         val stage = upgradeStage(previous) + 1
         val tag = if (stream != null) {
-            "$UPGRADED-$stage-${renditionFingerprint(stream)}"
+            "$UPGRADED-$stage-$RECORDING_MATCH_SCHEMA-${renditionFingerprint(stream)}"
         } else if (stage == 1) UPGRADED else "$UPGRADED-$stage"
         // Upgrade markers are appended by this method and are always the final
         // parameter. Replacing rather than duplicating it matters: Android

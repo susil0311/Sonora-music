@@ -283,9 +283,9 @@ class AddonSource(
                     rows[track.id] = track
                     Song(
                         videoId = SourceRegistry.trackKey(config.id, track.id),
-                        title = track.title,
+                        title = TrackMatcher.withRecordingVersion(track.title, track.version),
                         artist = track.artist,
-                        albumName = track.album.ifBlank { null },
+                        albumName = TrackMatcher.withRecordingVersion(track.album, track.albumVersion).ifBlank { null },
                         thumbnailUrl = track.artwork,
                         durationText = track.durationSec?.let {
                             "${it / 60}:${"%02d".format(Locale.ROOT, it % 60)}"
@@ -348,6 +348,12 @@ class AddonSource(
                 }
             }
 
+            // The stream endpoint may return an alternate recording despite the row's ID.
+            if (TrackMatcher.conflictingIsrc(rows[trackId]?.isrc, answer.isrc)) {
+                TrackLog.w(TAG, "${config.displayName}: stream recording ID conflicts with its search row; refusing")
+                rows.remove(trackId)
+                return@withContext null
+            }
             val url = answer.url.trim().ifBlank { null } ?: run {
                 // The addon answered, and said it has nothing for this one. Its
                 // own words when it gave any: some report a backend that came

@@ -2,6 +2,7 @@ package moe.susil.sonora
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.sources.MusicSource
@@ -15,6 +16,7 @@ import moe.susil.sonora.data.sources.StreamRequest
 import moe.susil.sonora.data.sources.TrackMatcher
 import moe.susil.sonora.data.sources.addon.AddonStream
 import moe.susil.sonora.data.sources.addon.AddonTrack
+import moe.susil.sonora.data.sources.module.ModuleSearchResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -73,6 +75,38 @@ class AddonMatchingRegressionTest {
         assertEquals("https://example.invalid/correct", chosen?.second?.url)
         assertTrue(source.calls.first().second)
         assertTrue(source.calls.any { !it.second })
+    }
+
+    @Test
+    fun `Qobuz cannot prefer a high resolution BGM over the vocal recording`() = runBlocking {
+        val bgm = row("bgm").copy(title = "Evening Sky (BGM)", sourceHiRes = true)
+        val instrumentalAlbum = row("album").copy(albumName = "Example Release (Music Only)", sourceHiRes = true)
+        val original = row("vocal")
+        val qobuz = Catalogue(
+            kind = SourceKind.QOBUZ_EXTENSION,
+            results = { _, _ -> listOf(bgm, instrumentalAlbum, original) },
+            streams = mapOf("bgm" to flac("bgm"), "album" to flac("album"), "vocal" to flac("vocal")),
+        )
+        val chosen = SourceResolver.bestAcross(listOf(qobuz), target, StreamRequest.Lossless)
+        assertEquals("https://example.invalid/vocal", chosen?.second?.url)
+        val onlyBgm = Catalogue(kind = SourceKind.QOBUZ_EXTENSION, results = { _, _ -> listOf(bgm) },
+            streams = mapOf("bgm" to flac("bgm")))
+        assertNull(SourceResolver.bestAcross(listOf(onlyBgm), target, StreamRequest.Lossless))
+        assertEquals("https://example.invalid/bgm",
+            SourceResolver.bestAcross(listOf(onlyBgm), target.copy(title = "Evening Sky (Instrumental)"),
+                StreamRequest.Lossless)?.second?.url)
+    }
+
+    @Test
+    fun `an ambiguous first search cannot be rescued by hiding the competing recording`() = runBlocking {
+        val first = row("a").copy(isrc = "USABC1234567")
+        val second = row("b").copy(isrc = "USABC1234568")
+        val source = Catalogue(
+            results = { _, hints -> if (hints != null) listOf(first, second) else listOf(first) },
+            streams = mapOf("a" to flac("a"), "b" to flac("b")),
+        )
+        assertNull(SourceResolver.bestAcross(listOf(source), target, StreamRequest.Lossless))
+        assertEquals(1, source.calls.size)
     }
 
     @Test
@@ -208,6 +242,20 @@ class AddonMatchingRegressionTest {
         assertEquals("alac", StreamLengthProbe.losslessCodecFromMime("audio/alac"))
         assertNull(StreamLengthProbe.losslessCodecFromMime("audio/mp4"))
         assertNull(StreamLengthProbe.losslessCodecFromMime("application/octet-stream"))
+    }
+
+    @Test
+    fun `separate provider version labels and recording identifiers survive decoding`() {
+        val addon = Json.decodeFromString<AddonTrack>("""{"title":"Evening Sky","version":"Music Only","albumVersion":"BGM","isrc":"USABC1234567"}""")
+        assertEquals("Music Only", addon.version)
+        assertEquals("BGM", addon.albumVersion)
+        val module = Json.decodeFromString<ModuleSearchResult>("""{"title":"Evening Sky","version":"BGM","isrc":"USABC1234567"}""")
+        assertEquals("BGM", module.version)
+        assertEquals("USABC1234567", module.isrc)
+        val malformed = Json.decodeFromString<AddonTrack>("""{"title":"Evening Sky","version":42}""")
+        assertNull(malformed.version)
+        val stream = Json.decodeFromString<AddonStream>("""{"url":"https://example.invalid/track","isrc":"USABC1234568"}""")
+        assertTrue(TrackMatcher.conflictingIsrc(addon.isrc, stream.isrc))
     }
 
     @Test

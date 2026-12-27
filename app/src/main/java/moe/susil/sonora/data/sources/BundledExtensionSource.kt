@@ -123,6 +123,7 @@ internal class BundledExtensionSource(
     override suspend fun stream(trackId: String, request: StreamRequest): SourceStream? = withContext(Dispatchers.IO) {
         val rate = if (mornye) saavnRate(request) ?: return@withContext null else null
         var targetDurationSec: Int? = null
+        var expectedQobuzId: String? = null
         val args = if (rate != null) {
             JSONArray().put(trackId).put("AAC_$rate")
         } else {
@@ -136,6 +137,7 @@ internal class BundledExtensionSource(
             } else {
                 JSONObject().put("id", trackId).put("qobuzId", trackId).put("uri", "")
             }
+            if (qobuz) expectedQobuzId = metadata.optString("qobuzId").takeIf { it.isNotBlank() }
             JSONArray().put(metadata)
         }
         val raw = extension.call(
@@ -146,6 +148,12 @@ internal class BundledExtensionSource(
         if (raw == "null" || raw == "undefined") return@withContext null
         val result = JSONObject(raw)
         if (mornye && !result.optBoolean("success")) return@withContext null
+        if (qobuz) {
+            val returnedId = result.optString("trackId").takeIf { it.isNotBlank() }
+            if (expectedQobuzId != null && returnedId != null && returnedId != expectedQobuzId) {
+                return@withContext null
+            }
+        }
         if (mornye) {
             val returnedId = result.optJSONObject("track")?.optString("id").orEmpty()
             if (returnedId.isNotBlank() && returnedId != trackId) return@withContext null
@@ -265,9 +273,11 @@ internal class BundledExtensionSource(
             targetDurationSec: Int? = null,
         ): Song? {
             val qobuzId = item.optString("id").takeIf { it.isNotBlank() } ?: return null
-            val title = item.optString("title").takeIf { it.isNotBlank() } ?: return null
+            val rawTitle = item.optString("title").takeIf { it.isNotBlank() } ?: return null
+            val title = TrackMatcher.withRecordingVersion(rawTitle, item.opt("version") as? String)
             val artist = item.optString("artist").trim()
-            val album = item.optString("album").takeIf { it.isNotBlank() }
+            val album = TrackMatcher.withRecordingVersion(item.optString("album"), item.opt("albumVersion") as? String)
+                .takeIf { it.isNotBlank() }
             val durationMs = item.optLong("durationMs").takeIf { it > 0 } ?: 0L
             val durationSec = (durationMs / 1_000L).toInt().takeIf { it > 0 }
             val metadata = JSONObject()
@@ -278,6 +288,7 @@ internal class BundledExtensionSource(
                 .put("album", album.orEmpty())
                 .put("durationMs", durationMs)
                 .put("ahead", false)
+            TrackMatcher.normalizedIsrc(item.optString("isrc"))?.let { metadata.put("isrc", it) }
             if (targetDurationSec != null && targetDurationSec > 0) {
                 metadata.put("targetDurationSec", targetDurationSec)
             }

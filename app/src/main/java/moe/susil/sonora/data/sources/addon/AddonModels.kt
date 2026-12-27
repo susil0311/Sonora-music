@@ -213,9 +213,14 @@ data class AddonTrack(
     /** Some integrations explicitly provide millisecond runtime instead. */
     @SerialName("durationMs") val durationMsValue: JsonElement? = null,
     @SerialName("explicit") val explicitValue: JsonElement? = null,
+    // Optional catalogue version labels. Invalid fields must not discard an entire search.
+    @SerialName("version") val versionValue: JsonElement? = null,
+    @SerialName("albumVersion") val albumVersionValue: JsonElement? = null,
 ) {
     val isExplicit: Boolean? get() = (explicitValue as? JsonPrimitive)?.booleanOrNull
     val isrc: String? get() = (isrcValue as? JsonPrimitive)?.takeIf { it.isString }?.content
+    val version: String? get() = (versionValue as? JsonPrimitive)?.takeIf { it.isString }?.content
+    val albumVersion: String? get() = (albumVersionValue as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     val durationSec: Int? get() = validDurationSeconds(duration, durationMsValue.numberOrNull())
 
@@ -339,7 +344,9 @@ data class AddonStream(
     /** Independent timing from the playable rendition, when supplied. */
     @SerialName("duration") val durationValue: JsonElement? = null,
     @SerialName("durationMs") val durationMsValue: JsonElement? = null,
+    @SerialName("isrc") val isrcValue: JsonElement? = null,
 ) {
+    val isrc: String? get() = (isrcValue as? JsonPrimitive)?.takeIf { it.isString }?.content
     val durationSec: Int? get() = validDurationSeconds(durationValue.numberOrNull(), durationMsValue.numberOrNull())
 
     /** Optional expiry in Unix seconds/milliseconds or ISO-8601. */

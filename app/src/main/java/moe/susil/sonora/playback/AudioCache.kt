@@ -543,12 +543,13 @@ object AudioCache {
             videoId,
             "$videoId$ALT_SUFFIX",
             "$videoId$ALT_SUFFIX-noatmos",
-            "$videoId$LEGACY_ALT_SUFFIX",
-            "$videoId$LEGACY_ALT_SUFFIX-noatmos",
-        ).filter { it != preferred }
-        if (isOffline()) return siblings.firstOrNull(::isComplete)
+        ) + LEGACY_ALT_SUFFIXES.flatMap { suffix ->
+            listOf("$videoId$suffix", "$videoId$suffix-noatmos")
+        }
+        val otherSiblings = siblings.filter { it != preferred }
+        if (isOffline()) return otherSiblings.firstOrNull(::isComplete)
         if (preferred != videoId) return null
-        return siblings.firstOrNull { key -> isComplete(key) && isYouTubeOrigin(key) }
+        return otherSiblings.firstOrNull { key -> isComplete(key) && isYouTubeOrigin(key) }
     }
 
     /** Only a complete YouTube copy may replace the plain entry online. */
@@ -1002,7 +1003,7 @@ object AudioCache {
             .filterNot { it.endsWith("#watch") }
             // Old alternate matches cannot be verified from their cache key.
             // Retain them for offline listening, not as a new saved copy.
-            .filterNot { isLegacyAltKey(it) && !isYouTubeOrigin(it) }
+            .filterNot { isLegacyAutomaticMatch(it) && !isYouTubeOrigin(it) }
             // Never an addon's own file. Those are kept to be *played* — see
             // [keepsAddonCopy] — and an addon whose manifest says
             // `allowDownloads: 0` plays but does not download. Copying its file
@@ -1191,14 +1192,19 @@ object AudioCache {
      */
     private const val CACHE_FORMAT = 1
     private const val KEY_MATCHING_SCHEMA = "matching_schema"
-    private const val MATCHING_SCHEMA = 3
-    private const val LEGACY_ALT_SUFFIX = "#alt"
-    private const val ALT_SUFFIX = "#alt-v3"
+    private const val MATCHING_SCHEMA = 4
+    private val LEGACY_ALT_SUFFIXES = listOf("#alt-v3", "#alt")
+    private const val ALT_SUFFIX = "#alt-v4"
 
     private fun isLegacyAltKey(key: String): Boolean =
-        key.removeSuffix("#watch").let {
-            it.endsWith(LEGACY_ALT_SUFFIX) || it.endsWith("$LEGACY_ALT_SUFFIX-noatmos")
+        key.removeSuffix("#watch").let { base ->
+            LEGACY_ALT_SUFFIXES.any { base.endsWith(it) || base.endsWith("$it-noatmos") }
         }
+
+    private fun isLegacyAutomaticMatch(key: String): Boolean =
+        isLegacyAltKey(key) || QualityUpgrade.isLegacyUpgradeRendition(
+            key.removeSuffix("#watch").substringAfterLast('#', ""),
+        )
 
     private fun isAlternateKey(key: String): Boolean =
         isLegacyAltKey(key) || key.removeSuffix("#watch").let {
@@ -2181,7 +2187,7 @@ object AudioCache {
         return renditionKeysFor(videoId)
             // Do not let an old, potentially wrong alternate rendition drive
             // online alignment or analysis of a freshly verified recording.
-            .filterNot { isLegacyAltKey(it) && !isYouTubeOrigin(it) }
+            .filterNot { isLegacyAutomaticMatch(it) && !isYouTubeOrigin(it) }
             .mapNotNull(::renditionFor)
             .sortedBy { it.contentLength }
     }

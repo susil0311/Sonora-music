@@ -52,6 +52,9 @@ class QualityUpgradeScopeTest {
         val secondTag = secondUri.substringAfter("&q=")
         assertEquals(1, QualityUpgrade.upgradeStage(firstTag))
         assertEquals(2, QualityUpgrade.upgradeStage(secondTag))
+        assertFalse(QualityUpgrade.isLegacyUpgradeRendition(firstTag))
+        assertFalse(QualityUpgrade.isLegacyUpgradeRendition(secondTag))
+        assertTrue(QualityUpgrade.isLegacyUpgradeRendition("hifi-1-1234567890abcdef12345678"))
         try {
             QualityUpgrade.force(mediaId, firstTag, first)
             QualityUpgrade.force(mediaId, secondTag, second)

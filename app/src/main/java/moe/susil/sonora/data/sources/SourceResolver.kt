@@ -388,7 +388,11 @@ object SourceResolver {
                 )
             } ?: if (source.kind == SourceKind.ADDON && lookup.hints != null) continue else return null
             val audio = candidates.filterNot { it.isVideo }
-            TrackMatcher.best(audio, target)?.let { return it }
+            val ranked = TrackMatcher.ranked(audio, target)
+            val eligible = if (source.kind.canServeLossless && source.kind.supportsFreeTextSearch)
+                TrackMatcher.unambiguousCatalogueRows(ranked, target) else ranked
+            if (ranked.isNotEmpty() && eligible.isEmpty()) return null
+            eligible.firstOrNull()?.let { return it }
             if (target.isVideo) {
                 TrackMatcher.bestOfficialAudioForVideo(audio, target)?.let { return it }
             }
@@ -1316,6 +1320,10 @@ object SourceResolver {
         var fallback: SourceStream? = null
         var searchFailed = false
         var identifiedAnswer = false
+        var ambiguousLookup = false
+        // These sources expose independent catalogue rows; don't guess between
+        // contradictory recordings just because one promises a better format.
+        val verifyCatalogue = source.kind.canServeLossless && source.kind.supportsFreeTextSearch
 
         suspend fun tryQuery(lookup: LookupQuery): SourceStream? {
             val candidates = attempt(source) {
@@ -1353,7 +1361,7 @@ object SourceResolver {
             if (rejected.isNotEmpty()) {
                 TrackLog.d(TAG, "${source.displayName}: '${matchOn.title}' rejected " + rejected.joinToString())
             }
-            if (requireSharedArtist) {
+            if (requireSharedArtist || (verifyCatalogue && matchOn.artist.isNotBlank())) {
                 val (verified, unverified) = matches.partition { TrackMatcher.hasCorroboratedCredit(matchOn, it) }
                 if (unverified.isNotEmpty()) {
                     TrackLog.d(TAG, "${source.displayName}: '${matchOn.title}' CREDIT_NOT_CORROBORATED: " +
@@ -1409,6 +1417,15 @@ object SourceResolver {
                     )
                 }
                 matches = sameLength
+            }
+            if (verifyCatalogue && matches.isNotEmpty()) {
+                val checked = TrackMatcher.unambiguousCatalogueRows(matches, matchOn)
+                if (checked.isEmpty()) {
+                    TrackLog.w(TAG, "${source.displayName}: '${matchOn.title}' ambiguous recording IDs or releases; keeping fallback")
+                    ambiguousLookup = true
+                    return null
+                }
+                matches = checked
             }
             if (matches.isEmpty()) {
                 if (candidates.isNotEmpty()) TrackLog.d(
@@ -1471,6 +1488,9 @@ object SourceResolver {
                 ) return stream
                 fallback = betterOf(fallback, stream)
             }
+            // A broader retry cannot make a previously observed recording collision
+            // trustworthy simply by hiding the conflicting row from the response.
+            if (ambiguousLookup) break
             // A hint-specific failure can be an unsupported API parameter.
             // A failed ordinary query is a provider failure, not a reason
             // to repeatedly hit it with variations.

@@ -171,17 +171,18 @@ class ModuleSource(
             TrackLog.w(TAG, "${config.displayName}: search failed for ${module.id} — ${e.message}")
             return emptyList()
         }
-        return searchResponse.tracks.map { track ->
+        return searchResponse.tracks.filter { it.id.isNotBlank() && it.title.isNotBlank() }.map { track ->
             Song(
                 // Encode module id + upstream id so stream() can route back.
                 videoId = SourceRegistry.trackKey(config.id, "${module.id}$MOD_SEPARATOR${track.id}"),
-                title = track.title,
+                title = TrackMatcher.withRecordingVersion(track.title, track.version),
                 artist = track.artist,
-                albumName = track.album.ifBlank { null },
+                albumName = TrackMatcher.withRecordingVersion(track.album, track.albumVersion).ifBlank { null },
                 thumbnailUrl = track.albumCover,
                 durationText = track.duration.takeIf { it > 0 }
                     ?.let { "${it / 60}:${"%02d".format(Locale.ROOT, it % 60)}" },
                 sourceQuality = rowTier(track),
+                isrc = TrackMatcher.normalizedIsrc(track.isrc),
             )
         }
     }

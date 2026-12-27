@@ -55,6 +55,8 @@ class TrackVersionIdentityTest {
             song("Example Recording (Instrumental)") to song(album = "Example Release Instrumental Edition"),
             song("Example Recording (Karaoke)") to song(album = "Karaoke Hits"),
             song("Example Recording (A Cappella)") to song(album = "Example Release (Vocals Only)"),
+            song("Example Recording (Instrumental)") to song(album = "Example Release (BGM)"),
+            song("Example Recording (Music Only)") to song(album = "Example Release Background Score"),
         )
         for ((explicit, albumOnly) in releases) {
             assertNotNull(TrackMatcher.score(albumOnly, TrackMatcher.targetOf(explicit)))
@@ -72,7 +74,8 @@ class TrackVersionIdentityTest {
     @Test
     fun aliasesDoNotMakeDifferentTakesInterchangeable() {
         val groups = listOf(
-            listOf("Instrumental", "Instrumental Version", "No Vocals", "Without Vocals", "Inst"),
+            listOf("Instrumental", "Instrumental Version", "No Vocals", "Without Vocals", "Inst",
+                "BGM", "BGM Version", "Music Only", "Background Score", "Background Music", "No Singing", "Without Voice"),
             listOf("Karaoke", "Koraoke", "Karoke", "Karaoke Version", "Karaoke Instrumental", "カラオケ"),
             listOf("A Cappella", "Acapella", "Acappella", "Vocals Only", "Isolated Vocals"),
             listOf("Backing Track", "Backing"),
@@ -102,6 +105,27 @@ class TrackVersionIdentityTest {
         assertEquals(code, TrackMatcher.normalizedIsrc("us-abc-24-00001"))
         // A valid ordinary metadata match works without an identifier.
         assertNotNull(TrackMatcher.score(song(), TrackMatcher.targetOf(song(isrc = code))))
+        assertEquals(TrackMatcher.Rejection.RECORDING_ID,
+            TrackMatcher.assess(song(isrc = "USABC2400002"), TrackMatcher.targetOf(song(isrc = code))).rejection)
+        assertNull(TrackMatcher.bestOfficialAudioForVideo(listOf(song(isrc = "USABC2400002")),
+            TrackMatcher.targetOf(song(isrc = code)).copy(isVideo = true)))
+    }
+
+    @Test
+    fun separateVersionAndAmbiguousReleaseMetadataAreHandledBeforeQuality() {
+        val original = song(album = "Example Release", isrc = "USABC2400001")
+        val other = song(album = "Other Release", isrc = "USABC2400002")
+        val unlabeled = TrackMatcher.targetOf(song())
+        assertTrue(TrackMatcher.unambiguousCatalogueRows(listOf(original, other), unlabeled).isEmpty())
+        assertEquals(listOf(original), TrackMatcher.unambiguousCatalogueRows(listOf(other, original),
+            TrackMatcher.targetOf(song(album = "Example Release"))))
+        assertEquals(listOf(original), TrackMatcher.unambiguousCatalogueRows(listOf(other, original),
+            TrackMatcher.targetOf(original)))
+        assertTrue(TrackMatcher.unambiguousCatalogueRows(listOf(original, other.copy(albumName = original.albumName)), unlabeled).isEmpty())
+        assertEquals("BGM", TrackMatcher.withRecordingVersion("", "BGM"))
+        assertEquals("Example Recording (BGM)", TrackMatcher.withRecordingVersion("Example Recording", "BGM"))
+        assertEquals("Example Recording (BGM)", TrackMatcher.withRecordingVersion("Example Recording (BGM)", "BGM"))
+        assertNull(TrackMatcher.score(song(TrackMatcher.withRecordingVersion("Example Recording", "BGM")), unlabeled))
     }
 
     @Test
@@ -110,6 +134,10 @@ class TrackVersionIdentityTest {
         assertNotNull(TrackMatcher.score(song("Example Recording (Original Version)"), TrackMatcher.targetOf(song())))
         assertNotNull(TrackMatcher.score(song("Example Recording (Vocal Version)"), TrackMatcher.targetOf(song())))
         assertNotNull(TrackMatcher.score(song("Karaoke"), TrackMatcher.targetOf(song("Karaoke", album = "Karaoke"))))
+        assertNotNull(TrackMatcher.score(song("BGM"), TrackMatcher.targetOf(song("BGM", album = "BGM"))))
+        assertNotNull(TrackMatcher.score(song("Example Recording"),
+            TrackMatcher.targetOf(song("Example Recording (From \"Background Score\")"))))
+        assertNotNull(TrackMatcher.score(song(album = "Original Motion Picture Soundtrack"), TrackMatcher.targetOf(song())))
         assertFalse(TrackMatcher.sameIsrc(TrackMatcher.targetOf(song()), song()))
         assertNotNull(TrackMatcher.score(song("絆ノ奇跡 インスト"), TrackMatcher.targetOf(song("絆ノ奇跡 (Instrumental)"))))
     }

@@ -88,6 +88,7 @@ class QobuzExtensionTest {
                           tracks: {
                             items: [
                               { id: 1, title: "Munbe Vaa (Lo-Fi Medley)", performer: { name: "Cover" }, duration: 293, streamable: true },
+                              { id: 3, title: "Munbe Vaa", version: "BGM", performer: { name: "A.R. Rahman" }, album: { title: "Sillunu Oru Kaadhal" }, duration: 359, isrc: "USABC1234568", maximum_bit_depth: 24, streamable: true },
                               { id: 226409273, title: "Munbe Vaa", performer: { name: "A.R. Rahman" }, album: { title: "Sillunu Oru Kaadhal", image: { large: "https://example.com/a.jpg" } }, isrc: "USABC1234567", duration: 359, maximum_bit_depth: 16, maximum_sampling_rate: 44.1, streamable: true }
                             ]
                           }
@@ -97,6 +98,14 @@ class QobuzExtensionTest {
                       if (url.indexOf('/qobuz/tracks/226409273/file-url?format_id=27') >= 0) {
                         var u = JSON.stringify({ track_id: 226409273, duration: 359, url: "https://cdn.example/track.flac", format_id: 6, mime_type: "audio/flac", sampling_rate: 44.1, bit_depth: 16 });
                         return { ok: true, status: 200, body: u, json: function() { return JSON.parse(u); } };
+                      }
+                      if (url.indexOf('/qobuz/tracks/3/file-url?format_id=27') >= 0) {
+                        var bgm = { track_id: 3, url: "https://cdn.example/bgm.flac", format_id: 27, mime_type: "audio/flac" };
+                        return { ok: true, status: 200, json: function() { return bgm; } };
+                      }
+                      if (url.indexOf('/qobuz/tracks/4/file-url?format_id=27') >= 0) {
+                        var wrong = { track_id: 5, url: "https://cdn.example/wrong.flac", format_id: 27 };
+                        return { ok: true, status: 200, json: function() { return wrong; } };
                       }
                       if (url.indexOf('/qobuz/tracks/2/file-url?format_id=6') >= 0) {
                         var cd = { url: "https://cdn.example/cd.flac", format_id: 6, mime_type: "audio/flac", sample_rate: 44.1, bit_depth: 16 };
@@ -120,7 +129,10 @@ class QobuzExtensionTest {
                           hasAudio: typeof __hooks['audio-source'] === 'function',
                           search: __hooks['searchTracks']('Munbe Vaa', 5),
                           stream: __hooks['audio-source']({ title: 'Munbe Vaa', artist: 'A.R. Rahman', durationMs: 359000 }),
-                          fallback: __hooks['audio-source']({ qobuzId: '2' })
+                          fallback: __hooks['audio-source']({ qobuzId: '2' }),
+                           manualBgm: __hooks['audio-source']({ qobuzId: '3' }),
+                           wrongId: __hooks['audio-source']({ qobuzId: '4' }),
+                           noMatch: __hooks['audio-source']({ title: 'Different Recording', artist: 'Different Artist' })
                         })
                         """.trimIndent(),
                         "test.js",
@@ -132,8 +144,12 @@ class QobuzExtensionTest {
 
             assertTrue(output["hasSearch"]!!.jsonPrimitive.boolean)
             assertTrue(output["hasAudio"]!!.jsonPrimitive.boolean)
-            assertEquals(2, output["search"]!!.jsonArray.size)
-            val qobuzRow = output["search"]!!.jsonArray[1].jsonObject
+            assertEquals(3, output["search"]!!.jsonArray.size)
+            assertEquals("BGM", output["search"]!!.jsonArray[1].jsonObject["version"]!!.jsonPrimitive.content)
+            assertEquals("https://cdn.example/bgm.flac", output["manualBgm"]!!.jsonObject["url"]!!.jsonPrimitive.content)
+            assertEquals(kotlinx.serialization.json.JsonNull, output["wrongId"])
+            assertEquals(kotlinx.serialization.json.JsonNull, output["noMatch"])
+            val qobuzRow = output["search"]!!.jsonArray[2].jsonObject
             assertNull("Missing parental warning must stay unknown", qobuzRow["explicit"])
             assertEquals("USABC1234567", qobuzRow["isrc"]?.jsonPrimitive?.content)
             val stream = output["stream"]!!.jsonObject
@@ -141,6 +157,7 @@ class QobuzExtensionTest {
             assertEquals(44_100, stream["sampleRate"]!!.jsonPrimitive.int)
             assertEquals(16, stream["bitDepth"]!!.jsonPrimitive.int)
             assertEquals("flac", stream["codec"]!!.jsonPrimitive.content)
+            assertEquals("226409273", stream["trackId"]!!.jsonPrimitive.content)
             val fallback = output["fallback"]!!.jsonObject
             assertEquals("https://cdn.example/cd.flac", fallback["url"]!!.jsonPrimitive.content)
             assertEquals("flac", fallback["codec"]!!.jsonPrimitive.content)
