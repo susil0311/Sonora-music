@@ -68,7 +68,7 @@ object QualityUpgrade {
     const val MARKER = "q"
     private const val UPGRADED = "hifi"
     // Separate automatic matches made before recording-version validation.
-    private const val RECORDING_MATCH_SCHEMA = "v4"
+    private const val RECORDING_MATCH_SCHEMA = "v5"
     private val verifiedUpgradePattern = Regex("^hifi-[0-9]+-$RECORDING_MATCH_SCHEMA-[0-9a-f]{24}$")
 
     /** What a revert tags its rendition with — see [Song.toDirectYouTubeMediaItem]. */
@@ -940,7 +940,7 @@ object QualityUpgrade {
     internal fun isLegacyUpgradeRendition(tag: String?): Boolean =
         isUpgradeRendition(tag) && (tag == null || !verifiedUpgradePattern.matches(tag))
 
-    /** Supports legacy hifi/hifi-2 and versioned hifi-1-v4-<fingerprint>. */
+    /** Supports legacy hifi/hifi-2 and versioned hifi-1-v5-<fingerprint>. */
     internal fun upgradeStage(tag: String?): Int =
         when {
             tag == UPGRADED -> 1

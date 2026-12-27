@@ -55,6 +55,7 @@ class QualityUpgradeScopeTest {
         assertFalse(QualityUpgrade.isLegacyUpgradeRendition(firstTag))
         assertFalse(QualityUpgrade.isLegacyUpgradeRendition(secondTag))
         assertTrue(QualityUpgrade.isLegacyUpgradeRendition("hifi-1-1234567890abcdef12345678"))
+        assertTrue(QualityUpgrade.isLegacyUpgradeRendition("hifi-1-v4-1234567890abcdef12345678"))
         try {
             QualityUpgrade.force(mediaId, firstTag, first)
             QualityUpgrade.force(mediaId, secondTag, second)

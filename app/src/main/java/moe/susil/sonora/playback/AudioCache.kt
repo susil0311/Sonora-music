@@ -1192,9 +1192,9 @@ object AudioCache {
      */
     private const val CACHE_FORMAT = 1
     private const val KEY_MATCHING_SCHEMA = "matching_schema"
-    private const val MATCHING_SCHEMA = 4
-    private val LEGACY_ALT_SUFFIXES = listOf("#alt-v3", "#alt")
-    private const val ALT_SUFFIX = "#alt-v4"
+    private const val MATCHING_SCHEMA = 5
+    private val LEGACY_ALT_SUFFIXES = listOf("#alt-v4", "#alt-v3", "#alt")
+    private const val ALT_SUFFIX = "#alt-v5"
 
     private fun isLegacyAltKey(key: String): Boolean =
         key.removeSuffix("#watch").let { base ->

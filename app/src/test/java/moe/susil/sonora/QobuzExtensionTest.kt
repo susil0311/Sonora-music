@@ -192,6 +192,7 @@ class QobuzExtensionTest {
             val prelude = """
                 var __hooks = Object.create(null);
                 var __store = Object.create(null);
+                var __rows = null;
                 var __settings = { preferred_quality: "HI_RES_LOSSLESS", strict_match: true, pool_enabled: false, audio_priority: "netease" };
                 var myspoti = {
                   features: ['audio.expires', 'audio.quality'],
@@ -213,7 +214,7 @@ class QobuzExtensionTest {
                         var b = JSON.stringify({
                           code: 200,
                           result: {
-                            songs: [{
+                            songs: __rows || [{
                               id: 1985107237,
                               name: "Munbe Vaa",
                               ar: [{ name: "A.R. Rahman" }],
@@ -226,10 +227,12 @@ class QobuzExtensionTest {
                         return { status: 200, ok: true, body: b, headers: {}, json: function() { return JSON.parse(b); } };
                       }
                       if (url.indexOf('music-api.gdstudio.xyz') >= 0 && url.indexOf('types=url') >= 0) {
-                        var u = JSON.stringify({ url: "https://m8.music.126.net/test.flac", br: 931, size: 41561562 });
+                        var id = /[?&]id=([^&]+)/.exec(url);
+                        var name = __rows ? "test-" + (id ? id[1] : "missing") : "test";
+                        var u = JSON.stringify({ url: "https://m8.music.126.net/" + name + ".flac", br: 931, size: __rows ? 23275000 : 41561562 });
                         return { status: 200, ok: true, body: u, headers: {}, json: function() { return JSON.parse(u); } };
                       }
-                      if (url.indexOf('m8.music.126.net/test.flac') >= 0) {
+                      if (url.indexOf('m8.music.126.net/test') >= 0) {
                         return {
                           status: 206,
                           ok: true,
@@ -275,6 +278,48 @@ class QobuzExtensionTest {
             assertEquals("flac", stream["codec"]!!.jsonPrimitive.content)
             assertTrue(stream["sampleRate"]!!.jsonPrimitive.int >= 44_100)
             assertTrue(stream["bitDepth"]!!.jsonPrimitive.int >= 16)
+            // Use the same hook and mocked catalogue, varying only the recording metadata.
+            val matches = Json.parseToJsonElement(Context.toString(cx.evaluateString(scope, """
+                var all = "Yuvan Shankar Raja, Na.Muthukumar, Ranjith Govind";
+                var title = 'Oru Paarvaiyil (From "Siva Manasula Sakthi")';
+                var n = 0;
+                var results = {};
+                function row(id, name, artists, album, version, isrc) {
+                  return {id:id,name:name,ar:artists.map(function(a){return {name:a};}),al:{name:album||"Siva Manasula Sakthi"},dt:200000,version:version,isrc:isrc,privilege:{maxBrLevel:"hires",plLevel:"hires"}};
+                }
+                function check(label, expectedTitle, expectedArtists, rows, code, album) {
+                  __rows = rows;
+                  var a = Array.isArray(expectedArtists) ? expectedArtists : [expectedArtists];
+                  var answer = __hooks['audio-source']({id:"fixture-"+(++n),title:expectedTitle,artist:a.join(", "),artists:a,album:album||"",isrc:code||"",durationMs:200000});
+                  results[label] = answer && answer.url ? answer.url : null;
+                }
+                check("reordered",title,all,[row(101,"Oru Paarvaiyil",["Ranjith Govind","Na.Muthukumar","Yuvan Shankar Raja"])]);
+                check("singer",title,["Yuvan Shankar Raja","Na.Muthukumar","Ranjith Govind"],[row(102,"Oru Paarvaiyil",["Ranjith"])]);
+                check("alias","Example Song","Thaman S, Karthik",[row(103,"Example Song",["SS Thaman"])]);
+                check("bgm",title,all,[row(104,"Oru Paarvaiyil (BGM)",["Yuvan Shankar Raja"])]);
+                check("musicOnly",title,all,[row(105,"Oru Paarvaiyil",["Yuvan Shankar Raja"],null,"Music Only")]);
+                check("albumBgm",title,all,[row(106,"Oru Paarvaiyil",["Yuvan Shankar Raja"],"Siva Manasula Sakthi (BGM)")]);
+                check("vocalsOnly",title,all,[row(107,"Oru Paarvaiyil (Vocals Only)",["Ranjith Govind"])]);
+                check("sameCodeBgm",title,all,[row(108,"Oru Paarvaiyil (BGM)",["Yuvan Shankar Raja"],null,null,"USABC2400001")],"USABC2400001");
+                check("conflictingCode",title,all,[row(109,"Oru Paarvaiyil",["Yuvan Shankar Raja"],null,null,"USABC2400002")],"USABC2400001");
+                check("soundtrack",title,all,[
+                  row(110,"Oru Paarvaiyil",["Yuvan Shankar Raja","Ranjith Govind"],"Film Hits"),
+                  row(111,"Oru Paarvaiyil",["Ranjith"],"Siva Manasula Sakthi - Original Motion Picture Soundtrack"),
+                  row(112,"Oru Paarvaiyil",["Yuvan Shankar Raja"],"Siva Manasula Sakthi","BGM")
+                ]);
+                check("ambiguous","Oru Paarvaiyil",all,[row(113,"Oru Paarvaiyil",["Yuvan Shankar Raja"],"Film Hits"),row(114,"Oru Paarvaiyil",["Yuvan Shankar Raja"],"Siva Manasula Sakthi")]);
+                check("unrelated",title,all,[row(115,"Oru Paarvaiyil",["Different Artist"])]);
+                check("explicitBgm","Oru Paarvaiyil (Instrumental)",all,[row(116,"Oru Paarvaiyil (BGM)",["Yuvan Shankar Raja"])]);
+                __settings.strict_match = false;
+                check("looseBgm",title,all,[row(117,"Oru Paarvaiyil (BGM)",["Yuvan Shankar Raja"])]);
+                JSON.stringify(results);
+            """.trimIndent(), "matching.js", 1, null))).jsonObject
+            for ((key, id) in mapOf("reordered" to 101, "singer" to 102, "alias" to 103, "soundtrack" to 111, "explicitBgm" to 116)) {
+                assertEquals(key, "https://m8.music.126.net/test-$id.flac", matches[key]?.jsonPrimitive?.content)
+            }
+            for (key in listOf("bgm", "musicOnly", "albumBgm", "vocalsOnly", "sameCodeBgm", "conflictingCode", "ambiguous", "unrelated", "looseBgm")) {
+                assertEquals(key, kotlinx.serialization.json.JsonNull, matches[key])
+            }
         } finally {
             Context.exit()
         }
