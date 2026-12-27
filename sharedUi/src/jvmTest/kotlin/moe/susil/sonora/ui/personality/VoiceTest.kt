@@ -13,6 +13,19 @@ class VoiceTest {
         Voice.entries.forEach { assertEquals(it, Voice.fromPreference(it.preference)) }
     }
 
+    @Test fun eachEditorialLineHasTwoVoicesAndStableVariants() {
+        for (line in VoiceLine.entries) {
+            if (line == VoiceLine.SUPPORT_REMINDER_OPTOUT) continue
+            val normal = line.render(Voice.SONORA, "sample")
+            val crush = line.render(Voice.FLIRTY, "sample")
+            assertTrue(line.name, normal != crush)
+            for (voice in Voice.entries) {
+                val first = line.render(voice, "sample", 17)
+                assertEquals(first, line.render(voice, "sample", 17))
+            }
+        }
+    }
+
     @Test fun namesAndSearchTextAreLiteralInBothVoices() {
         val input = "சுசில் ~ 100%"
         Voice.entries.forEach { voice ->

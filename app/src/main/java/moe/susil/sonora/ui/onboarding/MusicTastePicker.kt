@@ -326,8 +326,8 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                     if (english) "Pick artists you like" else stringResource(R.string.taste_artists_title)),
                     style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.semantics { heading() })
-                Text(if (english) "Each artist you pick brings in more like them. Choose up to ${MusicTastePreferences.MAX_ARTISTS}."
-                    else stringResource(R.string.taste_artists_body),
+                Text(voiceText(VoiceLine.ARTIST_PICK_HINT, stringResource(R.string.taste_artists_body),
+                    MusicTastePreferences.MAX_ARTISTS.toString()),
                     style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
             }
@@ -378,7 +378,7 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                     item(key = "empty-search", span = { GridItemSpan(maxLineSpan) }) {
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                             moe.susil.sonora.ui.screens.SonoraMascot(Modifier.size(84.dp))
-                            Text(stringResource(R.string.taste_no_artists), color = colors.onSurfaceVariant)
+                            Text(voiceText(VoiceLine.ARTIST_EMPTY, stringResource(R.string.taste_no_artists)), color = colors.onSurfaceVariant)
                         }
                     }
                 }

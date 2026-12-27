@@ -149,7 +149,7 @@ private fun VoiceSamplePreview(voice: Voice) {
         border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            VoicePreviewLine(stringResource(R.string.voice_preview_home), greeting)
+            VoicePreviewLine(stringResource(R.string.voice_preview_home), "$greeting\n${VoiceLine.QUOTE1.render(voice)}")
             VoicePreviewLine(stringResource(R.string.voice_preview_search), VoiceLine.SEARCH_NO_MATCHES.render(voice))
             VoicePreviewLine(stringResource(R.string.voice_preview_library), VoiceLine.LIBRARY_FIRST_PLAYLIST_HINT.render(voice))
         }

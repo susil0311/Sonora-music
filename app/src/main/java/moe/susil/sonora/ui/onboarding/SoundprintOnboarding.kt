@@ -504,7 +504,7 @@ internal fun SoundprintOnboarding(
                             }
                             Spacer(Modifier.width(10.dp))
                         }
-                        val actionLabel = stringResource(when (page) {
+                        val localizedAction = stringResource(when (page) {
                             SoundprintPage.WELCOME -> R.string.soundprint_begin
                             SoundprintPage.TERMS -> if (termsReviewed) R.string.soundprint_terms_accept else R.string.soundprint_terms_read_to_end
                             SoundprintPage.NAME -> R.string.taste_continue
@@ -518,6 +518,11 @@ internal fun SoundprintOnboarding(
                             }
                             SoundprintPage.READY -> R.string.aura_start_listening
                         })
+                        val actionLabel = when (page) {
+                            SoundprintPage.WELCOME -> voiceText(VoiceLine.SETUP_BEGIN, localizedAction)
+                            SoundprintPage.READY -> voiceText(VoiceLine.SETUP_FINISH, localizedAction)
+                            else -> localizedAction
+                        }
                         Text(if (showPicks) "$actionLabel · ${musicTaste.artists.size}" else actionLabel,
                             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     }
@@ -529,7 +534,7 @@ internal fun SoundprintOnboarding(
                         page = SoundprintPage.NAME
                             },
                             modifier = Modifier.heightIn(min = 48.dp),
-                        ) { Text(stringResource(R.string.setup_not_now), style = MaterialTheme.typography.titleMedium) }
+                        ) { Text(voiceText(VoiceLine.SETUP_LATER, stringResource(R.string.setup_not_now)), style = MaterialTheme.typography.titleMedium) }
                     }
 
                     Spacer(Modifier.height(12.dp))
@@ -1115,7 +1120,7 @@ private fun AppearancePage(name: String, taste: MusicTaste, reduce: Boolean, act
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
-        Text(stringResource(R.string.appearance), style = editorialHeading(32, 38, FontWeight.SemiBold),
+        Text(voiceText(VoiceLine.SETUP_APPEARANCE, stringResource(R.string.appearance)), style = editorialHeading(32, 38, FontWeight.SemiBold),
             modifier = Modifier.semantics { heading() })
         HorizontalPager(state = pager, userScrollEnabled = active,
             contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 10.dp,
