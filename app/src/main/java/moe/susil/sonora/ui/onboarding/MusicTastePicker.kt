@@ -45,6 +45,9 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -192,8 +195,7 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
     val searchState = rememberLazyGridState()
     val grid = remember(languages) { mutableStateListOf<FavouriteArtist>().apply { addAll(taste.artists) } }
     val reasons = remember(languages) { mutableStateMapOf<String, String>() }
-    val growing = remember(languages) { mutableStateMapOf<String, Boolean>() }
-    val expanded = remember(languages) { mutableSetOf<String>() }
+    val growing = remember(languages) { mutableStateMapOf<String, Job>() }
     val suggestions = remember(languages) { mutableStateMapOf<MusicLanguage, LanguageArtists>() }
     val nextPages = remember(languages) { mutableStateMapOf<MusicLanguage, Int>() }
     val failures = remember(languages) { mutableStateMapOf<MusicLanguage, Int>() }
@@ -267,31 +269,54 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
         if (!picked && taste.artists.size >= MusicTastePreferences.MAX_ARTISTS) return
         haptics.play(Haptic.Select)
         MusicTastePreferences.toggle(artist)
-        if (picked) return
+        if (picked) {
+            growing.remove(artist.id)?.cancel()
+            return
+        }
         if (searching) {
             if (grid.none { it.id == artist.id }) grid.add(0, artist)
             query = ""
             focus.clearFocus()
             gridState.requestScrollToItem(grid.indexOfFirst { it.id == artist.id }.coerceAtLeast(0))
         }
-        if (artist.id in expanded || growing.containsKey(artist.id)) return
-        growing[artist.id] = true
-        scope.launch {
+        if (growing.containsKey(artist.id)) return
+        val task = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 val page = permits.withPermit {
                     withTimeoutOrNull(4500L) { YtMusicRepository.artistLanding(artist.id).getOrNull() }
-                } ?: return@launch
-                // Resolve the position after suspension: another pick may have inserted tiles.
+                }
+                val candidates = page?.let { relatedArtists(it, setOf(artist.id), limit = 48) }.orEmpty()
+                fun available(items: List<FavouriteArtist>): List<FavouriteArtist> {
+                    val selected = MusicTastePreferences.state.value.artists.mapTo(hashSetOf()) { it.id }
+                    val at = grid.indexOfFirst { it.id == artist.id }
+                    if (at < 0 || artist.id !in selected) return emptyList()
+                    val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: grid.lastIndex
+                    return recommendationsForPick(items, grid, selected + reasons.keys, maxOf(at, last))
+                }
+                val direct = available(candidates)
+                val collaborators = if (direct.isEmpty()) {
+                    permits.withPermit {
+                        withTimeoutOrNull(4500L) {
+                            val rows = YtMusicRepository.searchPage(artist.name, SearchFilter.SONGS, anonymous = true)
+                                .getOrNull()?.rows.orEmpty()
+                            artistCollaborators(artist.id, rows)
+                        }.orEmpty()
+                    }
+                } else emptyList()
+                currentCoroutineContext().ensureActive()
+                val picks = direct.ifEmpty { available(candidates + collaborators) }
+                if (picks.isEmpty()) return@launch
                 val at = grid.indexOfFirst { it.id == artist.id }
-                if (at < 0) return@launch
-                val fresh = relatedArtists(page, grid.mapTo(hashSetOf()) { it.id }).take(6)
-                fresh.forEach { reasons[it.id] = artist.name }
-                grid.addAll(at + 1, fresh)
-                expanded.add(artist.id)
+                val ids = picks.mapTo(hashSetOf()) { it.id }
+                grid.removeAll { it.id in ids }
+                picks.forEach { reasons[it.id] = artist.name }
+                grid.addAll(at + 1, picks)
             } finally {
-                growing.remove(artist.id)
+                if (growing[artist.id] === coroutineContext[Job]) growing.remove(artist.id)
             }
         }
+        growing[artist.id] = task
+        task.start()
     }
     val visible: List<FavouriteArtist> = if (!searching) grid else if (completedQuery == input && !loading && !error) results else emptyList()
     val english = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "en"
