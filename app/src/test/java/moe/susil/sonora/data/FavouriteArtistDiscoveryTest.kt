@@ -101,4 +101,40 @@ class FavouriteArtistDiscoveryTest {
         assertEquals(listOf(id(1)), catalogueArtists(listOf(browse(1), browse(1), browse(2, BrowseType.ALBUM), invalid))
             .map { it.id })
     }
+
+    @Test fun tamilIncludesComposerEvenWhenPopularCreditsFillTheFirstPage() = runBlocking {
+        val composer = SearchResult.Browse(BrowseItem(id(99), "Ilaiyaraaja", "", null, BrowseType.ARTIST))
+        val page = discoverArtistPage(MusicLanguage.TAMIL, 0) { query, filter ->
+            Result.success(when {
+                query == "Ilaiyaraaja" -> listOf(composer)
+                filter == SearchFilter.SONGS -> (1..20).map { track(it) }
+                else -> emptyList()
+            })
+        }.getOrThrow()
+        assertEquals(id(99), page.first().id)
+        assertTrue(page.any { it.id == id(1) })
+    }
+
+    @Test fun discoveryPreservesOrderAndCapsUniqueArtistsPerLanguage() {
+        val first = (1..16).map { artist(it) }
+        val merged = mergeArtistPage(first, (10..140).map { artist(it) })
+        assertEquals(first, merged.take(first.size))
+        assertEquals((1..96).map { id(it) }, merged.map { it.id })
+    }
+
+    @Test fun expandedSearchesStayLanguageSpecificAndSeparateCreditsFromArtists() = runBlocking {
+        MusicLanguage.entries.filter { it != MusicLanguage.OTHER }.forEach { language ->
+            val queries = mutableMapOf<String, SearchFilter>()
+            for (page in 1 until artistDiscoveryPages) {
+                discoverArtistPage(language, page) { query, filter ->
+                    queries[query] = filter
+                    Result.success(emptyList())
+                }.getOrThrow()
+            }
+            assertTrue(queries.keys.all { it.startsWith(language.label + " ") })
+            assertEquals(SearchFilter.ARTISTS, queries["${language.label} composers"])
+            assertEquals(SearchFilter.ARTISTS, queries["${language.label} playback singers"])
+            assertEquals(SearchFilter.SONGS, queries["${language.label} 1980s hits"])
+        }
+    }
 }
