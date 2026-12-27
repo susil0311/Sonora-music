@@ -119,7 +119,7 @@ internal fun drawAuraStrip(canvas: Canvas, p: Paint, progress: Float) {
 }
 
 /** Cache gradients for the lifetime of one palette. Animation changes only transforms. */
-internal class AuraOrb(samples: List<Float>) {
+internal class AuraOrb(private val samples: List<Float>) {
     private fun sample(i: Int) = samples.getOrElse(i) { .5f }
     private val hue = (sample(21) * 290f + sample(15) * 125f + 175f) % 360f
     private fun tint(offset: Float, saturation: Float) =
