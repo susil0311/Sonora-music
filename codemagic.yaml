@@ -13,6 +13,19 @@ workflows:
           - tv
           - wear
           - all
+      apk_selection:
+        description: Mobile and TV APK architectures to publish
+        type: choice
+        default: arm64_and_universal
+        options:
+          - arm64_and_universal
+          - universal
+          - arm64
+          - all_abis
+      bundle_wear:
+        description: Include the Wear OS installer inside the mobile APK (disable for a lightweight test build)
+        type: boolean
+        default: true
       run_regression_tests:
         description: Run audio, design and discovery regression tests before packaging
         type: boolean
@@ -21,6 +34,8 @@ workflows:
       java: 17
       vars:
         BUILD_PLATFORM: '${{ inputs.platform }}'
+        APK_SELECTION: '${{ inputs.apk_selection }}'
+        BUNDLE_WEAR: '${{ inputs.bundle_wear }}'
       groups:
         - sonora
     cache:
@@ -116,7 +131,7 @@ workflows:
         script: |
           #!/usr/bin/env bash
           set -euo pipefail
-          ./gradlew :app:testProdReleaseUnitTest \
+          ./gradlew --build-cache :app:testProdReleaseUnitTest "-Psonora.bundleWear=$(printf '%s' "$BUNDLE_WEAR" | tr '[:upper:]' '[:lower:]')" \
           --tests 'moe.susil.sonora.MidnightThemeTest' \
           --tests 'moe.susil.sonora.MaterialYouThemeTest' \
           --tests 'moe.susil.sonora.LosslessReliabilityTest' \
@@ -156,8 +171,8 @@ workflows:
           --tests 'moe.susil.sonora.ui.lockscreen.LockScreenLaunchPolicyTest' \
           --tests 'moe.susil.sonora.SearchWorkPolicyTest' \
           --tests 'moe.susil.sonora.ui.navigation.MotionProfileTest'
-          ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest' --tests 'moe.susil.sonora.data.innertube.InnertubeSessionEpochTest' --tests 'moe.susil.sonora.data.home.HomeDialTest' --tests 'moe.susil.sonora.data.search.VoiceSearchPolicyTest' --tests 'moe.susil.sonora.data.search.MicrophoneCaptureGateTest'
-          ./gradlew :sharedUi:jvmTest \
+          ./gradlew --build-cache :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest' --tests 'moe.susil.sonora.data.innertube.InnertubeSessionEpochTest' --tests 'moe.susil.sonora.data.home.HomeDialTest' --tests 'moe.susil.sonora.data.search.VoiceSearchPolicyTest' --tests 'moe.susil.sonora.data.search.MicrophoneCaptureGateTest'
+          ./gradlew --build-cache :sharedUi:jvmTest \
             --tests 'moe.susil.sonora.ui.theme.BrutalistDesignTokensTest' \
             --tests 'moe.susil.sonora.ui.theme.MaterialYouDesignTokensTest' \
             --tests 'moe.susil.sonora.ui.theme.MidnightAccentContrastTest'
@@ -172,7 +187,9 @@ workflows:
             all)    tasks=(:app:assembleProdRelease :tv:assembleProdRelease :wearos:assembleProdRelease) ;;
             *) echo "Unknown build platform: $BUILD_PLATFORM" >&2; exit 1 ;;
           esac
-          ./gradlew "${tasks[@]}"
+          bundle_wear="$(printf '%s' "$BUNDLE_WEAR" | tr '[:upper:]' '[:lower:]')"
+          case "$bundle_wear" in true|false) ;; *) echo "Invalid bundle_wear input" >&2; exit 1 ;; esac
+          ./gradlew --build-cache "-Psonora.bundleWear=$bundle_wear" "${tasks[@]}"
       - name: Collect selected APK artifacts
         script: |
           #!/usr/bin/env bash
@@ -190,16 +207,121 @@ workflows:
               cp "$apk" "codemagic-artifacts/$label-${apk##*/}"
             done
           }
+          collect_abi() {
+            local label="$1" dir="$2" abi="$3"
+            local matches=("$dir"/*"$abi"*.apk)
+            if [[ "${#matches[@]}" != 1 || ! -f "${matches[0]}" ]]; then
+              echo "Expected exactly one $abi APK in $dir" >&2
+              return 1
+            fi
+            collect "$label" "${matches[0]}"
+          }
+          collect_split_apks() {
+            local label="$1" dir="$2"
+            case "$APK_SELECTION" in
+              arm64_and_universal)
+                collect_abi "$label" "$dir" arm64-v8a
+                collect_abi "$label" "$dir" universal ;;
+              universal) collect_abi "$label" "$dir" universal ;;
+              arm64) collect_abi "$label" "$dir" arm64-v8a ;;
+              all_abis)
+                for abi in arm64-v8a armeabi-v7a x86_64 universal; do
+                  collect_abi "$label" "$dir" "$abi"
+                done ;;
+              *) echo "Unknown APK selection: $APK_SELECTION" >&2; exit 1 ;;
+            esac
+          }
+          mobile_label=mobile
+          if [[ "$(printf '%s' "$BUNDLE_WEAR" | tr '[:upper:]' '[:lower:]')" = false ]]; then
+            mobile_label=mobile-lite
+          fi
           case "$BUILD_PLATFORM" in
-            mobile) collect mobile app/build/outputs/apk/prod/release/*universal*.apk ;;
-            tv)     collect tv tv/build/outputs/apk/prod/release/*universal*.apk ;;
+            mobile) collect_split_apks "$mobile_label" app/build/outputs/apk/prod/release ;;
+            tv)     collect_split_apks tv tv/build/outputs/apk/prod/release ;;
             wear)   collect wear wearos/build/outputs/apk/prod/release/*.apk ;;
             all)
-              collect mobile app/build/outputs/apk/prod/release/*universal*.apk
-              collect tv tv/build/outputs/apk/prod/release/*universal*.apk
+              collect_split_apks "$mobile_label" app/build/outputs/apk/prod/release
+              collect_split_apks tv tv/build/outputs/apk/prod/release
               collect wear wearos/build/outputs/apk/prod/release/*.apk
               ;;
             *) exit 1 ;;
           esac
+      - name: Inspect APK composition and enforce optional size budgets
+        script: |
+          set -eu
+          python3 - <<'PY'
+          import collections
+          import json
+          import os
+          import pathlib
+          import zipfile
+
+          # Optional Codemagic environment variable: JSON mapping exact artifact
+          # filenames to maximum APK size in bytes. Start with a measured release,
+          # not a guessed threshold. Unselected variants are not checked.
+          root = pathlib.Path("codemagic-artifacts")
+          budgets = json.loads(os.environ.get("SONORA_APK_SIZE_BUDGETS") or "{}")
+          if not isinstance(budgets, dict) or any(
+              not isinstance(name, str) or type(limit) is not int or limit <= 0
+              for name, limit in budgets.items()
+          ):
+              raise SystemExit("SONORA_APK_SIZE_BUDGETS must map filenames to positive integer byte limits")
+
+          def category(name):
+              if name.startswith("lib/"):
+                  parts = name.split("/")
+                  return "native/" + parts[1] if len(parts) > 2 else "native"
+              if name.startswith("assets/wear/"):
+                  return "embedded_wear"
+              if name.startswith("assets/"):
+                  return "assets"
+              if name.startswith("classes") and name.endswith(".dex"):
+                  return "dex"
+              if name.startswith("res/") or name == "resources.arsc":
+                  return "resources"
+              return "other"
+
+          apks = sorted(root.glob("*.apk"))
+          if not apks:
+              raise SystemExit("No APKs collected")
+          reports = []
+          failures = []
+          for apk in apks:
+              groups = collections.defaultdict(lambda: {"compressed_bytes": 0, "uncompressed_bytes": 0})
+              with zipfile.ZipFile(apk) as archive:
+                  entries = [item for item in archive.infolist() if not item.is_dir()]
+                  for item in entries:
+                      group = groups[category(item.filename)]
+                      group["compressed_bytes"] += item.compress_size
+                      group["uncompressed_bytes"] += item.file_size
+                  largest = [
+                      {"path": item.filename, "compressed_bytes": item.compress_size,
+                       "uncompressed_bytes": item.file_size}
+                      for item in sorted(entries, key=lambda item: item.compress_size, reverse=True)[:15]
+                  ]
+              size = apk.stat().st_size
+              limit = budgets.get(apk.name)
+              print(f"{apk.name}: {size / 1048576:.2f} MiB ({size:,} bytes)")
+              for group, counts in sorted(groups.items()):
+                  print(f"  {group}: {counts['compressed_bytes'] / 1048576:.2f} MiB compressed")
+              if limit is not None and size > limit:
+                  failures.append(f"{apk.name}: {size} bytes exceeds budget {limit} bytes")
+              reports.append({
+                  "filename": apk.name, "apk_bytes": size, "budget_bytes": limit,
+                  "categories": dict(groups), "largest_entries": largest,
+              })
+          unchecked = sorted(set(budgets) - {apk.name for apk in apks})
+          if unchecked:
+              print("Budgets not checked for unselected artifacts: " + ", ".join(unchecked))
+          if not any(report["budget_bytes"] is not None for report in reports):
+              print("No matching size budgets configured; reporting only.")
+          (root / "apk-size-report.json").write_text(
+              json.dumps({"apks": reports, "budget_failures": failures}, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          if failures:
+              raise SystemExit("\n".join(failures))
+          PY
     artifacts:
       - codemagic-artifacts/*.apk
+      - codemagic-artifacts/apk-size-report.json
