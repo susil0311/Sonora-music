@@ -665,7 +665,7 @@ object AppSettings {
      */
     val homeSpeedDial = MutableStateFlow(true)
     val homeDialSource = MutableStateFlow(moe.susil.sonora.data.home.HomeDialSource.FOR_YOU)
-    val homeDialRows = MutableStateFlow(3)
+    val homeDialRows = MutableStateFlow(4)
 
     /** Home's row of category chips (Podcasts, Romance, Relax…) at the top of the feed. */
     val hideHomeChips = MutableStateFlow(false)
@@ -1465,7 +1465,7 @@ object AppSettings {
         homeDialSource.value = runCatching {
             moe.susil.sonora.data.home.HomeDialSource.valueOf(prefs.getString(KEY_HOME_DIAL_SOURCE, null).orEmpty())
         }.getOrDefault(moe.susil.sonora.data.home.HomeDialSource.FOR_YOU)
-        homeDialRows.value = prefs.getInt(KEY_HOME_DIAL_ROWS, 3).coerceIn(2, 4)
+        homeDialRows.value = prefs.getInt(KEY_HOME_DIAL_ROWS, 4).coerceIn(2, 4)
         karaokeFeature.value = prefs.getBoolean(KEY_KARAOKE_FEATURE, false)
         hideHomeChips.value = prefs.getBoolean(KEY_HIDE_HOME_CHIPS, false)
         hideHomeMoods.value = prefs.getBoolean(KEY_HIDE_HOME_MOODS, false)

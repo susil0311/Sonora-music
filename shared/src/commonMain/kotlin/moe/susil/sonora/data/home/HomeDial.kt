@@ -131,6 +131,9 @@ object ArtistDial {
                     ?.let { item.copy(browseId = it.removePrefix("MPLA")) } ?: item
             }
             .filterNot { it.dialId in hidden }
-            .distinctBy { it.dialId }
-            .take(MAX_ITEMS)
+            .groupBy { it.dialId }
+            .values.take(MAX_ITEMS).map { matches ->
+                val first = matches.first()
+                first.copy(thumbnailUrl = matches.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl)
+            }
 }

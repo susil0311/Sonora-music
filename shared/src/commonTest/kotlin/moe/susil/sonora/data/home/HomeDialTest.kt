@@ -88,4 +88,11 @@ class HomeDialTest {
         val tiles = ArtistDial.tiles(shelves)
         assertEquals(listOf("UC12345"), tiles.map { it.browseId })
     }
+
+    @Test fun retainsFavouriteOrderButUsesLaterPortrait() {
+        val first = ShelfItem("Favourite", "", null, null, "UC12345")
+        val later = first.copy(browseId = "MPLAUC12345", thumbnailUrl = "https://example.org/portrait")
+        val cards = ArtistDial.tiles(listOf(HomeShelf("Artists", listOf(first, later))))
+        assertEquals(listOf(first.copy(thumbnailUrl = later.thumbnailUrl)), cards)
+    }
 }
