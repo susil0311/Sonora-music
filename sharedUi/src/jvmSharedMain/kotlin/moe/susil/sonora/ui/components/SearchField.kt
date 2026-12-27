@@ -82,6 +82,7 @@ fun SearchField(
     val fieldShape = if (tokens.isMaterialYou) tokens.pillShape else tokens.fieldShape
     val fieldHeight = (48f * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
     val accent = tokens.brandAccent(colors.surface)
+    val focusFill = if (tokens.isBrutalist && focused) tokens.brutalistAccentAt(0, colors.background) else androidx.compose.ui.graphics.Color.Transparent
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     // Both ways of saying "search this" do the same two things, so they're
@@ -135,6 +136,7 @@ fun SearchField(
                 .fillMaxHeight()
                 .width(48.dp)
                 .clip(if (tokens.isBrutalist) tokens.fieldShape else CircleShape)
+                .background(focusFill)
                 .clickable(role = Role.Button) {
                     if (query.isNotBlank()) {
                         submit()
@@ -148,7 +150,7 @@ fun SearchField(
             Icon(
                 SonoraIcons.Search,
                 contentDescription = stringResource(Res.string.search),
-                tint = if (focused) colors.primary else colors.onSurfaceVariant,
+                tint = if (tokens.isBrutalist && focused) tokens.brutalistOnAccent(focusFill) else if (focused) colors.primary else colors.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
         }

@@ -490,6 +490,10 @@ private fun GlassNowPlaying(
             }
             val showLoading = shouldShowPlaybackLoading(isLoading, isPlaying, allowTransportWhileLoading)
             val transportEnabled = !isLoading || allowTransportWhileLoading
+            val playFill = if (tokens.isBrutalist) tokens.brutalistAccentAt(
+                if (isPlaying) 1 else 0, MaterialTheme.colorScheme.background,
+            ) else Color.Transparent
+            val playInk = if (tokens.isBrutalist) tokens.brutalistOnAccent(playFill) else contentColor
             val actionLabel = stringResource(if (isPlaying) R.string.pause else R.string.play)
             IconButton(
                 onClick = {
@@ -498,11 +502,16 @@ private fun GlassNowPlaying(
                     onPlayPause()
                 },
                 enabled = transportEnabled,
-                modifier = Modifier.size(glyphSlot),
+                modifier = Modifier.size(glyphSlot).then(
+                    if (tokens.isBrutalist) Modifier
+                        .background(playFill, tokens.pillShape)
+                        .border(tokens.borderWidth, MaterialTheme.colorScheme.outline, tokens.pillShape)
+                    else Modifier,
+                ),
             ) {
                 if (showLoading) {
                     PlaybackLoadingGlyph(
-                        tint = contentColor,
+                        tint = playInk,
                         size = if (isInline) 18.dp else 20.dp,
                         strokeWidth = 2.dp,
                         actionLabel = actionLabel.takeIf { transportEnabled },
@@ -515,7 +524,7 @@ private fun GlassNowPlaying(
                         playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
                         pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
                         contentDescription = actionLabel,
-                        tint = contentColor,
+                        tint = playInk,
                         modifier = Modifier.size(glyphSize),
                     )
                 }

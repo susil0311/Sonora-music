@@ -151,4 +151,19 @@ class BrutalistDesignTokensTest {
         assertFalse(MidnightDesignTokens.reduceDynamicBlur(false))
         assertTrue(MidnightDesignTokens.reduceDynamicBlur(true))
     }
+
+    @Test
+    fun dialAndTransportLabelsStayReadableAcrossPalettes() {
+        for ((style, base) in listOf(
+            BrutalistDesignTokens to Color(0xFFF5F0E6),
+            BrutalistDarkDesignTokens to Color(0xFF101010),
+            BrutalistAmoledDesignTokens to Color.Black,
+        )) {
+            val fills = (0..2).map { style.brutalistAccentAt(it, base) } +
+                style.brutalistCardFillAt(3, base)
+            for (fill in fills) {
+                assertTrue(midnightContrast(style.brutalistOnAccent(fill), fill) >= 4.5f)
+            }
+        }
+    }
 }

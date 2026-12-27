@@ -578,7 +578,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
                         )
                     } else mod.pressScale(interaction, targetScale = 0.97f)
                 }
-                .heightIn(min = if (tokens.isMaterialYou) 38.dp else 32.dp)
+                .heightIn(min = if (tokens.isMaterialYou || tokens.isBrutalist) 38.dp else 32.dp)
                 .clip(chipShape)
                 .background(fill)
                 .border(tokens.borderWidth, chipBorderColor, chipShape)
@@ -586,6 +586,9 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            if (selected && tokens.isBrutalist) {
+                Box(Modifier.size(7.dp).background(accentDot))
+            }
             if (selected && !tokens.isBrutalist && !tokens.isMaterialYou) {
                 Box(
                     Modifier

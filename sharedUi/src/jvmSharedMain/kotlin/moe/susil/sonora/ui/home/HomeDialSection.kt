@@ -127,9 +127,9 @@ fun HomeDialSection(
                             pageSpacing = 6.dp,
                             verticalAlignment = Alignment.Top,
                         ) { page ->
-                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(if (tokens.isBrutalist) 9.dp else 5.dp)) {
                                 pages.getOrNull(page).orEmpty().chunked(SpeedDial.COLUMNS).forEach { row ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (tokens.isBrutalist) 9.dp else 5.dp)) {
                                         row.forEach { cell ->
                                             when (cell) {
                                                 is DialCell.Item -> key(cell.entry.item.dialId) {
@@ -207,6 +207,12 @@ private fun DialTrackCard(
     val haptics = rememberHaptics()
     var menu by remember(entry.item.dialId) { mutableStateOf(false) }
     val accent = tokens.brandAccent(colors.surfaceContainerHigh)
+    val strip = when {
+        !tokens.isBrutalist -> Color.Transparent
+        current -> tokens.brutalistAccentAt(0, colors.background)
+        entry.pinned -> tokens.brutalistAccentAt(1, colors.background)
+        else -> colors.surface
+    }
     Box(
         modifier = modifier.aspectRatio(1f)
             .then(if (tokens.isBrutalist) Modifier.brutalistHardShadow(tokens.hardShadowOffset,
@@ -234,7 +240,7 @@ private fun DialTrackCard(
             else Icon(Icons.Rounded.MusicNote, null, tint = colors.onSurfaceVariant)
             AsyncImage(model = model, contentDescription = null, onError = { failed = true },
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            if (!tokens.isBrutalist) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                 0f to Color.Transparent, 0.52f to Color.Transparent, 1f to Color.Black.copy(alpha = .83f))))
             if (current && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
             if (entry.isNewRelease || entry.pinned) {
@@ -245,7 +251,15 @@ private fun DialTrackCard(
                         .background(colors.secondaryContainer).padding(horizontal = 5.dp, vertical = 2.dp))
             }
         }
-        Text(entry.item.title, style = if (tokens.isMaterialYou) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium, color = Color.White, fontWeight = FontWeight.SemiBold,
+        if (tokens.isBrutalist) {
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(strip)) {
+                HorizontalDivider(thickness = tokens.borderWidth, color = colors.outline)
+                Text(entry.item.title, style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold, color = tokens.brutalistOnAccent(strip),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+            }
+        } else Text(entry.item.title, style = if (tokens.isMaterialYou) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium, color = Color.White, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(if (tokens.isMaterialYou) 10.dp else 6.dp))
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -264,7 +278,11 @@ private fun DialActionCard(label: String, icon: ImageVector, onClick: () -> Unit
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
-    Box(modifier.aspectRatio(1f).clip(if (tokens.isMaterialYou) tokens.artworkShape else tokens.thumbnailShape).background(colors.secondaryContainer)
+    Box(modifier.aspectRatio(1f).then(if (tokens.isBrutalist) Modifier
+        .brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+        .border(tokens.borderWidth, colors.outline, tokens.cardShape)
+        .clip(tokens.cardShape)
+        else Modifier.clip(if (tokens.isMaterialYou) tokens.artworkShape else tokens.thumbnailShape)).background(colors.secondaryContainer)
         .clickable { haptics.play(Haptic.Tap); onClick() }, contentAlignment = Alignment.Center) {
         if (covers.size == 4) {
             Column(Modifier.fillMaxSize()) {
@@ -297,6 +315,8 @@ private fun LuckyTile(label: String, pool: List<ShelfItem>, open: (ShelfItem) ->
     var face by remember { mutableIntStateOf(3) }
     val latest by rememberUpdatedState(open)
     val latestPool by rememberUpdatedState(pool)
+    val diceFill = tokens.brutalistAccentAt(2, colors.background)
+    val ink = if (tokens.isBrutalist) tokens.brutalistOnAccent(diceFill) else colors.onSurface
     val dots = when (face) {
         1 -> listOf(4)
         2 -> listOf(0, 8)
@@ -305,8 +325,13 @@ private fun LuckyTile(label: String, pool: List<ShelfItem>, open: (ShelfItem) ->
         5 -> listOf(0, 2, 4, 6, 8)
         else -> listOf(0, 2, 3, 5, 6, 8)
     }
-    Box(modifier.aspectRatio(1f).clip(if (tokens.isMaterialYou) tokens.artworkShape else tokens.thumbnailShape)
-        .background(Brush.linearGradient(listOf(colors.surfaceContainerHigh, colors.tertiaryContainer)))
+    Box(modifier.aspectRatio(1f).then(if (tokens.isBrutalist) Modifier
+        .brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+        .border(tokens.borderWidth, colors.outline, tokens.cardShape)
+        .clip(tokens.cardShape)
+        else Modifier.clip(if (tokens.isMaterialYou) tokens.artworkShape else tokens.thumbnailShape))
+        .then(if (tokens.isBrutalist) Modifier.background(diceFill)
+            else Modifier.background(Brush.linearGradient(listOf(colors.surfaceContainerHigh, colors.tertiaryContainer))))
         .semantics { contentDescription = label }
         .clickable(enabled = !rolling && pool.isNotEmpty()) {
             rolling = true
@@ -323,7 +348,7 @@ private fun LuckyTile(label: String, pool: List<ShelfItem>, open: (ShelfItem) ->
             val unit = size.minDimension / 3f
             repeat(9) { i ->
                 val center = androidx.compose.ui.geometry.Offset((i % 3 + .5f) * unit, (i / 3 + .5f) * unit)
-                drawCircle(colors.onSurface.copy(alpha = if (i in dots) .98f else .08f), unit * .34f, center)
+                drawCircle(ink.copy(alpha = if (i in dots) .98f else .08f), unit * .34f, center)
             }
         }
     }

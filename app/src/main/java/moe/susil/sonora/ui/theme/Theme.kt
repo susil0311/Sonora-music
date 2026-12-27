@@ -337,6 +337,16 @@ internal val BrutalistLightColors = lightColorScheme(
     inverseOnSurface = Color(0xFFF5F0E6),
 )
 
+private val BrutalistTypography = SonoraTypography.run {
+    copy(
+        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+        titleLarge = titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+        titleMedium = titleMedium.copy(fontWeight = FontWeight.Bold),
+        labelLarge = labelLarge.copy(fontWeight = FontWeight.Bold),
+    )
+}
+
 private val BrutalistShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(8.dp),
@@ -383,6 +393,7 @@ fun SonoraTheme(
                 isPersian -> VazirmatnTypography
                 font == AppFont.LEGACY -> LegacyTypography
                 materialPalette != null -> MaterialYouTypography
+                isBrutalist -> BrutalistTypography
                 else -> SonoraTypography
             },
             content = content,

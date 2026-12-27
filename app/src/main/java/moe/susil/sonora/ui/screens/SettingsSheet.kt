@@ -3944,18 +3944,27 @@ internal fun SettingsRow(
     titleMaxLines: Int = 2,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    val material = LocalDesignTokens.current.isMaterialYou
+    val rowTokens = LocalDesignTokens.current
+    val material = rowTokens.isMaterialYou
     val scheme = MaterialTheme.colorScheme
-    val iconTint = if (material) scheme.onSecondaryContainer else scheme.onBackground
+    val tile = if (rowTokens.isBrutalist) rowTokens.brutalistCardFillAt(3, scheme.background) else scheme.surface
+    val iconTint = when {
+        rowTokens.isBrutalist -> rowTokens.brutalistOnAccent(tile)
+        material -> scheme.onSecondaryContainer
+        else -> scheme.onBackground
+    }
     val leading = if (material) Modifier.size(38.dp)
         .background(scheme.secondaryContainer, RoundedCornerShape(13.dp)).padding(8.dp)
+    else if (rowTokens.isBrutalist) Modifier.size(36.dp)
+        .background(tile, rowTokens.thumbnailShape)
+        .border(rowTokens.borderWidth, scheme.outline, rowTokens.thumbnailShape).padding(7.dp)
     else Modifier.size(ICON_SIZE)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
-            .heightIn(min = if (material) 64.dp else 56.dp)
+            .heightIn(min = if (material || rowTokens.isBrutalist) 64.dp else 56.dp)
             .padding(horizontal = ROW_INSET, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3982,7 +3991,7 @@ internal fun SettingsRow(
                 Text(
                     text = title,
                     modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = if (rowTokens.isBrutalist) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = titleMaxLines,
                     overflow = TextOverflow.Ellipsis,
