@@ -1,6 +1,9 @@
 package moe.susil.sonora.ui.soundprint
 
 import moe.susil.sonora.data.model.Song
+import moe.susil.sonora.data.FavouriteArtist
+import moe.susil.sonora.data.MusicTaste
+import moe.susil.sonora.data.MusicLanguage
 import moe.susil.sonora.data.stats.RankedSong
 import moe.susil.sonora.data.stats.RankedEntry
 import moe.susil.sonora.data.stats.ReplayPeriod
@@ -13,6 +16,17 @@ import org.junit.Test
 import moe.susil.sonora.ui.onboarding.soundprintSamples
 
 class SoundprintCardModelTest {
+    @Test fun auraIsStableAcrossPickOrderAndChangesWithTaste() {
+        val base = soundprintSamples("Susil")
+        val languages = MusicTaste(languages = setOf(MusicLanguage.TAMIL))
+        val taste = languages.copy(artists = listOf(FavouriteArtist("a", "A"), FavouriteArtist("b", "B")))
+        assertEquals(base, auraSamples(base, MusicTaste()))
+        assertNotEquals(base, auraSamples(base, languages))
+        assertNotEquals(auraSamples(base, languages), auraSamples(base, taste))
+        assertEquals(auraSamples(base, taste), auraSamples(base, taste.copy(artists = taste.artists.reversed())))
+        assertTrue(auraSamples(base, taste).all { it in 0f..1f })
+    }
+
     private fun summary(ms: Long = 125_000L, plays: Int = 4): ReplaySummary = ReplaySummary(
         period = ReplayPeriod.ALL_TIME,
         label = "All time",

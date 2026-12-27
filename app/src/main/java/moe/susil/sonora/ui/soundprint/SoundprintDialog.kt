@@ -102,9 +102,12 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit, onPlayEch
         }
     }
 
-    val model = remember(nickname, guest, summary, includeStats, includeGenres) {
-        soundprintCardModel(nickname, guest, summary, includeStats, includeGenres)
+    val taste by moe.susil.sonora.data.MusicTastePreferences.state.collectAsStateWithLifecycle()
+    fun currentCard(): SoundprintCardModel {
+        val base = soundprintCardModel(nickname, guest, summary, includeStats, includeGenres)
+        return if (includeStats) base.copy(waveform = auraSamples(base.waveform, taste)) else base
     }
+    val model = remember(nickname, guest, summary, includeStats, includeGenres, taste) { currentCard() }
     val mix = remember(summary) { echoMix(summary) }
     val statsAvailable = summary?.let { it.totalMs > 0 || it.totalPlays > 0 } == true
     // A changed model gets a fresh state immediately, so Share can never send a
@@ -189,7 +192,7 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit, onPlayEch
                     }
                 }
                 Box(
-                    Modifier.align(Alignment.CenterHorizontally).widthIn(max = 320.dp).fillMaxWidth().aspectRatio(4f / 5f)
+                    Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).fillMaxWidth().aspectRatio(AURA_ASPECT)
                         .clip(RoundedCornerShape(18.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -283,13 +286,13 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit, onPlayEch
                     enabled = canExport,
                     onClick = {
                         val image = poster ?: return@Button
-                        if (model != soundprintCardModel(nickname, guest, summary, includeStats, includeGenres)) return@Button
+                        if (model != currentCard()) return@Button
                         actionBusy = true
                         actionFailed = false
                         scope.launch {
                             try {
-                                val uri = cacheForSharing(context, image, "sonora-echo.png")
-                                    ?: error("Cannot cache Echo")
+                                val uri = cacheForSharing(context, image, "sonora-aura.png")
+                                    ?: error("Cannot cache Aura")
                                 context.startActivity(Intent.createChooser(sendIntent(uri), context.getString(R.string.soundprint_signature_label)))
                             } catch (cancel: CancellationException) {
                                 throw cancel
@@ -313,12 +316,12 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit, onPlayEch
                     enabled = canExport && !saved,
                     onClick = {
                         val image = poster ?: return@OutlinedButton
-                        if (model != soundprintCardModel(nickname, guest, summary, includeStats, includeGenres)) return@OutlinedButton
+                        if (model != currentCard()) return@OutlinedButton
                         actionBusy = true
                         actionFailed = false
                         scope.launch {
                             try {
-                                saved = saveToGallery(context, image, "card", prefix = "sonora-echo")
+                                saved = saveToGallery(context, image, "card", prefix = "sonora-aura")
                                 actionFailed = !saved
                             } catch (cancel: CancellationException) {
                                 throw cancel

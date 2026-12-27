@@ -87,10 +87,10 @@ enum class VoiceLine(
         "What should I call you? ♡",
     ),
     SOUNDPRINT_NAME_BODY(
-        "Your name personalizes your Echo.",
-        "Give your Echo its first shape.",
+        "Your name personalizes your Aura.",
+        "Give your Aura its first shape.",
         "Stage name or real name. The crowd is waiting.",
-        "A name or a nickname. Make your Echo yours.",
+        "A name or a nickname. Make your Aura yours.",
     ),
     SOUNDPRINT_READY_TITLE(
         "Welcome, ~",
@@ -99,10 +99,10 @@ enum class VoiceLine(
         "Your soundtrack is ready, ~ ♡",
     ),
     SOUNDPRINT_READY_BODY(
-        "Your Echo changes as you listen.",
-        "Your Echo grows with every song you play.",
+        "Your Aura changes as you listen.",
+        "Your Aura grows with every song you play.",
         "Your listening stats are about to become lore.",
-        "A little more you with every song. Your Echo grows with every play. ♡",
+        "A little more you with every song. Your Aura grows with every play. ♡",
     ),
     TASTE_LANGUAGES_TITLE(
         "Choose your music languages",
@@ -117,10 +117,10 @@ enum class VoiceLine(
         "Which artists make your heart sing?",
     ),
     SOUNDPRINT_CARD_ONBOARDING_HINT(
-        "Find your Echo in Settings.",
-        "Watch your Echo grow in Settings.",
-        "Your Echo lives in Settings. Rent-free.",
-        "Meet your Echo in Settings.",
+        "Find your Aura in Settings.",
+        "Watch your Aura grow in Settings.",
+        "Your Aura lives in Settings. Rent-free.",
+        "Meet your Aura in Settings.",
     ),
     SEARCH_EMPTY(
         "Search YouTube Music for songs, artists or albums.",

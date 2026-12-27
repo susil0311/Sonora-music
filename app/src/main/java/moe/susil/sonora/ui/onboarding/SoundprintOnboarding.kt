@@ -39,7 +39,13 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.contentDescription
+import moe.susil.sonora.ui.soundprint.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -86,10 +92,6 @@ import moe.susil.sonora.data.settings.ThemeMode
 import moe.susil.sonora.sharedui.resources.Res
 import moe.susil.sonora.sharedui.resources.ic_sonora_logo
 import org.jetbrains.compose.resources.painterResource as sharedPainter
-import moe.susil.sonora.ui.soundprint.ECHO_RINGS
-import moe.susil.sonora.ui.soundprint.ECHO_SEGMENTS
-import moe.susil.sonora.ui.soundprint.echoPalette
-import moe.susil.sonora.ui.soundprint.echoPoint
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import androidx.compose.foundation.selection.toggleable
@@ -148,13 +150,6 @@ internal fun soundprintInterpolatedLevel(from: Float, to: Float, fraction: Float
     if (fraction <= 0f) return from
     if (fraction >= 1f) return to
     return from + (to - from) * fraction
-}
-
-private data class SoundprintMorph(val from: List<Float>, val to: List<Float>) {
-    fun level(index: Int, fraction: Float): Float =
-        soundprintInterpolatedLevel(from[index], to[index], fraction)
-
-    fun at(fraction: Float): List<Float> = from.indices.map { level(it, fraction) }
 }
 
 @Composable
@@ -345,7 +340,9 @@ internal fun SoundprintOnboarding(
                         } else Spacer(Modifier.width(48.dp))
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center) {
-                            Image(brandPainter, null,
+                            if (page == SoundprintPage.LANGUAGES || page == SoundprintPage.ARTISTS) {
+                                AuraBadge(name, musicTaste, reduceMotion || lightweightMotion)
+                            } else Image(brandPainter, null,
                                 Modifier.size(28.dp).onGloballyPositioned { logoBounds = it.boundsInRoot() }
                                     .graphicsLayer { alpha = if (completing && !reduceMotion && target?.isEmpty == false) 0f else 1f },
                                 colorFilter = ColorFilter.tint(colors.onBackground))
@@ -408,6 +405,7 @@ internal fun SoundprintOnboarding(
                                 )
                                 SoundprintPage.NAME -> NameEditorial(
                                     name = name,
+                                    portrait = portrait.value,
                                     active = page == SoundprintPage.NAME && !signInActive,
                                     reduceMotion = reduceMotion || lightweightMotion,
                                     onNameChange = { if (page == SoundprintPage.NAME) name = limitOnboardingName(it) },
@@ -594,6 +592,7 @@ private fun PolicyButton(label: String, action: () -> Unit, enabled: Boolean, mo
 @Composable
 private fun NameEditorial(
     name: String,
+    portrait: String?,
     active: Boolean,
     reduceMotion: Boolean,
     onNameChange: (String) -> Unit,
@@ -604,10 +603,7 @@ private fun NameEditorial(
     val accent = LocalDesignTokens.current.brandAccent(colors.background)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val roomy = maxHeight >= 420.dp
-        val waveHeight = if (moe.susil.sonora.ui.personality.LocalVoice.current != null)
-            (maxHeight * 0.23f).coerceIn(68.dp, 144.dp)
-        else if (roomy) (maxHeight * 0.38f).coerceIn(172.dp, 224.dp)
-            else (maxHeight * 0.30f).coerceIn(64.dp, 112.dp)
+
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(vertical = if (roomy) 20.dp else 10.dp),
@@ -622,6 +618,7 @@ private fun NameEditorial(
                 Text(voiceText(VoiceLine.SOUNDPRINT_NAME_BODY, stringResource(R.string.soundprint_name_body)), style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             }
+            AuraPass(name, portrait, reduceMotion, silverDefault = false)
             OutlinedTextField(
                 value = name, onValueChange = onNameChange,
                 isError = name.isNotEmpty() && name.isBlank(),
@@ -641,30 +638,12 @@ private fun NameEditorial(
             )
             moe.susil.sonora.ui.screens.OnboardingVoicePicker(name, enabled = active)
             if (active) extras()
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(LocalDesignTokens.current.cardRadius),
-                color = lerp(colors.surfaceContainerLow, accent, 0.045f),
-                border = BorderStroke(1.dp, accent.copy(alpha = 0.22f)),
-            ) {
-                Box {
-                    SoundprintArt(name, Modifier.fillMaxWidth().height(waveHeight).padding(8.dp), reduceMotion = reduceMotion)
-                    if (name.isNotBlank()) Surface(
-                        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
-                        shape = CircleShape, color = colors.surface,
-                    ) {
-                        Text(name.trim(), Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelLarge, color = colors.onSurface,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
 
-            }
         }
     }
 }
 
-/** The same generative Echo settles into the final card; no extra step or wait. */
+/** The same generative Aura settles into the final card; no extra step or wait. */
 @Composable
 private fun ReadyEditorial(
     portrait: String?,
@@ -697,7 +676,7 @@ private fun ReadyEditorial(
         else reveal.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val artHeight = (maxHeight * 0.34f).coerceIn(100.dp, 200.dp)
+
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -724,39 +703,13 @@ private fun ReadyEditorial(
                     alpha = 0.65f + 0.35f * delayed
                     translationY = (1f - delayed) * 4.dp.toPx()
                 })
-            Surface(
-                modifier = Modifier.fillMaxWidth().graphicsLayer {
-                    val progress = if (reduceMotion) 1f else reveal.value
-                    scaleX = 0.97f + 0.03f * progress
-                    scaleY = scaleX
-                    alpha = 0.80f + 0.20f * progress
-                    translationY = (1f - progress) * 8.dp.toPx()
-                },
-                shape = RoundedCornerShape(LocalDesignTokens.current.cardRadius),
-                color = lerp(colors.surfaceContainer, LocalDesignTokens.current.brandAccent(colors.background), 0.065f),
-                border = BorderStroke(1.dp, LocalDesignTokens.current.brandAccent(colors.background).copy(alpha = 0.32f)),
-                contentColor = colors.onSurface,
-            ) {
-                Column(
-                    Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SetupPortraitImage(portrait)
-                    SoundprintArt(
-                        name,
-                        Modifier.fillMaxWidth().height(artHeight).graphicsLayer {
-                            val progress = if (reduceMotion) 1f else reveal.value
-                            val accent = if (reduceMotion) 1f else audioAccent.value
-                            scaleY = (0.86f + 0.14f * progress) * accent
-                        },
-                        reduceMotion = reduceMotion,
-                    )
-                    Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                        color = colors.onSurface, textAlign = TextAlign.Center)
-                    Text(stringResource(R.string.echo_forming),
-                        style = MaterialTheme.typography.labelMedium, color = LocalDesignTokens.current.brandAccent(colors.background))
-                }
-            }
+            AuraPass(name, portrait, reduceMotion, silverDefault = true, modifier = Modifier.graphicsLayer {
+                val progress = if (reduceMotion) 1f else reveal.value
+                scaleX = (.94f + .06f * progress) * (if (reduceMotion) 1f else audioAccent.value)
+                scaleY = scaleX
+                alpha = .65f + .35f * progress
+            })
+
             if (!musicTaste.isEmpty) ReadyTasteSummary(musicTaste, controlsEnabled, onEditTaste)
             if (cueStartedAt != null) WelcomeTrack(cue, song, controlsEnabled)
             Text(voiceText(VoiceLine.SOUNDPRINT_CARD_ONBOARDING_HINT, stringResource(R.string.soundprint_card_onboarding_hint)),
@@ -1086,56 +1039,86 @@ private fun RecordSleeve(reduceMotion: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun SoundprintArt(name: String, modifier: Modifier = Modifier, reduceMotion: Boolean) {
-    val samples = remember(name) { soundprintSamples(name.ifBlank { "Sonora" }) }
-    val phase = remember { Animatable(1f) }
-    var morph by remember { mutableStateOf(SoundprintMorph(samples, samples)) }
-    LaunchedEffect(samples, reduceMotion) {
-        if (reduceMotion) {
-            morph = SoundprintMorph(samples, samples)
-            phase.snapTo(1f)
-        } else if (morph.to != samples) {
-            // New keystrokes interrupt the old tween from its current drawn value,
-            // not from its previous target. One animation drives all of the contours.
-            val current = morph.at(phase.value)
-            phase.snapTo(0f)
-            morph = SoundprintMorph(current, samples)
-            phase.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
+private fun AuraBadge(name: String, taste: MusicTaste, reduce: Boolean) {
+    val orb = remember(name, taste) { AuraOrb(auraSamples(soundprintSamples(name), taste)) }
+    val pulse = remember { Animatable(1f) }
+    LaunchedEffect(orb, reduce) {
+        if (reduce) pulse.snapTo(1f) else {
+            pulse.snapTo(.78f)
+            pulse.animateTo(1f, tween(380))
         }
     }
-    // Cache all static paths after the name settles. Only an active morph needs
-    // to rebuild geometry; regular draws just reuse the cached contours.
-    Box(modifier.drawWithCache {
-        val center = Offset(size.width / 2, size.height / 2)
-        val radius = size.minDimension * .49f
-        if (radius <= 0f) return@drawWithCache onDrawBehind {}
-        val levels = if (reduceMotion) samples else morph.at(phase.value)
-        val palette = echoPalette(levels)
-        val glow = Brush.radialGradient(
-            listOf(Color(palette.deep).copy(alpha = 0.20f), Color.Transparent),
-            center = center, radius = radius,
+    Canvas(Modifier.size(40.dp)) {
+        drawIntoCanvas {
+            val c = it.nativeCanvas
+            c.save()
+            c.translate(center.x, center.y)
+            orb.paint(c, size.minDimension * .5f * pulse.value, 0f)
+            c.restore()
+        }
+    }
+}
+
+@Composable
+private fun AuraPass(
+    name: String, portrait: String?, reduce: Boolean, silverDefault: Boolean, modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val taste by MusicTastePreferences.state.collectAsStateWithLifecycle()
+    val samples = remember(name, taste) { auraSamples(soundprintSamples(name.ifBlank { "Sonora" }), taste) }
+    val orb = remember(samples) { AuraOrb(samples) }
+    val listener = name.trim().ifBlank { stringResource(R.string.pass_name_placeholder) }
+    val caption = stringResource(R.string.echo_forming)
+    val tagline = stringResource(R.string.echo_tagline)
+    val detail = remember(taste) {
+        (taste.languages.map { it.label } + taste.artists.take(2).map { it.name }).joinToString("  /  ")
+    }
+    val lightTheme = MaterialTheme.colorScheme.background.luminance() > .5f
+    var silver by rememberSaveable(lightTheme) { mutableStateOf(silverDefault || lightTheme) }
+    val phase = remember { Animatable(0f) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner, reduce, silver, samples) {
+        phase.snapTo(0f)
+        if (!reduce) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            phase.snapTo(0f)
+            phase.animateTo(1f, tween(5800, easing = androidx.compose.animation.core.LinearEasing))
+        }
+    }
+    val label = stringResource(R.string.soundprint_signature_label)
+    val switch = stringResource(R.string.aura_change_finish)
+    Box(modifier.fillMaxWidth().aspectRatio(AURA_ASPECT).clip(RoundedCornerShape(24.dp))
+        .semantics { contentDescription = "$label, $listener, $detail" }
+        .clickable(onClickLabel = switch) { silver = !silver }) {
+        // Isolate text and metal texture from the animated canvas.
+        Canvas(Modifier.matchParentSize().graphicsLayer { }) {
+            drawIntoCanvas {
+                val c = it.nativeCanvas
+                c.save()
+                c.scale(size.width / SOUNDPRINT_CARD_WIDTH, size.height / SOUNDPRINT_CARD_HEIGHT)
+                drawAuraPlate(c, context, listener, caption, detail, tagline, samples, silver, null)
+                c.restore()
+            }
+        }
+        val strip = remember(silver) { auraStripPaint(silver) }
+        Canvas(Modifier.matchParentSize()) {
+            drawIntoCanvas {
+                val c = it.nativeCanvas
+                c.save()
+                c.scale(size.width / SOUNDPRINT_CARD_WIDTH, size.height / SOUNDPRINT_CARD_HEIGHT)
+                val t = phase.value
+                drawAuraStrip(c, strip, t)
+                c.translate(1020f, 395f)
+                orb.paint(c, 296f + 10f * sin(t * 2f * PI).toFloat(), t * 180f)
+                c.restore()
+            }
+        }
+        if (portrait != null) AsyncImage(
+            model = android.net.Uri.parse(portrait), contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxWidth(.09f).aspectRatio(1f)
+                .graphicsLayer { translationX = -size.width * 3.12f; translationY = -size.height * .04f }
+                .clip(CircleShape),
         )
-        val contours = List(ECHO_RINGS) { ring ->
-            Path().apply {
-                for (segment in 0..ECHO_SEGMENTS) {
-                    val point = echoPoint(levels, ring, segment)
-                    val x = center.x + point.x * radius
-                    val y = center.y + point.y * radius
-                    if (segment == 0) moveTo(x, y) else lineTo(x, y)
-                }
-                close()
-            }
-        }
-        val stroke = Stroke((radius * .009f).coerceAtLeast(.8.dp.toPx()))
-        onDrawBehind {
-            drawCircle(brush = glow, radius = radius, center = center)
-            contours.forEachIndexed { ring, path ->
-                val color = lerp(Color(palette.deep), Color(palette.light), ring.toFloat() / (ECHO_RINGS - 1))
-                drawPath(path, color, style = stroke)
-            }
-            drawCircle(Color(palette.accent), radius * .022f, center = center)
-        }
-    })
+    }
 }
 
 /** An explicit stop control beside the regular navigation chrome, not a second player queue. */
