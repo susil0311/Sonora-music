@@ -3055,10 +3055,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
         val pending = readers.indices.filter { libraryOutcomes[it]?.isSuccess != true }
         fun current() = generation == libraryGeneration && _searchSource.value == SearchSource.LIBRARY
-        fun publish(finished: Boolean) {
+        suspend fun publish(finished: Boolean) {
             if (!current()) return
-            val songs = readers.indices.flatMap { libraryOutcomes[it]?.getOrNull().orEmpty() }.distinctBy { it.videoId }
+            val snapshots = readers.indices.map { libraryOutcomes[it]?.getOrNull().orEmpty() }
             val failed = libraryOutcomes.filterValues { it.isFailure }.keys.sorted()
+            val songs = withContext(Dispatchers.Default) {
+                snapshots.asSequence().flatten().distinctBy { it.videoId }.toList()
+            }
+            if (!current()) return
             if (songs.isNotEmpty() || finished) {
                 _librarySongs.value = when {
                     songs.isNotEmpty() -> UiState.Success(songs)

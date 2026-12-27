@@ -77,31 +77,41 @@ object DownloadSession {
         /** When the last thing in the queue stopped moving, on [tick]'s clock. */
         val settledAt: Long = 0L,
     ) {
-        val waiting: Int get() = items.count { !it.progress.settled }
-        val finished: Int get() = items.count { it.progress is DownloadProgress.Done }
-        val failed: Int get() = items.count { it.progress is DownloadProgress.Failed }
+        private data class Summary(val waiting: Int, val finished: Int, val failed: Int, val fraction: Float)
 
-        /** Whether anything is still queued or running. */
-        val busy: Boolean get() = waiting > 0
-
-        /**
-         * How far through the whole batch this is, counting a settled track as
-         * a whole one whichever way it settled — a failure is not progress, but
-         * it is finished, and a bar that can never fill because one track died
-         * reads as a download that is still going.
-         */
-        val fraction: Float
-            get() {
-                if (items.isEmpty()) return 0f
-                val total = items.sumOf { item ->
-                    when (val progress = item.progress) {
-                        is DownloadProgress.Running -> progress.fraction.toDouble()
-                        DownloadProgress.Queued -> 0.0
-                        else -> 1.0
+        // One calculation per immutable snapshot, shared by the manager,
+        // indicator and progress bar instead of rescanning for every getter.
+        private val summary by lazy {
+            var waiting = 0
+            var finished = 0
+            var failed = 0
+            var total = 0.0
+            for (item in items) {
+                when (val progress = item.progress) {
+                    DownloadProgress.Queued -> waiting++
+                    is DownloadProgress.Running -> {
+                        waiting++
+                        total += progress.fraction.toDouble()
+                    }
+                    DownloadProgress.Done -> {
+                        finished++
+                        total += 1.0
+                    }
+                    is DownloadProgress.Failed -> {
+                        failed++
+                        total += 1.0
                     }
                 }
-                return (total / items.size).toFloat().coerceIn(0f, 1f)
             }
+            Summary(waiting, finished, failed,
+                if (items.isEmpty()) 0f else (total / items.size).toFloat().coerceIn(0f, 1f))
+        }
+
+        val waiting: Int get() = summary.waiting
+        val finished: Int get() = summary.finished
+        val failed: Int get() = summary.failed
+        val busy: Boolean get() = waiting > 0
+        val fraction: Float get() = summary.fraction
 
         /** See the class comment: not "is downloading" but "is unaccounted for". */
         val visible: Boolean get() = items.isNotEmpty() && (busy || seenAt < settledAt)
@@ -235,10 +245,10 @@ object DownloadSession {
             // one would have a forty-track album go quiet thirty-nine times,
             // and the indicator is meant to report on the batch rather than on
             // whichever track happened to finish while nobody was looking.
-            val quiet = items.none { !it.progress.settled }
+            val quiet = progress.settled && items.none { !it.progress.settled }
             state.copy(
                 items = items,
-                settledAt = if (progress.settled && quiet) tick() else state.settledAt,
+                settledAt = if (quiet) tick() else state.settledAt,
             )
         }
     }

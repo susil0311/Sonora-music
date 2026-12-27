@@ -17,6 +17,9 @@ import moe.susil.sonora.data.model.Song
 import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.download.DownloadStore
 import moe.susil.sonora.download.Downloads
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -76,6 +79,7 @@ object LocalMediaRepository {
      * downloaded before that field existed.
      */
     suspend fun getDownloadedSongs(context: Context): List<Song> = withContext(Dispatchers.IO) {
+        val scanContext = currentCoroutineContext()
         val appDownloads = Downloads.getDownloadedSongs(context)
         val knownUris = appDownloads.mapNotNull { it.localUri }.toSet()
         val extraSongs = mutableListOf<Song>()
@@ -110,6 +114,7 @@ object LocalMediaRepository {
                     val dateModifiedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
 
                     while (cursor.moveToNext()) {
+                        scanContext.ensureActive()
                         val id = cursor.getLong(idCol)
                         val name = cursor.getString(nameCol) ?: continue
                         val contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString()
@@ -134,6 +139,7 @@ object LocalMediaRepository {
                 )
                 if (folder.exists() && folder.isDirectory) {
                     folder.listFiles()?.forEach { file ->
+                        scanContext.ensureActive()
                         if (file.isFile && isAudioFileName(file.name)) {
                             val uriStr = Uri.fromFile(file).toString()
                             if (uriStr !in knownUris) {
@@ -151,7 +157,10 @@ object LocalMediaRepository {
                     }
                 }
             }
-        }.onFailure { Log.w(TAG, "Failed scanning Music/Sonora directory: ${it.message}") }
+        }.onFailure {
+            if (it is CancellationException) throw it
+            Log.w(TAG, "Failed scanning Music/Sonora directory: ${it.message}")
+        }
 
         val filled = appDownloads.map { song ->
             val uri = song.localUri ?: return@map song
@@ -198,6 +207,7 @@ object LocalMediaRepository {
             return@withContext extraLocalMusic?.invoke(context, emptyList()) ?: emptyList()
         }
 
+        val scanContext = currentCoroutineContext()
         val songs = mutableListOf<Song>()
         // This scan runs over every audio file on the device, which includes
         // whatever this app has downloaded into Music/Sonora alongside
@@ -254,6 +264,7 @@ object LocalMediaRepository {
                 val treeUri = AppSettings.localMusicFolderUri.value
                 val chosen = if (treeUri.isBlank()) null else selectedFolder(treeUri)
                 while (cursor.moveToNext()) {
+                    scanContext.ensureActive()
                     val displayName = cursor.getString(columns.displayName).orEmpty()
                     val durationMs = cursor.getLong(columns.duration)
                     val path = cursor.getString(columns.data)
@@ -264,7 +275,10 @@ object LocalMediaRepository {
                     songs.add(columns.song(cursor, videoIdByUri))
                 }
             }
-        }.onFailure { Log.w(TAG, "Failed scanning device local music: ${it.message}") }
+        }.onFailure {
+            if (it is CancellationException) throw it
+            Log.w(TAG, "Failed scanning device local music: ${it.message}")
+        }
 
         extraLocalMusic?.invoke(context, songs) ?: songs
     }

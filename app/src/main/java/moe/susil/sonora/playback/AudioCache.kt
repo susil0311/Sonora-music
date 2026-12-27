@@ -704,10 +704,10 @@ object AudioCache {
         val changed = playable.filter { song -> notedSongs.put(song.videoId, song) != song }
         if (!::cache.isInitialized || changed.isEmpty()) return
         scope.launch {
-            val keys = cache.keys
+            val keysByBase = cacheKeysByBase(cache.keys, changed.mapTo(HashSet()) { cacheKeyBaseOf(it.videoId) })
             changed.forEach { song ->
                 val base = cacheKeyBaseOf(song.videoId)
-                keys.filter { it == base || it.startsWith("$base#") }.forEach { key ->
+                keysByBase[base].orEmpty().forEach { key ->
                     runCatching {
                         val meta = cache.getContentMetadata(key)
                         if (meta.get(META_ORIGIN, null as String?) == null) return@runCatching
@@ -1103,6 +1103,8 @@ object AudioCache {
             var dropped = 0
             cache.keys.toList().forEach { key ->
                 val meta = runCatching { cache.getContentMetadata(key) }.getOrNull() ?: return@forEach
+                val mediaId = meta.get(META_MEDIA_ID, null as String?)
+                if (mediaId != null && mediaId in keep) return@forEach
                 val foreign = meta.get(META_ORIGIN, null as String?) == Origin.OTHER.name &&
                     !keepsAddonCopy(key)
                 val analysisOnly = !keepAnalysis &&
@@ -1110,8 +1112,6 @@ object AudioCache {
                     meta.get(META_PLAYBACK, null as String?) == null &&
                     meta.get(META_PLAYED, null as String?) == null
                 if (!foreign && !analysisOnly) return@forEach
-                val mediaId = meta.get(META_MEDIA_ID, null as String?)
-                if (mediaId != null && mediaId in keep) return@forEach
                 runCatching { cache.removeResource(key) }
                     .onSuccess {
                         dropped++

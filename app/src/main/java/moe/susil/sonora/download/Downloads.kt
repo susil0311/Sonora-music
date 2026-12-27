@@ -35,11 +35,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -877,22 +878,28 @@ object Downloads {
      * Takes transforms rather than finished maps because several downloads
      * finish at once now, and "read the map, add my track, store it back" run
      * from two threads loses one of the two tracks — silently, and permanently,
-     * since this is the only record that a file was written. Both flows are
-     * updated compare-and-set, and the persist is serialised so the copy that
-     * reaches disk is never older than one already written.
+     * since this is the only record that a file was written. Both mutations and persistence share one lock, so an older snapshot
+     * cannot overwrite a newer one on disk.
      */
     private fun record(
         saved: (Map<String, String>) -> Map<String, String>,
         meta: (Map<String, SavedSongMetadata>) -> Map<String, SavedSongMetadata>,
     ) {
-        val savedMap = _saved.updateAndGet(saved)
-        val metaMap = _savedMetadata.updateAndGet(meta)
-        if (!::prefs.isInitialized) return
         synchronized(recordLock) {
-            prefs.edit()
-                .putString(KEY_SAVED, json.encodeToString(serializer, savedMap))
-                .putString(KEY_SAVED_METADATA, json.encodeToString(metadataSerializer, metaMap))
-                .apply()
+            val oldSaved = _saved.value
+            val oldMeta = _savedMetadata.value
+            val savedMap = saved(oldSaved)
+            val metaMap = meta(oldMeta)
+            val savedChanged = savedMap != oldSaved
+            val metaChanged = metaMap != oldMeta
+            if (!savedChanged && !metaChanged) return
+            if (savedChanged) _saved.value = savedMap
+            if (metaChanged) _savedMetadata.value = metaMap
+            if (!::prefs.isInitialized) return
+            val editor = prefs.edit()
+            if (savedChanged) editor.putString(KEY_SAVED, json.encodeToString(serializer, savedMap))
+            if (metaChanged) editor.putString(KEY_SAVED_METADATA, json.encodeToString(metadataSerializer, metaMap))
+            editor.apply()
         }
     }
 
@@ -905,8 +912,11 @@ object Downloads {
         val seenUris = mutableSetOf<String>()
         val migratedAddedByUri = mutableMapOf<String, Long>()
         val migratedFormatByUri = mutableMapOf<String, String>()
+        val missingUris = HashSet<String>()
+        val scanContext = currentCoroutineContext()
 
         for ((_, meta) in metaMap) {
+            scanContext.ensureActive()
             // A downloaded music video and the catalogue track it resolved to
             // are deliberately recorded as two ids for one file. Verify and
             // materialise that file once, not once per alias.
@@ -947,21 +957,26 @@ object Downloads {
                 // Clear every id for the shared file. Leaving its second alias
                 // behind would make a later menu claim the missing download
                 // still exists.
-                metaMap.filterValues { it.uri == meta.uri }.keys.forEach(::forget)
+                missingUris += meta.uri
             }
         }
-        if (migratedAddedByUri.isNotEmpty() || migratedFormatByUri.isNotEmpty()) {
+        // A replacement may have arrived during a long library scan.
+        missingUris.removeAll { scanContext.ensureActive(); DownloadStore.exists(context, it.toUri()) }
+        scanContext.ensureActive()
+        if (missingUris.isNotEmpty() || migratedAddedByUri.isNotEmpty() || migratedFormatByUri.isNotEmpty()) {
+            // Apply one mutation to the current records, by URI rather than
+            // ID so a concurrent download that replaced a file is preserved.
             record(
-                saved = { it },
+                saved = { current -> if (missingUris.isEmpty()) current else current.filterValues { it !in missingUris } },
                 meta = { current ->
-                    current.mapValues { (_, saved) ->
-                        saved.copy(
-                            dateAddedSeconds = saved.dateAddedSeconds
-                                ?: migratedAddedByUri[saved.uri],
-                            downloadFormat = saved.downloadFormat
-                                ?: migratedFormatByUri[saved.uri],
-                        )
-                    }
+                    current.mapNotNull { (id, saved) ->
+                        if (saved.uri in missingUris) null else {
+                            val added = saved.dateAddedSeconds ?: migratedAddedByUri[saved.uri]
+                            val format = saved.downloadFormat ?: migratedFormatByUri[saved.uri]
+                            id to if (added == saved.dateAddedSeconds && format == saved.downloadFormat) saved
+                            else saved.copy(dateAddedSeconds = added, downloadFormat = format)
+                        }
+                    }.toMap()
                 },
             )
         }
@@ -981,13 +996,16 @@ object Downloads {
      */
     suspend fun getCollectionSongs(context: Context, collectionId: String): List<Song> =
         withContext(Dispatchers.IO) {
-            val record = _collections.value[collectionId] ?: return@withContext emptyList()
+            val collection = _collections.value[collectionId] ?: return@withContext emptyList()
             val metadata = _savedMetadata.value
             val saved = _saved.value
-            val metadataByUri = metadata.values.associateBy { it.uri }
+            val metadataByUri by lazy(LazyThreadSafetyMode.NONE) { metadata.values.associateBy { it.uri } }
             val seenUris = HashSet<String>()
+            val missingUris = HashSet<String>()
+            val scanContext = currentCoroutineContext()
 
-            record.videoIds.mapNotNull { videoId ->
+            val songs = collection.videoIds.mapNotNull { videoId ->
+                scanContext.ensureActive()
                 val uriString = saved[videoId] ?: metadata[videoId]?.uri ?: return@mapNotNull null
                 if (!seenUris.add(uriString)) return@mapNotNull null
                 val uri = uriString.toUri()
@@ -995,7 +1013,7 @@ object Downloads {
                     // Both a video id and its catalogue replacement can name
                     // this file. Prune every alias now that the one disk check
                     // has established that the shared file is gone.
-                    saved.filterValues { it == uriString }.keys.forEach(::forget)
+                    missingUris += uriString
                     return@mapNotNull null
                 }
 
@@ -1022,6 +1040,15 @@ object Downloads {
                     localDateModifiedSeconds = dateModifiedSeconds,
                 )
             }
+            missingUris.removeAll { scanContext.ensureActive(); DownloadStore.exists(context, it.toUri()) }
+            scanContext.ensureActive()
+            if (missingUris.isNotEmpty()) {
+                record(
+                    saved = { current -> current.filterValues { it !in missingUris } },
+                    meta = { current -> current.filterValues { it.uri !in missingUris } },
+                )
+            }
+            songs
         }
 
     /**

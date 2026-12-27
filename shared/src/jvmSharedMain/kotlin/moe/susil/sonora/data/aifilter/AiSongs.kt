@@ -6,6 +6,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +29,7 @@ import okhttp3.Request
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * AI-generated songs: which ones they are, and keeping them out of feeds, search and radio.
@@ -80,14 +83,29 @@ object AiSongs {
         val unknown = videoIds.filter { it.isNotBlank() && !uploaders.containsKey(it) }.distinct()
         if (unknown.isEmpty()) return@withContext
         val found = coroutineScope {
-            unknown.map { id -> async { lookups.withPermit { uploaderOf(id) }?.let { id to it } } }.awaitAll()
-        }.filterNotNull()
+            val next = AtomicInteger()
+            List(minOf(LOOKUP_CONCURRENCY, unknown.size)) {
+                async {
+                    val results = ArrayList<Pair<String, String>>()
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val index = next.getAndIncrement()
+                        if (index >= unknown.size) break
+                        val id = unknown[index]
+                        val handle = uploaders[id] ?: lookups.withPermit { uploaders[id] ?: uploaderOf(id) }
+                        if (handle != null) results += id to handle
+                    }
+                    results
+                }
+            }.awaitAll().flatten()
+        }
         if (found.isNotEmpty()) {
-            diskMutex.withLock {
-                found.forEach { (id, handle) -> uploaders[id] = handle }
-                append(found)
+            val changed = diskMutex.withLock {
+                val fresh = found.filter { (id, handle) -> uploaders.putIfAbsent(id, handle) == null }
+                if (fresh.isNotEmpty()) append(fresh)
+                fresh.isNotEmpty()
             }
-            refreshFlagged()
+            if (changed) refreshFlagged()
         }
     }
 

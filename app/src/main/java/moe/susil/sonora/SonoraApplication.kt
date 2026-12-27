@@ -289,7 +289,12 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         // per request (WebDavCoilAuth); and a dispatcher of its own, as
         // before, so a screen of artwork never queues audio requests.
         Http.transportClient.newBuilder()
-            .dispatcher(okhttp3.Dispatcher())
+            .dispatcher(okhttp3.Dispatcher().apply {
+                // Keep artwork bursts from competing with audio and UI work,
+                // particularly on devices with little RAM.
+                maxRequests = if (lowRamDevice) 8 else 16
+                maxRequestsPerHost = if (lowRamDevice) 3 else 5
+            })
             .addInterceptor { chain ->
                 chain.proceed(
                     chain.request().newBuilder()
