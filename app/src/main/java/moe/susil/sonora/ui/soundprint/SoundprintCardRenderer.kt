@@ -68,69 +68,82 @@ private fun grainLines(seed: Int): FloatArray {
 private val lightGrain = grainLines(412)
 private val darkGrain = grainLines(413)
 
+internal enum class AuraLayer { METAL, NAME, PORTRAIT, WAVE, SERIAL }
+
 // Coordinates are shared by the live pass and the exported bitmap.
 internal fun drawAuraPlate(
     canvas: Canvas, context: Context, name: String, subtitle: String, details: String,
-    edition: String, samples: List<Float>, silver: Boolean, marquee: Float?,
+    edition: String, samples: List<Float>, silver: Boolean, marquee: Float?, layer: AuraLayer? = null,
 ) {
     val ink = if (silver) 0xFF161621.toInt() else 0xFFF6F4FC.toInt()
     val muted = if (silver) 0xFF414052.toInt() else 0xFFC1BFD0.toInt()
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    val stops = if (silver) intArrayOf(0xFFAAAAB7.toInt(), 0xFFF3F3FA.toInt(), 0xFFBBBCCA.toInt(), 0xFFEEEEF5.toInt())
-        else intArrayOf(0xFF282833.toInt(), 0xFF13131C.toInt(), 0xFF292437.toInt(), 0xFF171720.toInt())
-    p.shader = LinearGradient(0f, 0f, 1450f, 750f, stops, null, Shader.TileMode.CLAMP)
-    canvas.drawPaint(p)
-    p.shader = null
-    p.strokeWidth = 1f
-    p.color = 0x12FFFFFF
-    canvas.drawLines(lightGrain, p)
-    p.color = 0x10000000
-    canvas.drawLines(darkGrain, p)
-    // Inset portrait medallion and the listener's deterministic waveform.
-    p.color = muted
-    p.style = Paint.Style.STROKE
-    p.strokeWidth = 3f
-    canvas.drawCircle(1020f, 312f, 185f, p)
-    p.strokeWidth = 1f
-    canvas.drawCircle(1020f, 312f, 195f, p)
-    p.style = Paint.Style.FILL
-    p.strokeCap = Paint.Cap.ROUND
-    p.strokeWidth = 5f
-    samples.forEachIndexed { index, level ->
-        val x = 770f + index * 500f / (samples.size - 1).coerceAtLeast(1)
-        val h = 3f + 51f * level.coerceIn(0f, 1f)
-        canvas.drawLine(x, 576f - h, x, 576f + h, p)
-    }
-    canvas.textBlock(name.take(1).uppercase(), 854f, 198f, 332, 176f, ink, true)
-    ContextCompat.getDrawable(context, R.drawable.ic_sonora_logo)?.mutate()?.let {
-        it.setTint(ink)
-        it.setBounds(72, 74, 154, 156)
-        it.draw(canvas)
-    }
-    canvas.textBlock("Sonora Aura", 180f, 80f, 540, 56f, ink, true, false)
-    canvas.textBlock(name, 76f, 244f, 635, 82f, ink, true, false, 2)
-    canvas.textBlock(subtitle, 80f, 454f, 635, 45f, ink, true, false)
-    canvas.textBlock(details, 80f, 522f, 630, 39f, muted, center = false, maxLines = 2)
-    p.color = muted
-    p.strokeWidth = 2f
-    canvas.drawLine(80f, 653f, 1270f, 653f, p)
-    canvas.textBlock(edition, 80f, 687f, 860, 38f, muted, center = false)
-    // A decorative serial derived from the artwork, not a user ID.
-    val serial = (samples.hashCode() and 0xFFFFFF).toString(16).uppercase().padStart(6, '0')
-    canvas.textBlock("AU  /  $serial", 955f, 689f, 340, 38f, 0x55FFFFFF, bold = true)
-    canvas.textBlock("AU  /  $serial", 954f, 687f, 340, 38f, ink, bold = true)
-    val edge = Path().apply {
-        moveTo(1512f, 0f)
-        lineTo(1370f, 0f)
-        for (i in 0..15) {
-            val y = i * 50f
-            cubicTo(1338f, y + 8f, 1338f, y + 42f, 1370f, y + 50f)
+    if (layer == null || layer == AuraLayer.METAL) {
+        val stops = if (silver) intArrayOf(0xFFAAAAB7.toInt(), 0xFFF3F3FA.toInt(), 0xFFBBBCCA.toInt(), 0xFFEEEEF5.toInt())
+            else intArrayOf(0xFF282833.toInt(), 0xFF13131C.toInt(), 0xFF292437.toInt(), 0xFF171720.toInt())
+        p.shader = LinearGradient(0f, 0f, 1450f, 750f, stops, null, Shader.TileMode.CLAMP)
+        canvas.drawPaint(p)
+        p.shader = null
+        p.strokeWidth = 1f
+        p.color = 0x12FFFFFF
+        canvas.drawLines(lightGrain, p)
+        p.color = 0x10000000
+        canvas.drawLines(darkGrain, p)
+        ContextCompat.getDrawable(context, R.drawable.ic_sonora_logo)?.mutate()?.let {
+            it.setTint(ink)
+            it.setBounds(72, 74, 154, 156)
+            it.draw(canvas)
         }
-        lineTo(1512f, 800f)
-        close()
+        canvas.textBlock("Sonora Aura", 180f, 80f, 540, 56f, ink, true, false)
+        val edge = Path().apply {
+            moveTo(1512f, 0f)
+            lineTo(1370f, 0f)
+            for (i in 0..15) {
+                val y = i * 50f
+                cubicTo(1338f, y + 8f, 1338f, y + 42f, 1370f, y + 50f)
+            }
+            lineTo(1512f, 800f)
+            close()
+        }
+        p.color = if (silver) 0x24000000 else 0x18FFFFFF
+        canvas.drawPath(edge, p)
     }
-    p.color = if (silver) 0x24000000 else 0x18FFFFFF
-    canvas.drawPath(edge, p)
+    if (layer == null || layer == AuraLayer.NAME) {
+        canvas.textBlock(name, 76f, 244f, 635, 82f, ink, true, false, 2)
+        canvas.textBlock(subtitle, 80f, 454f, 635, 45f, ink, true, false)
+        canvas.textBlock(details, 80f, 522f, 630, 39f, muted, center = false, maxLines = 2)
+    }
+    if (layer == null || layer == AuraLayer.PORTRAIT) {
+        // Inset portrait medallion and the listener's deterministic waveform.
+        p.color = muted
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 3f
+        canvas.drawCircle(1020f, 312f, 185f, p)
+        p.strokeWidth = 1f
+        canvas.drawCircle(1020f, 312f, 195f, p)
+        p.style = Paint.Style.FILL
+        canvas.textBlock(name.take(1).uppercase(), 854f, 198f, 332, 176f, ink, true)
+    }
+    if (layer == null || layer == AuraLayer.WAVE) {
+        p.color = muted
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeWidth = 5f
+        samples.forEachIndexed { index, level ->
+            val x = 770f + index * 500f / (samples.size - 1).coerceAtLeast(1)
+            val h = 3f + 51f * level.coerceIn(0f, 1f)
+            canvas.drawLine(x, 576f - h, x, 576f + h, p)
+        }
+    }
+    if (layer == null || layer == AuraLayer.SERIAL) {
+        p.color = muted
+        p.strokeWidth = 2f
+        canvas.drawLine(80f, 653f, 1270f, 653f, p)
+        canvas.textBlock(edition, 80f, 687f, 860, 38f, muted, center = false)
+        // A decorative serial derived from the artwork, not a user ID.
+        val serial = (samples.hashCode() and 0xFFFFFF).toString(16).uppercase().padStart(6, '0')
+        canvas.textBlock("AU  /  $serial", 955f, 689f, 340, 38f, 0x55FFFFFF, bold = true)
+        canvas.textBlock("AU  /  $serial", 954f, 687f, 340, 38f, ink, bold = true)
+    }
     if (marquee != null) drawAuraStrip(canvas, auraStripPaint(silver), marquee)
 }
 

@@ -67,9 +67,9 @@ private fun TasteHeader(title: String?, body: String) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         title?.let {
-            Text(it, style = editorialHeading(32, 38, FontWeight.SemiBold),
+            Text(it, style = editorialHeading(34, 40, FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() })
+                modifier = Modifier.fillMaxWidth().semantics { heading() })
         }
         Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
@@ -319,17 +319,18 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
     val visible: List<FavouriteArtist> = if (!searching) grid else if (completedQuery == input && !loading && !error) results else emptyList()
     val english = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "en"
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val compact = maxHeight < 410.dp
+        val compact = maxHeight < 410.dp || maxHeight < 520.dp &&
+            androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
         Column(Modifier.fillMaxSize().padding(top = 10.dp)) {
             if (!compact && showHeading) {
                 Text(voiceText(VoiceLine.TASTE_ARTISTS_TITLE,
                     if (english) "Pick artists you like" else stringResource(R.string.taste_artists_title)),
-                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.semantics { heading() })
+                    style = editorialHeading(34, 40, FontWeight.SemiBold), textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().semantics { heading() })
                 Text(voiceText(VoiceLine.ARTIST_PICK_HINT, stringResource(R.string.taste_artists_body),
                     MusicTastePreferences.MAX_ARTISTS.toString()),
-                    style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
+                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 16.dp))
             }
             TextField(
                 value = query, onValueChange = { query = it.take(100) }, enabled = enabled,

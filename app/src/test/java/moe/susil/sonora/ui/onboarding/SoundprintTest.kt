@@ -7,6 +7,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SoundprintTest {
+    @Test fun cardStagesSettleBeforeSharing() {
+        for (start in listOf(0f, .1f, .25f, .4f, .58f)) {
+            assertEquals(0f, auraStage(start, start), 0f)
+            assertEquals(1f, auraStage(1f, start), 0f)
+            val values = (0..100).map { auraStage(it / 100f, start) }
+            assertTrue(values.zipWithNext().all { (a, b) -> a <= b })
+        }
+    }
+
     @Test
     fun acceptedTermsAreSkippedInBothDirections() {
         val flow = listOf(SoundprintPage.WELCOME, SoundprintPage.SIGN_IN, SoundprintPage.NAME,

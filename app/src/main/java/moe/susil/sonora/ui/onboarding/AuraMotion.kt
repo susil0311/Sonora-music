@@ -87,10 +87,16 @@ internal fun Modifier.auraMotion(enabled: Boolean, phase: Animatable<Float, Anim
     }
 }
 
+/** One timeline for the whole pass. Smoothstep leaves each layer stationary at both ends. */
+internal fun auraStage(time: Float, start: Float): Float {
+    val t = ((time - start) / .4f).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
 @Composable
 internal fun AuraCelebration(modifier: Modifier, tint: Color) {
     val burst = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { burst.animateTo(1f, tween(1050, 160, LinearEasing)) }
+    LaunchedEffect(Unit) { burst.animateTo(1f, tween(940, 600, LinearEasing)) }
     Canvas(modifier) {
         val t = burst.value
         if (t <= 0f || t >= 1f) return@Canvas
