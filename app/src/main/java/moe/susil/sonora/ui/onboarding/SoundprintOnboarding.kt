@@ -22,6 +22,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -462,14 +463,35 @@ internal fun SoundprintOnboarding(
                             disabledContentColor = colors.onSurfaceVariant,
                         ),
                     ) {
-                        Text(stringResource(when (page) {
+                        val showPicks = page == SoundprintPage.ARTISTS && musicTaste.artists.isNotEmpty()
+                        if (showPicks) {
+                            val faces = musicTaste.artists.takeLast(3).asReversed()
+                            Box(Modifier.width(24.dp + 14.dp * (faces.size - 1)).height(24.dp)) {
+                                faces.forEachIndexed { index, artist ->
+                                    Box(Modifier.offset(x = 14.dp * index).size(24.dp)
+                                        .border(1.5.dp, LocalContentColor.current, CircleShape)
+                                        .clip(CircleShape).background(colors.primaryContainer),
+                                        contentAlignment = Alignment.Center) {
+                                        Text(artist.name.take(1), color = colors.onPrimaryContainer,
+                                            style = MaterialTheme.typography.labelSmall)
+                                        if (!artist.artwork.isNullOrBlank()) AsyncImage(
+                                            model = artist.artwork, contentDescription = null,
+                                            modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        val actionLabel = stringResource(when (page) {
                             SoundprintPage.WELCOME -> R.string.soundprint_begin
                             SoundprintPage.TERMS -> if (termsReviewed) R.string.soundprint_terms_accept else R.string.soundprint_terms_read_to_end
                             SoundprintPage.NAME -> R.string.taste_continue
                             SoundprintPage.LANGUAGES -> if (musicTaste.languages.isEmpty()) R.string.taste_skip else R.string.taste_continue
-                            SoundprintPage.ARTISTS -> if (musicTaste.artists.isEmpty()) R.string.taste_skip else R.string.taste_continue
+                            SoundprintPage.ARTISTS -> if (musicTaste.artists.isEmpty()) R.string.taste_skip else R.string.done
                             SoundprintPage.READY -> R.string.pass_start
-                        }), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                        })
+                        Text(if (showPicks) "$actionLabel · ${musicTaste.artists.size}" else actionLabel,
+                            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     }
                     if (page == SoundprintPage.READY && !signedIn) {
                         OutlinedButton(
