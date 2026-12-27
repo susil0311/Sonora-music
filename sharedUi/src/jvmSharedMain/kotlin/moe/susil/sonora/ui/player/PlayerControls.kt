@@ -784,9 +784,9 @@ internal fun TransportRow(
         reduceMotion = reduceAnimation || lightweightMotion || industrial,
     )
     val keys: @Composable (IndustrialTransportSizes?) -> Unit = { instrument ->
-        val playSize = instrument?.let { it.play - 16.dp } ?: if (compact) 58.dp else 74.dp
+        val playSize = instrument?.let { it.play - 16.dp } ?: if (tokens.isMaterialYou) { if (compact) 38.dp else 46.dp } else if (compact) 58.dp else 74.dp
         val playTouch = instrument?.play ?: if (compact) 76.dp else 92.dp
-        val skipSize = instrument?.let { it.skip - 18.dp } ?: if (compact) 40.dp else 45.dp
+        val skipSize = instrument?.let { it.skip - 18.dp } ?: if (tokens.isMaterialYou) { if (compact) 28.dp else 32.dp } else if (compact) 40.dp else 45.dp
         val skipTouch = instrument?.skip ?: PLAYER_SKIP_TOUCH_SIZE
         Row(
             modifier = Modifier.fillMaxWidth().then(
@@ -1518,6 +1518,9 @@ internal fun TransportGlyph(
     val blockFill = if (isPlayPause) IndustrialPlayerStyle.signal else IndustrialPlayerStyle.key
     val blockShadow = IndustrialPlayerStyle.shadow
     val blockRim = if (isPlayPause) IndustrialPlayerStyle.ink else IndustrialPlayerStyle.rim
+    val scheme = MaterialTheme.colorScheme
+    val materialFill = if (isPlayPause) scheme.primary else scheme.surfaceContainerHighest
+    val materialTint = if (isPlayPause) scheme.onPrimary else scheme.onSurface
     val blockIconTint = if (isPlayPause) {
         tokens.brutalistOnAccent(IndustrialPlayerStyle.signal)
     } else IndustrialPlayerStyle.ink
@@ -1540,10 +1543,13 @@ internal fun TransportGlyph(
                             blockRim.copy(alpha = if (enabled) 1f else 0.4f),
                             blockShape,
                         )
+                } else if (tokens.isMaterialYou) {
+                    mod.clip(if (isPlayPause) tokens.chromeShape else tokens.fieldShape)
+                        .background(materialFill.copy(alpha = if (enabled) 1f else .45f))
                 } else mod
             }
             .then(
-                if (tokens.isBrutalist) Modifier
+                if (tokens.isBrutalist || tokens.isMaterialYou) Modifier
                 else if (skipMotion != null) Modifier.playerSkipPressCircle(
                     motion = skipMotion,
                     interactionSource = interactionSource,
@@ -1561,7 +1567,7 @@ internal fun TransportGlyph(
             )
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = if (tokens.isMaterialYou) androidx.compose.foundation.LocalIndication.current else null,
                 enabled = enabled,
                 role = Role.Button,
             ) {
@@ -1574,7 +1580,7 @@ internal fun TransportGlyph(
     ) {
         if (loadingSpinnerSize != null) {
             PlaybackLoadingGlyph(
-                tint = if (tokens.isBrutalist) blockIconTint else Color.White,
+                tint = when { tokens.isMaterialYou -> materialTint; tokens.isBrutalist -> blockIconTint; else -> Color.White },
                 size = loadingSpinnerSize,
                 strokeWidth = 3.dp,
                 actionLabel = contentDescription.takeIf { enabled },
@@ -1583,7 +1589,7 @@ internal fun TransportGlyph(
             PlayerSkipGlyph(
                 motion = skipMotion,
                 contentDescription = contentDescription,
-                tint = (if (tokens.isBrutalist) blockIconTint else Color.White).copy(alpha = alpha),
+                tint = (when { tokens.isMaterialYou -> materialTint; tokens.isBrutalist -> blockIconTint; else -> Color.White }).copy(alpha = alpha),
                 modifier = Modifier
                     .size(size)
                     .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
@@ -1596,14 +1602,14 @@ internal fun TransportGlyph(
                 playPainter = painterResource(Res.drawable.ic_player_play),
                 pausePainter = painterResource(Res.drawable.ic_player_pause),
                 contentDescription = contentDescription,
-                tint = (if (tokens.isBrutalist) blockIconTint else Color.White).copy(alpha = alpha),
+                tint = (when { tokens.isMaterialYou -> materialTint; tokens.isBrutalist -> blockIconTint; else -> Color.White }).copy(alpha = alpha),
                 modifier = Modifier.size(size),
             )
         } else {
             Icon(
                 painter = painterResource(icon),
                 contentDescription = contentDescription,
-                tint = (if (tokens.isBrutalist) blockIconTint else Color.White).copy(alpha = alpha),
+                tint = (when { tokens.isMaterialYou -> materialTint; tokens.isBrutalist -> blockIconTint; else -> Color.White }).copy(alpha = alpha),
                 modifier = Modifier
                     .size(size)
                     .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),

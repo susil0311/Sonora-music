@@ -104,9 +104,15 @@ import kotlin.random.Random
 
 @Composable
 internal fun editorialHeading(size: Int, lineHeight: Int, weight: FontWeight) =
-    if (LocalDesignTokens.current.isBrutalist) MaterialTheme.typography.headlineLarge.copy(
-        fontSize = size.sp, lineHeight = lineHeight.sp, fontWeight = FontWeight.Bold,
-    ) else OnboardingType.display(size, lineHeight, weight = weight)
+    when {
+        LocalDesignTokens.current.isBrutalist -> MaterialTheme.typography.headlineLarge.copy(
+            fontSize = size.sp, lineHeight = lineHeight.sp, fontWeight = FontWeight.Bold,
+        )
+        LocalDesignTokens.current.isMaterialYou -> MaterialTheme.typography.headlineLarge.copy(
+            fontSize = size.sp, lineHeight = lineHeight.sp, fontWeight = weight,
+        )
+        else -> OnboardingType.display(size, lineHeight, weight = weight)
+    }
 
 internal enum class SoundprintPage { WELCOME, TERMS, NAME, LANGUAGES, ARTISTS, READY }
 
@@ -446,8 +452,8 @@ internal fun SoundprintOnboarding(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                         shape = RoundedCornerShape(LocalDesignTokens.current.chromeRadius),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.onBackground,
-                            contentColor = colors.background,
+                            containerColor = if (LocalDesignTokens.current.isMaterialYou) colors.primary else colors.onBackground,
+                            contentColor = if (LocalDesignTokens.current.isMaterialYou) colors.onPrimary else colors.background,
                             disabledContainerColor = colors.surfaceVariant,
                             disabledContentColor = colors.onSurfaceVariant,
                         ),
@@ -812,7 +818,7 @@ private fun WelcomeEditorial(reduceMotion: Boolean, animateIdle: Boolean) {
             WelcomeHeadline()
             Box(Modifier.size(portraitSize), contentAlignment = Alignment.Center) {
                 // Soft accent lighting keeps the original mascot the focal point.
-                if (!LocalDesignTokens.current.isBrutalist) Box(Modifier.fillMaxSize().background(
+                if (!LocalDesignTokens.current.disableBlur) Box(Modifier.fillMaxSize().background(
                     Brush.radialGradient(listOf(accent.copy(alpha = 0.12f), Color.Transparent)),
                     CircleShape,
                 ))

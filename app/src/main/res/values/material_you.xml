@@ -1,0 +1,7 @@
+<resources>
+    <string name="appearance_design_material_you">Material You</string>
+    <string name="appearance_design_material_you_description">Wallpaper-inspired colors, rounded surfaces and responsive Material controls.</string>
+    <string name="appearance_material_you_blur">Material You uses solid tonal surfaces without dynamic blur.</string>
+    <string name="appearance_material_you_glass">Liquid Glass is unavailable with Material You. Your saved preference is kept for other designs.</string>
+    <string name="appearance_material_you_font">System typography for Material You</string>
+</resources>

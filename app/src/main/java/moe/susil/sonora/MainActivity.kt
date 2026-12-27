@@ -540,7 +540,9 @@ class MainActivity : AppCompatActivity() {
             val designStyle by AppSettings.designStyle.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
-            val iosOverscrollFactory = rememberIosOverscrollFactory()
+            val appOverscrollFactory = if (designStyle == moe.susil.sonora.ui.theme.DesignStyle.MATERIAL_YOU) {
+                LocalOverscrollFactory.current
+            } else rememberIosOverscrollFactory()
             val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
             val composeView = LocalView.current
             LaunchedEffect(highPerformance, performanceRefreshRate, composeView) {
@@ -576,8 +578,8 @@ class MainActivity : AppCompatActivity() {
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
                 CompositionLocalProvider(
                     moe.susil.sonora.ui.personality.LocalVoice provides moe.susil.sonora.ui.screens.appVoice(),
-                    LocalOverscrollFactory provides iosOverscrollFactory,
-                    LocalLiquidGlassEnabled provides (liquidGlassEnabled && designStyle != moe.susil.sonora.ui.theme.DesignStyle.BRUTALIST),
+                    LocalOverscrollFactory provides appOverscrollFactory,
+                    LocalLiquidGlassEnabled provides (liquidGlassEnabled && designStyle == moe.susil.sonora.ui.theme.DesignStyle.MIDNIGHT),
                     LocalAppBackdrop provides appBackdrop,
                 ) {
                 // The window's width, measured rather than asked for.

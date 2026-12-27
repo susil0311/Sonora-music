@@ -56,6 +56,24 @@ fun IosSwitch(
 ) {
     val scheme = MaterialTheme.colorScheme
     val tokens = LocalDesignTokens.current
+    // Use the native Material control rather than restyling the iOS track.
+    if (tokens.isMaterialYou) {
+        androidx.compose.material3.Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            modifier = modifier,
+            thumbContent = thumbContent,
+            colors = colors ?: androidx.compose.material3.SwitchDefaults.colors(),
+        )
+        val haptics = rememberHaptics()
+        var settled by remember { mutableStateOf(false) }
+        LaunchedEffect(checked) {
+            if (settled && enabled) haptics.play(if (checked) Haptic.ToggleOn else Haptic.ToggleOff)
+            settled = true
+        }
+        return
+    }
     val dark = scheme.background.luminance() < 0.5f
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()

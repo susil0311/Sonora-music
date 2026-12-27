@@ -290,7 +290,7 @@ fun HomeScreen(
     val ambientDark = ambientScheme.background.luminance() < 0.5f
     // Flat themes never render the ambient glow. Avoid even scheduling palette
     // extraction (including a new decode when the playing track changes).
-    val ambientArtwork = if (title != null && !homeTokens.isBrutalist) {
+    val ambientArtwork = if (title != null && !homeTokens.disableBlur) {
         rememberArtworkAccent(currentSong?.thumbnailUrl)
     } else Color.Transparent
     val ambientBrand = homeTokens.brandAccent(ambientScheme.background)
@@ -299,7 +299,7 @@ fun HomeScreen(
 
     Box(
         modifier.drawBehind {
-            if (title != null && !homeTokens.isBrutalist) {
+            if (title != null && !homeTokens.disableBlur) {
                 val r1 = size.width * 0.78f
                 val r2 = size.width * 0.65f
                 drawRect(
@@ -513,6 +513,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
     val chipAccent = tokens.brutalistAccentAt(index, colors.background)
     val fill by animateColorAsState(
         when {
+            selected && tokens.isMaterialYou -> colors.secondaryContainer
             selected && tokens.isBrutalist -> chipAccent
             selected -> colors.primary
             tokens.isBrutalist -> colors.surface
@@ -523,6 +524,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
     )
     val label by animateColorAsState(
         when {
+            selected && tokens.isMaterialYou -> colors.onSecondaryContainer
             selected && tokens.isBrutalist -> tokens.brutalistOnAccent(chipAccent)
             selected -> colors.onPrimary
             else -> colors.onSurface
@@ -530,7 +532,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
         animationSpec = if (reduced) snap() else tween(tokens.quickMotionMs),
         label = "chipLabel",
     )
-    val accentDot = if (tokens.isBrutalist) {
+    val accentDot = if (tokens.isMaterialYou) colors.onSecondaryContainer else if (tokens.isBrutalist) {
         tokens.brutalistOnAccent(chipAccent)
     } else {
         tokens.brandAccent(colors.primary)

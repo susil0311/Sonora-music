@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 enum class DesignStyle(val label: String) {
     MIDNIGHT("Midnight"),
     BRUTALIST("Brutalist"),
+    MATERIAL_YOU("Material You"),
 }
 
 /**
@@ -53,6 +54,7 @@ data class SonoraDesignTokens(
     val pureBlackQueue: Boolean = false,
 ) {
     val isBrutalist: Boolean get() = style == DesignStyle.BRUTALIST
+    val isMaterialYou: Boolean get() = style == DesignStyle.MATERIAL_YOU
 
     val artworkShape: Shape get() = RoundedCornerShape(artworkRadius)
     val thumbnailShape: Shape get() = RoundedCornerShape(thumbnailRadius)
@@ -121,14 +123,14 @@ data class SonoraDesignTokens(
     fun reduceDynamicBlur(userPreference: Boolean): Boolean = userPreference || disableBlur
 
     fun reduceDynamicBlur(userPreference: Boolean, floatingChrome: Boolean): Boolean =
-        if (floatingChrome) userPreference else reduceDynamicBlur(userPreference)
+        if (floatingChrome && !isMaterialYou) userPreference else reduceDynamicBlur(userPreference)
 
     /** Floating chrome alone may opt into glass even when the style disables other blur. */
     fun floatingGlassSamplesBackdrop(glassRequested: Boolean, glassSupported: Boolean, userReduceBlur: Boolean): Boolean =
         glassRequested && glassSupported && !reduceDynamicBlur(userReduceBlur, floatingChrome = true)
 
     /** Folding is a layout, not a glass effect. Keep it on for the flat Brutalist chrome. */
-    fun foldingNavigationEnabled(glassActive: Boolean): Boolean = glassActive || isBrutalist
+    fun foldingNavigationEnabled(glassActive: Boolean): Boolean = !isMaterialYou && (glassActive || isBrutalist)
 
     /** Paper keeps its punchy colours; Industrial uses soft highlights sparingly. */
     val brutalistPink: Color
@@ -242,6 +244,27 @@ val BrutalistDarkDesignTokens = BrutalistDesignTokens.copy(
 val BrutalistAmoledDesignTokens = BrutalistDarkDesignTokens.copy(
     hardShadowOffset = 1.dp,
     pureBlackQueue = true,
+)
+
+/** Tonal, solid Material surfaces; wallpaper accents are supplied by the Android theme. */
+val MaterialYouDesignTokens = SonoraDesignTokens(
+    style = DesignStyle.MATERIAL_YOU,
+    artworkRadius = 20.dp,
+    thumbnailRadius = 12.dp,
+    cardRadius = 24.dp,
+    chromeRadius = 28.dp,
+    fieldRadius = 16.dp,
+    sheetRadius = 28.dp,
+    pillPercent = 50,
+    borderWidth = 0.75.dp,
+    hardShadowOffset = 0.dp,
+    disableBlur = true,
+    accentDark = Color(0xFFCEBFFF),
+    accentLight = Color(0xFF5B4892),
+    shadowDark = Color.Transparent,
+    shadowLight = Color.Transparent,
+    quickMotionMs = 120,
+    standardMotionMs = 220,
 )
 
 val LocalDesignTokens = compositionLocalOf { MidnightDesignTokens }

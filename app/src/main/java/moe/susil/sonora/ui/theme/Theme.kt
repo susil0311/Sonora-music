@@ -355,7 +355,9 @@ fun SonoraTheme(
 ) {
     val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
     val isBrutalist = designStyle == DesignStyle.BRUTALIST
+    val materialPalette = if (designStyle == DesignStyle.MATERIAL_YOU) rememberMaterialYouPalette() else null
     val tokens = when {
+        materialPalette != null -> materialPalette.tokens
         isBrutalist && darkTheme && amoled -> BrutalistAmoledDesignTokens
         isBrutalist && darkTheme -> BrutalistDarkDesignTokens
         isBrutalist -> BrutalistDesignTokens
@@ -364,6 +366,7 @@ fun SonoraTheme(
     CompositionLocalProvider(LocalDesignTokens provides tokens) {
         MaterialTheme(
             colorScheme = when {
+                materialPalette != null -> materialPalette.scheme(darkTheme, amoled)
                 isBrutalist && darkTheme && amoled -> BrutalistAmoledColors
                 isBrutalist && darkTheme -> BrutalistDarkColors
                 isBrutalist -> BrutalistLightColors
@@ -371,10 +374,15 @@ fun SonoraTheme(
                 darkTheme -> DarkColors
                 else -> LightColors
             },
-            shapes = if (isBrutalist) BrutalistShapes else MidnightShapes,
+            shapes = when {
+                materialPalette != null -> MaterialYouShapes
+                isBrutalist -> BrutalistShapes
+                else -> MidnightShapes
+            },
             typography = when {
                 isPersian -> VazirmatnTypography
                 font == AppFont.LEGACY -> LegacyTypography
+                materialPalette != null -> MaterialYouTypography
                 else -> SonoraTypography
             },
             content = content,

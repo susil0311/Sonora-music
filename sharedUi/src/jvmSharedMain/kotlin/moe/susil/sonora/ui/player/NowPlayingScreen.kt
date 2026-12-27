@@ -2449,7 +2449,7 @@ fun NowPlayingScreen(
         // controls. On over a Canvas: the controls only show with its dim and
         // glass deck up, so the glyphs blend into the blurred, darkened clip.
         // And off everywhere with "Disable blend effects".
-        chrome = !industrialPlayer && !disableBlendEffects && !videoFullscreen,
+        chrome = !industrialPlayer && !playerDesignTokens.isMaterialYou && !disableBlendEffects && !videoFullscreen,
         softened = !spotifyCanvasPresentation &&
             (playerTheme == PlayerTheme.DEFAULT || playerTheme == PlayerTheme.LEGACY),
         frost = frost,

@@ -193,7 +193,8 @@ fun FloatingBottomBar(
     onActiveTabTap: () -> Unit = {},
 ) {
     val pillShape = RoundedCornerShape(percent = 50)
-    val container = MaterialTheme.colorScheme.surface
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val container = if (tokens.isMaterialYou) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -203,6 +204,7 @@ fun FloatingBottomBar(
     val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val glassSpec: AnimationSpec<Float> = when {
         reduceAnimation -> snap()
+        tokens.isMaterialYou -> tween(tokens.quickMotionMs)
         lightweightMotion -> tween(145)
         else -> GlassSpring
     }
@@ -250,8 +252,11 @@ fun FloatingBottomBar(
         lastHapticTab = selectedIndex
     }
 
-    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
-    val effectiveShape = if (tokens.isBrutalist) tokens.pillShape else pillShape
+    val effectiveShape = when {
+        tokens.isMaterialYou -> tokens.chromeShape
+        tokens.isBrutalist -> tokens.pillShape
+        else -> pillShape
+    }
     val shadowColor = tokens.shadowColor(MaterialTheme.colorScheme.background)
     val effectiveBorder = if (tokens.isBrutalist) tokens.borderWidth else 0.dp
     Box(
@@ -279,7 +284,7 @@ fun FloatingBottomBar(
                 },
             )
             .border(
-                if (tokens.isBrutalist) effectiveBorder else GLASS_EDGE_WIDTH,
+                if (tokens.isMaterialYou) tokens.borderWidth else if (tokens.isBrutalist) effectiveBorder else GLASS_EDGE_WIDTH,
                 if (tokens.isBrutalist) MaterialTheme.colorScheme.outline
                 else if (useGlass && !reduceDynamicBlur) glassEdgeColor()
                 else MaterialTheme.colorScheme.outlineVariant,
@@ -297,7 +302,7 @@ fun FloatingBottomBar(
                         // recomposing the entire navigation bar during motion.
                         val offset = animatedPillOffset.value
                         translationX = offset
-                        val lag = if (!lightweightMotion && tabStepPx > 0f) {
+                        val lag = if (!lightweightMotion && !tokens.isMaterialYou && tabStepPx > 0f) {
                             (abs(pillTargetPx - offset) / tabStepPx).coerceIn(0f, 1f)
                         } else 0f
                         // Around its own centre, so the indicator draws out
@@ -310,7 +315,9 @@ fun FloatingBottomBar(
                     }
                     .clip(effectiveShape)
                     .background(
-                        if (tokens.isBrutalist) {
+                        if (tokens.isMaterialYou) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else if (tokens.isBrutalist) {
                             tokens.brutalistAccentAt(selectedIndex, MaterialTheme.colorScheme.background)
                         } else {
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
@@ -411,20 +418,21 @@ private fun BottomBarItem(
 ) {
     // The same spring the indicator rides, so the glyph arriving and the glass
     // arriving are one movement rather than two that nearly agree.
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1.08f else 1f,
+        targetValue = if (selected && !tokens.isMaterialYou) 1.08f else 1f,
         animationSpec = glassSpec,
         label = "tabScale",
     )
     val haptics = rememberHaptics()
     val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val surfaceColor = MaterialTheme.colorScheme.surface
     val brutalistAccent = tokens.brandAccent(surfaceColor)
     val brutalistSelectedTint = tokens.brutalistOnAccent(brutalistAccent)
     val tint by animateColorAsState(
         targetValue = if (selected) {
             when {
+                tokens.isMaterialYou -> MaterialTheme.colorScheme.onSecondaryContainer
                 selectedTint != null -> selectedTint
                 tokens.isBrutalist -> brutalistSelectedTint
                 else -> MidnightTokens.brandAccent(surfaceColor)
@@ -446,7 +454,7 @@ private fun BottomBarItem(
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = if (tokens.isMaterialYou) androidx.compose.foundation.LocalIndication.current else null,
             ) {
                 if (selected) {
                     onActiveTabTap()
@@ -471,7 +479,7 @@ private fun BottomBarItem(
         Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
         Text(
             text = tab.label,
-            style = tabLabelStyle(),
+            style = if (tokens.isMaterialYou) MaterialTheme.typography.labelSmall else tabLabelStyle(),
             color = tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -118,6 +118,7 @@ workflows:
           set -euo pipefail
           ./gradlew :app:testProdReleaseUnitTest \
           --tests 'moe.susil.sonora.MidnightThemeTest' \
+          --tests 'moe.susil.sonora.MaterialYouThemeTest' \
           --tests 'moe.susil.sonora.LosslessReliabilityTest' \
           --tests 'moe.susil.sonora.playback.audio.Studio*Test' \
           --tests 'moe.susil.sonora.ModuleCodecResolutionTest' \
@@ -158,6 +159,7 @@ workflows:
           ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest' --tests 'moe.susil.sonora.data.innertube.InnertubeSessionEpochTest'
           ./gradlew :sharedUi:jvmTest \
             --tests 'moe.susil.sonora.ui.theme.BrutalistDesignTokensTest' \
+            --tests 'moe.susil.sonora.ui.theme.MaterialYouDesignTokensTest' \
             --tests 'moe.susil.sonora.ui.theme.MidnightAccentContrastTest'
       - name: Build selected signed production APKs
         script: |

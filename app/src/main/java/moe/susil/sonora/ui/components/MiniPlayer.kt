@@ -357,7 +357,8 @@ fun MiniPlayer(
         reduceMotion = reduceAnimation || lightweightMotion,
     )
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
-    val shape = tokens.pillShape
+    val shape = if (tokens.isMaterialYou) tokens.chromeShape else tokens.pillShape
+    val artCorner = if (tokens.isMaterialYou) tokens.thumbnailRadius else ART_CORNER
     val shadowColor = tokens.shadowColor(MaterialTheme.colorScheme.background)
     val borderColor = if (tokens.isBrutalist) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant
     val borderWidth = if (tokens.isBrutalist) tokens.borderWidth else 0.5.dp
@@ -387,7 +388,7 @@ fun MiniPlayer(
             .clip(shape)
             .then(
                 if (reduceDynamicBlur || tokens.disableBlur) {
-                    Modifier.background(MaterialTheme.colorScheme.surface)
+                    Modifier.background(if (tokens.isMaterialYou) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface)
                 } else {
                     Modifier.optimizedHazeEffect(
                         state = hazeState,
@@ -421,9 +422,9 @@ fun MiniPlayer(
             Box(
                 modifier = Modifier
                     .size(width = artWidth, height = MidnightTokens.miniPlayerArtworkSize)
-                    .playerDockArt(dock, ART_CORNER)
-                    .clip(RoundedCornerShape(ART_CORNER))
-                    .thumbnailBorder(RoundedCornerShape(ART_CORNER))
+                    .playerDockArt(dock, artCorner)
+                    .clip(RoundedCornerShape(artCorner))
+                    .thumbnailBorder(RoundedCornerShape(artCorner))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 MiniPlayerArtwork(song, autoMixArtwork, reduceMotion = reduceAnimation || lightweightMotion)
@@ -468,11 +469,13 @@ fun MiniPlayer(
                     onPlayPause()
                 },
                 enabled = transportEnabled,
-                modifier = Modifier.size(GLYPH_SLOT),
+                modifier = Modifier.size(GLYPH_SLOT).then(
+                    if (tokens.isMaterialYou) Modifier.background(MaterialTheme.colorScheme.primaryContainer, tokens.pillShape) else Modifier,
+                ),
             ) {
                 if (showLoading) {
                     PlaybackLoadingGlyph(
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = if (tokens.isMaterialYou) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onBackground,
                         size = 22.dp,
                         strokeWidth = 2.dp,
                         actionLabel = actionLabel.takeIf { transportEnabled },
@@ -485,7 +488,7 @@ fun MiniPlayer(
                         playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
                         pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
                         contentDescription = actionLabel,
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = if (tokens.isMaterialYou) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(GLYPH_SIZE),
                     )
                 }

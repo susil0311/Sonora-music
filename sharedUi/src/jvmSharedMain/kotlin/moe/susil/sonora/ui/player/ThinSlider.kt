@@ -219,17 +219,23 @@ fun ThinSlider(
     ) {
         val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
         val slimIndustrial = tokens.isBrutalist && (industrialTicks || industrialCompact)
-        val trackHeight = if (tokens.isBrutalist) maxOf(height, 10.dp) else height
+        val trackHeight = when {
+            tokens.isMaterialYou -> maxOf(height, 10.dp)
+            tokens.isBrutalist -> maxOf(height, 10.dp)
+            else -> height
+        }
         // Keep the same pointer region; only the visible rail is reduced.
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .height(trackHeight)
-                .vibrantChrome(vibrant && !tokens.isBrutalist),
+                .vibrantChrome(vibrant && !tokens.disableBlur),
         ) {
             // Keep the industrial seek rail slim, but let volume use its own
             // full animated capsule height instead of inheriting the seek cap.
-            val railHeight = if (slimIndustrial && !industrialCompact) {
+            val railHeight = if (tokens.isMaterialYou) {
+                minOf(size.height, (if (dragging) 8.dp else 6.dp).toPx())
+            } else if (slimIndustrial && !industrialCompact) {
                 minOf(size.height, (if (dragging) 6.dp else 4.dp).toPx())
             } else size.height
             val railSize = Size(size.width, railHeight)
@@ -288,7 +294,7 @@ fun ThinSlider(
             // brightest on each beat, easing down between them over the unplayed
             // track colour. A drag in progress always shows the finger.
             val cover = if (dragging) 0f else mixPulse?.cover ?: 0f
-            val base = value.coerceIn(0f, 1f)
+            val base = if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
             val fraction = base + (1f - base) * cover
             // Scaled by [fillFactor]: retracted to nothing while the sheen
             // runs (two white signals on one bar would read as progress
@@ -309,6 +315,18 @@ fun ThinSlider(
                     ),
                     cornerRadius = radius,
                 )
+            }
+            if (tokens.isMaterialYou && !sheenVisible && cover < 0.01f) {
+                val width = minOf(size.width, 4.dp.toPx())
+                if (width > 0f) {
+                    val x = (size.width * base - width / 2f).coerceIn(0f, size.width - width)
+                    drawRoundRect(
+                        color = activeColor,
+                        topLeft = Offset(x, 0f),
+                        size = Size(width, size.height),
+                        cornerRadius = CornerRadius(width / 2f),
+                    )
+                }
             }
             if (slimIndustrial && !sheenVisible && cover < 0.01f) {
                 val thumbRadius = minOf(size.height / 2f, size.width / 2f,

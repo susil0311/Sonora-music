@@ -4,6 +4,7 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -95,16 +96,27 @@ fun PillSegmentedControl(
         if (light) tokens.brutalistYellow else tokens.brutalistMint(colors.background)
     } else tokens.brandAccent(colors.surface)
     val pillColor = when {
+        tokens.isMaterialYou -> colors.secondaryContainer
         tokens.isBrutalist -> brutalistAccent
         light -> colors.surfaceContainerLowest
         else -> colors.surfaceContainerHighest
     }
     val labelColor = colors.onSurface
-    val selectedLabelColor = if (tokens.isBrutalist) {
-        tokens.brutalistOnAccent(brutalistAccent)
-    } else labelColor
-    val effectiveTrackShape = if (tokens.isBrutalist) tokens.cardShape else TrackShape
-    val effectivePillShape = if (tokens.isBrutalist) tokens.fieldShape else PillShape
+    val selectedLabelColor = when {
+        tokens.isMaterialYou -> colors.onSecondaryContainer
+        tokens.isBrutalist -> tokens.brutalistOnAccent(brutalistAccent)
+        else -> labelColor
+    }
+    val effectiveTrackShape = when {
+        tokens.isMaterialYou -> tokens.pillShape
+        tokens.isBrutalist -> tokens.cardShape
+        else -> TrackShape
+    }
+    val effectivePillShape = when {
+        tokens.isMaterialYou -> tokens.pillShape
+        tokens.isBrutalist -> tokens.fieldShape
+        else -> PillShape
+    }
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val selected = selectedIndex.takeIf { it in options.indices }
     val displayOptions = remember(options, tokens.isBrutalist, separateChips) {
@@ -139,7 +151,7 @@ fun PillSegmentedControl(
         val starts = widths.runningFold(inset) { start, width -> start + width }
         val contentWidth = if (scrolls) needed + inset * 2f else viewport
 
-        val motion: AnimationSpec<Float> = if (reduceAnimation) snap() else spring(PILL_DAMPING, Spring.StiffnessMediumLow)
+        val motion: AnimationSpec<Float> = if (reduceAnimation) snap() else if (tokens.isMaterialYou) tween(tokens.quickMotionMs) else spring(PILL_DAMPING, Spring.StiffnessMediumLow)
         val pillStart by animateFloatAsState(selected?.let(starts::get) ?: 0f, motion, label = "segmentStart")
         val pillWidth by animateFloatAsState(selected?.let(widths::get) ?: 0f, motion, label = "segmentWidth")
 

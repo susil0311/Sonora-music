@@ -1657,21 +1657,22 @@ fun SettingsScreen(
             row(voiceTitle, "voice", "tone", "vanilla", "playful", "unhinged", "heartbreaker",
                 "classic", "meme", "charming", "flirty") { VoiceSetting() }
             val designStyleTitle = stringResource(R.string.appearance_design_style)
-            row(designStyleTitle, "brutalist", "industrial", "midnight", "sharp", "teenage engineering", "style") {
+            row(designStyleTitle, "brutalist", "industrial", "midnight", "sharp", "teenage engineering", "material you", "dynamic color", "wallpaper", "style") {
                 SettingsRow(
                     icon = SfIcons.Apps,
                     title = designStyleTitle,
-                    subtitle = if (designStyle == DesignStyle.BRUTALIST) {
-                        stringResource(R.string.appearance_design_brutalist_description)
-                    } else {
-                        stringResource(R.string.appearance_design_midnight_description)
-                    },
+                    subtitle = stringResource(when (designStyle) {
+                        DesignStyle.MIDNIGHT -> R.string.appearance_design_midnight_description
+                        DesignStyle.BRUTALIST -> R.string.appearance_design_brutalist_description
+                        DesignStyle.MATERIAL_YOU -> R.string.appearance_design_material_you_description
+                    }),
                 )
                 SegmentedControl(
                     options = DesignStyle.entries.map {
                         when (it) {
                             DesignStyle.MIDNIGHT -> stringResource(R.string.appearance_design_midnight)
                             DesignStyle.BRUTALIST -> stringResource(R.string.appearance_design_brutalist)
+                            DesignStyle.MATERIAL_YOU -> stringResource(R.string.appearance_design_material_you)
                         }
                     },
                     selectedIndex = DesignStyle.entries.indexOf(designStyle),
@@ -1840,7 +1841,9 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = SfIcons.Font,
                     title = fontTitle,
-                    subtitle = appFont.description(),
+                    subtitle = if (designStyle == DesignStyle.MATERIAL_YOU && appFont == AppFont.DEFAULT) {
+                        stringResource(R.string.appearance_material_you_font)
+                    } else appFont.description(),
                     value = appFont.localizedLabel(),
                     onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
                 )
@@ -1869,16 +1872,19 @@ fun SettingsScreen(
                     onClick = { AppSettings.setReduceAnimation(!reduceAnimation) },
                 )
             }
+            val materialYou = designStyle == DesignStyle.MATERIAL_YOU
             val reduceDynamicBlurTitle = stringResource(R.string.reduce_dynamic_blur)
             row(reduceDynamicBlurTitle, "blur", "performance") {
                 SettingsRow(
                     icon = SfIcons.BlurOff,
                     title = reduceDynamicBlurTitle,
-                    subtitle = stringResource(R.string.reduce_dynamic_blur_subtitle),
+                    subtitle = stringResource(if (materialYou) R.string.appearance_material_you_blur else R.string.reduce_dynamic_blur_subtitle),
+                    enabled = !materialYou,
                     trailing = {
                         IosSwitch(
-                            checked = reduceDynamicBlur,
+                            checked = materialYou || reduceDynamicBlur,
                             onCheckedChange = AppSettings::setReduceDynamicBlur,
+                            enabled = !materialYou,
                         )
                     },
                     onClick = { AppSettings.setReduceDynamicBlur(!reduceDynamicBlur) },
@@ -1905,18 +1911,20 @@ fun SettingsScreen(
                     icon = SfIcons.AutoAwesome,
                     title = liquidGlassTitle,
                     subtitle = stringResource(
-                        if (liquidGlassSupported) {
+                        if (materialYou) {
+                            R.string.appearance_material_you_glass
+                        } else if (liquidGlassSupported) {
                             R.string.liquid_glass_subtitle
                         } else {
                             R.string.liquid_glass_unavailable
                         },
                     ),
-                    enabled = liquidGlassSupported,
+                    enabled = liquidGlassSupported && !materialYou,
                     trailing = {
                         IosSwitch(
-                            checked = liquidGlass,
+                            checked = liquidGlass && !materialYou,
                             onCheckedChange = AppSettings::setLiquidGlass,
-                            enabled = liquidGlassSupported,
+                            enabled = liquidGlassSupported && !materialYou,
                         )
                     },
                     onClick = { AppSettings.setLiquidGlass(!liquidGlass) },
@@ -1926,7 +1934,7 @@ fun SettingsScreen(
             // while Liquid Glass is on: they qualify the glass rather than standing
             // on their own. Progressive Blur has its own switch because it costs
             // frames of its own. Reduce dynamic blur turns it off.
-            if (liquidGlass && liquidGlassSupported) {
+            if (liquidGlass && liquidGlassSupported && !materialYou) {
                 val glassPerformanceTitle = stringResource(R.string.glass_performance)
                 row(glassPerformanceTitle, "glass", "performance", "refraction", "frosted", "lag", divided = false) {
                     SettingsSubRow(
