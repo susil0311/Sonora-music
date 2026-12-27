@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -297,7 +298,7 @@ fun FloatingBottomBar(
         ) {
             tabs.forEachIndexed { index, tab ->
                 val active = index == selectedIndex
-                androidx.compose.material3.NavigationBarItem(
+                NavigationBarItem(
                     selected = active,
                     onClick = {
                         if (active) onActiveTabTap() else haptics.play(Haptic.Select)
