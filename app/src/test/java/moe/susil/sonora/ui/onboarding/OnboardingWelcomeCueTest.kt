@@ -89,7 +89,7 @@ class OnboardingWelcomeCueTest {
     }
 
     @Test
-    fun `target volume remains gentle`() {
-        assertTrue(WELCOME_CUE_TARGET_VOLUME in 0.1f..0.4f)
+    fun `welcome and regular playback use the same gain`() {
+        assertEquals(1f, WELCOME_CUE_TARGET_VOLUME, 0f)
     }
 }

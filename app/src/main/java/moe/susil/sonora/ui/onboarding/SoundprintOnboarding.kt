@@ -84,7 +84,6 @@ import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.theme.DesignStyle
 import moe.susil.sonora.data.MusicTastePreferences
 import moe.susil.sonora.data.MusicTaste
-import moe.susil.sonora.data.model.Song
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
@@ -173,7 +172,6 @@ internal fun SoundprintOnboarding(
     homeLogoBounds: () -> Rect?,
     onFinish: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    welcomeSong: Song? = null,
     onImportPlaylist: () -> Unit = {},
     account: moe.susil.sonora.data.model.Account? = null,
 ) {
@@ -447,8 +445,6 @@ internal fun SoundprintOnboarding(
                                     portrait = portrait.value,
                                     reduceMotion = reduceMotion || lightweightMotion,
                                     cueStartedAt = if (muted) null else cueStartedAt,
-                                    cue = cue,
-                                    song = welcomeSong,
                                     musicTaste = musicTaste,
                                     controlsEnabled = !completing && !connecting && !signInActive && page == SoundprintPage.READY,
                                     onEditTaste = {
@@ -708,8 +704,6 @@ private fun ReadyEditorial(
     name: String,
     reduceMotion: Boolean,
     cueStartedAt: Long?,
-    cue: OnboardingWelcomeCueController,
-    song: Song?,
     musicTaste: MusicTaste,
     controlsEnabled: Boolean,
     onEditTaste: () -> Unit,
@@ -768,7 +762,6 @@ private fun ReadyEditorial(
             })
 
             if (!musicTaste.isEmpty) ReadyTasteSummary(musicTaste, controlsEnabled, onEditTaste)
-            if (cueStartedAt != null) WelcomeTrack(cue, song, controlsEnabled)
             Text(voiceText(VoiceLine.SOUNDPRINT_CARD_ONBOARDING_HINT, stringResource(R.string.soundprint_card_onboarding_hint)),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
 
@@ -800,56 +793,6 @@ private fun ReadyTasteSummary(taste: MusicTaste, enabled: Boolean, onEdit: () ->
             }
             TextButton(onClick = onEdit, enabled = enabled) { Text(stringResource(R.string.taste_edit)) }
         }
-    }
-}
-
-@Composable
-private fun WelcomeTrack(cue: OnboardingWelcomeCueController, song: Song?, enabled: Boolean) {
-    val paused by cue.paused.collectAsStateWithLifecycle()
-    val haptics = rememberHaptics()
-    val tokens = LocalDesignTokens.current
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (!song?.thumbnailUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = song?.thumbnailUrl, contentDescription = null,
-                    modifier = Modifier.size(44.dp).clip(tokens.artworkShape),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                Text(song?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.soundprint_welcome_music),
-                    style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                song?.artist?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            TextButton(
-                enabled = enabled,
-                onClick = { haptics.play(Haptic.Select); cue.togglePause() },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text(stringResource(if (paused) R.string.echo_preview_resume else R.string.echo_preview_pause))
-            }
-        }
-        val position = remember(cue) { mutableFloatStateOf(cue.progress()) }
-        LaunchedEffect(cue, paused, enabled) {
-            position.floatValue = cue.progress()
-            while (enabled && !paused) {
-                kotlinx.coroutines.delay(500)
-                position.floatValue = cue.progress()
-            }
-        }
-        LinearProgressIndicator(
-            progress = { position.floatValue }, modifier = Modifier.fillMaxWidth().height(3.dp),
-            color = tokens.brandAccent(colors.background), trackColor = colors.outlineVariant,
-        )
     }
 }
 
@@ -1133,25 +1076,6 @@ internal fun AuraPass(
                 .graphicsLayer { translationX = -size.width * 3.12f; translationY = -size.height * .04f }
                 .clip(CircleShape),
         )
-    }
-}
-
-/** An explicit stop control beside the regular navigation chrome, not a second player queue. */
-@Composable
-internal fun WelcomeCueContinuation(onStop: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = if (LocalDesignTokens.current.isBrutalist) RoundedCornerShape(0.dp) else CircleShape,
-        color = colors.surfaceContainer,
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
-    ) {
-        TextButton(onClick = onStop, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Icon(androidx.compose.ui.res.painterResource(R.drawable.pass_sound), null,
-                Modifier.size(20.dp), tint = LocalDesignTokens.current.brandAccent(colors.background))
-            Spacer(Modifier.width(10.dp))
-            Text(stringResource(R.string.pass_sound_on), color = colors.onSurface, textAlign = TextAlign.Center)
-        }
     }
 }
 

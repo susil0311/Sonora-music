@@ -6,18 +6,14 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -27,7 +23,6 @@ import kotlinx.coroutines.launch
 import moe.susil.sonora.R
 import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.data.stats.Backup
-import moe.susil.sonora.ui.theme.LocalDesignTokens
 
 internal fun slowSetupFrames(samples: Int, slow: Int) =
     samples >= 24 && slow * 4 >= samples
@@ -133,47 +128,6 @@ internal fun SetupTransfer(suggestBlur: Boolean, onImport: () -> Unit) {
         }
         if (status != 0) Text(stringResource(status), style = MaterialTheme.typography.bodySmall)
     }
-}
-
-@Composable
-internal fun SwipePractice(close: () -> Unit) {
-    var step by rememberSaveable { mutableIntStateOf(0) }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(stringResource(R.string.setup_practice)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(when (step) {
-                    0 -> R.string.setup_swipe_next
-                    1 -> R.string.setup_swipe_back
-                    else -> R.string.setup_swipe_complete
-                }))
-                Surface(
-                    shape = LocalDesignTokens.current.cardShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.fillMaxWidth().pointerInput(step) {
-                        var travel = 0f
-                        val threshold = 72.dp.toPx()
-                        detectHorizontalDragGestures(
-                            onDragStart = { travel = 0f },
-                            onDragEnd = {
-                                if (step == 0 && travel <= -threshold) step = 1
-                                else if (step == 1 && travel >= threshold) step = 2
-                            },
-                        ) { change, dx -> change.consume(); travel += dx }
-                    },
-                ) {
-                    Box(Modifier.height(132.dp), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.setup_demo_track, if (step == 1) 2 else 1),
-                            style = MaterialTheme.typography.headlineSmall)
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = close) {
-            Text(stringResource(if (step == 2) R.string.done else R.string.taste_skip))
-        } },
-    )
 }
 
 @Composable

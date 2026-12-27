@@ -429,7 +429,6 @@ import moe.susil.sonora.data.settings.SongSort
 import moe.susil.sonora.ui.onboarding.OnboardingScreen
 import moe.susil.sonora.ui.onboarding.rememberOnboardingReduceMotion
 import moe.susil.sonora.ui.onboarding.rememberOnboardingWelcomeCueController
-import moe.susil.sonora.ui.onboarding.WelcomeCueContinuation
 import moe.susil.sonora.ui.replay.ReplayScreen
 import moe.susil.sonora.ui.replay.cards
 import moe.susil.sonora.ui.replay.ReplayShareSheet
@@ -1439,6 +1438,9 @@ private fun SonoraApp(
     var welcomeHandoffRequested by remember { mutableStateOf(false) }
     var welcomeHandoffInFlight by remember { mutableStateOf(false) }
     var warmedWelcomeSong by remember { mutableStateOf<Song?>(null) }
+    // Keep both navigation styles free of a buffering welcome tile.
+    val miniSong = if (welcomeHandoffInFlight && player.song?.videoId ==
+        moe.susil.sonora.ui.onboarding.ONBOARDING_WELCOME_VIDEO_ID) null else player.song
     val privateRoomPlayback = partyState.inParty && isDeviceFileId(player.song?.videoId)
     var privatePlaybackConfirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     LaunchedEffect(partyState.code) {
@@ -1464,7 +1466,7 @@ private fun SonoraApp(
     val playPauseRequested = player.playRequested || selectionPending
     // Regular playback (including buffering and room starts) always wins —
     // except during our own welcome handoff, where the preview keeps playing
-    // seamlessly until PlaybackService actually outputs audio and fades it out.
+    // until PlaybackService reports audio output.
     LaunchedEffect(playPauseRequested, player.isPlaying, partyState.inParty, welcomeCueStartedAt, welcomeHandoffInFlight) {
         if (partyState.inParty || (!welcomeHandoffInFlight && (playPauseRequested || player.isPlaying))) {
             onboardingCue.stop()
@@ -1522,53 +1524,58 @@ private fun SonoraApp(
                     type = PlaybackSourceType.QUEUE,
                 ),
             )
-            val handoffReady = CompletableDeferred<Boolean>()
-            val listener = object : Player.Listener {
-                override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    if (isPlaying) {
-                        val matches = c.currentMediaItem?.mediaId == handoff.mediaId
-                        handoffReady.complete(matches)
-                    }
-                }
-
-                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                    if (!playWhenReady) handoffReady.complete(false)
-                }
-
-                override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
-                    if (mediaItem != null && mediaItem.mediaId != handoff.mediaId) {
-                        handoffReady.complete(false)
-                    }
-                }
-
-                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    handoffReady.complete(false)
-                }
-            }
             welcomeHandoffInFlight = true
             playRequestGeneration++
+            val transferGeneration = playRequestGeneration
             activeRadioSeed = null
-            c.addListener(listener)
-            try {
-                c.playSongs(
-                    result.timeline, result.startIndex, preserveOrder = true,
-                    startPositionMs = handoff.positionMs,
-                )
-                val mainPlaying = withTimeoutOrNull(6_000L) { handoffReady.await() } == true
-                if (mainPlaying) {
-                    onboardingCue.playbackSnapshot()?.let { latest ->
-                        val drift = latest.positionMs - c.currentPosition
-                        if (drift in 150L..5_000L && c.bufferedPosition >= latest.positionMs) {
-                            c.seekTo(latest.positionMs)
+            // Prepare ahead of the preview clock. The service stays paused until
+            // that position arrives, so no stale audio plays before a seek.
+            c.playSongs(
+                result.timeline, result.startIndex, preserveOrder = true,
+                startPositionMs = handoff.positionMs + 1_200L,
+                prepareOnly = true,
+            )
+            fun stillOurs() = transferGeneration == playRequestGeneration &&
+                !playbackQueueRequests.hasPending.value && !BoundedContextRequests.hasPending.value &&
+                !ListenTogether.state.value.inParty && !CastController.state.value.casting &&
+                c.currentMediaItem?.mediaId == handoff.mediaId && c.playerError == null
+            val aligned = withTimeoutOrNull(15_000L) {
+                while (isActive && onboardingCue.hasPlaybackToContinue) {
+                    if (transferGeneration != playRequestGeneration || c.playWhenReady ||
+                        ListenTogether.state.value.inParty || CastController.state.value.casting) break
+                    if (c.currentMediaItem?.mediaId == handoff.mediaId) {
+                        if (!stillOurs() || c.playbackState == Player.STATE_ENDED) break
+                        if (c.playbackState == Player.STATE_READY && onboardingCue.isPlaying) {
+                            val position = onboardingCue.playbackSnapshot()?.positionMs ?: break
+                            val lead = c.currentPosition - position
+                            if (lead < -60L) {
+                                // A slow connection missed the first target. Re-align
+                                // while paused and let the preview cover the buffer.
+                                c.seekTo(position + 650L)
+                                delay(100)
+                                continue
+                            }
+                            if (lead <= 20L) return@withTimeoutOrNull true
+                            delay((lead - 15L).coerceIn(8L, 100L))
+                            continue
                         }
                     }
-                    onboardingCue.fadeOutAndStop()
-                } else {
-                    onboardingCue.stop()
+                    delay(40)
                 }
-            } finally {
-                c.removeListener(listener)
-                welcomeHandoffInFlight = false
+                false
+            } == true
+            if (aligned && stillOurs() && !c.playWhenReady && onboardingCue.isPlaying) {
+                val start = c.currentPosition
+                val requestedAt = System.nanoTime()
+                c.play()
+                // Wait for Media3's sink, with a position fallback for offloaded audio.
+                withTimeoutOrNull(5_000L) {
+                    while (stillOurs() && c.playWhenReady &&
+                        !playbackQueueRequests.outputStartedSince(handoff.mediaId, requestedAt) &&
+                        !(c.isPlaying && c.currentPosition >= start + 60L)) {
+                        delay(10)
+                    }
+                }
             }
             // Do not open Now Playing here. The existing mini-player appears
             // from the session state and its normal tap handler opens the sheet.
@@ -1578,6 +1585,7 @@ private fun SonoraApp(
             // A disconnect or unavailable source must not block access to Home.
             onboardingCue.stop()
         } finally {
+            if (welcomeHandoffInFlight) onboardingCue.stop()
             welcomeHandoffInFlight = false
             welcomeHandoffRequested = false
         }
@@ -3216,7 +3224,7 @@ private fun SonoraApp(
     // See [topBarContentPadding].
     val chromeDensity = LocalDensity.current
     val chromeConfig = androidx.compose.ui.platform.LocalConfiguration.current
-    val hasMiniPlayer = player.song != null
+    val hasMiniPlayer = miniSong != null
     // The glass tab bar folds on scroll. Keep the largest persistent measured
     // height for this layout so folding does not remeasure every page each
     // frame. Reset on player presence, orientation, font scale or material.
@@ -5330,7 +5338,7 @@ private fun SonoraApp(
 
                 // Drawn before the bars so their own glass reads on top of it.
                 BottomFadeScrim(
-                    withMiniPlayer = player.song != null,
+                    withMiniPlayer = miniSong != null,
                     chromeHeight = measuredChrome.takeIf { it > 0.dp },
                     // Not the wash: by the foot of the screen the page has finished
                     // easing out of it and into this, so this is what is actually
@@ -5397,9 +5405,6 @@ private fun SonoraApp(
                         .fillMaxWidth()
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
                 ) {
-                    if (!onboardingVisible && welcomeCueStartedAt != null) {
-                        WelcomeCueContinuation(onStop = onboardingCue::stop)
-                    }
                     QueueActionNoticeHost(
                         notice = queueNotice,
                         actionLabel = when {
@@ -5430,7 +5435,7 @@ private fun SonoraApp(
                         selectedIndex = visibleTabIds.indexOf(selectedTab).coerceAtLeast(0),
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
-                        song = player.song,
+                            song = miniSong,
                         isPlaying = playPauseRequested,
                         isLoading = playPauseBusy,
                         allowTransportWhileLoading = !awaitingPartyStart,
@@ -5470,9 +5475,6 @@ private fun SonoraApp(
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (!onboardingVisible && welcomeCueStartedAt != null) {
-                        WelcomeCueContinuation(onStop = onboardingCue::stop)
-                    }
                     QueueActionNoticeHost(
                         notice = queueNotice,
                         actionLabel = when {
@@ -5497,7 +5499,7 @@ private fun SonoraApp(
                     Column(Modifier.fillMaxWidth().onSizeChanged {
                         persistentChromeHeight.intValue = it.height
                     }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        player.song?.let { song ->
+                            miniSong?.let { song ->
                             MiniPlayer(
                                 song = song,
                                 isPlaying = playPauseRequested,
@@ -6913,7 +6915,6 @@ private fun SonoraApp(
                     },
                     reduceMotion = reduceOnboardingMotion,
                     cue = onboardingCue,
-                    welcomeSong = warmedWelcomeSong,
                     onNameChosen = ListenTogether::setNickname,
                     onSignIn = {
                         onboardingSignInAccepted = false

@@ -14,6 +14,25 @@ class PlaybackQueueRequestsTest {
     private fun request(position: Long) =
         PlaybackQueueRequestStore.Request(emptyList(), emptyList(), 0, position)
 
+    @Test fun onlyFreshOutputForTheRequestedSongCompletesTheHandoff() {
+        val store = PlaybackQueueRequestStore()
+        val since = System.nanoTime()
+        assertFalse(store.outputStartedSince("welcome", since))
+        store.noteAudioOutput("other")
+        assertFalse(store.outputStartedSince("welcome", since))
+        store.noteAudioOutput("welcome")
+        assertTrue(store.outputStartedSince("welcome", since))
+        assertFalse(store.outputStartedSince("welcome", Long.MAX_VALUE))
+    }
+
+    @Test fun onlyExplicitTransfersPrepareWithoutPlaying() {
+        val store = PlaybackQueueRequestStore()
+        val token = store.begin()
+        assertFalse(request(0).prepareOnly)
+        assertTrue(store.submit(token, request(1200).copy(prepareOnly = true)))
+        assertTrue(store.take(token)?.prepareOnly == true)
+    }
+
     @Test fun aLaterSelectionWinsEvenWhenItsQueueBuildFinishesFirst() {
         val store = PlaybackQueueRequestStore()
         val old = store.begin()

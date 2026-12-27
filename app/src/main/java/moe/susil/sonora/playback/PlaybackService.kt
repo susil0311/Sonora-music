@@ -1704,6 +1704,7 @@ class PlaybackService : MediaLibraryService() {
         ) {
             val mediaId = eventTime.mediaId()
             if (mediaId != null && mediaId == player?.currentMediaItem?.mediaId) {
+                playbackQueueRequests.noteAudioOutput(mediaId)
                 selectionTiming?.takeIf { it.first == mediaId }?.let { (_, requestedAtMs) ->
                     selectionTiming = null
                     val source = NerdStats.exactSourceFor(mediaId)?.let { " via $it" }.orEmpty()
@@ -4179,6 +4180,8 @@ class PlaybackService : MediaLibraryService() {
             return false
         }
         val target = activeSessionPlayer ?: return false
+        if (request.prepareOnly && (target.playWhenReady || speakers.active ||
+                ListenTogether.state.value.inParty)) return false
         if (request.items.isEmpty() || request.startIndex !in request.items.indices) return false
         // Drop the old queue's speculative work before the new loader starts.
         cancelPrefetch()

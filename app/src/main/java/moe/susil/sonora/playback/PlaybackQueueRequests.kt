@@ -15,7 +15,20 @@ internal class PlaybackQueueRequestStore {
         val positionMs: Long,
         val requestedAtMs: Long = 0L,
         val originalOrder: List<String> = emptyList(),
+        val prepareOnly: Boolean = false,
     )
+
+    // Media3 reports actual output independently of controller buffering state.
+    @Volatile private var lastOutput: Pair<String, Long>? = null
+
+    fun noteAudioOutput(mediaId: String) {
+        lastOutput = mediaId to System.nanoTime()
+    }
+
+    fun outputStartedSince(mediaId: String, since: Long): Boolean {
+        val output = lastOutput ?: return false
+        return output.first == mediaId && output.second >= since
+    }
 
     private var latestToken: String? = null
     private var pending: Request? = null
@@ -89,7 +102,9 @@ internal fun startSelectedMediaItems(
     // once this request has been consumed by the service, not while building it.
     QueueShuffle.commitStartingOrder(request.originalOrder)
     player.setMediaItems(request.items, request.startIndex, request.positionMs)
-    if (prepareBeforePlay) {
+    if (request.prepareOnly) {
+        player.prepare()
+    } else if (prepareBeforePlay) {
         // Preserve remote speaker and Listen Together's existing transport routing.
         player.prepare()
         player.play()

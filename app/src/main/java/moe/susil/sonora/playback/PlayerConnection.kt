@@ -1127,6 +1127,7 @@ internal suspend fun MediaController.playSongs(
     preserveOrder: Boolean,
     startPositionMs: Long = 0L,
     requestedAtMs: Long = SystemClock.elapsedRealtime(),
+    prepareOnly: Boolean = false,
 ) {
     if (songs.isEmpty()) return
     BoundedContextRequests.cancelPending()
@@ -1170,6 +1171,7 @@ internal suspend fun MediaController.playSongs(
                 startPositionMs.coerceAtLeast(0L),
                 requestedAtMs,
                 originalOrder,
+                prepareOnly = prepareOnly,
             )
         } ?: return
         if (!playbackQueueRequests.submit(token, request)) return

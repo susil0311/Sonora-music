@@ -33,10 +33,11 @@ internal const val ONBOARDING_WELCOME_VIDEO_ID = "dEppEN9N11E"
 internal const val ONBOARDING_WELCOME_START_MS = 11_000L
 private const val WELCOME_CUE_RESOLVE_TIMEOUT_MS = 15_000L
 private const val WELCOME_CUE_CHUNK_BYTES = 1L * 1024 * 1024
-internal const val WELCOME_CUE_TARGET_VOLUME = 0.28f
-private const val WELCOME_CUE_FADE_IN_MILLIS = 120L
+// Match the normal player's unity gain without changing the phone's media volume.
+internal const val WELCOME_CUE_TARGET_VOLUME = 1f
+private const val WELCOME_CUE_FADE_IN_MILLIS = 800L
 private const val WELCOME_CUE_FADE_OUT_MILLIS = 240L
-private const val WELCOME_CUE_FADE_STEPS = 8
+private const val WELCOME_CUE_FADE_STEPS = 32
 
 internal data class WelcomeCuePlayback(val mediaId: String, val positionMs: Long)
 
@@ -136,31 +137,6 @@ internal class OnboardingWelcomeCueController(
     private val _startedAt = MutableStateFlow<Long?>(null)
     val startedAt: StateFlow<Long?> = _startedAt.asStateFlow()
 
-    private val _paused = MutableStateFlow(false)
-    val paused: StateFlow<Boolean> = _paused.asStateFlow()
-
-    fun togglePause() {
-        val player = activePlayer ?: return
-        if (fadingOut || !triggered) return
-        if (_paused.value) {
-            if (!shouldPlayOnboardingWelcomeCue(readWelcomeCueEnvironment(context, false, false))) return
-            _paused.value = false
-            player.play()
-            ramp(player, WELCOME_CUE_TARGET_VOLUME, WELCOME_CUE_FADE_IN_MILLIS)
-        } else if (player.playWhenReady) {
-            _paused.value = true
-            playJob?.cancel()
-            player.pause()
-            player.volume = 0f
-        }
-    }
-
-    fun progress(): Float {
-        val player = activePlayer ?: return 0f
-        val duration = player.duration
-        return if (duration > 0L) (player.currentPosition.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    }
-
     // Only an explicit unmute can request another preview after a prior start.
     fun replay(onMarkPlayed: () -> Unit) {
         if (activePlayer != null || pendingStart != null) return
@@ -181,9 +157,6 @@ internal class OnboardingWelcomeCueController(
         if (!triggered || fadingOut || !player.playWhenReady || player.playbackState == Player.STATE_ENDED) return null
         return WelcomeCuePlayback(ONBOARDING_WELCOME_VIDEO_ID, player.currentPosition.coerceAtLeast(0L))
     }
-
-    /** Release the preview before the normal player takes over; never overlap both players. */
-    fun takePlaybackHandoff(): WelcomeCuePlayback? = playbackSnapshot()?.also { stop() }
 
     fun prepare(alreadyPlayed: Boolean) {
         if (triggered || alreadyPlayed || activePlayer != null || resolveJob?.isActive == true) return
@@ -238,9 +211,7 @@ internal class OnboardingWelcomeCueController(
                     }
 
                     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                        // A noisy-route event (e.g. unplugging headphones) must
-                        // also dismiss the foreground continuation control.
-                        if (!playWhenReady && triggered && !_paused.value && activePlayer === player) {
+                    if (!playWhenReady && triggered && activePlayer === player) {
                             releasePlayer(player)
                         }
                     }
@@ -328,7 +299,6 @@ internal class OnboardingWelcomeCueController(
         activePlayer = null
         pendingStart = null
         fadingOut = false
-        _paused.value = false
         _startedAt.value = null
         runCatching { player.release() }
     }
