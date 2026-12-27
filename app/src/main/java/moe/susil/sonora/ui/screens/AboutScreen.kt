@@ -282,6 +282,22 @@ fun AboutScreen(
             )
         }
 
+        SettingsGroup(header = stringResource(R.string.about_policy_group)) {
+            SettingsRow(
+                icon = SfIcons.Info,
+                title = stringResource(R.string.about_policy_terms),
+                subtitle = stringResource(R.string.about_policy_terms_hint),
+                onClick = { openLink(moe.susil.sonora.ui.onboarding.TERMS_URL) },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.LockOpen,
+                title = stringResource(R.string.about_policy_privacy),
+                subtitle = stringResource(R.string.about_policy_privacy_hint),
+                onClick = { openLink(moe.susil.sonora.ui.onboarding.PRIVACY_URL) },
+            )
+        }
+
         SettingsGroup(
             header = stringResource(R.string.about_credits_header),
             headerTopSpacing = 20.dp,

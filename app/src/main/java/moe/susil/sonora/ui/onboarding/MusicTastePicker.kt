@@ -215,14 +215,47 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
         }
     }
 
+    val anchor = taste.artists.lastOrNull()
+    val relatedCache = remember { linkedMapOf<String, List<FavouriteArtist>>() }
+    var related by remember(anchor?.id) { mutableStateOf(emptyList<FavouriteArtist>()) }
+    LaunchedEffect(anchor?.id, enabled, input.isEmpty(), taste.artists.size) {
+        if (!enabled || input.isNotEmpty() || anchor == null ||
+            taste.artists.size >= MusicTastePreferences.MAX_ARTISTS) return@LaunchedEffect
+        relatedCache[anchor.id]?.let { related = it; return@LaunchedEffect }
+        delay(280)
+        val page = withTimeoutOrNull(4_500L) {
+            YtMusicRepository.artistLanding(anchor.id).getOrNull()
+        } ?: return@LaunchedEffect
+        val found = relatedArtists(page, setOf(anchor.id))
+        if (found.isNotEmpty()) {
+            if (relatedCache.size >= 20) relatedCache.remove(relatedCache.keys.first())
+            relatedCache[anchor.id] = found
+            related = found
+        }
+    }
+
     fun toggle(artist: FavouriteArtist) {
         if (!enabled) return
         val selected = taste.artists.any { it.id == artist.id }
         if (!selected && taste.artists.size >= MusicTastePreferences.MAX_ARTISTS) return
         haptics.play(Haptic.Select)
         MusicTastePreferences.toggle(artist)
+        if (!selected) {
+            query = ""
+            focus.clearFocus()
+            previousFilterKey = "picked"
+        }
     }
 
+    LaunchedEffect(anchor?.id) {
+        if (previousFilterKey == "picked" && enabled) {
+            gridState.scrollToItem(0)
+            previousFilterKey = filterKey
+        }
+    }
+    val recommendations = if (input.isEmpty() && taste.artists.size < MusicTastePreferences.MAX_ARTISTS)
+        related.filter { candidate -> taste.artists.none { it.id == candidate.id } }
+    else emptyList()
     val suggestedArtists = wovenArtists(languagesInView.map { language ->
         (suggestions[language] as? LanguageArtists.Ready)?.artists.orEmpty()
     })
@@ -231,7 +264,7 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
     val searching = input.isNotEmpty()
     val visible = if (searching) {
         if (completedQuery == input && !loading && !error) results else emptyList()
-    } else suggestedArtists
+    } else suggestedArtists.filterNot { a -> recommendations.any { it.id == a.id } }
     val title = if (showHeading) voiceText(VoiceLine.TASTE_ARTISTS_TITLE,
         stringResource(R.string.taste_artists_title)) else null
 
@@ -310,6 +343,15 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                     }
                 }
 
+                if (anchor != null && recommendations.isNotEmpty()) {
+                    item(key = "related-title", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(R.string.taste_related_to, anchor.name),
+                            style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+                    }
+                    gridItems(recommendations, key = { "related:${it.id}" }) { artist ->
+                        ArtistTile(artist, false, enabled) { toggle(artist) }
+                    }
+                }
                 if (!searching && languages.isNotEmpty()) {
                     item(key = "suggestions-heading", span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(R.string.taste_suggested_artists),
@@ -319,13 +361,13 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                 }
-                if (!searching && languages.isEmpty()) {
+                if (!searching && languages.isEmpty() && recommendations.isEmpty()) {
                     item(key = "no-languages", span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(R.string.taste_artist_hint), color = colors.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                if (!searching && languages.isNotEmpty() && !suggestionLoading && !suggestionFailed && visible.isEmpty()) {
+                if (!searching && languages.isNotEmpty() && !suggestionLoading && !suggestionFailed && suggestedArtists.isEmpty()) {
                     item(key = "empty-suggestions", span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(R.string.taste_suggestions_empty), color = colors.onSurfaceVariant)
                     }

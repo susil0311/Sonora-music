@@ -89,3 +89,19 @@ internal object FavouriteArtistDiscovery {
         }
     }
 }
+
+/** Prefer linked artist cards. Fill sparse pages from credited collaborators. */
+internal fun relatedArtists(
+    page: moe.susil.sonora.data.model.ArtistPage,
+    excluded: Set<String>,
+): List<FavouriteArtist> {
+    val cards = page.sections.asSequence().flatMap { it.items.asSequence() }
+        .filter { it.videoId == null }
+        .mapNotNull { item ->
+            item.browseId?.let { FavouriteArtist(it, item.title.trim(), item.thumbnailUrl) }
+        }
+    val credits = page.songs.asSequence().flatMap { it.artists.asSequence() }
+        .mapNotNull { ref -> ref.browseId?.let { FavouriteArtist(it, ref.name.trim()) } }
+    return (cards + credits).filter { it.id !in excluded && MusicTastePreferences.valid(it) }
+        .distinctBy { it.id }.take(6).toList()
+}

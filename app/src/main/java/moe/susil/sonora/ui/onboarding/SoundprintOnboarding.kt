@@ -130,8 +130,8 @@ internal fun SoundprintPage.progress(skipTerms: Boolean): Float {
     return onboardingStepProgress(position, SoundprintPage.entries.size - skipped)
 }
 
-private const val TERMS_URL = "https://sonora-music-production.up.railway.app/terms"
-private const val PRIVACY_URL = "https://sonora-music-production.up.railway.app/privacy"
+internal const val TERMS_URL = "https://sonora-music-production.up.railway.app/terms"
+internal const val PRIVACY_URL = "https://sonora-music-production.up.railway.app/privacy"
 
 /** Ignore ScrollState's initial unmeasured sentinel; tolerate one pixel of rounding. */
 internal fun soundprintTermsEndReached(maxScroll: Int, currentScroll: Int): Boolean =
@@ -854,6 +854,7 @@ private fun OnboardingAppearanceControl(enabled: Boolean) {
                             label = { Text(option.label) })
                     }
                 }
+                AppearanceSample()
                 Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ThemeMode.entries.forEach { option ->
@@ -1107,6 +1108,34 @@ internal fun WelcomeCueContinuation(onStop: () -> Unit) {
                 Modifier.size(20.dp), tint = LocalDesignTokens.current.brandAccent(colors.background))
             Spacer(Modifier.width(10.dp))
             Text(stringResource(R.string.pass_sound_on), color = colors.onSurface, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** A static sample of current theme tokens. No player, network or blur work. */
+@Composable
+private fun AppearanceSample() {
+    val tokens = LocalDesignTokens.current
+    val colors = MaterialTheme.colorScheme
+    val accent = tokens.brandAccent(colors.background)
+    Surface(shape = tokens.cardShape, color = colors.background,
+        border = BorderStroke(tokens.borderWidth.coerceAtLeast(1.dp), colors.outlineVariant)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.pass_wordmark), style = editorialHeading(22, 26, FontWeight.SemiBold),
+                color = colors.onBackground)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(colors.primaryContainer, colors.secondaryContainer, colors.tertiaryContainer).forEach { tint ->
+                    Box(Modifier.weight(1f).aspectRatio(1.6f).clip(tokens.artworkShape).background(tint))
+                }
+            }
+            Surface(shape = tokens.fieldShape, color = colors.surfaceContainerHigh) {
+                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(sharedPainter(Res.drawable.ic_sonora_logo), null, Modifier.size(28.dp), tint = accent)
+                    Text(stringResource(R.string.soundprint_welcome_music), style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurface)
+                }
+            }
         }
     }
 }

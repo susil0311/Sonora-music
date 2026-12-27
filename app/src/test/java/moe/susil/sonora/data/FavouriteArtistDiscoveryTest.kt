@@ -11,6 +11,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FavouriteArtistDiscoveryTest {
+    @Test fun relatedCardsAreUniqueBoundedAndExcludeTheSeedAndVideos() {
+        fun card(n: Int, video: String? = null) =
+            moe.susil.sonora.data.model.ShelfItem("Artist $n", "", null, video, id(n))
+        val cards = listOf(card(0), card(9, "video"), card(1)) + (1..8).map { card(it) }
+        val page = moe.susil.sonora.data.model.ArtistPage(
+            emptyList(), null, listOf(moe.susil.sonora.data.model.HomeShelf("Artists", cards)),
+        )
+        assertEquals((1..6).map { artist(it) }, relatedArtists(page, setOf(id(0))))
+        assertTrue(relatedArtists(page.copy(sections = emptyList()), emptySet()).isEmpty())
+    }
+
     private fun id(n: Int) = "UCartist_test_" + n.toString().padStart(10, '0')
     private fun artist(n: Int) = FavouriteArtist(id(n), "Artist $n")
     private fun browse(n: Int, type: BrowseType = BrowseType.ARTIST) = SearchResult.Browse(
