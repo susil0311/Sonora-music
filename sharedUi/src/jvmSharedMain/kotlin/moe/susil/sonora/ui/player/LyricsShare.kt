@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.player
 
+import androidx.compose.foundation.border
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -352,11 +354,17 @@ internal fun LyricsPickBar(
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberHaptics()
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     Row(
         modifier = modifier
             .padding(horizontal = 4.dp, vertical = 12.dp)
             .fillMaxWidth()
-            .playerBarSurface(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius), hazeState)
+            .then(
+                if (tokens.isBrutalist) Modifier.clip(tokens.cardShape)
+                    .background(IndustrialPlayerStyle.panel)
+                    .border(1.dp, IndustrialPlayerStyle.rim, tokens.cardShape)
+                else Modifier.playerBarSurface(RoundedCornerShape(moe.susil.sonora.ui.theme.MidnightTokens.chromeRadius), hazeState),
+            )
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -405,21 +413,28 @@ private fun RowScope.PickAction(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val background = if (accent) {
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val background = if (tokens.isBrutalist) {
+        (if (accent) IndustrialPlayerStyle.queueAccent else IndustrialPlayerStyle.key)
+            .copy(alpha = if (enabled) 1f else 0.45f)
+    } else if (accent) {
         Color.White.copy(alpha = if (enabled) 1f else 0.3f)
     } else {
         Color.White.copy(alpha = if (enabled) 0.10f else 0.05f)
     }
     // The drawer's own base colour, so the label on the solid button reads as
     // cut out of it rather than as black paint laid over white.
-    val foreground = if (accent) {
+    val foreground = if (tokens.isBrutalist) {
+        (if (accent) IndustrialPlayerStyle.shadow else IndustrialPlayerStyle.ink)
+            .copy(alpha = if (enabled) 1f else 0.65f)
+    } else if (accent) {
         moe.susil.sonora.ui.theme.MidnightTokens.darkSurfaceElevated.copy(alpha = if (enabled) 1f else 0.4f)
     } else {
         Color.White.copy(alpha = if (enabled) 0.85f else 0.4f)
     }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(14.dp))
             .background(background)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 14.dp),

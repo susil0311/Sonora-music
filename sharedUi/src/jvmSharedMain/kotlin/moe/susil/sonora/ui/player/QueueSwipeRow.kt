@@ -202,10 +202,11 @@ internal fun QueueSwipeRow(
     val industrial = LocalDesignTokens.current.isBrutalist
     val tint = when {
         industrial && action == QueueSwipeAction.REMOVE -> IndustrialPlayerStyle.destructiveInk
-        industrial -> IndustrialPlayerStyle.signal
+        industrial -> IndustrialPlayerStyle.queueAccent
         action == QueueSwipeAction.REMOVE -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.primary
     }
+    val ready = industrial && armed && width > 0f && abs(offset) >= width * 0.45f
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -269,7 +270,7 @@ internal fun QueueSwipeRow(
                     }
                 }
                 .background(
-                    if (industrial) IndustrialPlayerStyle.swipeBackground(tint)
+                    if (ready) tint else if (industrial) IndustrialPlayerStyle.swipeBackground(tint)
                     else tint.copy(alpha = 0.22f),
                 )
                 .padding(horizontal = 20.dp),
@@ -278,7 +279,7 @@ internal fun QueueSwipeRow(
             Icon(
                 imageVector = if (action == QueueSwipeAction.REMOVE) Icons.Rounded.Delete else Icons.AutoMirrored.Rounded.PlaylistAdd,
                 contentDescription = null,
-                tint = tint,
+                tint = if (ready) IndustrialPlayerStyle.shadow else tint,
                 modifier = Modifier.size(24.dp),
             )
         }

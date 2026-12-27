@@ -29,7 +29,8 @@ class IndustrialPlayerStyleTest {
         assertTrue(midnightContrast(style.secondaryInk, style.panel) >= 4.5f)
         assertTrue(midnightContrast(style.signal, style.key) >= 4.5f)
         assertTrue(midnightContrast(style.shadow, style.signal) >= 4.5f)
-        for (tint in listOf(style.signal, style.destructiveInk)) {
+        for (tint in listOf(style.queueAccent, style.destructiveInk)) {
+            assertTrue(midnightContrast(style.shadow, tint) >= 4.5f)
             val reveal = style.swipeBackground(tint)
             assertEquals(1f, reveal.alpha, 0.001f)
             assertTrue("Swipe icon must contrast against its reveal", midnightContrast(tint, reveal) >= 4.5f)
@@ -61,7 +62,9 @@ class IndustrialPlayerStyleTest {
         ).compositeOver(mutedBackdrop)
         assertTrue(midnightContrast(upcoming, mutedBackdrop) >= 4.5f)
         assertTrue(style.lyricUnsungAlpha < 1f)
-        assertTrue(style.tamilFontScale < 1f)
+        assertEquals(32f, mainLyricFontSize("தமிழ்", synced = true, picking = false), 0.001f)
+        assertTrue(style.lyricInactiveAlphaFloor < style.lyricBrowsingAlpha)
+        assertTrue(midnightContrast(style.queueAccent, mutedBackdrop) >= 4.5f)
         assertTrue(style.tamilLineHeightEm >= 1.4f)
     }
 

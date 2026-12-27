@@ -32,10 +32,10 @@ internal object IndustrialPlayerStyle {
 
     // Upcoming words inherit their row's opacity, so avoid multiplying two
     // overly faint alphas on top of the artwork.
-    const val lyricInactiveAlphaFloor = 0.82f
-    const val lyricUnsungAlpha = 0.80f
+    const val lyricInactiveAlphaFloor = 0.74f
+    const val lyricUnsungAlpha = 0.90f
     const val lyricBrowsingAlpha = 0.92f
-    const val tamilFontScale = 0.88f
+    const val lyricReturnMs = 320
     const val tamilLineHeightEm = 1.42f
 
     /** Opaque reveal keeps swipe action contrast independent of the album gradient. */
@@ -48,8 +48,8 @@ internal object IndustrialPlayerStyle {
  */
 internal fun Modifier.industrialBackdropShade(blackFraction: () -> Float = { 0f }): Modifier = drawWithCache {
     val shade = Brush.verticalGradient(
-        0f to Color.Black.copy(alpha = 0.25f),
-        0.38f to Color.Black.copy(alpha = 0.50f),
+        0f to Color.Black.copy(alpha = 0.36f),
+        0.38f to Color.Black.copy(alpha = 0.58f),
         0.68f to Color.Black.copy(alpha = 0.68f),
         1f to Color.Black.copy(alpha = 0.82f),
     )

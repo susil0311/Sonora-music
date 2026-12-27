@@ -1220,6 +1220,7 @@ private fun QueuePlaybackPill(
     val haptics = rememberHaptics()
     val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
     val interaction = remember { MutableInteractionSource() }
+    val keyDown by interaction.collectIsPressedAsState()
     Box(
         modifier = modifier
             .height(48.dp)
@@ -1247,12 +1248,19 @@ private fun QueuePlaybackPill(
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth()
                 .height(if (industrial) 44.dp else 36.dp)
-                .pressScale(interaction, targetScale = 0.96f)
+                .then(
+                    if (industrial) Modifier.brutalistKeycap(
+                        offset = 2.dp,
+                        color = IndustrialPlayerStyle.shadow,
+                        cornerRadius = tokens.fieldRadius,
+                        pressed = enabled && keyDown && !reduceAnimation,
+                    ) else Modifier.pressScale(interaction, targetScale = 0.96f),
+                )
                 .clip(shape)
                 .background(fill)
                 .then(
                     if (industrial) Modifier.border(
-                        1.dp,
+                        if (active) tokens.borderWidth else 1.dp,
                         if (active) IndustrialPlayerStyle.queueAccent else IndustrialPlayerStyle.rim,
                         shape,
                     ) else Modifier,
@@ -1527,14 +1535,14 @@ internal fun TransportGlyph(
     )
     val blockSize = maxOf(touchSize, if (isPlayPause) size + 16.dp else size + 18.dp)
     val blockShape = tokens.cardShape
-    val blockFill = if (isPlayPause) IndustrialPlayerStyle.signal else IndustrialPlayerStyle.key
+    val blockFill = if (isPlayPause) IndustrialPlayerStyle.queueAccent else IndustrialPlayerStyle.key
     val blockShadow = IndustrialPlayerStyle.shadow
-    val blockRim = if (isPlayPause) IndustrialPlayerStyle.ink else IndustrialPlayerStyle.rim
+    val blockRim = if (isPlayPause) IndustrialPlayerStyle.queueAccent else IndustrialPlayerStyle.rim
     val scheme = MaterialTheme.colorScheme
     val materialFill = if (isPlayPause) scheme.primary else scheme.surfaceContainerHighest
     val materialTint = if (isPlayPause) scheme.onPrimary else scheme.onSurface
     val blockIconTint = if (isPlayPause) {
-        tokens.brutalistOnAccent(IndustrialPlayerStyle.signal)
+        tokens.brutalistOnAccent(blockFill)
     } else IndustrialPlayerStyle.ink
     Box(
         modifier = Modifier
@@ -1543,7 +1551,7 @@ internal fun TransportGlyph(
                 if (tokens.isBrutalist) {
                     mod
                         .brutalistKeycap(
-                            offset = if (isPlayPause) 3.dp else 2.dp,
+                            offset = if (isPlayPause) 4.dp else 2.dp,
                             color = blockShadow,
                             cornerRadius = tokens.cardRadius,
                             pressed = pressed && enabled && !reduceMotion,

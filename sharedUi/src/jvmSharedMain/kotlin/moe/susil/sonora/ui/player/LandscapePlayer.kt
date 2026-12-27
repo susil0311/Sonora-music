@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.player
 
+import androidx.compose.ui.unit.sp
+
 import moe.susil.sonora.sharedui.resources.*
 
 import androidx.compose.animation.Crossfade
@@ -578,7 +580,9 @@ internal fun LandscapeCredits(
                 MarqueeText(
                     text = song.title,
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = if (industrial) FontWeight.Bold else FontWeight.SemiBold,
+                        fontSize = if (industrial) 24.sp else MaterialTheme.typography.titleLarge.fontSize,
+                        lineHeight = if (industrial) 30.sp else MaterialTheme.typography.titleLarge.lineHeight,
+                        fontWeight = if (industrial) FontWeight.ExtraBold else FontWeight.SemiBold,
                     ),
                     color = if (industrial) IndustrialPlayerStyle.ink else Color.White,
                     onOverflowChange = { titleOverflowing = it },

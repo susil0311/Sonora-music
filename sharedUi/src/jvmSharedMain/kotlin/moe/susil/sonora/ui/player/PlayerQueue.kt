@@ -679,6 +679,8 @@ internal fun InlineQueue(
         remember(listState) { visibleHeadings.mapValues { MutableTransitionState(it.value) } }
             .also { states -> states.forEach { (section, state) -> state.targetState = visibleHeadings.getValue(section) } }
     } else emptyMap()
+    fun counted(label: String, count: Int): String =
+        if (tokens.isBrutalist && count > 0) "$count  ·  $label" else label
     val sectionHeading: @Composable (QueueSection?, Boolean, Boolean) -> Unit = { section, primary, visible ->
         val rows = section?.let { tracks[it] }.orEmpty()
         val actionable = visible && !selectionState.active
@@ -719,7 +721,7 @@ internal fun InlineQueue(
                 } else voiceText(VoiceLine.QUEUE_IS_EMPTY, stringResource(Res.string.queue_is_empty))
             }
             QueueSourceHeading(
-                source = retainVisibleHeading(source, visible),
+                source = retainVisibleHeading(counted(source, rows.size), visible),
                 primary = primary,
                 reduceAnimation = reduceSectionMotion,
                 trailing = actions,
@@ -727,7 +729,7 @@ internal fun InlineQueue(
                 subtitleMaxLines = if (section == null || section == QueueSection.AUTOPLAY) Int.MAX_VALUE else 2,
             )
         } else if (section == QueueSection.AUTOPLAY) {
-            StandaloneAutoplayHeading(retainVisibleHeading(rows.isNotEmpty(), visible), reduceSectionMotion, trailing = actions)
+            StandaloneAutoplayHeading(retainVisibleHeading(rows.size, visible), reduceSectionMotion, trailing = actions)
         } else {
             val contextTitle = contextSong?.playbackSource?.takeIf { it.isNotBlank() }
                 ?: contextSong?.albumName?.takeIf { it.isNotBlank() }
@@ -737,7 +739,7 @@ internal fun InlineQueue(
                 else if (contextTitle != null) stringResource(Res.string.next_from, contextTitle)
                 else stringResource(Res.string.queue)
             QueueHeading(
-                title = retainVisibleHeading(title, visible),
+                title = retainVisibleHeading(counted(title, rows.size), visible),
                 reduceAnimation = reduceSectionMotion,
                 modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
                 clearAtEnd = userSection && !canAddAll,
@@ -806,7 +808,7 @@ internal fun InlineQueue(
                     hasPreviousSection = false,
                 ) {
                     QueueHeading(
-                        title = stringResource(Res.string.previously_played),
+                        title = counted(stringResource(Res.string.previously_played), tracks.history.size),
                         reduceAnimation = reduceSectionMotion,
                         modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
                     ) { animate ->
@@ -951,6 +953,12 @@ private fun LazyListScope.queueSection(
             canCommitSwipe = canCommitSwipe,
             commitSwipe = commitSwipe,
             modifier = when {
+                held && moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist ->
+                    Modifier.drawWithContent {
+                        // Keep the live drag target measured, drawing only its insertion slot.
+                        val y = size.height / 2f
+                        drawLine(IndustrialPlayerStyle.queueAccent, Offset(0f, y), Offset(size.width, y), 3.dp.toPx())
+                    }
                 held -> Modifier.alpha(0f)
                 rows.changing -> presence
                 else -> queueMotion(reduceAnimation, animateRowPlacement, lightweightMotion)
@@ -1059,12 +1067,13 @@ private fun QueueHeading(
     clearAtEnd: Boolean = false,
     trailing: @Composable (Boolean) -> Unit,
 ) {
+    val industrial = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
     QueueHeadingLayout(modifier.fillMaxWidth(), reduceAnimation, actions = { animate ->
         QueueHeadingActions(clearAtEnd = clearAtEnd, animate = animate) { trailing(animate) }
     }) { width ->
         QueueHeadingText(
-            title, width, MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            Color.White, reduceAnimation,
+            title, width, MaterialTheme.typography.titleMedium.copy(fontWeight = if (industrial) FontWeight.ExtraBold else FontWeight.SemiBold),
+            if (industrial) IndustrialPlayerStyle.queueAccent else Color.White, reduceAnimation,
         )
     }
 }
@@ -1173,8 +1182,8 @@ private fun QueueSourceHeading(
             QueueHeadingText(
                 text = source,
                 width = width,
-                style = if (industrial) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
-                color = if (industrial) IndustrialPlayerStyle.secondaryInk else Color.White.copy(alpha = 0.62f),
+                style = if (industrial) MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium,
+                color = if (industrial) IndustrialPlayerStyle.queueAccent else Color.White.copy(alpha = 0.62f),
                 reduceAnimation = reduceAnimation,
                 maxLines = subtitleMaxLines,
                 overflow = TextOverflow.Ellipsis,
@@ -1217,7 +1226,7 @@ private fun QueueSelectButton(locked: Boolean, onSelect: () -> Unit, interactive
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     Box(
         modifier = Modifier.widthIn(max = 88.dp).heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(percent = 50))
             .clickable(enabled = !locked && interactive, role = Role.Button, onClick = onSelect)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
@@ -1262,6 +1271,7 @@ private fun QueueHeadingActions(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QueueAddAllButton(locked: Boolean, interactive: Boolean, onClick: () -> Unit) {
+    val industrial = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
     val label = stringResource(Res.string.queue_add_all_to_playlist)
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
@@ -1281,7 +1291,7 @@ private fun QueueAddAllButton(locked: Boolean, interactive: Boolean, onClick: ()
             Icon(
                 Icons.AutoMirrored.Rounded.PlaylistAdd,
                 contentDescription = label,
-                tint = Color.White.copy(alpha = if (locked) 0.25f else 0.75f),
+                tint = if (industrial && !locked) IndustrialPlayerStyle.queueAccent else Color.White.copy(alpha = if (locked) 0.25f else 0.75f),
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -1291,8 +1301,11 @@ private fun QueueAddAllButton(locked: Boolean, interactive: Boolean, onClick: ()
 @Composable
 private fun QueueClearButton(style: TextStyle, locked: Boolean, onClear: () -> Unit, modifier: Modifier, interactive: Boolean) {
     val feedback = rememberHaptics()
+    val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val shape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(percent = 50)
+    val tint = if (tokens.isBrutalist) IndustrialPlayerStyle.destructiveInk else Color.White
     Box(
-        modifier = modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(percent = 50))
+        modifier = modifier.heightIn(min = 48.dp).clip(shape)
             .clickable(enabled = !locked && interactive, role = Role.Button) {
                 feedback.play(Haptic.Tap)
                 onClear()
@@ -1302,19 +1315,21 @@ private fun QueueClearButton(style: TextStyle, locked: Boolean, onClear: () -> U
         Text(
             text = stringResource(Res.string.clear), style = style, fontWeight = FontWeight.SemiBold,
             maxLines = 2, overflow = TextOverflow.Ellipsis,
-            color = Color.White.copy(alpha = if (locked) .38f else .94f),
-            modifier = Modifier.background(Color.White.copy(alpha = if (locked) .04f else .12f),
-                RoundedCornerShape(percent = 50)).padding(horizontal = 12.dp, vertical = 7.dp),
+            color = tint.copy(alpha = if (locked) .38f else .94f),
+            modifier = Modifier.background(tint.copy(alpha = if (locked) .04f else .12f),
+                shape).padding(horizontal = 12.dp, vertical = 7.dp),
         )
     }
 }
 
 @Composable
 private fun StandaloneAutoplayHeading(
-    hasTracks: Boolean,
+    count: Int,
     reduceAnimation: Boolean,
     trailing: @Composable (Boolean) -> Unit,
 ) {
+    val industrial = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
+    val hasTracks = count > 0
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1322,7 +1337,7 @@ private fun StandaloneAutoplayHeading(
         Icon(
             SonoraIcons.Infinity,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.75f),
+            tint = if (industrial) IndustrialPlayerStyle.queueAccent else Color.White.copy(alpha = 0.75f),
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(8.dp))
@@ -1330,14 +1345,15 @@ private fun StandaloneAutoplayHeading(
             QueueHeadingActions { trailing(animate) }
         }) { width ->
             Column {
-                QueueHeadingText(stringResource(Res.string.autoplay), width, MaterialTheme.typography.titleMedium,
-                    Color.White, reduceAnimation)
+                val title = stringResource(Res.string.autoplay)
+                QueueHeadingText(if (industrial && hasTracks) "$count  ·  $title" else title, width, MaterialTheme.typography.titleMedium,
+                    if (industrial) IndustrialPlayerStyle.ink else Color.White, reduceAnimation)
                 QueueHeadingText(
                     text = if (hasTracks) stringResource(Res.string.autoplay_queue_description)
                         else voiceText(VoiceLine.AUTOPLAY_EMPTY_DESCRIPTION, stringResource(Res.string.autoplay_empty_description)),
                     width = width,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.55f),
+                    color = if (industrial) IndustrialPlayerStyle.secondaryInk else Color.White.copy(alpha = 0.55f),
                     reduceAnimation = reduceAnimation,
                 )
             }
@@ -1583,7 +1599,7 @@ private fun QueueCurrentTrackCard(song: Song) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.cardRadius)
     val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
-    val accent = if (tokens.isBrutalist) tokens.accentDark else MidnightTokens.crimsonDark
+    val accent = if (tokens.isBrutalist) IndustrialPlayerStyle.queueAccent else MidnightTokens.crimsonDark
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PLAYER_GUTTER, vertical = 8.dp)
             .let { mod ->
@@ -1592,10 +1608,10 @@ private fun QueueCurrentTrackCard(song: Song) {
                 } else mod
             }
             .clip(shape)
-            .background(if (tokens.isBrutalist) Color(0xFF131313) else Color.White.copy(alpha = 0.09f))
+            .background(if (tokens.isBrutalist) IndustrialPlayerStyle.panel else Color.White.copy(alpha = 0.09f))
             .border(
                 if (tokens.isBrutalist) tokens.borderWidth else 1.dp,
-                if (tokens.isBrutalist) Color(0xFFF4F2EC) else Color.White.copy(alpha = 0.15f),
+                if (tokens.isBrutalist) accent else Color.White.copy(alpha = 0.15f),
                 shape,
             )
             .padding(12.dp),
@@ -1620,6 +1636,16 @@ private fun QueueCurrentTrackCard(song: Song) {
             ExplicitSongTitle(song = song, style = MaterialTheme.typography.titleMedium, color = Color.White)
             Text(song.artist, style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (tokens.isBrutalist) {
+            // The standalone queue has no playback clock. This marks the current item even when paused.
+            androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
+                for (bar in 0..3) {
+                    val x = size.width * (bar + 0.5f) / 4f
+                    val height = when (bar) { 0 -> .46f; 1 -> .9f; 2 -> .62f; else -> .78f }
+                    drawLine(accent, Offset(x, size.height), Offset(x, size.height * (1f - height)), 3.dp.toPx())
+                }
+            }
         }
     }
 }
@@ -1698,11 +1724,16 @@ private fun InlineQueueRow(
                 // The LazyColumn already owns the horizontal player gutter.
                 if (industrial) Modifier.padding(vertical = 3.dp) else Modifier,
             )
+            .then(
+                if (industrial && lifted) Modifier.brutalistHardShadow(
+                    tokens.hardShadowOffset, IndustrialPlayerStyle.shadow, tokens.fieldRadius,
+                ) else Modifier,
+            )
             .clip(rowShape)
             .background(when {
                 lifted -> if (industrial) IndustrialPlayerStyle.key else Color.White.copy(alpha = 0.10f)
                 selectionChecked == true -> if (industrial) IndustrialPlayerStyle.key else Color.White.copy(alpha = 0.13f)
-                industrial -> if (preview) IndustrialPlayerStyle.panel
+                industrial -> if (preview) IndustrialPlayerStyle.key
                     else if (tokens.pureBlackQueue) IndustrialPlayerStyle.amoledQueuePanel
                     else IndustrialPlayerStyle.queuePanel
                 else -> Color.Transparent
@@ -1711,7 +1742,7 @@ private fun InlineQueueRow(
                 when {
                     selectionChecked == true && industrial -> Modifier.border(tokens.borderWidth, IndustrialPlayerStyle.queueAccent, rowShape)
                     selectionChecked == true -> Modifier.border(1.dp, Color.White.copy(alpha = 0.36f), rowShape)
-                    lifted && industrial -> Modifier.border(tokens.borderWidth, IndustrialPlayerStyle.ink, rowShape)
+                    (lifted || preview) && industrial -> Modifier.border(tokens.borderWidth, IndustrialPlayerStyle.queueAccent, rowShape)
                     industrial -> Modifier.border(1.dp, IndustrialPlayerStyle.rim, rowShape)
                     else -> Modifier
                 },

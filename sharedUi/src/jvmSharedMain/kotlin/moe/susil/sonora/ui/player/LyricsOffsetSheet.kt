@@ -61,7 +61,7 @@ internal fun LyricsOffsetSheet(
         Text(
             text = stringResource(Res.string.lyrics_offset_description),
             style = MaterialTheme.typography.bodyMedium,
-            color = if (tokens.isBrutalist) Color(0xFFB5B2A8) else Color.White.copy(alpha = 0.55f),
+            color = if (tokens.isBrutalist) IndustrialPlayerStyle.secondaryInk else Color.White.copy(alpha = 0.55f),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 4.dp, bottom = 14.dp),
@@ -71,9 +71,9 @@ internal fun LyricsOffsetSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(cardShape)
-                .background(if (tokens.isBrutalist) Color(0xFF151515) else Color.White.copy(alpha = 0.05f))
+                .background(if (tokens.isBrutalist) IndustrialPlayerStyle.panel else Color.White.copy(alpha = 0.05f))
                 .then(
-                    if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, Color(0xFFF4F2EC), cardShape)
+                    if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, IndustrialPlayerStyle.ink, cardShape)
                     else Modifier,
                 )
                 .padding(horizontal = 12.dp, vertical = 14.dp),
@@ -84,7 +84,7 @@ internal fun LyricsOffsetSheet(
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.SemiBold,
                 ),
-                color = if (tokens.isBrutalist) tokens.brutalistYellow else Color.White,
+                color = if (tokens.isBrutalist) IndustrialPlayerStyle.queueAccent else Color.White,
             )
             Spacer(Modifier.height(8.dp))
             Row(
@@ -129,8 +129,8 @@ internal fun LyricsOffsetSheet(
                 fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.W600,
             ),
             color = when {
-                tokens.isBrutalist && resetActive -> tokens.brutalistOnAccent(tokens.brutalistYellow)
-                tokens.isBrutalist -> Color(0xFF9C998F)
+                tokens.isBrutalist && resetActive -> tokens.brutalistOnAccent(IndustrialPlayerStyle.queueAccent)
+                tokens.isBrutalist -> IndustrialPlayerStyle.rim
                 else -> Color.White.copy(alpha = if (resetActive) 0.8f else 0.35f)
             },
             modifier = Modifier
@@ -139,10 +139,10 @@ internal fun LyricsOffsetSheet(
                 .then(
                     if (tokens.isBrutalist) {
                         Modifier
-                            .background(if (resetActive) tokens.brutalistYellow else Color(0xFF151515))
+                            .background(if (resetActive) IndustrialPlayerStyle.queueAccent else IndustrialPlayerStyle.panel)
                             .border(
                                 width = 1.5.dp,
-                                color = if (resetActive) Color(0xFFF4F2EC) else Color(0xFF52504A),
+                                color = if (resetActive) IndustrialPlayerStyle.ink else Color(0xFF52504A),
                                 shape = tokens.fieldShape,
                             )
                     } else Modifier,
@@ -175,7 +175,7 @@ private fun OffsetButton(
                     Modifier
                         .clip(tokens.fieldShape)
                         .background(fillColor)
-                        .border(1.5.dp, Color(0xFFF4F2EC).copy(alpha = if (enabled) 1f else 0.35f), tokens.fieldShape)
+                        .border(1.5.dp, IndustrialPlayerStyle.ink.copy(alpha = if (enabled) 1f else 0.35f), tokens.fieldShape)
                 } else Modifier,
             )
             .semantics { this.contentDescription = contentDescription },

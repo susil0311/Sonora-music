@@ -122,7 +122,7 @@ private fun LyricsProviderRow(
     val badgeShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
     val badgeFill = when {
         !tokens.isBrutalist -> Color.White.copy(alpha = if (current) 0.16f else 0.08f)
-        current -> tokens.brutalistMint(Color(0xFF151515))
+        current -> IndustrialPlayerStyle.queueAccent
         state == LyricsProviderState.FOUND -> tokens.brutalistSky
         state == LyricsProviderState.NOT_FOUND -> Color(0xFF262626)
         else -> Color(0xFF1E1E1E)
@@ -137,7 +137,7 @@ private fun LyricsProviderRow(
             .clip(rowShape)
             .background(
                 if (tokens.isBrutalist) {
-                    if (current) Color(0xFF1F1F1F) else Color(0xFF151515)
+                    if (current) IndustrialPlayerStyle.key else IndustrialPlayerStyle.panel
                 } else {
                     Color.White.copy(alpha = if (current) 0.10f else 0.05f)
                 },
@@ -146,7 +146,7 @@ private fun LyricsProviderRow(
                 if (tokens.isBrutalist) {
                     Modifier.border(
                         width = if (current) tokens.borderWidth else 1.5.dp,
-                        color = if (current) tokens.brutalistMint(Color(0xFF151515)) else Color(0xFFF4F2EC).copy(alpha = 0.65f),
+                        color = if (current) IndustrialPlayerStyle.queueAccent else Color(0xFFF4F2EC).copy(alpha = 0.65f),
                         shape = rowShape,
                     )
                 } else Modifier,

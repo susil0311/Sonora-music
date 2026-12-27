@@ -835,6 +835,7 @@ private fun SweptLyricLine(
     translationProgress: State<Float>? = null,
     /** What the words are set in — see [PanelVoice] for which lines differ. */
     color: Color = Color.White,
+    unsungColor: Color = color,
 ) {
     var layout by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
 
@@ -944,7 +945,7 @@ private fun SweptLyricLine(
         Text(
             text = line.text,
             style = style,
-            color = color.copy(alpha = dimAlpha),
+            color = unsungColor.copy(alpha = dimAlpha),
             maxLines = maxLines,
             overflow = overflow,
             onTextLayout = { layout = it },
@@ -1505,7 +1506,7 @@ internal fun TranslationToggleButton(
     val active = showingTranslation || state is LyricsTranslationUiState.Loading
     val chrome = LocalPlayerChrome.current
     val btnShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
-    val activeColor = tokens.brutalistSky
+    val activeColor = IndustrialPlayerStyle.queueAccent
     val tint = when {
         tokens.isBrutalist && active -> tokens.brutalistOnAccent(activeColor)
         tokens.isBrutalist && (!enabled || state is LyricsTranslationUiState.SameLanguage) -> Color(0xFFF4F2EC).copy(alpha = 0.35f)
@@ -1578,7 +1579,7 @@ internal fun RomanizationToggleButton(
     val active = showingRomanization || state is LyricsTranslationUiState.Loading
     val chrome = LocalPlayerChrome.current
     val btnShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
-    val activeColor = tokens.brutalistPink
+    val activeColor = IndustrialPlayerStyle.queueAccent
     val tint = when {
         tokens.isBrutalist && active -> tokens.brutalistOnAccent(activeColor)
         tokens.isBrutalist && (!enabled || state is LyricsTranslationUiState.SameLanguage) -> Color(0xFFF4F2EC).copy(alpha = 0.35f)
@@ -2077,7 +2078,7 @@ internal fun LyricsPanel(
                 // A visible row has a measured offset, so the list can ease
                 // directly to its reading position.
                 visible != null -> {
-                    val span = if (resuming) lyricFollowDuration(reduceDecorativeMotion, LYRIC_SETTLE_MS) else leadMs.toInt()
+                    val span = if (resuming) lyricFollowDuration(reduceDecorativeMotion, if (industrialLyrics) IndustrialPlayerStyle.lyricReturnMs else LYRIC_SETTLE_MS) else leadMs.toInt()
                     val distance = (visible.offset - focusOffset(visible.size)).toFloat()
                     if (!resuming && !reduceDecorativeMotion) run = ScrollRun(run.id + 1, distance, span)
                     // The same curve the rows catch up on. Two different
@@ -2260,7 +2261,7 @@ internal fun LyricsPanel(
             // the same floor rather than fading to nothing.
             val falloff = if (centerFocus) LINE_FALLOFF_ALPHA else LINE_FALLOFF_ALPHA_PHONE
             val step = distance.coerceAtMost(falloff.lastIndex)
-            val allowRowBlur = active && renderEffectBlurSupported && !lightweightMotion && !reduceDynamicBlur && lyricsBlur && !browsing && !reduceMotion
+            val allowRowBlur = active && !industrialLyrics && renderEffectBlurSupported && !lightweightMotion && !reduceDynamicBlur && lyricsBlur && !browsing && !reduceMotion
             val blur = animateDpAsState(
                 targetValue = when {
                     !isSynced || !allowRowBlur || isActive -> 0.dp
@@ -2283,7 +2284,7 @@ internal fun LyricsPanel(
                     // Reading by hand is not following along: the stack flattens
                     // to one brightness so no row is being pointed at.
                     browsing -> if (industrialLyrics) IndustrialPlayerStyle.lyricBrowsingAlpha else BROWSING_ALPHA
-                    industrialLyrics -> maxOf(falloff[step], IndustrialPlayerStyle.lyricInactiveAlphaFloor)
+                    industrialLyrics -> falloff[step].coerceIn(IndustrialPlayerStyle.lyricInactiveAlphaFloor, 0.78f)
                     else -> falloff[step]
                 },
                 animationSpec = if (!active) snap() else tween(lyricFollowDuration(reduceDecorativeMotion, LYRIC_SETTLE_MS), easing = LYRIC_EASING),
@@ -2379,11 +2380,7 @@ internal fun LyricsPanel(
                 val tamil = remember(line.text) { containsTamilLyricText(line.text) }
                 val compactTamil = picking && tamil
                 val industrialTamil = industrialLyrics && tamil && !picking
-                val originalFontSize = mainLyricFontSize(line.text, synced = isSynced, picking = picking).sp
-                // Tamil gets a slightly smaller headline so words have more
-                // room before wrapping. Respect the user's lyric size multiplier below.
-                val fontSize = if (industrialTamil) originalFontSize * IndustrialPlayerStyle.tamilFontScale
-                    else originalFontSize
+                val fontSize = mainLyricFontSize(line.text, synced = isSynced, picking = picking).sp
                 val fontWeight = if (industrialTamil) FontWeight.Bold else FontWeight.ExtraBold
                 val baseStyle = if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
@@ -2501,8 +2498,8 @@ internal fun LyricsPanel(
                         if (rowTokens.isBrutalist) {
                             when {
                                 index in picked -> mod
-                                    .background(rowTokens.brutalistYellow.copy(alpha = 0.24f))
-                                    .border(rowTokens.borderWidth, rowTokens.brutalistYellow, RoundedCornerShape(10.dp))
+                                    .background(IndustrialPlayerStyle.queueAccent.copy(alpha = 0.24f))
+                                    .border(rowTokens.borderWidth, IndustrialPlayerStyle.queueAccent, RoundedCornerShape(10.dp))
                                 picking -> mod
                                     .background(Color.White.copy(alpha = 0.06f))
                                     .border(1.dp, Color(0xFFF4F2EC).copy(alpha = 0.35f), RoundedCornerShape(10.dp))
@@ -2757,7 +2754,7 @@ private fun BackToCurrentLineButton(
         label = "backToCurrentLineScale",
     )
     val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.chromeRadius)
-    val bgColor = tokens.brutalistSky
+    val bgColor = IndustrialPlayerStyle.queueAccent
     val fgColor = if (tokens.isBrutalist) tokens.brutalistOnAccent(bgColor) else Color.White
     Row(
         modifier = Modifier
@@ -2767,7 +2764,7 @@ private fun BackToCurrentLineButton(
                         offset = 3.dp,
                         color = Color(0xFFF4F2EC),
                         cornerRadius = tokens.cardRadius,
-                        pressed = pressed,
+                        pressed = pressed && !reduceMotion,
                     )
                 } else {
                     mod.graphicsLayer {
@@ -2858,7 +2855,14 @@ private fun PanelVoice(
     // measures it, so the highlight cannot drift away from the glyphs.
     val industrial = LocalDesignTokens.current.isBrutalist
     val tamil = remember(line.text) { containsTamilLyricText(line.text) }
-    val unsungAlpha = if (industrial) IndustrialPlayerStyle.lyricUnsungAlpha else UNSUNG_ALPHA
+    val unsungAlpha = when {
+        !industrial -> UNSUNG_ALPHA
+        isActive && !browsing && !picking -> 0.70f
+        else -> IndustrialPlayerStyle.lyricUnsungAlpha
+    }
+    val lyricInk = if (industrial && isActive && !browsing && !picking && synced) {
+        IndustrialPlayerStyle.queueAccent
+    } else Color.White
     val tvSpacing = LocalTvLyricSpacing.current
     val spacedStyle = remember(style, line.text, industrial, tamil, picking, tvSpacing) {
         if (needsIndicLyricSpacing(line.text)) {
@@ -2906,14 +2910,15 @@ private fun PanelVoice(
             style = lyricStyle,
             dimAlpha = tail,
             modifier = modifier,
-            glowAlpha = if (tamil) 0f else glowAlpha,
+            glowAlpha = if (tamil || industrial) 0f else glowAlpha,
             glowRoom = room,
             feather = isActive,
-            rise = rise && !tamil,
+            rise = rise && !tamil && !industrial,
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,
-            color = Color.White,
+            color = lyricInk,
+            unsungColor = Color.White,
         )
     } else if (line.isWordSynced) {
         // Browsing: keep the sweep so sung lines stay fully lit and unsung
@@ -2930,14 +2935,14 @@ private fun PanelVoice(
             style = lyricStyle,
             dimAlpha = tail,
             modifier = modifier,
-            glowAlpha = if (tamil) 0f else glowAlpha,
+            glowAlpha = if (tamil || industrial) 0f else glowAlpha,
             glowRoom = room,
             feather = isActive,
-            rise = rise && !tamil,
+            rise = rise && !tamil && !industrial,
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,
-            color = Color.White,
+            color = lyricInk,
         )
     } else {
         // No word timings, so there is no sweep to light the words as they are
@@ -2957,7 +2962,7 @@ private fun PanelVoice(
         Text(
             text = line.text,
             style = lyricStyle,
-            color = Color.White.copy(alpha = lit),
+            color = lyricInk.copy(alpha = lit),
             onTextLayout = { layout = it },
             modifier = modifier.lyricParticles(layout, translationProgress, room).padding(room),
         )
