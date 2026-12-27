@@ -137,4 +137,23 @@ class FavouriteArtistDiscoveryTest {
             assertEquals(SearchFilter.SONGS, queries["${language.label} 1980s hits"])
         }
     }
+
+    @Test fun picksPreferFreshArtistsAndOnlyMoveUnseenUnselectedTiles() {
+        val grid = (1..10).map { artist(it) }
+        val candidates = listOf(1, 3, 8, 9, 10, 11, 11, 12).map { artist(it) }
+        val result = recommendationsForPick(candidates, grid, setOf(id(1), id(8), id(10)), 4)
+        assertEquals(listOf(artist(11), artist(12), artist(9)), result)
+        assertEquals(6, recommendationsForPick((11..30).map { artist(it) }, grid, emptySet(), 4).size)
+    }
+
+    @Test fun fallbackUsesOnlyActualCollaboratorsOfTheSelectedArtist() {
+        fun song(vararg artists: Int) = SearchResult.Track(Song(
+            "song", "Song", "Artist", "https://example.test/album",
+            artists = artists.map { ArtistRef("Artist $it", id(it)) },
+        ))
+        val rows = listOf(song(1, 2), song(3, 4), song(1, 5), song(5, 1))
+        assertEquals(listOf(artist(5), artist(2)), artistCollaborators(id(1), rows))
+        assertEquals(listOf(artist(4)), artistCollaborators(id(3), rows))
+        assertTrue(artistCollaborators(id(6), rows).isEmpty())
+    }
 }
