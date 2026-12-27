@@ -40,14 +40,21 @@ internal fun rememberSonoraHomeDial(
     val mood = moodTitle != null
     // Guest onboarding publishes its preferred shelf progressively. Allow that
     // first personalized deal to replace the provisional discovery cards.
-    val personalizedDial = taste.canSeed && !mood && shelves.any { SpeedDial.shelfRank(it.title) == 0 }
+    val personalizedDial = remember(taste.canSeed, mood, shelves) {
+        taste.canSeed && !mood && shelves.any { SpeedDial.shelfRank(it.title) == 0 }
+    }
+    val tasteKey = remember(taste) { taste.cacheKey }
     // Only read listening statistics when the listener chooses History mode.
     var stats by remember(profileKey, source) { mutableStateOf<ReplaySummary?>(null) }
     LaunchedEffect(profileKey, source, refreshing, showSpeed, mood) {
         if (source == HomeDialSource.HISTORY && showSpeed && !mood && !refreshing) {
-            stats = try { ListeningStats.summary(ReplayPeriod.ALL_TIME) }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { null }
+            stats = try {
+                ListeningStats.summary(ReplayPeriod.ALL_TIME)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
         }
     }
     val recents = remember(shelves) {
@@ -66,7 +73,7 @@ internal fun rememberSonoraHomeDial(
         (eligible.sortedByDescending { it.lastPlayedMs }.take(12) + eligible.take(SpeedDial.MAX_ITEMS))
             .distinctBy { it.song.videoId }.map { it.song.toDialShelfItem() }
     }
-    val live = remember(shelves, recents, played, hidden, source, mood, signedIn, taste.cacheKey, personalizedDial) {
+    val live = remember(shelves, recents, played, hidden, source, mood, signedIn, tasteKey, personalizedDial) {
         when {
             mood -> SpeedDial.moodPool(shelves, hidden)
             // On a fresh guest install, don't let generic regional shelves become
@@ -77,8 +84,8 @@ internal fun rememberSonoraHomeDial(
         }
     }
     // This state lives outside the lazy list, so scrolling and starting music don't redeal cards.
-    var previous by remember(profileKey, moodTitle, source, hideVideos, rules, taste.cacheKey, personalizedDial) { mutableStateOf(emptyList<ShelfItem>()) }
-    var refreshPending by remember(profileKey, moodTitle, source, hideVideos, rules, taste.cacheKey, personalizedDial) { mutableStateOf(false) }
+    var previous by remember(profileKey, moodTitle, source, hideVideos, rules, tasteKey, personalizedDial) { mutableStateOf(emptyList<ShelfItem>()) }
+    var refreshPending by remember(profileKey, moodTitle, source, hideVideos, rules, tasteKey, personalizedDial) { mutableStateOf(false) }
     LaunchedEffect(live, pins, hidden, refreshing, settled) {
         if (refreshing) {
             refreshPending = true
@@ -99,7 +106,7 @@ internal fun rememberSonoraHomeDial(
     val artists = remember(shelves, hidden, mood, taste, rules, stats) {
         if (mood) emptyList() else {
             val favorites = taste.artists.filterNot { rules.artistBlocked(it.name) }.map {
-                ShelfItem(it.name, "", it.artwork, null, it.id)
+                ShelfItem(it.name, "", it.artwork ?: ArtistPortraits.cached(it.id), null, it.id)
             }
             val listened = stats?.artists.orEmpty().mapNotNull { entry ->
                 val channel = entry.browseId?.takeIf { it.startsWith("UC") } ?: return@mapNotNull null

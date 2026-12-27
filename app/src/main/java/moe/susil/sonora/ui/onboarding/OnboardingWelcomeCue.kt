@@ -132,6 +132,12 @@ internal class OnboardingWelcomeCueController(
     private var pendingStart: StartRequest? = null
     private var triggered = false
     private var fadingOut = false
+    private var resumePosition = ONBOARDING_WELCOME_START_MS
+
+    fun mute() {
+        playbackSnapshot()?.let { resumePosition = it.positionMs }
+        stop()
+    }
 
     // Emitted when Media3 actually starts playing, not while resolving/buffering.
     private val _startedAt = MutableStateFlow<Long?>(null)
@@ -205,13 +211,14 @@ internal class OnboardingWelcomeCueController(
                         val request = pendingStart ?: return
                         pendingStart = null
                         triggered = true
+                        resumePosition = ONBOARDING_WELCOME_START_MS
                         _startedAt.value = SystemClock.elapsedRealtime()
                         request.onMarkPlayed()
                         ramp(player, WELCOME_CUE_TARGET_VOLUME, WELCOME_CUE_FADE_IN_MILLIS)
                     }
 
                     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                    if (!playWhenReady && triggered && activePlayer === player) {
+                        if (!playWhenReady && triggered && activePlayer === player) {
                             releasePlayer(player)
                         }
                     }
@@ -220,7 +227,7 @@ internal class OnboardingWelcomeCueController(
                         releasePlayer(player)
                     }
                 })
-                player.setMediaSource(source, ONBOARDING_WELCOME_START_MS)
+                player.setMediaSource(source, resumePosition)
                 player.prepare()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -252,7 +259,7 @@ internal class OnboardingWelcomeCueController(
         }
         // A seekable recording is required; don't play the wrong point on a live stream.
         if (!player.isCurrentMediaItemSeekable ||
-            (player.duration != C.TIME_UNSET && player.duration <= ONBOARDING_WELCOME_START_MS)
+            (player.duration != C.TIME_UNSET && player.duration <= resumePosition)
         ) {
             releasePlayer(player)
             return

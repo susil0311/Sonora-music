@@ -71,24 +71,24 @@ enum class VoiceLine(
     SOUNDPRINT_WELCOME_TITLE(
         "Welcome to Sonora",
         "Music that feels like you.",
-        "Main character mode: on.",
+        "Who gets the aux?",
         "Every great soundtrack starts somewhere.",
     ),
     SOUNDPRINT_WELCOME_BODY(
         "Search for music, build playlists and listen with friends.",
         "Find old favourites, new sounds and a reason to dance in the kitchen.",
-        "Every main character needs a soundtrack. Pick yours.",
-        "One good song and suddenly you’re thinking about someone. ♡",
+        "You do. Let’s set up your sound.",
+        "Some songs take you right back. Let’s find yours.",
     ),
     SOUNDPRINT_NAME_TITLE(
         "Choose a display name",
         "What should we call you?",
         "What’s your DJ name?",
-        "What should I call you? ♡",
+        "Which name goes on your card?",
     ),
     SOUNDPRINT_NAME_BODY(
         "Your name personalizes your Aura.",
-        "Give your Aura its first shape.",
+        "Put your name on the card. Tap to flip the finish.",
         "Stage name or real name. The crowd is waiting.",
         "A name or a nickname. Make your Aura yours.",
     ),
@@ -96,18 +96,18 @@ enum class VoiceLine(
         "Welcome, ~",
         "You’re all set, ~!",
         "DJ ~ has entered the chat.",
-        "Your soundtrack is ready, ~ ♡",
+        "Your soundtrack is ready, ~",
     ),
     SOUNDPRINT_READY_BODY(
         "Your Aura changes as you listen.",
         "Your Aura grows with every song you play.",
-        "Your listening stats are about to become lore.",
-        "A little more you with every song. Your Aura grows with every play. ♡",
+        "Go on. Play that one song twelve times.",
+        "Every replay leaves a little trace.",
     ),
     TASTE_LANGUAGES_TITLE(
         "Choose your music languages",
         "What languages are on repeat?",
-        "What language is your aux cable speaking?",
+        "Which languages get the aux?",
         "What languages have your heart?",
     ),
     TASTE_ARTISTS_TITLE(
@@ -162,20 +162,20 @@ enum class VoiceLine(
     SETTINGS_SEARCH_EMPTY(
         "No settings match “~”.",
         "No setting called “~”. Try another word.",
-        "“~” isn’t a setting. Yet.",
+        "No luck with “~”. Try a shorter word.",
         "“~” isn’t a match. Try another word.",
     ),
     LIBRARY_NO_ARTISTS(
         "No artists saved yet.",
         "Who gets the first spot in your library?",
-        "No artists yet. The lineup is wide open.",
+        "Empty stage. Save an artist to book the first act.",
         "Whose voice stays with you? Save an artist here.",
     ),
     LIBRARY_FIRST_PLAYLIST_HINT(
         "Create your first playlist.",
         "Give your favourites a home.",
         "Make a playlist. Give it a wildly specific name.",
-        "A playlist for someone special? Make it here. ♡",
+        "Make a playlist for a moment worth keeping.",
     ),
     NO_PLAYLISTS_IN_FILTER(
         "No playlists match this filter.",
@@ -345,7 +345,7 @@ enum class VoiceLine(
         "Good morning",
         "Rise and vibe",
         "Brain buffering",
-        "Rise and charm",
+        "A song for the morning",
         classicVariants = listOf("Hello, good morning", "Time for some music"),
         playfulVariants = listOf("Morning tunes", "A fresh day, a fresh play"),
         memeVariants = listOf("Booting up the playlist", "Morning mode: loading"),
@@ -355,7 +355,7 @@ enum class VoiceLine(
         "Good afternoon",
         "Afternoon grooves",
         "Side quest time",
-        "Looking lovely",
+        "A little afternoon escape",
         classicVariants = listOf("Hello, good afternoon", "Take a music break"),
         playfulVariants = listOf("Afternoon on repeat", "Time for a little groove"),
         memeVariants = listOf("Side quest: find a banger", "Afternoon soundtrack unlocked"),
@@ -365,7 +365,7 @@ enum class VoiceLine(
         "Good evening",
         "Evening tunes",
         "Cue the montage",
-        "Hey, heartbreaker",
+        "Songs for the golden hour",
         classicVariants = listOf("Hello, good evening", "Time to unwind"),
         playfulVariants = listOf("Evening on shuffle", "Let the day wind down"),
         memeVariants = listOf("Evening arc activated", "Roll the end-of-day credits"),
@@ -375,7 +375,7 @@ enum class VoiceLine(
         "Good night",
         "After hours",
         "Still online",
-        "Still charming",
+        "Midnight memories",
         classicVariants = listOf("Hello, good night", "Late-night listening"),
         playfulVariants = listOf("A soundtrack for the night", "One more song before sleep"),
         memeVariants = listOf("The repeat button demands a sequel", "Night mode: still vibing"),
@@ -468,7 +468,7 @@ object MemeCopy {
     }
     const val OFFLINE = "You’re offline. Your internet has left the chat."
     const val LOADING = "Cooking something good…"
-    const val PLAYBACK_ERROR = "Well, that wasn't in the script."
+    const val PLAYBACK_ERROR = "Playback stopped. Try again."
     const val REMOVED = "Gone. Reduced to atoms."
     const val CLEARING = "Clearing cache… farewell, clutter."
     const val RECOVERED = "Let's pretend that never happened."

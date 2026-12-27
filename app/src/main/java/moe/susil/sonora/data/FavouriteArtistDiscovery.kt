@@ -1,6 +1,11 @@
 package moe.susil.sonora.data
 
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import moe.susil.sonora.data.model.BrowseType
 import moe.susil.sonora.data.model.SearchFilter
 import moe.susil.sonora.data.model.SearchResult
@@ -72,12 +77,25 @@ internal suspend fun discoverArtistPage(
     if (page == 0) {
         val initial = findLanguageArtists(language, lookup)
         if (language != MusicLanguage.TAMIL) return initial
-        // Resolve the catalogue channel rather than embedding a potentially stale ID.
-        val matches = lookup("Ilaiyaraaja", SearchFilter.ARTISTS)
-        val composer = catalogueArtists(matches.getOrNull().orEmpty()).firstOrNull {
-            it.name.lowercase().filter(Char::isLetter) in setOf("ilaiyaraaja", "ilaiyaraja", "ilayaraja")
-        } ?: return initial
-        return Result.success(mergeArtistPage(listOf(composer), initial.getOrNull().orEmpty()))
+        val base = initial.getOrNull().orEmpty()
+        val composers = listOf(
+            "Ilaiyaraaja" to setOf("ilaiyaraaja", "ilaiyaraja", "ilayaraja"),
+            "A. R. Rahman" to setOf("arrahman"),
+            "Yuvan Shankar Raja" to setOf("yuvanshankarraja"),
+        )
+        // Reuse credits first. Only resolve missing names, never guess channel IDs.
+        val featured = coroutineScope {
+            composers.map { (name, aliases) ->
+                async {
+                    fun matches(artist: FavouriteArtist) =
+                        artist.name.lowercase().filter(Char::isLetter) in aliases
+                    base.firstOrNull(::matches) ?: catalogueArtists(
+                        lookup(name, SearchFilter.ARTISTS).getOrNull().orEmpty()
+                    ).firstOrNull(::matches)
+                }
+            }.awaitAll().filterNotNull()
+        }
+        return if (featured.isEmpty()) initial else Result.success(mergeArtistPage(featured, base))
     }
     val theme = discoveryThemes[page - 1]
     val filter = if (theme == "composers" || theme.endsWith("singers")) SearchFilter.ARTISTS else SearchFilter.SONGS
@@ -112,10 +130,12 @@ internal object FavouriteArtistDiscovery {
     private data class Cached(val time: Long, val artists: List<FavouriteArtist>)
     private val cache = ConcurrentHashMap<Pair<MusicLanguage, Int>, Cached>()
 
-    suspend fun forLanguage(language: MusicLanguage, page: Int = 0): Result<List<FavouriteArtist>> {
+    private val locks = MusicLanguage.entries.associateWith { Mutex() }
+
+    suspend fun forLanguage(language: MusicLanguage, page: Int = 0): Result<List<FavouriteArtist>> = locks.getValue(language).withLock {
         val now = android.os.SystemClock.elapsedRealtime()
-        cache[language to page]?.takeIf { now - it.time in 0L until TTL_MS }?.let { return Result.success(it.artists) }
-        return discoverArtistPage(language, page) { query, filter ->
+        cache[language to page]?.takeIf { now - it.time in 0L until TTL_MS }?.let { return@withLock Result.success(it.artists) }
+        discoverArtistPage(language, page) { query, filter ->
             withTimeoutOrNull(4_500L) {
                 YtMusicRepository.searchPage(query, filter, anonymous = true).map { it.rows }
             } ?: Result.failure(IllegalStateException("Artist lookup timed out"))

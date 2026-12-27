@@ -115,6 +115,23 @@ class FavouriteArtistDiscoveryTest {
         assertTrue(page.any { it.id == id(1) })
     }
 
+    @Test fun tamilReusesExistingPortraitAndResolvesOnlyMissingComposers() = runBlocking {
+        fun result(n: Int, name: String) =
+            SearchResult.Browse(BrowseItem(id(n), name, "", null, BrowseType.ARTIST))
+        val queries = mutableListOf<String>()
+        val page = discoverArtistPage(MusicLanguage.TAMIL, 0) { query, _ ->
+            queries += query
+            Result.success(when (query) {
+                "Tamil music artists" -> listOf(result(2, "A.R. Rahman"))
+                "Ilaiyaraaja" -> listOf(result(1, "Ilaiyaraaja"))
+                "Yuvan Shankar Raja" -> listOf(result(3, "Yuvan Shankar Raja"))
+                else -> emptyList()
+            })
+        }.getOrThrow()
+        assertFalse("A. R. Rahman" in queries)
+        assertEquals(listOf(id(1), id(2), id(3)), page.map { it.id })
+    }
+
     @Test fun discoveryPreservesOrderAndCapsUniqueArtistsPerLanguage() {
         val first = (1..16).map { artist(it) }
         val merged = mergeArtistPage(first, (10..140).map { artist(it) })

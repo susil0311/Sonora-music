@@ -52,13 +52,16 @@ private const val MUSIC_LAYOUT = """
 (function() {
     if (location.origin !== 'https://music.youtube.com' || document.readyState === 'loading') return 0;
     const bar = document.querySelector('ytmusic-nav-bar, ytmusic-header-renderer, ytmusic-app-layout #nav-bar-background');
-    if (!bar || !bar.offsetWidth || !bar.offsetHeight || bar.offsetHeight > 160 ||
+    const visible = node => node && node.offsetWidth && node.offsetHeight &&
+        getComputedStyle(node).visibility === 'visible' && getComputedStyle(node).opacity !== '0';
+    if (!visible(bar) || bar.offsetWidth < document.documentElement.clientWidth * 0.5 || !bar.offsetHeight || bar.offsetHeight > 160 ||
         !document.styleSheets.length || getComputedStyle(bar).display === 'inline') return 0;
-    const avatar = document.querySelector('ytmusic-settings-button-renderer, #avatar-btn, ytmusic-nav-bar #avatar');
+    const avatar = Array.from(document.querySelectorAll(
+        'ytmusic-settings-button-renderer, #avatar-btn, ytmusic-nav-bar #avatar')).some(visible);
     if (!window.ytcfg || typeof window.ytcfg.get !== 'function') return 0;
     const signedIn = window.ytcfg.get('LOGGED_IN');
     if (signedIn === false) return 1;
-    return signedIn && avatar && avatar.offsetWidth && avatar.offsetHeight ? 2 : 0;
+    return signedIn && avatar ? 2 : 0;
 })()
 """
 
@@ -130,7 +133,7 @@ fun YtMusicLoginScreen(
 
     LaunchedEffect(generation) {
         val view = webView ?: return@LaunchedEffect
-        if (!waiting) return@LaunchedEffect
+        if (!waiting || stalled) return@LaunchedEffect
         val token = generation
         repeat(40) {
             kotlinx.coroutines.delay(300)
@@ -209,6 +212,22 @@ fun YtMusicLoginScreen(
                             currentOnPageReady(false)
                             navigation(url?.let { android.net.Uri.parse(it).host }, true)
                         }
+
+                        private fun showRetry(request: android.webkit.WebResourceRequest) {
+                            if (!request.isForMainFrame || !isMusicPage(request.url.toString())) return
+                            generation++
+                            waiting = true
+                            stalled = true
+                            confirmedPage = false
+                            currentOnPageReady(false)
+                            navigation("music.youtube.com", false)
+                        }
+
+                        override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest,
+                            error: android.webkit.WebResourceError) = showRetry(request)
+
+                        override fun onReceivedHttpError(view: WebView, request: android.webkit.WebResourceRequest,
+                            errorResponse: android.webkit.WebResourceResponse) = showRetry(request)
 
                         override fun onPageFinished(view: WebView?, url: String?) {
                             if (url != view?.url || waiting) return

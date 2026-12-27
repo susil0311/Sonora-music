@@ -267,16 +267,15 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
         val picked = taste.artists.any { it.id == artist.id }
         if (!picked && taste.artists.size >= MusicTastePreferences.MAX_ARTISTS) return
         haptics.play(Haptic.Select)
-        MusicTastePreferences.toggle(artist)
+        MusicTastePreferences.toggle(if (artist.artwork == null) artist.copy(artwork = ArtistPortraits.cached(artist.id)) else artist)
         if (picked) {
             growing.remove(artist.id)?.cancel()
             return
         }
         if (searching) {
-            if (grid.none { it.id == artist.id }) grid.add(0, artist)
+            if (grid.none { it.id == artist.id }) grid.add(artist)
             query = ""
             focus.clearFocus()
-            gridState.requestScrollToItem(grid.indexOfFirst { it.id == artist.id }.coerceAtLeast(0))
         }
         if (growing.containsKey(artist.id)) return
         val task = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
@@ -289,7 +288,7 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                     val selected = MusicTastePreferences.state.value.artists.mapTo(hashSetOf()) { it.id }
                     val at = grid.indexOfFirst { it.id == artist.id }
                     if (at < 0 || artist.id !in selected) return emptyList()
-                    val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: grid.lastIndex
+                    val last = grid.lastIndex
                     return recommendationsForPick(items, grid, selected + reasons.keys, maxOf(at, last))
                 }
                 val direct = available(candidates)
@@ -305,11 +304,11 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                 currentCoroutineContext().ensureActive()
                 val picks = direct.ifEmpty { available(candidates + collaborators) }
                 if (picks.isEmpty()) return@launch
-                val at = grid.indexOfFirst { it.id == artist.id }
-                val ids = picks.mapTo(hashSetOf()) { it.id }
-                grid.removeAll { it.id in ids }
-                picks.forEach { reasons[it.id] = artist.name }
-                grid.addAll(at + 1, picks)
+                // Never relocate a tile, even if another request filled it while we waited.
+                val ids = grid.mapTo(hashSetOf()) { it.id }
+                val fresh = picks.filter { ids.add(it.id) }
+                fresh.forEach { reasons[it.id] = artist.name }
+                grid.addAll(fresh)
             } finally {
                 if (growing[artist.id] === coroutineContext[Job]) growing.remove(artist.id)
             }

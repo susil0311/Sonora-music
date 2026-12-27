@@ -5,11 +5,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.LinearGradient
-import android.graphics.Color
 import android.graphics.Path
 import moe.susil.sonora.data.MusicTaste
 import moe.susil.sonora.ui.onboarding.soundprintSamples
-import android.graphics.RadialGradient
+
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.Layout
@@ -47,14 +46,27 @@ internal suspend fun renderSoundprintCard(context: Context, model: SoundprintCar
             } ?: context.getString(R.string.echo_tagline)
             drawAuraPlate(canvas, context, model.displayName, context.getString(model.persona.title),
                 details, edition, model.waveform, false, 0f)
-            canvas.translate(1020f, 395f)
-            AuraOrb(model.waveform).paint(canvas, 296f, 0f)
             bitmap
         } catch (error: Exception) {
             bitmap.recycle()
             throw error
         }
     }
+
+// Two batched draw calls, independent of the listener and finish.
+private fun grainLines(seed: Int): FloatArray {
+    val random = kotlin.random.Random(seed)
+    return FloatArray(550 * 4).apply {
+        for (i in indices step 4) {
+            this[i] = random.nextFloat() * SOUNDPRINT_CARD_WIDTH
+            this[i + 1] = random.nextFloat() * SOUNDPRINT_CARD_HEIGHT
+            this[i + 2] = this[i] + random.nextFloat() * 360f
+            this[i + 3] = this[i + 1]
+        }
+    }
+}
+private val lightGrain = grainLines(412)
+private val darkGrain = grainLines(413)
 
 // Coordinates are shared by the live pass and the exported bitmap.
 internal fun drawAuraPlate(
@@ -69,9 +81,27 @@ internal fun drawAuraPlate(
     p.shader = LinearGradient(0f, 0f, 1450f, 750f, stops, null, Shader.TileMode.CLAMP)
     canvas.drawPaint(p)
     p.shader = null
-    p.color = 0x0CFFFFFF
     p.strokeWidth = 1f
-    for (y in 0..800 step 5) canvas.drawLine(0f, y.toFloat(), 1512f, y.toFloat(), p)
+    p.color = 0x12FFFFFF
+    canvas.drawLines(lightGrain, p)
+    p.color = 0x10000000
+    canvas.drawLines(darkGrain, p)
+    // Inset portrait medallion and the listener's deterministic waveform.
+    p.color = muted
+    p.style = Paint.Style.STROKE
+    p.strokeWidth = 3f
+    canvas.drawCircle(1020f, 312f, 185f, p)
+    p.strokeWidth = 1f
+    canvas.drawCircle(1020f, 312f, 195f, p)
+    p.style = Paint.Style.FILL
+    p.strokeCap = Paint.Cap.ROUND
+    p.strokeWidth = 5f
+    samples.forEachIndexed { index, level ->
+        val x = 770f + index * 500f / (samples.size - 1).coerceAtLeast(1)
+        val h = 3f + 51f * level.coerceIn(0f, 1f)
+        canvas.drawLine(x, 576f - h, x, 576f + h, p)
+    }
+    canvas.textBlock(name.take(1).uppercase(), 854f, 198f, 332, 176f, ink, true)
     ContextCompat.getDrawable(context, R.drawable.ic_sonora_logo)?.mutate()?.let {
         it.setTint(ink)
         it.setBounds(72, 74, 154, 156)
@@ -87,6 +117,7 @@ internal fun drawAuraPlate(
     canvas.textBlock(edition, 80f, 687f, 860, 38f, muted, center = false)
     // A decorative serial derived from the artwork, not a user ID.
     val serial = (samples.hashCode() and 0xFFFFFF).toString(16).uppercase().padStart(6, '0')
+    canvas.textBlock("AU  /  $serial", 955f, 689f, 340, 38f, 0x55FFFFFF, bold = true)
     canvas.textBlock("AU  /  $serial", 954f, 687f, 340, 38f, ink, bold = true)
     val edge = Path().apply {
         moveTo(1512f, 0f)
@@ -116,50 +147,6 @@ internal fun drawAuraStrip(canvas: Canvas, p: Paint, progress: Float) {
     canvas.rotate(-90f)
     for (i in -1..3) canvas.drawText("SONORA  ✦", (i + progress) * 400f, 0f, p)
     canvas.restore()
-}
-
-/** Cache gradients for the lifetime of one palette. Animation changes only transforms. */
-internal class AuraOrb(private val samples: List<Float>) {
-    private fun sample(i: Int) = samples.getOrElse(i) { .5f }
-    private val hue = (sample(21) * 290f + sample(15) * 125f + 175f) % 360f
-    private fun tint(offset: Float, saturation: Float) =
-        Color.HSVToColor(floatArrayOf((hue + offset) % 360f, saturation, 1f))
-    private fun glow(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = RadialGradient(0f, 0f, 1f, color, color and 0xFFFFFF, Shader.TileMode.CLAMP)
-    }
-    private val halo = glow(tint(20f, .85f))
-    private val core = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = RadialGradient(-.22f, -.28f, 1.32f,
-            intArrayOf(tint(90f, .19f), tint(32f, .87f), 0xFF191333.toInt(), tint(8f, .62f)),
-            floatArrayOf(0f, .45f, .86f, 1f), Shader.TileMode.CLAMP)
-    }
-    private val lights = listOf(glow(tint(110f, .88f)), glow(tint(285f, .75f)), glow(Color.WHITE))
-    private val fleck = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-    private val phase = sample(26) * 360f
-    private val particles = samples.take(24)
-    fun paint(canvas: Canvas, radius: Float, turn: Float) {
-        canvas.save()
-        canvas.scale(radius, radius)
-        canvas.rotate(phase + turn)
-        val swell = .045f * kotlin.math.sin(turn * kotlin.math.PI / 90.0).toFloat()
-        canvas.scale(1f + swell, 1f - swell)
-        canvas.drawCircle(0f, 0f, 1f, halo)
-        canvas.scale(.76f, .76f)
-        canvas.drawCircle(0f, 0f, 1f, core)
-        for (i in lights.indices) {
-            canvas.save()
-            canvas.rotate(i * 119f + turn * (i + 1) * .5f)
-            canvas.translate(.39f + swell, 0f)
-            canvas.scale(.59f, if (i == 2) .26f else .74f)
-            canvas.drawCircle(0f, 0f, 1f, lights[i])
-            canvas.restore()
-        }
-        particles.forEach { amount ->
-            canvas.rotate(137.5f)
-            canvas.drawCircle(1.05f + .21f * amount, 0f, .006f + amount * .014f, fleck)
-        }
-        canvas.restore()
-    }
 }
 
 /** Use Android's text layout for Unicode, RTL, and safe truncation of long names. */
