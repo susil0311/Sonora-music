@@ -140,6 +140,18 @@ private val LocalMenuForcePlain = compositionLocalOf { false }
 /** The panel colours for the theme in force. */
 @Composable
 fun iosMenuColors(): IosMenuColors {
+    if (moe.susil.sonora.ui.theme.LocalDesignTokens.current.isMaterialYou) {
+        val colors = MaterialTheme.colorScheme
+        return IosMenuColors(
+            dark = colors.surface.luminance() < 0.5f,
+            fill = colors.surfaceContainer,
+            rim = Color.Transparent,
+            label = colors.onSurface,
+            secondaryLabel = colors.onSurfaceVariant,
+            separator = colors.outlineVariant,
+            pressed = colors.onSurface.copy(alpha = 0.1f),
+        )
+    }
     val plain by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val forcePlain = LocalMenuForcePlain.current
     return when {
@@ -195,6 +207,11 @@ fun Modifier.iosMenuPanel(
     val hazeFrost = blurs && !backdropFrost && hazeState != null
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val themeColors = MaterialTheme.colorScheme
+    if (tokens.isMaterialYou) {
+        val shape = MaterialTheme.shapes.extraSmall
+        return (if (castsShadow) this.shadow(3.dp, shape) else this)
+            .clip(shape).background(colors.fill)
+    }
     if (tokens.isBrutalist) {
         val menuShape = tokens.cardShape
         return this

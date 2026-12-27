@@ -437,16 +437,29 @@ private fun LibraryBentoTile(
     val pressed by interaction.collectIsPressedAsState()
     val shadowColor = if (tokens.isBrutalist) tokens.brutalistShadowAt(colorIndex, colors.background) else tokens.shadowColor(colors.background)
     val accent = if (tokens.isBrutalist) tokens.brutalistAccentAt(colorIndex, colors.background) else libraryLinkAccent(link.item.browseId, colors.primary, dark)
-    val cardFill = if (tokens.isBrutalist) tokens.brutalistCardFillAt(colorIndex, colors.background) else colors.surfaceContainerLow
-    val borderColor = if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = 0.65f)
+    val material = tokens.isMaterialYou
+    val ink = if (!material) colors.onSurface else when (colorIndex % 4) {
+        0 -> colors.onPrimaryContainer
+        1 -> colors.onSecondaryContainer
+        2 -> colors.onTertiaryContainer
+        else -> colors.onSurface
+    }
+    val cardFill = if (material) when (colorIndex % 4) {
+        0 -> colors.primaryContainer
+        1 -> colors.secondaryContainer
+        2 -> colors.tertiaryContainer
+        else -> colors.surfaceContainerHigh
+    } else if (tokens.isBrutalist) tokens.brutalistCardFillAt(colorIndex, colors.background) else colors.surfaceContainerLow
+    val borderColor = if (material) Color.Transparent else if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = 0.65f)
     val iconBg = when {
+        material -> Color.Transparent
         tokens.isBrutalist -> if (dark) accent else cardFill
         link.logo != null -> colors.surfaceContainerHigh
         else -> accent.copy(alpha = if (dark) 0.18f else 0.12f)
     }
     val iconTint = if (tokens.isBrutalist) {
         tokens.brutalistOnAccent(iconBg)
-    } else accent
+    } else if (material) ink else accent
     Column(
         modifier = modifier
             .heightIn(min = 104.dp)
@@ -458,7 +471,7 @@ private fun LibraryBentoTile(
             .clip(shape)
             .background(cardFill)
             .then(
-                if (tokens.isBrutalist) {
+                if (tokens.isBrutalist || material) {
                     Modifier
                 } else {
                     Modifier.drawWithCache {
@@ -492,7 +505,7 @@ private fun LibraryBentoTile(
                     Icon(
                         painter = painterResource(link.logo),
                         contentDescription = null,
-                        tint = if (tokens.isBrutalist) iconTint else colors.onSurface,
+                        tint = if (tokens.isBrutalist || material) iconTint else colors.onSurface,
                         modifier = Modifier.size(19.dp),
                     )
                 } else {
@@ -507,7 +520,7 @@ private fun LibraryBentoTile(
             if (!tokens.isBrutalist) Icon(
                 SonoraIcons.ChevronRight,
                 contentDescription = null,
-                tint = colors.onSurfaceVariant.copy(alpha = 0.7f),
+                tint = if (material) ink else colors.onSurfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -517,7 +530,7 @@ private fun LibraryBentoTile(
                 Text(
                     text = link.item.title,
                     style = if (tokens.isBrutalist) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleMedium,
-                    color = colors.onSurface,
+                    color = ink,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -525,7 +538,7 @@ private fun LibraryBentoTile(
                     Text(
                         text = link.item.subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
+                        color = if (material) ink else colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

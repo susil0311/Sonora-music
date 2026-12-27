@@ -4,7 +4,6 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,6 +64,7 @@ import kotlin.math.roundToInt
  * more beyond it. The selection is kept in view.
  */
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun PillSegmentedControl(
     options: List<String>,
     selectedIndex: Int,
@@ -82,6 +82,66 @@ fun PillSegmentedControl(
     val separateChips = tokens.isBrutalist && separateBrutalistChips
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    if (tokens.isMaterialYou) {
+        val labelStyle = MaterialTheme.typography.labelLarge
+        val measure = rememberTextMeasurer()
+        val minWidth = remember(options, labelStyle, density, measure) {
+            with(density) {
+                options.maxOf { measure.measure(it, labelStyle, maxLines = 1).size.width }.toDp() + 56.dp
+            }
+        }
+        val select: (Int) -> Unit = { index ->
+            if (index != selectedIndex) {
+                if (HapticsSettings.enabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSelect(index)
+            }
+        }
+        BoxWithConstraints(modifier.fillMaxWidth()) {
+            val step = if (constraints.hasBoundedWidth) maxOf(minWidth, maxWidth / options.size) else minWidth
+            val scroll = rememberScrollState()
+            val viewport = constraints.maxWidth
+            val placed = remember { booleanArrayOf(false) }
+            LaunchedEffect(selectedIndex, step, viewport, density) {
+                if (selectedIndex in options.indices && constraints.hasBoundedWidth) {
+                    val x = with(density) { step.toPx() * (selectedIndex + 0.5f) - viewport / 2f }
+                    val target = x.roundToInt().coerceAtLeast(0)
+                    if (placed[0] && !reduceAnimation) scroll.animateScrollTo(target) else scroll.scrollTo(target)
+                    placed[0] = true
+                }
+            }
+            Box(if (constraints.hasBoundedWidth) Modifier.horizontalScroll(scroll) else Modifier) {
+                if (separateBrutalistChips) {
+                    androidx.compose.foundation.layout.Row(
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    ) {
+                        options.forEachIndexed { index, title ->
+                            androidx.compose.material3.FilterChip(
+                                modifier = Modifier.width(step - 8.dp),
+                                selected = index == selectedIndex,
+                                enabled = enabled && index !in disabled,
+                                onClick = { select(index) },
+                                label = { Text(title, maxLines = 1) },
+                            )
+                        }
+                    }
+                } else {
+                    androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.width(step * options.size)) {
+                        options.forEachIndexed { index, title ->
+                            androidx.compose.material3.SegmentedButton(
+                                selected = index == selectedIndex,
+                                enabled = enabled && index !in disabled,
+                                onClick = { select(index) },
+                                shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, options.size),
+                                label = { Text(title, maxLines = 1) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
     val baseStyle = MaterialTheme.typography.labelMedium
     val style = if (tokens.isBrutalist) {
         baseStyle.copy(
@@ -96,28 +156,23 @@ fun PillSegmentedControl(
         if (light) tokens.brutalistYellow else tokens.brutalistMint(colors.background)
     } else tokens.brandAccent(colors.surface)
     val pillColor = when {
-        tokens.isMaterialYou -> colors.secondaryContainer
         tokens.isBrutalist -> brutalistAccent
         light -> colors.surfaceContainerLowest
         else -> colors.surfaceContainerHighest
     }
     val labelColor = colors.onSurface
     val selectedLabelColor = when {
-        tokens.isMaterialYou -> colors.onSecondaryContainer
         tokens.isBrutalist -> tokens.brutalistOnAccent(brutalistAccent)
         else -> labelColor
     }
     val effectiveTrackShape = when {
-        tokens.isMaterialYou -> tokens.pillShape
         tokens.isBrutalist -> tokens.cardShape
         else -> TrackShape
     }
     val effectivePillShape = when {
-        tokens.isMaterialYou -> tokens.pillShape
         tokens.isBrutalist -> tokens.fieldShape
         else -> PillShape
     }
-    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val selected = selectedIndex.takeIf { it in options.indices }
     val displayOptions = remember(options, tokens.isBrutalist, separateChips) {
         if (tokens.isBrutalist && !separateChips) options.map { it.uppercase() } else options
@@ -151,7 +206,7 @@ fun PillSegmentedControl(
         val starts = widths.runningFold(inset) { start, width -> start + width }
         val contentWidth = if (scrolls) needed + inset * 2f else viewport
 
-        val motion: AnimationSpec<Float> = if (reduceAnimation) snap() else if (tokens.isMaterialYou) tween(tokens.quickMotionMs) else spring(PILL_DAMPING, Spring.StiffnessMediumLow)
+        val motion: AnimationSpec<Float> = if (reduceAnimation) snap() else spring(PILL_DAMPING, Spring.StiffnessMediumLow)
         val pillStart by animateFloatAsState(selected?.let(starts::get) ?: 0f, motion, label = "segmentStart")
         val pillWidth by animateFloatAsState(selected?.let(widths::get) ?: 0f, motion, label = "segmentWidth")
 

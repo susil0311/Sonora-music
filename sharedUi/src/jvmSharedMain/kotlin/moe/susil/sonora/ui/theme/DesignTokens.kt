@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 enum class DesignStyle(val label: String) {
     MIDNIGHT("Midnight"),
     BRUTALIST("Brutalist"),
-    MATERIAL_YOU("Material You"),
+    MATERIAL_YOU("Material 3"),
 }
 
 /**
@@ -249,12 +249,12 @@ val BrutalistAmoledDesignTokens = BrutalistDarkDesignTokens.copy(
 /** Tonal, solid Material surfaces; wallpaper accents are supplied by the Android theme. */
 val MaterialYouDesignTokens = SonoraDesignTokens(
     style = DesignStyle.MATERIAL_YOU,
-    artworkRadius = 20.dp,
-    thumbnailRadius = 12.dp,
-    cardRadius = 24.dp,
-    chromeRadius = 24.dp,
-    fieldRadius = 16.dp,
-    sheetRadius = 32.dp,
+    artworkRadius = 16.dp,
+    thumbnailRadius = 8.dp,
+    cardRadius = 12.dp,
+    chromeRadius = 16.dp,
+    fieldRadius = 12.dp,
+    sheetRadius = 28.dp,
     pillPercent = 50,
     borderWidth = 0.75.dp,
     hardShadowOffset = 0.dp,
@@ -263,8 +263,8 @@ val MaterialYouDesignTokens = SonoraDesignTokens(
     accentLight = Color(0xFF5B4892),
     shadowDark = Color.Transparent,
     shadowLight = Color.Transparent,
-    quickMotionMs = 120,
-    standardMotionMs = 220,
+    quickMotionMs = 150,
+    standardMotionMs = 300,
 )
 
 val LocalDesignTokens = compositionLocalOf { MidnightDesignTokens }

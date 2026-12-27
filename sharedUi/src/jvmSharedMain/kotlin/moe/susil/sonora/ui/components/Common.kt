@@ -536,15 +536,17 @@ private fun SongRowContent(
     // or industrial selection tile. Keep the palette only when it's legible.
     fun readable(color: Color): Color =
         if (tokens.isBrutalist) tokens.brutalistReadableAccent(color, rowFill) else color
-    val activeInk = readable(activeTint)
-    val secondaryInk = readable(subtitleColor)
+    val materialActive = tokens.isMaterialYou && isActiveRow
+    val activeInk = if (materialActive) scheme.onSecondaryContainer else readable(activeTint)
+    val secondaryInk = if (materialActive) scheme.onSecondaryContainer else readable(subtitleColor)
     val titleColor by animateColorAsState(
-        targetValue = if (isCurrent && !searchPlayingStyle) activeInk else readable(scheme.onBackground),
+        targetValue = if (materialActive || (isCurrent && !searchPlayingStyle)) activeInk else readable(scheme.onBackground),
         animationSpec = if (reduced || lightweightMotion) snap() else tween(tokens.quickMotionMs),
         label = "song row title",
     )
     val activeBackground by animateColorAsState(
         targetValue = when {
+            materialActive -> scheme.secondaryContainer
             isActiveRow && tokens.isBrutalist -> rowFill
             isActiveRow -> activeTint.copy(alpha = 0.14f)
             tokens.isBrutalist -> scheme.surface
@@ -587,7 +589,7 @@ private fun SongRowContent(
             .contextClick(onMore ?: onLongPress)
             .padding(
                 horizontal = if (tokens.isBrutalist) 10.dp else PAGE_GUTTER,
-                vertical = if (tokens.isBrutalist) 6.dp else 4.dp,
+                vertical = if (tokens.isMaterialYou) 10.dp else if (tokens.isBrutalist) 6.dp else 4.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1120,6 +1122,20 @@ fun PillTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    if (tokens.isMaterialYou) {
+        androidx.compose.material3.OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier.fillMaxWidth(),
+            enabled = enabled,
+            singleLine = true,
+            label = { Text(placeholder) },
+            visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+        )
+        return
+    }
     val shape = tokens.fieldShape
     Box(
         modifier = modifier

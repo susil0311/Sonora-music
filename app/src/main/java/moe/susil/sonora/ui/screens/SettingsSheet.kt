@@ -1698,7 +1698,7 @@ fun SettingsScreen(
             val voiceTitle = stringResource(R.string.voice_title)
             row(voiceTitle, "voice", "tone", "sonora", "default", "crush", "flirty") { VoiceSetting() }
             val designStyleTitle = stringResource(R.string.appearance_design_style)
-            row(designStyleTitle, "brutalist", "industrial", "midnight", "sharp", "teenage engineering", "material you", "dynamic color", "wallpaper", "style") {
+            row(designStyleTitle, "brutalist", "industrial", "midnight", "sharp", "teenage engineering", "material 3", "m3", "material you", "dynamic color", "wallpaper", "style") {
                 SettingsRow(
                     icon = SfIcons.Apps,
                     title = designStyleTitle,
@@ -3956,6 +3956,35 @@ internal fun SettingsRow(
     val rowTokens = LocalDesignTokens.current
     val material = rowTokens.isMaterialYou
     val scheme = MaterialTheme.colorScheme
+    if (material && badge == null && value == null) {
+        val support: (@Composable () -> Unit)? = when {
+            subtitleContent != null -> subtitleContent
+            subtitle != null -> { { Text(subtitle, maxLines = 5, overflow = TextOverflow.Ellipsis) } }
+            else -> null
+        }
+        val start: (@Composable () -> Unit)? = when {
+            iconContent != null -> iconContent
+            iconPainter != null -> { { Icon(iconPainter, contentDescription = null) } }
+            icon != null -> { { Icon(icon, contentDescription = null) } }
+            else -> null
+        }
+        val end: (@Composable () -> Unit)? = when {
+            trailing != null -> trailing
+            onClick != null -> { { Chevron() } }
+            else -> null
+        }
+        androidx.compose.material3.ListItem(
+            modifier = modifier.fillMaxWidth()
+                .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
+                .alpha(if (enabled) 1f else 0.45f),
+            headlineContent = { Text(title, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis) },
+            supportingContent = support,
+            leadingContent = start,
+            trailingContent = end,
+            colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+        return
+    }
     val tile = if (rowTokens.isBrutalist) rowTokens.brutalistCardFillAt(3, scheme.background) else scheme.surface
     val iconTint = when {
         rowTokens.isBrutalist -> rowTokens.brutalistOnAccent(tile)

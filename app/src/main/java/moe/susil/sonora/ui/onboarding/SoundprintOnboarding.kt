@@ -1187,7 +1187,7 @@ private fun AppearancePage(name: String, taste: MusicTaste, reduce: Boolean, act
             val option = styles[index]
             val brutal = option == DesignStyle.BRUTALIST
             val material = option == DesignStyle.MATERIAL_YOU
-            val shape = RoundedCornerShape(if (brutal) 0.dp else if (material) 32.dp else 18.dp)
+            val shape = RoundedCornerShape(if (brutal) 0.dp else if (material) 12.dp else 18.dp)
             val ink = if (material) colors.onSecondaryContainer else colors.onSurface
             val surface by androidx.compose.animation.animateColorAsState(
                 if (material) colors.secondaryContainer else colors.surfaceContainer,

@@ -1,7 +1,6 @@
 package moe.susil.sonora.ui.theme
 
 import android.os.Build
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -19,8 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -106,22 +103,5 @@ internal fun rememberMaterialYouPalette(): MaterialYouPalette {
     }
 }
 
-internal val MaterialYouShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp),
-)
-
-private val materialType = Typography()
-internal val MaterialYouTypography = materialType.copy(
-    displayLarge = materialType.displayLarge.copy(fontWeight = FontWeight.SemiBold),
-    displayMedium = materialType.displayMedium.copy(fontWeight = FontWeight.SemiBold),
-    headlineLarge = materialType.headlineLarge.copy(fontWeight = FontWeight.SemiBold),
-    headlineMedium = materialType.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-    headlineSmall = materialType.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-    titleLarge = materialType.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-    titleMedium = materialType.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-    labelLarge = materialType.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-)
+internal val MaterialYouShapes = Shapes()
+internal val MaterialYouTypography = Typography()

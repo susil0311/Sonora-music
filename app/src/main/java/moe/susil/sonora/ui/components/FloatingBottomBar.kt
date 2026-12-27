@@ -215,7 +215,7 @@ fun FloatingBottomBar(
     val currentSelectedIndex by rememberUpdatedState(selectedIndex)
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
-    val gapPx = with(density) { 6.dp.toPx() }
+    val gapPx = if (tokens.isMaterialYou) 0f else with(density) { 6.dp.toPx() }
     val n = tabs.size
 
     // With weight(1f) + spacedBy(gap):
@@ -235,6 +235,82 @@ fun FloatingBottomBar(
     val currentLastIndex by rememberUpdatedState(tabs.lastIndex)
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
 
+    var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
+
+    LaunchedEffect(selectedIndex) {
+        dragOffset = 0f
+        lastHapticTab = selectedIndex
+    }
+
+    val direction = if (androidx.compose.ui.platform.LocalLayoutDirection.current ==
+        androidx.compose.ui.unit.LayoutDirection.Rtl) -1f else 1f
+    val tabGestures = Modifier
+        .onSizeChanged { rowSize = it }
+        .pointerInput(direction, tokens.isMaterialYou) {
+            // Every drag measures from the tab selected when it starts.
+            // A stale index here measured them all from the tab the bar
+            // first opened on: a drag right of it still landed, while
+            // one to the left clamped back onto it and read as no change.
+            var totalDrag = 0f
+            var dragStartIndex = currentSelectedIndex
+            detectHorizontalDragGestures(
+                onDragStart = {
+                    totalDrag = 0f
+                    dragStartIndex = currentSelectedIndex
+                },
+                onDragCancel = { dragOffset = 0f },
+                onDragEnd = {
+                    val step = currentTabStepPx
+                    if (step > 0f) {
+                        val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
+                            .coerceIn(0f, currentLastIndex.toFloat())
+                        val newIndex = absoluteIndexFloat.roundToInt()
+                        if (newIndex != currentSelectedIndex) {
+                            currentOnTabSelected(newIndex)
+                        }
+                    }
+                    dragOffset = 0f
+                },
+                onHorizontalDrag = { _, delta ->
+                    val step = currentTabStepPx
+                    if (step <= 0f) return@detectHorizontalDragGestures
+                    totalDrag += delta * direction
+                    val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
+                        .coerceIn(0f, currentLastIndex.toFloat())
+                    if (!tokens.isMaterialYou) dragOffset = absoluteIndexFloat * step - currentSelectedIndex * step
+
+                    val approxTab = absoluteIndexFloat.roundToInt()
+                    if (approxTab != lastHapticTab) {
+                        haptics.play(Haptic.Tick)
+                        lastHapticTab = approxTab
+                    }
+                },
+            )
+        }
+
+    if (tokens.isMaterialYou) {
+        androidx.compose.material3.NavigationBar(
+            modifier = modifier.then(tabGestures),
+            windowInsets = floatingBarInsets,
+            containerColor = container,
+            tonalElevation = 0.dp,
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                val active = index == selectedIndex
+                androidx.compose.material3.NavigationBarItem(
+                    selected = active,
+                    onClick = {
+                        if (active) onActiveTabTap() else haptics.play(Haptic.Select)
+                        onTabSelected(index)
+                    },
+                    icon = { Icon(tab.icon, contentDescription = null) },
+                    label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                )
+            }
+        }
+        return
+    }
+
     val pillTargetPx = if (tabStepPx > 0f) {
         selectedIndex * tabStepPx + dragOffset
     } else 0f
@@ -244,13 +320,6 @@ fun FloatingBottomBar(
         animationSpec = glassSpec,
         label = "pillOffset",
     )
-
-    var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
-
-    LaunchedEffect(selectedIndex) {
-        dragOffset = 0f
-        lastHapticTab = selectedIndex
-    }
 
     val effectiveShape = when {
         tokens.isMaterialYou -> tokens.chromeShape
@@ -334,48 +403,7 @@ fun FloatingBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .onSizeChanged { rowSize = it }
-                .pointerInput(Unit) {
-                    // Every drag measures from the tab selected when it starts.
-                    // A stale index here measured them all from the tab the bar
-                    // first opened on: a drag right of it still landed, while
-                    // one to the left clamped back onto it and read as no change.
-                    var totalDrag = 0f
-                    var dragStartIndex = currentSelectedIndex
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            totalDrag = 0f
-                            dragStartIndex = currentSelectedIndex
-                        },
-                        onDragCancel = { dragOffset = 0f },
-                        onDragEnd = {
-                            val step = currentTabStepPx
-                            if (step > 0f) {
-                                val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                    .coerceIn(0f, currentLastIndex.toFloat())
-                                val newIndex = absoluteIndexFloat.roundToInt()
-                                if (newIndex != currentSelectedIndex) {
-                                    currentOnTabSelected(newIndex)
-                                }
-                            }
-                            dragOffset = 0f
-                        },
-                        onHorizontalDrag = { _, delta ->
-                            val step = currentTabStepPx
-                            if (step <= 0f) return@detectHorizontalDragGestures
-                            totalDrag += delta
-                            val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                .coerceIn(0f, currentLastIndex.toFloat())
-                            dragOffset = absoluteIndexFloat * step - currentSelectedIndex * step
-
-                            val approxTab = absoluteIndexFloat.roundToInt()
-                            if (approxTab != lastHapticTab) {
-                                haptics.play(Haptic.Tick)
-                                lastHapticTab = approxTab
-                            }
-                        },
-                    )
-                },
+                .then(tabGestures),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

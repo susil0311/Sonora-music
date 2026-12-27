@@ -80,7 +80,7 @@ fun SearchField(
     val colors = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
     val fieldShape = if (tokens.isMaterialYou) tokens.pillShape else tokens.fieldShape
-    val fieldHeight = (48f * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
+    val fieldHeight = ((if (tokens.isMaterialYou) 56f else 48f) * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
     val accent = tokens.brandAccent(colors.surface)
     val focusFill = if (tokens.isBrutalist && focused) tokens.brutalistAccentAt(0, colors.background) else androidx.compose.ui.graphics.Color.Transparent
     val focusManager = LocalFocusManager.current

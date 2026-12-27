@@ -104,7 +104,8 @@ private val ACCESSORY_GAP = 8.dp
  */
 @Composable
 fun topBarHeight(): Dp =
-    stableStatusBarInsets().asPaddingValues().calculateTopPadding() + TopBarContentHeight
+    stableStatusBarInsets().asPaddingValues().calculateTopPadding() +
+        if (moe.susil.sonora.ui.theme.LocalDesignTokens.current.isMaterialYou) 64.dp else TopBarContentHeight
 
 /**
  * Where page content should start: clear of the bar, plus [TopBarContentGap].
@@ -125,6 +126,7 @@ fun topBarContentPadding(): Dp = topBarHeight() + TopBarContentGap
  * Page titles belong to the content, never to the navigation chrome.
  */
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun FrostedTopBar(
     modifier: Modifier = Modifier,
     /** Leaves the whole bar transparent so the page's own top gradient is the backdrop. */
@@ -148,6 +150,31 @@ fun FrostedTopBar(
     leadingBrand: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {},
 ) {
+    if (moe.susil.sonora.ui.theme.LocalDesignTokens.current.isMaterialYou) {
+        val overlay = onBack == null && accessory == null && leadingBrand == null
+        Column(modifier.fillMaxWidth()) {
+            androidx.compose.material3.TopAppBar(
+                windowInsets = stableStatusBarInsets(),
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = if (overlay) Color.Transparent else MaterialTheme.colorScheme.surface,
+                ),
+                navigationIcon = {
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(SfIcons.ArrowBack, contentDescription = stringResource(R.string.back))
+                        }
+                    }
+                },
+                title = {
+                    if (accessory != null) AccessoryPill(content = accessory)
+                    else if (onBack == null) leadingBrand?.invoke()
+                },
+                actions = { actions() },
+            )
+            RefreshPuck(refreshing, pullFraction)
+        }
+        return
+    }
     val reduceDynamicBlur = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
         AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
     )
@@ -413,13 +440,14 @@ private fun ActionsRow(modifier: Modifier, content: @Composable () -> Unit) {
  */
 @Composable
 private fun AccessoryPill(content: @Composable () -> Unit) {
-    val shape = remember { SquirclePillShape() }
+    val material = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isMaterialYou
+    val shape = if (material) androidx.compose.foundation.shape.CircleShape else remember { SquirclePillShape() }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(TOP_CONTROL_SIZE)
+            .height(if (material) 56.dp else TOP_CONTROL_SIZE)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(if (material) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceVariant),
     ) {
         CompositionLocalProvider(LocalSearchFieldOnSurface provides true, content = content)
     }

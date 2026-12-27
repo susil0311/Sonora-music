@@ -729,7 +729,7 @@ private fun TopResultCard(
                 }
                 .clip(cardShape)
                 .background(if (tokens.isBrutalist) colors.surface else colors.surfaceContainerLow)
-                .then(if (tokens.isBrutalist) Modifier else Modifier.drawWithCache {
+                .then(if (tokens.isBrutalist || tokens.isMaterialYou) Modifier else Modifier.drawWithCache {
                     val tint = if (isCurrent) colors.primary else colors.tertiary
                     val wash = Brush.linearGradient(listOf(tint.copy(alpha = .13f), Color.Transparent))
                     onDrawBehind { drawRect(wash) }
@@ -739,6 +739,7 @@ private fun TopResultCard(
                     color = when {
                         tokens.isBrutalist -> colors.outline
                         isCurrent -> colors.primary
+                        tokens.isMaterialYou -> Color.Transparent
                         else -> colors.outlineVariant.copy(alpha = .65f)
                     },
                     shape = cardShape,

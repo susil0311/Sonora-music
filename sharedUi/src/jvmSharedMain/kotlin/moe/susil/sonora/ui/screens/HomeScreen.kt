@@ -515,14 +515,20 @@ private fun HomeChipRow(
 @Composable
 private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: () -> Unit) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    if (tokens.isMaterialYou) {
+        androidx.compose.material3.FilterChip(
+            selected = selected,
+            onClick = onClick,
+            label = { Text(title, maxLines = 1) },
+        )
+        return
+    }
     val colors = MaterialTheme.colorScheme
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
-    val chipShape = if (tokens.isMaterialYou) tokens.pillShape else tokens.fieldShape
+    val chipShape = tokens.fieldShape
     val chipAccent = tokens.brutalistAccentAt(index, colors.background)
     val fill by animateColorAsState(
         when {
-            selected && tokens.isMaterialYou -> colors.primary
-            tokens.isMaterialYou -> colors.surfaceContainerHigh
             selected && tokens.isBrutalist -> chipAccent
             selected -> colors.primary
             tokens.isBrutalist -> colors.surface
@@ -533,7 +539,6 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
     )
     val label by animateColorAsState(
         when {
-            selected && tokens.isMaterialYou -> colors.onPrimary
             selected && tokens.isBrutalist -> tokens.brutalistOnAccent(chipAccent)
             selected -> colors.onPrimary
             else -> colors.onSurface
@@ -542,7 +547,6 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
         label = "chipLabel",
     )
     val chipBorderColor = when {
-        tokens.isMaterialYou -> Color.Transparent
         tokens.isBrutalist -> colors.outline
         selected -> Color.Transparent
         else -> colors.outlineVariant.copy(alpha = 0.45f)
@@ -575,7 +579,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
                         )
                     } else mod.pressScale(interaction, targetScale = 0.97f)
                 }
-                .heightIn(min = if (tokens.isMaterialYou || tokens.isBrutalist) 38.dp else 32.dp)
+                .heightIn(min = if (tokens.isBrutalist) 38.dp else 32.dp)
                 .clip(chipShape)
                 .background(fill)
                 .border(tokens.borderWidth, chipBorderColor, chipShape)
@@ -583,7 +587,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (selected && !tokens.isMaterialYou) {
+            if (selected) {
                 // The selected dot always uses the foreground of its actual fill.
                 Box(Modifier.size(7.dp).background(label, if (tokens.isBrutalist) chipShape else CircleShape))
             }

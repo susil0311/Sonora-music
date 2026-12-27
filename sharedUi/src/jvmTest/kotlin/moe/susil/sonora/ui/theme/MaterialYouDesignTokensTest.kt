@@ -11,10 +11,13 @@ class MaterialYouDesignTokensTest {
     @Test
     fun materialSurfaceHierarchy() {
         val tokens = MaterialYouDesignTokens
-        assertEquals(12.dp, tokens.thumbnailRadius)
-        assertEquals(20.dp, tokens.artworkRadius)
-        assertEquals(24.dp, tokens.chromeRadius)
-        assertEquals(32.dp, tokens.sheetRadius)
+        assertEquals(8.dp, tokens.thumbnailRadius)
+        assertEquals(16.dp, tokens.artworkRadius)
+        assertEquals(16.dp, tokens.chromeRadius)
+        assertEquals(28.dp, tokens.sheetRadius)
+        assertEquals(12.dp, tokens.cardRadius)
+        assertEquals(12.dp, tokens.fieldRadius)
+        assertEquals("Material 3", tokens.style.label)
         assertTrue(tokens.disableBlur)
     }
 
