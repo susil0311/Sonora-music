@@ -61,7 +61,7 @@ object TopPicks {
      */
     private const val ARTIST_POOL = 15
 
-    const val CACHE_VERSION = 3
+    const val CACHE_VERSION = 4
     private const val READY_QUEUE_SIZE = 40
     private const val KNOWN_RECORDINGS = 500
     private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")
@@ -404,7 +404,8 @@ object TopPicks {
             }
         }
         fun card(kind: TopPickKind, songs: List<Song>): TopPick? {
-            val anchor = if (kind == TopPickKind.FAVOURITES) 12 else 0
+            // Preserve the strongest matches when the pool exceeds one queue.
+            val anchor = if (kind == TopPickKind.FAVOURITES) 12 else 8
             val pool = songs.take(anchor) + songs.drop(anchor).shuffled(random).take(READY_QUEUE_SIZE - anchor)
             val tracks = QueueBuilder.spreadArtists(pool.shuffled(random))
             if (tracks.isEmpty()) return null
@@ -422,7 +423,20 @@ object TopPicks {
         }
         val favourites = unique(anchors + local.songs + local.likedSongs + historyFavourites + local.olderSongs)
         val liked = QueueBuilder.RecordingIndex(local.likedSongs)
-        val rediscover = heard.filterNot(recent::contains).sortedByDescending(liked::contains)
+        // Rediscovery should reflect repeat listening without turning every slot
+        // into the same artist. Reserve a first pass for different channels.
+        val counts = history.groupingBy { it.videoId }.eachCount()
+        val ranked = heard.filterNot(recent::contains).shuffled(random).sortedByDescending { song ->
+            val artistWeight = song.artists.maxOfOrNull { it.browseId?.let { id -> local.artistPlays[id] } ?: 0 }
+                ?: song.artistId?.let { local.artistPlays[it] } ?: 0
+            (if (liked.contains(song)) 16 else 0) + (counts[song.videoId] ?: 0).coerceAtMost(8) * 2 +
+                artistWeight.coerceIn(0, 12)
+        }
+        val channels = hashSetOf<String>()
+        val (first, repeats) = ranked.partition { song ->
+            channels.add(song.artistId ?: song.artists.firstOrNull()?.browseId ?: song.artist.trim().lowercase())
+        }
+        val rediscover = first + repeats
         return listOfNotNull(
             card(TopPickKind.FAVOURITES, favourites),
             card(TopPickKind.REDISCOVER, rediscover),

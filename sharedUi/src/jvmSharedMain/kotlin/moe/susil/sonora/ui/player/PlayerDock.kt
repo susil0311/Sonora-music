@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -37,6 +38,25 @@ class PlayerDock {
      * on every scroll that folds it, and working out a screen position for each
      * of those frames would be paid for by a player that isn't open.
      */
+    private var albumArt by mutableStateOf<LayoutCoordinates?>(null)
+    private var albumCorner by mutableStateOf(0.dp)
+
+    fun reportAlbumArt(coordinates: LayoutCoordinates, corner: Dp) {
+        albumArt = coordinates
+        albumCorner = corner
+    }
+
+    fun releaseAlbumArt(coordinates: LayoutCoordinates) {
+        if (albumArt === coordinates) albumArt = null
+    }
+
+    // Never fly to a partially scrolled, clipped or disposed release cover.
+    private fun visibleAlbum(): LayoutCoordinates? = albumArt?.takeIf {
+        if (!it.isAttached || it.size.width <= 0) return@takeIf false
+        val bounds = it.boundsInWindow()
+        bounds.height >= it.size.height - 1f && bounds.width >= it.size.width - 1f
+    }
+
     private var miniArt by mutableStateOf<LayoutCoordinates?>(null)
     private var miniArtCorner by mutableStateOf(8.dp)
 
@@ -79,7 +99,7 @@ class PlayerDock {
      * and the artwork landed on a cover a fifth bigger than the one on screen.
      */
     internal fun miniArtOnScreen(): Rect? {
-        val coordinates = miniArt?.takeIf { it.isAttached } ?: return null
+        val coordinates = visibleAlbum() ?: miniArt?.takeIf { it.isAttached } ?: return null
         val size = coordinates.size.toSize()
         val start = coordinates.localToScreen(Offset.Zero)
         val end = coordinates.localToScreen(Offset(size.width, size.height))
@@ -87,7 +107,7 @@ class PlayerDock {
         return Rect(start, end).takeIf { !it.isEmpty && it.width.isFinite() && it.height.isFinite() }
     }
 
-    internal fun miniArtCorner(): Dp = miniArtCorner
+    internal fun miniArtCorner(): Dp = if (visibleAlbum() != null) albumCorner else miniArtCorner
 
     /** The sheet's offset this frame, or null with no sheet laid out. */
     internal fun offset(): Float? = sheetOffset?.invoke()?.takeUnless { it.isNaN() }

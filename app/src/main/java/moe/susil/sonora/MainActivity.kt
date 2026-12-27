@@ -3760,6 +3760,9 @@ private fun SonoraApp(
         ) {
             val navSlideDir = if (androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
             Box(Modifier.weight(1f).fillMaxHeight()) {
+                moe.susil.sonora.ui.screens.ReleaseTransitionHost(
+                    enabled = !reducePlayerMotion && !lightweightMotion,
+                ) {
                 AnimatedContent(
                     // Whatever is on top of the back stack — see [AppNavigator].
                     targetState = when {
@@ -4895,10 +4898,19 @@ private fun SonoraApp(
                     val stateKey = if (destination is AppDestination.Tab && destination.index == TAB_EXPLORE) {
                         selectedMoodGenre?.let { "$key:${it.browseId}" } ?: key
                     } else key
-                    CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
+                    CompositionLocalProvider(
+                        LocalPlayingBarsMotion provides barsMotion,
+                        moe.susil.sonora.ui.screens.LocalReleasePage provides this,
+                        moe.susil.sonora.ui.screens.LocalAlbumDock provides activeDock.takeIf {
+                            !lightweightMotion && destination is AppDestination.Release &&
+                                visibleEntry == null && detail?.browseId == destination.browseId
+                        },
+                    ) {
                         if (destination !is AppDestination.Tab) pageKeysSeen += key
                         pageStates.SaveableStateProvider(stateKey, pageContent)
                     }
+                }
+
                 }
 
                 // The top-bar footprint is transparent on every page so the

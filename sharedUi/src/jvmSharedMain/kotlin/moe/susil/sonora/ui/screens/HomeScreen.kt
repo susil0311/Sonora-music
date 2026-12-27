@@ -1626,11 +1626,15 @@ internal fun ShelfCard(
     val scheme = MaterialTheme.colorScheme
     val artShape = if (tokens.isBrutalist || tokens.isMaterialYou) tokens.artworkShape else RoundedCornerShape(MidnightTokens.artworkRadius)
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    // A release can appear on several shelves. Pair only the tapped copy.
+    val coverSource = rememberSaveable { java.util.UUID.randomUUID().toString() }
+    val coverId = item.browseId?.takeIf { item.videoId == null && !item.thumbnailUrl.isNullOrBlank() }
+    val openCover = rememberCoverTap(coverId, coverSource, onClick)
     Column(
         modifier = modifier
             .pressScale(interaction)
             .longPressMenuClickable(
-                onClick = onClick,
+                onClick = openCover,
                 onLongClick = onLongPress,
                 interactionSource = interaction,
             )
@@ -1670,6 +1674,7 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
+                        .releaseCover(coverId, coverSource)
                         .let { mod ->
                             if (tokens.isBrutalist) {
                                 mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(scheme.background), tokens.artworkRadius)

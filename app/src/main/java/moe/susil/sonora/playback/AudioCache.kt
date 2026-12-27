@@ -182,7 +182,7 @@ object AudioCache {
 
     // Resolve only the next URL early, after the current track is audible.
     // Keep actual preloading at the longer grace period to protect its buffer.
-    private const val NEXT_URL_WARM_DELAY_MS = 2_000L
+    private const val BUFFER_RECHECK_MS = 750L
 
     /** How long to leave the player alone with an entry before trying again. */
     private const val RETRY_DELAY_MS = 5_000L
@@ -1455,7 +1455,7 @@ object AudioCache {
             // fetching a second copy of a file the listener deliberately saved,
             // then cache it under a key playback is never going to ask for —
             // it plays the download instead. See [Song.toMediaItem].
-            .filter { it !in Downloads.saved.value }
+            .filter { it !in Downloads.saved.value }.distinct()
         // With substitution possible, only the *bytes* half drops out. Read-
         // ahead builds its own spec below from an id alone and carries none of
         // the title and artist a substitution is matched on — so it resolves
@@ -1485,8 +1485,10 @@ object AudioCache {
             scope.launch {
                 // Warm the immediate next YouTube URL early without pinning
                 // an optional source or spending the current song's buffer.
-                val nextUrlWarm = launch(TrackLog.about(next)) {
-                    delay(NEXT_URL_WARM_DELAY_MS)
+                val nextUrlWarm = launch(TrackLog.about(next)) warmUrl@{
+                    delay(upcomingWarmDelayMs(AppSettings.meteredConnection.value,
+                        SmartTrackBuffer.holdsBandwidthForCurrentTrack()))
+                    if (AppSettings.runtimeResourcePressure.value || isOffline()) return@warmUrl
                     if (!substitutable || !StreamChoice.isSubstitute(next)) {
                         runCatching { StreamResolver.resolve(next) }
                             .onFailure {
@@ -1504,6 +1506,12 @@ object AudioCache {
                 if (cacheBytes) {
                     launch(TrackLog.about(next)) {
                         delay(PREFETCH_DELAY_MS)
+                        var retries = 4
+                        while (SmartTrackBuffer.holdsBandwidthForCurrentTrack()) {
+                            if (retries-- <= 0 || AppSettings.runtimeResourcePressure.value || isOffline()) return@launch
+                            delay(BUFFER_RECHECK_MS)
+                        }
+                        if (AppSettings.runtimeResourcePressure.value || isOffline()) return@launch
                         fetch(next, 0, PRELOAD_BYTES)
                         // Keep the next opening on mobile data, but do not speculatively
                         // download its entire file. Recheck inside every full-file pass.
@@ -1513,6 +1521,8 @@ object AudioCache {
                 launch {
                     delay(PREFETCH_DELAY_MS)
                     nextUrlWarm.join()
+                    if (AppSettings.meteredConnection.value != false || AppSettings.runtimeResourcePressure.value ||
+                        SmartTrackBuffer.holdsBandwidthForCurrentTrack()) return@launch
                     for (id in videoIds.take(QUEUE_LOOKAHEAD + 1).drop(1)) {
                         // The immediate next URL has its own earlier warm-up.
                         if (substitutable && StreamChoice.isSubstitute(id)) continue

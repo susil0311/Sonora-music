@@ -189,6 +189,7 @@ class PartySync(
 
     /** Consecutive over-limit readings. See the drift branch of [reconcile]. */
     private var driftStrikes = 0
+    private var driftAhead = false
 
     /** When the player may next be seeked for drift, having just been. */
     private var driftCooldownUntilMs = 0L
@@ -718,6 +719,7 @@ class PartySync(
             lastTrackId = track.videoId
             lastIsPlaying = target.isPlaying
 
+            if (isPlaybackAnchorChanged) driftStrikes = 0
             if (isPlaybackAnchorChanged && abs(drift) > ALIGN_TOLERANCE_MS) {
                 Log.i(TAG, "aligning ${drift}ms onto party control ${target.seq}")
                 clearNearbyCorrection()
@@ -746,6 +748,9 @@ class PartySync(
         // alone long enough to settle and show what it is really doing.
         val now = SystemClock.elapsedRealtime()
         if (now < driftCooldownUntilMs) return
+        // Alternating early/late samples indicate jitter, not sustained drift.
+        if (driftAhead != (drift > 0)) driftStrikes = 0
+        driftAhead = drift > 0
         if (++driftStrikes < DRIFT_STRIKES) return
         Log.i(TAG, "correcting ${drift}ms of drift against the party")
         driftStrikes = 0

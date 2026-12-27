@@ -119,6 +119,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
@@ -670,6 +673,10 @@ fun DetailScreen(
                 } else {
                     ReleaseHeader(
                         page = artPage,
+                        playingAlbum = remember(songs, currentSong?.videoId, page.type) {
+                            page.type == BrowseType.ALBUM && currentSong != null &&
+                                songs.any { it.videoId == currentSong.videoId }
+                        },
                         canPlay = playable.isNotEmpty(),
                         motion = !reduced && !lightweightMotion,
                         palette = palette,
@@ -1099,6 +1106,7 @@ fun DetailScreen(
  */
 @Composable
 private fun ReleaseHeader(
+    playingAlbum: Boolean,
     motion: Boolean,
     canPlay: Boolean,
     page: DetailPage,
@@ -1130,6 +1138,11 @@ private fun ReleaseHeader(
     // to the page's width it would only tint the top of the screen.
     val bleed = fullBleed && page.thumbnailUrl != null && !artFailed
     var loaded by remember(page.thumbnailUrl) { mutableStateOf(false) }
+    val dock = LocalAlbumDock.current?.takeIf { playingAlbum && loaded && !bleed && !artFailed }
+    val position = remember(dock) { arrayOfNulls<LayoutCoordinates>(1) }
+    DisposableEffect(dock) {
+        onDispose { position[0]?.let { dock?.releaseAlbumArt(it) } }
+    }
     val sleeveAlpha = animateFloatAsState(
         targetValue = if (loaded) 1f else 0f,
         animationSpec = if (motion && loaded) tween(180) else androidx.compose.animation.core.snap(),
@@ -1155,7 +1168,8 @@ private fun ReleaseHeader(
                         val height = (placeable.height - FULL_BLEED_TITLE_OVERLAP.roundToPx()).coerceAtLeast(0)
                         layout(placeable.width, height) { placeable.place(0, 0) }
                     }
-                    .aspectRatio(1f),
+                    .aspectRatio(1f)
+                    .releaseCover(page.browseId),
             ) {
                 var canvasCover by remember(canvas) { mutableStateOf(0f) }
                 AsyncImage(
@@ -1209,6 +1223,11 @@ private fun ReleaseHeader(
         } else Box(
             Modifier
                 .size(sleeveSize)
+                .releaseCover(page.browseId)
+                .then(if (dock == null) Modifier else Modifier.onGloballyPositioned {
+                    position[0] = it
+                    dock.reportAlbumArt(it, MidnightTokens.artworkRadius)
+                })
                 .shadow(SLEEVE_SHADOW, SLEEVE_SHAPE)
                 .clip(SLEEVE_SHAPE)
                 .background(palette.elevated)

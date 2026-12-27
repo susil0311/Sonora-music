@@ -14,6 +14,20 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class TopPicksTest {
+    @Test
+    fun rediscoveryKeepsStrongMatchesInLargePools() {
+        val favourite = song("Old favourite", ArtistRef("Known", "UCknown"), "abcdefghijk")
+        val others = (1..75).map {
+            song("Track $it", ArtistRef("Other $it", "UCartist$it"), it.toString().padStart(11, '0'))
+        }
+        val taste = TopPicks.LocalTaste(olderSongs = others + favourite, artistPlays = mapOf("UCknown" to 80))
+        repeat(8) { seed ->
+            val pick = TopPicks.familiarPicks(taste, emptyList(), Random(seed))
+                .first { it.kind == TopPickKind.REDISCOVER }
+            assertTrue(pick.tracks.any { it.videoId == favourite.videoId })
+        }
+    }
+
 
     private fun song(title: String, artist: ArtistRef, id: String = "v-$title") = Song(
         videoId = id,

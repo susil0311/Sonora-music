@@ -38,7 +38,8 @@ internal object PlaybackStartupWarmup {
             try {
                 // Respect source preference, files and remote playback.
                 // A fully cached song does not need any network request.
-                if (ListenTogether.state.value.inParty || CastController.state.value.casting ||
+                if (moe.susil.sonora.data.settings.AppSettings.runtimeResourcePressure.value ||
+                    ListenTogether.state.value.inParty || CastController.state.value.casting ||
                     DirectSourceGate.isActive() || SourceResolver.canSubstituteForYouTube() ||
                     AudioCache.isOffline()
                 ) return@launch

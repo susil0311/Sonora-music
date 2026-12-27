@@ -355,10 +355,11 @@ class PlayerSheetMotion(
         animate(
             initialValue = from,
             targetValue = to,
-            initialVelocity = velocity,
+            // A fast release on a short remaining path must not slam into the end stop.
+            initialVelocity = velocity.coerceIn(-travel * 5f, travel * 5f),
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = if (lightweight) 340f else 240f,
+                stiffness = if (lightweight) 410f else 310f,
                 visibilityThreshold = SLIDE_SETTLED_PX,
             ),
         ) { value, _ ->

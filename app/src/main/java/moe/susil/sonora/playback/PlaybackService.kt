@@ -8242,9 +8242,9 @@ class PlaybackService : MediaLibraryService() {
             .map { it.toSong() }
         // So whatever read-ahead writes for these can be named in the Cached
         // songs folder; its own requests carry nothing but an id.
-        AudioCache.noteSongs(upcomingSongs)
         val request = upcomingSongs.map { it.videoId }
         if (request == preferredPrefetchRequest) return
+        AudioCache.noteSongs(upcomingSongs)
         preferredPrefetchRequest = request
 
         fun warm(songs: List<Song>) {

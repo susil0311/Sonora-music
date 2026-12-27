@@ -14,3 +14,7 @@ internal fun upcomingPrefetchIndices(
         ((current.toLong() + offset + 1) % itemCount).toInt()
     }
 }
+
+/** Unknown connectivity gets the same budget as mobile data. */
+internal fun upcomingWarmDelayMs(metered: Boolean?, buffering: Boolean): Long =
+    if (metered == false && !buffering) 850L else 2_000L

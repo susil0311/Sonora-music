@@ -123,9 +123,9 @@ fun <T : Any> HeldContextMenu(
     val reduceDynamicBlur = blurRequestedOff || lightweightMotion
 
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(open) {
+    LaunchedEffect(open, reduceMotion, systemAnimationsOff) {
         if (open) {
-            if (systemAnimationsOff) {
+            if (systemAnimationsOff || appReduceAnimation) {
                 progress.snapTo(1f)
                 return@LaunchedEffect
             }
@@ -136,14 +136,14 @@ fun <T : Any> HeldContextMenu(
                 } else {
                     // Under-damped on purpose: the small overshoot is the "pop"
                     // of the item coming off the page.
-                    spring(dampingRatio = 0.72f, stiffness = 420f)
+                    spring(dampingRatio = 0.86f, stiffness = 510f)
                 },
             )
         } else {
-            if (systemAnimationsOff) progress.snapTo(0f)
+            if (systemAnimationsOff || appReduceAnimation) progress.snapTo(0f)
             else progress.animateTo(
                 0f,
-                tween(durationMillis = if (reduceMotion) 110 else 230, easing = FastOutSlowInEasing),
+                tween(durationMillis = if (reduceMotion) 90 else 175, easing = FastOutSlowInEasing),
             )
             last = null
         }

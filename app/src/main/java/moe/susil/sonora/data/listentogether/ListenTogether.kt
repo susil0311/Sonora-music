@@ -1472,6 +1472,7 @@ object ListenTogether {
      */
     private suspend fun runSocketLoop() {
         var backoffMs = 1_000L
+        var stableSince = 0L
         while (currentScopeActive()) {
             val code = _state.value.code ?: return
             val held = token ?: return
@@ -1522,7 +1523,7 @@ object ListenTogether {
                             if (type == "welcome" && state.value.canSyncPlayback) {
                                 welcomed = true
                                 lastPong = SystemClock.elapsedRealtime()
-                                backoffMs = 1_000L
+                                stableSince = lastPong
                             }
                             if (type == "bye") break
                         }
@@ -1558,7 +1559,12 @@ object ListenTogether {
             // Jittered, or every client that lost the socket in the same outage
             // retries at the same instants and a recovering server is hit by the
             // whole crowd at once.
-            val pause = backoffMs / 2 + Random.nextLong(backoffMs + 1)
+            // A stable room gets one quick retry. A server repeatedly accepting then
+            // dropping connections must still back off instead of spinning.
+            val stable = welcomed && SystemClock.elapsedRealtime() - stableSince >= 15_000L
+            if (stable) backoffMs = 1_000L
+            val pause = if (stable) Random.nextLong(250L, 650L)
+                else backoffMs / 2 + Random.nextLong(backoffMs + 1)
             val online = kotlinx.coroutines.withTimeoutOrNull(pause) { networkReturned.receive() }
             backoffMs = if (online != null) 1_000L else (backoffMs * 2).coerceAtMost(30_000L)
         }
