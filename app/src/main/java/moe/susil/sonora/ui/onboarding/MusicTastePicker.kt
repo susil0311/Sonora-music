@@ -242,22 +242,9 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
         if (!selected && taste.artists.size >= MusicTastePreferences.MAX_ARTISTS) return
         haptics.play(Haptic.Select)
         MusicTastePreferences.toggle(artist)
-        if (!selected) {
-            query = ""
-            focus.clearFocus()
-            previousFilterKey = "picked"
-        }
+        // Keep the current results and viewport while picking multiple artists.
     }
 
-    LaunchedEffect(anchor?.id) {
-        if (previousFilterKey == "picked" && enabled) {
-            gridState.scrollToItem(0)
-            previousFilterKey = filterKey
-        }
-    }
-    val recommendations = if (input.isEmpty() && taste.artists.size < MusicTastePreferences.MAX_ARTISTS)
-        related.filter { candidate -> taste.artists.none { it.id == candidate.id } }
-    else emptyList()
     val suggestedArtists = wovenArtists(languagesInView.map { language ->
         (suggestions[language] as? LanguageArtists.Ready)?.artists.orEmpty()
     })
@@ -266,7 +253,13 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
     val searching = input.isNotEmpty()
     val visible = if (searching) {
         if (completedQuery == input && !loading && !error) results else emptyList()
-    } else suggestedArtists.filterNot { a -> recommendations.any { it.id == a.id } }
+    } else suggestedArtists
+    // Deduplicate the footer, never remove or reorder tiles in the main grid.
+    val recommendations = if (!searching && taste.artists.size < MusicTastePreferences.MAX_ARTISTS) {
+        val excluded = suggestedArtists.mapTo(mutableSetOf()) { it.id }
+        taste.artists.mapTo(excluded) { it.id }
+        related.filterNot { it.id in excluded }
+    } else emptyList()
     val title = if (showHeading) voiceText(VoiceLine.TASTE_ARTISTS_TITLE,
         stringResource(R.string.taste_artists_title)) else null
 
@@ -288,10 +281,16 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
             )
-            if (taste.artists.isNotEmpty() && showSelected) {
-                Text(stringResource(R.string.taste_artist_count, taste.artists.size, MusicTastePreferences.MAX_ARTISTS),
-                    color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (showSelected) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    item {
+                        Text(stringResource(R.string.taste_artist_count, taste.artists.size, MusicTastePreferences.MAX_ARTISTS),
+                            color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                    }
                     rowItems(taste.artists, key = { it.id }) { artist ->
                         InputChip(selected = true, enabled = enabled, onClick = { toggle(artist) },
                             shape = tokens.fieldShape, label = {
@@ -345,15 +344,6 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                     }
                 }
 
-                if (anchor != null && recommendations.isNotEmpty()) {
-                    item(key = "related-title", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(stringResource(R.string.taste_related_to, anchor.name),
-                            style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-                    }
-                    gridItems(recommendations, key = { "related:${it.id}" }) { artist ->
-                        ArtistTile(artist, portraits, portraitPermits, false, enabled) { toggle(artist) }
-                    }
-                }
                 if (!searching && languages.isNotEmpty()) {
                     item(key = "suggestions-heading", span = { GridItemSpan(maxLineSpan) }) {
                         Text(stringResource(R.string.taste_suggested_artists),
@@ -378,6 +368,15 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                     val selected = taste.artists.any { it.id == artist.id }
                     ArtistTile(artist, portraits, portraitPermits, selected, enabled && (selected || taste.artists.size < MusicTastePreferences.MAX_ARTISTS)) {
                         toggle(artist)
+                    }
+                }
+                if (anchor != null && recommendations.isNotEmpty()) {
+                    item(key = "related-title", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(R.string.taste_related_to, anchor.name),
+                            style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+                    }
+                    gridItems(recommendations, key = { "related:${it.id}" }) { artist ->
+                        ArtistTile(artist, portraits, portraitPermits, false, enabled) { toggle(artist) }
                     }
                 }
                 if (!searching && suggestionFailed) {
