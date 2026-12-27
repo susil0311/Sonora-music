@@ -501,8 +501,8 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
             return mode to pending
         }
 
-        fun MediaItem.queueSong(): Song {
-            val song = toSong()
+        fun Song.withQueueTierOverride(): Song {
+            val song = this
             val override = song.queueEntryId?.let { queueTierOverrides[song.videoId to it] }
             return if (override == null) song else song.copy(queueTier = override)
         }
@@ -518,10 +518,10 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
                 currentSongSnapshot = item?.toSong()
             }
             if (rebuildQueue) {
-                queueSnapshot = List(player.mediaItemCount) { player.getMediaItemAt(it).queueSong() }
+                queueSnapshot = List(player.mediaItemCount) { player.getMediaItemAt(it).toSong().withQueueTierOverride() }
             } else if (refreshCurrentQueueItem && item != null) {
                 if (index in queueSnapshot.indices) {
-                    val updated = item.queueSong()
+                    val updated = (currentSongSnapshot ?: item.toSong()).withQueueTierOverride()
                     if (updated != queueSnapshot[index]) {
                         queueSnapshot = queueSnapshot.toMutableList().also { it[index] = updated }
                     }
@@ -767,7 +767,7 @@ private const val EXTRA_FROM_AUTOPLAY = "sonora.fromAutoplay"
 private const val EXTRA_RADIO_NAME = "sonora.radioName"
 
 /** @see Song.playbackSource */
-private const val EXTRA_PLAYBACK_SOURCE = "sonora.playbackSource"
+internal const val EXTRA_PLAYBACK_SOURCE = "sonora.playbackSource"
 private const val EXTRA_PLAYBACK_SOURCE_TYPE = "sonora.playbackSourceType"
 private const val EXTRA_PLAYBACK_SOURCE_ID = "sonora.playbackSourceId"
 

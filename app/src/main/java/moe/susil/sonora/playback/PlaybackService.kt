@@ -1291,6 +1291,7 @@ class PlaybackService : MediaLibraryService() {
     /** The song [serviceLyrics] belong to: the previous track's lines never time against the next one. */
     private var serviceLyricsFor: String? = null
     private var lastPublishedSubtitle: String? = null
+    private var lastSubtitleMetadata: MediaMetadata? = null
     private var lyricsTickerJob: Job? = null
 
     /**
@@ -2987,6 +2988,7 @@ class PlaybackService : MediaLibraryService() {
             withContext(Dispatchers.Main) {
                 if (connected == inCar) return@withContext
                 inCar = connected
+                startLyricsTicker()
                 // The car's buttons, and the plain artist line in place of lyrics; see updateLyricSubtitle.
                 refreshCustomLayouts()
                 updateLyricSubtitle()
@@ -10242,7 +10244,8 @@ class PlaybackService : MediaLibraryService() {
             serviceLyricsFor = null
         }
         val trackDurationMs = (player?.duration ?: 0L).takeIf { it > 0 } ?: 0L
-        if (player?.isPlaying == true) startLyricsTicker()
+        startLyricsTicker()
+        updateLyricSubtitle()
 
         serviceLyricsJob = scope.launch(Dispatchers.IO) {
             val localUri = currentSong.localUri
@@ -10265,10 +10268,11 @@ class PlaybackService : MediaLibraryService() {
             }
             withContext(Dispatchers.Main) {
                 if (!AppSettings.syncedLyrics.value ||
-                    player?.currentMediaItem?.toSong()?.videoId != currentSong.videoId
+                    player?.currentMediaItem?.mediaId != currentSong.videoId
                 ) return@withContext
                 serviceLyrics = lines
                 serviceLyricsFor = currentSong.videoId
+                startLyricsTicker()
                 // Paused too: a track chosen while paused shows its own first line now, not on Play.
                 updateLyricSubtitle()
             }
@@ -10276,7 +10280,15 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun startLyricsTicker() {
-        if (!AppSettings.syncedLyrics.value || player?.isPlaying != true) return
+        // Track changes, provider results and car connection changes refresh
+        // metadata directly. Only a visible timed line needs periodic work.
+        if (!AppSettings.syncedLyrics.value || player?.isPlaying != true ||
+            inCar || serviceLyrics.isNullOrEmpty()
+        ) {
+            lyricsTickerJob?.cancel()
+            lyricsTickerJob = null
+            return
+        }
         if (lyricsTickerJob?.isActive == true) return
         lyricsTickerJob = scope.launch(Dispatchers.Main) {
             while (isActive) {
@@ -10294,9 +10306,8 @@ class PlaybackService : MediaLibraryService() {
 
     private fun updateLyricSubtitle() {
         val exoPlayer = player ?: return
-        val currentSong = exoPlayer.currentMediaItem?.toSong() ?: return
-        val lines = serviceLyrics?.takeIf { serviceLyricsFor == currentSong.videoId }
-        val pos = exoPlayer.currentPosition
+        val item = exoPlayer.currentMediaItem ?: return
+        val lines = serviceLyrics?.takeIf { serviceLyricsFor == item.mediaId }
         // Not while a car is connected. Each line is a fresh now-playing update, every
         // couple of seconds, and Android Auto redraws Now Playing and its queue on each
         // one: a driver scrolling the queue was thrown back to the top. Lyrics streaming
@@ -10304,21 +10315,25 @@ class PlaybackService : MediaLibraryService() {
         // The lock screen and notification read the same session, so they show the artist
         // too while a car is connected, and the lyric line again once it's gone.
         val subtitleText = if (!inCar && lines != null && lines.isNotEmpty() && AppSettings.syncedLyrics.value) {
+            val pos = exoPlayer.currentPosition
             val idx = lines.indexOfLast { it.timeMs <= pos }
             val currentLine = lines.getOrNull(idx)
             if (currentLine != null && !currentLine.isGap && currentLine.text.isNotBlank()) {
                 "♪ ${currentLine.text}"
             } else {
-                currentSong.artist
+                item.mediaMetadata.artist?.toString().orEmpty()
             }
         } else {
-            currentSong.artist
+            item.mediaMetadata.artist?.toString().orEmpty()
         }
 
-        val wanted = MediaMetadata.Builder()
-            .setTitle(currentSong.playbackSource)
+        val source = item.mediaMetadata.extras?.getString(EXTRA_PLAYBACK_SOURCE)
+        val wanted = lastSubtitleMetadata?.takeIf {
+            it.title == source && it.subtitle == subtitleText
+        } ?: MediaMetadata.Builder()
+            .setTitle(source)
             .setSubtitle(subtitleText)
-            .build()
+            .build().also { lastSubtitleMetadata = it }
         // Also when the deck holds something else: each ExoPlayer deck keeps its own playlist
         // metadata, so a crossfade, a Revert or an output rebuild hands the session a stale
         // queue title even when the subtitle (in a car, the artist) hasn't moved.
