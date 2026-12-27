@@ -27,7 +27,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -490,11 +490,20 @@ internal fun AndroidCanvasArtworkPlayer(
         val interval = refreshFrameEveryMs?.coerceAtLeast(100L) ?: return@LaunchedEffect
         if (frameCapturePx <= 0) return@LaunchedEffect
         if (!rendered || !foreground || pausedForTransition || (nowPlaying && !isPlaying)) return@LaunchedEffect
+        var lastSurface: SurfaceTexture? = null
+        var lastTimestamp = Long.MIN_VALUE
         while (isActive) {
             delay(interval)
             val view = textureView ?: continue
-            view.captureAt(frameCapturePx, clipAspect, contentMode, alignPortraitTop)
-                ?.let { reportFrame(it.asImageBitmap()) }
+            val surface = view.surfaceTexture ?: continue
+            val timestamp = runCatching { surface.timestamp }.getOrDefault(0L)
+            // A stalled or held decoder can present the same texture across
+            // many ticks. Don't incur another GPU readback for the same frame.
+            if (surface === lastSurface && timestamp > 0L && timestamp == lastTimestamp) continue
+            val bitmap = view.captureAt(frameCapturePx, clipAspect, contentMode, alignPortraitTop) ?: continue
+            lastSurface = surface
+            lastTimestamp = timestamp
+            reportFrame(bitmap.asImageBitmap())
         }
     }
 
@@ -525,7 +534,7 @@ internal fun AndroidCanvasArtworkPlayer(
         }
     }
 
-    val reducedMotion = if (organicReveal?.allowSpatialMask == true) AppSettings.reduceAnimation.collectAsState() else null
+    val reducedMotion = if (organicReveal?.allowSpatialMask == true) AppSettings.reduceAnimation.collectAsStateWithLifecycle() else null
     val systemMotion = if (organicReveal?.allowSpatialMask == true) rememberCoroutineScope().coroutineContext[MotionDurationScale] else null
     AndroidView(
         factory = { viewContext ->

@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.TextureView
 import android.view.ViewGroup
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -725,9 +726,11 @@ internal fun AndroidMusicVideo(
     LaunchedEffect(rendered) { report(rendered) }
     DisposableEffect(Unit) { onDispose { report(false) } }
 
+    val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val alpha by animateFloatAsState(
         targetValue = if (rendered) 1f else 0f,
-        animationSpec = tween(durationMillis = 320),
+        animationSpec = if (reduceMotion || lightweightMotion || !foreground) snap() else tween(durationMillis = 320),
         label = "musicVideoAlpha",
     )
 

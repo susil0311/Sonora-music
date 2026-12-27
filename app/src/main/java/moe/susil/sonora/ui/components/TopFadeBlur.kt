@@ -89,6 +89,7 @@ fun TopFadeBlur(
     modifier: Modifier = Modifier,
 ) {
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -107,7 +108,7 @@ fun TopFadeBlur(
                 tints = emptyList()
                 blurRadius = BLUR_MAX
                 noiseFactor = 0f
-                if (glassPerformance) inputScale = HazeInputScale.Fixed(0.25f)
+                if (glassPerformance || lightweightMotion) inputScale = HazeInputScale.Fixed(0.25f)
                 progressive = ScrollEdgeProgressive
             },
     )

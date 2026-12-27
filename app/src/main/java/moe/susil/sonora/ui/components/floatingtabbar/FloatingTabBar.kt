@@ -1119,10 +1119,10 @@ private fun Modifier.animateEnterExitAccessory(
 
         this@animateEnterExitAccessory
             .renderInSharedTransitionScopeOverlay()
-            .graphicsLayer(
-                compositingStrategy = CompositingStrategy.ModulateAlpha,
+            .graphicsLayer {
+                compositingStrategy = CompositingStrategy.ModulateAlpha
                 alpha = animatedAlpha
-            )
+            }
     }
 }
 
@@ -1162,8 +1162,24 @@ private fun Modifier.animateEnterExitTab(
         // on a wider and wider sample of empty space. 12 reaches the same nothing
         // over a quarter of the area, and there are six of these running at once
         // in the middle of the fold, over glass that is sampling the screen.
-        val blurRadius = if (LocalDesignTokens.current.disableBlur) 0f
+        val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+        val reducedMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+        val lightweight by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+        val frostOnly by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+        val blurRadius = if (LocalDesignTokens.current.reduceDynamicBlur(reduceBlur) ||
+            reducedMotion || lightweight || frostOnly) 0f
         else with(LocalDensity.current) { 12.dp.toPx() }
+        // A small prebuilt radius ladder avoids allocating a new GPU blur
+        // effect for every glyph and title on every fold-animation frame.
+        // The fade masks the sub-dp step between adjacent radius samples.
+        val steps = 12
+        val blurEffects = remember(blurRadius) {
+            if (blurRadius <= 0f) emptyList()
+            else (1..steps).map { index ->
+                val radius = blurRadius * index / steps
+                BlurEffect(radius, radius)
+            }
+        }
         val animatedBlur by transition.animateFloat(
             transitionSpec = {
                 keyframes {
@@ -1189,8 +1205,8 @@ private fun Modifier.animateEnterExitTab(
             // every tab glyph and every tab label a permanent offscreen buffer to
             // pay for a blur of nothing — on a bar that is on screen the whole
             // time the app is.
-            renderEffect =
-                if (animatedBlur > 0f) BlurEffect(animatedBlur, animatedBlur) else null
+            val step = if (blurRadius > 0f) (animatedBlur / blurRadius * steps).roundToInt().coerceIn(0, steps) else 0
+            renderEffect = blurEffects.getOrNull(step - 1)
         }
     }
 }

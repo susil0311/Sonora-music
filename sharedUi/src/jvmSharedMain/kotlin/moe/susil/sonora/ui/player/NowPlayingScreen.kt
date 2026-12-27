@@ -23,7 +23,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
+import kotlinx.coroutines.Job
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.VectorConverter
@@ -448,10 +451,19 @@ private const val SPOTIFY_CANVAS_RESUME_DELAY_MS = 1_000L
 private const val AUTOMIX_CANVAS_RETIRE_MS = 700
 
 /** [image] filling this scope, centred and cropped as [ContentScale.Crop] would. */
-/** Draws as usual, and keeps what it drew in [layer] for a still taken later. */
-private fun Modifier.recordBackdrop(layer: GraphicsLayer): Modifier = drawWithContent {
-    layer.record { this@drawWithContent.drawContent() }
-    drawLayer(layer)
+/** Records just one frame, when a lyric card actually requests a still. */
+private fun Modifier.recordBackdrop(
+    layer: GraphicsLayer,
+    capture: () -> CompletableDeferred<Unit>?,
+): Modifier = drawWithContent {
+    val request = capture()
+    if (request == null || request.isCompleted) {
+        drawContent()
+    } else {
+        layer.record { this@drawWithContent.drawContent() }
+        drawLayer(layer)
+        request.complete(Unit)
+    }
 }
 
 internal fun DrawScope.drawCropped(image: ImageBitmap, alpha: Float = 1f) {
@@ -1391,9 +1403,10 @@ fun NowPlayingScreen(
     // phone's to make, so the request is handed down and the sheet comes back
     // through [PlayerHost.LyricsShareSheet].
     var lyricsShare by remember { mutableStateOf<LyricsShareRequest?>(null) }
-    // The backdrop the lyrics and queue sit on, kept as it draws, so a shared
-    // card carries the player's own background rather than a redrawing of it.
+    // Capture the real background only on a share request, not during every
+    // frame of playback, artwork animation, scrolling and player gestures.
     val backdropLayer = rememberGraphicsLayer()
+    var backdropCapture by remember { mutableStateOf<CompletableDeferred<Unit>?>(null) }
     val shareScope = rememberCoroutineScope()
     // Whether anything is up over the player: a drawer, a popup, the ⋯ menu.
     // A canvas holds still under them, as it does for the lyrics and the
@@ -1419,8 +1432,23 @@ fun NowPlayingScreen(
         haptics = haptics,
         onCard = { request ->
             shareScope.launch {
-                val backdrop = runCatching { backdropLayer.toImageBitmap() }.getOrNull()
-                lyricsShare = request.copy(backdrop = backdrop)
+                if (backdropCapture != null) return@launch
+                val capture = CompletableDeferred<Unit>()
+                backdropCapture = capture
+                try {
+                    // The modifier observes this request in the draw phase.
+                    // A hidden/unlaid out player must not block sharing.
+                    val ready = withTimeoutOrNull(500L) { capture.await(); true } == true
+                    val backdrop = if (ready) {
+                        // Let the draw callback finish before reading the recorded layer.
+                        yield()
+                        runCatching { backdropLayer.toImageBitmap() }.getOrNull()
+                    } else null
+                    lyricsShare = request.copy(backdrop = backdrop)
+                } finally {
+                    backdropCapture = null
+                    capture.cancel()
+                }
             }
         },
     )
@@ -1562,27 +1590,31 @@ fun NowPlayingScreen(
     val infoTransition = remember(infoScope) { SongInfoTransition(infoScope) }
     SideEffect { infoTransition.observe(song) }
     DisposableEffect(infoTransition) { onDispose { infoTransition.clear() } }
-    // Where the finger has dragged the sleeve to, and the sleeve springing
-    // after it. What animateFloatAsState does inside — a conflated channel of
-    // targets, each chased from the current velocity — but fed straight from
-    // the gesture: as state read here, every pointer move recomposed the whole
-    // player just to hand the spring a new target, when the only readers are
-    // draw-phase layers.
-    val swipeSettle = remember { Animatable(0f) }
-    val swipeTargets = remember { Channel<Float>(Channel.CONFLATED) }
+    // The finger owns the damped horizontal offset until release. The old
+    // channel launched a new spring for every pointer event; at high refresh
+    // rates this repeatedly cancelled animations and left the sleeve chasing
+    // the finger. Only the return to rest needs an animation.
+    val swipeSettle = remember { mutableFloatStateOf(0f) }
+    var swipeReturnJob by remember { mutableStateOf<Job?>(null) }
     val reduceSwipeMotion by rememberUpdatedState(reduceMotion || lightweightMotion)
-    LaunchedEffect(swipeTargets) {
-        for (target in swipeTargets) {
-            val newest = swipeTargets.tryReceive().getOrNull() ?: target
-            launch {
-                if (newest != swipeSettle.targetValue) {
-                    if (reduceSwipeMotion) swipeSettle.snapTo(newest)
-                    else swipeSettle.animateTo(newest, spring(stiffness = Spring.StiffnessMediumLow))
+    val setSwipeOffset: (Float) -> Unit = { target ->
+        swipeReturnJob?.cancel()
+        swipeSettle.floatValue = target
+    }
+    val settleSwipe: () -> Unit = {
+        swipeReturnJob?.cancel()
+        val from = swipeSettle.floatValue
+        if (reduceSwipeMotion || from == 0f) {
+            swipeSettle.floatValue = 0f
+        } else {
+            swipeReturnJob = infoScope.launch {
+                animate(from, 0f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { value, _ ->
+                    swipeSettle.floatValue = value
                 }
+                swipeSettle.floatValue = 0f
             }
         }
     }
-    val setSwipeOffset: (Float) -> Unit = { swipeTargets.trySend(it) }
 
     // Signature Apple Music touch: the sleeve shrinks back while paused.
     val artScale by animateFloatAsState(
@@ -1992,16 +2024,17 @@ fun NowPlayingScreen(
             onDragStart = {
                 total = 0f
                 acceptsDrag = startInfoDrag()
+                if (acceptsDrag) setSwipeOffset(0f)
             },
             onDragCancel = {
                 if (!acceptsDrag) return@detectHorizontalDragGestures
-                setSwipeOffset(0f)
+                settleSwipe()
                 infoTransition.cancelDrag()
             },
             onDragEnd = {
                 if (!acceptsDrag) return@detectHorizontalDragGestures
                 releaseInfoDrag(total)
-                setSwipeOffset(0f)
+                settleSwipe()
             },
             onHorizontalDrag = { _, delta ->
                 if (!acceptsDrag) return@detectHorizontalDragGestures
@@ -2624,8 +2657,8 @@ fun NowPlayingScreen(
                         if (!landscapeThemedBackdrop) {
                             fullArtworkBlurContent(
                                 backgroundModifier
-                                    .recordBackdrop(backdropLayer)
-                                    .hazeSource(playerHaze)
+                                    .recordBackdrop(backdropLayer) { backdropCapture }
+                                    .then(if (!frostOff) Modifier.hazeSource(playerHaze) else Modifier)
                                     .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
                                     .then(if (industrialPlayer) Modifier.industrialBackdropShade {
                             if (playerDesignTokens.pureBlackQueue) queueSlide.floatValue else 0f
@@ -2634,8 +2667,8 @@ fun NowPlayingScreen(
                         } else {
                             Box(
                                 backgroundModifier
-                                    .recordBackdrop(backdropLayer)
-                                    .hazeSource(playerHaze)
+                                    .recordBackdrop(backdropLayer) { backdropCapture }
+                                    .then(if (!frostOff) Modifier.hazeSource(playerHaze) else Modifier)
                                     .then(if (industrialPlayer) Modifier.industrialBackdropShade {
                                         if (playerDesignTokens.pureBlackQueue) queueSlide.floatValue else 0f
                                     } else Modifier),
@@ -2776,7 +2809,7 @@ fun NowPlayingScreen(
                                             val scale = if (t >= 1f) landscapeArtScale else 1f + (landscapeArtScale - 1f) * t
                                             scaleX = scale
                                             scaleY = scale
-                                            translationX = if (t >= 1f) swipeSettle.value else swipeSettle.value * t
+                                            translationX = if (t >= 1f) swipeSettle.floatValue else swipeSettle.floatValue * t
                                         }
                                     },
                                 )
@@ -3092,8 +3125,8 @@ fun NowPlayingScreen(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .recordBackdrop(backdropLayer)
-                        .hazeSource(playerHaze, zIndex = -1f)
+                        .recordBackdrop(backdropLayer) { backdropCapture }
+                        .then(if (!frostOff) Modifier.hazeSource(playerHaze, zIndex = -1f) else Modifier)
                         .then(if (industrialPlayer) Modifier.industrialBackdropShade {
                                         if (playerDesignTokens.pureBlackQueue) queueSlide.floatValue else 0f
                                     } else Modifier),
@@ -3179,14 +3212,14 @@ fun NowPlayingScreen(
                                     } else {
                                         scaleX = artScale
                                         scaleY = artScale
-                                        translationX = swipeSettle.value
+                                        translationX = swipeSettle.floatValue
                                         shadowElevation = 10.dp.toPx()
                                         shape = TileShape
                                         clip = true
                                     }
                                 }
                                 .then(if (heroMode) Modifier.artworkBottomFade({ 1f }, { HERO_FADE_FRACTION }) else Modifier)
-                                .hazeSource(playerHaze),
+                                .then(if (!frostOff) Modifier.hazeSource(playerHaze) else Modifier),
                         )
                     }
                     CanvasPresentationHost(heroClipMounted, standbyClip) { clip, standby ->
@@ -3327,7 +3360,7 @@ fun NowPlayingScreen(
                                     if (fullscreen || portrait) Modifier.fillMaxSize()
                                     else Modifier.fillMaxWidth().height(heroHeight),
                                 )
-                                .hazeSource(playerHaze),
+                                .then(if (!frostOff) Modifier.hazeSource(playerHaze) else Modifier),
                         )
                     }
                 }
@@ -4062,12 +4095,12 @@ fun NowPlayingScreen(
                                     val scale = if (t >= 1f) open else 1f + (open - 1f) * t
                                     scaleX = scale
                                     scaleY = scale
-                                    translationX = swipeSettle.value * (1f - p()) * (1f - share) * t
+                                    translationX = swipeSettle.floatValue * (1f - p()) * (1f - share) * t
                                 }
                                 // Haze must observe the drawable layer itself, the
                                 // banner included — a source on the surrounding layout
                                 // only captured its mesh backdrop.
-                                .hazeSource(playerHaze)
+                                .then(if (!frostOff) Modifier.hazeSource(playerHaze) else Modifier)
                                 .graphicsLayer {
                                     // Hands its opacity to a full-bleed clip as the clip
                                     // takes over, and takes it straight back if there
@@ -4178,7 +4211,7 @@ fun NowPlayingScreen(
                                         }
                                         scaleX = scale
                                         scaleY = scale
-                                        translationX = swipeSettle.value * (1f - p()) * share * t
+                                        translationX = swipeSettle.floatValue * (1f - p()) * share * t
                                         // Its own corners only once it is smaller than
                                         // the sleeve; as the whole card it takes the
                                         // sleeve's clip, as it always did.
@@ -4377,7 +4410,7 @@ fun NowPlayingScreen(
                                     val idle = cardScale()
                                     scaleX = idle
                                     scaleY = idle
-                                    translationX = swipeSettle.value * (1f - p())
+                                    translationX = swipeSettle.floatValue * (1f - p())
                                 }
                                 // Collapsed, the sleeve is the way back: tapping the
                                 // thumbnail puts the queue or the lyrics away again.
@@ -4459,7 +4492,7 @@ fun NowPlayingScreen(
                                         }
                                         .graphicsLayer {
                                             alpha = (1f - p() * 2f).coerceIn(0f, 1f)
-                                            translationX = swipeSettle.value * (1f - p())
+                                            translationX = swipeSettle.floatValue * (1f - p())
                                         },
                                 ) {
                                     // Black with a spinner under the picture until

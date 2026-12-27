@@ -95,6 +95,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
+import moe.susil.sonora.ui.rememberIsForeground
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -466,7 +467,15 @@ internal fun PlaybackQualityLabel(
     val cellularQuality by PlayerSettings.audioQualityCellular.collectAsStateWithLifecycle()
     val metered by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
     val ceilingOverride by PlayerSettings.streamCeilingOverride.collectAsStateWithLifecycle()
-    val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
+    val measuredStats = NerdStats.current.collectAsStateWithLifecycle()
+    // The badge only cares about quality tiers, not bitrate/diagnostic changes.
+    val nerdStats by remember(measuredStats, song.videoId) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            measuredStats.value?.takeIf { it.mediaId == song.videoId }?.let {
+                QualityBadgeMeasurement(it.isLossless, it.isHiRes, it.isDolbyAtmos, it.isHiQuality)
+            }
+        }
+    }
     // Whether this playback session is even asking for a lossless stream — the
     // same computation SourceResolver.requestForNow() makes, mirrored here so
     // "Loading lossless" only appears when a lossless fetch is actually in
@@ -481,12 +490,15 @@ internal fun PlaybackQualityLabel(
     // playing while the module lookup is still running detached, and the badge
     // should keep saying "loading" through that stretch rather than going
     // blank only to possibly say "loading" again a moment later.
-    val racingLossless by NerdStats.racingLossless.collectAsStateWithLifecycle()
+    val racingLossless = NerdStats.racingLossless.collectAsStateWithLifecycle()
+    val stillRacing by remember(racingLossless, song.videoId) {
+        derivedStateOf(structuralEqualityPolicy()) { song.videoId in racingLossless.value }
+    }
     LosslessOrStats(
         isLoading = isLoading,
-        stillRacing = song.videoId in racingLossless,
+        stillRacing = stillRacing,
         losslessRequested = effectiveQuality == AudioQuality.LOSSLESS,
-        nerdStats = nerdStats?.takeIf { it.mediaId == song.videoId },
+        nerdStats = nerdStats,
         modifier = modifier,
     )
 }
@@ -2562,12 +2574,19 @@ private fun formatTime(seconds: Long): String =
  * the same thing at different resolutions, both read off the stream being
  * decoded rather than off what a source offered to send.
  */
+private data class QualityBadgeMeasurement(
+    val isLossless: Boolean,
+    val isHiRes: Boolean,
+    val isDolbyAtmos: Boolean,
+    val isHiQuality: Boolean,
+)
+
 @Composable
 private fun LosslessOrStats(
     isLoading: Boolean,
     stillRacing: Boolean,
     losslessRequested: Boolean,
-    nerdStats: NerdStats.Snapshot?,
+    nerdStats: QualityBadgeMeasurement?,
     modifier: Modifier = Modifier,
 ) {
     when {
@@ -2654,7 +2673,9 @@ private fun LosslessLabel(
     val reduceEffects = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
         PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
     )
-    val pulse = if (pulsing && !reduceAnimation && !reduceEffects) {
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
+    val foreground = rememberIsForeground()
+    val pulse = if (pulsing && !reduceAnimation && !reduceEffects && !lightweightMotion && foreground) {
         rememberInfiniteTransition(label = "upgradingPulse").animateFloat(
             initialValue = 1f,
             targetValue = UPGRADING_PULSE_LOW,
@@ -2738,9 +2759,11 @@ private fun ShimmerText(
     val reduceEffects = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
         PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
     )
-    // Reduced effects must stop the animation and the offscreen text layer,
-    // not just freeze the sweep. Both quality and output captions use this.
-    if (reduceMotion || reduceEffects) {
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
+    val foreground = rememberIsForeground()
+    // Don't allocate an offscreen text layer or drive continuous frames when
+    // the application is hidden or runtime pressure calls for lighter motion.
+    if (reduceMotion || reduceEffects || lightweightMotion || !foreground) {
         Text(
             text = text,
             style = style,

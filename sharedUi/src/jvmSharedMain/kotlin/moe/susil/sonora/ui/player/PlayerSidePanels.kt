@@ -73,10 +73,13 @@ fun LyricsSidePanel(
     val karaokeFeature by PlayerSettings.karaokeFeature.collectAsStateWithLifecycle()
     // The provider drawer frosts this column, not the page beside it.
     val haze = remember { HazeState() }
+    val frostOff = moe.susil.sonora.ui.theme.LocalDesignTokens.current.reduceDynamicBlur(
+        PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
+    )
     var showLyricsProviders by remember { mutableStateOf(false) }
 
     Box(modifier) {
-        Box(Modifier.fillMaxSize().hazeSource(haze)) {
+        Box(Modifier.fillMaxSize().then(if (frostOff) Modifier else Modifier.hazeSource(haze))) {
             LandscapeLyricsPane(
                 hasLyrics = lyricsTranslation.displayedLyrics.isNotEmpty(),
                 placeholder = if (lyricsUnavailable) {

@@ -1,13 +1,12 @@
 package moe.susil.sonora.ui.player
 
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.EnterTransition
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
@@ -42,10 +41,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -63,6 +65,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.susil.sonora.ui.utils.containSheetGestures
 import dev.chrisbanes.haze.HazeState
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 internal val DRAWER_SHAPE = RoundedCornerShape(topStart = MidnightTokens.sheetRadius, topEnd = MidnightTokens.sheetRadius)
 
@@ -123,17 +127,32 @@ fun PlayerDrawer(
     // How far the drawer has been dragged down, in pixels. Released, it either
     // springs back or goes — see [DISMISS_DRAG_FRACTION].
     val appReduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val reduceMotion = appReduceMotion && !lyricsMotion
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
+    val reduceMotion = (appReduceMotion || lightweightMotion) && !lyricsMotion
+    val latestReduceMotion by rememberUpdatedState(reduceMotion)
+    val latestDismiss by rememberUpdatedState(onDismiss)
+    val scope = rememberCoroutineScope()
     var drag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(0) }
-    val offset by animateFloatAsState(
-        targetValue = drag,
-        animationSpec = if (reduceMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow),
-        label = "playerDrawerOffset",
-    )
-    // Fades with the drawer rather than staying at full strength under a sheet
-    // halfway off the screen, which is what makes the drag feel connected.
-    val scrimAlpha = if (height > 0) (1f - offset / height).coerceIn(0f, 1f) else 1f
+    var settleJob by remember { mutableStateOf<Job?>(null) }
+
+    // Follow the finger directly. Springing toward every pointer sample adds
+    // input latency and leaves the scrim/redraw behind the user's gesture.
+    val settleBack: () -> Unit = {
+        settleJob?.cancel()
+        if (latestReduceMotion || drag <= 0f) {
+            drag = 0f
+        } else {
+            val start = drag
+            settleJob = scope.launch {
+                animate(start, 0f, animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                )) { value, _ -> drag = value.coerceAtLeast(0f) }
+                drag = 0f
+            }
+        }
+    }
 
     // Flipped on the first composition so the drawer travels up from the edge
     // instead of appearing over the player fully formed.
@@ -152,19 +171,27 @@ fun PlayerDrawer(
     // answers to its own drag alone, because a scroll leftover means something
     // else there and must not be read as a pull.
     val dismissOnRelease: () -> Unit = {
-        if (height > 0 && drag > height * DISMISS_DRAG_FRACTION) onDismiss() else drag = 0f
+        if (height > 0 && drag > height * DISMISS_DRAG_FRACTION) {
+            settleJob?.cancel()
+            latestDismiss()
+        } else settleBack()
     }
+    val finishDrag by rememberUpdatedState(dismissOnRelease)
     val drawerScroll = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (drag <= 0f || available.y >= 0f) return Offset.Zero
+                if (source != NestedScrollSource.UserInput || drag <= 0f || available.y >= 0f) return Offset.Zero
+                settleJob?.cancel()
                 val used = available.y.coerceAtLeast(-drag)
                 drag += used
                 return Offset(0f, used)
             }
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput && available.y > 0f) drag += available.y
+                if (source == NestedScrollSource.UserInput && available.y > 0f) {
+                    settleJob?.cancel()
+                    drag += available.y
+                }
                 // Upward leftover is taken only as far as the drawer has already
                 // been dragged. Returning all of it would hand the player sheet
                 // — the very thing this connection is here to keep clear — the
@@ -172,7 +199,8 @@ fun PlayerDrawer(
                 // way back to where it started, because a list resting on its
                 // top consumes nothing and so never produces a pre-scroll to
                 // give back.
-                if (drag > 0f && available.y < 0f) {
+                if (source == NestedScrollSource.UserInput && drag > 0f && available.y < 0f) {
+                    settleJob?.cancel()
                     val used = available.y.coerceAtLeast(-drag)
                     drag += used
                     return Offset(0f, used)
@@ -182,7 +210,7 @@ fun PlayerDrawer(
 
             override suspend fun onPreFling(available: Velocity): Velocity {
                 if (drag <= 0f) return Velocity.Zero
-                dismissOnRelease()
+                finishDrag()
                 return available
             }
 
@@ -201,7 +229,12 @@ fun PlayerDrawer(
         modifier = modifier
             .fillMaxSize()
             .containSheetGestures()
-            .background(scrimBase.copy(alpha = scrimBase.alpha * scrimAlpha))
+            .drawBehind {
+                // Read drag/height in draw; the drawer content is not recomposed
+                // on each animation frame just to change the dimming color.
+                val scrimAlpha = if (height > 0) (1f - drag / height).coerceIn(0f, 1f) else 1f
+                drawRect(scrimBase.copy(alpha = scrimBase.alpha * scrimAlpha))
+            }
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -225,7 +258,7 @@ fun PlayerDrawer(
                 .widthIn(max = DRAWER_MAX_WIDTH)
                 .fillMaxWidth()
                 .onSizeChanged { height = it.height }
-                .offset { IntOffset(0, offset.roundToInt()) }
+                .offset { IntOffset(0, drag.roundToInt()) }
                 .clip(drawerShape)
                 .then(
                     if (tokens.isBrutalist) {
@@ -247,10 +280,11 @@ fun PlayerDrawer(
                 // Upward drag is clamped to zero rather than followed: there is
                 // nothing above the drawer to reveal.
                 .then(if (drawerFollowsListScroll) Modifier.nestedScroll(drawerScroll) else Modifier)
-                .pointerInput(height) {
+                .pointerInput(Unit) {
                     detectVerticalDragGestures(
-                        onDragEnd = dismissOnRelease,
-                        onDragCancel = { drag = 0f },
+                        onDragStart = { settleJob?.cancel() },
+                        onDragEnd = { finishDrag() },
+                        onDragCancel = settleBack,
                     ) { _, delta ->
                         drag = (drag + delta).coerceAtLeast(0f)
                     }
