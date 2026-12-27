@@ -9,16 +9,15 @@ import org.junit.Test
 class SoundprintTest {
     @Test
     fun acceptedTermsAreSkippedInBothDirections() {
-        assertEquals(SoundprintPage.WELCOME, SoundprintPage.NAME.previous(accepted = true))
-        assertEquals(SoundprintPage.TERMS, SoundprintPage.NAME.previous(accepted = false))
-        assertEquals(SoundprintPage.NAME, SoundprintPage.LANGUAGES.previous(accepted = true))
-        assertEquals(SoundprintPage.LANGUAGES, SoundprintPage.ARTISTS.previous(accepted = true))
-        assertEquals(SoundprintPage.ARTISTS, SoundprintPage.SIGN_IN.previous(accepted = true))
-        assertEquals(SoundprintPage.SIGN_IN, SoundprintPage.READY.previous(accepted = true))
-        assertEquals(1f / 6, SoundprintPage.WELCOME.progress(skipTerms = true), 0f)
-        assertEquals(2f / 6, SoundprintPage.NAME.progress(skipTerms = true), 0f)
-        assertEquals(1f, SoundprintPage.READY.progress(skipTerms = true), 0f)
-        assertEquals(3f / 7, SoundprintPage.NAME.progress(skipTerms = false), 0f)
+        val flow = listOf(SoundprintPage.WELCOME, SoundprintPage.SIGN_IN, SoundprintPage.NAME,
+            SoundprintPage.LANGUAGES, SoundprintPage.ARTISTS, SoundprintPage.APPEARANCE, SoundprintPage.READY)
+        assertEquals(flow, SoundprintPage.entries.filterNot { it == SoundprintPage.TERMS })
+        flow.zipWithNext().forEach { (before, after) -> assertEquals(before, after.previous(true)) }
+        assertEquals(SoundprintPage.TERMS, SoundprintPage.SIGN_IN.previous(false))
+        flow.forEachIndexed { index, page ->
+            assertEquals((index + 1) / 7f, page.progress(skipTerms = true), .0001f)
+        }
+        assertEquals(4f / 8, SoundprintPage.NAME.progress(skipTerms = false), .0001f)
     }
 
     @Test

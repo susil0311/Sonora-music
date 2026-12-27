@@ -2001,6 +2001,12 @@ fun SettingsScreen(
             showHeaderOnPage = true,
             topSpacing = 18.dp,
         ) {
+            val practiceTitle = stringResource(R.string.setup_practice)
+            row(practiceTitle, "swipe", "gestures") {
+                var practice by rememberSaveable { mutableStateOf(false) }
+                SettingsRow(icon = SfIcons.PlayCircle, title = practiceTitle, onClick = { practice = true })
+                if (practice) moe.susil.sonora.ui.onboarding.SwipePractice { practice = false }
+            }
             // Left out where the player won't honour it: a window too wide for
             // the player to fill and too narrow to stand a page beside it keeps
             // the sleeve either way. A docked pane is a phone's width, so it does

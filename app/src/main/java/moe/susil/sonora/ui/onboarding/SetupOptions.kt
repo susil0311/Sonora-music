@@ -1,5 +1,6 @@
 package moe.susil.sonora.ui.onboarding
 
+import androidx.compose.material.icons.rounded.Person
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -76,36 +77,14 @@ internal fun SetupPortraitImage(uri: String?) {
 }
 
 @Composable
-internal fun SetupOptions(photo: MutableState<String?>, suggestBlur: Boolean, onImport: () -> Unit) {
+internal fun SetupTransfer(suggestBlur: Boolean, onImport: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var expanded by rememberSaveable { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableIntStateOf(0) }
-    var practice by rememberSaveable { mutableStateOf(false) }
     val lessBlur by AppSettings.reduceDynamicBlur.collectAsState()
-    fun setPhoto(next: Uri?) {
-        val old = photo.value
-        if (next?.toString() == old) return
-        val flag = Intent.FLAG_GRANT_READ_URI_PERMISSION
-        if (next != null && (next.scheme != "content" || runCatching {
-                context.contentResolver.takePersistableUriPermission(next, flag)
-            }.isFailure)) {
-            status = R.string.card_picture_error
-            return
-        }
-        photo.value = next?.toString()
-        context.getSharedPreferences("setup_card", Context.MODE_PRIVATE)
-            .edit().putString("photo", photo.value).apply()
-        if (old != null) runCatching {
-            context.contentResolver.releasePersistableUriPermission(Uri.parse(old), flag)
-        }
-        status = 0
-    }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) setPhoto(uri)
-    }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !busy) {
             busy = true
@@ -134,17 +113,7 @@ internal fun SetupOptions(photo: MutableState<String?>, suggestBlur: Boolean, on
         }) { Text(stringResource(R.string.setup_choose_file)) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } },
     )
-    if (practice) SwipePractice { practice = false }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        SetupPortraitImage(photo.value)
-        Row {
-            TextButton(onClick = { picker.launch(arrayOf("image/*")) }) {
-                Text(stringResource(if (photo.value == null) R.string.card_picture else R.string.card_change))
-            }
-            if (photo.value != null) TextButton(onClick = { setPhoto(null) }) {
-                Text(stringResource(R.string.card_remove))
-            }
-        }
         if (suggestBlur && !lessBlur) {
             Text(stringResource(R.string.setup_frame_hint), style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = { AppSettings.setReduceDynamicBlur(true) }) {
@@ -163,12 +132,11 @@ internal fun SetupOptions(photo: MutableState<String?>, suggestBlur: Boolean, on
             }
         }
         if (status != 0) Text(stringResource(status), style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = { practice = true }) { Text(stringResource(R.string.setup_practice)) }
     }
 }
 
 @Composable
-private fun SwipePractice(close: () -> Unit) {
+internal fun SwipePractice(close: () -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(0) }
     AlertDialog(
         onDismissRequest = close,
@@ -206,4 +174,51 @@ private fun SwipePractice(close: () -> Unit) {
             Text(stringResource(if (step == 2) R.string.done else R.string.taste_skip))
         } },
     )
+}
+
+@Composable
+internal fun SetupPhotoButton(photo: MutableState<String?>, enabled: Boolean) {
+    val context = LocalContext.current
+    var status by remember { mutableIntStateOf(0) }
+    var menu by remember { mutableStateOf(false) }
+    fun setPhoto(next: Uri?) {
+        val old = photo.value
+        if (next?.toString() == old) return
+        val flag = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        if (next != null && (next.scheme != "content" || runCatching {
+                context.contentResolver.takePersistableUriPermission(next, flag)
+            }.isFailure)) {
+            status = R.string.card_picture_error
+            return
+        }
+        photo.value = next?.toString()
+        context.getSharedPreferences("setup_card", Context.MODE_PRIVATE)
+            .edit().putString("photo", photo.value).apply()
+        if (old != null) runCatching {
+            context.contentResolver.releasePersistableUriPermission(Uri.parse(old), flag)
+        }
+        status = 0
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) setPhoto(uri)
+    }
+    val label = stringResource(if (photo.value == null) R.string.card_picture else R.string.card_change)
+    FilledIconButton(enabled = enabled, onClick = {
+        if (photo.value == null) picker.launch(arrayOf("image/*")) else menu = true
+    }) {
+        Icon(androidx.compose.material.icons.Icons.Rounded.Person, label)
+    }
+    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        DropdownMenuItem(text = { Text(label) }, onClick = {
+            menu = false
+            picker.launch(arrayOf("image/*"))
+        })
+        DropdownMenuItem(text = { Text(stringResource(R.string.card_remove)) }, onClick = {
+            menu = false
+            setPhoto(null)
+        })
+    }
+    if (status != 0) AlertDialog(onDismissRequest = { status = 0 },
+        text = { Text(stringResource(status)) },
+        confirmButton = { TextButton(onClick = { status = 0 }) { Text(stringResource(R.string.done)) } })
 }
