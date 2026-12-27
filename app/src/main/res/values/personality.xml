@@ -3,18 +3,12 @@
     <string name="voice_description">Choose how Sonora greets you and talks about music.</string>
     <string name="voice_english">Personality styles currently apply when the app language is English. Other languages keep their translations; you can preview the styles here.</string>
     <string name="voice_preview_only">Preview only</string>
-    <string name="voice_classic">🍦 Vanilla</string>
-    <string name="voice_playful">✨ Playful</string>
-    <string name="voice_meme">💀 Unhinged</string>
-    <string name="voice_flirty">💘 Heartbreaker</string>
-    <string name="voice_classic_description">Simple, clear and familiar.</string>
-    <string name="voice_playful_description">Warm, curious and music-loving.</string>
-    <string name="voice_meme_description">Internet humour with a little chaos.</string>
-    <string name="voice_flirty_description">Sweet, charming and a little romantic.</string>
+    <string name="voice_sonora">Sonora</string>
+    <string name="voice_crush">Crush</string>
+    <string name="voice_sonora_description">Default. Friendly, curious and a little cheeky.</string>
+    <string name="voice_crush_description">Shared earbuds, mixtapes and a little flirting.</string>
     <string name="voice_preview_home">Home greeting</string>
     <string name="voice_preview_search">Search</string>
     <string name="voice_preview_library">Library</string>
-    <string name="voice_onboarding_title">What’s your vibe?</string>
     <string name="voice_example_name">Alex</string>
-    <string name="voice_change_later">Change your app personality anytime in Settings → Appearance.</string>
 </resources>

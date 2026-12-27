@@ -2,10 +2,6 @@ package moe.susil.sonora.ui.screens
 
 import android.content.Context
 import androidx.compose.foundation.layout.*
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -34,20 +30,20 @@ internal object VoicePreferences {
 
     fun usesMeme(context: Context): Boolean =
         context.resources.configuration.locales[0].language == "en" &&
-            prefs(context).getString("voice", null) == Voice.MEME.name
+            Voice.fromPreference(prefs(context).getString("voice", null)) == Voice.SONORA
 
     @Composable
     fun current(): Voice {
         val context = LocalContext.current
         val initial = remember(context) {
             val id = prefs(context).getString("voice", null)
-            Voice.entries.find { it.name == id } ?: Voice.PLAYFUL
+            Voice.fromPreference(id)
         }
         return selected.collectAsState().value ?: initial
     }
 
     fun select(context: Context, voice: Voice) {
-        prefs(context).edit().putString("voice", voice.name).apply()
+        prefs(context).edit().putString("voice", voice.preference).apply()
         selected.value = voice
     }
 }
@@ -59,17 +55,13 @@ internal fun appVoice(): Voice? {
 }
 
 private val Voice.label get() = when (this) {
-    Voice.CLASSIC -> R.string.voice_classic
-    Voice.PLAYFUL -> R.string.voice_playful
-    Voice.MEME -> R.string.voice_meme
-    Voice.FLIRTY -> R.string.voice_flirty
+    Voice.SONORA -> R.string.voice_sonora
+    Voice.FLIRTY -> R.string.voice_crush
 }
 
 private val Voice.description get() = when (this) {
-    Voice.CLASSIC -> R.string.voice_classic_description
-    Voice.PLAYFUL -> R.string.voice_playful_description
-    Voice.MEME -> R.string.voice_meme_description
-    Voice.FLIRTY -> R.string.voice_flirty_description
+    Voice.SONORA -> R.string.voice_sonora_description
+    Voice.FLIRTY -> R.string.voice_crush_description
 }
 
 @Composable
@@ -169,58 +161,5 @@ private fun VoicePreviewLine(label: String, message: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(message, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-/** Preview the same greeting used on the Ready page without saving the draft name. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun OnboardingVoicePicker(name: String, enabled: Boolean) {
-    val selected = LocalVoice.current ?: return
-    val context = LocalContext.current
-    val focus = LocalFocusManager.current
-    val haptics = rememberHaptics()
-    val colors = MaterialTheme.colorScheme
-    val tokens = LocalDesignTokens.current
-    val accent = tokens.brandAccent(colors.background)
-    val previewName = name.trim().ifEmpty { stringResource(R.string.voice_example_name) }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            stringResource(R.string.voice_onboarding_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            VoiceLine.SOUNDPRINT_READY_TITLE.render(selected, previewName),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-            color = accent,
-        )
-        FlowRow(
-            Modifier.fillMaxWidth().selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Voice.entries.forEach { option ->
-                FilterChip(
-                    selected = selected == option, enabled = enabled, shape = tokens.fieldShape,
-                    onClick = {
-                        focus.clearFocus()
-                        if (selected != option) {
-                            haptics.play(Haptic.Select)
-                            VoicePreferences.select(context, option)
-                        }
-                    },
-                    label = { Text(stringResource(option.label)) },
-                )
-            }
-        }
-        Text(stringResource(R.string.voice_change_later), style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
