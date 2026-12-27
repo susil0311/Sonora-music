@@ -30,7 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
-import androidx.compose.foundation.lazy.rememberLazyListState
+import moe.susil.sonora.ui.components.rememberShelfState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -161,15 +161,16 @@ internal fun TopPicksShelf(
     onClick: (TopPick, String) -> Unit,
     onLongPress: ((TopPick) -> Unit)?,
 ) {
-    val rowState = rememberLazyListState()
+    val rowState = rememberShelfState()
     // Which cards turned out to have a clip, by index, and which one plays.
     val hasClip = remember(picks) { mutableStateMapOf<Int, Boolean>() }
     var owner by remember(picks) { mutableIntStateOf(-1) }
     // Handed on only once a swipe has come to rest: passing it card to card
     // mid-swipe would start a decoder for every card the row slid past.
     LaunchedEffect(rowState, hasClip) {
-        snapshotFlow { rowState.isScrollInProgress to clipOwner(rowState.layoutInfo, hasClip) }
-            .collect { (scrolling, next) -> if (!scrolling) owner = next }
+        snapshotFlow {
+            if (rowState.isScrollInProgress) null else clipOwner(rowState.layoutInfo, hasClip)
+        }.collect { next -> if (next != null) owner = next }
     }
     Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {
         SectionHeader(stringResource(Res.string.top_picks_for_you), large = true)
@@ -1622,7 +1623,7 @@ internal fun FindYourMoodShelf(
     onShowAll: () -> Unit,
     seed: Int = 0,
 ) {
-    val rowState = rememberLazyListState()
+    val rowState = rememberShelfState()
     val moods = remember(seed) { TopPickMood.entries.filter { it.isCoreMood }.shuffled(Random(seed)) }
     LaunchedEffect(seed) { rowState.scrollToItem(0) }
     Column(Modifier.padding(bottom = if ((LocalHomeDisplay.current and 1) != 0) MidnightTokens.compactShelfSpacing else MidnightTokens.shelfSpacing)) {

@@ -389,8 +389,6 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.foundation.layout.offset
 import moe.susil.sonora.ui.components.MiniPlayerPull
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateListOf
@@ -546,8 +544,9 @@ class MainActivity : AppCompatActivity() {
             } else rememberIosOverscrollFactory()
             val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
             val composeView = LocalView.current
-            LaunchedEffect(highPerformance, performanceRefreshRate, composeView) {
-                applyPerformanceMode(highPerformance, performanceRefreshRate, composeView)
+            val underPressure by AppSettings.runtimeResourcePressure.collectAsStateWithLifecycle()
+            LaunchedEffect(highPerformance, performanceRefreshRate, composeView, underPressure) {
+                applyPerformanceMode(highPerformance && !underPressure, performanceRefreshRate, composeView)
             }
             val darkTheme = when (theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -580,6 +579,8 @@ class MainActivity : AppCompatActivity() {
                 CompositionLocalProvider(
                     moe.susil.sonora.ui.personality.LocalVoice provides moe.susil.sonora.ui.screens.appVoice(),
                     LocalOverscrollFactory provides appOverscrollFactory,
+                    moe.susil.sonora.ui.components.LocalShelfPrefetch provides
+                        (if (highPerformance && !underPressure) 4 else 2),
                     LocalLiquidGlassEnabled provides (liquidGlassEnabled && designStyle == moe.susil.sonora.ui.theme.DesignStyle.MIDNIGHT),
                     LocalAppBackdrop provides appBackdrop,
                 ) {
@@ -6108,8 +6109,8 @@ private fun SonoraApp(
                     Box(
                         Modifier
                             // Where the app is holding the player, if it is — see
-                            // [PlayerSheetMotion.contentOffsetPx]. Placement only.
-                            .offset { IntOffset(0, playerSheetMotion.contentOffsetPx()) }
+                            // [PlayerSheetMotion.contentOffsetPx]. Move the layer without relayout.
+                            .graphicsLayer { translationY = playerSheetMotion.contentOffsetPx().toFloat() }
                             // The dim behind the player, from the window's top to
                             // its bottom whatever the player's offset, and as deep
                             // as the player is open.

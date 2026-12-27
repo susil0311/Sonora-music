@@ -100,7 +100,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlurEffect
+import moe.susil.sonora.ui.components.backdrop.effects.sharedBlur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
@@ -1177,7 +1177,7 @@ private fun Modifier.animateEnterExitTab(
             if (blurRadius <= 0f) emptyList()
             else (1..steps).map { index ->
                 val radius = blurRadius * index / steps
-                BlurEffect(radius, radius)
+                sharedBlur(radius, androidx.compose.ui.graphics.TileMode.Clamp)
             }
         }
         val animatedBlur by transition.animateFloat(

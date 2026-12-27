@@ -8,6 +8,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.MonotonicFrameClock
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -339,6 +342,15 @@ class PlayerSheetMotion(
     }
 
     private suspend fun slide(from: Float, to: Float, velocity: Float = 0f) {
+        val clock = coroutineContext[MonotonicFrameClock]
+        if (lightweight || clock == null || velocity != 0f) {
+            runSlide(from, to, velocity)
+        } else {
+            withContext(SheetFrameClock(clock)) { runSlide(from, to, velocity) }
+        }
+    }
+
+    private suspend fun runSlide(from: Float, to: Float, velocity: Float) {
         val travel = travel()
         animate(
             initialValue = from,
@@ -362,4 +374,21 @@ class PlayerSheetMotion(
         quietWindow()
         setShown(false)
     }
+}
+
+// Smooth short stalls during programmatic transitions only. Keep a finite
+// delay budget so sustained load cannot stretch the spring indefinitely.
+private class SheetFrameClock(private val clock: MonotonicFrameClock) : MonotonicFrameClock {
+    private var previous: Long? = null
+    private var deferred = 0L
+
+    override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R =
+        clock.withFrameNanos { now ->
+            val elapsed = now - (previous ?: now)
+            previous = now
+            if (elapsed in 25_000_001L..100_000_000L) {
+                deferred = minOf(48_000_000L, deferred + elapsed - 25_000_000L)
+            }
+            onFrame(now - deferred)
+        }
 }

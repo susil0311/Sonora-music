@@ -1213,6 +1213,17 @@ object AppSettings {
         runCatching { memory?.getMemoryInfo(memoryInfo) }
         motionMemoryClass = memory?.memoryClass ?: 0
         motionTotalMemory = memoryInfo.totalMem
+        // Respect explicit choices. Only opt in by default when a faster mode
+        // exists at the current resolution and memory is not constrained.
+        preferFastDisplay = !lowMemoryDevice && runCatching {
+            val display = context.getSystemService(android.hardware.display.DisplayManager::class.java)
+                ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+            val active = display?.mode
+            display != null && active != null && display.supportedModes.any {
+                it.physicalWidth == active.physicalWidth && it.physicalHeight == active.physicalHeight &&
+                    it.refreshRate > 61f
+            }
+        }.getOrDefault(false)
         prefs = context.getSharedPreferences("sonora_settings", Context.MODE_PRIVATE)
         this.authStore = authStore
         moveSecretsOutOfSettings()
@@ -1303,6 +1314,7 @@ object AppSettings {
     private fun putSecret(key: String, value: String) = authStore.setSettingSecret(key, value)
 
     private var lowMemoryDevice = false
+    private var preferFastDisplay = false
     private var motionMemoryClass = 0
     private var motionTotalMemory = 0L
 
@@ -1428,7 +1440,7 @@ object AppSettings {
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
         acceptedOnboardingTermsVersion.value = prefs.getInt(KEY_ONBOARDING_TERMS_VERSION, 0)
         onboardingWelcomeCuePlayed.value = prefs.getBoolean(KEY_ONBOARDING_WELCOME_CUE_PLAYED, false)
-        highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
+        highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, preferFastDisplay)
         refreshMotionProfile()
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
             prefs.getInt(KEY_PERFORMANCE_REFRESH_RATE, DEFAULT_PERFORMANCE_REFRESH_RATE),

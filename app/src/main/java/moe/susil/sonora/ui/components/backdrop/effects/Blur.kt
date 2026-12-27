@@ -15,6 +15,18 @@ import androidx.compose.ui.graphics.TileMode
 import moe.susil.sonora.ui.components.backdrop.BackdropEffectScope
 import moe.susil.sonora.ui.components.backdrop.isRenderEffectSupported
 
+// Only cache standalone effects. A chained effect owns its input and
+// must never retain another surface's rendering pipeline.
+private data class BlurKey(val radius: Float, val edge: TileMode)
+private val standaloneBlurs = android.util.LruCache<BlurKey, androidx.compose.ui.graphics.RenderEffect>(48)
+
+internal fun sharedBlur(radius: Float, edge: TileMode): androidx.compose.ui.graphics.RenderEffect {
+    val key = BlurKey(radius, edge)
+    return standaloneBlurs.get(key) ?: BlurEffect(radius, radius, edge).also {
+        standaloneBlurs.put(key, it)
+    }
+}
+
 fun BackdropEffectScope.blur(
     @FloatRange(from = 0.0) radius: Float,
     edgeTreatment: TileMode = TileMode.Clamp
@@ -28,7 +40,7 @@ fun BackdropEffectScope.blur(
         }
     }
 
-    renderEffect =
+    renderEffect = if (renderEffect == null) sharedBlur(radius, edgeTreatment) else
         BlurEffect(
             renderEffect,
             radius,

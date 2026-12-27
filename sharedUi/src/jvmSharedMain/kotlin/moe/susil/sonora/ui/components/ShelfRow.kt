@@ -30,6 +30,20 @@ private object NoShelfRowChrome : ShelfRowChrome {
     override fun Wrap(state: LazyListState, row: @Composable () -> Unit) = row()
 }
 
+// Keep the strategy stable for a mounted shelf so changing pressure does
+// not reset its scroll position. Newly composed shelves use the latest budget.
+val LocalShelfPrefetch = androidx.compose.runtime.compositionLocalOf { 2 }
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun rememberShelfState(): LazyListState {
+    val budget = LocalShelfPrefetch.current
+    val strategy = androidx.compose.runtime.remember {
+        androidx.compose.foundation.lazy.LazyListPrefetchStrategy(nestedPrefetchItemCount = budget)
+    }
+    return rememberLazyListState(prefetchStrategy = strategy)
+}
+
 val LocalShelfRowChrome = staticCompositionLocalOf<ShelfRowChrome> { NoShelfRowChrome }
 
 /** A sideways-scrolling shelf, in whatever the platform wraps one in — see [ShelfRowChrome].
@@ -43,7 +57,7 @@ fun ShelfRow(
     contentPadding: PaddingValues,
     horizontalArrangement: Arrangement.Horizontal,
     modifier: Modifier = Modifier,
-    state: LazyListState = rememberLazyListState(),
+    state: LazyListState = rememberShelfState(),
     flingBehavior: FlingBehavior = rememberSnapFlingBehavior(lazyListState = state),
     content: LazyListScope.() -> Unit,
 ) {
