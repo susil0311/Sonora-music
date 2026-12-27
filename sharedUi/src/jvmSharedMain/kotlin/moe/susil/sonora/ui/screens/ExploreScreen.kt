@@ -119,7 +119,7 @@ fun ExploreScreen(
                                 MessageState(stringResource(Res.string.explore_no_categories), actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                             }
                         }
-                        items(rows.size, key = { idx -> rows[idx].first().let { "${it.browseId}|${it.params}" } }) { rowIdx ->
+                        items(rows.size, key = { idx -> rows[idx].first().let { "${it.browseId}|${it.params}" } }, contentType = { "mood-row" }) { rowIdx ->
                             MoodGenreRow(row = rows[rowIdx], rowIndex = rowIdx, columns = columns, onCategoryClick = onCategoryClick)
                         }
                     }

@@ -384,12 +384,14 @@ fun SettingsScreen(
     val catalogScope = rememberCoroutineScope()
     var showPreviewHlsCatalogDialog by rememberSaveable { mutableStateOf(false) }
     val appFont by AppSettings.appFont.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
-    val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
     val preferUsbDac by AppSettings.preferUsbDac.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
     val bitPerfectMode by AppSettings.bitPerfectMode.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
     val bitPerfectStatus by BitPerfectOutput.status.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
-    val bitPerfectReady by BitPerfectOutput.ready.collectAsStateWithLifecycle()
+    val bitPerfectReady by BitPerfectOutput.ready.collectForSettings(
+        section == SettingsCategory.STREAMING || section == SettingsCategory.AUDIO_OUTPUT ||
+            section == SettingsCategory.PLAYBACK || searchingAllSettings,
+    )
     val dacVolume by BitPerfectOutput.hardwareVolume.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
     val usbAllowFixedVolume by AppSettings.usbAllowFixedVolume.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
     val convertForLimitedDac by AppSettings.convertForLimitedDac.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
@@ -416,8 +418,10 @@ fun SettingsScreen(
     val showQueueHistory by AppSettings.showQueueHistory.collectForSettings(section == SettingsCategory.PLAYER_LAYOUT || searchingAllSettings)
     val swipeToPlayNext by AppSettings.swipeToPlayNext.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
     val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
-    val recommendationExclusions by moe.susil.sonora.data.RecommendationPreferences.rules.collectAsStateWithLifecycle()
     var showRecommendationExclusions by remember { mutableStateOf(false) }
+    val recommendationExclusions by moe.susil.sonora.data.RecommendationPreferences.rules.collectForSettings(
+        section == SettingsCategory.MISCELLANEOUS || searchingAllSettings || showRecommendationExclusions,
+    )
     if (showRecommendationExclusions) {
         AlertDialog(
             shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
@@ -462,7 +466,7 @@ fun SettingsScreen(
     val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectForSettings(section == SettingsCategory.LOCAL_MUSIC || searchingAllSettings)
     val localMusicFolderUri by AppSettings.localMusicFolderUri.collectForSettings(section == SettingsCategory.LOCAL_MUSIC || searchingAllSettings)
     val highPerformanceMode by AppSettings.highPerformanceMode.collectForSettings(section == SettingsCategory.PERFORMANCE || searchingAllSettings)
-    val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
+    val performanceRefreshRate by AppSettings.performanceRefreshRate.collectForSettings(section == SettingsCategory.PERFORMANCE || searchingAllSettings)
     val currentDisplay = LocalView.current.display
     val supportedRefreshRates = remember(currentDisplay) {
         currentDisplay.supportedPerformanceRefreshRates()
@@ -473,24 +477,16 @@ fun SettingsScreen(
 
     // The supported value is a display-specific fallback, not a new preference.
 
-    // Scrobbling states
-    val lastfmEnabled by AppSettings.lastfmEnabled.collectAsStateWithLifecycle()
-    val lastfmUsername by AppSettings.lastfmUsername.collectAsStateWithLifecycle()
-    val lastfmSessionKey by AppSettings.lastfmSessionKey.collectAsStateWithLifecycle()
-    val lastfmScrobbleEnabled by AppSettings.lastfmScrobbleEnabled.collectAsStateWithLifecycle()
-    val lastfmNowPlayingEnabled by AppSettings.lastfmNowPlaying.collectAsStateWithLifecycle()
-    val scrobbleMinDuration by AppSettings.scrobbleMinDuration.collectAsStateWithLifecycle()
-    val scrobbleDelayPercent by AppSettings.scrobbleDelayPercent.collectAsStateWithLifecycle()
-    val scrobbleDelaySeconds by AppSettings.scrobbleDelaySeconds.collectAsStateWithLifecycle()
-    val listenBrainzEnabled by AppSettings.listenBrainzEnabled.collectAsStateWithLifecycle()
+    // The account/scrobbling page owns its live settings. Only the legacy
+    // token editor below needs a value here.
     val listenBrainzToken by AppSettings.listenBrainzToken.collectAsStateWithLifecycle()
 
     val replayGenres by AppSettings.replayGenres.collectForSettings(section == SettingsCategory.YOUR_DATA || searchingAllSettings)
 
     // Read here so the row can say "In a party · ABC123" rather than making
     // somebody open the screen to find out whether they are still in one.
-    val party by ListenTogether.state.collectAsStateWithLifecycle()
-    val nickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
+    val party by ListenTogether.state.collectForSettings(section == null || section == SettingsCategory.STREAMING || searchingAllSettings)
+    val nickname by ListenTogether.nicknameFlow.collectForSettings(section == null)
     val listenerName = nickname.ifBlank { account?.name.orEmpty() }
     var editingListenerName by rememberSaveable { mutableStateOf(false) }
     var showingSoundprint by rememberSaveable { mutableStateOf(false) }

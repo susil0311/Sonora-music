@@ -29,15 +29,14 @@ import moe.susil.sonora.data.remote.RemoteArtworkStore
  */
 @Composable
 fun rememberRemoteArtworkUrl(song: Song?): String? {
+    if (song == null) return null
+    song.thumbnailUrl?.let { return it }
+    // Ordinary streamed and local rows need neither state nor a coroutine.
+    if (!song.videoId.startsWith("webdav:") && !song.videoId.startsWith("smb:")) return null
     val context = LocalContext.current
-    val key = song?.let { it.videoId to it.thumbnailUrl }
-    var resolved by remember(key) { mutableStateOf(song?.thumbnailUrl) }
-    LaunchedEffect(key) {
-        if (song != null && song.thumbnailUrl == null &&
-            (song.videoId.startsWith("webdav:") || song.videoId.startsWith("smb:"))
-        ) {
-            resolved = RemoteArtworkStore.resolveArt(context, song)
-        }
+    var resolved by remember(song.videoId, song.localUri) { mutableStateOf<String?>(null) }
+    LaunchedEffect(context, song.videoId, song.localUri) {
+        resolved = RemoteArtworkStore.resolveArt(context, song)
     }
     return resolved
 }

@@ -107,6 +107,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -977,7 +978,12 @@ private fun SonoraApp(
         browseActions = target
     }
     val autoplay by AppSettings.autoplay.collectAsStateWithLifecycle()
-    val partyState by ListenTogether.state.collectAsStateWithLifecycle()
+    val livePartyState = ListenTogether.state.collectAsStateWithLifecycle()
+    // Heartbeats, playhead and queue updates are consumed by the room/player.
+    // The app shell only observes values that actually affect its chrome.
+    val partyState by remember(livePartyState) {
+        derivedStateOf(structuralEqualityPolicy()) { partyChromeState(livePartyState.value) }
+    }
     val nearbyPartyMode by ListenTogether.nearbyMode.collectAsStateWithLifecycle()
     val savedNickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
     // The same answer the playback service acts on, rather than a second one
@@ -986,7 +992,7 @@ private fun SonoraApp(
     // switch was on sat under "AutoPlay on" in a party that had it off, got no
     // suggestions, and pressing the button appeared to do nothing, because it
     // turned the party's setting on while the label already said so.
-    val autoplayEnabled = autoplayEnabledFor(partyState, autoplay)
+    val autoplayEnabled = partyState.autoplayOverride ?: autoplay
     val partyServerStatus by ListenTogether.serverConnectionState.collectAsStateWithLifecycle()
     val listenBrainzToken by AppSettings.listenBrainzToken.collectAsStateWithLifecycle()
     // Explicit Search tab taps request focus in the header's text field;
@@ -3330,17 +3336,9 @@ private fun SonoraApp(
                 )
             }
             ?: effectiveSong
-        val playedBy = partyState
-            .takeIf {
-                it.inParty && it.playback.track?.videoId == displayedSong.videoId
-            }
-            ?.playback
-            ?.let { playback ->
-                playback.startedByName?.takeIf(String::isNotBlank)
-                    ?: partyState.members.firstOrNull {
-                        it.memberId == playback.startedBy
-                    }?.displayName?.takeIf(String::isNotBlank)
-            }
+        val playedBy = partyState.playedByName.takeIf {
+            partyState.inParty && partyState.playedVideoId == displayedSong.videoId
+        }
         NowPlayingScreen(
             song = displayedSong,
             playedBy = playedBy,
@@ -7909,6 +7907,30 @@ private const val SNAPSHOT_RELEASE_DELAY_MS = 400L
 private object PlayerSheetShape : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         Outline.Rectangle(Rect(0f, -size.height, size.width, size.height))
+}
+
+/** Only the Listen Together fields which can change the app shell's UI. */
+private data class PartyChromeState(
+    val code: String?,
+    val controlsLocked: Boolean,
+    val autoplayOverride: Boolean?,
+    val playedVideoId: String?,
+    val playedByName: String?,
+) {
+    val inParty: Boolean get() = code != null
+}
+
+private fun partyChromeState(state: ListenTogether.State): PartyChromeState {
+    val playback = state.playback
+    return PartyChromeState(
+        code = state.code,
+        controlsLocked = state.controlsLocked,
+        autoplayOverride = if (state.inParty) autoplayEnabledFor(state, false) else null,
+        playedVideoId = playback.track?.videoId,
+        playedByName = playback.startedByName?.takeIf(String::isNotBlank)
+            ?: state.members.firstOrNull { it.memberId == playback.startedBy }
+                ?.displayName?.takeIf(String::isNotBlank),
+    )
 }
 
 private const val TAB_HOME = 0

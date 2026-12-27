@@ -2,6 +2,9 @@ package moe.susil.sonora.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.susil.sonora.data.AppleCatalogue
 import moe.susil.sonora.data.YtMusicRepository
@@ -22,6 +25,16 @@ object AndroidAppUiHost : AppUiHost {
     override fun downloadedIds(): Set<String> {
         val saved by Downloads.saved.collectAsStateWithLifecycle()
         return saved.keys
+    }
+
+    @Composable
+    override fun isDownloaded(videoId: String): Boolean {
+        val membership = remember(videoId) {
+            Downloads.saved.map { videoId in it }.distinctUntilChanged()
+        }
+        return membership.collectAsStateWithLifecycle(
+            initialValue = videoId in Downloads.saved.value,
+        ).value
     }
 
     override suspend fun releaseMotion(album: String, artist: String): CanvasArtwork? {

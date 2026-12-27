@@ -515,6 +515,11 @@ fun DetailScreen(
     }
     val matches = remember(songs, query) { songs.matching(query) }
     val queue = remember(matches) { matches.map { it.value } }
+    // Match once per list/track change, not once for every composed row.
+    val queueCurrentRow = remember(queue, currentSong) { playingRowMatcher(queue, currentSong) }
+    val artistCurrentRow = remember(rawSongs, currentSong, isArtist) {
+        if (isArtist) playingRowMatcher(rawSongs, currentSong) else { _: Song -> false }
+    }
     val playable = remember(songs) { songs.filterNot { it.isUnresolvedSpotify } }
     val reset: () -> Unit = {
         query = ""
@@ -529,6 +534,7 @@ fun DetailScreen(
             it.videoId !in dismissed && known.add(it.videoId)
         }
     }
+    val suggestedCurrentRow = remember(suggested, currentSong) { playingRowMatcher(suggested, currentSong) }
     val folderState = folder?.state
     val folderGroups = if (folder != null && folderState != null) {
         rememberLocalFolderGroups(page.browseId, folder, folderState.tab, rawSongs, query)
@@ -801,7 +807,7 @@ fun DetailScreen(
                     item(key = "artist-top-songs") {
                         val allSongs = state.data
                         val canExpand = allSongs.size > SONGS_PER_COLUMN
-                        val isCurrentRow = remember(allSongs, currentSong) { playingRowMatcher(allSongs, currentSong) }
+                        val isCurrentRow = artistCurrentRow
                         SectionHeading(
                             title = stringResource(R.string.top_songs),
                             palette = palette,
@@ -850,8 +856,9 @@ fun DetailScreen(
                         itemsIndexed(
                             items = allSongs,
                             key = { index, song -> "artist-all-${index}-${song.videoId}" },
+                            contentType = { _, _ -> "artist-track" },
                         ) { index, song ->
-                            val isCurrentRow = remember(allSongs, currentSong) { playingRowMatcher(allSongs, currentSong) }
+                            val isCurrentRow = artistCurrentRow
                             SongRow(
                                 song = song,
                                 onClick = { onSongClick(allSongs, index) },
@@ -888,8 +895,9 @@ fun DetailScreen(
                     itemsIndexed(
                         items = matches,
                         key = { _, entry -> "${entry.index}_${entry.value.videoId}" },
+                        contentType = { _, _ -> if (numbered) "numbered-track" else "release-track" },
                     ) { position, entry ->
-                        val isCurrentRow = remember(queue, currentSong) { playingRowMatcher(queue, currentSong) }
+                        val isCurrentRow = queueCurrentRow
                         val song = entry.value
                         val isCurrent = isCurrentRow(song)
                         val original = originalPositions[entry.index]
@@ -981,8 +989,9 @@ fun DetailScreen(
                 itemsIndexed(
                     suggested,
                     key = { _, song -> "suggested-${song.videoId}" },
+                    contentType = { _, _ -> "suggested-track" },
                 ) { index, song ->
-                    val isSuggestedCurrent = remember(suggested, currentSong) { playingRowMatcher(suggested, currentSong) }
+                    val isSuggestedCurrent = suggestedCurrentRow
                     SuggestedSongRow(
                         song = song,
                         palette = palette,

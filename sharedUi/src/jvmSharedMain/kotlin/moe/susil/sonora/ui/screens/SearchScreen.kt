@@ -570,8 +570,12 @@ private fun LazyListScope.librarySearchResults(
             // Lossless FLAC's lookup candidates retain their original keys,
             // rather than falsely presenting them as confirmed addon streams.
             val firstLookup = if (addons) tracks.indexOfFirst { SourceTrackKeys.parse(it.videoId) == null } else -1
-            itemsIndexed(tracks, key = { _, song -> "${if (addons) "addon" else "library"}_${song.videoId}" }) { index, song ->
-                val isCurrentRow = remember(tracks, currentSong) { playingRowMatcher(tracks, currentSong) }
+            val isCurrentRow = playingRowMatcher(tracks, currentSong)
+            itemsIndexed(
+                tracks,
+                key = { _, song -> "${if (addons) "addon" else "library"}_${song.videoId}" },
+                contentType = { index, _ -> if (index == firstLookup) "lookup-track" else "library-track" },
+            ) { index, song ->
                 val blocked = isBlocked(song)
                 Column(modifier = if (reduced) Modifier else Modifier.animateItem()) {
                     if (index == firstLookup) {

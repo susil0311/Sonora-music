@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -447,6 +448,14 @@ fun SwipeToQueueBox(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QueueSwipeBackground(swipeState: SwipeToDismissBoxState) {
+    // A settled row has no visible swipe background. Don't compose two
+    // labels, icons or a settings collector for every row in a long list.
+    val revealing by remember(swipeState) {
+        derivedStateOf {
+            runCatching { swipeState.requireOffset() }.getOrDefault(0f) != 0f
+        }
+    }
+    if (!revealing) return
     val playNext by AppUi.host.swipeToPlayNext.collectAsStateWithLifecycle()
     Row(
         modifier = Modifier
@@ -871,7 +880,7 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
  */
 @Composable
 fun DownloadedBadge(videoId: String, tint: Color, modifier: Modifier = Modifier) {
-    if (videoId !in AppUi.host.downloadedIds()) return
+    if (!AppUi.host.isDownloaded(videoId)) return
     Spacer(Modifier.width(8.dp))
     Icon(
         Icons.Rounded.DownloadDone,

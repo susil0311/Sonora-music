@@ -292,7 +292,7 @@ fun DownloadManagerPage(
             }
         }
 
-        items(items, key = { it.videoId }) { item ->
+        items(items, key = { it.videoId }, contentType = { "download-row" }) { item ->
             DownloadManagerRow(
                 item = item,
                 onCancel = { Downloads.cancel(item.videoId) },

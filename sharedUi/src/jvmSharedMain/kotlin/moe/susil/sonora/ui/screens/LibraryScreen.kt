@@ -635,7 +635,7 @@ internal fun LibraryGridShelf(
             flingBehavior = ScrollableDefaults.flingBehavior(),
         ) {
             leadingCards.forEach { (key, card) -> item(key = "leading:$key") { card() } }
-            items(visibleItems.size, key = { cardKeys[it] }) { index ->
+            items(visibleItems.size, key = { cardKeys[it] }, contentType = { "library-card" }) { index ->
                 val item = visibleItems[index]
                 ShelfCard(
                     item = item,
@@ -796,7 +796,7 @@ fun LibraryGridPage(
                     MessageState(voiceText(VoiceLine.NO_PLAYLISTS_IN_FILTER, stringResource(Res.string.no_playlists_in_filter)))
                 }
             }
-            items(visible.size, key = { cardKeys[it] }) { index ->
+            items(visible.size, key = { cardKeys[it] }, contentType = { if (gridView) "library-grid-card" else "library-list-row" }) { index ->
                 val item = visible[index]
                 val id = item.browseId
                 fun toggle() {

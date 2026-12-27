@@ -28,7 +28,6 @@ import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.stringArrayResource
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -43,6 +42,7 @@ import androidx.compose.ui.semantics.heading
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import moe.susil.sonora.ui.components.longPressMenuClickable
 import moe.susil.sonora.ui.components.pressScale
 import androidx.compose.foundation.layout.Arrangement
@@ -272,7 +272,7 @@ fun HomeScreen(
 
     // YouTube's Listen again drawn as Speed dial, a grid at the head of Home
     // (see [SpeedDialShelf]); off leaves the shelf as the feed's other rows are.
-    val speedDialOn by SpeedDialSetting.enabled.collectAsState()
+    val speedDialOn by SpeedDialSetting.enabled.collectAsStateWithLifecycle()
     val chipFeed = selectedChip != null
     var moodSeed by rememberSaveable { mutableIntStateOf(Random.nextInt()) }
     LaunchedEffect(refreshing) { if (refreshing) moodSeed = Random.nextInt() }
@@ -301,24 +301,22 @@ fun HomeScreen(
     val glowAlphaSecondary = if (ambientDark) 0.11f else 0.06f
 
     Box(
-        modifier.drawBehind {
-            if (title != null && !homeTokens.disableBlur) {
-                val r1 = size.width * 0.78f
-                val r2 = size.width * 0.65f
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(ambientArtwork.copy(alpha = glowAlphaPrimary), Color.Transparent),
-                        center = Offset(size.width * 0.16f, size.width * 0.08f),
-                        radius = r1,
-                    ),
-                )
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(ambientBrand.copy(alpha = glowAlphaSecondary), Color.Transparent),
-                        center = Offset(size.width * 0.88f, size.width * 0.22f),
-                        radius = r2,
-                    ),
-                )
+        modifier.drawWithCache {
+            // Cache the gradient brushes across scroll frames.
+            val enabled = title != null && !homeTokens.disableBlur && size.width > 0f
+            val primary = if (enabled) Brush.radialGradient(
+                colors = listOf(ambientArtwork.copy(alpha = glowAlphaPrimary), Color.Transparent),
+                center = Offset(size.width * 0.16f, size.width * 0.08f),
+                radius = size.width * 0.78f,
+            ) else null
+            val secondary = if (enabled) Brush.radialGradient(
+                colors = listOf(ambientBrand.copy(alpha = glowAlphaSecondary), Color.Transparent),
+                center = Offset(size.width * 0.88f, size.width * 0.22f),
+                radius = size.width * 0.65f,
+            ) else null
+            onDrawBehind {
+                primary?.let { drawRect(brush = it) }
+                secondary?.let { drawRect(brush = it) }
             }
         },
     ) {

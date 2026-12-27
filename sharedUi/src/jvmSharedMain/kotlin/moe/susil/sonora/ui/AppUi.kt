@@ -33,6 +33,10 @@ interface AppUiHost {
     @Composable
     fun downloadedIds(): Set<String>
 
+    /** Observe a single badge rather than invalidating every visible row on a download. */
+    @Composable
+    fun isDownloaded(videoId: String): Boolean = videoId in downloadedIds()
+
     /**
      * A release's motion cover, for Home's Top Picks — the same lookup the
      * album page makes. Null is the normal answer, and the only one where the

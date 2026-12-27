@@ -815,7 +815,7 @@ internal fun InlineQueue(
                     }
                 }
                 if (tracks.history.isNotEmpty()) {
-                    items(tracks.history, key = { it.key }) { track ->
+                    items(tracks.history, key = { it.key }, contentType = { "queue-track" }) { track ->
                         SwipeableQueueRow(
                             track = track,
                             onClick = { jumpTo(track.timelineIndex) },
@@ -914,7 +914,7 @@ private fun LazyListScope.queueSection(
     selection: QueueSelectionState,
     ready: Boolean,
 ) {
-    items(rows.rendered, key = { it.key }) { track ->
+    items(rows.rendered, key = { it.key }, contentType = { if (rows.retiring) "retiring-track" else "queue-track" }) { track ->
         val presence = if (rows.changing) Modifier.queueSectionPresence(rows.presence) else Modifier
         if (rows.retiring) {
             InlineQueueRow(

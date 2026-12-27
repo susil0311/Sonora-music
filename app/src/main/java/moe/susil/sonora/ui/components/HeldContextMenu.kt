@@ -53,6 +53,8 @@ import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.ui.player.PlayerBackHandler
 import moe.susil.sonora.ui.player.additiveChrome
 import moe.susil.sonora.ui.utils.containSheetGestures
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -81,7 +83,7 @@ import kotlin.math.roundToInt
  * with nothing moving, and "Reduce dynamic blur" swaps the blurred page for a
  * plain dimming scrim, which is also the cost that setting exists to remove.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeMaterialsApi::class, ExperimentalHazeApi::class)
 @Composable
 fun <T : Any> HeldContextMenu(
     item: T?,
@@ -205,6 +207,8 @@ fun <T : Any> HeldContextMenu(
                                 state = hazeState,
                                 style = HazeMaterials.ultraThin(themeColors.background),
                             ) {
+                                // Full-window frost is expensive; the soft scrim hides the reduced sampling resolution.
+                                inputScale = HazeInputScale.Fixed(0.20f)
                                 alpha = backdropAlpha()
                             }
                         },
