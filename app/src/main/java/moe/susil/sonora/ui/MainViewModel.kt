@@ -3087,12 +3087,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         completions.send(index to outcome)
                     }
                 }
-                repeat(pending.size) {
+                repeat(pending.size) { completed ->
                     val (index, outcome) = completions.receive()
                     currentCoroutineContext().ensureActive()
                     if (current()) {
                         libraryOutcomes[index] = outcome
-                        publish(finished = false)
+                        // The final publish below also reports partial failures.
+                        if (completed < pending.lastIndex) publish(finished = false)
                     }
                 }
                 completions.close()

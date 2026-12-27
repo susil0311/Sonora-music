@@ -197,16 +197,17 @@ object Downloads {
 
         val restored = DownloadJobCodec.decode(prefs.getString(KEY_PENDING_JOBS, null))
         if (restored.isNotEmpty()) {
+            val rows = restored.map { it.toSong() to it.from }
             synchronized(lock) {
                 pendingJobs.clear()
                 pending.clear()
-                restored.forEach { job ->
+                restored.forEachIndexed { index, job ->
                     pendingJobs[job.videoId] = job
-                    pending[job.videoId] = job.toSong()
+                    pending[job.videoId] = rows[index].first
                 }
             }
             _active.update { active -> active + restored.associate { it.videoId to DownloadState.Queued } }
-            restored.forEach { DownloadSession.queued(it.toSong(), it.from) }
+            DownloadSession.restoreQueued(rows)
             scheduleRecovery(context.applicationContext)
             Log.d(TAG, "restored ${restored.size} pending download job(s)")
         }

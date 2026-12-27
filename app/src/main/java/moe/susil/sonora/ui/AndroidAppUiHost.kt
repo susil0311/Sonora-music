@@ -2,6 +2,7 @@ package moe.susil.sonora.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -32,9 +33,12 @@ object AndroidAppUiHost : AppUiHost {
         val membership = remember(videoId) {
             Downloads.saved.map { videoId in it }.distinctUntilChanged()
         }
-        return membership.collectAsStateWithLifecycle(
-            initialValue = videoId in Downloads.saved.value,
-        ).value
+        // Reset the collected value immediately when a recycled row changes track.
+        return key(videoId) {
+            membership.collectAsStateWithLifecycle(
+                initialValue = videoId in Downloads.saved.value,
+            ).value
+        }
     }
 
     override suspend fun releaseMotion(album: String, artist: String): CanvasArtwork? {

@@ -1442,7 +1442,9 @@ fun NowPlayingScreen(
                     val backdrop = if (ready) {
                         // Let the draw callback finish before reading the recorded layer.
                         yield()
-                        runCatching { backdropLayer.toImageBitmap() }.getOrNull()
+                        runCatching { backdropLayer.toImageBitmap() }
+                            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                            .getOrNull()
                     } else null
                     lyricsShare = request.copy(backdrop = backdrop)
                 } finally {

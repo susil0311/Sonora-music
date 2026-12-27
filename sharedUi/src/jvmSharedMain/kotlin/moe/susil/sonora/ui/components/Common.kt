@@ -420,20 +420,26 @@ fun SwipeToQueueBox(
         if (boxWidth <= 0f) return@LaunchedEffect
         val armAt = boxWidth * 0.45f
         var armed = false
-        snapshotFlow { try { swipeState.requireOffset() } catch (e: Exception) { 0f } }
-            .collect { offset ->
-                val travelled = abs(offset)
-                when {
-                    !armed && travelled >= armAt -> {
-                        armed = true
-                        haptics.play(Haptic.Tick)
-                    }
-                    // Silent, and with hysteresis: dragging back under the line
-                    // re-arms, but so does the spring-back after a successful
-                    // queue, and that must not buzz the same gesture twice.
-                    armed && travelled < armAt * 0.8f -> armed = false
-                }
+        // Emit only threshold crossings instead of forwarding every drag pixel.
+        snapshotFlow {
+            val travelled = abs(runCatching { swipeState.requireOffset() }.getOrDefault(0f))
+            when {
+                travelled >= armAt -> 1
+                travelled < armAt * 0.8f -> -1
+                else -> 0
             }
+        }.collect { zone ->
+            when {
+                !armed && zone == 1 -> {
+                    armed = true
+                    haptics.play(Haptic.Tick)
+                }
+                // Silent, and with hysteresis: dragging back under the line
+                // re-arms, but so does the spring-back after a successful
+                // queue, and that must not buzz the same gesture twice.
+                armed && zone == -1 -> armed = false
+            }
+        }
     }
 
     SwipeToDismissBox(

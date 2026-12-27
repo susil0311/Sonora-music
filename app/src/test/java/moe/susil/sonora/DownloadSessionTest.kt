@@ -36,6 +36,29 @@ class DownloadSessionTest {
         localUri = "content://media/external/audio/media/$id",
     )
 
+    @Test
+    fun restorePreservesOrderAndReusesRetrySlot() {
+        DownloadSession.queued(song("a"), "Album")
+        DownloadSession.failed("a", "offline")
+        val first = DownloadSession.state.value
+        DownloadSession.restoreQueued(listOf(
+            song("b") to "Other",
+            song("a", "Retry") to null,
+            song("b", "Updated") to null,
+        ))
+        val restored = DownloadSession.state.value
+        assertEquals(listOf("a", "b"), restored.items.map { it.videoId })
+        assertEquals(listOf("Album", "Other"), restored.items.map { it.from })
+        assertEquals(first.items.single().sequence, restored.items.first().sequence)
+        assertEquals("Updated", restored.items.last().song.title)
+        assertEquals(2, restored.waiting)
+        assertEquals(0, restored.failed)
+        DownloadSession.running("a", 0.5f)
+        DownloadSession.done("b")
+        assertEquals(0.75f, DownloadSession.state.value.fraction, 0.001f)
+        assertEquals(0f, restored.fraction, 0.001f)
+    }
+
     @Before
     fun reset() = clearState()
 

@@ -130,7 +130,6 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         LyricsTranslation.cacheDir = cacheDir
         moe.susil.sonora.data.aifilter.AiSongs.warmUp()
         moe.susil.sonora.data.LocalSongInfo.install(this)
-        moe.susil.sonora.data.lyrics.LyricsPicks.install(java.io.File(filesDir, "lyrics_picks.tsv"))
         moe.susil.sonora.playback.ModelDownloads.install(java.io.File(filesDir, "models"))
         moe.susil.sonora.data.preview.PreviewReset.profileFile = java.io.File(filesDir, "preview_profile.tsv")
         moe.susil.sonora.ui.screens.PreviewFeed.isMetered = {
@@ -221,6 +220,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         // including the orphan reclamation, which treats the record as its list
         // of live files — still sees a fully loaded one.
         val recordInit = thread(name = "startup-records") {
+            moe.susil.sonora.data.lyrics.LyricsPicks.install(java.io.File(filesDir, "lyrics_picks.tsv"))
             Downloads.init(this)
         }
         // The device's own listening record. Opened here rather than in

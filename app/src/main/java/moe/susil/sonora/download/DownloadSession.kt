@@ -172,6 +172,26 @@ object DownloadSession {
         }
     }
 
+    /** Restore a whole queue in one publication, preserving retry positions and labels. */
+    internal fun restoreQueued(rows: List<Pair<Song, String?>>) {
+        if (rows.isEmpty()) return
+        update { state ->
+            val ordered = state.items.associateByTo(LinkedHashMap()) { it.videoId }
+            for ((song, from) in rows) {
+                val id = song.videoId
+                val previous = ordered[id]
+                ordered[id] = Item(
+                    videoId = id,
+                    song = song,
+                    progress = DownloadProgress.Queued,
+                    from = from ?: previous?.from,
+                    sequence = previous?.sequence ?: tick(),
+                )
+            }
+            state.copy(items = ordered.values.toList())
+        }
+    }
+
     fun running(videoId: String, fraction: Float) {
         if (!fraction.isFinite()) return
         // At most one update per half percent, even when the transfer's byte

@@ -27,9 +27,10 @@ object LyricsPicks {
         val saved = runCatching { if (path.exists()) path.readText() else "" }.getOrDefault("")
         synchronized(lock) {
             file = path
+            val sources = LyricsSource.entries.associateBy { it.name }
             saved.lineSequence().forEach { line ->
                 val id = line.substringBefore('\t')
-                val source = LyricsSource.entries.firstOrNull { it.name == line.substringAfter('\t', "") }
+                val source = sources[line.substringAfter('\t', "")]
                 if (id.isNotEmpty() && source != null && id !in picks) picks[id] = source
             }
         }
