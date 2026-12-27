@@ -246,6 +246,9 @@ fun HomeScreen(
     displayFlags: Int = 0,
     pageFailed: Boolean = false,
     retryPage: () -> Unit = {},
+    homeDials: (@Composable () -> Unit)? = null,
+    customSpeedDial: Boolean = false,
+    homeDialHasItems: Boolean = false,
 ) {
     // Keep the fade outside the lazy item so scrolling back doesn't replay it.
     val reduceMotion by AppUi.reduceMotion.collectAsStateWithLifecycle()
@@ -368,9 +371,12 @@ fun HomeScreen(
                     headerExtra()
                 }
             }
+            if (homeDials != null && (state is UiState.Success || homeDialHasItems)) {
+                item(key = "home-dials") { homeDials() }
+            }
             // Speed dial leads Home once the feed lands (see
             // [withSpeedDialLeading]), so its grid holds that place meanwhile.
-            if (state is UiState.Loading && speedDialOn && !chipFeed) {
+            if (state is UiState.Loading && (speedDialOn || customSpeedDial) && !chipFeed && !homeDialHasItems) {
                 speedDialSkeleton()
             }
             // Top Picks can paint before the feed lands. Once it has, every
@@ -420,7 +426,9 @@ fun HomeScreen(
                     // rows step aside, and the listener's Home order is not
                     // imposed on shelves it was never arranged for.
                     homeRows(
-                        shelves = state.data,
+                        shelves = if (customSpeedDial && !chipFeed) state.data.filterNot {
+                            moe.susil.sonora.data.home.SpeedDial.shelfRank(it.title) == 0
+                        } else state.data,
                         layout = if (chipFeed) HomeLayout.Default else homeLayout,
                         topPicks = topPicks,
                         topPicksLoading = topPicksLoading,
@@ -435,7 +443,7 @@ fun HomeScreen(
                         currentSong = currentSong,
                         isPlaying = isPlaying,
                         // A chip's feed is YouTube's page, not the listener's Home.
-                        speedDialGrid = speedDialOn && !chipFeed,
+                        speedDialGrid = speedDialOn && !chipFeed && !customSpeedDial,
                         reduceMotion = reduceMotion,
                     )
                     if (pageFailed) item(key = "page-failure") {

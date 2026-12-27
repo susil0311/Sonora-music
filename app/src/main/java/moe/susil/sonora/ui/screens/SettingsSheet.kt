@@ -454,6 +454,8 @@ fun SettingsScreen(
     val hideHomeVideos by AppSettings.hideHomeVideos.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
     val hideTopPicks by AppSettings.hideTopPicks.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
     val homeSpeedDial by AppSettings.homeSpeedDial.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
+    val homeDialSource by AppSettings.homeDialSource.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
+    val homeDialRows by AppSettings.homeDialRows.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
     val hideHomeChips by AppSettings.hideHomeChips.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
     val hideHomeMoods by AppSettings.hideHomeMoods.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
     val smartVersionAlignment by AppSettings.smartVersionAlignment.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
@@ -1538,6 +1540,34 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setHomeSpeedDial(!homeSpeedDial) },
                 )
+            }
+            if (homeSpeedDial) {
+                val dialSourceTitle = stringResource(R.string.home_dial_source)
+                row(dialSourceTitle, "speed dial", "history", "recommendations") {
+                    SettingsRow(icon = SfIcons.Apps, title = dialSourceTitle,
+                        subtitle = stringResource(R.string.home_dial_source_subtitle))
+                    SegmentedControl(
+                        options = listOf(stringResource(R.string.home_dial_feed), stringResource(R.string.home_dial_listening)),
+                        selectedIndex = homeDialSource.ordinal,
+                        onSelect = { AppSettings.setHomeDialSource(moe.susil.sonora.data.home.HomeDialSource.entries[it]) },
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                val dialSizeTitle = stringResource(R.string.home_dial_rows)
+                row(dialSizeTitle, "speed dial", "grid", "rows") {
+                    SettingsRow(icon = SfIcons.Apps, title = dialSizeTitle)
+                    SegmentedControl(
+                        options = listOf("2", "3", "4"),
+                        selectedIndex = homeDialRows - 2,
+                        onSelect = { AppSettings.setHomeDialRows(it + 2) },
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                val restoreDialTitle = stringResource(R.string.home_dial_restore)
+                row(restoreDialTitle, "speed dial", "restore", "hidden") {
+                    SettingsRow(icon = SfIcons.Apps, title = restoreDialTitle,
+                        onClick = AppSettings::restoreHiddenDialItems)
+                }
             }
             val replaceVideosTitle = stringResource(R.string.prefer_music_only)
             row(replaceVideosTitle, "video", "audio", "music video", "convert", "song", "replace", "track") {

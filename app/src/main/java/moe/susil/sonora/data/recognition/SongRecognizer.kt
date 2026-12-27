@@ -60,7 +60,9 @@ internal sealed interface RecognitionResult {
 
 internal object SongRecognizer {
     private const val SAMPLE_RATE = 44_100
-    private const val EARLY_SECONDS = 8
+    internal val checkpointSeconds: List<Int> = listOf(4, 8)
+    internal fun mayTryCheckpoint(previous: RecognitionResult?): Boolean =
+        previous == null || previous == RecognitionResult.NoMatch
     const val RECORD_SECONDS = 12
     private const val RECORD_TIMEOUT_MS = 17_000L
 
@@ -71,9 +73,9 @@ internal object SongRecognizer {
     }
 
     /**
-     * One continuous capture. At eight seconds an early fingerprint is matched
-     * while the mic collects the remaining four; a found match stops capture
-     * immediately. No more than two requests to the primary provider per pass.
+     * One continuous capture with a first lookup at four seconds, a second at
+     * eight if the first missed quickly, and a final fingerprint at twelve.
+     * Never overlap provider requests, and stop recording on the first match.
      * Raw samples are never persisted; only an explicit AudD opt-in can upload them.
      */
     suspend fun recognize(
@@ -84,13 +86,24 @@ internal object SongRecognizer {
         onIdentifying: () -> Unit,
     ): RecognitionResult = coroutineScope {
         var early: Deferred<RecognitionResult>? = null
+        var lastEarlyResult: RecognitionResult? = null
         var pcm: ShortArray? = null
         try {
             val captured = try {
                 record(
                     onLevel = onLevel,
-                    onEarly = { sample ->
-                        if (online(context)) {
+                    onCheckpoint = checkpoint@{ sample ->
+                        // Keep at most one lookup in flight. A slow response must not
+                        // queue old fingerprints or multiply requests to the provider.
+                        val pending = early
+                        if (pending != null) {
+                            if (!pending.isCompleted) {
+                                sample.fill(0)
+                                return@checkpoint
+                            }
+                            lastEarlyResult = pending.await()
+                        }
+                        if (mayTryCheckpoint(lastEarlyResult) && online(context)) {
                             early = async(start = CoroutineStart.UNDISPATCHED) {
                                 try {
                                     fingerprint(sample)?.let { matchFingerprint(it) } ?: RecognitionResult.NoMatch
@@ -110,7 +123,7 @@ internal object SongRecognizer {
             }
             pcm = captured
             onIdentifying()
-            val first = early?.let { job -> withTimeoutOrNull(1_000L) { job.await() } }
+            val first = early?.let { job -> withTimeoutOrNull(1_000L) { job.await() } } ?: lastEarlyResult
             if (first is RecognitionResult.Found) return@coroutineScope first
             early?.cancelAndJoin()
             val fp = fingerprint(captured) ?: return@coroutineScope RecognitionResult.NoMatch
@@ -151,7 +164,7 @@ internal object SongRecognizer {
     @SuppressLint("MissingPermission")
     private suspend fun record(
         onLevel: (Float, Float) -> Unit,
-        onEarly: (ShortArray) -> Unit,
+        onCheckpoint: suspend (ShortArray) -> Unit,
         earlyFound: suspend () -> Boolean,
     ): ShortArray = withContext(Dispatchers.IO) {
         val channel = AudioFormat.CHANNEL_IN_MONO
@@ -164,7 +177,7 @@ internal object SongRecognizer {
         )
         val pcm = ShortArray(SAMPLE_RATE * RECORD_SECONDS)
         var filled = 0
-        var earlyStarted = false
+        var checkpointIndex = 0
         var lastMeter = 0L
         try {
             check(recorder.state == AudioRecord.STATE_INITIALIZED)
@@ -174,7 +187,7 @@ internal object SongRecognizer {
             while (filled < pcm.size) {
                 currentCoroutineContext().ensureActive()
                 check(SystemClock.elapsedRealtime() < deadline) { "Microphone timed out" }
-                if (earlyStarted && earlyFound()) break
+                if (checkpointIndex > 0 && earlyFound()) break
                 val count = recorder.read(
                     pcm, filled, minOf(SAMPLE_RATE / 20, pcm.size - filled), AudioRecord.READ_NON_BLOCKING,
                 )
@@ -197,9 +210,9 @@ internal object SongRecognizer {
                         onLevel(rms, filled.toFloat() / pcm.size)
                     }
                 }
-                if (!earlyStarted && filled >= SAMPLE_RATE * EARLY_SECONDS) {
-                    earlyStarted = true
-                    onEarly(pcm.copyOf(filled))
+                if (checkpointIndex < checkpointSeconds.size && filled >= SAMPLE_RATE * checkpointSeconds[checkpointIndex]) {
+                    checkpointIndex++
+                    onCheckpoint(pcm.copyOf(filled))
                 }
             }
             currentCoroutineContext().ensureActive()

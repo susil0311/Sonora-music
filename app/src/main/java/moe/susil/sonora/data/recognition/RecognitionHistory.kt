@@ -73,6 +73,10 @@ internal class RecognitionHistory private constructor(
         prefs.edit().putString(key, Json.encodeToString(history)).apply()
     }
 
+    fun remove(identity: String): List<RecognitionMatch> = synchronized(storageLock) {
+        read().filterNot { it.identity == identity }.also { writeHistory(it) }
+    }
+
     fun clear() = synchronized(storageLock) { prefs.edit().remove(key).apply() }
 
     fun pending(now: Long = System.currentTimeMillis()): List<PendingRecognition> = synchronized(storageLock) {

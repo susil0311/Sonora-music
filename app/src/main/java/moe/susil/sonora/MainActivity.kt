@@ -4430,64 +4430,67 @@ private fun SonoraApp(
                                         moe.susil.sonora.ui.screens.PreviewFeed.warm(currentHomeShelves)
                                     }
                                 }
+                                val dialData = if (showHomeDials) {
+                                    val dialFeed = if (selectedHomeChip != null) visibleHomeChipFeed else visibleHomeState
+                                    moe.susil.sonora.ui.home.rememberSonoraHomeDial(
+                                        shelves = (dialFeed as? UiState.Success)?.data.orEmpty(),
+                                        profileKey = "${activeAccountId ?: "guest"}:${activeProfileId.orEmpty()}",
+                                        moodTitle = selectedHomeChip?.title,
+                                        refreshing = MainViewModel.Feed.HOME in refreshing,
+                                        settled = dialFeed is UiState.Success,
+                                        hideVideos = hideHomeVideos,
+                                        signedIn = signedIn,
+                                    )
+                                } else null
                                 HomeScreen(
                                 state = if (selectedHomeChip != null) visibleHomeChipFeed else visibleHomeState,
                                 listState = homeListState,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
-                                headerExtra = if (showPreviewHomeCard || showHomeDials) {
+                                headerExtra = if (showPreviewHomeCard) {
                                     {
-                                        Column {
-                                            if (showPreviewHomeCard) {
-                                                val previewCards = remember(currentHomeShelves) {
-                                                    moe.susil.sonora.ui.screens.previewSongs(currentHomeShelves).take(3)
-                                                }
-                                                moe.susil.sonora.ui.screens.PreviewHomeCard(
-                                                    previews = previewCards,
-                                                    onClick = {
-                                                        controller?.pause()
-                                                        previewOverlayOpen = true
-                                                    },
-                                                )
-                                            }
-                                            if (showHomeDials && currentHomeShelves.isNotEmpty()) {
-                                                val dialPins by AppSettings.homeDialPins.collectAsStateWithLifecycle()
-                                                val dialHidden by AppSettings.homeDialHidden.collectAsStateWithLifecycle()
-                                                val homeSpeedDial by AppSettings.homeSpeedDial.collectAsStateWithLifecycle()
-                                                moe.susil.sonora.ui.home.HomeDialSection(
-                                                    shelves = currentHomeShelves,
-                                                    speedDialTitle = stringResource(R.string.home_dial_speed_dial),
-                                                    artistsTitle = stringResource(R.string.home_dial_artists),
-                                                    newBadgeLabel = stringResource(R.string.home_dial_new),
-                                                    pins = dialPins,
-                                                    hidden = dialHidden,
-                                                    pinLabel = stringResource(R.string.home_dial_pin),
-                                                    unpinLabel = stringResource(R.string.home_dial_unpin),
-                                                    removeLabel = stringResource(R.string.home_dial_remove),
-                                                    onTogglePin = AppSettings::toggleHomeDialPin,
-                                                    onRemove = AppSettings::hideHomeDialItem,
-                                                    showSpeedDial = homeSpeedDial,
-                                                    onItemClick = { item ->
-                                                        val song = shelfSong(item)
-                                                        val browseId = item.browseId
-                                                        when {
-                                                            song != null -> playRadio(
-                                                                song,
-                                                                QueueSource(context.getString(R.string.home_dial_speed_dial), PlaybackSourceType.HOME),
-                                                            )
-                                                            browseId != null -> viewModel.openDetail(
-                                                                browseId = browseId,
-                                                                title = item.title,
-                                                                subtitle = item.subtitle,
-                                                                thumbnailUrl = item.thumbnailUrl,
-                                                            )
-                                                        }
-                                                    },
-                                                )
-                                            }
+                                        val previewCards = remember(currentHomeShelves) {
+                                            moe.susil.sonora.ui.screens.previewSongs(currentHomeShelves).take(3)
                                         }
+                                        moe.susil.sonora.ui.screens.PreviewHomeCard(
+                                            previews = previewCards,
+                                            onClick = {
+                                                controller?.pause()
+                                                previewOverlayOpen = true
+                                            },
+                                        )
                                     }
                                 } else null,
+                                homeDials = if (dialData != null) {
+                                    {
+                                        moe.susil.sonora.ui.home.SonoraHomeDial(
+                                            data = dialData,
+                                            moodTitle = selectedHomeChip?.title,
+                                            currentId = player.song?.videoId,
+                                            isPlaying = player.isPlaying,
+                                            onMore = onShelfLongPress,
+                                            onHistory = { navigator.push(AppRoute.History) },
+                                            onOpen = { item ->
+                                                val song = shelfSong(item)
+                                                val browseId = item.browseId
+                                                when {
+                                                    song != null -> playRadio(
+                                                        song,
+                                                        QueueSource(context.getString(R.string.home_dial_speed_dial), PlaybackSourceType.HOME),
+                                                    )
+                                                    browseId != null -> viewModel.openDetail(
+                                                        browseId = browseId,
+                                                        title = item.title,
+                                                        subtitle = item.subtitle,
+                                                        thumbnailUrl = item.thumbnailUrl,
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+                                } else null,
+                                customSpeedDial = dialData?.showSpeedDial == true,
+                                homeDialHasItems = dialData?.let { it.showSpeedDial && it.entries.isNotEmpty() } == true,
                                 title = stringResource(R.string.app_name),
                                 replayYear = replayYearBadge,
                                 signedIn = signedIn,

@@ -16,6 +16,19 @@ import kotlin.math.sin
 
 class RecognitionTest {
     @Test
+    fun stagedRecognitionTriesEarlyAndDoesNotRepeatAnUnhealthyLookup() {
+        assertEquals(listOf(4, 8), SongRecognizer.checkpointSeconds)
+        assertEquals(12, SongRecognizer.RECORD_SECONDS)
+        assertTrue(SongRecognizer.mayTryCheckpoint(null))
+        assertTrue(SongRecognizer.mayTryCheckpoint(RecognitionResult.NoMatch))
+        assertTrue(!SongRecognizer.mayTryCheckpoint(RecognitionResult.RateLimited))
+        assertTrue(!SongRecognizer.mayTryCheckpoint(RecognitionResult.Failed))
+        val deferred = RecognitionResult.DeferredMatch(RecognitionFingerprint("test-fingerprint", 4000L))
+        assertTrue(!SongRecognizer.mayTryCheckpoint(deferred))
+        assertTrue(!SongRecognizer.mayTryCheckpoint(RecognitionResult.Found(RecognitionMatch(title = "Match"))))
+    }
+
+    @Test
     fun parsesTrackAndBuildsSongQuery() {
         val match = parseRecognitionMatch(
             """{"track":{"key":"42","title":"A Song","subtitle":"An Artist","images":{"coverart":"https://example.com/cover.jpg"}}}""",

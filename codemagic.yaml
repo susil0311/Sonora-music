@@ -156,7 +156,7 @@ workflows:
           --tests 'moe.susil.sonora.ui.lockscreen.LockScreenLaunchPolicyTest' \
           --tests 'moe.susil.sonora.SearchWorkPolicyTest' \
           --tests 'moe.susil.sonora.ui.navigation.MotionProfileTest'
-          ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest' --tests 'moe.susil.sonora.data.innertube.InnertubeSessionEpochTest'
+          ./gradlew :shared:jvmTest --tests 'moe.susil.sonora.data.TopPicksTest' --tests 'moe.susil.sonora.data.innertube.InnertubeSessionEpochTest' --tests 'moe.susil.sonora.data.home.HomeDialTest'
           ./gradlew :sharedUi:jvmTest \
             --tests 'moe.susil.sonora.ui.theme.BrutalistDesignTokensTest' \
             --tests 'moe.susil.sonora.ui.theme.MaterialYouDesignTokensTest' \

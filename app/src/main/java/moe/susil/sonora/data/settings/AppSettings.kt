@@ -664,6 +664,8 @@ object AppSettings {
      * a grid at the head of Home. Off keeps it as the feed sends it.
      */
     val homeSpeedDial = MutableStateFlow(true)
+    val homeDialSource = MutableStateFlow(moe.susil.sonora.data.home.HomeDialSource.FOR_YOU)
+    val homeDialRows = MutableStateFlow(3)
 
     /** Home's row of category chips (Podcasts, Romance, Relax…) at the top of the feed. */
     val hideHomeChips = MutableStateFlow(false)
@@ -1448,6 +1450,10 @@ object AppSettings {
         hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, false)
         hideTopPicks.value = prefs.getBoolean(KEY_HIDE_TOP_PICKS, false)
         homeSpeedDial.value = prefs.getBoolean(KEY_HOME_SPEED_DIAL, true)
+        homeDialSource.value = runCatching {
+            moe.susil.sonora.data.home.HomeDialSource.valueOf(prefs.getString(KEY_HOME_DIAL_SOURCE, null).orEmpty())
+        }.getOrDefault(moe.susil.sonora.data.home.HomeDialSource.FOR_YOU)
+        homeDialRows.value = prefs.getInt(KEY_HOME_DIAL_ROWS, 3).coerceIn(2, 4)
         karaokeFeature.value = prefs.getBoolean(KEY_KARAOKE_FEATURE, false)
         hideHomeChips.value = prefs.getBoolean(KEY_HIDE_HOME_CHIPS, false)
         hideHomeMoods.value = prefs.getBoolean(KEY_HIDE_HOME_MOODS, false)
@@ -2121,6 +2127,22 @@ object AppSettings {
     fun setHomeSpeedDial(value: Boolean) {
         homeSpeedDial.value = value
         prefs.edit().putBoolean(KEY_HOME_SPEED_DIAL, value).apply()
+    }
+
+    fun setHomeDialSource(value: moe.susil.sonora.data.home.HomeDialSource) {
+        homeDialSource.value = value
+        prefs.edit().putString(KEY_HOME_DIAL_SOURCE, value.name).apply()
+    }
+
+    fun setHomeDialRows(value: Int) {
+        val rows = value.coerceIn(2, 4)
+        homeDialRows.value = rows
+        prefs.edit().putInt(KEY_HOME_DIAL_ROWS, rows).apply()
+    }
+
+    fun restoreHiddenDialItems() {
+        homeDialHidden.value = emptySet()
+        prefs.edit().remove(KEY_HOME_DIAL_HIDDEN).apply()
     }
 
     fun setHideTopPicks(value: Boolean) {
@@ -3170,6 +3192,8 @@ object AppSettings {
     private const val KEY_HIDE_HOME_VIDEOS = "hide_home_videos"
     private const val KEY_HIDE_TOP_PICKS = "hide_top_picks"
     private const val KEY_HOME_SPEED_DIAL = "home_speed_dial"
+    private const val KEY_HOME_DIAL_SOURCE = "home_dial_source"
+    private const val KEY_HOME_DIAL_ROWS = "home_dial_rows"
     private const val KEY_KARAOKE_FEATURE = "karaoke_feature"
     private const val KEY_HIDE_HOME_CHIPS = "hide_home_chips"
     private const val KEY_HOME_LAYOUT = "home_layout"

@@ -44,6 +44,40 @@ class HomeDialTest {
     }
 
     @Test
+    fun historyModeDoesNotFillWithUnrelatedDiscovery() {
+        val suggested = ShelfItem("Suggested", "", null, "feed", null)
+        val recent = ShelfItem("Recent", "", null, "recent", null)
+        val played = ShelfItem("Played", "", null, "played", null)
+        val feed = listOf(HomeShelf("Speed Dial", listOf(suggested)))
+        assertEquals(emptyList(), SpeedDial.pool(feed, source = HomeDialSource.HISTORY))
+        assertEquals(listOf("recent", "played"), SpeedDial.pool(
+            feed, recents = listOf(recent), source = HomeDialSource.HISTORY,
+            mostPlayed = listOf(recent, played),
+        ).map { it.dialId })
+    }
+
+    @Test
+    fun moodPicksRoundRobinTracksAndRespectHidden() {
+        fun card(id: String) = ShelfItem(id, "", null, id, null)
+        val a = HomeShelf("A", listOf(card("a"), card("c")))
+        val b = HomeShelf("B", listOf(card("b"), card("d")))
+        assertEquals(listOf("a", "b", "d"), SpeedDial.moodPool(listOf(a, b), setOf("c")).map { it.dialId })
+    }
+
+    @Test
+    fun stableDealDoesNotJumpAndRefreshRetainsPins() {
+        fun card(id: String) = ShelfItem(id, "", null, id, null)
+        val prev = listOf(card("a"), card("b"), card("c"))
+        val live = listOf(card("c"), card("d"), card("a"))
+        assertEquals(listOf("a", "b", "c", "d"), SpeedDial.stableDeal(prev, live, emptySet(), false).map { it.dialId })
+        assertEquals(listOf("b", "c", "d", "a"), SpeedDial.stableDeal(prev, live, setOf("b"), true).map { it.dialId })
+        val entries = SpeedDial.entriesFromPool(prev + live, setOf("c"), setOf("b"), setOf("d"))
+        assertEquals(listOf("c", "a", "d"), entries.map { it.item.dialId })
+        assertTrue(entries.first().pinned)
+        assertTrue(entries.last().isNewRelease)
+    }
+
+    @Test
     fun normalizesLibraryArtistIdsToChannelIds() {
         val shelves = listOf(
             HomeShelf(

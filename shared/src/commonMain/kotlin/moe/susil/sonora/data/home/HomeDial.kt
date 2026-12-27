@@ -10,6 +10,9 @@ import moe.susil.sonora.data.model.Song
 
 enum class DialKind { TRACK, ALBUM, PLAYLIST, ARTIST }
 
+/** Feed recommendations or explicitly selected listening history. */
+enum class HomeDialSource { FOR_YOU, HISTORY }
+
 val ShelfItem.dialKind: DialKind?
     get() {
         if (videoId != null) return DialKind.TRACK
@@ -24,7 +27,7 @@ val ShelfItem.dialKind: DialKind?
 
 val ShelfItem.dialId: String get() = videoId ?: browseId ?: title
 
-fun Song.toDialShelfItem(): ShelfItem = ShelfItem(title, artist, thumbnailUrl, videoId, null)
+fun Song.toDialShelfItem(): ShelfItem = ShelfItem(title, artist, thumbnailUrl, videoId, null, isVideo = isVideo)
 
 data class DialEntry(
     val item: ShelfItem,
@@ -34,7 +37,7 @@ data class DialEntry(
 
 object SpeedDial {
     const val COLUMNS = 3
-    const val MAX_ITEMS = 27
+    const val MAX_ITEMS = 36
 
     fun shelfRank(title: String): Int = when (title.trim().lowercase()) {
         "speed dial" -> 0
@@ -50,10 +53,14 @@ object SpeedDial {
         recents: List<ShelfItem> = emptyList(),
         hidden: Set<String> = emptySet(),
         withArtists: Boolean = true,
+        source: HomeDialSource = HomeDialSource.FOR_YOU,
+        mostPlayed: List<ShelfItem> = emptyList(),
     ): List<ShelfItem> {
         fun ranked(rank: Int) = shelves.filter { shelfRank(it.title) == rank }.flatMap { it.items }
-        val items = ranked(0) + ranked(1) + recents + ranked(2) + ranked(3) +
-            shelves.filter { shelfRank(it.title) == OTHER }.flatMap { it.items }
+        val listening = recents + mostPlayed
+        val items = if (source == HomeDialSource.HISTORY) listening else
+            ranked(0) + ranked(1) + listening + ranked(2) + ranked(3) +
+                shelves.filter { shelfRank(it.title) == OTHER }.flatMap { it.items }
         return items.asSequence()
             .filter { it.dialKind != null }
             .filterNot { withArtists && it.dialKind == DialKind.ARTIST }
@@ -61,6 +68,38 @@ object SpeedDial {
             .distinctBy { it.dialId }
             .take(MAX_ITEMS)
             .toList()
+    }
+
+    /** Deal moods across shelves, rather than filling the grid from just the first shelf. */
+    fun moodPool(shelves: List<HomeShelf>, hidden: Set<String> = emptySet()): List<ShelfItem> {
+        val longest = shelves.maxOfOrNull { it.items.size } ?: return emptyList()
+        val picks = (0 until longest).asSequence()
+            .flatMap { index -> shelves.asSequence().mapNotNull { it.items.getOrNull(index) } }
+            .filter { it.dialKind != null && it.dialId !in hidden }
+        return picks.filter { it.dialKind == DialKind.TRACK }.distinctBy { it.dialId }.take(MAX_ITEMS).toList().ifEmpty {
+            picks.filterNot { it.dialKind == DialKind.ARTIST }.distinctBy { it.dialId }.take(MAX_ITEMS).toList()
+        }
+    }
+
+    /** Keep the visible deal stable; pins remain visible when the next refresh changes the feed. */
+    fun stableDeal(previous: List<ShelfItem>, live: List<ShelfItem>, pins: Set<String>, refresh: Boolean): List<ShelfItem> {
+        val pinned = previous.filter { it.dialId in pins } + live.filter { it.dialId in pins }
+        val candidates = if (refresh || previous.isEmpty()) live else previous + live
+        return (pinned + candidates).distinctBy { it.dialId }.take(MAX_ITEMS)
+    }
+
+    fun entriesFromPool(
+        items: List<ShelfItem>,
+        pins: Set<String>,
+        hidden: Set<String>,
+        newReleases: Set<String>,
+        limit: Int = MAX_ITEMS,
+    ): List<DialEntry> {
+        val available = items.filterNot { it.dialId in hidden }.distinctBy { it.dialId }
+        val ordered = available.filter { it.dialId in pins } + available.filterNot { it.dialId in pins }
+        return ordered.take(limit.coerceIn(0, MAX_ITEMS)).map {
+            DialEntry(it, pinned = it.dialId in pins, isNewRelease = it.dialId in newReleases)
+        }
     }
 
     fun newReleaseIds(shelves: List<HomeShelf>): Set<String> =
@@ -77,14 +116,12 @@ object SpeedDial {
     ): List<DialEntry> {
         val pool = pool(shelves, recents, hidden)
         val newReleases = newReleaseIds(shelves)
-        val pinnedItems = pool.filter { it.dialId in pins }.map { DialEntry(it, pinned = true, isNewRelease = it.dialId in newReleases) }
-        val rest = pool.filterNot { it.dialId in pins }.map { DialEntry(it, pinned = false, isNewRelease = it.dialId in newReleases) }
-        return (pinnedItems + rest).take(maxOf(limit, pinnedItems.size))
+        return entriesFromPool(pool, pins, hidden, newReleases, maxOf(limit, pool.count { it.dialId in pins }))
     }
 }
 
 object ArtistDial {
-    const val MAX_ITEMS = 12
+    const val MAX_ITEMS = 36
 
     fun tiles(shelves: List<HomeShelf>, hidden: Set<String> = emptySet()): List<ShelfItem> =
         shelves.flatMap { it.items }

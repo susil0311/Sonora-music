@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -69,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -109,7 +111,7 @@ import moe.susil.sonora.data.recognition.recognitionCandidates
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.icons.SfIcons
-import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.theme.rememberArtworkPalette
 import java.text.DateFormat
 import java.util.Date
@@ -125,18 +127,19 @@ internal fun RecognitionDiscoveryCard(modifier: Modifier = Modifier) {
     val keyboard = LocalSoftwareKeyboardController.current
     if (!remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE) }) return
     val colors = MaterialTheme.colorScheme
+    val tokens = LocalDesignTokens.current
     Surface(
         onClick = {
             focusManager.clearFocus(force = true)
             keyboard?.hide()
-            RecognitionLaunch.open()
+            RecognitionLaunch.open(autoStart = false)
         },
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
-        shape = RoundedCornerShape(MidnightTokens.cardRadius),
+        shape = tokens.cardShape,
         color = colors.surfaceContainerLow,
-        border = BorderStroke(0.75.dp, colors.outlineVariant.copy(alpha = 0.8f)),
+        border = BorderStroke(tokens.borderWidth, if (tokens.isBrutalist) colors.outline else colors.outlineVariant),
     ) {
         Row(
             modifier = Modifier
@@ -198,11 +201,13 @@ internal fun RecognitionHost(
 ) {
     val pending by RecognitionLaunch.pending.collectAsStateWithLifecycle()
     var open by remember(profileKey) { mutableStateOf(false) }
+    var startImmediately by remember(profileKey) { mutableStateOf(false) }
     LaunchedEffect(pending, enabled, foreground) {
         val request = pending ?: return@LaunchedEffect
         if (SystemClock.elapsedRealtime() - request.createdAt > 30_000L) {
             RecognitionLaunch.handled(request)
         } else if (enabled && foreground) {
+            if (!open) startImmediately = request.autoStart
             open = true
             RecognitionLaunch.handled(request)
         }
@@ -210,6 +215,7 @@ internal fun RecognitionHost(
     if (open && enabled) {
         RecognitionDialog(
             profileKey, reduceMotion, controller,
+            autoStart = startImmediately,
             onDismiss = { open = false },
             onSearch = { open = false; onSearch(it) },
             onPlay = { if (onPlay(it)) open = false },
@@ -228,6 +234,7 @@ private fun RecognitionDialog(
     profileKey: String,
     reduceMotion: Boolean,
     controller: MediaController?,
+    autoStart: Boolean,
     onDismiss: () -> Unit,
     onSearch: (String) -> Unit,
     onPlay: (Song) -> Unit,
@@ -240,6 +247,7 @@ private fun RecognitionDialog(
     var history by remember(historyStore) { mutableStateOf(historyStore.read()) }
     var pendingCount by remember(historyStore) { mutableIntStateOf(historyStore.pending().size) }
     var historyQuery by remember { mutableStateOf("") }
+    var confirmClear by remember { mutableStateOf(false) }
     var stage by remember { mutableStateOf(RecognitionStage.READY) }
     var found by remember { mutableStateOf<RecognitionMatch?>(null) }
     var deferred by remember { mutableStateOf<RecognitionFingerprint?>(null) }
@@ -273,6 +281,14 @@ private fun RecognitionDialog(
         if (granted) begin() else stage = RecognitionStage.PERMISSION_DENIED
     }
 
+    fun cancelListening() {
+        // Cancelling the effect releases the playback lease and microphone.
+        attempt = 0
+        stage = RecognitionStage.READY
+        progress = 0f
+        levels = List(36) { 0f }
+    }
+
     fun listen() {
         if (permissionPending || busy) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -285,7 +301,7 @@ private fun RecognitionDialog(
 
     // The app's microphone action, widget, tile and private shortcut are explicit
     // user gestures. Public intents cannot cause this effect to run.
-    LaunchedEffect(Unit) { listen() }
+    LaunchedEffect(Unit) { if (autoStart) listen() }
     LaunchedEffect(historyStore) {
         val settings = withContext(Dispatchers.IO) { RecognitionProviderSettings(context, historyStore.scope) }
         providerSettings = settings
@@ -367,17 +383,18 @@ private fun RecognitionDialog(
         }
     }
 
-    val palette = rememberArtworkPalette(found?.artworkUrl)
+    val tokens = LocalDesignTokens.current
+    val palette = if (found != null && !tokens.disableBlur) rememberArtworkPalette(found?.artworkUrl) else null
     val colors = MaterialTheme.colorScheme
-    val accent = if (found != null) palette.accent else colors.primary
-    val foreground = if (found != null) palette.onBackground else colors.onSurface
-    val secondary = if (found != null) palette.onBackgroundVariant else colors.onSurfaceVariant
-    val background = if (found != null) palette.background else colors.surfaceContainer
+    val accent = palette?.accent ?: colors.primary
+    val foreground = palette?.onBackground ?: colors.onSurface
+    val secondary = palette?.onBackgroundVariant ?: colors.onSurfaceVariant
+    val background = palette?.background ?: colors.surfaceContainer
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp).widthIn(max = 460.dp),
-            shape = RoundedCornerShape(32.dp),
+            shape = RoundedCornerShape(tokens.sheetRadius),
             color = background,
             contentColor = foreground,
         ) {
@@ -402,11 +419,14 @@ private fun RecognitionDialog(
                         RecognitionSignal(
                             listening = stage == RecognitionStage.LISTENING,
                             busy = busy, levels = levels, progress = progress, accent = accent, reduceMotion = reduceMotion,
+                            enabled = !permissionPending && !configuring && !queueing,
+                            actionLabel = stringResource(if (busy) R.string.recognition_cancel else R.string.recognition_tap_to_listen),
+                            onAction = { if (busy) cancelListening() else listen() },
                         )
                     } else {
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(
-                                Modifier.size(166.dp).clip(RoundedCornerShape(24.dp)).background(accent.copy(alpha = .14f)),
+                                Modifier.size(166.dp).clip(tokens.artworkShape).background(accent.copy(alpha = .14f)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(Icons.Rounded.MusicNote, null, tint = accent, modifier = Modifier.size(46.dp))
@@ -427,7 +447,7 @@ private fun RecognitionDialog(
                     }
                 }
                 val message = when (stage) {
-                    RecognitionStage.READY -> R.string.recognition_intro
+                    RecognitionStage.READY -> R.string.recognition_tap_to_listen
                     RecognitionStage.LISTENING -> R.string.recognition_listening
                     RecognitionStage.IDENTIFYING -> R.string.recognition_identifying
                     RecognitionStage.FOUND -> R.string.recognition_found
@@ -472,7 +492,7 @@ private fun RecognitionDialog(
                 }
 
                 if (busy) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { cancelListening() }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.recognition_cancel))
                     }
                 } else {
@@ -502,8 +522,10 @@ private fun RecognitionDialog(
                     }
                     val label = if (stage == RecognitionStage.READY || stage == RecognitionStage.PERMISSION_DENIED)
                         R.string.recognition_start else R.string.recognition_retry
-                    OutlinedButton(onClick = { listen() }, enabled = !permissionPending && !configuring && !queueing, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(label))
+                    if (stage != RecognitionStage.READY) {
+                        OutlinedButton(onClick = { listen() }, enabled = !permissionPending && !configuring && !queueing, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(label))
+                        }
                     }
                     if (stage == RecognitionStage.PERMISSION_DENIED) {
                         TextButton(onClick = {
@@ -529,7 +551,7 @@ private fun RecognitionDialog(
                     if (history.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.recognition_history), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                            TextButton(onClick = { historyStore.clear(); history = emptyList() }) { Text(stringResource(R.string.recognition_clear)) }
+                            TextButton(onClick = { confirmClear = true }) { Text(stringResource(R.string.recognition_clear)) }
                         }
                         OutlinedTextField(value = historyQuery, onValueChange = { historyQuery = it }, singleLine = true,
                             modifier = Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.recognition_search_history)) })
@@ -544,7 +566,7 @@ private fun RecognitionDialog(
                                     deferred = null
                                     found = match
                                     stage = RecognitionStage.FOUND
-                                })
+                                }, onRemove = { history = historyStore.remove(match.identity) })
                         }
                     }
                     if (providerSettings != null) {
@@ -578,6 +600,18 @@ private fun RecognitionDialog(
                         }) { Text(stringResource(R.string.recognition_disable_backup)) }
                     }
                 }
+                if (confirmClear) AlertDialog(
+                    onDismissRequest = { confirmClear = false },
+                    title = { Text(stringResource(R.string.recognition_clear_confirm)) },
+                    confirmButton = {
+                        TextButton(onClick = { historyStore.clear(); history = emptyList(); confirmClear = false }) {
+                            Text(stringResource(R.string.recognition_clear))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.recognition_cancel)) }
+                    },
+                )
                 Text(stringResource(if (backupEnabled) R.string.recognition_privacy_backup else R.string.recognition_privacy),
                     style = MaterialTheme.typography.bodySmall, color = secondary, textAlign = TextAlign.Center)
             }
@@ -588,14 +622,19 @@ private fun RecognitionDialog(
 @Composable
 private fun RecognitionSignal(
     listening: Boolean, busy: Boolean, levels: List<Float>, progress: Float, accent: Color, reduceMotion: Boolean,
+    enabled: Boolean, actionLabel: String, onAction: () -> Unit,
 ) {
+    val tokens = LocalDesignTokens.current
+    val haptics = rememberHaptics()
     val scale = if (busy && !reduceMotion) {
         val pulse = rememberInfiniteTransition(label = "Listening pulse")
         val value by pulse.animateFloat(.84f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "Listening radius")
         value
     } else 1f
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(158.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(172.dp).clip(tokens.cardShape).clickable(enabled = enabled, role = Role.Button) {
+            haptics.play(Haptic.Tap); onAction()
+        }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(158.dp)) {
                 val radius = size.minDimension * .42f
                 drawCircle(accent.copy(alpha = .09f), radius * scale)
@@ -604,7 +643,12 @@ private fun RecognitionSignal(
                 if (listening) drawArc(accent, -90f, (progress.coerceIn(0f, 1f) * 360f).coerceAtLeast(2f),
                     useCenter = false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
             }
-            Icon(painterResource(R.drawable.ic_notification_logo), null, tint = accent, modifier = Modifier.size(64.dp))
+            val keyShape = if (tokens.isBrutalist) tokens.cardShape else CircleShape
+            Box(Modifier.size(86.dp).clip(keyShape).background(accent.copy(alpha = .16f)),
+                contentAlignment = Alignment.Center) {
+                Icon(if (busy) Icons.Rounded.Close else Icons.Rounded.Mic,
+                    actionLabel, tint = accent, modifier = Modifier.size(42.dp))
+            }
         }
         if (listening) Canvas(Modifier.fillMaxWidth().height(40.dp)) {
             val step = size.width / levels.size
@@ -621,14 +665,16 @@ private fun RecognitionSignal(
 @Composable
 private fun MatchRow(
     title: String, subtitle: String, art: String?, accent: Color, onClick: () -> Unit, play: Boolean = false,
+    onRemove: (() -> Unit)? = null,
 ) {
+    val tokens = LocalDesignTokens.current
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = .08f))
+        modifier = Modifier.fillMaxWidth().clip(tokens.fieldShape).background(accent.copy(alpha = .08f))
             .clickable(onClick = onClick).padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha = .12f)),
+        Box(Modifier.size(48.dp).clip(tokens.thumbnailShape).background(accent.copy(alpha = .12f)),
             contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.MusicNote, null, tint = accent)
             AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(48.dp))
@@ -638,5 +684,10 @@ private fun MatchRow(
             if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (play) Icon(Icons.Rounded.PlayArrow, stringResource(R.string.recognition_play), tint = accent)
+        onRemove?.let { remove ->
+            IconButton(onClick = remove) {
+                Icon(Icons.Rounded.Close, stringResource(R.string.recognition_remove_match, title), tint = accent)
+            }
+        }
     }
 }
