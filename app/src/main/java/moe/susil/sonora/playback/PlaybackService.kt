@@ -1317,6 +1317,7 @@ class PlaybackService : MediaLibraryService() {
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
+            moe.susil.sonora.playback.audio.SoundStudio.playing = isPlaying
             if (isPlaying) {
                 // Sound is out of the speaker, so whatever happens to this track
                 // from here is a failure mid-song. Also the one thing that can
@@ -10075,6 +10076,9 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        moe.susil.sonora.playback.audio.SoundStudio.playing = false
+        moe.susil.sonora.playback.audio.SoundStudio.runtime =
+            moe.susil.sonora.playback.audio.StudioRuntime.IDLE
         stopSmartBuffer()
         losslessPreloadJob?.cancel()
         LosslessPreloading.clear()

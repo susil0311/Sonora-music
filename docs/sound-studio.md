@@ -1,7 +1,7 @@
 # Sound Studio on Android
 
 Open Settings → Audio Output → Sound Studio or the output drawer in Now Playing.
-Studio starts disabled. Discover includes an offline Blue Hour demo. Install it, pick it under Installed, and enable the switch. A/B removes only Studio. The equalizer, existing reverb and loudness settings stay in place.
+Studio starts disabled. Discover includes an offline Blue Hour demo. Install it, pick it under Presets, and enable the switch. Original/Studio comparison removes only Studio; the equalizer, existing reverb and loudness settings stay in place. Optional approximate RMS matching trims the Studio version for a fairer comparison (it is not mastering normalization). Controls are saved per module and presets can be favorited. Save and Restore under Output profile explicitly captures settings for the current output type/name; connecting a different output never automatically enables an effect.
 
 ## Module compatibility
 
@@ -18,6 +18,6 @@ The [example](../app/src/main/assets/studio/sound.json) shows numeric controls a
 
 ## Playback checks
 
-Stereo PCM between 16 and 96 kHz only. Each deck owns a fixed delay buffer. Studio runs after reverb and before the transition filter and final loudness limiter. Three consecutive windows above 35% of the deck audio duration trigger a ramp to bypass. Re-enable or select another preset to retry. Bit-perfect mode bypasses immediately.
+Stereo PCM between 16 and 96 kHz only. Studio runs after reverb and before the transition filter and final loudness limiter; finite Float32 overs are retained until that shared limiter, rather than clipping inside Studio. Each registered deck prepares its own delay buffer on the control thread only when a delay/room plan is enabled. Parameter updates from the same manifest refresh smoothed coefficient targets without clearing the delay history. On gapless changes, previous-track delay contents become invalid while modulation remains continuous; seek/skip and format changes reset all DSP history. Three consecutive windows over 35% of the deck audio duration trigger a ramp to bypass; during a blend, each deck has a tighter 17.5% Studio allowance. Disable/re-enable or change a preset to retry. A requested bit-perfect mode always bypasses Studio, even if the exclusive route cannot open. The panel distinguishes that policy from a currently active exclusive output, and reports unsupported formats and overload separately.
 
 Before release run the Codemagic regression suite and test both themes on phones. Check gapless boundaries, seek, skip, AutoMix handoff, lossless replacement, USB attach/detach, exclusive fallback, background resume and low-end thermal load while comparing Stats for Nerds with the selected mode. Desktop retains its default player host. TV and Wear have no Studio controls.

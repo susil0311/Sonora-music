@@ -140,6 +140,7 @@ class PrecisionAudioSink(
 
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
         val format = audioSinkConfig.format
+        if (isAudible()) SoundStudio.runtime = StudioRuntime.IDLE
         activeFormat = format
 
         if (shouldActivatePrecision(format)) {
@@ -241,6 +242,7 @@ class PrecisionAudioSink(
         targetOutputEncoding = null
         configuredSampleRate = 0
         if (isAudible()) {
+            SoundStudio.runtime = StudioRuntime.LEGACY_OUTPUT
             AudioOutputStatus.publishOutputExactness(
                 exact = false,
                 detail = "${encodingLabel(format.pcmEncoding)} is not linear PCM",
@@ -269,6 +271,7 @@ class PrecisionAudioSink(
         encodedAccessUnitCount: Int,
     ): Boolean {
         if (!isPrecisionActive) {
+            if (isAudible()) SoundStudio.runtime = StudioRuntime.LEGACY_OUTPUT
             return delegate.handleBuffer(inputBuffer, presentationTimeUs, encodedAccessUnitCount)
         }
 
@@ -349,8 +352,7 @@ class PrecisionAudioSink(
                 if (trackBlockUs == C.TIME_UNSET) C.TIME_UNSET else trackBlockUs - streamOffsetUs
             dspChain.process(audioBlock)
             if (isAudible()) {
-                SoundStudio.processing = dspChain.studioActive
-                SoundStudio.overloaded = dspChain.studio.overloaded()
+                SoundStudio.runtime = dspChain.studioRuntime
             }
 
             // Encode processed samples to target PCM output buffer (Float32 or PCM16)
@@ -436,6 +438,7 @@ class PrecisionAudioSink(
     }
 
     override fun flush() {
+        if (isAudible()) SoundStudio.runtime = StudioRuntime.IDLE
         processedEndUs = C.TIME_UNSET
         dspChain.transition.leadUs = 0L
         streaming = false
@@ -453,6 +456,7 @@ class PrecisionAudioSink(
     }
 
     override fun reset() {
+        if (isAudible()) SoundStudio.runtime = StudioRuntime.IDLE
         processedEndUs = C.TIME_UNSET
         dspChain.transition.leadUs = 0L
         streaming = false

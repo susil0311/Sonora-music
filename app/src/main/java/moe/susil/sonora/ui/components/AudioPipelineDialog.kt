@@ -182,10 +182,13 @@ fun AudioPipelineDialog(
     isPlaying: Boolean = false,
 ) {
     val studioMode by AppSettings.bitPerfectMode.collectAsStateWithLifecycle()
-    var studioProcessing by remember { mutableStateOf(false) }
+    val studioState by moe.susil.sonora.playback.audio.SoundStudio.state.collectAsStateWithLifecycle()
+    var studioRuntime by remember { mutableStateOf(moe.susil.sonora.playback.audio.StudioRuntime.IDLE) }
+    var studioPlaying by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
-            studioProcessing = moe.susil.sonora.playback.audio.SoundStudio.processing
+            studioRuntime = moe.susil.sonora.playback.audio.SoundStudio.runtime
+            studioPlaying = moe.susil.sonora.playback.audio.SoundStudio.playing
             kotlinx.coroutines.delay(300)
         }
     }
@@ -481,9 +484,13 @@ fun AudioPipelineDialog(
                 // the route can carry the decoder's own encoding —
                 // instead of leaving the reader to infer it from four
                 // rows above.
-                val studioActive = studioProcessing && outputStatus.dspAvailable && !bitPerfect.active &&
+                val studioActive = studioRuntime == moe.susil.sonora.playback.audio.StudioRuntime.ACTIVE &&
+                    outputStatus.dspAvailable && !bitPerfect.active &&
                     studioMode == moe.susil.sonora.data.settings.BitPerfectMode.OFF
-                PipelineRow("Sound Studio", if (studioActive) "DSP processed · source format unchanged" else "Bypassed")
+                PipelineRow("Sound Studio", moe.susil.sonora.playback.audio.SoundStudio.statusText(
+                    studioState, studioMode != moe.susil.sonora.data.settings.BitPerfectMode.OFF,
+                    bitPerfect.active, studioRuntime, studioPlaying,
+                ))
                 PipelineRow(
                     stringResource(R.string.pipeline_bit_exact),
                     if (studioActive) "No · Sound Studio DSP" else bitExactVerdict(

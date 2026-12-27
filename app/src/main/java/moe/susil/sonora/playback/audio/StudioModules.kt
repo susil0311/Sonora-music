@@ -6,10 +6,14 @@ import java.io.*
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
-internal data class StudioControl(val id: String, val min: Float, val max: Float, val initial: Float)
+internal data class StudioControl(
+    val id: String, val min: Float, val max: Float, val initial: Float,
+    val label: String = id, val unit: String = "",
+)
 internal data class StudioModule(
     val id: String, val name: String, val version: String, val about: String,
     val controls: List<StudioControl>, val presets: Map<String, Map<String,Float>>, val source: String, val plan: Plan,
+    val author: String = "",
 )
 internal data class StudioListing(val id: String, val name: String, val version: String, val url: String, val hash: String)
 
@@ -99,7 +103,7 @@ internal object StudioModules {
             require(o.num("format",1f) == 1f)
             StudioListing(o.id(),o.name(),o.version(),o.str("download"),
                 o.str("sha256").also { hash -> require(hash.matches(Regex("[a-f0-9]{64}"))) })
-        }
+        }.also { entries -> require(entries.distinctBy { it.id to it.version }.size == entries.size) }
     }
 
     fun newer(next: String, previous: String): Boolean {
@@ -117,17 +121,20 @@ internal object StudioModules {
         val root = parse(source).jsonObject
         root.only("id","name","author","version","about","logo","controls","presets","movers","blocks")
         root["logo"]?.let { require(image.matches(root.str("logo"))) }
-        require(root.str("author","").length <= 100)
+        val author = root.str("author","").also { require(it.length <= 100) }
         val about = root.str("about","").also { require(it.length <= 160) }
         val controls = root["controls"]?.jsonArray.orEmpty().map {
             val o = it.jsonObject
             o.only("id","min","max","default","label","unit")
-            require(o.str("label","").length <= 60 && o.str("unit","").length <= 16)
+            val label = o.str("label","").also { require(it.length <= 60) }.ifBlank {
+                o.id().replace('_',' ').replaceFirstChar { it.uppercaseChar() }
+            }
+            val unit = o.str("unit","").also { require(it.length <= 16) }
             val min = o.num("min",0f)
             val max = o.num("max",1f)
             val initial = o.getValue("default").number()
             require(min >= -20000 && max <= 20000 && min < max && initial in min..max)
-            StudioControl(o.id(),min,max,initial)
+            StudioControl(o.id(),min,max,initial,label,unit)
         }
         require(controls.size <= 8 && controls.distinctBy { it.id }.size == controls.size)
         val presets = mutableMapOf<String, Map<String,Float>>()
@@ -269,6 +276,6 @@ internal object StudioModules {
             if ("id" in o) require(routes.put(o.id(),index+1) == null)
             Node(op,input,other,a,b,mix,expression)
         }
-        return StudioModule(root.id(),root.name(),root.version(),about,controls,presets,source,Plan(nodes.toTypedArray()))
+        return StudioModule(root.id(),root.name(),root.version(),about,controls,presets,source,Plan(nodes.toTypedArray(),source),author)
     }
 }

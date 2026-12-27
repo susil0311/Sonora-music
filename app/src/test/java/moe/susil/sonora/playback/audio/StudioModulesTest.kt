@@ -63,4 +63,12 @@ class StudioModulesTest {
             }
         }
     }
+    @Test fun retainsControlAndAuthorMetadata() {
+        val source = manifest.replace("\"name\":\"Demo\"","\"name\":\"Demo\",\"author\":\"Sonora\"")
+            .replace("\"default\":0.5","\"default\":0.5,\"label\":\"Volume level\",\"unit\":\"x\"")
+        val module = StudioModules.compile(source)
+        assertEquals("Sonora",module.author)
+        assertEquals("Volume level",module.controls.single().label)
+        assertEquals("x",module.controls.single().unit)
+    }
 }

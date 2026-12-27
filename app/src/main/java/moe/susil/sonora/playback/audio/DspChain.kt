@@ -43,14 +43,17 @@ class DspChain(
     val reverb: ReverbProcessor = ReverbProcessor(),
 ) : FloatAudioProcessor {
 
-    internal val studio = StudioEngine()
+    internal val studio = StudioEngine().also(SoundStudio::attach)
     internal var studioActive = false
+    internal var studioRuntime = StudioRuntime.IDLE
     private var currentSampleRate: Int = 0
     private var processCounter: Long = 0L
 
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.currentSampleRate = sampleRate
         studio.configure(sampleRate, channelCount)
+        studioActive = false
+        studioRuntime = StudioRuntime.IDLE
         karaoke.configure(sampleRate, channelCount)
         spatial.configure(sampleRate, channelCount)
         equalizer.configure(sampleRate, channelCount)
@@ -62,6 +65,7 @@ class DspChain(
     /** A new track has begun gaplessly on this sink; see [LoudnessProcessor.onStreamBoundary]. */
     fun onStreamBoundary() {
         karaoke.onStreamBoundary()
+        studio.onStreamBoundary()
         loudness.onStreamBoundary()
     }
 
@@ -93,13 +97,20 @@ class DspChain(
         equalizer.process(block)
         reverb.process(block.samples, block.sampleCount)
         val state = SoundStudio.state.value
-        val plan = if (state.enabled && !state.comparing && state.amount > 0f) state.module?.plan else null
+        val plan = if (state.enabled && state.amount > 0f) state.module?.plan else null
+        val exactRequested = moe.susil.sonora.data.settings.AppSettings.bitPerfectMode.value !=
+            moe.susil.sonora.data.settings.BitPerfectMode.OFF
         studioActive = studio.process(
             block.samples, block.sampleCount, plan, state.amount,
-            (plan != null || studioActive) && moe.susil.sonora.data.settings.AppSettings.bitPerfectMode.value !=
-                moe.susil.sonora.data.settings.BitPerfectMode.OFF,
-            transition.studioBlend,
+            exactRequested, transition.studioBlend, state.comparing, state.matchLevel,
         )
+        studioRuntime = when {
+            exactRequested -> StudioRuntime.DRY
+            studioActive -> StudioRuntime.ACTIVE
+            studio.overloaded() -> StudioRuntime.OVERLOADED
+            plan != null && !studio.supportsFormat() -> StudioRuntime.UNSUPPORTED_FORMAT
+            else -> StudioRuntime.DRY
+        }
         transition.process(block)
         // The equaliser leaves its overs in place for the stages after it to
         // see; the loudness stage's limiter is what catches whatever survives.
@@ -119,6 +130,7 @@ class DspChain(
     override fun flush() {
         studio.reset()
         studioActive = false
+        studioRuntime = StudioRuntime.IDLE
         karaoke.flush()
         spatial.flush()
         equalizer.flush()
@@ -131,6 +143,7 @@ class DspChain(
         processCounter = 0L
         studio.reset()
         studioActive = false
+        studioRuntime = StudioRuntime.IDLE
         karaoke.reset()
         spatial.reset()
         equalizer.reset()
