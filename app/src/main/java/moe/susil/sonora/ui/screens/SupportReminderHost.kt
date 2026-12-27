@@ -5,13 +5,12 @@ import moe.susil.sonora.ui.personality.voiceText
 
 import android.content.SharedPreferences
 import android.widget.Toast
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -40,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -58,11 +56,6 @@ import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.onboarding.OnboardingType
 import androidx.compose.ui.unit.sp
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import moe.susil.sonora.data.settings.AppSettings
 
 private const val REPO_URL = "https://github.com/susil0311/Sonora-music"
 
@@ -160,13 +153,6 @@ private fun SupportReminderSheet(
 ) {
     val colors = MaterialTheme.colorScheme
     val tokens = LocalDesignTokens.current
-    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val lightweight by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
-    val still = reduced || lightweight
-    val reveal = remember { Animatable(if (still) 1f else 0f) }
-    LaunchedEffect(still) {
-        if (still) reveal.snapTo(1f) else reveal.animateTo(1f, tween(tokens.standardMotionMs))
-    }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
@@ -199,41 +185,34 @@ private fun SupportReminderSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+                .padding(bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Keep the existing Sonora mascot, but give the actions more of
-            // the available height on smaller screens.
-            Image(
-                painter = painterResource(R.drawable.support_developer_sticker),
-                contentDescription = null,
-                modifier = Modifier.widthIn(max = 160.dp).fillMaxWidth().aspectRatio(844f / 564f)
-                    .graphicsLayer {
-                        val progress = if (still) 1f else reveal.value
-                        alpha = progress
-                        scaleX = 0.94f + 0.06f * progress
-                        scaleY = scaleX
-                    },
-            )
+            SupportHero(colors.surface)
             Text(
                 text = voiceText(VoiceLine.SUPPORT_REMINDER_TITLE, stringResource(R.string.support_reminder_title)),
+                style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            Text(
+                text = voiceText(VoiceLine.SUPPORT_HEADLINE, stringResource(R.string.about_feed_developer)),
                 style = if (tokens.isBrutalist) MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                ) else OnboardingType.display(28, 34, weight = FontWeight.SemiBold),
+                    fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
+                ) else OnboardingType.display(36, 40, weight = FontWeight.SemiBold),
                 textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.widthIn(max = 420.dp).padding(horizontal = 20.dp).semantics { heading() },
             )
             Text(
                 text = voiceText(VoiceLine.SUPPORT_REMINDER_BODY, stringResource(R.string.support_reminder_body)),
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
                 color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 360.dp),
+                modifier = Modifier.widthIn(max = 404.dp).padding(horizontal = 22.dp),
             )
 
             Column(
-                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(top = 4.dp),
+                modifier = Modifier.widthIn(max = 468.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // The free action comes first; supporting development is optional.
@@ -249,48 +228,24 @@ private fun SupportReminderSheet(
                     },
                     onSupport = { close(onSupport) },
                 )
-                val charming = moe.susil.sonora.ui.personality.LocalVoice.current ==
-                    moe.susil.sonora.ui.personality.Voice.FLIRTY
-                val dismissActions: @Composable (Modifier) -> Unit = { buttonModifier ->
-                    TextButton(
-                        onClick = {
-                            if (!closing) {
-                                onLater()
-                                close(onDismiss)
-                            }
-                        },
-                        enabled = !closing,
-                        colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurface),
-                        modifier = buttonModifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(voiceText(VoiceLine.SUPPORT_REMINDER_LATER, stringResource(R.string.support_reminder_later)), textAlign = TextAlign.Center)
-                    }
-                    if (!charming) {
-                        TextButton(
-                            onClick = {
-                                if (!closing) {
-                                    onOptOut()
-                                    close(onDismiss)
-                                }
-                            },
-                            enabled = !closing,
-                            colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
-                            modifier = buttonModifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(voiceText(VoiceLine.SUPPORT_REMINDER_OPTOUT, stringResource(R.string.support_reminder_optout)), textAlign = TextAlign.Center)
-                        }
-                    }
-                }
-                if (charming || moe.susil.sonora.ui.personality.LocalVoice.current == moe.susil.sonora.ui.personality.Voice.MEME ||
-                    LocalDensity.current.fontScale > 1.2f
+                TextButton(
+                    onClick = { if (!closing) { onLater(); close(onDismiss) } },
+                    enabled = !closing,
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurface),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .background(colors.surfaceContainerHigh, tokens.chromeShape),
                 ) {
-                    dismissActions(Modifier.fillMaxWidth())
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) { dismissActions(Modifier.weight(1f)) }
+                    Text(voiceText(VoiceLine.SUPPORT_REMINDER_LATER, stringResource(R.string.support_reminder_later)),
+                        textAlign = TextAlign.Center)
+                }
+                TextButton(
+                    onClick = { if (!closing) { onOptOut(); close(onDismiss) } },
+                    enabled = !closing,
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(voiceText(VoiceLine.SUPPORT_REMINDER_OPTOUT, stringResource(R.string.support_reminder_optout)),
+                        textAlign = TextAlign.Center)
                 }
             }
         }

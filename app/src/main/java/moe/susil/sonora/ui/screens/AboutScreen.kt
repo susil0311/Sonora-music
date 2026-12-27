@@ -243,12 +243,7 @@ fun AboutScreen(
         ) {
             SettingsRow(
                 iconContent = {
-                    Image(
-                        painter = painterResource(R.drawable.support_developer_sticker),
-                        contentDescription = null,
-                        modifier = Modifier.size(48.dp),
-                        contentScale = ContentScale.Fit,
-                    )
+                    SonoraMascot(Modifier.size(48.dp))
                 },
                 title = voiceText(VoiceLine.ABOUT_FEED_DEVELOPER, stringResource(R.string.about_feed_developer)),
                 subtitle = voiceText(VoiceLine.ABOUT_FEED_DEVELOPER_SUBTITLE, stringResource(R.string.about_feed_developer_subtitle)),

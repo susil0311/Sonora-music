@@ -245,6 +245,10 @@ internal fun HiddenSessionsConfirmation(reduceMotion: Boolean, onDismiss: () -> 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            SonoraMascot(Modifier.size(64.dp).graphicsLayer {
+                alpha = heart.value
+                translationY = (1f - heart.value) * 22.dp.toPx()
+            })
             Box(Modifier.size(86.dp, 64.dp).drawWithCache {
                 val w = size.width
                 val h = size.height

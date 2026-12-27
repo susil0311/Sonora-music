@@ -823,7 +823,11 @@ private fun WelcomeEditorial(reduceMotion: Boolean, transfer: @Composable () -> 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 20.dp, Alignment.CenterVertically),
         ) {
-            RecordSleeve(reduceMotion, Modifier.fillMaxWidth().height(portraitSize * .83f))
+            Box(Modifier.fillMaxWidth().height(portraitSize * .83f)) {
+                RecordSleeve(reduceMotion, Modifier.fillMaxSize())
+                moe.susil.sonora.ui.screens.SonoraMascot(
+                    Modifier.align(Alignment.BottomEnd).size(portraitSize * .35f))
+            }
             WelcomeHeadline()
 
             transfer()

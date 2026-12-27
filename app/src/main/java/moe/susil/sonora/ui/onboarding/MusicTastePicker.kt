@@ -376,7 +376,10 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
                 }
                 if (searching && input.length >= 2 && completedQuery == input && !loading && !error && visible.isEmpty()) {
                     item(key = "empty-search", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(stringResource(R.string.taste_no_artists), color = colors.onSurfaceVariant)
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            moe.susil.sonora.ui.screens.SonoraMascot(Modifier.size(84.dp))
+                            Text(stringResource(R.string.taste_no_artists), color = colors.onSurfaceVariant)
+                        }
                     }
                 }
 
