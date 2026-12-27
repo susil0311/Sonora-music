@@ -142,7 +142,8 @@ internal fun OnboardingVoicePicker(name: String, enabled: Boolean) {
             color = accent,
         )
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns = if (maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.5f) 1 else 2
+            val optionWidth = 54.dp + 114.dp * LocalDensity.current.fontScale
+            val columns = if (maxWidth < optionWidth * 2 + 8.dp) 1 else 2
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Voice.entries.chunked(columns).forEach { options ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
