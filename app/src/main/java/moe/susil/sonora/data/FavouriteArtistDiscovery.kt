@@ -129,6 +129,7 @@ internal object FavouriteArtistDiscovery {
 internal fun relatedArtists(
     page: moe.susil.sonora.data.model.ArtistPage,
     excluded: Set<String>,
+    limit: Int = 6,
 ): List<FavouriteArtist> {
     val cards = page.sections.asSequence().flatMap { it.items.asSequence() }
         .filter { it.videoId == null }
@@ -138,5 +139,33 @@ internal fun relatedArtists(
     val credits = page.songs.asSequence().flatMap { it.artists.asSequence() }
         .mapNotNull { ref -> ref.browseId?.let { FavouriteArtist(it, ref.name.trim()) } }
     return (cards + credits).filter { it.id !in excluded && MusicTastePreferences.valid(it) }
-        .distinctBy { it.id }.take(6).toList()
+        .distinctBy { it.id }.take(limit).toList()
+}
+
+/** Only count collaborators on songs that actually credit the selected channel. */
+internal fun artistCollaborators(seed: String, rows: List<SearchResult>): List<FavouriteArtist> =
+    rows.flatMap { row ->
+        val song = when (row) {
+            is SearchResult.Track -> row.song
+            is SearchResult.TopTrack -> row.song
+            else -> null
+        } ?: return@flatMap emptyList()
+        if (song.isVideo || (song.artistId != seed && song.artists.none { it.browseId == seed })) {
+            return@flatMap emptyList()
+        }
+        creditedArtists(listOf(row)).filterNot { it.id == seed }
+    }.groupBy { it.id }.values.sortedByDescending { it.size }.map { it.first() }
+
+/** Prefer unseen channels. Only promote existing tiles from below the visible rows. */
+internal fun recommendationsForPick(
+    candidates: List<FavouriteArtist>,
+    grid: List<FavouriteArtist>,
+    protectedIds: Set<String>,
+    lastVisible: Int,
+): List<FavouriteArtist> {
+    val positions = grid.withIndex().associate { it.value.id to it.index }
+    val (fresh, existing) = candidates.distinctBy { it.id }
+        .filterNot { it.id in protectedIds }
+        .partition { it.id !in positions }
+    return (fresh + existing.filter { positions.getValue(it.id) > lastVisible }).take(6)
 }
