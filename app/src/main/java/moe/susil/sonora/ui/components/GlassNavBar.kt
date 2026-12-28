@@ -156,7 +156,7 @@ fun GlassNavBar(
     val brutalistShadow = tokens.shadowColor(scheme.background)
     val glassSurface: @Composable () -> Modifier = {
         if (tokens.isBrutalist) {
-            val base = Modifier.brutalistHardShadow(tokens.hardShadowOffset, brutalistShadow, 999.dp)
+            val base = Modifier.brutalistHardShadow(tokens.hardShadowOffset * .75f, brutalistShadow, 999.dp)
             val surface = if (brutalistGlassEnabled) {
                 // Keep enough of the paper/charcoal tint for clear text over artwork.
                 val tintAlpha = if (scheme.surface.luminance() > 0.5f) 0.58f else 0.70f
@@ -258,10 +258,10 @@ fun GlassNavBar(
             // Collapsed, Apple's row is narrower and more spaced: 48pt circles
             // 28pt in from the screen's sides, 14pt apart, centred on the line
             // the expanded bar's middle runs along.
-            inlineComponentSpacing = INLINE_SPACING,
+            inlineComponentSpacing = if (tokens.isBrutalist) 8.dp else INLINE_SPACING,
             inlineBarPadding = PaddingValues(
-                start = INLINE_GUTTER - NAV_BAR_GUTTER,
-                end = INLINE_GUTTER - NAV_BAR_GUTTER,
+                start = if (tokens.isBrutalist) 0.dp else INLINE_GUTTER - NAV_BAR_GUTTER,
+                end = if (tokens.isBrutalist) 0.dp else INLINE_GUTTER - NAV_BAR_GUTTER,
                 bottom = INLINE_LIFT,
             ),
         ),
@@ -423,13 +423,14 @@ private fun GlassNowPlaying(
                 onClick = onExpand,
             ),
     ) {
+        val compact = isInline && LocalDesignTokens.current.isBrutalist
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = if (isInline) 10.dp else 12.dp,
-                    end = if (isInline) 8.dp else 12.dp,
+                    start = if (compact) 7.dp else if (isInline) 10.dp else 12.dp,
+                    end = if (compact) 4.dp else if (isInline) 8.dp else 12.dp,
                     top = 4.dp,
                     bottom = 4.dp,
                 ),
@@ -470,7 +471,7 @@ private fun GlassNowPlaying(
                     )
                 }
             }
-            Spacer(Modifier.width(if (isInline) 8.dp else 9.dp))
+            Spacer(Modifier.width(if (compact) 6.dp else if (isInline) 8.dp else 9.dp))
             // Keep the compact title readable; the expanded card has room for
             // more prominent type. Long metadata fades at the end.
             Column(Modifier.weight(1f)) {

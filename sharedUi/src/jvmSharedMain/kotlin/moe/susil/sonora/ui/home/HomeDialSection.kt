@@ -132,9 +132,9 @@ fun HomeDialSection(
                             pageSpacing = 6.dp,
                             verticalAlignment = Alignment.Top,
                         ) { page ->
-                            Column(verticalArrangement = Arrangement.spacedBy(if (tokens.isBrutalist) 9.dp else 5.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(if (tokens.isBrutalist) 11.dp else 5.dp)) {
                                 pages.getOrNull(page).orEmpty().chunked(SpeedDial.COLUMNS).forEach { row ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (tokens.isBrutalist) 9.dp else 5.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (tokens.isBrutalist) 11.dp else 5.dp)) {
                                         row.forEach { cell ->
                                             when (cell) {
                                                 is DialCell.Item -> key(cell.entry.item.dialId) {
@@ -220,8 +220,8 @@ private fun DialTrackCard(
         else -> colors.surface
     }
     Box(
-        modifier = modifier.aspectRatio(1f)
-            .then(if (tokens.isBrutalist) Modifier.brutalistHardShadow(tokens.hardShadowOffset,
+        modifier = modifier.aspectRatio(if (tokens.isBrutalist) .84f else 1f)
+            .then(if (tokens.isBrutalist) Modifier.brutalistHardShadow(tokens.hardShadowOffset * .65f,
                 tokens.shadowColor(colors.background), tokens.cardRadius) else Modifier)
             .clip(shape)
             .background(colors.surfaceContainerHigh)
@@ -243,7 +243,8 @@ private fun DialTrackCard(
             }
         }
         val model = rememberTileArtwork(fallback ?: original)
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().padding(bottom = if (tokens.isBrutalist) 36.dp else 0.dp),
+            contentAlignment = Alignment.Center) {
             if (artist) Text(entry.item.title.take(1).uppercase(), color = colors.onSurface, style = MaterialTheme.typography.headlineLarge)
             else Icon(Icons.Rounded.MusicNote, null, tint = colors.onSurfaceVariant)
             if (model != null) AsyncImage(model = model, contentDescription = null, onError = { failed = true },
@@ -264,8 +265,8 @@ private fun DialTrackCard(
                 HorizontalDivider(thickness = tokens.borderWidth, color = colors.outline)
                 Text(entry.item.title, style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold, color = tokens.brutalistOnAccent(strip),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                    minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
             }
         } else Text(entry.item.title, style = if (tokens.isMaterialYou) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium, color = Color.White, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
@@ -286,8 +287,8 @@ private fun DialActionCard(label: String, icon: ImageVector, onClick: () -> Unit
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
-    Box(modifier.aspectRatio(1f).then(if (tokens.isBrutalist) Modifier
-        .brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+    Box(modifier.aspectRatio(if (tokens.isBrutalist) .84f else 1f).then(if (tokens.isBrutalist) Modifier
+        .brutalistHardShadow(tokens.hardShadowOffset * .65f, tokens.shadowColor(colors.background), tokens.cardRadius)
         .border(tokens.borderWidth, colors.outline, tokens.cardShape)
         .clip(tokens.cardShape)
         else Modifier.clip(if (tokens.isMaterialYou) tokens.artworkShape else tokens.thumbnailShape)).background(colors.secondaryContainer)
@@ -333,8 +334,8 @@ private fun LuckyTile(label: String, pool: List<ShelfItem>, open: (ShelfItem) ->
         5 -> listOf(0, 2, 4, 6, 8)
         else -> listOf(0, 2, 3, 5, 6, 8)
     }
-    Box(modifier.aspectRatio(1f).then(if (tokens.isBrutalist) Modifier
-        .brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
+    Box(modifier.aspectRatio(if (tokens.isBrutalist) .84f else 1f).then(if (tokens.isBrutalist) Modifier
+        .brutalistHardShadow(tokens.hardShadowOffset * .65f, tokens.shadowColor(colors.background), tokens.cardRadius)
         .border(tokens.borderWidth, colors.outline, tokens.cardShape)
         .clip(tokens.cardShape)
         else Modifier.clip(if (tokens.isMaterialYou) tokens.artworkShape else tokens.thumbnailShape))
@@ -352,7 +353,7 @@ private fun LuckyTile(label: String, pool: List<ShelfItem>, open: (ShelfItem) ->
                 } finally { rolling = false }
             }
         }, contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize(.61f)) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth(.61f).aspectRatio(1f)) {
             val unit = size.minDimension / 3f
             repeat(9) { i ->
                 val center = androidx.compose.ui.geometry.Offset((i % 3 + .5f) * unit, (i / 3 + .5f) * unit)

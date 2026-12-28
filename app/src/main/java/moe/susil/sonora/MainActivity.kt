@@ -5347,7 +5347,12 @@ private fun SonoraApp(
                 val floatingBarsHeight = remember { mutableIntStateOf(0) }
                 FloatingBarsTapGuard(
                     barsHeight = { floatingBarsHeight.intValue },
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    // Match the moving tap guard, leaving the glass backdrop and top blur intact.
+                    modifier = Modifier.align(Alignment.BottomCenter).then(
+                        if (homeHeadingVisible && designTokens.isBrutalist && !glassSamplesBackdrop)
+                            Modifier.background(chromePageColor)
+                        else Modifier,
+                    ),
                 )
 
                 // One tab handler, whichever bar is drawing it.

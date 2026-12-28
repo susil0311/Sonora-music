@@ -1049,10 +1049,10 @@ fun PreviewHomeCard(previews: List<Song>, onClick: () -> Unit, modifier: Modifie
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .padding(horizontal = if (tokens.isBrutalist) 16.dp else 20.dp, vertical = 8.dp)
             .then(
                 if (tokens.isBrutalist) {
-                    Modifier.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(scheme.background), tokens.cardRadius)
+                    Modifier.brutalistHardShadow(tokens.hardShadowOffset * .65f, tokens.shadowColor(scheme.background), tokens.cardRadius)
                 } else Modifier,
             )
             .clip(shape)
@@ -1066,7 +1066,7 @@ fun PreviewHomeCard(previews: List<Song>, onClick: () -> Unit, modifier: Modifie
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val covers = previews.take(3)
+        val covers = previews.take(if (tokens.isBrutalist) 2 else 3)
         if (covers.isNotEmpty()) {
             Box(Modifier.width((44 + 22 * (covers.size - 1)).dp).height(44.dp)) {
                 covers.forEachIndexed { i, song ->
@@ -1094,7 +1094,7 @@ fun PreviewHomeCard(previews: List<Song>, onClick: () -> Unit, modifier: Modifie
                 stringResource(R.string.preview_home_card_body),
                 color = scheme.onSurfaceVariant,
                 fontSize = 12.sp,
-                maxLines = 1,
+                maxLines = if (tokens.isBrutalist) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
