@@ -704,10 +704,31 @@ func TestLandingPolicyLinks(t *testing.T) {
 			t.Errorf("Expected %s at %s, got HTTP %d", title, path, page.Code)
 		}
 		if path == "/privacy" {
-			for _, detail := range []string{"Song recognition", "your network address", "Nearby listening", "Nearby connections are encrypted", "Sonora Echo, Replay and backup"} {
+			for _, detail := range []string{"Song recognition", "your network address", "Nearby listening", "Nearby connections are encrypted", "Sonora Aura, Replay and backup", "ListenBrainz", "Discord Rich Presence", "Last.fm", "Keeping and deleting data"} {
 				if !strings.Contains(page.Body.String(), detail) {
 					t.Errorf("Missing privacy disclosure: %q", detail)
 				}
+			}
+		}
+	}
+}
+
+func TestPolicyContactAndScope(t *testing.T) {
+	for _, mode := range []string{"true", "false"} {
+		t.Setenv("DEVELOPMENT", mode)
+		for _, title := range []string{"Terms of Service", "Privacy Policy"} {
+			var page bytes.Buffer
+			if err := policyPage.Execute(&page, title); err != nil {
+				t.Fatal(err)
+			}
+			body := page.String()
+			for _, want := range []string{`href="mailto:sonoradev25@gmail.com"`, `<time datetime="`, `href="#questions"`} {
+				if !strings.Contains(body, want) {
+					t.Errorf("%s missing %q in development=%s", title, want, mode)
+				}
+			}
+			if strings.Contains(body, "GNU General Public License") != (title == "Terms of Service") {
+				t.Errorf("Incorrect licence section on %s", title)
 			}
 		}
 	}
