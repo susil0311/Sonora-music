@@ -2042,7 +2042,9 @@ class PlaybackService : MediaLibraryService() {
             if (dataSpec.uri.authority == "source") {
                 // Direct Source Stream: an addon row is held until it is about
                 // to play, the same as a YouTube one — see [DirectSourceGate].
-                mediaIdIn(dataSpec.uri)?.let { id -> runBlocking(about) { DirectSourceGate.awaitOpen(id) } }
+                mediaIdIn(dataSpec.uri)?.let { id ->
+                    if (!DirectSourceGate.canProceed(id)) runBlocking(about) { DirectSourceGate.awaitOpen(id) }
+                }
                 val directYouTube =
                     dataSpec.uri.getQueryParameter(DIRECT_YOUTUBE_PARAMETER) == "1"
                 val linkKey = dataSpec.uri.toString()
@@ -2111,7 +2113,9 @@ class PlaybackService : MediaLibraryService() {
             val analysisRead = AutomixAnalysisSource.requestsYouTubeOpus(
                 dataSpec.uri.getQueryParameter(AutomixAnalysisSource.OPUS_QUERY_PARAMETER),
             )
-            if (!analysisRead) runBlocking(about) { DirectSourceGate.awaitOpen(videoId) }
+            if (!analysisRead && !DirectSourceGate.canProceed(videoId)) {
+                runBlocking(about) { DirectSourceGate.awaitOpen(videoId) }
+            }
             // An explicit rollback is not a preference for a different
             // candidate: it means this exact YouTube rendition, immediately.
             // Answer it before StreamChoice, the module race and a pending
@@ -2122,7 +2126,7 @@ class PlaybackService : MediaLibraryService() {
                 NerdStats.clearDeclared(videoId)
                 NerdStats.recordSource(videoId, "YouTube")
                 val streamUrl = try {
-                    runBlocking(about) {
+                    StreamResolver.cachedPlaybackUrl(videoId) ?: runBlocking(about) {
                         withTimeout(RESOLVE_TIMEOUT_MS) { resolvePlaybackUrl(videoId) }
                     }
                 } catch (e: TimeoutCancellationException) {
@@ -2140,7 +2144,7 @@ class PlaybackService : MediaLibraryService() {
             // and resolve directly to YouTube for this analysis-only request.
             if (analysisRead) {
                 val streamUrl = try {
-                    runBlocking(about) {
+                    StreamResolver.cachedPlaybackUrl(videoId) ?: runBlocking(about) {
                         withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
                     }
                 } catch (e: TimeoutCancellationException) {
@@ -2278,7 +2282,7 @@ class PlaybackService : MediaLibraryService() {
             // plain resolve every build before this one made.
             if (!canSubstitute) {
                 val streamUrl = try {
-                    runBlocking(about) {
+                    StreamResolver.cachedPlaybackUrl(videoId) ?: runBlocking(about) {
                         withTimeout(RESOLVE_TIMEOUT_MS) { resolvePlaybackUrl(videoId) }
                     }
                 } catch (e: TimeoutCancellationException) {

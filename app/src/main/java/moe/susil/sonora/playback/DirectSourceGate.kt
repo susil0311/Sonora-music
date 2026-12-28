@@ -122,6 +122,9 @@ object DirectSourceGate {
 
     private fun Open.admits(mediaId: String) = mediaId in playing || mediaId == next
 
+    internal fun canProceed(mediaId: String): Boolean =
+        bypass.get() == true || !isActive() || open.value.admits(mediaId)
+
     /**
      * Blocks a resolve for [mediaId] until it is playing or next inside the
      * window. Returns at once when the gate is off, the track is already
@@ -132,7 +135,7 @@ object DirectSourceGate {
      * leaves a loader parked here.
      */
     suspend fun awaitOpen(mediaId: String) {
-        if (bypass.get() == true || !isActive() || open.value.admits(mediaId)) return
+        if (canProceed(mediaId)) return
         TrackLog.d(TAG, "holding $mediaId until it is within ${WINDOW_MS / 1000}s of playing", about = mediaId)
         combine(open, eligibilityChanges()) { state, _ ->
             !isActive() || state.admits(mediaId)

@@ -310,6 +310,10 @@ object StreamResolver {
         resolvePool.promote(key)
     }
 
+    /** Loader fast path. Use the same expiry and invalidation rules as resolveStream. */
+    fun cachedPlaybackUrl(videoId: String): String? =
+        synchronized(resolutionLock) { recent[videoId]?.url }
+
     private enum class HedgeMode { ADAPTIVE, SELECTED }
 
     private suspend fun resolveStream(videoId: String, mode: HedgeMode): Stream {
