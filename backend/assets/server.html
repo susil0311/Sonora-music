@@ -20,7 +20,7 @@
   <link rel="preload" href="/assets/site/sonora-mark.svg?v=orbit" as="image" type="image/svg+xml">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=36">
+  <link rel="stylesheet" href="/assets/site/home.css?v=37">
   <script src="/assets/site/theme.js?v=4"></script>
   {{if .Listen}}<script src="/assets/site/experience.js?v=10" defer></script>{{else}}<script src="/assets/site/home.js?v=30" defer></script>{{end}}
   <noscript><link rel="stylesheet" href="/assets/site/no-script.css?v=3"></noscript>
@@ -259,17 +259,24 @@
     </div>
   </section>
   <section id="faq" class="wrap section faq-grid">
-    <h2>FAQ</h2>
-    <div>
-      <details class="answer"><summary>Is Sonora free?</summary><p>Yes. Sonora is open source under the GPL-3.0 licence.</p></details>
-      <details class="answer"><summary>What works offline?</summary><p>Airplane mode? Local files and completed downloads still play. Streaming new tracks needs a connection.</p></details>
-      <details class="answer"><summary>How do I join a room?</summary><p>Enter your invite code on <a href="/listen-together">Listen Together</a> and confirm in Sonora.</p></details>
-      <details class="answer"><summary>How does Sonora handle my data?</summary><p>Our <a href="/privacy">privacy notice</a> covers listening history, recognition and online rooms.</p></details>
-      <details class="answer"><summary>What else can I try?</summary><p>Identify a song with Recognition, share your Sonora Aura card or revisit your favourite artists in Replay.</p></details>
-      <details class="answer"><summary>How do I install or update it?</summary>
-        <p>{{if development}}Public downloads are not enabled yet. Check the <a href="#download">download section</a> for availability.{{else}}Get a published APK <a href="#download">here</a> or from <a href="https://github.com/susil0311/Sonora-music/releases">GitHub Releases</a>, then open it to install or update. Use the same signing key and app variant when updating.{{end}}</p>
-      </details>
+    <div class="eyebrow">FAQ</div>
+    <h2>You ask. I answer.</h2>
+    <p>Let’s get a few things straight before you hand me the aux.</p>
+    <div class="faq-cards">
+      <details class="answer"><summary>Are you actually free?</summary><p>Yes. I’m free and open source under GPL-3.0. Pizza for the developer is optional.</p></details>
+      <details class="answer"><summary>Can you play my local music?</summary><p>Open Library and tap Local music. Even that folder of MP3s you’ve moved across four phones deserves a listen.</p></details>
+      <details class="answer"><summary>What works offline?</summary><p>Local files and completed downloads still play in airplane mode. I’ll need a connection to stream something new.</p></details>
+      <details class="answer"><summary>Do you have synced lyrics?</summary><p>When timed lyrics are available, I follow along as the song plays. You can finally settle that argument about the chorus.</p></details>
+      <details class="answer"><summary>How do I join a room?</summary><p>Enter your invite code on <a href="/listen-together">Listen Together</a> and confirm in Sonora. You’ll share a queue. Your friends get the skip button too.</p></details>
+      <details class="answer"><summary>Can I change your look?</summary><p>Go to Settings, then Appearance. Try Midnight for rounded glass, Brutalist for bold outlines or Material 3 for a familiar Android feel.</p></details>
+      <details class="answer"><summary>What’s Sonora Aura?</summary><p>It’s a shareable card for your music profile. For a look back at your favourite artists, open Replay.</p></details>
+      <details class="answer"><summary>Can you recognise a song?</summary><p>Open Sonora Recognition while the song is playing. I’ll try to match it before the café changes tracks.</p></details>
+      <details class="answer"><summary>Will you judge my listening history?</summary><p>Forty-seven plays in a day? I’ll assume you’re studying the bridge.</p></details>
+      <details class="answer"><summary>How do you handle my data?</summary><p>My <a href="/privacy">privacy notice</a> explains what stays on your device and what gets shared when you use recognition, online rooms and other connected features.</p></details>
+      <details class="answer"><summary>Which devices do you support?</summary><p>Android phones and Android TV running Android 8.0 or later, plus watches running Wear OS 3 or later. Your wrist gets a turn on the aux.</p></details>
+      <details class="answer"><summary>How do I install or update Sonora?</summary><p>{{if development}}Public downloads aren’t available yet. Check the <a href="#download">download section</a> for availability.{{else}}Get a published APK <a href="#download">here</a> or from <a href="https://github.com/susil0311/Sonora-music/releases">GitHub Releases</a>, then open it to install or update. Use the same signing key and app variant when updating.{{end}}</p></details>
     </div>
+    <details class="answer encore"><summary>Why are you called Sonora?</summary><p>Because <code>JustOneMoreSong_v47.apk</code> didn’t sound particularly elegant.</p></details>
   </section>
   {{end}}
 </main>
