@@ -8,7 +8,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sonora">
   <meta property="og:title" content="{{if .Listen}}Listen Together · Sonora{{else}}Sonora · Music player for Android{{end}}">
-  <meta property="og:description" content="{{if .Listen}}Join an online room in Sonora with a shared queue and synchronized playback.{{else}}Discover Sonora: recognize songs, shape your Sonora Echo, follow every word and listen together.{{end}}">
+  <meta property="og:description" content="{{if .Listen}}Join an online room in Sonora with a shared queue and synchronized playback.{{else}}Discover Sonora: recognize songs, create your Sonora Aura, follow every word and listen together.{{end}}">
   <meta property="og:image" content="{{.OGImage}}">
   <meta property="og:url" content="{{.Canonical}}">
   <link rel="canonical" href="{{.Canonical}}">
@@ -20,10 +20,10 @@
   <link rel="preload" href="/assets/site/sonora-mark.svg?v=orbit" as="image" type="image/svg+xml">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=27">
+  <link rel="stylesheet" href="/assets/site/home.css?v=28">
   <script src="/assets/site/theme.js?v=3"></script>
-  <script src="/assets/site/home.js?v=26" defer></script>
-  <script src="/assets/site/experience.js?v=6" defer></script>
+  <script src="/assets/site/home.js?v=27" defer></script>
+  <script src="/assets/site/experience.js?v=7" defer></script>
   <noscript><link rel="stylesheet" href="/assets/site/no-script.css?v=3"></noscript>
 </head>
 <body id="top">
@@ -96,7 +96,7 @@
         <li>Create a room and share its invite link or six-character code.</li>
         <li>Friends open Sonora and confirm before joining.</li>
       </ul>
-      {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download Sonora</button>{{else}}<a class="button ghost" href="/#download">Get Sonora</a>{{end}}
+      <a class="button ghost" href="/#download">{{if development}}Release status{{else}}Get Sonora{{end}}</a>
     </article>
     <article id="nearby-guide" aria-labelledby="nearby-guide-title">
       <h3 id="nearby-guide-title">Listening nearby?</h3>
@@ -117,22 +117,110 @@
       <h1 id="title">Your music.<br><em>More personal.</em></h1>
       <p>Identify a song, follow every lyric and listen with friends across the room or across the world.</p>
       <div class="actions">
-        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button primary"><svg aria-hidden="true"><use href="#download-icon"/></svg>Download Sonora</button>{{else}}<a class="button primary" href="#download"><svg aria-hidden="true"><use href="#download-icon"/></svg>Get Sonora</a>{{end}}
-        <a class="button ghost" href="#features">Explore the app</a>
+        {{if development}}<a class="button primary" href="#tour">Explore Sonora ↓</a>
+        <a class="button ghost" href="#download">Release status</a>{{else}}<a class="button primary" href="#download"><svg aria-hidden="true"><use href="#download-icon"/></svg>Get Sonora</a>
+        <a class="button ghost" href="#features">Explore the app</a>{{end}}
       </div>
       <div class="release-line">
-        <span id="hero-version">Android · TV · Wear OS</span>
+        <span id="hero-version">{{if development}}Sonora 2.0 · In development{{else}}Android · TV · Wear OS{{end}}</span>
         <a href="/listen-together">Join a room ↗</a>
       </div>
     </div>
     <div class="devices" role="group" aria-label="Explore app screens">
-      <div class="phone rear" aria-hidden="true"><img src="/assets/site/screen-home.webp" alt="" decoding="async"></div>
+      <div class="phone rear" aria-hidden="true"><img src="/assets/site/screen-daylight.webp" alt="" decoding="async"></div>
       <div class="phone front"><img src="/assets/site/screen-player.webp" fetchpriority="high" decoding="async" alt="Sonora Now Playing with full artwork, lyric preview and playback controls"></div>
       <div class="screen-switch" hidden aria-label="Preview screen" role="group">
         <button type="button" data-view="player" aria-pressed="true">Player</button>
-        <button type="button" data-view="home" aria-pressed="false">Home</button>
-        <button type="button" data-view="library" aria-pressed="false">Library</button>
+        <button type="button" data-view="daylight" aria-pressed="false">Home</button>
+        <button type="button" data-view="artist" aria-pressed="false">Artist</button>
       </div>
+    </div>
+  </section>
+
+  <section id="tour" class="wrap section">
+    <div class="tour">
+      <div class="phone tour-phone">
+        <video data-demo="lyrics" preload="none" muted playsinline loop poster="/assets/site/lyrics-55.jpg?v=4" data-src="/assets/site/lyrics-55.mp4?v=4" aria-label="Word-synced lyrics for Naan Un"></video>
+        <button type="button" hidden class="sound" aria-label="Sound for Naan Un" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound-body"/><use class="silent" href="#i-sound-off"/><use class="audible" href="#i-sound-on"/></svg>
+        </button>
+        <video data-demo="canvas" hidden preload="none" muted playsinline loop poster="/assets/site/apple-canvas.jpg" data-src="/assets/site/apple-canvas.mp4" aria-label="Apple Music animated artwork for Moth To A Flame"></video>
+        <button type="button" hidden class="sound" aria-label="Sound for Moth To A Flame" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound-body"/><use class="silent" href="#i-sound-off"/><use class="audible" href="#i-sound-on"/></svg>
+        </button>
+        <div hidden class="app-preview" data-preview="together">
+          <strong>‹　 Listen Together</strong>
+          <div class="mini-art"><span>●　In sync</span><b>Afterglow</b>Mira Lane<progress value="43" max="100">43%</progress></div>
+          <div class="mini-tabs"><span>Invite</span><span>Queue</span></div>
+          <div class="mini-row">Anya <small>Connected</small></div>
+          <div class="mini-row">Room code <small>•••　•••</small></div>
+          <div class="mini-row">Host controls　＋</div>
+          <div class="mini-row">3 listening <small>You · Anya · Arjun</small></div>
+        </div>
+        <img id="tour-screen" hidden alt="" draggable="false" decoding="async">
+      </div>
+      <div>
+        <div class="eyebrow">Interactive preview</div>
+        <h2>Take a <em>tour.</em></h2>
+        <p class="tour-caption">Swipe the phone or choose a screen. Some features vary by build.</p>
+        <div class="choices" aria-label="Explore app screens" role="group">
+          <button type="button" data-screen="lyrics" aria-pressed="true"><svg aria-hidden="true"><use href="#i-lyrics"/></svg>Lyrics</button>
+          <button type="button" data-screen="artist" aria-pressed="false">Artist</button>
+          <button type="button" data-screen="verse" aria-pressed="false">Starboy</button>
+          <button type="button" data-screen="chorus" aria-pressed="false">Blinding Lights</button>
+          <button type="button" data-screen="canvas" aria-pressed="false"><svg aria-hidden="true"><use href="#i-canvas"/></svg>Animated artwork</button>
+          <button type="button" data-screen="library" aria-pressed="false"><svg aria-hidden="true"><use href="#i-library"/></svg>Library</button>
+          <button type="button" data-screen="daylight" aria-pressed="false"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</button>
+          <button type="button" data-screen="player" aria-pressed="false"><svg aria-hidden="true"><use href="#i-player"/></svg>Player</button>
+          <button type="button" data-screen="pipeline" aria-pressed="false"><svg aria-hidden="true"><use href="#i-pipeline"/></svg>Audio Pipeline</button>
+          <button type="button" data-screen="integrations" aria-pressed="false"><svg aria-hidden="true"><use href="#i-integrations"/></svg>Integrations</button>
+          <button type="button" data-screen="together" aria-pressed="false"><svg aria-hidden="true"><use href="#i-together"/></svg>Listen Together</button>
+        </div>
+        <div class="page-dots" aria-hidden="true"></div>
+        <div aria-live="polite">
+          <p id="lyrics-info">Follow the word-synced lyrics as each word lights up.</p>
+          <p id="integrations-info" hidden>Connect Spotify to load your playlists or show what you’re playing on Discord.</p>
+          <p id="together-info" hidden>Preview the new room with a shared queue, sync status and host controls.</p>
+          <p id="artist-info" hidden>Meet the artist, explore their latest single and jump into their top songs.</p>
+          <p id="verse-info" hidden>Starboy · See the current word stand out while the surrounding lines soften.</p>
+          <p id="chorus-info" hidden>Blinding Lights · The album colours carry through to the lyrics.</p>
+          <p id="canvas-info" hidden>Watch the cover of “Moth To A Flame” come to life with animated artwork from Apple Music.</p>
+          <p id="library-info" hidden>Your liked songs, playlists, downloads and local files live side by side. See your listening time at a glance.</p>
+          <p id="daylight-info" hidden>Choose a mood, revisit a favourite or find a new release in Top Picks.</p>
+          <p id="player-info" hidden>Jump to the best part, follow the next lyric or change the output device without leaving the player.</p>
+          <p id="pipeline-info" hidden>Trace a lossless track from source to output. See the FLAC bit depth, decoder format and sample rate at each step.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section tailor" hidden id="personalise" aria-labelledby="tailor-title">
+    <div class="tailor-controls">
+      <div class="eyebrow">Appearance playground</div>
+      <h2 id="tailor-title">Make it <em>yours.</em></h2>
+      <p>Try a look, pick a voice and put your name on a Sonora Aura pass. This preview stays in your browser.</p>
+      <label for="listener">Your name</label>
+      <input id="listener" maxlength="28" autocomplete="off" placeholder="Listener">
+      <div class="swatches" role="group" aria-label="Design" data-control="look"><button type="button" aria-pressed="true" data-option="midnight">Midnight</button><button type="button" aria-pressed="false" data-option="brutalist">Brutalist</button><button type="button" aria-pressed="false" data-option="material-3">Material 3</button></div>
+      <div class="swatches" role="group" aria-label="Theme" data-control="mode"><button type="button" aria-pressed="true" data-option="system">System</button><button type="button" aria-pressed="false" data-option="light">Light</button><button type="button" aria-pressed="false" data-option="dark">Dark</button><button type="button" aria-pressed="false" data-option="amoled">AMOLED</button></div>
+      <div class="swatches" role="group" aria-label="Personality" data-control="voice"><button type="button" aria-pressed="true" data-option="sonora">Sonora</button><button type="button" aria-pressed="false" data-option="crush">Crush</button></div>
+    </div>
+    <div class="tailor-stage">
+      <div class="sample-home" data-look="midnight" data-mode="system">
+        <div class="sample-top"><b>Sonora</b><span>Home preview</span></div>
+        <strong id="hello" aria-live="polite">Hey, Listener</strong>
+        <p id="aside-line">Your usual three songs or something new?</p>
+        <div class="sleeves" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+      <div class="pass-stage">
+        <div class="aura-pass" data-metal="obsidian">
+          <b>Sonora Aura</b><strong dir="auto" id="pass-name">Listener</strong>
+          <div class="waveform" aria-hidden="true"></div>
+          <div class="pass-base"><span>ALL ACCESS</span><span id="serial"></span></div>
+          <span class="pass-edge" aria-hidden="true">SONORA ✦ SONORA ✦</span>
+        </div>
+      </div>
+      <div class="swatches" role="group" aria-label="Card finish" data-control="metal"><button type="button" aria-pressed="true" data-option="obsidian">Obsidian</button><button type="button" aria-pressed="false" data-option="silver">Silver</button></div>
     </div>
   </section>
 
@@ -179,8 +267,8 @@
       </article>
       <article class="spot spot-2">
         <svg aria-hidden="true"><use href="#i-echo"/></svg>
-        <h3>Sonora Echo &amp; Replay</h3>
-        <p>Discover your evolving musical identity with Echo, play a mix of your favourites and explore listening statistics in Replay.</p>
+        <h3>Aura &amp; Replay</h3>
+        <p>Personalise your Aura pass, then look back at the songs and artists you played most in Replay.</p>
         <div class="sample-pass">
           <strong>Sonora · Mira</strong>
           <div aria-hidden="true"><i class="sh-15"></i><i class="sh-51"></i><i class="sh-78"></i><i class="sh-83"></i><i class="sh-70"></i><i class="sh-48"></i><i class="sh-26"></i><i class="sh-18"></i><i class="sh-18"></i><i class="sh-26"></i><i class="sh-41"></i><i class="sh-51"></i><i class="sh-48"></i><i class="sh-26"></i><i class="sh-36"></i><i class="sh-70"></i><i class="sh-91"></i><i class="sh-95"></i><i class="sh-78"></i><i class="sh-48"></i><i class="sh-18"></i><i class="sh-36"></i><i class="sh-48"></i><i class="sh-41"></i><i class="sh-26"></i><i class="sh-18"></i><i class="sh-21"></i><i class="sh-18"></i><i class="sh-41"></i><i class="sh-65"></i><i class="sh-83"></i><i class="sh-83"></i><i class="sh-65"></i><i class="sh-31"></i><i class="sh-36"></i><i class="sh-65"></i><i class="sh-78"></i></div>
@@ -196,60 +284,9 @@
       </article>
       <article>
         <svg aria-hidden="true"><use href="#i-pipeline"/></svg>
-        <h3>Audio Pipeline</h3>
-        <p>Inspect source, decoder and output details. Actual quality depends on your track, device and settings.</p>
+        <h3>Sound Studio</h3>
+        <p>Dial in an effect, compare it with the original sound and save your favourites. Inspect the signal path in Audio Pipeline.</p>
       </article>
-    </div>
-  </section>
-
-  <section id="tour" class="wrap section">
-    <div class="tour">
-      <div class="phone tour-phone">
-        <video data-demo="lyrics" preload="none" muted playsinline loop poster="/assets/site/lyrics-55.jpg?v=4" data-src="/assets/site/lyrics-55.mp4?v=4" aria-label="Word-synced lyrics for Naan Un"></video>
-        <button type="button" hidden class="sound" aria-label="Sound for Naan Un" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound-body"/><use class="silent" href="#i-sound-off"/><use class="audible" href="#i-sound-on"/></svg>
-        </button>
-        <video data-demo="canvas" hidden preload="none" muted playsinline loop poster="/assets/site/apple-canvas.jpg" data-src="/assets/site/apple-canvas.mp4" aria-label="Apple Music animated artwork for Moth To A Flame"></video>
-        <button type="button" hidden class="sound" aria-label="Sound for Moth To A Flame" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound-body"/><use class="silent" href="#i-sound-off"/><use class="audible" href="#i-sound-on"/></svg>
-        </button>
-        <div hidden class="app-preview" data-preview="together">
-          <strong>‹　 Listen Together</strong>
-          <div class="mini-art"><span>●　In sync</span><b>Afterglow</b>Mira Lane<progress value="43" max="100">43%</progress></div>
-          <div class="mini-tabs"><span>Invite</span><span>Queue</span></div>
-          <div class="mini-row">Anya <small>Connected</small></div>
-          <div class="mini-row">Room code <small>•••　•••</small></div>
-          <div class="mini-row">Host controls　＋</div>
-          <div class="mini-row">3 listening <small>You · Anya · Arjun</small></div>
-        </div>
-        <img id="tour-screen" hidden alt="" draggable="false" decoding="async">
-      </div>
-      <div>
-        <div class="eyebrow">Interactive preview</div>
-        <h2>Take a <em>tour.</em></h2>
-        <p class="tour-caption">Explore the experience. Older screenshots and interactive room concepts may differ from the latest build.</p>
-        <div class="choices" aria-label="Explore app screens" role="group">
-          <button type="button" data-screen="lyrics" aria-pressed="true"><svg aria-hidden="true"><use href="#i-lyrics"/></svg>Lyrics</button>
-          <button type="button" data-screen="canvas" aria-pressed="false"><svg aria-hidden="true"><use href="#i-canvas"/></svg>Animated artwork</button>
-          <button type="button" data-screen="library" aria-pressed="false"><svg aria-hidden="true"><use href="#i-library"/></svg>Library</button>
-          <button type="button" data-screen="home" aria-pressed="false"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</button>
-          <button type="button" data-screen="player" aria-pressed="false"><svg aria-hidden="true"><use href="#i-player"/></svg>Player</button>
-          <button type="button" data-screen="pipeline" aria-pressed="false"><svg aria-hidden="true"><use href="#i-pipeline"/></svg>Audio Pipeline</button>
-          <button type="button" data-screen="integrations" aria-pressed="false"><svg aria-hidden="true"><use href="#i-integrations"/></svg>Integrations</button>
-          <button type="button" data-screen="together" aria-pressed="false"><svg aria-hidden="true"><use href="#i-together"/></svg>Listen Together</button>
-        </div>
-        <div class="page-dots" aria-hidden="true"></div>
-        <div aria-live="polite">
-          <p id="lyrics-info">Follow the word-synced lyrics as each word lights up.</p>
-          <p id="integrations-info" hidden>Connect Spotify to load your playlists or show what you’re playing on Discord.</p>
-          <p id="together-info" hidden>Preview the new room with a shared queue, sync status and host controls.</p>
-          <p id="canvas-info" hidden>Watch the cover of “Moth To A Flame” come to life with animated artwork from Apple Music.</p>
-          <p id="library-info" hidden>Your liked songs, playlists, downloads and local files live side by side. See your listening time at a glance.</p>
-          <p id="home-info" hidden>Pick a mood, find a podcast or sign in to bring your YouTube Music library into Sonora.</p>
-          <p id="player-info" hidden>Jump to the best part, follow the next lyric or change the output device without leaving the player.</p>
-          <p id="pipeline-info" hidden>Trace a lossless track from source to output. See the FLAC bit depth, decoder format and sample rate at each step.</p>
-        </div>
-      </div>
     </div>
   </section>
 
@@ -352,18 +389,18 @@
     <div class="downloads-head">
       <div>
         <div class="eyebrow">Downloads</div>
-        <h2>Get <em>Sonora.</em></h2>
+        <h2>{{if development}}Release <em>status.</em>{{else}}Get <em>Sonora.</em>{{end}}</h2>
         <p id="version" role="status">{{if development}}Public downloads coming soon{{else}}Choose your device · checking releases…{{end}}</p>
         {{if development}}<p class="download-note">Sonora 2.0 is in development. Public APK downloads are not enabled on this site yet.</p>{{else}}<p class="download-note">This section lists published stable APKs only. For testing, see <a href="https://github.com/susil0311/Sonora-music/actions/workflows/android.yml">development builds</a>; these may require GitHub sign-in and can contain unfinished features.</p>{{end}}
       </div>
     </div>
     <div class="packages">
       <div class="package" data-device="phone"><svg aria-hidden="true"><use href="#i-phone"/></svg><div><strong>Android phone</strong><small data-platform>Android 8.0+</small></div>
-        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
+        {{if development}}<span class="release-badge">In development</span>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
       <div class="package" data-device="tv"><svg aria-hidden="true"><use href="#i-tv"/></svg><div><strong>Android TV</strong><small data-platform>Android 8.0+</small></div>
-        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
+        {{if development}}<span class="release-badge">In development</span>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
       <div class="package" data-device="watch"><svg aria-hidden="true"><use href="#i-watch"/></svg><div><strong>Wear OS</strong><small data-platform>Wear OS 3+ · API 30+</small></div>
-        {{if development}}<button type="button" data-coming-soon aria-live="polite" class="button ghost">Download</button>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
+        {{if development}}<span class="release-badge">In development</span>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
     </div>
     <div class="changes" id="changelog">
       <div><div class="eyebrow">Changelog</div><h3>What’s <em>new.</em></h3></div>
@@ -372,7 +409,7 @@
           <ul class="development-highlights">
             <li><strong>Recognition:</strong> adaptive song matching, clearable history, direct playback and optional retry when back online.</li>
             <li><strong>Nearby Listen Together:</strong> local discovery, QR pairing, encrypted connections, permitted temporary audio sharing and planned host handoff.</li>
-            <li><strong>Sonora Echo &amp; Replay:</strong> evolving musical identity, shareable cards, personalised mixes and multiple listening periods.</li>
+            <li><strong>Aura &amp; Replay:</strong> evolving musical identity, shareable cards, personalised mixes and multiple listening periods.</li>
             <li><strong>Ringtone Studio:</strong> simpler thin-to-thick trim timeline, preview, custom duration and independent AAC quality.</li>
             <li><strong>Creative tools &amp; reliability:</strong> updated sharing studios, model-download recovery and playback startup improvements.</li>
             <li><strong>Maintainer tools:</strong> portable Hidden Sessions configuration backups.</li>
@@ -388,9 +425,9 @@
   <section id="support" class="wrap section">
     <div class="support-panel split">
       <div>
-        <div class="eyebrow">Support</div>
+        <img class="pizza-friend" src="/assets/site/soni.webp" width="144" height="144" alt="Sonora’s mascot offering a slice of pizza" loading="lazy">
         <h2>Support <em>Sonora.</em></h2>
-        <p>Enjoying Sonora? Help Susil keep the music playing with an optional one-time contribution via UPI.</p>
+        <p>One more bug fix, then pizza. If you’d like to chip in for a slice, tips are optional. Thanks for listening either way.</p>
         <div class="actions">
           <a class="button primary" href="upi://pay?pa=iamsusil@fam&amp;pn=Susil%20Kumar&amp;cu=INR">Pay with UPI <svg aria-hidden="true"><use href="#out"/></svg></a>
           <button type="button" class="button ghost" id="copy-upi" hidden>Copy UPI ID</button>

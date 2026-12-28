@@ -242,7 +242,7 @@ if (tourScreen) {
     });
     const left = button.getBoundingClientRect().left - strip.getBoundingClientRect().left;
     strip.scrollBy({left: left + (button.offsetWidth - strip.clientWidth) / 2, behavior: conserve() ? 'auto' : 'smooth'});
-    phone.closest('.tour').style.setProperty('--tone', tones[selected]);
+    phone.closest('.tour').style.setProperty('--tone', tones[selected % tones.length]);
     tourScreen.hidden = false;
     previews.forEach(video => {
       video.hidden = video.dataset.demo !== screen;

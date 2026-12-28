@@ -24,16 +24,78 @@
     function show(button) {
       const view = button.dataset.view;
       screens.forEach(el => el.setAttribute('aria-pressed', el === button));
-      const second = view === 'home' ? 'player' : 'home';
+      const second = view === 'daylight' ? 'player' : 'daylight';
       for (const [img,key] of [[front, view],[rear,second]]) {
         img.src = '/assets/site/screen-' + key + '.webp';
-        img.alt = 'Sonora ' + key;
+        img.alt = 'Sonora ' + (key === 'daylight' ? 'Home' : key);
       }
       $('.devices').style.setProperty('--art', 'url("' + front.src + '")');
       if (motionOK()) front.animate?.([{opacity:.35},{opacity:1}], 320);
     }
     screens.forEach(button => button.onclick = () => show(button));
-    front.closest('.phone').onclick = () => show(screens[(screens.findIndex(b => b.ariaPressed === 'true') + 1) % screens.length]);
+    const phone = front.closest('.phone');
+    front.draggable = false;
+    let origin;
+    phone.onpointerdown = e => { if (e.isPrimary) origin = [e.clientX,e.clientY]; };
+    phone.onpointercancel = () => { origin = null; };
+    phone.onpointerup = e => {
+      if (!origin || !e.isPrimary) return;
+      const dx = e.clientX - origin[0], dy = e.clientY - origin[1];
+      origin = null;
+      if (Math.abs(dy) > 32) return;
+      const current = screens.findIndex(b => b.getAttribute('aria-pressed') === 'true');
+      show(screens[(current + (dx > 34 ? -1 : 1) + screens.length) % screens.length]);
+    };
+  }
+
+  const studio = $('#personalise');
+  if (studio) {
+    const home = $('.sample-home'), card = $('.aura-pass'), field = $('#listener');
+    const bars = Array.from({length: 58}, () => $('.waveform').appendChild(document.createElement('i')));
+    function personalise() {
+      const name = field.value.trim() || 'Listener';
+      const crush = home.dataset.voice === 'crush';
+      $('#hello').textContent = (crush ? 'Hey, ' : 'Welcome, ') + name + (crush ? ' ♡' : '');
+      $('#aside-line').textContent = crush ? 'Which song made you think of them?' : 'Your usual three songs or something new?';
+      $('#pass-name').textContent = name;
+      let hash = 17;
+      for (const ch of name) hash = (Math.imul(hash,31) + ch.codePointAt(0)) >>> 0;
+      $('#serial').textContent = 'AU / ' + hash.toString(16).padStart(6,'0').slice(-6).toUpperCase();
+      bars.forEach(bar => {
+        hash = (Math.imul(hash,1664525) + 1013904223) >>> 0;
+        bar.style.height = 12 + hash % 89 + '%';
+      });
+    }
+    studio.querySelectorAll('[data-control]').forEach(group => {
+      const key = group.dataset.control;
+      const options = [...group.querySelectorAll('button')];
+      options.forEach(button => button.onclick = () => {
+        options.forEach(el => el.setAttribute('aria-pressed',el === button));
+        (key === 'metal' ? card : home).dataset[key] = button.dataset.option;
+        if (key === 'voice') personalise();
+      });
+    });
+    field.oninput = personalise;
+    personalise();
+    studio.hidden = false;
+    const stage = $('.pass-stage');
+    let frame;
+    function reset() {
+      cancelAnimationFrame(frame);
+      card.style.transform = '';
+      card.style.removeProperty('--shine');
+    }
+    stage.onpointermove = e => {
+      if (!motionOK()) return reset();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const box = stage.getBoundingClientRect();
+        const x = (e.clientX-box.left)/box.width, y = (e.clientY-box.top)/box.height;
+        card.style.transform = 'rotateX('+(0.5-y)*14+'deg) rotateY('+(x-0.5)*18+'deg)';
+        card.style.setProperty('--shine', Math.round(x*100)+'%');
+      });
+    };
+    stage.onpointerleave = stage.onpointercancel = reset;
   }
 
   const form = $('#listen form');
