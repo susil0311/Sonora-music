@@ -158,3 +158,32 @@ option { color: #281522; background: #fff; }
 .backup-actions button{width:100%}
 #backup-status:empty{display:none}
 #backup-status.err{color:var(--rose)}
+
+[data-theme=amoled] { --bg: #000; --panel: #090909; }
+[data-theme=amoled] body { background: #000; }
+.masthead { border-color: var(--line); }
+.hero h1 { font-family: Jakarta, sans-serif; font-weight: 800; letter-spacing: -.055em; }
+.hero em { font-family: Fraunces, Georgia, serif; font-weight: 600; }
+.studio-jump, .studio-footer { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; font-size: 14px; }
+.studio-jump { margin-bottom: 18px; }
+.studio-footer { border-top: 1px solid var(--line); padding-block: 20px; justify-content: space-between; }
+.studio-jump a, .studio-footer a { padding: 10px 0; color: var(--rose); text-underline-offset: 4px; }
+.studio-side :target { color: var(--rose); }
+.studio-tabs button { min-height: 44px; }
+@media(max-width:840px) {
+  html { scroll-padding-top: 76px; }
+  .studio-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .studio-tabs button { flex: none; padding-inline: 14px; }
+  .studio-side { min-width: 0; }
+}
+@media(max-width:520px) {
+  .masthead-inner { flex-wrap: wrap; }
+  .masthead .publication { order: 3; flex-basis: 100%; text-align: left; overflow-wrap: anywhere; }
+  .masthead .publication:empty { display: none; }
+  .hero { padding-block: 28px 20px; }
+  .studio-jump { gap: 6px 14px; }
+  input, textarea, select { font-size: 16px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .panel, .publish-panel, .studio-tabs button { transition: background-color .2s, border-color .2s; }
+}

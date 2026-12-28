@@ -5,21 +5,21 @@
   let saved;
   try { saved = localStorage.getItem('sonora-theme'); } catch {}
   function paint() {
-    const light = saved === 'light' || (saved !== 'dark' && preferred.matches);
-    root.dataset.theme = light ? 'light' : 'dark';
+    const light = saved === 'light' || (!['dark','amoled'].includes(saved) && preferred.matches);
+    root.dataset.theme = light ? 'light' : saved === 'amoled' ? 'amoled' : 'dark';
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = light ? '#F6F4F0' : '#0D0D0F';
+    if (meta) meta.content = light ? '#F6F4F0' : saved === 'amoled' ? '#000000' : '#0D0D0F';
     const toggle = document.querySelector('#theme');
     if (!toggle) return;
-    toggle.textContent = light ? '☾' : '☼';
-    toggle.setAttribute('aria-label', light ? 'Use dark theme' : 'Use light theme');
+    toggle.textContent = light ? '☾' : saved === 'amoled' ? '☼' : '◐';
+    toggle.setAttribute('aria-label', light ? 'Use dark theme' : saved === 'amoled' ? 'Use light theme' : 'Use AMOLED theme');
   }
   function bindToggle() {
     const toggle = document.querySelector('#theme');
     if (!toggle) return;
     toggle.hidden = false;
     toggle.onclick = () => {
-      saved = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      saved = {light:'dark', dark:'amoled', amoled:'light'}[root.dataset.theme];
       try { localStorage.setItem('sonora-theme', saved); } catch {}
       paint();
     };

@@ -8,6 +8,12 @@
     el.textContent = labels[el.dataset.state];
   }
   let busy = false;
+  let lastCheck = '';
+  const descriptions = {
+    available: 'The queue is open. Bring a song.',
+    maintenance: 'Existing rooms can keep listening.',
+    restarting: 'Quick soundcheck. Try again in a moment.',
+  };
   async function update() {
     if (busy || document.hidden) return;
     busy = true; refresh.disabled = true;
@@ -24,18 +30,19 @@
         restarting: 'Sonora is restarting',
       };
       $('status-title').textContent = Object.hasOwn(titles, data.rooms) ? titles[data.rooms] : 'Status could not be verified';
-      $('status-description').textContent = data.rooms === 'maintenance' ? 'Existing rooms may continue listening.' :
-        Object.hasOwn(titles, data.rooms) ? 'Online room availability is checked separately from the website.' : 'The service returned an unrecognized status.';
+      $('status-description').textContent = Object.hasOwn(descriptions, data.rooms)
+        ? descriptions[data.rooms] : 'Room availability hasn’t been confirmed.';
       state('site-state',data.website); state('room-state',data.rooms);
       $('room-count').textContent = data.parties;
       $('member-count').textContent = data.members;
-      $('status-updated').textContent = 'Checked ' + new Date().toLocaleTimeString();
+      lastCheck = new Date().toLocaleTimeString();
+      $('status-updated').textContent = 'Checked ' + lastCheck + ' · refreshes every 30 seconds while visible';
     } catch {
       $('status-card').dataset.healthy = 'false';
       $('status-title').textContent = 'Status could not be verified';
       $('status-description').textContent = 'Could not contact the service. Counts show the last known snapshot.';
       ['site-state','room-state'].forEach(id => state(id,'unknown'));
-      $('status-updated').textContent = 'Last known counts';
+      $('status-updated').textContent = lastCheck ? 'Last successful check at ' + lastCheck : 'Showing the initial server snapshot';
     } finally { busy = false; refresh.disabled = false; }
   }
   refresh.hidden = false;

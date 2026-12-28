@@ -11,12 +11,12 @@
   <link rel="preload" href="/assets/site/sonora-mark.svg?v=orbit" as="image" type="image/svg+xml">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=27">
-  <script src="/assets/site/theme.js?v=3"></script>
-  <script src="/assets/site/operations.js?v=2" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=37">
+  <script src="/assets/site/theme.js?v=4"></script>
+  <script src="/assets/site/operations.js?v=3" defer></script>
   <noscript><link rel="stylesheet" href="/assets/site/no-script.css?v=3"></noscript>
 </head>
-<body>
+<body class="reference-page" id="top">
 <a class="skip" href="#main">Skip to content</a>
 {{template "ops-header"}}
 <main id="main" class="wrap service-page operations">
@@ -24,14 +24,18 @@
     <div>
       <div class="eyebrow"><span class="dot"></span>Read-only diagnostics</div>
       <h1>Control <em>center.</em></h1>
-      <p>Service health and runtime performance snapshot.</p>
+      <p>Service health, room activity and playback metrics. Refreshes every 15 seconds while visible.</p>
     </div>
     <button id="ops-refresh" class="button ghost" type="button" hidden>Refresh</button>
   </div>
   <p id="ops-stamp" class="ops-stamp" role="status">Waiting for an authenticated server snapshot.</p>
   <noscript><p>Enable JavaScript to load metrics or use the authenticated <a href="/api/control">JSON endpoint</a>.</p></noscript>
+  <nav class="ops-jump" aria-label="Diagnostics">
+    <a href="#availability">Availability</a><a href="#activity">Listening now</a>
+    <a href="#runtime">Runtime</a><a href="#performance">Playback</a>
+  </nav>
   <div class="ops-grid">
-    <section class="ops-card ops-wide">
+    <section id="availability" class="ops-card ops-wide">
       <h2>Availability</h2>
       <div class="service-list">
         <div><span>Website</span><strong data-status-key="website" data-state="checking">—</strong></div>
@@ -39,7 +43,7 @@
       </div>
       <p class="ops-muted" id="maintenance-note">—</p>
     </section>
-    <section class="ops-card">
+    <section id="activity" class="ops-card">
       <h2>Listening now</h2>
       <div class="ops-numbers">
         <div><strong data-metric="parties">—</strong><span>Rooms</span></div>
@@ -47,7 +51,7 @@
         <div><strong data-metric="playbackSockets">—</strong><span>Playback sockets</span></div>
       </div>
     </section>
-    <section class="ops-card">
+    <section id="runtime" class="ops-card">
       <h2>Runtime</h2>
       <dl class="ops-details">
         <div><dt>Build</dt><dd data-metric="version">—</dd></div>
@@ -59,7 +63,7 @@
       </dl>
       <p class="ops-muted">For CPU utilization, process RSS, deployment and backup history, use Railway.</p>
     </section>
-    <section class="ops-card ops-wide">
+    <section id="performance" class="ops-card ops-wide">
       <h2>Playback performance</h2>
       <p class="ops-muted" id="interval-note">Waiting for the first complete 60-second interval.</p>
       <div class="ops-numbers">

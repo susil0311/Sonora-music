@@ -11,26 +11,26 @@
   <link rel="preload" href="/assets/site/sonora-mark.svg?v=orbit" as="image" type="image/svg+xml">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=27">
-  <script src="/assets/site/theme.js?v=3"></script>
-  <script src="/assets/site/status.js?v=4" defer></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=37">
+  <script src="/assets/site/theme.js?v=4"></script>
+  <script src="/assets/site/status.js?v=5" defer></script>
   <noscript><link rel="stylesheet" href="/assets/site/no-script.css?v=3"></noscript>
 </head>
-<body>
+<body class="reference-page" id="top">
 <a class="skip" href="#main">Skip to content</a>
 {{template "site-header" "status"}}
 <main id="main" class="wrap service-page">
   <div class="service-heading">
     <div>
-      <div class="eyebrow"><span class="dot"></span>Live health</div>
+      <div class="eyebrow"><span class="dot"></span>Listen Together</div>
       <h1>Service <em>status.</em></h1>
-      <p>Live availability of Sonora’s online services.</p>
+      <p>Check the website and online rooms before you join.</p>
     </div>
     <button id="refresh-status" type="button" class="button ghost" hidden>Refresh</button>
   </div>
   <section id="status-card" class="status-card" data-healthy="{{eq .Rooms "available"}}">
     <h2 id="status-title">{{statusTitle .Rooms}}</h2>
-    <p id="status-description" role="status">{{if eq .Rooms "maintenance"}}Existing rooms may continue listening.{{else}}Online room availability is checked separately from the website.{{end}}</p>
+    <p id="status-description" role="status">{{if eq .Rooms "maintenance"}}Existing rooms can keep listening.{{else if eq .Rooms "available"}}The queue is open. Bring a song.{{else if eq .Rooms "restarting"}}Quick soundcheck. Try again in a moment.{{else}}Room availability hasn’t been confirmed.{{end}}</p>
     <div class="service-list">
       <div><span>Website</span><strong id="site-state" data-state="{{.Website}}">{{statusLabel .Website}}</strong></div>
       <div><span>Online rooms</span><strong id="room-state" data-state="{{.Rooms}}">{{statusLabel .Rooms}}</strong></div>
@@ -39,12 +39,12 @@
       <div><strong id="room-count">{{.Parties}}</strong>Active rooms</div>
       <div><strong id="member-count">{{.Members}}</strong>Room members</div>
     </div>
-    <small id="status-updated">Server snapshot · refreshes automatically while visible</small>
+    <small id="status-updated">Server snapshot · reload for the latest counts</small>
   </section>
   <div class="service-note">
     <strong>Nearby rooms</strong>
     <p>Nearby listening works directly between compatible Android devices and is not included in this status. Online rooms are temporary and may close if the server restarts. Music sources and song recognition providers have separate availability.</p>
-    <a class="button ghost" href="/listen-together">Listen Together</a>
+    <a class="button ghost" href="/listen-together">Find a room →</a>
   </div>
 </main>
 {{template "site-footer" "status"}}

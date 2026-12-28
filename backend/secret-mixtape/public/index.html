@@ -8,13 +8,13 @@
   <meta name="referrer" content="no-referrer" />
   <title>Hidden Sessions Studio | Sonora</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=orbit" />
-  <link rel="stylesheet" href="/editor.css?v=midnight" />
-  <script src="/theme.js?v=3"></script>
+  <link rel="stylesheet" href="/editor.css?v=studio2" />
+  <script src="/theme.js?v=4"></script>
   <script src="/mixtape-format.js" defer></script>
   <script src="/editor.js?v=2" defer></script>
   <script src="/editor-enhancements.js" defer></script>
 </head>
-<body>
+<body id="top">
   <header class="masthead">
     <div class="shell masthead-inner">
       <div class="brand">
@@ -28,7 +28,7 @@
 
   <main class="shell">
     <div class="hero">
-      <h1>The Hidden <em>Sessions.</em></h1>
+      <h1>Hidden <em>Sessions.</em></h1>
       <p>Manage the collection, developer profile, and unlock experience listeners see in Sonora.</p>
     </div>
 
@@ -39,6 +39,11 @@
       <button type="button" data-editor-tab="playback" aria-pressed="false">Playback</button>
       <button type="button" data-editor-tab="confirmation" aria-pressed="false">Confirmation</button>
     </div>
+    <nav class="studio-jump" aria-label="Studio shortcuts">
+      <a href="#preview-heading">Live preview</a>
+      <a href="#publish-heading">Publishing</a>
+      <a href="#backup-heading">Backups</a>
+    </nav>
     <div class="workspace">
       <fieldset id="editor" disabled>
         <legend class="sr-only">Edit the mixtape</legend>
@@ -272,5 +277,6 @@
       </div>
     </div>
   </main>
+  <footer class="shell studio-footer"><strong>Sonora · Hidden Sessions Studio</strong><a href="#top">Back to top ↑</a></footer>
 </body>
 </html>

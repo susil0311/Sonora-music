@@ -37,9 +37,23 @@
         ['delayed','throttled'].forEach(k=>value(k,number(i[k])));
         $('interval-note').textContent='Last complete minute · '+new Date(i.checkedAt).toLocaleTimeString();
       }
+      else {
+        ['memory','goroutines','rtt','drift','delayed','throttled'].forEach(k=>value(k,'—'));
+        $('interval-note').textContent='Waiting for a complete 60-second interval.';
+      }
+      stamp.dataset.state='current';
+      $('maintenance-note').dataset.active=String(!!d.maintenance);
       stamp.textContent='Updated '+new Date(s.checkedAt).toLocaleTimeString();
     } catch(e) {
       if (stopped && timer) { clearInterval(timer); timer = null; }
+      stamp.dataset.state=stopped?'expired':'stale';
+      if (stopped) {
+        document.querySelectorAll('[data-metric],[data-status-key]').forEach(el=>{
+          el.textContent='—';
+          if (el.hasAttribute('data-state')) el.dataset.state='checking';
+        });
+        $('maintenance-note').textContent=$('interval-note').textContent='';
+      }
       stamp.textContent=(stopped?'Session ended. Reload to sign in.':'Unable to refresh. Previous metrics may be stale.');
     }
     finally {busy=false;refresh.disabled=stopped;}

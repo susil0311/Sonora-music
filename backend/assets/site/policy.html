@@ -10,51 +10,74 @@
   <link rel="preload" href="/assets/site/sonora-mark.svg?v=orbit" as="image" type="image/svg+xml">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=27">
-  <script src="/assets/site/theme.js?v=3"></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=37">
+  <script src="/assets/site/theme.js?v=4"></script>
   <noscript><link rel="stylesheet" href="/assets/site/no-script.css?v=3"></noscript>
 </head>
-<body>
+<body class="reference-page" id="top">
 <a class="skip" href="#main">Skip to content</a>
 {{template "site-header" "policy"}}
 <main id="main" class="wrap policy">
   <div class="eyebrow">Sonora website &amp; Listen Together</div>
   <h1>{{.}}</h1>
   <p class="policy-meta">Website, Listen Together and optional app feature information</p>
+  <details class="contents">
+    <summary>On this page</summary>
+    <nav aria-label="Document sections"><ol>
+    {{if eq . "Privacy Policy"}}
+      <li><a href="#visiting-the-site">Visiting the site</a></li>
+      <li><a href="#youtube-music-and-your-account">YouTube Music and your account</a></li>
+      <li><a href="#listening-together">Listening together</a></li>
+      <li><a href="#storage-and-visibility">Storage and visibility</a></li>
+      <li><a href="#activity-and-diagnostics">Activity and diagnostics</a></li>
+      <li><a href="#song-recognition">Song recognition</a></li>
+      <li><a href="#nearby-listening">Nearby listening</a></li>
+      <li><a href="#sonora-echo-replay-and-backup">Sonora Echo, Replay and backup</a></li>
+      <li><a href="#other-services">Other services</a></li>
+    {{else}}
+      <li><a href="#using-sonora">Using Sonora</a></li>
+      <li><a href="#shared-rooms">Shared rooms</a></li>
+      <li><a href="#music-and-artwork">Music and artwork</a></li>
+      <li><a href="#availability">Availability</a></li>
+    {{end}}
+      <li><a href="#questions">Questions</a></li>
+    </ol></nav>
+  </details>
   {{if eq . "Privacy Policy"}}
-  <h2>Visiting the site</h2>
+  <h2 id="visiting-the-site" tabindex="-1">Visiting the site</h2>
   <p>Your browser requests pages, artwork and audio from this server. The hosting provider may log your IP address, request time and requested URL. Room codes and pasted invite links can appear in URLs, browser history and request logs. Share invites only with people you trust.</p>
-  <h2>YouTube Music and your account</h2>
+  <h2 id="youtube-music-and-your-account" tabindex="-1">YouTube Music and your account</h2>
   <p>When you sign in, Sonora stores your session on your device and uses it to make requests to YouTube Music. Listen Together does not receive your Google password or session cookies. YouTube Music handles streaming requests under its own privacy policy.</p>
-  <h2>Listening together</h2>
+  <h2 id="listening-together" tabindex="-1">Listening together</h2>
   <p>The Android app generates separate user and device identifiers for each party server. These let the server recognise a returning device without receiving the underlying Google account ID. The server uses these identifiers, display names, avatars, playback positions and queue changes to keep a room in sync. Other participants can see your profile and shared playback activity. Anyone with an active invite can preview room information, including the current song.</p>
-  <h2>Storage and visibility</h2>
+  <h2 id="storage-and-visibility" tabindex="-1">Storage and visibility</h2>
   <p>Active rooms are held in server memory. Disconnecting alone may leave your membership active. Use Leave Party in Sonora to give up your place. Diagnostic logs may include room codes and display names. Public activity counts are shown on the website.</p>
-  <h2>Activity and diagnostics</h2>
+  <h2 id="activity-and-diagnostics" tabindex="-1">Activity and diagnostics</h2>
   <p>Clients with activity reporting enabled can send a random ID, platform and open status for the live count. The Android app currently disables this reporting. Listen Together separately reports connection timing and playback drift to help diagnose sync problems.</p>
-  <h2>Song recognition</h2>
+  <h2 id="song-recognition" tabindex="-1">Song recognition</h2>
   <p>Recognition starts only after you open the recognition action and grant microphone permission. The default matching provider receives an audio fingerprint, request timing and your network address, not the raw recording. It is an unofficial matching endpoint and operates separately from Sonora's Listen Together server. Match artwork may be loaded from the provider's content servers.</p>
   <p>Recognition history stays on your device and can be cleared. If you choose to retry a match offline, Sonora stores only the fingerprint locally (up to five, expiring after 24 hours), and retries after the network returns. The retry worker does not access your microphone. An optional AudD fallback uses your own API token and requires explicit consent to send a short recording; it is not used for deferred retries. Recognition history is excluded from Android cloud backup and device transfer.</p>
-  <h2>Nearby listening</h2>
+  <h2 id="nearby-listening" tabindex="-1">Nearby listening</h2>
   <p>Nearby rooms use peer connections over a compatible local network, not the public room server. Discovery may reveal the local endpoint and public room code to devices on that network. Verify the pairing code before admitting members. Nearby connections are encrypted.</p>
   <p>Personal local playback remains private unless you explicitly choose to share an audio document with the room. Shared audio is transferred in encrypted chunks to temporary app-private storage, and room closure removes those temporary copies. Share only audio you have permission to share. Catalogue tracks may still be fetched by each device through its chosen provider.</p>
-  <h2>Sonora Echo, Replay and backup</h2>
+  <h2 id="sonora-echo-replay-and-backup" tabindex="-1">Sonora Echo, Replay and backup</h2>
   <p>Listening statistics and your Sonora Echo identity are generated on your device. If you choose to export an Echo card, your selected listener name and artwork are included; you can opt out of listening-derived artwork, persona and favourite artist or genre details. If you enable supported Google Drive backup, your backup and Replay history can be synchronized with the Google account you select. Google manages that storage under its own policies; sharing a card or enabling backup is optional.</p>
-  <h2>Other services</h2>
+  <h2 id="other-services" tabindex="-1">Other services</h2>
   <p>When downloads are available, the download section requests release information from GitHub. GitHub receives your network address. Music providers and optional connected services process requests under their own policies.</p>
   <p>External sites such as GitHub apply their own privacy policies when you follow a link. See our <a href="/terms">Terms of Service</a>.</p>
   {{else}}
-  <h2>Using Sonora</h2>
+  <h2 id="using-sonora" tabindex="-1">Using Sonora</h2>
   <p>These terms cover the Sonora website and Listen Together service. Use them at your own discretion, follow applicable laws and respect the terms of any music services you use.</p>
-  <h2>Shared rooms</h2>
+  <h2 id="shared-rooms" tabindex="-1">Shared rooms</h2>
   <p>Join only rooms you are invited to. Respect other listeners and their privacy. Do not impersonate others, distribute private invites without permission or interfere with the service.</p>
-  <h2>Music and artwork</h2>
+  <h2 id="music-and-artwork" tabindex="-1">Music and artwork</h2>
   <p>Artists and other rights holders retain their rights to the music, lyrics and artwork. The preview demonstrates playback features and grants no permission to redistribute that material.</p>
-  <h2>Availability</h2>
+  <h2 id="availability" tabindex="-1">Availability</h2>
   <p>Rooms are temporary and may close when the service restarts. Read the <a href="/privacy">Privacy Policy</a> for details about the data used to run a room.</p>
   {{end}}
-  <h2>Questions</h2>
+  <h2 id="questions" tabindex="-1">Questions</h2>
   <p>Visit {{if development}}<button type="button" data-coming-soon aria-live="polite">the maintainer’s GitHub profile</button>{{else}}<a href="https://github.com/susil0311">the maintainer’s GitHub profile</a>{{end}}. Please keep personal information and room codes out of public issues.</p>
+  <a class="button ghost" href="#top">Back to top ↑</a>
 </main>
 {{template "site-footer" "policy"}}
 {{if development}}<script src="/assets/site/availability.js?v=2" defer></script>{{end}}
