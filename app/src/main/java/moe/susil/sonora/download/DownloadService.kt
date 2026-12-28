@@ -79,7 +79,7 @@ class DownloadService : Service() {
             // Records the id without starting a drain: this request is the user
             // asking for everything in flight to stop.
             supervisor.onStartCommand(startId, drain = false)
-            Downloads.active.value.keys.toList().forEach(Downloads::cancel)
+            Downloads.cancelBatch(Downloads.active.value.keys)
             supervisor.cancelAll()
             return START_NOT_STICKY
         }
@@ -145,7 +145,7 @@ class DownloadService : Service() {
 
             // Its own job, so one track can be cancelled out from under the
             // loop without taking the rest of the queue with it.
-            val job = scope.launch { Downloads.run(this@DownloadService, song) }
+            val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { Downloads.run(this@DownloadService, song) }
             Downloads.onRunning(song.videoId, job)
             job.join()
             Downloads.onIdle(song.videoId)

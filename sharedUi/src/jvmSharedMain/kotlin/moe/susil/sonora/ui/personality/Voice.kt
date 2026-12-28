@@ -242,8 +242,15 @@ enum class VoiceLine(
     }
 }
 
-// Rotate empty states once per process, never on recomposition or while typing.
-private val emptyStateSeed = kotlin.random.Random.nextInt()
+// A separate sequence per line and voice keeps siblings independent.
+internal object VoiceRotation {
+    private val counters = java.util.concurrent.ConcurrentHashMap<Pair<Voice, VoiceLine>, java.util.concurrent.atomic.AtomicInteger>()
+
+    fun next(voice: Voice, line: VoiceLine): Int =
+        counters.getOrPut(voice to line) {
+            java.util.concurrent.atomic.AtomicInteger(kotlin.random.Random.nextInt(120))
+        }.getAndIncrement()
+}
 
 @Composable
 fun voiceText(line: VoiceLine, localized: String, value: String = "", seed: Int? = null): String =
@@ -253,7 +260,10 @@ fun voiceText(line: VoiceLine, localized: String, value: String = "", seed: Int?
         }
         val rotate = line == VoiceLine.SEARCH_EMPTY || line == VoiceLine.HISTORY_EMPTY ||
             (voice == Voice.FLIRTY && line.rotatesForCrush())
-        line.render(voice, value, seed ?: if (rotate) emptyStateSeed else null)
+        val visitSeed = if (rotate && seed == null) {
+            androidx.compose.runtime.remember(voice, line) { VoiceRotation.next(voice, line) }
+        } else seed
+        line.render(voice, value, visitSeed)
     } ?: localized
 
 /** Existing event hooks use short English copy only for the default voice. */

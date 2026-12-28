@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -97,23 +97,21 @@ fun TvNowPlayingScreen(
     val position = playerState.position
     val durationMs = playerState.durationMs
 
-    val lyrics by viewModel.lyrics.collectAsState()
-    val lyricsChecked by viewModel.lyricsChecked.collectAsState()
-    val likeOverrides by LikeState.overrides.collectAsState()
+    val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
+    val lyricsChecked by viewModel.lyricsChecked.collectAsStateWithLifecycle()
+    val likeOverrides by LikeState.overrides.collectAsStateWithLifecycle()
     val isLiked = likeOverrides[song.videoId] == LikeStatus.LIKE
-    val shuffle by moe.susil.sonora.playback.QueueShuffle.enabled.collectAsState()
-    val autoplay by AppSettings.autoplay.collectAsState()
-    val delayChoice by TvSettings.hideDelay.collectAsState()
-    val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
+    val shuffle by moe.susil.sonora.playback.QueueShuffle.enabled.collectAsStateWithLifecycle()
+    val autoplay by AppSettings.autoplay.collectAsStateWithLifecycle()
+    val delayChoice by TvSettings.hideDelay.collectAsStateWithLifecycle()
+    val playerStyle by TvSettings.tvPlayerStyle.collectAsStateWithLifecycle()
 
-    LaunchedEffect(song.videoId, durationMs) {
-        viewModel.loadLyrics(
-            videoId = song.videoId,
-            title = song.title,
-            artist = song.artist,
-            durationMs = durationMs.coerceAtLeast(0L),
-            album = song.albumName,
-        )
+    val syncEnabled by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
+    val sources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
+    val order by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
+    val syllables by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
+    LaunchedEffect(song.videoId, song.localUri, durationMs, syncEnabled, sources, order, syllables) {
+        viewModel.loadTrackLyrics(song, durationMs)
     }
 
     var lyricsHidden by rememberSaveable { mutableStateOf(false) }
@@ -131,7 +129,7 @@ fun TvNowPlayingScreen(
     var flash by remember { mutableStateOf<TvFlash?>(null) }
     var flashTick by remember { mutableIntStateOf(0) }
     // A scrub in progress: where the playhead will go once the presses stop.
-    var scrubTarget by remember(song.videoId) { mutableStateOf<Long?>(null) }
+    var scrubTarget by remember(song.videoId, mediaController) { mutableStateOf<Long?>(null) }
     var scrubJob by remember(song.videoId) { mutableStateOf<Job?>(null) }
     DisposableEffect(song.videoId, mediaController) {
         onDispose { scrubJob?.cancel() }
@@ -169,10 +167,11 @@ fun TvNowPlayingScreen(
     }
     val commitScrub: () -> Unit = {
         scrubJob?.cancel()
-        scrubTarget?.let { mediaController?.seekTo(it) }
+        if (durationMs > 0L) scrubTarget?.let { mediaController?.seekTo(it.coerceAtMost(durationMs)) }
         scrubTarget = null
     }
-    val scrubBy: (Long) -> Unit = { delta ->
+    val scrubBy: (Long) -> Unit = scrub@{ delta ->
+        if (durationMs <= 0L || mediaController?.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) != true) return@scrub
         val from = scrubTarget ?: position.positionMs
         scrubTarget = (from + delta).coerceIn(0L, durationMs.coerceAtLeast(0L))
         scrubJob?.cancel()

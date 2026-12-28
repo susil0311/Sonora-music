@@ -250,8 +250,7 @@ fun DownloadManagerPage(
                                 // Only what is still going. Cancelling a finished
                                 // row would drop it from the list, which is the
                                 // one thing this page exists to still be showing.
-                                items.filterNot { it.progress.settled }
-                                    .forEach { Downloads.cancel(it.videoId) }
+                                Downloads.cancelBatch(items.filterNot { it.progress.settled }.map { it.videoId })
                             },
                         ) {
                             Text(stringResource(R.string.cancel_all))

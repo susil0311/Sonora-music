@@ -1622,7 +1622,7 @@ private fun SonoraApp(
     val crushEnabled = moe.susil.sonora.ui.personality.LocalVoice.current == moe.susil.sonora.ui.personality.Voice.FLIRTY
     val crushGate = remember { CrushNoticeGate() }
     val crushNotice: (CrushAside) -> Unit = { aside ->
-        if (crushEnabled && queueNotice == null && crushGate.allow(android.os.SystemClock.elapsedRealtime())) {
+        if (crushEnabled && queueNotice == null && queueUndoNotice == null && crushGate.allow(android.os.SystemClock.elapsedRealtime())) {
             showQueueNotice(aside.copy)
         }
     }
@@ -1741,23 +1741,11 @@ private fun SonoraApp(
     val lyricsSourceOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
     val prioritizeSyllableSync by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
     LaunchedEffect(
-        player.song?.videoId, player.durationMs, syncedLyricsEnabled, lyricsSources,
+        player.song?.videoId, player.song?.localUri, player.durationMs, syncedLyricsEnabled, lyricsSources,
         lyricsSourceOrder, prioritizeSyllableSync,
     ) {
         player.song?.let {
-            viewModel.loadLyrics(
-                it.videoId,
-                it.title,
-                it.artist,
-                // The player's own length, and the catalogue's where it has
-                // none yet. Paused, ExoPlayer never finishes preparing the
-                // track it was skipped to, so it reports no duration at all —
-                // and a lookup that waits for one waits for ever, which left
-                // the lyrics of a paused track loading until it was played.
-                player.durationMs.takeIf { ms -> ms > 0L } ?: it.durationMillis(),
-                it.albumName,
-                it.localUri,
-            )
+            viewModel.loadTrackLyrics(it, player.durationMs)
         }
     }
 
@@ -6200,6 +6188,12 @@ private fun SonoraApp(
                             ) {
                                 nowPlaying(playerSong)
                             }
+                        }
+                        if (queueUndoNotice == null && !playlistRetryNotice && localPlaylistUndo == null) {
+                            QueueActionNoticeHost(
+                                notice = queueNotice,
+                                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 84.dp),
+                            )
                         }
                         IosMenuPopover(
                             item = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer },

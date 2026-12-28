@@ -165,6 +165,8 @@ object Downloads {
      * Guarded by [lock].
      */
     private val running = LinkedHashMap<String, Job?>()
+    // Keep ownership until the cancelled worker has finished all cleanup.
+    private val draining = mutableMapOf<String, kotlinx.coroutines.CompletableDeferred<Unit>>()
 
     /**
      * Where the decision to accept a download is made.
@@ -242,11 +244,10 @@ object Downloads {
 
     private var appContext: Context? = null
 
-    private fun persistPendingLocked() {
+    private fun persistPendingLocked(async: Boolean = false) {
         if (!::prefs.isInitialized) return
-        prefs.edit()
-            .putString(KEY_PENDING_JOBS, DownloadJobCodec.encode(pendingJobs.values))
-            .commit()
+        val edit = prefs.edit().putString(KEY_PENDING_JOBS, DownloadJobCodec.encode(pendingJobs.values))
+        if (async) edit.apply() else edit.commit()
         // Nothing left to recover: stop the 15-minute safety net, or it would
         // wake the app for the rest of the install after the first download.
         if (pendingJobs.isEmpty()) {
@@ -309,7 +310,10 @@ object Downloads {
         // itself is still mutated under [lock], so two fast taps for one track
         // still resolve to one download.
         val app = context.applicationContext
-        enqueueScope.launch { enqueueNow(app, song, from) }
+        enqueueScope.launch {
+            synchronized(lock) { draining[song.videoId] }?.await()
+            enqueueNow(app, song, from)
+        }
     }
 
     private fun enqueueNow(app: Context, song: Song, from: String?) {
@@ -395,23 +399,26 @@ object Downloads {
      * Drop [videoId] from the queue, or stop it if it is one of the ones
      * running.
      *
-     * Dropping it from [running] is what makes this safe in the gap between a
-     * track being dequeued and its job existing: a cancel landing in that
-     * window finds no job to stop, but [onRunning] then finds the id it was
-     * told to run is no longer wanted, and stops it on arrival.
      */
-    fun cancel(videoId: String) {
-        val job = synchronized(lock) {
-            pending.remove(videoId)
-            if (videoId !in running) return@synchronized null
-            running.remove(videoId)
+    fun cancel(videoId: String) = cancelBatch(listOf(videoId))
+
+    fun cancelBatch(videoIds: Collection<String>) {
+        val ids = videoIds.toSet()
+        if (ids.isEmpty()) return
+        val jobs = synchronized(lock) {
+            val attached = ids.mapNotNull { id ->
+                pending.remove(id)
+                pendingJobs.remove(id)
+                if (id in running) draining.getOrPut(id) { kotlinx.coroutines.CompletableDeferred() }
+                running[id]
+            }
+            _active.update { it - ids }
+            ids.forEach { DownloadSession.forget(it) }
+            attached
         }
-        job?.cancel()
-        clear(videoId)
-        // A download the user called off is not something they need reminding to
-        // check on, so it leaves the manager rather than sitting in it as a
-        // permanent "cancelled" row.
-        DownloadSession.forget(videoId)
+        jobs.forEach { it.cancel() }
+        // Encode the current journal, never a stale snapshot captured by the UI.
+        enqueueScope.launch { synchronized(lock) { persistPendingLocked(async = true) } }
     }
 
     /**
@@ -455,15 +462,15 @@ object Downloads {
                     launch {
                         slots.withPermit {
                             val id = song.videoId
-                            if (synchronized(lock) { id !in running }) {
+                            if (synchronized(lock) { id in draining || id !in running }) {
                                 handled += id
                                 return@withPermit
                             }
                             if (!AppSettings.downloadsAllowedNow) return@withPermit
-                            val job = launch { run(context, song) }
+                            val job = launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { run(context, song) }
                             onRunning(id, job)
                             job.join()
-                            val calledOff = synchronized(lock) { id !in running }
+                            val calledOff = synchronized(lock) { id in draining || id !in running }
                             if (calledOff || id in _saved.value) handled += id
                         }
                     }
@@ -472,7 +479,6 @@ object Downloads {
         } finally {
             claimed.forEach { song ->
                 val id = song.videoId
-                onIdle(id)
                 // A failure stays up to be read; a track this batch never got
                 // to the end of has nothing to report.
                 val state = _active.value[id]
@@ -480,6 +486,7 @@ object Downloads {
                     clear(id)
                     DownloadSession.forget(id)
                 }
+                onIdle(id)
             }
         }
         return handled
@@ -1121,7 +1128,7 @@ object Downloads {
     /** Attach the job fetching [videoId], unless it has been cancelled meanwhile. */
     internal fun onRunning(videoId: String, job: Job) {
         val cancelled = synchronized(lock) {
-            if (videoId !in running) return@synchronized true
+            if (videoId in draining || videoId !in running) return@synchronized true
             running[videoId] = job
             false
         }
@@ -1130,7 +1137,13 @@ object Downloads {
 
     /** [videoId] is finished, one way or another, and no longer holds a worker. */
     internal fun onIdle(videoId: String) {
-        synchronized(lock) { running.remove(videoId) }
+        synchronized(lock) {
+            running.remove(videoId)
+            draining.remove(videoId)?.also {
+                _active.update { states -> states - videoId }
+                DownloadSession.forget(videoId)
+            }
+        }?.complete(Unit)
     }
 
     /** Whether anything is still queued or in flight — see [DownloadService]'s workers. */
@@ -1159,6 +1172,8 @@ object Downloads {
             ids += running.keys
             pending.clear()
             running.clear()
+            draining.values.forEach { it.complete(Unit) }
+            draining.clear()
             // Restore the queue in the journal's order. pendingJobs is a
             // LinkedHashMap and survives both this call and process death, so
             // the restarted drain picks up where this one stopped rather than
@@ -1220,7 +1235,7 @@ object Downloads {
             DownloadSession.retitle(id, plan.track)
             transfer(context, song, plan)
         } catch (e: CancellationException) {
-            clear(id)
+            if (synchronized(lock) { id !in draining }) clear(id)
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "download failed for $id: ${e.message}", e)
@@ -1454,6 +1469,7 @@ object Downloads {
                 // concurrent album workers from exposing untagged tracks.
                 MediaTagger.embed(context, destination.tagUri, track, route.extension, words, cover)
                 val artworkUri = MediaTagger.persistArtwork(context, track.thumbnailUrl, cover)
+                currentCoroutineContext().ensureActive()
                 val savedUri = destination.commit()
                 pending = null
                 remember(song, track, savedUri, route.downloadFormat, artworkUri)

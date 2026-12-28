@@ -134,7 +134,9 @@ internal fun VoiceSetting() {
                             }
                         }
                     }
-                    androidx.compose.animation.Crossfade(
+                    val reduceMotion by moe.susil.sonora.data.settings.AppSettings.reduceAnimation.collectAsState()
+                    if (reduceMotion) VoiceSamplePreview(shownVoice)
+                    else androidx.compose.animation.Crossfade(
                         targetState = shownVoice,
                         label = "Personality preview",
                     ) { VoiceSamplePreview(it) }

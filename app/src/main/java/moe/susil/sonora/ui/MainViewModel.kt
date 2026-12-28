@@ -74,6 +74,7 @@ import moe.susil.sonora.data.model.SearchResult
 import moe.susil.sonora.data.model.ShelfItem
 import moe.susil.sonora.data.model.KeyedMix
 import moe.susil.sonora.data.model.Song
+import moe.susil.sonora.data.model.durationMillis
 import moe.susil.sonora.data.model.SongMenu
 import moe.susil.sonora.data.model.SubscriptionState
 import moe.susil.sonora.data.model.UiState
@@ -469,6 +470,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * is on disk — and one that fails outright with the connection off, which
      * is what made a downloaded song show nothing offline.
      */
+    fun loadTrackLyrics(song: Song, durationMs: Long) = loadLyrics(
+        song.videoId, song.title, song.artist,
+        durationMs.takeIf { it > 0 } ?: song.durationMillis(),
+        song.albumName, song.localUri,
+    )
+
     fun loadLyrics(
         videoId: String,
         title: String,
@@ -2862,6 +2869,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onQueryChange(newValue: String) {
         if (_query.value == newValue) return
         _query.value = newValue
+        _results.value = null
         invalidateSearch()
         addonSearchJob?.cancel()
         addonGeneration++

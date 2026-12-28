@@ -5,6 +5,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoiceTest {
+    @Test fun crushVisitsCycleBeforeRepeating() {
+        val line = VoiceLine.SEARCH_EMPTY
+        val samples = List(5) { line.render(Voice.FLIRTY, seed = VoiceRotation.next(Voice.FLIRTY, line)) }
+        assertEquals(4, samples.take(4).distinct().size)
+        assertEquals(samples.first(), samples.last())
+    }
+
     @Test fun occasionalNoticesRespectTheSharedCooldown() {
         val gate = CrushNoticeGate()
         assertTrue(!gate.allow(0L) { 1 })

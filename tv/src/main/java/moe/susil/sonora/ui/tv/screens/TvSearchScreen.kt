@@ -22,7 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,12 +85,14 @@ fun TvSearchScreen(
     modifier: Modifier = Modifier,
 ) {
     val columns = tvColumns(tvWidth())
-    val query by viewModel.query.collectAsState()
-    val resultsState by viewModel.results.collectAsState()
-    val filter by viewModel.filter.collectAsState()
-    val history by viewModel.searchHistory.collectAsState()
-    val suggestions by viewModel.suggestions.collectAsState()
-    val loadingMore by viewModel.searchLoadingMore.collectAsState()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val resultsState by viewModel.results.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val history by viewModel.searchHistory.collectAsStateWithLifecycle()
+    val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val pageError by viewModel.searchPageError.collectAsStateWithLifecycle()
+    val scrollReset by viewModel.searchScrollReset.collectAsStateWithLifecycle()
+    val loadingMore by viewModel.searchLoadingMore.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
     val voice = rememberVoiceSearchState(
@@ -114,6 +116,7 @@ fun TvSearchScreen(
 
     val listState = rememberLazyListState()
     TvChromeScrollEffect(listState)
+    LaunchedEffect(scrollReset) { if (scrollReset > 0) listState.scrollToItem(0) }
 
     val playSong: (Song) -> Unit = { song ->
         scope.launch {
@@ -160,10 +163,12 @@ fun TvSearchScreen(
         val nearEnd by remember(listState) {
             derivedStateOf {
                 val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                last >= listState.layoutInfo.totalItemsCount - 3
+                listState.layoutInfo.totalItemsCount > 0 && last >= listState.layoutInfo.totalItemsCount - 3
             }
         }
-        LaunchedEffect(nearEnd, results.size) { if (nearEnd) viewModel.loadMoreSearchResults() }
+        LaunchedEffect(nearEnd, results.size, loadingMore, pageError) {
+            if (nearEnd && !loadingMore && pageError == null) viewModel.loadMoreSearchResults()
+        }
     }
 
     LazyColumn(
@@ -276,7 +281,11 @@ fun TvSearchScreen(
                 groupedResults(deduped, playResult, openBrowse, onSongMenu = { menuSong = it })
             } else {
                 filteredResults(columns, deduped, playResult, openBrowse, onSongMenu = { menuSong = it })
-                if (loadingMore) {
+                if (pageError != null) {
+                    item(key = "page-error") {
+                        TvErrorState(message = pageError.orEmpty(), onRetry = viewModel::retrySearchPage, modifier = Modifier.height(180.dp))
+                    }
+                } else if (loadingMore) {
                     item(key = "more") {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                             TvActivityIndicator()
