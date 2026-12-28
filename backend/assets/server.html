@@ -4,28 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0D0D0F">
-  <meta name="description" content="{{if .Listen}}Join a Sonora listening room using an invite code or link, and confirm in the app.{{else}}Sonora Music releases, device requirements, APK availability and release notes.{{end}}">
+  <meta name="description" content="{{if .Listen}}Join a Sonora listening room using an invite code or link, and confirm in the app.{{else}}Play YouTube Music and local tracks in Sonora for Android. Explore the app, read updates and find builds for your device.{{end}}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sonora">
-  <meta property="og:title" content="{{if .Listen}}Listen Together · Sonora{{else}}Sonora Music · Releases{{end}}">
-  <meta property="og:description" content="{{if .Listen}}Join an online room in Sonora with a shared queue and synchronized playback.{{else}}Sonora Music releases, device requirements, APK availability and release notes.{{end}}">
+  <meta property="og:title" content="{{if .Listen}}Listen Together · Sonora{{else}}Sonora Music · Android music player{{end}}">
+  <meta property="og:description" content="{{if .Listen}}Join an online room in Sonora with a shared queue and synchronized playback.{{else}}Play YouTube Music and local tracks in Sonora for Android. Explore the app, read updates and find builds for your device.{{end}}">
   <meta property="og:image" content="{{.OGImage}}">
   <meta property="og:url" content="{{.Canonical}}">
   <link rel="canonical" href="{{.Canonical}}">
   <meta property="og:image:alt" content="The Sonora player on Android">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="referrer" content="no-referrer">
-  <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora Music · Releases{{end}}</title>
+  <title>{{if .Listen}}Listen Together · Sonora{{else}}Sonora Music · Android music player{{end}}</title>
   <link rel="icon" type="image/svg+xml" href="/assets/site/sonora-favicon.svg?v=orbit">
   <link rel="preload" href="/assets/site/sonora-mark.svg?v=orbit" as="image" type="image/svg+xml">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=30">
+  <link rel="stylesheet" href="/assets/site/home.css?v=31">
   <script src="/assets/site/theme.js?v=3"></script>
   {{if .Listen}}<script src="/assets/site/experience.js?v=9" defer></script>{{else}}{{if development}}{{else}}<script src="/assets/site/home.js?v=28" defer></script>{{end}}{{end}}
   <noscript><link rel="stylesheet" href="/assets/site/no-script.css?v=3"></noscript>
 </head>
-<body id="top">
+<body id="top"{{if .Listen}}{{else}} class="music-home"{{end}}>
 <a class="skip" href="#main">Skip to content</a>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
@@ -89,20 +89,56 @@
     </article>
   </section>
   {{else}}
-  <section id="download" class="wrap release-index" aria-labelledby="title">
-    <div class="eyebrow" id="hero-version">{{if development}}In development{{else}}Stable releases{{end}}</div>
-    <h1 id="title">Sonora <em>{{if development}}2.0{{else}}Music{{end}}</em></h1>
-    <p id="version" role="status">{{if development}}Public APKs are not available yet. Device requirements are listed below.{{else}}Choose your device to view published builds on GitHub.{{end}}</p>
-    <div class="packages">
-      <div class="package" data-device="phone"><svg aria-hidden="true"><use href="#i-phone"/></svg><div><strong>Android phone</strong><small data-platform>Android 8.0+</small></div>
-        {{if development}}<span class="release-badge">In development</span>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
-      <div class="package" data-device="tv"><svg aria-hidden="true"><use href="#i-tv"/></svg><div><strong>Android TV</strong><small data-platform>Android 8.0+</small></div>
-        {{if development}}<span class="release-badge">In development</span>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
-      <div class="package" data-device="watch"><svg aria-hidden="true"><use href="#i-watch"/></svg><div><strong>Wear OS</strong><small data-platform>Wear OS 3+ · API 30+</small></div>
-        {{if development}}<span class="release-badge">In development</span>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
+  <section class="wrap introduction" aria-labelledby="title">
+    <div>
+      <div class="eyebrow">Open source &nbsp; / &nbsp; GPL-3.0 &nbsp; / &nbsp; Android 8+</div>
+      <h1 id="title">Sonora Music<br><em>for Android.</em></h1>
+      <p>Play YouTube Music alongside the songs on your phone. Follow the lyrics, save albums for offline listening or share a queue with friends.</p>
+      <div class="actions">
+        <a class="button primary" href="#download">{{if development}}Release status{{else}}Download{{end}} ↓</a>
+        <a class="button ghost" href="#screens">Showcase</a>
+      </div>
+      <small id="hero-version">{{if development}}Sonora 2.0 · In development{{else}}Android · TV · Wear OS{{end}}</small>
     </div>
-    <div class="changes" id="changelog">
-      <div><h2>Release notes</h2></div>
+    <div class="handsets" aria-hidden="true">
+      <img src="/assets/site/screen-verse.webp" alt="" width="691" height="1536">
+      <img src="/assets/site/screen-daylight.webp" alt="" width="691" height="1536" fetchpriority="high">
+    </div>
+  </section>
+  <section class="wrap section" id="features">
+    <h2>Features</h2>
+    <div class="feature-list">
+      <article><span aria-hidden="true">01</span><h3>Home</h3><p>Pick up a recent track or start a mix from Speed Dial.</p></article>
+      <article><span aria-hidden="true">02</span><h3>Live lyrics</h3><p>Follow each line as it plays on supported tracks.</p></article>
+      <article><span aria-hidden="true">03</span><h3>Your library</h3><p>Keep local files, liked songs and downloads together.</p></article>
+      <article><span aria-hidden="true">04</span><h3>Recognition</h3><p>Identify a song nearby and save it for later.</p></article>
+      <article><span aria-hidden="true">05</span><h3>Listen Together</h3><p>Share a queue online or pair over a local network.</p></article>
+      <article><span aria-hidden="true">06</span><h3>Replay</h3><p>Look back at the artists and songs you played most.</p></article>
+    </div>
+  </section>
+  <section id="screens" class="wrap section release-gallery">
+    <h2>Showcase</h2>
+    <div class="release-phones">
+      <figure>
+        <img src="/assets/site/screen-daylight.webp" alt="Personalised music picks and recent tracks" width="691" height="1536" loading="lazy" decoding="async">
+        <figcaption>Home</figcaption>
+      </figure>
+      <figure>
+        <img src="/assets/site/screen-artist.webp" alt="Artist profile with recent releases" width="691" height="1536" loading="lazy" decoding="async">
+        <figcaption>Artist</figcaption>
+      </figure>
+      <figure>
+        <img src="/assets/site/screen-verse.webp" alt="Synced lyrics in the dark theme" width="691" height="1536" loading="lazy" decoding="async">
+        <figcaption>Lyrics</figcaption>
+      </figure>
+      <figure>
+        <img src="/assets/site/screen-library.webp" alt="Saved music in the Sonora library" width="691" height="1536" loading="lazy" decoding="async">
+        <figcaption>Library</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="wrap section changes" id="changelog">
+      <div><h2>Updates</h2></div>
       <div>
         {{if development}}{{else}}<div id="release-history"></div>{{end}}
         {{if development}}<details open>{{else}}<details>{{end}}<summary>Sonora 2.0 · development highlights</summary>
@@ -118,32 +154,34 @@
         </details>
         {{if development}}{{else}}<a href="https://github.com/susil0311/Sonora-music/releases">All stable releases ↗</a>{{end}}
       </div>
+  </section>
+  <section id="download" class="wrap section">
+    <h2>{{if development}}Download availability{{else}}Download Sonora{{end}}</h2>
+    <p id="version" role="status">{{if development}}Public APKs are not available yet. Device requirements are listed below.{{else}}Choose your device to view published builds on GitHub.{{end}}</p>
+    <div class="packages">
+      <div class="package" data-device="phone"><svg aria-hidden="true"><use href="#i-phone"/></svg><div><strong>Android phone</strong><small data-platform>Android 8.0+</small></div>
+        {{if development}}<span class="release-badge">In development</span>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
+      <div class="package" data-device="tv"><svg aria-hidden="true"><use href="#i-tv"/></svg><div><strong>Android TV</strong><small data-platform>Android 8.0+</small></div>
+        {{if development}}<span class="release-badge">In development</span>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
+      <div class="package" data-device="watch"><svg aria-hidden="true"><use href="#i-watch"/></svg><div><strong>Wear OS</strong><small data-platform>Wear OS 3+ · API 30+</small></div>
+        {{if development}}<span class="release-badge">In development</span>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/releases">Releases</a>{{end}}</div>
     </div>
   </section>
-  <section id="screens" class="wrap section release-gallery">
-    <h2>App screenshots</h2>
-    <div class="release-phones">
-      <figure>
-        <img src="/assets/site/screen-daylight.webp" alt="Personalised music picks and recent tracks" width="691" height="1536" loading="lazy" decoding="async">
-        <figcaption>Home</figcaption>
-      </figure>
-      <figure>
-        <img src="/assets/site/screen-artist.webp" alt="Artist profile with recent releases" width="691" height="1536" loading="lazy" decoding="async">
-        <figcaption>Artist</figcaption>
-      </figure>
-      <figure>
-        <img src="/assets/site/screen-verse.webp" alt="Synced lyrics in the dark theme" width="691" height="1536" loading="lazy" decoding="async">
-        <figcaption>Lyrics</figcaption>
-      </figure>
-      <figure>
-        <img src="/assets/site/screen-chorus.webp" alt="Synced lyrics with warm album colours" width="691" height="1536" loading="lazy" decoding="async">
-        <figcaption>Lyrics</figcaption>
-      </figure>
+  <section class="wrap section connections" id="community">
+    <h2>Community</h2>
+    <div class="actions">
+      <a class="button primary" href="/listen-together">Join a listening room ↗</a>
+      {{if development}}{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music/issues">Report an issue ↗</a>{{end}}
+      <a class="button ghost" href="/status">Server status</a>
     </div>
   </section>
   <section id="faq" class="wrap section faq-grid">
-    <h2>Installation</h2>
+    <h2>FAQ</h2>
     <div>
+      <details class="answer"><summary>Is Sonora free?</summary><p>Yes. Sonora is open source under the GPL-3.0 licence.</p></details>
+      <details class="answer"><summary>What works offline?</summary><p>You can play local files and completed downloads. Streaming new tracks needs a connection.</p></details>
+      <details class="answer"><summary>How do I join a room?</summary><p>Enter your invite code on <a href="/listen-together">Listen Together</a> and confirm in Sonora.</p></details>
+      <details class="answer"><summary>How does Sonora handle my data?</summary><p>Our <a href="/privacy">privacy notice</a> covers listening history, recognition and online rooms.</p></details>
       <details class="answer"><summary>How do I install or update it?</summary>
         <p>{{if development}}Public downloads are not enabled yet. Check the <a href="#download">download section</a> for availability.{{else}}Get a published APK <a href="#download">here</a> or from <a href="https://github.com/susil0311/Sonora-music/releases">GitHub Releases</a>, then open it to install or update. Use the same signing key and app variant when updating.{{end}}</p>
       </details>
