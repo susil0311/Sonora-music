@@ -52,8 +52,14 @@
   if (studio) {
     const home = $('.sample-home'), card = $('.aura-pass'), field = $('#listener');
     const bars = Array.from({length: 58}, () => $('.waveform').appendChild(document.createElement('i')));
+    const gold = $('[data-option="gold"]');
     function personalise() {
       const name = field.value.trim() || 'Listener';
+      if (gold.hidden && name.toLowerCase() === 'susil') {
+        gold.hidden = false;
+        gold.click();
+        $('#gold-note').textContent = 'Founder edition unlocked. Gold is yours to keep until you reload.';
+      }
       const crush = home.dataset.voice === 'crush';
       $('#hello').textContent = (crush ? 'Hey, ' : 'Welcome, ') + name + (crush ? ' ♡' : '');
       $('#aside-line').textContent = crush ? 'Which song made you think of them?' : 'Your usual three songs or something new?';
@@ -76,6 +82,46 @@
       });
     });
     field.oninput = personalise;
+    const avatar = $('#tape-key'), tape = $('#secret-tape'), hint = $('#tape-hint');
+    const pizza = $('.pizza-egg'), pizzaNote = $('#pizza-note');
+    let lastTap = -Infinity, hintTimer, slices = 0, spins = 0;
+    avatar.disabled = pizza.disabled = false;
+    avatar.onclick = () => {
+      const now = performance.now();
+      clearTimeout(hintTimer);
+      if (now - lastTap > 5000) {
+        lastTap = now;
+        hint.textContent = 'Psst. Tap once more for the mixtape.';
+        hintTimer = setTimeout(() => { hint.textContent = ''; }, 5000);
+        return;
+      }
+      lastTap = -Infinity;
+      hint.textContent = '';
+      tape.showModal();
+    };
+    tape.onclose = () => avatar.focus({preventScroll:true});
+    pizza.onclick = () => {
+      slices = (slices + 1) % 5;
+      pizzaNote.textContent = ['Pizza thief! The last slice was for the dev.', 'One slice?', 'Two already?', 'Save some for the dev.', 'One left…'][slices];
+      if (!slices && motionOK()) {
+        pizza.animate([{transform:'rotate(0)'},{transform:'rotate(-12deg) scale(1.08)'},{transform:'rotate(9deg)'},{transform:'none'}], 480);
+        for (let i = -3; i <= 3; i++) {
+          const slice = document.createElement('span');
+          slice.textContent = '🍕';
+          slice.setAttribute('aria-hidden','true');
+          pizza.appendChild(slice);
+          slice.animate([{opacity:1},{transform:'translate('+i*22+'px, -'+(95-Math.abs(i)*12)+'px) rotate('+i*65+'deg)',opacity:0}], 750).finished.then(() => slice.remove(), () => slice.remove());
+        }
+      }
+    };
+    const brand = $('.site-header .brand');
+    brand.addEventListener('click', () => {
+      if (++spins % 3 === 0 && motionOK()) brand.querySelector('img').animate(
+        [{transform:'rotate(0)'},{transform:'rotate(720deg)'}], {duration:1250,easing:'ease-out'});
+    });
+    if (new Date().getHours() < 5) {
+      $('.hero .eyebrow').textContent = 'Midnight club · One more song?';
+    }
     personalise();
     studio.hidden = false;
     const stage = $('.pass-stage');

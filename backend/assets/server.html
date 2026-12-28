@@ -20,10 +20,10 @@
   <link rel="preload" href="/assets/site/sonora-mark.svg?v=orbit" as="image" type="image/svg+xml">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=28">
+  <link rel="stylesheet" href="/assets/site/home.css?v=29">
   <script src="/assets/site/theme.js?v=3"></script>
   <script src="/assets/site/home.js?v=27" defer></script>
-  <script src="/assets/site/experience.js?v=7" defer></script>
+  <script src="/assets/site/experience.js?v=8" defer></script>
   <noscript><link rel="stylesheet" href="/assets/site/no-script.css?v=3"></noscript>
 </head>
 <body id="top">
@@ -220,7 +220,8 @@
           <span class="pass-edge" aria-hidden="true">SONORA ✦ SONORA ✦</span>
         </div>
       </div>
-      <div class="swatches" role="group" aria-label="Card finish" data-control="metal"><button type="button" aria-pressed="true" data-option="obsidian">Obsidian</button><button type="button" aria-pressed="false" data-option="silver">Silver</button></div>
+      <div class="swatches" role="group" aria-label="Card finish" data-control="metal"><button type="button" aria-pressed="true" data-option="obsidian">Obsidian</button><button type="button" aria-pressed="false" data-option="silver">Silver</button><button type="button" hidden aria-pressed="false" data-option="gold">Gold</button></div>
+      <p class="egg-note" id="gold-note" role="status"></p>
     </div>
   </section>
 
@@ -425,14 +426,30 @@
   <section id="support" class="wrap section">
     <div class="support-panel split">
       <div>
-        <img class="pizza-friend" src="/assets/site/soni.webp" width="144" height="144" alt="Sonora’s mascot offering a slice of pizza" loading="lazy">
+        <button type="button" class="pizza-egg" aria-label="Tap the pizza mascot" disabled><img class="pizza-friend" src="/assets/site/soni.webp" width="144" height="144" alt="Sonora’s mascot offering a slice of pizza" loading="lazy"></button>
+        <div class="egg-note" id="pizza-note" role="status"></div>
         <h2>Support <em>Sonora.</em></h2>
         <p>One more bug fix, then pizza. If you’d like to chip in for a slice, tips are optional. Thanks for listening either way.</p>
         <div class="actions">
           <a class="button primary" href="upi://pay?pa=iamsusil@fam&amp;pn=Susil%20Kumar&amp;cu=INR">Pay with UPI <svg aria-hidden="true"><use href="#out"/></svg></a>
           <button type="button" class="button ghost" id="copy-upi" hidden>Copy UPI ID</button>
         </div>
-        <div class="recipient">Susil Kumar · <strong id="upi-id">iamsusil@fam</strong></div>
+        <div class="recipient"><button type="button" id="tape-key" disabled aria-haspopup="dialog" aria-controls="secret-tape" aria-label="Tap Susil’s avatar twice for the secret mixtape"><img src="/assets/site/creator.jpg" width="44" height="44" loading="lazy" alt=""></button> Susil Kumar · <strong id="upi-id">iamsusil@fam</strong></div>
+        <div id="tape-hint" class="egg-note" role="status"></div>
+        <dialog id="secret-tape" aria-labelledby="tape-title">
+          <form method="dialog"><button class="tape-close" aria-label="Close mixtape">×</button></form>
+          <div class="eyebrow">Hidden sessions · 01</div>
+          <h2 id="tape-title">Susil’s <em>mixtape.</em></h2>
+          <p>Six picks from Sonora. Choose a track to open YouTube Music in a new tab.</p>
+          <ol>
+            <li><a href="https://music.youtube.com/watch?v=_Z6wxp-WPjw" target="_blank" rel="noopener noreferrer"><span><b>Munbe Vaa</b><small>A.R. Rahman, Shreya Ghoshal, Naresh Iyer</small></span><span aria-hidden="true">↗</span></a></li>
+            <li><a href="https://music.youtube.com/watch?v=CTQvEx3ajJA" target="_blank" rel="noopener noreferrer"><span><b>Ennamo Edho</b><small>Harris Jayaraj, Aalap Raju, Prashanthini, Emcee Jesz, Sricharan</small></span><span aria-hidden="true">↗</span></a></li>
+            <li><a href="https://music.youtube.com/watch?v=VuhgLQUE0aQ" target="_blank" rel="noopener noreferrer"><span><b>Hosanna</b><small>A.R. Rahman, Vijay Prakash, Suzanne D’Mello, Blaaze</small></span><span aria-hidden="true">↗</span></a></li>
+            <li><a href="https://music.youtube.com/watch?v=dEppEN9N11E" target="_blank" rel="noopener noreferrer"><span><b>Oru Paarvaiyil</b><small>Yuvan Shankar Raja, Ranjith, Na. Muthukumar</small></span><span aria-hidden="true">↗</span></a></li>
+            <li><a href="https://music.youtube.com/watch?v=lkMHudxfO0M" target="_blank" rel="noopener noreferrer"><span><b>Naan Un</b><small>A.R. Rahman, Arijit Singh, Chinmayi</small></span><span aria-hidden="true">↗</span></a></li>
+            <li><a href="https://music.youtube.com/watch?v=-nBQFsq9UjQ" target="_blank" rel="noopener noreferrer"><span><b>Mudhal Mazhai</b><small>Harris Jayaraj, R. Prasanna, Hariharan, Mahathi</small></span><span aria-hidden="true">↗</span></a></li>
+          </ol>
+        </dialog>
         <div id="copy-status" role="status"></div>
       </div>
       <figure class="upi-card">
