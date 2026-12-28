@@ -6,11 +6,17 @@ import org.junit.Test
 
 class VoiceTest {
     @Test fun oldPreferencesNeverEnableCrush() {
-        assertEquals(2, Voice.entries.size)
+        assertEquals(5, Voice.entries.size)
         listOf(null, "CLASSIC", "PLAYFUL", "MEME", "FLIRTY", "unknown").forEach {
             assertEquals(Voice.SONORA, Voice.fromPreference(it))
         }
         Voice.entries.forEach { assertEquals(it, Voice.fromPreference(it.preference)) }
+    }
+
+    @Test fun stylesHaveDistinctPreviews() {
+        for (line in listOf(VoiceLine.SEARCH_NO_MATCHES, VoiceLine.LIBRARY_FIRST_PLAYLIST_HINT, VoiceLine.QUOTE1)) {
+            assertEquals(Voice.entries.size, Voice.entries.map { line.render(it) }.distinct().size)
+        }
     }
 
     @Test fun eachEditorialLineHasTwoVoicesAndStableVariants() {

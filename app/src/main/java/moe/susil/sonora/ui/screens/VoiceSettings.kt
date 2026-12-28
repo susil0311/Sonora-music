@@ -55,11 +55,17 @@ internal fun appVoice(): Voice? {
 }
 
 private val Voice.label get() = when (this) {
+    Voice.CLASSIC -> R.string.voice_classic
+    Voice.FRIENDLY -> R.string.voice_friendly
+    Voice.CHAOTIC -> R.string.voice_chaotic
     Voice.SONORA -> R.string.voice_sonora
     Voice.FLIRTY -> R.string.voice_crush
 }
 
 private val Voice.description get() = when (this) {
+    Voice.CLASSIC -> R.string.voice_classic_description
+    Voice.FRIENDLY -> R.string.voice_friendly_description
+    Voice.CHAOTIC -> R.string.voice_chaotic_description
     Voice.SONORA -> R.string.voice_sonora_description
     Voice.FLIRTY -> R.string.voice_crush_description
 }
@@ -128,7 +134,10 @@ internal fun VoiceSetting() {
                             }
                         }
                     }
-                    VoiceSamplePreview(shownVoice)
+                    androidx.compose.animation.Crossfade(
+                        targetState = shownVoice,
+                        label = "Personality preview",
+                    ) { VoiceSamplePreview(it) }
                 }
             },
             confirmButton = { TextButton(onClick = { show = false }) { Text(stringResource(R.string.done)) } },
