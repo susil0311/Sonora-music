@@ -170,11 +170,11 @@
     <string name="search_hint">Songs, artists, lyrics…</string>
     <string name="search_library_empty">Let’s find that song hiding in your Local Music folder.</string>
     <string name="search_library_hint">Songs, Artists and Albums</string>
-    <string name="search_addons_hint">Search your addons</string>
+    <string name="search_addons_hint">Search your add-ons</string>
     <string name="search_addons_lookup_title">Lossless FLAC lookup</string>
     <string name="search_addons_lookup_detail">Availability is checked during playback. Only permitted sources are tried, with the original track as a fallback.</string>
-    <string name="search_addons_empty">One search, all your enabled addons. Find a gem and play it straight from the source.</string>
-    <string name="search_addons_no_results">No addon found “%1$s”. Give another search a shot.</string>
+    <string name="search_addons_empty">One search, all your enabled add-ons. Find a gem and play it straight from the source.</string>
+    <string name="search_addons_no_results">No add-on found “%1$s”. Give another search a shot.</string>
     <string name="search_library_no_results">No local match for “%1$s”. Try another search.</string>
     <string name="selected">Selected</string>
     <string name="share">Share</string>
@@ -186,7 +186,7 @@
     <string name="shelf_concerts">Concerts</string>
     <string name="shelf_featured_playlists_for_you">Featured playlists for you</string>
     <string name="shelf_for_you">For you</string>
-    <string name="shelf_forgotten_favorites">Forgotten favorites</string>
+    <string name="shelf_forgotten_favorites">Forgotten favourites</string>
     <string name="shelf_from_the_community">From the community</string>
     <string name="shelf_from_your_library">From your library</string>
     <string name="shelf_hits_today">Hits today</string>

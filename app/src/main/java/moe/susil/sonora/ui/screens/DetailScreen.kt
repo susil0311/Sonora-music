@@ -1,7 +1,5 @@
 package moe.susil.sonora.ui.screens
 
-import moe.susil.sonora.ui.personality.MemeCopy
-import moe.susil.sonora.ui.personality.memeMode
 
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
@@ -894,7 +892,7 @@ fun DetailScreen(
                             }
                         } else if (isPlaylist && state.data.isEmpty()) {
                         item(key = "empty-playlist") {
-                            MessageState(if (memeMode()) MemeCopy.EMPTY_PLAYLIST else voiceText(VoiceLine.NO_TRACKS_HERE, stringResource(R.string.no_tracks_here)))
+                            MessageState(voiceText(VoiceLine.NO_TRACKS_HERE, stringResource(R.string.no_tracks_here)))
                         }
                     } else if (matches.isEmpty() && state.data.isNotEmpty()) {
                         item(key = "no-matches") {

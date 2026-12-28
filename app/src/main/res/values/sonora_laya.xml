@@ -34,7 +34,7 @@
     <string name="home_dial_unpin">Unpin from dial</string>
     <string name="home_dial_remove">Remove from dial</string>
     <string name="show_home_dials">Show Home dials</string>
-    <string name="show_home_dials_subtitle">Quick-access Speed Dial and favorite Artists grids on Home</string>
+    <string name="show_home_dials_subtitle">Show Speed Dial and Your Artists on Home</string>
 
     <!-- Preview reels (ported from Laya) -->
     <string name="preview_tab">Preview</string>

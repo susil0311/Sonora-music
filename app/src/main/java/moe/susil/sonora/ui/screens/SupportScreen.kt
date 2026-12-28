@@ -109,7 +109,7 @@ fun SupportScreen(
             Spacer(Modifier.height(16.dp))
 
             Text(
-                text = voiceText(VoiceLine.ABOUT_FEED_DEVELOPER, stringResource(R.string.about_feed_developer)),
+                text = voiceText(VoiceLine.SUPPORT_PAGE_TITLE, stringResource(R.string.about_feed_developer)),
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontSize = 34.sp,
                     lineHeight = 40.sp,
@@ -123,7 +123,7 @@ fun SupportScreen(
             Spacer(Modifier.height(14.dp))
 
             Text(
-                text = voiceText(VoiceLine.ABOUT_FEED_DEVELOPER_SUBTITLE, stringResource(R.string.about_feed_developer_subtitle)),
+                text = voiceText(VoiceLine.SUPPORT_PAGE_BODY, stringResource(R.string.about_feed_developer_subtitle)),
                 style = MaterialTheme.typography.bodyLarge,
                 fontSize = 15.5.sp,
                 lineHeight = 22.sp,

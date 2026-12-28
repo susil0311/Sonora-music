@@ -1,6 +1,5 @@
 package moe.susil.sonora
 
-import moe.susil.sonora.ui.personality.MemeCopy
 import moe.susil.sonora.ui.personality.Voice
 import moe.susil.sonora.ui.personality.VoiceLine
 import org.junit.Assert.*
@@ -14,38 +13,20 @@ class VoiceTest {
         assertTrue(greetings.all { name in it })
     }
 
-    @Test fun memeSelectionsStayStableAndPreserveVersionNumbers() {
-        val pairs = mapOf(
-            VoiceLine.QUEUE_IS_EMPTY to setOf("The aux is free. Pick a song.", "The queue has no plot yet. Pick a song."),
-            VoiceLine.SEARCH_NO_MATCHES to setOf(
-                "The song pulled a disappearing act. Try another spelling.",
-                "Search party returned empty-handed. Check the spelling.",
-            ),
-            VoiceLine.NO_LYRICS_EMPTY_HINT to setOf(
-                "No lyrics available. Time for the unofficial freestyle.",
-                "No lyrics available. The chorus is yours to improvise.",
-            ),
-            VoiceLine.UPDATE_AVAILABLE_BODY to setOf(
-                "New build just dropped. Sonora 2.0 is ready to download.",
-                "Fresh build, same aux. Download Sonora 2.0 when you’re ready.",
-            ),
-        )
-        for ((line, options) in pairs) {
-            val selected = line.render(Voice.MEME, "2.0")
-            assertTrue(selected in options)
-            repeat(50) { assertEquals(selected, line.render(Voice.MEME, "2.0")) }
-            Voice.entries.filterNot { it == Voice.MEME }.forEach {
-                assertFalse(line.render(it, "2.0") in options)
-            }
+    @Test fun bothVoicesKeepVersionsAndStableCopy() {
+        for (voice in Voice.entries) {
+            val version = "2.0-beta"
+            val line = VoiceLine.UPDATE_AVAILABLE_BODY
+            val message = line.render(voice, version)
+            assertTrue(version in message)
+            assertEquals(message, line.render(voice, version))
         }
-        val playlist = MemeCopy.EMPTY_PLAYLIST
-        assertTrue(playlist in setOf("A little quiet in here. Add a song to start the story.", "Zero tracks. Peak silence."))
-        repeat(50) { assertEquals(playlist, MemeCopy.EMPTY_PLAYLIST) }
     }
 
     @Test fun allStylesPreserveNamesQueriesAndVersions() {
         val dynamic = setOf(
             VoiceLine.SOUNDPRINT_READY_TITLE,
+            VoiceLine.ARTIST_PICK_HINT,
             VoiceLine.SEARCH_ADDONS_NO_RESULTS,
             VoiceLine.SEARCH_LIBRARY_NO_RESULTS,
             VoiceLine.SETTINGS_SEARCH_EMPTY,
@@ -82,7 +63,7 @@ class VoiceTest {
     }
 
     @Test fun homeGreetingAndQuotesVaryDeterministicallyBySession() {
-        val lines = listOf(VoiceLine.MORNING, VoiceLine.AFTERNOON, VoiceLine.EVENING, VoiceLine.NIGHT,
+        val lines = listOf(VoiceLine.SEARCH_EMPTY, VoiceLine.HISTORY_EMPTY, VoiceLine.MORNING, VoiceLine.AFTERNOON, VoiceLine.EVENING, VoiceLine.NIGHT,
             VoiceLine.QUOTE1, VoiceLine.QUOTE2, VoiceLine.QUOTE3)
         for (line in lines) for (voice in Voice.entries) {
             val variants = (0..12).map { line.render(voice, seed = it) }

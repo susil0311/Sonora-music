@@ -6,7 +6,6 @@
     <string name="setup_contributors_hint">View contributors on GitHub. Repository access required while private.</string>
     <string name="setup_home">Home</string>
     <string name="setup_library">Library</string>
-    <string name="setup_demo">Silent preview</string>
     <string name="setup_play">Play</string>
     <string name="setup_pause">Pause</string>
 </resources>

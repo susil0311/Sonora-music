@@ -1781,8 +1781,8 @@
     <string name="about_developer_profile">डेवलपर प्रोफ़ाइल</string>
     <string name="about_developer_profile_back">डेवलपर प्रोफ़ाइल पर वापस जाएँ</string>
     <string name="about_developer_telegram">Telegram</string>
-    <string name="about_feed_developer">हमारे डेवलपर को कुछ खिलाओ (Pizzaa 🍕)</string>
-    <string name="about_feed_developer_subtitle">कुछ खिलाओ वरना रो दूँगा 😭</string>
+    <string name="about_feed_developer">Sonora को सपोर्ट करें</string>
+    <string name="about_feed_developer_subtitle">चाहें तो डेवलपर के पिज़्ज़ा में योगदान दें।</string>
     <string name="about_in_app_update">इन-ऐप अपडेट</string>
     <string name="about_in_app_update_available">संस्करण %1$s उपलब्ध है — देखने के लिए टैप करें।</string>
     <string name="about_in_app_update_checking">अपडेट जांचे जा रहे हैं…</string>
@@ -2115,11 +2115,11 @@
     <string name="spotify_no_playlists_match">“%1$s” से कोई प्लेलिस्ट मेल नहीं खाती</string>
     <string name="stream_search_timeout">स्ट्रीम खोज टाइमआउट</string>
     <string name="stream_search_timeout_subtitle">वैकल्पिक ऑडियो स्रोत खोजने के लिए अधिकतम प्रतीक्षा समय। उपलब्ध स्ट्रीम के साथ प्लेबैक जल्दी शुरू हो सकता है।</string>
-    <string name="support_cta">मेरे लिए एक Pizzaa खरीदें! 🍕</string>
-    <string name="support_headline">हमारे\nडेवलपर को खिलाओ\n(Pizzaa 🍕)</string>
-    <string name="support_security_note">UPI के साथ सुरक्षित भुगतान</string>
+    <string name="support_cta">पिज़्ज़ा के लिए योगदान दें 🍕</string>
+    <string name="support_headline">एक स्लाइस और?</string>
+    <string name="support_security_note">UPI से भुगतान करें</string>
     <string name="support_sticker_cd">Sonora डेवलपर स्टिकर चित्रण</string>
-    <string name="support_subtitle">भूख लगी है पर जेब खाली है 😭</string>
+    <string name="support_subtitle">योगदान देना पूरी तरह आपकी मर्ज़ी है। Sonora पर गाने सुनने के लिए शुक्रिया।</string>
     <string name="support_upi_copied">UPI ID कॉपी हो गई: %1$s</string>
     <string name="support_us_title">हमारा समर्थन करें</string>
     <string name="unblock_recommendation_artist">%1$s को अनब्लॉक करें</string>

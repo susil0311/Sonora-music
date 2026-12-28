@@ -35,7 +35,7 @@
     <string name="downloaded_songs">Downloaded songs</string>
     <string name="local_music">Local music</string>
     <string name="search_source_youtube" translatable="false">YouTube</string>
-    <string name="search_source_addons">Addons</string>
+    <string name="search_source_addons">Add-ons</string>
     <string name="search_addons_none">No add-ons or bundled extensions are enabled. Enable one in Settings → Sources.</string>
     <string name="search_addons_unavailable">Enabled add-ons or extensions are currently unavailable. Check Settings → Sources.</string>
     <string name="addon_blocked_title">Can\'t play this song</string>
@@ -250,7 +250,7 @@
     <string name="app_language_description">Choose the language used by Sonora.</string>
     <!-- Hidden tester-code field: tap the App language title 10 times. Not translated: testers only. -->
     <string name="tester_code_title" translatable="false">Tester code</string>
-    <string name="tester_code_message" translatable="false">For Sonora testers. Lets addon verification work on this phone with an unlocked bootloader.</string>
+    <string name="tester_code_message" translatable="false">For Sonora testers. Lets add-on verification work on this phone with an unlocked bootloader.</string>
     <string name="tester_code_message_saved" translatable="false">A tester code is saved on this phone. Enter a new one to replace it, or remove it.</string>
     <string name="tester_code_placeholder" translatable="false">XXXXX-XXXXX-XXXXX-XXXXX-XXXXX</string>
     <string name="tester_code_saved" translatable="false">Tester code saved</string>
@@ -325,7 +325,7 @@
     <string name="square_video_thumbnails">Square video thumbnails</string>
     <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
     <string name="prefer_music_only">Replace music videos with tracks</string>
-    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed addons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
+    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed add-ons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
     <string name="smart_version_alignment">Smart audio alignment</string>
     <string name="smart_version_alignment_subtitle">Analyze audio waveforms to match the exact corresponding playback moment</string>
     <string name="equalizer">Equalizer</string>
@@ -477,8 +477,8 @@
     <string name="activity_name_message">What follows the verb on the profile. Leave it empty to use %1$s.</string>
     <string name="activity_playing">Playing</string>
     <string name="activity_watching">Watching</string>
-    <string name="add_addon">Add an addon</string>
-    <string name="add_addon_detail">Point Sonora at an addon server you host or were given a link to</string>
+    <string name="add_addon">Add an add-on</string>
+    <string name="add_addon_detail">Enter the address of your add-on server.</string>
     <string name="add_to_queue">Add to queue</string>
     <string name="after_this_song">After this song</string>
     <string name="always_on">Always on</string>
@@ -686,7 +686,7 @@
     <string name="max_delay_subtitle">Maximum scrobble delay in seconds</string>
     <string name="min_song_duration">Minimum song duration</string>
     <string name="min_song_duration_subtitle">Shorter songs will not scrobble</string>
-    <string name="addon_url_description">Paste the addon’s URL — either its root or its manifest.json. Sonora reads what it can search and stream, then asks it for tracks over plain HTTP.</string>
+    <string name="addon_url_description">Paste the add-on’s URL — either its root or its manifest.json. Sonora reads what it can search and stream, then asks it for tracks over plain HTTP.</string>
     <string name="monthly_listeners">%1$s monthly listeners</string>
     <string name="name">Name</string>
     <string name="no_playlists_yet">No playlists yet. Create one above and give your favourites a home.</string>
@@ -767,7 +767,7 @@
     <string name="start_sleep_timer">Start timer</string>
     <string name="sleep_timer_fade_out">Fade out before pausing</string>
     <string name="sleep_timer_fade_out_subtitle">Gradually lowers volume over the last 30 seconds</string>
-    <string name="sources_no_lossless">No enabled source can provide lossless audio. Add an addon to play lossless files without transcoding.</string>
+    <string name="sources_no_lossless">No enabled source can provide lossless audio. Add an add-on to play lossless files without transcoding.</string>
     <string name="sources_order_footer">Drag the add-on handles to change source preference. Both JioSaavn sources and YouTube stay fixed. Sonora uses eligible sources and falls back if the selected recording cannot be found.</string>
     <string name="sources_order_header">Sources, tried in this order</string>
     <string name="sources_quality_capped">This connection is set below High quality, so streams are transcoded to fit that limit. Downloads are unaffected.</string>
@@ -1234,7 +1234,7 @@
 
     <string name="shelf_similar_to">Similar to %1$s</string>
 
-    <string name="shelf_forgotten_favorites">Forgotten favorites</string>
+    <string name="shelf_forgotten_favorites">Forgotten favourites</string>
 
     <string name="shelf_recommended_music_videos">Recommended music videos</string>
 
@@ -1318,7 +1318,7 @@
     <string name="lossless_output_permission">Check Bluetooth codec</string>
     <string name="lossless_output_permission_denied">Nearby devices permission is off</string>
     <string name="lossless_output_permission_denied_detail">Tap to open Settings and allow Nearby devices — without it we can’t read your Bluetooth codec</string>
-    <string name="lossless_output_permission_detail">Allow Nearby devices so LDAC, LHDC or Samsung UHQ headphones can unlock lossless-only addons</string>
+    <string name="lossless_output_permission_detail">Allow Nearby devices so LDAC, LHDC or Samsung UHQ headphones can unlock lossless-only add-ons</string>
     <string name="cached_songs">Cached songs</string>
     <string name="cached_songs_subtitle">Songs from YouTube and JioSaavn in the song cache</string>
     <string name="cached_songs_empty">No cached songs yet. Play songs from YouTube or JioSaavn to see them here.</string>
@@ -1595,8 +1595,8 @@
     <string name="about_in_app_update_downloading_progress">Downloading update… %1$d%%</string>
     <string name="about_in_app_update_ready">Version %1$s is ready — tap to install.</string>
     <string name="about_in_app_update_error">Couldn\'t check for updates — tap to try again.</string>
-    <string name="about_feed_developer">Pizza date with the dev? 🍕</string>
-    <string name="about_feed_developer_subtitle">My dev runs on code and imaginary pizza. Treat them to a slice?</string>
+    <string name="about_feed_developer">Support Sonora</string>
+    <string name="about_feed_developer_subtitle">Chip in for the dev’s next pizza. Tips are optional.</string>
     <string name="about_section_community">Our Community</string>
     <string name="about_telegram">Telegram Channel</string>
     <string name="about_telegram_subtitle">Announcements, updates and news.</string>
@@ -1605,7 +1605,7 @@
     <string name="about_website">Official Repository</string>
     <string name="about_website_subtitle">Visit our GitHub project.</string>
     <string name="about_section_legal">Privacy &amp; Legal</string>
-    <string name="about_tagline">Find your next favorite. Go ahead, hit repeat.</string>
+    <string name="about_tagline">Find your next favourite. Go ahead, hit repeat.</string>
     <string name="about_developer_header">Developer</string>
     <string name="about_developer_name" translatable="false">Susil Kumar</string>
     <string name="about_developer_role">Creator &amp; Lead Developer</string>
@@ -1632,12 +1632,12 @@
     <string name="about_libraries_collapsed">Collapsed</string>
     <string name="about_libraries_expanded">Expanded</string>
     <string name="about_libraries_subtitle">Powered by Media3, FFmpeg, Oboe, libusb, NewPipeExtractor, Beat This!, Signalsmith Stretch, LRCLIB, Musixmatch, Last.fm, and ListenBrainz.</string>
-    <string name="support_us_title">Support Us</string>
+    <string name="support_us_title">Support Sonora</string>
     <string name="support_sticker_cd">Sonora developer sticker illustration</string>
-    <string name="support_headline">Pizza date with the dev? 🍕</string>
-    <string name="support_subtitle">My dev runs on late nights and imaginary pizza. Wanna fix the pizza part?</string>
-    <string name="support_cta">Treat the dev 🍕</string>
-    <string name="support_security_note">Secure Payment with UPI</string>
+    <string name="support_headline">Support Sonora</string>
+    <string name="support_subtitle">Thanks for listening. Tips are optional.</string>
+    <string name="support_cta">Chip in for pizza 🍕</string>
+    <string name="support_security_note">Pay with UPI</string>
     <string name="support_upi_copied">UPI ID copied: %1$s</string>
     <string name="about_chip_lossless">Lossless</string>
     <string name="about_chip_lyrics">Synced lyrics</string>
@@ -1902,7 +1902,7 @@
     <string name="connect_track_not_portable">This track can\'t play on %1$s</string>
     <string name="connect_now_playing_here">Playing here, from %1$s</string>
     <string name="connect_pair_title">Pair with %1$s?</string>
-    <string name="connect_pair_body">Check that %1$s shows this code too. Paired devices on your network can control playback and copy addons.</string>
+    <string name="connect_pair_body">Check that %1$s shows this code too. Paired devices on your network can control playback and copy add-ons.</string>
     <string name="connect_pair_accept">Pair</string>
     <string name="connect_pair_decline">Not now</string>
     <string name="connect_playing_on">Playing on %1$s</string>
@@ -1921,7 +1921,7 @@
     <string name="connect_peer_playing">Playing %1$s</string>
     <string name="connect_peer_away">Not on this network</string>
     <string name="connect_forget">Forget</string>
-    <string name="connect_addons_on">Addons on %1$s</string>
+    <string name="connect_addons_on">Add-ons on %1$s</string>
     <string name="connect_addon_add">Add</string>
     <string name="connect_addon_added_short">Added</string>
     <string name="connect_addon_added">Added %1$s</string>
