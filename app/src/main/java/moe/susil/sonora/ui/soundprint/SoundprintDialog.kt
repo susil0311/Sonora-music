@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.soundprint
 
+import moe.susil.sonora.ui.personality.CrushAside
+import moe.susil.sonora.ui.personality.occasional
+
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
@@ -158,7 +161,7 @@ internal fun SoundprintDialog(nickname: String, onDismiss: () -> Unit, onPlayEch
                     }
                 }
                 Text(
-                    stringResource(R.string.echo_tagline),
+                    CrushAside.AURA.occasional(stringResource(R.string.echo_tagline)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                 )

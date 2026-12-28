@@ -1072,6 +1072,7 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier,
     playRequested: Boolean = isPlaying,
     allowTransportWhileLoading: Boolean = false,
+    onLyricsOpened: () -> Unit = {},
 ) {
     val density = LocalDensity.current
     val haptics = rememberHaptics()
@@ -1364,6 +1365,7 @@ fun NowPlayingScreen(
     // open but the half-player was not, so every trip into lyrics briefly
     // started an exit animation and reversed it on the following frame.
     val openLyrics: () -> Unit = {
+        if (!lyricsOpen) onLyricsOpened()
         lyricsControlsOpen = true
         lyricsOpen = true
         queueOpen = false

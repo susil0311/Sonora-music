@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.personality.CrushAside
+import moe.susil.sonora.ui.personality.occasional
+
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -472,6 +475,15 @@ private fun NewPlaylistForm(
                 }
             },
         )
+        val aside = CrushAside.PLAYLIST.occasional("")
+        if (aside.isNotEmpty()) {
+            Text(
+                text = aside,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 6.dp),
+            )
+        }
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
 
         Row(

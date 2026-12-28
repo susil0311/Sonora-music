@@ -5,6 +5,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoiceTest {
+    @Test fun occasionalNoticesRespectTheSharedCooldown() {
+        val gate = CrushNoticeGate()
+        assertTrue(!gate.allow(0L) { 1 })
+        assertTrue(gate.allow(1L) { 0 })
+        assertTrue(!gate.allow(120_000L) { error("No draw during cooldown") })
+        assertTrue(gate.allow(120_001L) { 0 })
+    }
+
     @Test fun oldPreferencesNeverEnableCrush() {
         assertEquals(5, Voice.entries.size)
         listOf(null, "CLASSIC", "PLAYFUL", "MEME", "FLIRTY", "unknown").forEach {

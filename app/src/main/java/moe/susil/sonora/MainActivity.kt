@@ -1,5 +1,7 @@
 package moe.susil.sonora
 
+import moe.susil.sonora.ui.personality.CrushAside
+import moe.susil.sonora.ui.personality.CrushNoticeGate
 import moe.susil.sonora.ui.personality.memeMode
 
 import moe.susil.sonora.ui.personality.VoiceLine
@@ -1617,6 +1619,15 @@ private fun SonoraApp(
         if (privateRoomPlayback) showQueueNotice(context.getString(R.string.listen_together_private_notice))
     }
     val memeEnabled = memeMode()
+    val crushEnabled = moe.susil.sonora.ui.personality.LocalVoice.current == moe.susil.sonora.ui.personality.Voice.FLIRTY
+    val crushGate = remember { CrushNoticeGate() }
+    val crushNotice: (CrushAside) -> Unit = { aside ->
+        if (crushEnabled && queueNotice == null && crushGate.allow(android.os.SystemClock.elapsedRealtime())) {
+            showQueueNotice(aside.copy)
+        }
+    }
+    fun shareTitle(title: String): String =
+        if (crushEnabled && kotlin.random.Random.nextInt(5) == 0) CrushAside.SHARE.copy else title
     moe.susil.sonora.ui.screens.CrashReturnNotice(memeEnabled && appForeground && !onboardingVisible)
     LaunchedEffect(appForeground, player.error, player.song?.videoId, player.queueIndex) {
         if (!appForeground) return@LaunchedEffect
@@ -3430,9 +3441,12 @@ private fun SonoraApp(
             autoplayEnabled = autoplayEnabled,
             signedIn = signedIn,
             likeStatus = likeStatusOf(song),
+            onLyricsOpened = { crushNotice(CrushAside.LYRICS) },
             onToggleLike = {
                 if (signedIn || song.usesDeviceLikes(signedIn)) {
+                    val adding = likeStatusOf(song) != LikeStatus.LIKE
                     toggleLikeOf(song)
+                    if (adding) crushNotice(CrushAside.LIKE)
                 } else {
                     dismissPlayer()
                     webSession = WebSessionRequest(WebSessionMode.SIGN_IN)
@@ -3457,6 +3471,7 @@ private fun SonoraApp(
                     // this screen, is still around to put them back when the
                     // loop ends.
                     it.repeatMode = next
+                    if (next == Player.REPEAT_MODE_ONE) crushNotice(CrushAside.REPEAT)
                 }
             },
             onToggleAutoplay = {
@@ -5561,7 +5576,7 @@ private fun SonoraApp(
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.videoId}")
                     }
-                    context.startActivity(Intent.createChooser(shareIntent, song.title))
+                    context.startActivity(Intent.createChooser(shareIntent, shareTitle(song.title)))
                 },
                 onMore = openSongMenu,
                 onOpenArtist = { id, name ->
@@ -5645,7 +5660,7 @@ private fun SonoraApp(
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.videoId}")
                 }
-                context.startActivity(Intent.createChooser(sendIntent, song.title))
+                context.startActivity(Intent.createChooser(sendIntent, shareTitle(song.title)))
                 songActions = null
             }
             // Navigating has to take the player down with the sheet, or the

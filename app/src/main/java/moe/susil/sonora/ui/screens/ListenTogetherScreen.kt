@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.CrushAside
+import moe.susil.sonora.ui.personality.occasional
+
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -1131,7 +1134,9 @@ private fun NowPlayingInTheParty(state: ListenTogether.State, accent: Color, pri
 
     PartyHero(
         state = state,
-        title = track?.title?.takeIf { it.isNotBlank() } ?: nothingPlaying,
+        title = track?.title?.takeIf { it.isNotBlank() } ?: if (state.members.size == 2 && !privatePlayback) {
+            CrushAside.ROOM.occasional(nothingPlaying)
+        } else nothingPlaying,
         position = elapsed(positionMs) + (track?.durationMs?.takeIf { it > 0 }?.let { " / " + elapsed(it) } ?: ""),
         connection = if (privatePlayback) stringResource(R.string.listen_together_private_status) else connectionLine(state),
         privatePlayback = privatePlayback,

@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.personality.CrushAside
+import moe.susil.sonora.ui.personality.occasional
+
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -78,7 +81,8 @@ fun HistoryScreen(
                 } else {
                     item(key = "history:summary") {
                         androidx.compose.material3.Text(
-                            text = "${songs.size} ${if (songs.size == 1) "track" else "tracks"} · Most recent first",
+                            text = "${songs.size} ${if (songs.size == 1) "track" else "tracks"} · Most recent first" +
+                                CrushAside.HISTORY.occasional("").let { if (it.isEmpty()) it else "\n$it" },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(

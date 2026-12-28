@@ -1042,7 +1042,16 @@ private fun HomeGreeting(
         }.toAnnotatedString()
     }
     val lines = stringArrayResource(Res.array.home_quotes)
-    val line = voiceText(
+    val timedAside = if (moe.susil.sonora.ui.personality.LocalVoice.current ==
+        moe.susil.sonora.ui.personality.Voice.FLIRTY && Math.floorMod(seed, 5) == 0
+    ) {
+        when (hour) {
+            in 5..11 -> "Woke up thinking about someone? There’s a playlist for that."
+            in 0..4 -> "Headphones on. Imaginary scenarios again?"
+            else -> null
+        }
+    } else null
+    val line = timedAside ?: voiceText(
         when (Math.floorMod(seed, 3)) {
             0 -> VoiceLine.QUOTE1
             1 -> VoiceLine.QUOTE2
