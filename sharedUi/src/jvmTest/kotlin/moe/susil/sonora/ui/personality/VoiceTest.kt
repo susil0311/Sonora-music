@@ -13,6 +13,15 @@ class VoiceTest {
         Voice.entries.forEach { assertEquals(it, Voice.fromPreference(it.preference)) }
     }
 
+    @Test fun crushSamplesRotateWithoutChangingWhileReading() {
+        for (line in listOf(VoiceLine.MORNING, VoiceLine.QUOTE1, VoiceLine.SEARCH_NO_MATCHES,
+            VoiceLine.LIBRARY_FIRST_PLAYLIST_HINT, VoiceLine.QUEUE_IS_EMPTY, VoiceLine.RECOGNITION_NO_MATCH)) {
+            val samples = (0..2).map { line.render(Voice.FLIRTY, seed = it) }
+            assertEquals(line.name, 3, samples.distinct().size)
+            assertEquals(samples.first(), line.render(Voice.FLIRTY, seed = 0))
+        }
+    }
+
     @Test fun stylesHaveDistinctPreviews() {
         for (line in listOf(VoiceLine.SEARCH_NO_MATCHES, VoiceLine.LIBRARY_FIRST_PLAYLIST_HINT, VoiceLine.QUOTE1)) {
             assertEquals(Voice.entries.size, Voice.entries.map { line.render(it) }.distinct().size)

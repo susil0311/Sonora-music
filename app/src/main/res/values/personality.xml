@@ -6,7 +6,7 @@
     <string name="voice_sonora">Playful</string>
     <string name="voice_crush">Crush</string>
     <string name="voice_sonora_description">Default. Friendly, curious and a little cheeky.</string>
-    <string name="voice_crush_description">Shared earbuds, mixtapes and a little flirting.</string>
+    <string name="voice_crush_description">Shared earbuds, secret dedications and suspiciously specific playlists.</string>
     <string name="voice_preview_home">Home greeting</string>
     <string name="voice_preview_search">Search</string>
     <string name="voice_preview_library">Library</string>
@@ -17,4 +17,5 @@
     <string name="voice_friendly_description">Warm encouragement with a lighter touch.</string>
     <string name="voice_chaotic">Chaotic</string>
     <string name="voice_chaotic_description">Big jokes, tiny dramas and a runaway shuffle button.</string>
+    <string name="voice_next_sample">Another sample</string>
 </resources>

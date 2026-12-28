@@ -149,8 +149,9 @@ internal fun VoiceSetting() {
 private fun VoiceSamplePreview(voice: Voice) {
     val colors = MaterialTheme.colorScheme
     val name = stringResource(R.string.voice_example_name)
+    var sample by remember(voice) { mutableIntStateOf(0) }
     val heart = if (voice == Voice.FLIRTY) " ♡" else ""
-    val greeting = "${VoiceLine.MORNING.render(voice)}, $name$heart"
+    val greeting = "${VoiceLine.MORNING.render(voice, seed = sample)}, $name$heart"
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = LocalDesignTokens.current.cardShape,
@@ -158,9 +159,14 @@ private fun VoiceSamplePreview(voice: Voice) {
         border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            VoicePreviewLine(stringResource(R.string.voice_preview_home), "$greeting\n${VoiceLine.QUOTE1.render(voice)}")
-            VoicePreviewLine(stringResource(R.string.voice_preview_search), VoiceLine.SEARCH_NO_MATCHES.render(voice))
-            VoicePreviewLine(stringResource(R.string.voice_preview_library), VoiceLine.LIBRARY_FIRST_PLAYLIST_HINT.render(voice))
+            VoicePreviewLine(stringResource(R.string.voice_preview_home), "$greeting\n${VoiceLine.QUOTE1.render(voice, seed = sample)}")
+            VoicePreviewLine(stringResource(R.string.voice_preview_search), VoiceLine.SEARCH_NO_MATCHES.render(voice, seed = sample))
+            VoicePreviewLine(stringResource(R.string.voice_preview_library), VoiceLine.LIBRARY_FIRST_PLAYLIST_HINT.render(voice, seed = sample))
+            if (voice == Voice.FLIRTY) {
+                TextButton(onClick = { sample++ }) {
+                    Text(stringResource(R.string.voice_next_sample))
+                }
+            }
         }
     }
 }
