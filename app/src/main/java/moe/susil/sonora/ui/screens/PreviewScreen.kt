@@ -1066,7 +1066,7 @@ fun PreviewHomeCard(previews: List<Song>, onClick: () -> Unit, modifier: Modifie
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val covers = previews.take(if (tokens.isBrutalist) 2 else 3)
+        val covers = previews.take(if (tokens.isMaterialYou) 3 else 2)
         if (covers.isNotEmpty()) {
             Box(Modifier.width((44 + 22 * (covers.size - 1)).dp).height(44.dp)) {
                 covers.forEachIndexed { i, song ->
@@ -1094,7 +1094,7 @@ fun PreviewHomeCard(previews: List<Song>, onClick: () -> Unit, modifier: Modifie
                 stringResource(R.string.preview_home_card_body),
                 color = scheme.onSurfaceVariant,
                 fontSize = 12.sp,
-                maxLines = if (tokens.isBrutalist) 3 else 1,
+                maxLines = if (tokens.isMaterialYou) 1 else 3,
                 overflow = TextOverflow.Ellipsis,
             )
         }

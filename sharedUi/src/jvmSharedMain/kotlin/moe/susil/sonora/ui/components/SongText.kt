@@ -64,6 +64,7 @@ fun ExplicitSongTitle(
     modifier: Modifier = Modifier,
     badgeColor: Color = color,
     fadeOverflow: Boolean = false,
+    fadeWidth: androidx.compose.ui.unit.Dp = LINE_FADE,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         if (song.isExplicit == true) {
@@ -71,7 +72,7 @@ fun ExplicitSongTitle(
             Spacer(Modifier.width(6.dp))
         }
         if (fadeOverflow) {
-            FadingLine(text = song.title, style = style, color = color, modifier = Modifier.weight(1f, fill = false))
+            FadingLine(text = song.title, fadeWidth = fadeWidth, style = style, color = color, modifier = Modifier.weight(1f, fill = false))
         } else {
             Text(
                 text = song.title,
@@ -90,7 +91,10 @@ fun ExplicitSongTitle(
  * end rather than ending in an ellipsis — see [fadingEdges].
  */
 @Composable
-fun FadingLine(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+fun FadingLine(
+    text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier,
+    fadeWidth: androidx.compose.ui.unit.Dp = LINE_FADE,
+) {
     var overflowing by remember { mutableStateOf(false) }
     Text(
         text = text,
@@ -102,7 +106,7 @@ fun FadingLine(text: String, style: TextStyle, color: Color, modifier: Modifier 
         onTextLayout = { overflowing = it.didOverflowWidth },
         // Only where it overflows: the fade is a layer of its own, and a line
         // that fits has nothing to fade.
-        modifier = modifier.then(if (overflowing) Modifier.fadingEdges(LINE_FADE, end = FullFade) else Modifier),
+        modifier = modifier.then(if (overflowing) Modifier.fadingEdges(fadeWidth, end = FullFade) else Modifier),
     )
 }
 

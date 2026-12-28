@@ -170,7 +170,12 @@ fun GlassNavBar(
             }
             surface.border(tokens.borderWidth, scheme.outline, pillShape)
         } else {
-            Modifier.liquidGlass(shape = pillShape)
+            Modifier.liquidGlass(
+                shape = pillShape,
+                surfaceTint = if (tokens.isMaterialYou) null else scheme.surface.copy(
+                    alpha = if (scheme.surface.luminance() > .5f) .72f else .68f,
+                ),
+            )
         }
     }
 
@@ -482,8 +487,10 @@ private fun GlassNowPlaying(
                     color = contentColor,
                     badgeColor = secondary,
                     fadeOverflow = true,
+                    fadeWidth = 16.dp,
                 )
                 FadingLine(
+                    fadeWidth = 16.dp,
                     text = song.artist,
                     style = artistStyle,
                     color = secondary,

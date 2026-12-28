@@ -1001,14 +1001,16 @@ fun SignInBanner(
             .border(tokens.borderWidth, borderColor, bannerShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onSignIn),
     ) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+        val midnight = !tokens.isBrutalist && !tokens.isMaterialYou
+        Column(Modifier.padding(horizontal = if (midnight) 16.dp else 20.dp,
+            vertical = if (midnight) 12.dp else 18.dp)) {
             Text(
                 text = stringResource(Res.string.sign_in_youtube_music),
-                style = MaterialTheme.typography.headlineSmall,
+                style = if (midnight) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.W700,
                 color = colors.onSurface,
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(if (midnight) 8.dp else 14.dp))
             Row(
                 Modifier
                     .clip(tokens.pillShape)

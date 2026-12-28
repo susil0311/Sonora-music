@@ -6,8 +6,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import moe.susil.sonora.data.model.Song
 
 class OnboardingWelcomeCueTest {
+    @Test
+    fun `welcome metadata keeps catalogue credits and fills gaps only for the exact recording`() {
+        val original = Song(ONBOARDING_WELCOME_VIDEO_ID, "Track", "", null)
+        val other = Song("another", "Wrong", "Other", "other.jpg")
+        val fallback = other.copy(videoId = ONBOARDING_WELCOME_VIDEO_ID, artist = "Artist")
+        val merged = requireNotNull(mergeWelcomeMetadata(original, fallback))
+        assertEquals("Track", merged.title)
+        assertEquals("Artist", merged.artist)
+        assertEquals("other.jpg", merged.thumbnailUrl)
+        assertEquals(WELCOME_ART, mergeWelcomeMetadata(original, other)?.thumbnailUrl)
+        assertEquals(fallback, mergeWelcomeMetadata(null, fallback))
+        assertEquals(null, mergeWelcomeMetadata(null, other))
+    }
+
 
     @Test
     fun `only the final card can start or resume welcome audio`() {

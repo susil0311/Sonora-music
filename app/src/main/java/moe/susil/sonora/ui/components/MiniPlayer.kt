@@ -453,9 +453,11 @@ fun MiniPlayer(
                     color = MaterialTheme.colorScheme.onBackground,
                     badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     fadeOverflow = true,
+                    fadeWidth = 16.dp,
                 )
                 val timer = if (animationsActive) sleepTimerStatus() else null
                 FadingLine(
+                    fadeWidth = 16.dp,
                     text = if (timer == null) song.artist else "☾ $timer  ·  ${song.artist}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

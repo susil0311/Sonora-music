@@ -5,6 +5,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import moe.susil.sonora.data.ArtistPortraits
+import moe.susil.sonora.ui.onboarding.ONBOARDING_WELCOME_VIDEO_ID
+import moe.susil.sonora.ui.onboarding.WELCOME_ART
+import moe.susil.sonora.ui.onboarding.WelcomeMetadata
 import moe.susil.sonora.R
 import moe.susil.sonora.data.YtMusicRepository
 import moe.susil.sonora.data.MusicTastePreferences
@@ -97,11 +100,34 @@ internal fun rememberSonoraHomeDial(
             refreshPending = false
         }
     }
-    val entries = remember(previous, live, pins, hidden, shelves, mood) {
+    val rawEntries = remember(previous, live, pins, hidden, shelves, mood) {
         SpeedDial.entriesFromPool(
             previous.ifEmpty { live }, if (mood) emptySet() else pins, hidden,
             SpeedDial.newReleaseIds(shelves),
         )
+    }
+    // Older builds recorded the cue before the watch queue supplied its credits.
+    val placeholder = stringResource(R.string.soundprint_welcome_music)
+    val repairWelcome = showSpeed && rawEntries.any {
+        it.item.videoId == ONBOARDING_WELCOME_VIDEO_ID &&
+            (it.item.title == placeholder || it.item.subtitle.isBlank() || it.item.thumbnailUrl.isNullOrBlank())
+    }
+    val welcome by produceState<moe.susil.sonora.data.model.Song?>(null, repairWelcome) {
+        if (repairWelcome) value = WelcomeMetadata.resolve()
+    }
+    val entries = remember(rawEntries, repairWelcome, welcome, placeholder) {
+        if (!repairWelcome) rawEntries else rawEntries.map { entry ->
+            val item = entry.item
+            if (item.videoId != ONBOARDING_WELCOME_VIDEO_ID) entry else {
+                val details = welcome
+                entry.copy(item = item.copy(
+                    title = if (item.title == placeholder || item.subtitle.isBlank()) details?.title ?: item.title else item.title,
+                    subtitle = item.subtitle.ifBlank { details?.artist.orEmpty() },
+                    thumbnailUrl = item.thumbnailUrl?.takeIf { it.isNotBlank() && it != WELCOME_ART }
+                        ?: details?.thumbnailUrl ?: WELCOME_ART,
+                ))
+            }
+        }
     }
     val artists = remember(shelves, hidden, mood, taste, rules, stats) {
         if (mood) emptyList() else {

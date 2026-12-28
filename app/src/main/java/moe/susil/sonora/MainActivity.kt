@@ -1436,7 +1436,6 @@ private fun SonoraApp(
     val welcomeCueStartedAt by onboardingCue.startedAt.collectAsStateWithLifecycle()
     var welcomeHandoffRequested by remember { mutableStateOf(false) }
     var welcomeHandoffInFlight by remember { mutableStateOf(false) }
-    var warmedWelcomeSong by remember { mutableStateOf<Song?>(null) }
     // Keep both navigation styles free of a buffering welcome tile.
     val miniSong = if (welcomeHandoffInFlight && player.song?.videoId ==
         moe.susil.sonora.ui.onboarding.ONBOARDING_WELCOME_VIDEO_ID) null else player.song
@@ -1472,10 +1471,6 @@ private fun SonoraApp(
         }
     }
     // Warm and cache metadata for an actually playing preview so handoff doesn't stall.
-    LaunchedEffect(welcomeCueStartedAt) {
-        val preview = onboardingCue.playbackSnapshot() ?: return@LaunchedEffect
-        warmedWelcomeSong = runCatching { YtMusicRepository.trackLinks(preview.mediaId).getOrNull() }.getOrNull()
-    }
     LaunchedEffect(welcomeHandoffRequested, controller, appForeground) {
         if (!welcomeHandoffRequested) return@LaunchedEffect
         if (!appForeground) {
@@ -1494,10 +1489,9 @@ private fun SonoraApp(
                 onboardingCue.stop()
                 return@LaunchedEffect
             }
-            val details = warmedWelcomeSong?.takeIf { it.videoId == initial.mediaId }
-                ?: withTimeoutOrNull(2_500L) {
-                    runCatching { YtMusicRepository.trackLinks(initial.mediaId).getOrNull() }.getOrNull()
-                }
+            val details = withTimeoutOrNull(2_500L) {
+                moe.susil.sonora.ui.onboarding.WelcomeMetadata.resolve()
+            }
             if (!isActive || generation != playRequestGeneration || c.playWhenReady || c.isPlaying ||
                 playbackQueueRequests.hasPending.value || BoundedContextRequests.hasPending.value ||
                 ListenTogether.state.value.inParty || CastController.state.value.casting
@@ -1510,7 +1504,7 @@ private fun SonoraApp(
                 videoId = handoff.mediaId,
                 title = context.getString(R.string.soundprint_welcome_music),
                 artist = "",
-                thumbnailUrl = null,
+                thumbnailUrl = moe.susil.sonora.ui.onboarding.WELCOME_ART,
             )
             val currentTimeline = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
             val result = QueueCoordinator.buildContextQueue(

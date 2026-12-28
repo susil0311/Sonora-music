@@ -170,6 +170,7 @@ internal class OnboardingWelcomeCueController(
             pendingStart = null
             return
         }
+        scope.launch { WelcomeMetadata.resolve() }
         resolveJob = scope.launch {
             try {
                 val stream = withTimeoutOrNull(WELCOME_CUE_RESOLVE_TIMEOUT_MS) {
