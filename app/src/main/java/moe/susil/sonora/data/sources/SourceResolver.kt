@@ -1049,6 +1049,13 @@ object SourceResolver {
      */
     fun upgradeSlackSec(): Int = AppSettings.upgradeLengthSlackSeconds.value
 
+    /** Keep order so a change in provider priority invalidates staged lookups too. */
+    internal fun substitutionIds(): List<String> {
+        val active = SourceRegistry.activeForPlayback()
+        val youtube = active.firstOrNull { it.kind == SourceKind.YOUTUBE } ?: return emptyList()
+        return rankedAbove(youtube.configId, active).map { it.configId }
+    }
+
     /**
      * Whether anything outranks YouTube right now — i.e. whether a YouTube
      * track is worth offering around before it is resolved.

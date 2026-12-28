@@ -1505,19 +1505,30 @@ object AudioCache {
                 val cacheBytes = !substitutable && !pinnedToYouTube
                 if (cacheBytes) {
                     launch(TrackLog.about(next)) {
-                        delay(PREFETCH_DELAY_MS)
+                        val openingDelay = openingDelayMs(
+                            AppSettings.meteredConnection.value, SmartTrackBuffer.holdsBandwidthForCurrentTrack(),
+                        )
+                        delay(openingDelay)
+                        val remaining = PREFETCH_DELAY_MS - openingDelay
+                        val deferOpening = remaining > 0 && (AppSettings.meteredConnection.value != false ||
+                            SmartTrackBuffer.holdsBandwidthForCurrentTrack())
+                        if (deferOpening) delay(remaining)
                         var retries = 4
                         while (SmartTrackBuffer.holdsBandwidthForCurrentTrack()) {
                             if (retries-- <= 0 || AppSettings.runtimeResourcePressure.value || isOffline()) return@launch
                             delay(BUFFER_RECHECK_MS)
                         }
                         if (AppSettings.runtimeResourcePressure.value || isOffline()) return@launch
+                        if (SourceResolver.canSubstituteForYouTube() || OriginalVersion.isPinned(next) ||
+                            next in Downloads.saved.value) return@launch
                         fetch(next, 0, PRELOAD_BYTES)
+                        if (!deferOpening && remaining > 0) delay(remaining)
                         // Keep the next opening on mobile data, but do not speculatively
                         // download its entire file. Recheck inside every full-file pass.
                         if (!isOffline() && !AppSettings.runtimeResourcePressure.value &&
                             AppSettings.meteredConnection.value == false &&
-                            !SmartTrackBuffer.holdsBandwidthForCurrentTrack()) fetchWhole(next)
+                            !SmartTrackBuffer.holdsBandwidthForCurrentTrack() && !SourceResolver.canSubstituteForYouTube() &&
+                            !OriginalVersion.isPinned(next) && next !in Downloads.saved.value) fetchWhole(next)
                     }
                 }
                 launch {

@@ -992,9 +992,23 @@ class PlaybackService : MediaLibraryService() {
 
     /** Includes the UI-side queue build in addition to the existing service timing. */
     private var selectionTiming: Pair<String, Long>? = null
+    @Volatile private var startingMediaId: String? = null
+
+    private fun prioritizeLocalStart(id: String?) {
+        startingMediaId = id?.takeUnless {
+            speakers.active || ListenTogether.state.value.inParty || AppSettings.runtimeResourcePressure.value
+        }
+        startingMediaId?.let { StreamResolver.promotePending(it) }
+    }
+
+    private suspend fun resolvePlaybackUrl(videoId: String): String =
+        if (startingMediaId == videoId && !AppSettings.runtimeResourcePressure.value) {
+            StreamResolver.resolveSelected(videoId)
+        } else StreamResolver.resolve(videoId)
 
     private fun recordQueueSelection(mediaId: String, requestedAtMs: Long) {
         val now = SystemClock.elapsedRealtime()
+        prioritizeLocalStart(mediaId)
         selectionTiming = if (requestedAtMs in 1L..now &&
             !speakers.active && !ListenTogether.state.value.inParty
         ) mediaId to requestedAtMs else null
@@ -1704,6 +1718,7 @@ class PlaybackService : MediaLibraryService() {
         ) {
             val mediaId = eventTime.mediaId()
             if (mediaId != null && mediaId == player?.currentMediaItem?.mediaId) {
+                if (startingMediaId == mediaId) startingMediaId = null
                 playbackQueueRequests.noteAudioOutput(mediaId)
                 selectionTiming?.takeIf { it.first == mediaId }?.let { (_, requestedAtMs) ->
                     selectionTiming = null
@@ -1956,19 +1971,33 @@ class PlaybackService : MediaLibraryService() {
                 }
         }
 
-        // When the last alternative is switched off, resume normal YouTube
-        // read-ahead rather than leaving the queue in Direct Source Stream mode.
+        // Removing one of several providers must invalidate its prefetched results.
         scope.launch {
             SourceRegistry.configs
-                .map { SourceResolver.canSubstituteForYouTube() }
+                .map { SourceResolver.substitutionIds() }
                 .distinctUntilChanged()
                 .drop(1)
-                .collect { canSubstitute ->
-                    if (!canSubstitute) {
-                        cancelStaleUpgradeJob()
-                        cancelPrefetch()
-                        player?.let { restoreStagedPreloads(it) { true }; prefetchAround(it) }
+                .collect { eligible ->
+                    cancelStaleUpgradeJob()
+                    cancelPrefetch()
+                    LosslessPreloading.clear()
+                    val active = player ?: return@collect
+                    // Changing a live rendition halfway through a range can mix incompatible bytes.
+                    val keep = buildSet {
+                        active.currentMediaItem?.mediaId?.let(::add)
+                        spare?.currentMediaItem?.mediaId?.let(::add)
+                        val duration = active.duration
+                        if (duration > 0 && active.totalBufferedDuration >= duration - active.currentPosition &&
+                            active.nextMediaItemIndex in 0 until active.mediaItemCount
+                        ) add(active.getMediaItemAt(active.nextMediaItemIndex).mediaId)
                     }
+                    val allowed: (SourceStream) -> Boolean = { stream ->
+                        stream.sourceConfigId?.let { it in eligible } ?: true
+                    }
+                    StreamChoice.forgetWhere(keep) { !allowed(it) }
+                    restoreStagedPreloads(active) { eligible.isEmpty() || !allowed(it) }
+                    QualityUpgrade.onCeilingLowered(keep, allowed)
+                    prefetchAround(active)
                 }
         }
 
@@ -2094,7 +2123,7 @@ class PlaybackService : MediaLibraryService() {
                 NerdStats.recordSource(videoId, "YouTube")
                 val streamUrl = try {
                     runBlocking(about) {
-                        withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
+                        withTimeout(RESOLVE_TIMEOUT_MS) { resolvePlaybackUrl(videoId) }
                     }
                 } catch (e: TimeoutCancellationException) {
                     throw java.io.IOException("Direct YouTube resolution timed out for $videoId", e)
@@ -2250,7 +2279,7 @@ class PlaybackService : MediaLibraryService() {
             if (!canSubstitute) {
                 val streamUrl = try {
                     runBlocking(about) {
-                        withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
+                        withTimeout(RESOLVE_TIMEOUT_MS) { resolvePlaybackUrl(videoId) }
                     }
                 } catch (e: TimeoutCancellationException) {
                     throw java.io.IOException("Stream resolution timed out for $videoId", e)
@@ -2291,7 +2320,7 @@ class PlaybackService : MediaLibraryService() {
             if (AudioCache.heldByYouTube(dataSpec.key ?: AudioCache.cacheKeyOf(dataSpec.uri))) {
                 val streamUrl = try {
                     runBlocking(about) {
-                        withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
+                        withTimeout(RESOLVE_TIMEOUT_MS) { resolvePlaybackUrl(videoId) }
                     }
                 } catch (e: TimeoutCancellationException) {
                     throw java.io.IOException("Stream resolution timed out for $videoId", e)
@@ -5124,6 +5153,13 @@ class PlaybackService : MediaLibraryService() {
         val exoPlayer = player ?: return
         if (pendingUpgradeRollback?.matches(mediaItem) != true) pendingUpgradeRollback = null
         PlaybackStartupWarmup.cancelUnless(mediaItem?.mediaId)
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && !alreadyAudible &&
+            exoPlayer.playWhenReady && mediaItem != null && !isQueueUndoRestoring(exoPlayer)
+        ) {
+            prioritizeLocalStart(mediaItem.mediaId)
+        } else if (alreadyAudible || startingMediaId != mediaItem?.mediaId) {
+            startingMediaId = null
+        }
         if (selectionTiming?.first != mediaItem?.mediaId) selectionTiming = null
         // Another song: Karaoke goes off, and [syncKaraoke] below takes the cut out.
         if (AppSettings.karaokeEnabled.value && karaokeSongId != null && mediaItem?.mediaId != karaokeSongId) {
@@ -7239,6 +7275,10 @@ class PlaybackService : MediaLibraryService() {
         data class YouTube(val url: String) : Resolved
     }
 
+    private suspend fun boundedYouTubeFallback(videoId: String): String =
+        withTimeoutOrNull(RESOLVE_TIMEOUT_MS) { resolvePlaybackUrl(videoId) }
+            ?: throw java.io.IOException("YouTube fallback timed out for $videoId")
+
     /**
      * Resolves a YouTube-queued track by racing the higher-ranked modules
      * against YouTube itself, and handing whatever the modules are still doing
@@ -7293,7 +7333,7 @@ class PlaybackService : MediaLibraryService() {
         // handing over the search that just cost three attempts would only
         // schedule a fourth.
         if (!SourceResolver.canSubstituteForYouTube() || StreamChoice.substitutesRefused(videoId)) {
-            return Resolved.YouTube(StreamResolver.resolve(videoId))
+            return Resolved.YouTube(boundedYouTubeFallback(videoId))
         }
         if (DirectSourceGate.isActive()) return resolveDirect(videoId, target)
         val preloaded = LosslessPreloading.find(videoId, target)
@@ -7311,7 +7351,7 @@ class PlaybackService : MediaLibraryService() {
         // so a ready addon wins (including a tie); a cached YouTube URL must
         // never wait on the configured addon search timeout.
         val fallback = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
-            runCatching { StreamResolver.resolve(videoId) }
+            runCatching { boundedYouTubeFallback(videoId) }
                 .onFailure { if (it is CancellationException) throw it }
         }
         val lookup = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
@@ -7330,7 +7370,9 @@ class PlaybackService : MediaLibraryService() {
             NerdStats.onLosslessRaceEnd(videoId)
         }) {
             val quick = chooseFastStartSubstitute(fallback, lookup)
-            if (!SourceResolver.canSubstituteForYouTube()) {
+            if (!SourceResolver.canSubstituteForYouTube() ||
+                quick?.sourceConfigId?.let { it !in SourceResolver.substitutionIds() } == true
+            ) {
                 lookup.cancel()
                 NerdStats.onLosslessRaceEnd(videoId)
                 return@withStartupRaceCleanup Resolved.YouTube(fallback.await().getOrThrow())
@@ -7455,7 +7497,7 @@ class PlaybackService : MediaLibraryService() {
             about = videoId,
         )
         val url = try {
-            StreamResolver.resolve(videoId)
+            boundedYouTubeFallback(videoId)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             // YouTube cannot serve it, so a lookup still running is all that
@@ -8423,7 +8465,11 @@ class PlaybackService : MediaLibraryService() {
      * player. Both end in [onTrackBecameCurrent], which comes back here.
      */
     private fun convertVideosAround(exoPlayer: ExoPlayer) {
-        if (!MusicOnlyPlayback.isActive()) return
+        if (!MusicOnlyPlayback.isActive()) {
+            musicOnlyLookups.values.forEach { it.cancel() }
+            musicOnlyLookups.clear()
+            return
+        }
         if (crossfade?.isTransitioning() == true || versionSwapJob?.isActive == true) return
         val rows = listOf(exoPlayer.currentMediaItemIndex, exoPlayer.nextMediaItemIndex)
             .filter { it in 0 until exoPlayer.mediaItemCount }
@@ -8440,7 +8486,11 @@ class PlaybackService : MediaLibraryService() {
             val video = item.toSong()
             val audio = YtMusicRepository.cachedAudioVersion(video.videoId)
             when {
-                audio == null -> lookUpMusicOnly(video)
+                audio == null -> {
+                    lookUpMusicOnly(video)
+                    // The completion callback revisits the next row after the current one settles.
+                    if (index == exoPlayer.currentMediaItemIndex) return
+                }
                 audio.videoId == video.videoId || audio.isVideo -> MusicOnlyPlayback.settle(video.videoId)
                 else -> {
                     applyMusicOnly(exoPlayer, index, item, video, audio)
@@ -8463,6 +8513,10 @@ class PlaybackService : MediaLibraryService() {
                 resolveMusicOnly(video, hasAddons)
             }
             if (!isActive) return@launch
+            if (!MusicOnlyPlayback.isActive()) {
+                musicOnlyLookups.remove(video.videoId)
+                return@launch
+            }
             TrackLog.d("Sonora", "TIMING music-only lookup: ${SystemClock.elapsedRealtime() - started}ms", about = video.videoId)
             musicOnlyLookups.remove(video.videoId)
             if (audio == null || audio.videoId == video.videoId || audio.isVideo) {

@@ -17,6 +17,25 @@ import kotlin.test.assertFailsWith
 
 class SharedStreamResolveTest {
     @Test
+    fun transportPromotionOnlySignalsTheMatchingActiveRequest() = runBlocking {
+        withTimeout(5_000L) {
+            val pool = SharedStreamResolve<String, String>(this)
+            assertFalse(pool.promote("next"))
+            val loading = async(start = CoroutineStart.UNDISPATCHED) {
+                pool.awaitPrioritized("next", selected = false) { signal ->
+                    signal.await()
+                    "ready"
+                }
+            }
+            assertFalse(pool.promote("other"))
+            assertEquals(true, pool.promote("next"))
+            assertFalse(pool.promote("next"))
+            assertEquals("ready", loading.await())
+            assertFalse(pool.promote("next"))
+        }
+    }
+
+    @Test
     fun sameTrackSharesWorkEvenWhenOneCallerLeaves() = runBlocking {
         withTimeout(5_000L) {
             val owner = CoroutineScope(coroutineContext + SupervisorJob())

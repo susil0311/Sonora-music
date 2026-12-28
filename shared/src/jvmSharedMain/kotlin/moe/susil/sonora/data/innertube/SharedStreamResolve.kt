@@ -15,6 +15,12 @@ class SharedStreamResolve<K, V>(private val scope: CoroutineScope) {
     private val lock = Any()
     private val flights = HashMap<K, Flight<V>>()
 
+    /** Signal an existing request only. Completing outside the lock can resume a waiter. */
+    internal fun promote(key: K): Boolean {
+        val signal = synchronized(lock) { flights[key]?.priority } ?: return false
+        return signal.complete(Unit)
+    }
+
     suspend fun await(
         key: K,
         context: CoroutineContext = EmptyCoroutineContext,

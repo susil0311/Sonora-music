@@ -298,7 +298,16 @@ object StreamResolver {
 
     /** Share the normal cache and in-flight request, prioritising only an explicit play tap. */
     suspend fun warmSelectedTrack(videoId: String) {
-        resolveStream(videoId, HedgeMode.SELECTED)
+        resolveSelected(videoId)
+    }
+
+    suspend fun resolveSelected(videoId: String): String =
+        resolveStream(videoId, HedgeMode.SELECTED).url
+
+    /** A seek can arrive after the loader began fetching the next track. */
+    fun promotePending(videoId: String) {
+        val key = synchronized(resolutionLock) { ResolutionKey(videoId, resolutionRevision) }
+        resolvePool.promote(key)
     }
 
     private enum class HedgeMode { ADAPTIVE, SELECTED }
@@ -661,7 +670,7 @@ object StreamResolver {
         // Reserve the named fallback for the parallel request. Never mutate the
         // caller's skip set while a losing extractor may still be winding down.
         val snapshot = skip.toSet()
-        val primarySkip = if (selected) snapshot + VISIONOS else snapshot
+        val primarySkip = if (learn) snapshot + VISIONOS else snapshot
         val primary = resolverScope.async(TrackLog.about(videoId)) {
             askAndProbe(videoId, maxKbps, primarySkip, requireM4a, uploaded = false)
         }
@@ -673,7 +682,7 @@ object StreamResolver {
             }
             if (primary.isCompleted) {
                 val first = primary.await()
-                if (first?.verdict == Probe.OK || !learn || priority?.isCompleted != true) return first
+                if (first?.verdict == Probe.OK || !learn) return first
             }
             // visionOS by name: anonymous, past InnerTubeX's rules for which
             // tracks it may serve. Once its link has been refused for this

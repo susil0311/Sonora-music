@@ -4,6 +4,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class UpcomingPrefetchTest {
+    @Test fun earlyOpeningRequiresSpareUnmeteredBandwidth() {
+        assertEquals(3_000L, openingDelayMs(false, false))
+        assertEquals(8_000L, openingDelayMs(false, true))
+        assertEquals(8_000L, openingDelayMs(true, false))
+        assertEquals(8_000L, openingDelayMs(null, false))
+    }
+
     @Test fun fasterWarmupNeedsSpareBandwidthAndUnmeteredService() {
         assertEquals(850L, upcomingWarmDelayMs(false, false))
         assertEquals(2000L, upcomingWarmDelayMs(false, true))
