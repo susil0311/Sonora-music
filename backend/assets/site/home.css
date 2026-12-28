@@ -507,7 +507,7 @@ p { font-size: 16px; color: var(--muted); line-height: 1.65; max-width: 48ch; }
 .ticket button:hover { background: var(--surface-2); }
 .ticket .primary { width: 100%; min-height: 52px; border: 0; background: var(--accent); color: var(--accent-ink); gap: 10px; font-size: 15px; }
 .ticket .primary::after { content: "↗"; font-size: 18px; }
-.invite-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.invite-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .qr-panel { text-align: center; margin: 12px 0 16px; }
 .qr-panel summary { cursor: pointer; padding: 10px; font-size: 13px; font-weight: 650; color: var(--taupe); }
 .qr-panel canvas { max-width: 100%; height: auto; border-radius: 12px; margin-top: 6px; }
@@ -806,4 +806,43 @@ body:has(#zoom[open]) { overflow: hidden; }
   .music-home .connections h2 { text-wrap: balance; }
   .music-home .connections .button { width: 100%; }
   .music-home .introduction h1 { margin-bottom: 12px; }
+}
+
+/* Listen Together */
+.listening { --taupe: #c9aeff; --rose: #ff93c9; --glow: #9b68ec29; }
+:root[data-theme=light] .listening { --taupe: #67439e; --rose: #ab2669; --glow: #ad8bea30; }
+.listening h1 { overflow-wrap: anywhere; text-wrap: balance; }
+@media (forced-colors: none) {
+  .listening h1 em {
+    background: linear-gradient(115deg, var(--taupe), var(--rose));
+    background-clip: text;
+    color: transparent;
+  }
+}
+.listening .dedicated { background: linear-gradient(130deg, var(--glow), transparent 65%), var(--surface); }
+.listening .room-join-panel form { flex-direction: column; }
+.listening .codebox { flex: auto; min-height: 46px; }
+.listening .room-join-panel form input { min-height: 46px; font-size: 16px; }
+.listening .room-join-panel form .button { width: 100%; }
+.cells .filled { border-color: var(--taupe); }
+.room-service-link::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.room-service-link[data-state=available] { color: var(--ok); }
+.room-service-link[data-state=maintenance] { color: var(--warn); }
+.room-service-link:is([data-state=restarting],[data-state=unavailable]) { color: var(--danger); }
+.ticket .top { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(var(--glow), transparent); }
+.ticket-tint { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(32px); opacity: .18; z-index: -1; }
+.record.sleeve, .record.sleeve img { border-radius: 20%; }
+.record.sleeve img { width: 100%; height: 100%; padding: 0; object-fit: cover; filter: none; }
+.ticket .track { overflow-wrap: anywhere; }
+.ticket .confirm-note { color: var(--muted); font-size: 13px; }
+.invite-actions button { flex: 1 1 120px; }
+@media (max-width: 600px) {
+  .listening .dedicated { display: block; padding: 20px 14px 14px; }
+  .listening .dedicated h1 { font-size: clamp(30px, 8.7vw, 44px); }
+  .listening .room-join-panel { margin-top: 20px; padding: 14px; }
+  .ticket .code { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cells .filled { animation: room-key .2s ease-out; }
+  @keyframes room-key { from { transform: translateY(3px) scale(.94); } }
 }

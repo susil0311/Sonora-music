@@ -880,3 +880,16 @@ func TestPublicPreviewRateLimit(t *testing.T) {
 	if res.Code != 429 || res.Header().Get("Retry-After") != "60" { t.Fatalf("Expected invite preview limit, got %d", res.Code) }
 }
 
+
+func TestFullInviteWithoutTrack(t *testing.T) {
+	var page bytes.Buffer
+	data := invitePageData{IsActive: true, IsFull: true, MemberCount: 5, MaxMembers: 5}
+	if err := inviteTemplate.Execute(&page, data); err != nil {
+		t.Fatal(err)
+	}
+	body := page.String()
+	if !strings.Contains(body, "Room full") || !strings.Contains(body, "Open in Sonora") ||
+		strings.Contains(body, "pick the first song") || strings.Contains(body, "data-cover=") {
+		t.Error("Full rooms should allow reopening without prompting a new listener to join")
+	}
+}

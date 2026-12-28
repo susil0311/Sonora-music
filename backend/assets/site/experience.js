@@ -39,16 +39,17 @@
         field.setSelectionRange?.(pos, pos);
       }
     }
-    cells.hidden = false;
+    cells.hidden = clean.length > 6 || (!!field.value && !clean);
     [...cells.children].forEach((cell,i) => {
       cell.textContent = clean[i] || '';
+      cell.classList.toggle('filled', i < clean.length);
       cell.classList.toggle('next',i === clean.length);
     });
     const invalid = clean.length > 6 || (field.value && !clean);
-    if (invalid) alert.textContent = 'Paste a Sonora invite or enter just six characters.';
+    if (invalid) alert.textContent = 'That code sounds a little off. Paste a Sonora invite or enter six characters.';
     else alert.textContent = '';
     field.setAttribute('aria-invalid', String(!!invalid));
-    state.textContent = clean.length === 6 ? 'Ready to open your invite' : '';
+    state.textContent = clean.length === 6 ? 'Six characters. Ready to check the room.' : '';
   }
   const initialError = alert.textContent;
   update();

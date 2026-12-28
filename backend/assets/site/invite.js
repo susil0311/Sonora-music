@@ -2,6 +2,26 @@
   const code = document.getElementById('inviteCode');
   const status = document.getElementById('invite-status');
   if (!code || !status) return;
+  const record = document.querySelector('.record[data-cover]');
+  if (record?.dataset.cover) {
+    try {
+      const url = new URL(record.dataset.cover);
+      const hosts = ['i.ytimg.com', 'i1.ytimg.com', 'lh3.googleusercontent.com', 'yt3.googleusercontent.com', 'c.saavncdn.com'];
+      if (url.protocol === 'https:' && hosts.includes(url.host) && !url.username && !url.password) {
+        const cover = new Image();
+        cover.alt = '';
+        cover.referrerPolicy = 'no-referrer';
+        cover.onload = () => {
+          record.replaceChildren(cover);
+          record.classList.add('sleeve');
+          const tint = cover.cloneNode();
+          tint.className = 'ticket-tint';
+          record.parentElement.prepend(tint);
+        };
+        cover.src = url.href;
+      }
+    } catch { /* Keep the record for local tracks and invalid thumbnails. */ }
+  }
   const link = code.dataset.inviteUrl || location.origin + '/invite/' + encodeURIComponent(code.textContent.trim());
   async function copyText(value) {
     try { await navigator.clipboard.writeText(value); return true; }
@@ -17,7 +37,7 @@
   const copyCode = document.getElementById('copyBtn');
   copyCode.onclick = async () => {
     const copied = await copyText(code.textContent.trim());
-    status.textContent = copied ? 'Room code copied.' : 'Select the room code to copy it.';
+    status.textContent = copied ? 'Copied. Pass it on!' : 'Select the room code to copy it.';
     copyCode.focus();
   };
   const copyLink = document.getElementById('copy-link');

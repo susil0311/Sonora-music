@@ -20,12 +20,12 @@
   <link rel="preload" href="/assets/site/sonora-mark.svg?v=orbit" as="image" type="image/svg+xml">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=35">
+  <link rel="stylesheet" href="/assets/site/home.css?v=36">
   <script src="/assets/site/theme.js?v=4"></script>
-  {{if .Listen}}<script src="/assets/site/experience.js?v=9" defer></script>{{else}}<script src="/assets/site/home.js?v=30" defer></script>{{end}}
+  {{if .Listen}}<script src="/assets/site/experience.js?v=10" defer></script>{{else}}<script src="/assets/site/home.js?v=30" defer></script>{{end}}
   <noscript><link rel="stylesheet" href="/assets/site/no-script.css?v=3"></noscript>
 </head>
-<body id="top"{{if .Listen}}{{else}} class="music-home"{{end}}>
+<body id="top"{{if .Listen}} class="listening"{{else}} class="music-home"{{end}}>
 <a class="skip" href="#main">Skip to content</a>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
@@ -39,8 +39,8 @@
   <section id="listen" class="wrap dedicated">
     <div>
       <div class="eyebrow"><span class="dot"></span>Listen Together</div>
-      <h1>One queue,<br><em>anywhere.</em></h1>
-      <p>Enter a friend’s online room code or invite link. You’ll confirm in Sonora before joining.</p>
+      <h1>Different places.<br><em>Same playlist.</em></h1>
+      <p>Someone passed you the aux. Enter their room code or paste the invite link. You’ll confirm in Sonora before joining.</p>
     </div>
     <div class="room-join-panel">
       <h2>Join an online room</h2>
@@ -50,7 +50,7 @@
           <input id="room-code" name="code" aria-describedby="error" aria-label="Room code or invite link" placeholder="Code or link" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="2048" required>
           <div class="cells" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         </div>
-        <button class="button">Find room <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        <button class="button">Find my room <svg aria-hidden="true"><use href="#arrow"/></svg></button>
       </form>
       <div id="error" role="alert">{{if .Invalid}}Enter a six-character room code or paste an invite link.{{end}}</div>
       <div id="join-state" role="status"></div>
@@ -69,7 +69,7 @@
   <section class="wrap room-options" aria-label="Ways to listen together">
     <article>
       <h3>Start an online room</h3>
-      <p>Listen from anywhere with an online room.</p>
+      <p>One shared queue, wherever your friends are.</p>
       <ul>
         <li>Open Listen Together in Sonora and sign in.</li>
         <li>Create a room and share its invite link or six-character code.</li>
@@ -79,7 +79,7 @@
     </article>
     <article id="nearby-guide" aria-labelledby="nearby-guide-title">
       <h3 id="nearby-guide-title">Listening nearby?</h3>
-      <p>Share the same Wi-Fi or hotspot — no public room server or Google account needed.</p>
+      <p>Connect to the same Wi-Fi or hotspot. No Google account needed.</p>
       <ul>
         <li>Open <strong>Listen Together → Nearby</strong> in the Android app.</li>
         <li>Discover a room or scan its Nearby QR invitation.</li>

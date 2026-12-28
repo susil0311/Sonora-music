@@ -733,6 +733,7 @@ type invitePageData struct {
 	SafeDeepLink      template.URL
 	CurrentSongTitle  string
 	CurrentSongArtist string
+	CurrentSongArt    string
 	MemberCount       int
 	MaxMembers        int
 	HostName          string
@@ -792,7 +793,7 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 	if draining.Load() {
 		w.Header().Set("Retry-After", "15")
 		w.WriteHeader(http.StatusServiceUnavailable)
-		_ = inviteTemplate.Execute(w, invitePageData{StatusMessage: "Sonora is restarting. Try opening this invite again shortly."})
+		_ = inviteTemplate.Execute(w, invitePageData{StatusMessage: "Quick soundcheck. Sonora is restarting. Try again in a moment."})
 		return
 	}
 	if !codes.IsValid(code) {
@@ -818,10 +819,14 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 
 	currentSongTitle := ""
 	currentSongArtist := ""
+	currentSongArt := ""
 	p.Lock()
 	if p.Playback != nil && p.Playback.Track != nil {
 		currentSongTitle = p.Playback.Track.Title
 		currentSongArtist = p.Playback.Track.Artist
+		if thumb := p.Playback.Track.ThumbnailUrl; thumb != nil {
+			currentSongArt = *thumb
+		}
 	}
 	memberCount := len(p.Members)
 	maxMembers := p.MaxMembers
@@ -835,6 +840,7 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 		SafeDeepLink:      template.URL(deepLink),
 		CurrentSongTitle:  currentSongTitle,
 		CurrentSongArtist: currentSongArtist,
+		CurrentSongArt:    currentSongArt,
 		MemberCount:       memberCount,
 		MaxMembers:        maxMembers,
 		HostName:          hostName,

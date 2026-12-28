@@ -10,38 +10,38 @@
   <link rel="preload" href="/assets/site/sonora-mark.svg?v=orbit" as="image" type="image/svg+xml">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=27">
-  <script src="/assets/site/theme.js?v=3"></script>
+  <link rel="stylesheet" href="/assets/site/home.css?v=36">
+  <script src="/assets/site/theme.js?v=4"></script>
   <script src="/assets/site/invite-qr.js?v=3" defer></script>
   <title>{{if .IsActive}}Listen Together{{else}}Invite unavailable{{end}} · Sonora</title>
   <noscript><link rel="stylesheet" href="/assets/site/no-script.css?v=3"></noscript>
 </head>
-<body class="invite-page">
+<body class="invite-page listening">
 <a class="skip" href="#main">Skip to content</a>
 {{template "site-header" "listen"}}
 <main id="main" class="invite-main">
   <div class="ticket">
     <div class="top">
-      <div class="record"><img src="/assets/sonora-logo.png?v=orbit" alt=""></div>
+      <div class="record"{{if .CurrentSongTitle}} data-cover="{{.CurrentSongArt}}"{{end}}><img src="/assets/sonora-logo.png?v=orbit" alt=""></div>
       {{if .IsActive}}
       <div class="label">Listen Together · {{.MemberCount}} {{if eq .MemberCount 1}}listener{{else}}listeners{{end}}</div>
-      <h1>You’re <em>invited.</em></h1>
+      {{if .IsFull}}<h1>Packed <em>house.</em></h1>{{else}}<h1>You’re on the <em>guest list.</em></h1>{{end}}
       {{if .HostName}}<p>Hosted by <strong>{{.HostName}}</strong></p>{{end}}
       {{if .MaxMembers}}<p class="room-capacity">{{.MemberCount}} of {{.MaxMembers}} slots filled{{if .IsFull}} · Room full{{else}} · Space available{{end}}</p>{{end}}
-      {{if .IsFull}}<p class="full-note">This room is currently full. If you are already a member, you can still reopen it in Sonora. Otherwise ask the host for a slot.</p>{{end}}
+      {{if .IsFull}}<p class="full-note">Every seat is taken. Already in the room? Reopen it in Sonora. Otherwise, check back when someone leaves.</p>{{end}}
       {{if .CurrentSongTitle}}
       <div class="track">
         <div class="label">Now playing</div>
         <strong>{{.CurrentSongTitle}}</strong>
         {{with .CurrentSongArtist}}<p>{{.}}</p>{{end}}
       </div>
-      {{else}}
-      <p>Join the room and pick the next song with your friends.</p>
+      {{else if not .IsFull}}
+      <p>The aux is up for grabs. Join and pick the first song.</p>
       {{end}}
       {{else}}
       <div class="label">Listen Together</div>
       <h1>Invite <em>unavailable.</em></h1>
-      <p>{{if .StatusMessage}}{{.StatusMessage}}{{else}}{{if .Code}}This room has closed or the code wasn’t found.{{else}}This invite code is invalid.{{end}} Ask the host for a fresh link.{{end}}</p>
+      <p>{{if .StatusMessage}}{{.StatusMessage}}{{else}}{{if .Code}}The party may be over. This room has closed or the code wasn’t found.{{else}}That code sounds a little off. This invite code is invalid.{{end}} Ask the host for a fresh link.{{end}}</p>
       {{end}}
     </div>
     <div class="stub">
@@ -56,6 +56,7 @@
         <p class="qr-error" hidden>QR is unavailable for this link. Use Copy link instead.</p>
       </details>
       <a id="joinBtn" href="{{.SafeDeepLink}}" class="primary">Open in Sonora</a>
+      {{if not .IsFull}}<p class="confirm-note">Confirm in the app before joining.</p>{{end}}
       <div class="invite-actions">
         <button id="copy-link" type="button">Copy link</button>
         <button id="share-link" type="button" hidden>Share invite</button>
@@ -66,10 +67,10 @@
       {{end}}
     </div>
   </div>
-  {{if development}}<button type="button" data-coming-soon aria-live="polite" class="invite-install">Install Sonora</button>{{else}}<a class="invite-install" href="https://github.com/susil0311/Sonora-music/releases">Install Sonora</a>{{end}}
+  {{if development}}<a class="invite-install" href="/#download">Check Sonora availability</a>{{else}}<a class="invite-install" href="https://github.com/susil0311/Sonora-music/releases">Install Sonora</a>{{end}}
 </main>
 {{template "site-footer" "invite"}}
-{{if .IsActive}}<script src="/assets/site/invite.js?v=2" defer></script>{{end}}
+{{if .IsActive}}<script src="/assets/site/invite.js?v=3" defer></script>{{end}}
 {{if development}}<script src="/assets/site/availability.js?v=2" defer></script>{{end}}
 </body>
 </html>
