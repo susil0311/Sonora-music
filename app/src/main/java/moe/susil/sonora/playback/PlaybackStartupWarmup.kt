@@ -38,8 +38,7 @@ internal object PlaybackStartupWarmup {
             try {
                 // Respect source preference, files and remote playback.
                 // A fully cached song does not need any network request.
-                if (moe.susil.sonora.data.settings.AppSettings.runtimeResourcePressure.value ||
-                    ListenTogether.state.value.inParty || CastController.state.value.casting ||
+                if (ListenTogether.state.value.inParty || CastController.state.value.casting ||
                     DirectSourceGate.isActive() || SourceResolver.canSubstituteForYouTube() ||
                     AudioCache.isOffline()
                 ) return@launch
@@ -51,7 +50,14 @@ internal object PlaybackStartupWarmup {
                 ) return@launch
                 // Share the exact playback resolve. Never wait on this job from
                 // the controller; if it fails, normal playback handles the error.
-                withTimeoutOrNull(15_000L) { StreamResolver.resolve(song.videoId) }
+                withTimeoutOrNull(15_000L) {
+                    // Under pressure still overlap the selected track, but keep normal network pacing.
+                    if (moe.susil.sonora.data.settings.AppSettings.runtimeResourcePressure.value) {
+                        StreamResolver.resolve(song.videoId)
+                    } else {
+                        StreamResolver.warmSelectedTrack(song.videoId)
+                    }
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: LinkageError) {

@@ -295,7 +295,16 @@ object StreamResolver {
     suspend fun resolve(videoId: String): String = resolveStream(videoId).url
 
     /** The same playback rendition with the format selected by the resolver. */
-    suspend fun resolveStream(videoId: String): Stream {
+    suspend fun resolveStream(videoId: String): Stream = resolveStream(videoId, HedgeMode.ADAPTIVE)
+
+    /** Share the normal cache and in-flight request, prioritising only an explicit play tap. */
+    suspend fun warmSelectedTrack(videoId: String) {
+        resolveStream(videoId, HedgeMode.SELECTED)
+    }
+
+    private enum class HedgeMode { STANDARD, ADAPTIVE, SELECTED }
+
+    private suspend fun resolveStream(videoId: String, mode: HedgeMode): Stream {
         init
 
         val key = synchronized(resolutionLock) {
@@ -308,7 +317,7 @@ object StreamResolver {
         // See [rememberUnplayable] for why this is the fix for "stuck loading".
         unplayableReason(videoId)?.let { throw PermanentlyUnplayableException(it) }
 
-        return coalescedResolve(key)
+        return coalescedResolve(key, mode)
     }
 
     /** Bound the per-track normalization memo during long-running playback sessions. */
@@ -395,7 +404,7 @@ object StreamResolver {
     private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val resolvePool = SharedStreamResolve<ResolutionKey, Stream>(resolverScope)
 
-    private suspend fun coalescedResolve(key: ResolutionKey): Stream =
+    private suspend fun coalescedResolve(key: ResolutionKey, mode: HedgeMode): Stream =
         resolvePool.await(key, TrackLog.about(key.videoId)) {
             val videoId = key.videoId
             // A previous resolve may have finished just before registration.
@@ -404,7 +413,7 @@ object StreamResolver {
                     recent[videoId]
                 } else null
             }
-            cached ?: resolveUncached(videoId).also { stream ->
+            cached ?: resolveUncached(videoId, mode).also { stream ->
                 currentCoroutineContext().ensureActive()
                 synchronized(resolutionLock) {
                     // A speculative resolve started under an old quality or
@@ -418,10 +427,10 @@ object StreamResolver {
             }
         }
 
-    private suspend fun resolveUncached(videoId: String): Stream {
+    private suspend fun resolveUncached(videoId: String, mode: HedgeMode): Stream {
         val resolveStart = MonotonicClock.nowMs()
         val stream = try {
-            timed("$videoId InnerTubeX") { innerTubeXStreamAllowingUploads(videoId, adaptiveHedge = true) }
+            timed("$videoId InnerTubeX") { innerTubeXStreamAllowingUploads(videoId, hedgeMode = mode) }
                 ?.let { found ->
                     // A live broadcast's adaptive URL is one window of a stream
                     // that keeps growing: it plays the few seconds that exist
@@ -497,7 +506,7 @@ object StreamResolver {
         uploaded: Boolean = false,
         escalateToUpload: Boolean = true,
         playRefusedUpload: Boolean = false,
-        adaptiveHedge: Boolean = false,
+        hedgeMode: HedgeMode = HedgeMode.STANDARD,
     ): Stream? {
         val skip = mutableSetOf<String>()
         // Clients asked by name in this resolve: visionOS, once it has been.
@@ -518,7 +527,7 @@ object StreamResolver {
                 // The retry an IPv4 trial makes asks the same way again.
                 val probed = when {
                     attempt == 0 && ipv4Trial == null && !uploaded ->
-                        hedgedAsk(videoId, maxKbps, skip, requireM4a, named, adaptiveHedge)
+                        hedgedAsk(videoId, maxKbps, skip, requireM4a, named, hedgeMode)
                     attempt >= 1 && ipv4Trial == null && visionOsDue() -> {
                         named += VISIONOS
                         TrackLog.d(TAG, "$videoId: asking visionOS by name")
@@ -649,7 +658,7 @@ object StreamResolver {
         skip: Set<String>,
         requireM4a: Boolean,
         named: MutableSet<String>,
-        adaptiveHedge: Boolean,
+        hedgeMode: HedgeMode,
     ): Probed? {
         val primary = resolverScope.async(TrackLog.about(videoId)) {
             askAndProbe(videoId, maxKbps, skip, requireM4a, uploaded = false)
@@ -658,10 +667,12 @@ object StreamResolver {
         // Never change the primary client or accelerate the named fallback
         // for Premium, downloads, low-bitrate requests or known uploads.
         val visionOs = skip.none(::isVisionOs)
-        val learn = adaptiveHedge && visionOs && !requireM4a && !premiumAudio() && maxKbps > 64
-        val hedgeDelay = if (learn && fastVisionOs.isRecent(MonotonicClock.nowMs())) {
-            FAST_HEDGE_DELAY_MS
-        } else HEDGE_DELAY_MS
+        val learn = hedgeMode != HedgeMode.STANDARD && visionOs && !requireM4a && !premiumAudio() && maxKbps > 64
+        val hedgeDelay = when {
+            learn && hedgeMode == HedgeMode.SELECTED -> SELECTED_HEDGE_DELAY_MS
+            learn && fastVisionOs.isRecent(MonotonicClock.nowMs()) -> FAST_HEDGE_DELAY_MS
+            else -> HEDGE_DELAY_MS
+        }
         try {
             if (withTimeoutOrNull(hedgeDelay) { primary.join() } != null) return primary.await()
             // visionOS by name: anonymous, past InnerTubeX's rules for which
@@ -747,7 +758,7 @@ object StreamResolver {
         videoId: String,
         maxKbps: Int = maxKbps(),
         requireM4a: Boolean = false,
-        adaptiveHedge: Boolean = false,
+        hedgeMode: HedgeMode = HedgeMode.STANDARD,
     ): Stream? {
         val known = UploadedTracks.contains(videoId)
         if (known) {
@@ -756,7 +767,7 @@ object StreamResolver {
             TrackLog.w(TAG, "$videoId is marked as an upload but did not resolve as one; trying an ordinary ask")
             return innerTubeXStream(videoId, maxKbps, requireM4a, uploaded = false, escalateToUpload = false)
         }
-        return innerTubeXStream(videoId, maxKbps, requireM4a, adaptiveHedge = adaptiveHedge)
+        return innerTubeXStream(videoId, maxKbps, requireM4a, hedgeMode = hedgeMode)
     }
 
     /** The headers a media fetch for [url] must carry to match whoever minted it. */
@@ -772,6 +783,7 @@ object StreamResolver {
      * something, a slow client or a slow connection.
      */
     private const val HEDGE_DELAY_MS = 1_500L
+    private const val SELECTED_HEDGE_DELAY_MS = 650L
     private const val FAST_HEDGE_DELAY_MS = 1_000L
     private val fastVisionOs = FastHedgeHint()
 

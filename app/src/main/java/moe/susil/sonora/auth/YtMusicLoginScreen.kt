@@ -51,17 +51,20 @@ private fun isMusicPage(url: String?): Boolean {
 private const val MUSIC_LAYOUT = """
 (function() {
     if (location.origin !== 'https://music.youtube.com' || document.readyState === 'loading') return 0;
-    const bar = document.querySelector('ytmusic-nav-bar, ytmusic-header-renderer, ytmusic-app-layout #nav-bar-background');
-    const visible = node => node && node.offsetWidth && node.offsetHeight &&
-        getComputedStyle(node).visibility === 'visible' && getComputedStyle(node).opacity !== '0';
-    if (!visible(bar) || bar.offsetWidth < document.documentElement.clientWidth * 0.5 || !bar.offsetHeight || bar.offsetHeight > 160 ||
-        !document.styleSheets.length || getComputedStyle(bar).display === 'inline') return 0;
-    const avatar = Array.from(document.querySelectorAll(
-        'ytmusic-settings-button-renderer, #avatar-btn, ytmusic-nav-bar #avatar')).some(visible);
-    if (!window.ytcfg || typeof window.ytcfg.get !== 'function') return 0;
+    // 0 = unstyled, 1 = signed out, 2 = account ready, 3 = rendered but pending.
+    const shown = selector => Array.from(document.querySelectorAll(selector)).some(node => {
+        const rect = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return rect.width > 0 && rect.height > 0 && style.visibility === 'visible' &&
+            style.opacity !== '0' && rect.bottom > 0 && rect.top < window.innerHeight;
+    });
+    if (!document.styleSheets.length) return 0;
+    const avatar = shown('#avatar-btn, ytmusic-nav-bar #avatar, ytmusic-settings-button-renderer img, ytmusic-settings-button-renderer button, ytmusic-settings-button-renderer [role="button"], ytmusic-settings-button-renderer #avatar');
+    if (!avatar && !shown('ytmusic-nav-bar, ytmusic-header-renderer, ytmusic-app-layout #content button, [role="banner"]')) return 0;
+    if (!window.ytcfg || typeof window.ytcfg.get !== 'function') return 3;
     const signedIn = window.ytcfg.get('LOGGED_IN');
     if (signedIn === false) return 1;
-    return signedIn && avatar ? 2 : 0;
+    return signedIn === true && avatar ? 2 : 3;
 })()
 """
 
@@ -135,29 +138,36 @@ fun YtMusicLoginScreen(
         val view = webView ?: return@LaunchedEffect
         if (!waiting || stalled) return@LaunchedEffect
         val token = generation
-        repeat(40) {
-            kotlinx.coroutines.delay(300)
-            if (!waiting || token != generation) return@LaunchedEffect
+        var layoutChecks = 0
+        var accountChecks = 0
+        while (if (waiting) layoutChecks < 40 else accountChecks < 30) {
+            if (waiting) layoutChecks++ else accountChecks++
+            kotlinx.coroutines.delay(if (waiting) 300L else 1_000L)
+            if (token != generation) return@LaunchedEffect
             if (isMusicPage(view.url)) {
                 val result = kotlinx.coroutines.CompletableDeferred<String?>()
                 view.evaluateJavascript(MUSIC_LAYOUT) { result.complete(it) }
                 val state = kotlinx.coroutines.withTimeoutOrNull(500L) { result.await() }
                 if (token != generation) return@LaunchedEffect
-                if (!isMusicPage(view.url)) return@repeat
-                if (state == "1" || state == "2") {
-                    val session = CookieManager.getInstance().getCookie(MUSIC_ORIGIN)
-                    if (state == "2" && (session == null || !AuthStore.hasApiSid(session))) return@repeat
-                    confirmedPage = state == "2"
+                if (!isMusicPage(view.url)) continue
+                if (state != "1" && state != "2" && state != "3") continue
+                if (waiting) {
                     view.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
                     waiting = false
                     retried = false
                     navigation("music.youtube.com", false)
-                    currentOnPageReady(confirmedPage)
+                }
+                if (state == "1") return@LaunchedEffect
+                if (state == "2") {
+                    val session = CookieManager.getInstance().getCookie(MUSIC_ORIGIN)
+                    if (session == null || !AuthStore.hasApiSid(session)) continue
+                    confirmedPage = true
+                    currentOnPageReady(true)
                     return@LaunchedEffect
                 }
             }
         }
-        if (token != generation) return@LaunchedEffect
+        if (token != generation || !waiting) return@LaunchedEffect
         if (!isMusicPage(view.url)) {
             waiting = false
             return@LaunchedEffect
@@ -250,7 +260,9 @@ fun YtMusicLoginScreen(
                             retried = false
                             stalled = false
                             generation++
-                            webView?.loadUrl("$MUSIC_ORIGIN/")
+                            webView?.let { view ->
+                                if (isMusicPage(view.url)) view.reload() else view.loadUrl("$MUSIC_ORIGIN/")
+                            }
                         }, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.retry)) }
                     } else {
                         CircularProgressIndicator()
