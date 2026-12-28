@@ -31,7 +31,7 @@ enum class VoiceLine(
     SUPPORT_REMINDER_BODY("A GitHub star helps other listeners find Sonora. The dev also accepts pizza money.\n\nTips are optional. Thanks for giving this little app a spin.", "Flowers are lovely, but a GitHub star lasts longer. It helps other listeners find Sonora.\n\nTips are optional. Thanks for listening."),
     SUPPORT_REMINDER_STAR("Star on GitHub", "Send a GitHub star"),
     SUPPORT_REMINDER_DONATE("Support the dev", "Support Sonora"),
-    SUPPORT_REMINDER_LATER("Maybe later · Snooze 7 days", "Rain check · Snooze 7 days"),
+    SUPPORT_REMINDER_LATER("Maybe later", "Another time ♡"),
     SUPPORT_REMINDER_OPTOUT("Don’t ask again"),
     ABOUT_FEED_DEVELOPER("Support Sonora", "Show Sonora some love"),
     SUPPORT_PIZZA_CTA("Chip in for pizza 🍕", "Share a slice 🍕"),

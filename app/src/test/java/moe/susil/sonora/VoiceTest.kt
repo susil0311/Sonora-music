@@ -47,7 +47,7 @@ class VoiceTest {
         for (voice in Voice.entries) {
             val later = VoiceLine.SUPPORT_REMINDER_LATER.render(voice)
             val never = VoiceLine.SUPPORT_REMINDER_OPTOUT.render(voice)
-            assertTrue("7 days" in later)
+            assertEquals(if (voice == Voice.FLIRTY) "Another time ♡" else "Maybe later", later)
             assertFalse("7 days" in never)
             assertNotEquals(later, never)
         }
