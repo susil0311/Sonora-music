@@ -2,15 +2,15 @@
 <header class="wrap site-header">
   <a class="brand" href="{{if eq . "home"}}#top{{else}}/{{end}}" aria-label="Sonora home"><img alt="" src="/assets/site/sonora-mark.svg?v=orbit" width="32" height="32">Sonora</a>
   <nav aria-label="Main" id="nav-links">
-    <a href="/#features">Explore</a>
+    <a href="/#screens">Screenshots</a>
     <a href="/listen-together"{{if eq . "listen"}} aria-current="page"{{end}}>Listen Together</a>
-    <a href="/#changelog">What’s new</a>
+    <a href="/#changelog">Changelog</a>
     <a href="/status"{{if eq . "status"}} aria-current="page"{{end}}>Status</a>
     <a href="/#download" class="nav-download">{{if development}}Releases{{else}}Download{{end}}</a>
-    {{if development}}<a class="mobile-source" href="/#tour">App tour</a>{{else}}<a class="mobile-source" href="https://github.com/susil0311/Sonora-music">GitHub</a>{{end}}
+    {{if development}}<a class="mobile-source" href="/#faq">Installation</a>{{else}}<a class="mobile-source" href="https://github.com/susil0311/Sonora-music">GitHub</a>{{end}}
   </nav>
   {{if ne . "listen"}}<a class="mobile-room" href="/listen-together">Join room</a>{{end}}
-  {{if development}}<a class="github" href="/#tour">App tour</a>{{else}}<a class="github" href="https://github.com/susil0311/Sonora-music">GitHub <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>{{end}}
+  {{if development}}<a class="github" href="/#faq">Installation</a>{{else}}<a class="github" href="https://github.com/susil0311/Sonora-music">GitHub <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>{{end}}
   <button type="button" id="theme" hidden aria-label="Use light theme" title="Change theme">☼</button>
   <button type="button" class="menu-toggle" aria-label="Menu" aria-controls="nav-links" aria-expanded="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/></svg></button>
 </header>
@@ -35,14 +35,14 @@
     <a class="brand" href="{{if eq . "home"}}#top{{else}}/{{end}}" aria-label="Sonora home"><img alt="" src="/assets/site/sonora-mark.svg?v=orbit" width="28" height="28">Sonora</a>
     <div class="footer-links">
       <a href="/#changelog">Changelog</a>
-      <a href="/#support">Support Sonora</a>
-      <a href="/#faq">FAQ</a>
+      <a href="/#screens">Screenshots</a>
+      <a href="/#faq">Installation</a>
       <a href="/status">Server status</a>
     </div>
   </div>
   <div class="notices">
     <p>Sonora is an independent project. It is not affiliated with or endorsed by YouTube, Google or Apple. Use Sonora at your own discretion. See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Service</a>.</p>
-    <p class="footer-meta"><span>Made with ❤️ by {{if development}}<button type="button" data-coming-soon aria-live="polite">Susil Kumar</button>{{else}}<a href="https://github.com/susil0311">Susil Kumar</a>{{end}}</span><span>© 2026 Sonora · GPL-3.0</span></p>
+    <p class="footer-meta"><span>Maintained by {{if development}}<button type="button" data-coming-soon aria-live="polite">Susil Kumar</button>{{else}}<a href="https://github.com/susil0311">Susil Kumar</a>{{end}}</span><span>© 2026 Sonora · GPL-3.0</span></p>
   </div>
 </footer>
 {{end}}
