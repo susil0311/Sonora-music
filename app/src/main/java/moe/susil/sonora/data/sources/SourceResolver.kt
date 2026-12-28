@@ -298,8 +298,10 @@ object SourceResolver {
         val active = SourceRegistry.activeForPlayback()
         val youtube = active.firstOrNull { it.kind == SourceKind.YOUTUBE } ?: return null
         val request = requestForNow()
-        val (source, stream) = bestAcross(rankedAbove(youtube.configId, active), target, request)
-            ?: return null
+        val (source, stream) = bestAcross(
+            rankedAbove(youtube.configId, active), target, request,
+            startupBudgetMs = AppSettings.streamSearchTimeoutMs,
+        ) ?: return null
         // Says what was found, not what the caller will do with it. This
         // line used to read "substituted" unconditionally, including for
         // streams the caller went on to refuse — which made a log of a
@@ -1163,8 +1165,10 @@ object SourceResolver {
         settleAfter: ((StreamFormat) -> Boolean)? = null,
         preferRequestedTier: Boolean = false,
         onBudgetExhausted: () -> Unit = {},
+        startupBudgetMs: Long? = null,
         accept: (MusicSource, SourceStream) -> Boolean = { _, _ -> true },
     ): Pair<MusicSource, SourceStream>? = coroutineScope {
+        val startupDeadlineNs = startupBudgetMs?.let { System.nanoTime() + it * 1_000_000L }
         val until = timeoutMs?.let { System.nanoTime() + it * 1_000_000 }
         var settledUntil: Long? = null
         val rank = sources.withIndex().associate { (index, source) -> source to index }
@@ -1183,6 +1187,7 @@ object SourceResolver {
                         checkFileLength,
                         deadlineNs = until,
                         onBudgetExhausted = onBudgetExhausted,
+                        startupDeadlineNs = startupDeadlineNs,
                     )?.let { refine(source, it) }
                     source to stream
                 }
@@ -1314,6 +1319,7 @@ object SourceResolver {
         checkFileLength: Boolean = false,
         deadlineNs: Long? = null,
         onBudgetExhausted: () -> Unit = {},
+        startupDeadlineNs: Long? = null,
     ): SourceStream? {
         var matchOn = target
         // A recording-lookup extension needs the resolved duration in its
@@ -1471,7 +1477,15 @@ object SourceResolver {
             return null
         }
 
-        for (lookup in lookupQueries(source, matchOn)) {
+        val initialMs = startupDeadlineNs?.let { remainingMs(it) }
+        for ((index, lookup) in lookupQueries(source, matchOn).withIndex()) {
+            if (source.kind == SourceKind.ADDON && startupDeadlineNs != null && initialMs != null) {
+                val left = remainingMs(startupDeadlineNs)
+                if (!allowStartupLookup(index, initialMs - left, left)) {
+                    TrackLog.d(TAG, "startup: skipping broad search for ${source.displayName} (${left}ms left)")
+                    break
+                }
+            }
             searchFailed = false
             identifiedAnswer = false
             // If a playable floor is already held, the optional retry must
@@ -1849,6 +1863,11 @@ object SourceResolver {
     // than truncating away a valid result before identity checks.
     private const val ADDON_MATCH_CANDIDATES = 25
     private const val FALLBACK_DELIVERY_MARGIN_MS = 100L
+
+    // Always try hints and the compatible plain query. Estimate the cost of
+    // broader searches from this provider alone, on the current connection.
+    internal fun allowStartupLookup(completed: Int, elapsedMs: Long, remainingMs: Long): Boolean =
+        completed < 2 || remainingMs - FALLBACK_DELIVERY_MARGIN_MS >= elapsedMs / completed
     private const val LOSSLESS_MIME_PROBE_MS = 1_200L
 
     /**

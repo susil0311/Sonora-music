@@ -36,6 +36,16 @@ import kotlin.system.measureTimeMillis
  * error, it plays a different recording under the right title.
  */
 class SourcesTest {
+    @Test
+    fun startupKeepsCompatibilityQueriesAndBudgetsBroaderSearchesPerProvider() {
+        assertTrue(SourceResolver.allowStartupLookup(0, 0L, 50L))
+        assertTrue(SourceResolver.allowStartupLookup(1, 900L, 50L))
+        assertTrue(SourceResolver.allowStartupLookup(2, 200L, 300L))
+        assertFalse(SourceResolver.allowStartupLookup(2, 800L, 300L))
+        assertTrue(SourceResolver.allowStartupLookup(3, 600L, 300L))
+        assertFalse(SourceResolver.allowStartupLookup(3, 600L, 299L))
+    }
+
 
     private companion object {
         /** What the raced fakes below all claim to hold, so the matcher accepts them. */
