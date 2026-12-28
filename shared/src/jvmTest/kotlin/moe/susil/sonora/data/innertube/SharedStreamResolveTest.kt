@@ -93,4 +93,23 @@ class SharedStreamResolveTest {
             }
         }
     }
+
+    @Test
+    fun tapPromotesExistingPrefetchWithoutStartingAnotherRequest() = runBlocking {
+        withTimeout(5_000L) {
+            val pool = SharedStreamResolve<String, String>(this)
+            val started = CompletableDeferred<Unit>()
+            val prefetch = async {
+                pool.awaitPrioritized("same", selected = false) { priority ->
+                    started.complete(Unit)
+                    priority.await()
+                    "resolved"
+                }
+            }
+            started.await()
+            val tap = pool.awaitPrioritized("same", selected = true) { error("duplicate request") }
+            assertEquals("resolved", tap)
+            assertEquals(tap, prefetch.await())
+        }
+    }
 }

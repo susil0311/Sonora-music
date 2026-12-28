@@ -176,6 +176,10 @@ object Innertube {
     @Volatile
     private var visitorDataIsSessionBound = false
 
+    private val visitorRequests = SharedStreamResolve<Pair<Long, Boolean>, String?>(
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO),
+    )
+
     /**
      * A visitor id for this session, minting one if there isn't one yet.
      *
@@ -186,6 +190,15 @@ object Innertube {
     suspend fun ensureVisitorData(refresh: Boolean = false): String? {
         val before = sessionEpoch
         if (!refresh && visitorData != null) return visitorData
+        val resolved = visitorRequests.await(before to refresh) {
+            if (sessionEpoch != before) return@await null
+            if (!refresh && visitorData != null) return@await visitorData
+            loadVisitorData(before, refresh)
+        }
+        return if (sessionEpoch == before) resolved else null
+    }
+
+    private suspend fun loadVisitorData(before: Long, refresh: Boolean): String? {
         val fresh = try {
             fetchVisitorData()
         } catch (e: CancellationException) {

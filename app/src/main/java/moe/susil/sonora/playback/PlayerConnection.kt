@@ -1139,12 +1139,13 @@ internal suspend fun MediaController.playSongs(
         val shuffled = !preserveOrder && QueueShuffle.enabled.value
         val request = withContext(Dispatchers.Default) {
             if (!playbackQueueRequests.isCurrent(token)) return@withContext null
-            val songsWithIds = songs.map { song ->
+            val songsWithIds = songs.mapIndexed { index, song ->
+                if (index % 16 == 0 && !playbackQueueRequests.isCurrent(token)) return@withContext null
                 if (song.queueEntryId == null) song.copy(queueEntryId = java.util.UUID.randomUUID().toString()) else song
             }
             val selected = startIndex.coerceIn(songsWithIds.indices)
             val order = if (shuffled) QueueShuffle.planStartingIndices(songsWithIds, selected)
-                else songsWithIds.indices.toList()
+                else null
             // Build each MediaItem once: download/file checks and metadata conversion
             // used to run twice per context row (three times for a shuffled start).
             // Index-based planning preserves duplicate song occurrences.
@@ -1161,7 +1162,7 @@ internal suspend fun MediaController.playSongs(
                         .also { canonicalItems.add(it) }
                 } else item
             }
-            val items = order.map(originalItems::get)
+            val items = order?.map(originalItems::get) ?: originalItems
             val originalOrder = if (shuffled) songsWithIds.map {
                 "${it.queueEntryId ?: it.videoId}_${it.queueTier.name}"
             } else emptyList()

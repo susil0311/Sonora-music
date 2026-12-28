@@ -1,5 +1,6 @@
 package moe.susil.sonora.data.innertube
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -9,7 +10,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 
 /** Shares an independent resolve only as long as at least one caller needs it. */
 class SharedStreamResolve<K, V>(private val scope: CoroutineScope) {
-    private class Flight<V>(val work: Deferred<V>, var waiters: Int = 1)
+    private class Flight<V>(val work: Deferred<V>, val priority: CompletableDeferred<Unit>, var waiters: Int = 1)
 
     private val lock = Any()
     private val flights = HashMap<K, Flight<V>>()
@@ -18,12 +19,21 @@ class SharedStreamResolve<K, V>(private val scope: CoroutineScope) {
         key: K,
         context: CoroutineContext = EmptyCoroutineContext,
         resolve: suspend () -> V,
+    ): V = awaitPrioritized(key, context, false) { resolve() }
+
+    /** Promote a shared request without replacing the work or losing its waiters. */
+    internal suspend fun awaitPrioritized(
+        key: K,
+        context: CoroutineContext = EmptyCoroutineContext,
+        selected: Boolean,
+        resolve: suspend (Deferred<Unit>) -> V,
     ): V {
         val flight = synchronized(lock) {
             flights[key]?.takeUnless { it.work.isCancelled }?.also { it.waiters++ }
                 ?: run {
-                    val work = scope.async(context, start = CoroutineStart.LAZY) { resolve() }
-                    val created = Flight(work)
+                    val priority = CompletableDeferred<Unit>()
+                    val work = scope.async(context, start = CoroutineStart.LAZY) { resolve(priority) }
+                    val created = Flight(work, priority)
                     flights[key] = created
                     work.invokeOnCompletion {
                         synchronized(lock) {
@@ -34,6 +44,7 @@ class SharedStreamResolve<K, V>(private val scope: CoroutineScope) {
                 }
         }
         try {
+            if (selected) flight.priority.complete(Unit)
             flight.work.start()
             return flight.work.await()
         } finally {

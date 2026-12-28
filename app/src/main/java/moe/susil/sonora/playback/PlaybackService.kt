@@ -2370,7 +2370,13 @@ class PlaybackService : MediaLibraryService() {
             // end of a `sonora://` URI and nothing below it knows which
             // track's bytes it is fetching; this is the seam where both are in
             // hand. See [StreamContainer].
+            val measureStart = reopenManifests && dataSpec.position == 0L && dataSpec.uri.scheme == "sonora"
+            val openedAt = if (measureStart) SystemClock.elapsedRealtime() else 0L
             streamResolver.resolveDataSpec(dataSpec).also { resolved ->
+                if (measureStart) {
+                    TrackLog.d("Sonora", "TIMING playback source ready: ${SystemClock.elapsedRealtime() - openedAt}ms",
+                        about = mediaIdIn(dataSpec.uri))
+                }
                 val resolvedUrl = resolved.uri.toString()
                 if (reopenManifests) {
                     val described = QualityUpgrade.forcedStream(dataSpec.uri)?.takeIf { it.url == resolvedUrl }
@@ -8422,7 +8428,12 @@ class PlaybackService : MediaLibraryService() {
         val rows = listOf(exoPlayer.currentMediaItemIndex, exoPlayer.nextMediaItemIndex)
             .filter { it in 0 until exoPlayer.mediaItemCount }
             .distinct()
-        MusicOnlyPlayback.forgetExcept(rows.map { exoPlayer.getMediaItemAt(it).mediaId }.toSet())
+        val relevant = rows.map { exoPlayer.getMediaItemAt(it).mediaId }.toSet()
+        MusicOnlyPlayback.forgetExcept(relevant)
+        // A burst of skips must not leave stale version searches competing with the current pair.
+        for (id in musicOnlyLookups.keys.toList()) {
+            if (id !in relevant) musicOnlyLookups.remove(id)?.cancel()
+        }
         for (index in rows) {
             val item = exoPlayer.getMediaItemAt(index)
             if (!MusicOnlyPlayback.wants(item)) continue
@@ -8445,9 +8456,14 @@ class PlaybackService : MediaLibraryService() {
     private fun lookUpMusicOnly(video: Song) {
         if (musicOnlyLookups[video.videoId]?.isActive == true) return
         musicOnlyLookups[video.videoId] = scope.launch {
-            val audio = withTimeoutOrNull(MusicOnlyPlayback.ANSWER_TIMEOUT_MS) {
-                resolveMusicOnly(video)
+            val started = SystemClock.elapsedRealtime()
+            val hasAddons = SourceRegistry.activeForPlayback().any { it.kind == SourceKind.ADDON }
+            val budget = if (hasAddons) MusicOnlyPlayback.ANSWER_TIMEOUT_MS else 5_000L
+            val audio = withTimeoutOrNull(budget) {
+                resolveMusicOnly(video, hasAddons)
             }
+            if (!isActive) return@launch
+            TrackLog.d("Sonora", "TIMING music-only lookup: ${SystemClock.elapsedRealtime() - started}ms", about = video.videoId)
             musicOnlyLookups.remove(video.videoId)
             if (audio == null || audio.videoId == video.videoId || audio.isVideo) {
                 TrackLog.d("Sonora", "music-only: no audio version, playing the original video", about = video.videoId)
@@ -8473,8 +8489,7 @@ class PlaybackService : MediaLibraryService() {
      * after that the YouTube row does. When YouTube has no audio version at all,
      * the addon gets the rest of the wait — it is the only replacement left.
      */
-    private suspend fun resolveMusicOnly(video: Song): Song? {
-        val hasAddons = SourceRegistry.activeForPlayback().any { it.kind == SourceKind.ADDON }
+    private suspend fun resolveMusicOnly(video: Song, hasAddons: Boolean): Song? {
         if (!hasAddons) {
             return runCatching { YtMusicRepository.resolveAudio(video) }.getOrNull()
         }

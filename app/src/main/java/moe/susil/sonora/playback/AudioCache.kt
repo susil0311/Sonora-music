@@ -1515,7 +1515,9 @@ object AudioCache {
                         fetch(next, 0, PRELOAD_BYTES)
                         // Keep the next opening on mobile data, but do not speculatively
                         // download its entire file. Recheck inside every full-file pass.
-                        if (AppSettings.meteredConnection.value == false && !SmartTrackBuffer.holdsBandwidthForCurrentTrack()) fetchWhole(next)
+                        if (!isOffline() && !AppSettings.runtimeResourcePressure.value &&
+                            AppSettings.meteredConnection.value == false &&
+                            !SmartTrackBuffer.holdsBandwidthForCurrentTrack()) fetchWhole(next)
                     }
                 }
                 launch {
@@ -1524,6 +1526,9 @@ object AudioCache {
                     if (AppSettings.meteredConnection.value != false || AppSettings.runtimeResourcePressure.value ||
                         SmartTrackBuffer.holdsBandwidthForCurrentTrack()) return@launch
                     for (id in videoIds.take(QUEUE_LOOKAHEAD + 1).drop(1)) {
+                        if (isOffline() || AppSettings.runtimeResourcePressure.value ||
+                            AppSettings.meteredConnection.value != false ||
+                            SmartTrackBuffer.holdsBandwidthForCurrentTrack()) break
                         // The immediate next URL has its own earlier warm-up.
                         if (substitutable && StreamChoice.isSubstitute(id)) continue
                         runCatching { StreamResolver.resolve(id) }
