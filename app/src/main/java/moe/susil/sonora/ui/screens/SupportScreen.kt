@@ -134,7 +134,7 @@ fun SupportScreen(
             Spacer(Modifier.height(30.dp))
 
             SupportPillCta(
-                label = stringResource(R.string.support_cta),
+                label = voiceText(VoiceLine.SUPPORT_PIZZA_CTA, stringResource(R.string.support_cta)),
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     val opened = runCatching { uriHandler.openUri(UPI_SUPPORT_URL) }.isSuccess

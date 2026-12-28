@@ -48,6 +48,11 @@ private fun isMusicPage(url: String?): Boolean {
 }
 
 // Inspect layout only on Music. Never inspect Google's credential form.
+private const val LOGIN_FLAG = """(function () {
+    const value = window.ytcfg.get('LOGGED_IN');
+    return value === true || value === 'true' || value === 1 || value === '1';
+})()"""
+
 private const val MUSIC_LAYOUT = """
 (function() {
     if (location.origin !== 'https://music.youtube.com' || document.readyState === 'loading') return 0;
@@ -59,12 +64,12 @@ private const val MUSIC_LAYOUT = """
             style.opacity !== '0' && rect.bottom > 0 && rect.top < window.innerHeight;
     });
     if (!document.styleSheets.length) return 0;
-    const avatar = shown('#avatar-btn, ytmusic-nav-bar #avatar, ytmusic-settings-button-renderer img, ytmusic-settings-button-renderer button, ytmusic-settings-button-renderer [role="button"], ytmusic-settings-button-renderer #avatar');
+    const avatar = shown('ytmusic-nav-bar ytmusic-settings-button-renderer, ytmusic-nav-bar #right-content img[src*="ggpht.com"], ytmusic-nav-bar img[src*="yt3."], ytmusic-nav-bar img[src*="googleusercontent.com"], ytmusic-settings-button-renderer #img, ytmusic-settings-button-renderer yt-img-shadow, ytmusic-nav-bar [aria-haspopup="menu"] img, ytmusic-mobile-topbar-renderer img[src*="yt3."]') ||
+        shown('#avatar-btn, ytmusic-nav-bar #avatar, ytmusic-settings-button-renderer img, ytmusic-settings-button-renderer button, ytmusic-settings-button-renderer [role="button"], ytmusic-settings-button-renderer #avatar');
     if (!avatar && !shown('ytmusic-nav-bar, ytmusic-header-renderer, ytmusic-app-layout #content button, [role="banner"]')) return 0;
     if (!window.ytcfg || typeof window.ytcfg.get !== 'function') return 3;
-    const signedIn = window.ytcfg.get('LOGGED_IN');
-    if (signedIn === false) return 1;
-    return signedIn === true && avatar ? 2 : 3;
+    if (window.ytcfg.get('LOGGED_IN') === false) return 1;
+    return $LOGIN_FLAG && avatar ? 2 : 3;
 })()
 """
 
@@ -132,11 +137,13 @@ fun YtMusicLoginScreen(
     var waiting by remember { mutableStateOf(false) }
     var stalled by remember { mutableStateOf(false) }
     var retried by remember { mutableStateOf(false) }
+    var retryProfile by remember { mutableStateOf(false) }
     var confirmedPage by remember { mutableStateOf(false) }
 
     LaunchedEffect(generation) {
         val view = webView ?: return@LaunchedEffect
-        if (!waiting || stalled) return@LaunchedEffect
+        if ((!waiting && !retryProfile) || stalled) return@LaunchedEffect
+        retryProfile = false
         val token = generation
         var layoutChecks = 0
         var accountChecks = 0
@@ -157,7 +164,7 @@ fun YtMusicLoginScreen(
                     retried = false
                     navigation("music.youtube.com", false)
                 }
-                if (state == "1") return@LaunchedEffect
+                if (state == "1") continue
                 if (state == "2") {
                     val session = CookieManager.getInstance().getCookie(MUSIC_ORIGIN)
                     if (session == null || !AuthStore.hasApiSid(session)) continue
@@ -167,7 +174,11 @@ fun YtMusicLoginScreen(
                 }
             }
         }
-        if (token != generation || !waiting) return@LaunchedEffect
+        if (token != generation) return@LaunchedEffect
+        if (!waiting) {
+            retryProfile = isMusicPage(view.url)
+            return@LaunchedEffect
+        }
         if (!isMusicPage(view.url)) {
             waiting = false
             return@LaunchedEffect
@@ -214,6 +225,7 @@ fun YtMusicLoginScreen(
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                             generation++
+                            retryProfile = false
                             confirmedPage = false
                             stalled = false
                             waiting = isMusicPage(url)
@@ -250,6 +262,14 @@ fun YtMusicLoginScreen(
                 }
             },
         )
+        if (retryProfile && !waiting && !stalled) {
+            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.profile_unavailable))
+                    Button(onClick = { generation++ }) { Text(stringResource(R.string.retry)) }
+                }
+            }
+        }
         if (waiting) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -341,7 +361,7 @@ private const val YTCFG_PROBE = """
       return (value === undefined || value === null || value === '') ? null : String(value);
     };
     return {
-      loggedIn: String(!!window.ytcfg.get('LOGGED_IN')),
+      loggedIn: String($LOGIN_FLAG),
       pageId: get('DELEGATED_SESSION_ID'),
       dataSyncId: get('DATASYNC_ID'),
       authUser: get('SESSION_INDEX'),

@@ -113,6 +113,7 @@ fun HomeDialSection(
                 }
                 Text(
                     if (artistsPage) artistsTitle else speedDialTitle,
+                    color = colors.onSurface,
                     style = if (tokens.isMaterialYou) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
                     fontWeight = if (tokens.isBrutalist) FontWeight.ExtraBold else FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth().padding(start = 2.dp, top = 12.dp, bottom = 8.dp),
@@ -243,7 +244,7 @@ private fun DialTrackCard(
         }
         val model = rememberTileArtwork(fallback ?: original)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (artist) Text(entry.item.title.take(1).uppercase(), style = MaterialTheme.typography.headlineLarge)
+            if (artist) Text(entry.item.title.take(1).uppercase(), color = colors.onSurface, style = MaterialTheme.typography.headlineLarge)
             else Icon(Icons.Rounded.MusicNote, null, tint = colors.onSurfaceVariant)
             if (model != null) AsyncImage(model = model, contentDescription = null, onError = { failed = true },
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
