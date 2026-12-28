@@ -33,4 +33,6 @@
     <string name="pass_sound_on">Mute welcome sounds</string>
     <string name="pass_sound_off">Enable welcome sounds</string>
     <string name="pass_preview">PASS FOR · %1$s</string>
+    <string name="aura_obsidian">Obsidian</string>
+    <string name="aura_silver">Silver</string>
 </resources>

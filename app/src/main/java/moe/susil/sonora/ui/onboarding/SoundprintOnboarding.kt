@@ -4,6 +4,7 @@ import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -655,6 +656,21 @@ private fun PolicyButton(label: String, action: () -> Unit, enabled: Boolean, mo
 }
 
 /** Keep the name field and optional voice preview scrollable above the keyboard. */
+// Keep the lighting outside the graphics layer used to export the pass.
+private fun Modifier.auraBackdrop(tint: Color) = drawWithCache {
+    val radius = size.width * .66f
+    val glow = Brush.radialGradient(listOf(tint.copy(alpha = .24f), Color.Transparent),
+        center = Offset(size.width / 2f, size.height / 2f), radius = radius.coerceAtLeast(1f))
+    val stroke = Stroke(.7.dp.toPx())
+    onDrawBehind {
+        drawCircle(glow, radius)
+        repeat(4) { ring ->
+            drawCircle(tint.copy(alpha = .14f - .025f * ring),
+                size.width * (.30f + .038f * ring), style = stroke)
+        }
+    }
+}
+
 @Composable
 private fun NameEditorial(
     finish: MutableState<Boolean>,
@@ -685,11 +701,40 @@ private fun NameEditorial(
                 Text(voiceText(VoiceLine.SOUNDPRINT_NAME_BODY, stringResource(R.string.soundprint_name_body)), style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             }
-            Box {
+            Box(Modifier.fillMaxWidth().auraBackdrop(accent)) {
                 AuraPass(name, portrait, reduceMotion, silverDefault = false, finish = finish)
-                Box(Modifier.align(Alignment.TopEnd).padding(end = 24.dp, top = 4.dp)) { extras() }
             }
-            TextField(
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val haptics = rememberHaptics()
+                for (silver in listOf(false, true)) {
+                    val selected = finish.value == silver
+                    val label = stringResource(if (silver) R.string.aura_silver else R.string.aura_obsidian)
+                    Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
+                        .background(if (selected) accent.copy(alpha = .12f) else colors.surfaceContainer)
+                        .border(1.dp, if (selected) accent else colors.outlineVariant, CircleShape)
+                        .selectable(selected, enabled = active, role = Role.RadioButton, onClick = {
+                            if (!selected) {
+                                finish.value = silver
+                                haptics.play(Haptic.Select)
+                            }
+                        }).padding(horizontal = 6.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(20.dp).clip(CircleShape).background(Brush.linearGradient(
+                            if (silver) listOf(Color.Gray, Color.White, Color.LightGray)
+                            else listOf(Color.Black, Color(0xFF575467), Color.Black)
+                        )), contentAlignment = Alignment.Center) {
+                            if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(15.dp),
+                                tint = if (silver) Color.Black else Color.White)
+                        }
+                        Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurface,
+                            modifier = Modifier.weight(1f, fill = false))
+                    }
+                }
+                Box { extras() }
+            }
+            OutlinedTextField(
                 value = name, onValueChange = onNameChange,
                 isError = name.isNotEmpty() && name.isBlank(),
                 modifier = Modifier.fillMaxWidth(),
@@ -701,10 +746,10 @@ private fun NameEditorial(
                 supportingText = if (name.isNotEmpty() && name.isBlank()) {
                     { Text(stringResource(R.string.echo_name_required)) }
                 } else null,
-                colors = TextFieldDefaults.colors(
-                    focusedIndicatorColor = accent, focusedLabelColor = accent, cursorColor = accent,
-                    unfocusedIndicatorColor = colors.outlineVariant,
-                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = accent, focusedLabelColor = accent, cursorColor = accent,
+                    unfocusedBorderColor = colors.outlineVariant,
+                    focusedContainerColor = colors.surfaceContainerLow, unfocusedContainerColor = colors.surfaceContainerLow,
                 ),
             )
 
@@ -786,6 +831,15 @@ private fun ReadyEditorial(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         ) {
+            val accent = LocalDesignTokens.current.brandAccent(colors.background)
+            Row(Modifier.background(accent.copy(alpha = .12f), CircleShape)
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = colors.onSurface)
+                Text(stringResource(R.string.pass_granted), style = MaterialTheme.typography.labelMedium,
+                    letterSpacing = 1.4.sp, color = colors.onSurface)
+            }
             // Never wait for a network stream to show the greeting. Its entrance
             // is immediate; the single accent lands when the cue is actually audible.
             Text(voiceText(VoiceLine.SOUNDPRINT_READY_TITLE, stringResource(R.string.soundprint_ready_title, name), name),
@@ -809,7 +863,7 @@ private fun ReadyEditorial(
                 })
             val capture = rememberGraphicsLayer()
             var assembled by remember(reduceMotion) { mutableStateOf(reduceMotion) }
-            Box {
+            Box(Modifier.fillMaxWidth().auraBackdrop(accent).padding(vertical = 16.dp)) {
                 AuraPass(name, portrait, reduceMotion, silverDefault = true, finish = finish,
                     capture = capture, onAssembled = { assembled = true }, modifier = Modifier.graphicsLayer {
                         val progress = if (reduceMotion) 1f else reveal.value
@@ -820,7 +874,10 @@ private fun ReadyEditorial(
 
                 if (!reduceMotion) AuraCelebration(Modifier.matchParentSize(), colors.primary)
             }
-            ShareAura(capture, controlsEnabled && assembled)
+            Box(Modifier.background(colors.surfaceContainer, CircleShape)
+                .border(1.dp, colors.outlineVariant, CircleShape).padding(horizontal = 14.dp)) {
+                ShareAura(capture, controlsEnabled && assembled)
+            }
             if (!musicTaste.isEmpty) ReadyTasteSummary(musicTaste, controlsEnabled, onEditTaste)
             Text(voiceText(VoiceLine.SOUNDPRINT_CARD_ONBOARDING_HINT, stringResource(R.string.soundprint_card_onboarding_hint)),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -1076,7 +1133,7 @@ internal fun AuraPass(
     val taste by MusicTastePreferences.state.collectAsStateWithLifecycle()
     val samples = remember(name, taste) { auraSamples(soundprintSamples(name.ifBlank { "Sonora" }), taste) }
 
-    val listener = name.trim().ifBlank { stringResource(R.string.pass_name_placeholder) }
+    val listener = if (name.isBlank()) stringResource(R.string.pass_wordmark) else name.trim()
     val caption = stringResource(when {
         capture != null -> R.string.pass_access
         onOpen == null -> R.string.echo_forming
@@ -1175,6 +1232,48 @@ internal fun AuraPass(
     }
 }
 
+// Local cover art for empty slots. Artist images paint over these as they load.
+private fun Modifier.previewCover(slot: Int) = drawWithCache {
+    val w = size.width
+    val h = size.height
+    val sky = Brush.verticalGradient(when (slot) {
+        0 -> listOf(Color(0xFF521956), Color(0xFFFF775E), Color(0xFFFFCB85))
+        1 -> listOf(Color(0xFF053236), Color(0xFF188281))
+        else -> listOf(Color(0xFFA994EB), Color(0xFF332364))
+    })
+    val orbit = Stroke(w * .018f)
+    onDrawBehind {
+        drawRect(sky)
+        when (slot) {
+            0 -> {
+                drawCircle(Color(0xFFFFE4A3), w * .23f, Offset(w * .55f, h * .45f))
+                repeat(5) { band ->
+                    drawLine(Color(0xFF491943), Offset(0f, h * (.52f + band * .04f)),
+                        Offset(w, h * (.52f + band * .04f)), h * (.009f + band * .004f))
+                }
+                drawCircle(Color(0xFF351336), w * .8f, Offset(w * .18f, h * 1.48f))
+                drawCircle(Color(0xFF1B1539), w * .8f, Offset(w, h * 1.38f))
+            }
+            1 -> {
+                repeat(12) { n ->
+                    drawCircle(Color(0xFFB6FFDA), w * (.09f + .047f * n),
+                        Offset(w * (.31f + .032f * n), h * .5f), style = orbit)
+                }
+                drawCircle(Color(0xFFFFB44C), .06f * w, Offset(.31f * w, .5f * h))
+            }
+            else -> {
+                repeat(9) { n ->
+                    val x = w * (n * .125f - .2f)
+                    drawLine(if (n % 2 == 0) Color(0xFF251B48) else Color(0xFFE3D8FF),
+                        Offset(x, h), Offset(x + w * .38f, 0f), w * .065f)
+                }
+                drawCircle(Color(0xFFFF564E), w * .26f, Offset(w * .5f, h * .5f))
+                drawCircle(Color(0xFF241944), w * .09f, Offset(w * .5f, h * .5f))
+            }
+        }
+    }
+}
+
 @Composable
 private fun AppearancePage(name: String, taste: MusicTaste, reduce: Boolean, active: Boolean) {
     val style by AppSettings.designStyle.collectAsStateWithLifecycle()
@@ -1196,16 +1295,16 @@ private fun AppearancePage(name: String, taste: MusicTaste, reduce: Boolean, act
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
-        Text(voiceText(VoiceLine.SETUP_APPEARANCE, stringResource(R.string.appearance)), style = editorialHeading(34, 40, FontWeight.SemiBold),
+        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+        Text(voiceText(VoiceLine.SETUP_APPEARANCE, stringResource(R.string.appearance)), style = editorialHeading(29, 34, FontWeight.SemiBold),
             textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         HorizontalPager(state = pager, userScrollEnabled = active,
-            contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 10.dp,
+            contentPadding = PaddingValues(horizontal = 6.dp), pageSpacing = 10.dp,
             modifier = Modifier.fillMaxWidth()) { index ->
             val option = styles[index]
             val brutal = option == DesignStyle.BRUTALIST
             val material = option == DesignStyle.MATERIAL_YOU
-            val shape = RoundedCornerShape(if (brutal) 0.dp else if (material) 12.dp else 18.dp)
+            val shape = RoundedCornerShape(if (brutal) 0.dp else if (material) 28.dp else 20.dp)
             val ink = if (material) colors.onSecondaryContainer else colors.onSurface
             val surface by androidx.compose.animation.animateColorAsState(
                 if (material) colors.secondaryContainer else colors.surfaceContainer,
@@ -1220,7 +1319,7 @@ private fun AppearancePage(name: String, taste: MusicTaste, reduce: Boolean, act
                     scaleY = scaleX
                     alpha = 1f - distance * .22f
                 }) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(if (library) R.string.setup_library else R.string.setup_home).let { if (brutal) it.uppercase() else it },
                             style = if (option == DesignStyle.MIDNIGHT) OnboardingType.display(26, 32, weight = FontWeight.Bold)
@@ -1236,7 +1335,7 @@ private fun AppearancePage(name: String, taste: MusicTaste, reduce: Boolean, act
                         if (library) Text(taste.artists.size.toString(), style = MaterialTheme.typography.labelLarge)
                     }
                     androidx.compose.animation.Crossfade(library,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 132.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 92.dp),
                         animationSpec = if (reduce) snap() else tween(180), label = "Preview destination") { saved ->
                         if (saved) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1271,31 +1370,22 @@ private fun AppearancePage(name: String, taste: MusicTaste, reduce: Boolean, act
                                     val artist = previewArtists.getOrNull(slot)
                                     val art = artist?.artwork ?: artist?.let { moe.susil.sonora.data.ArtistPortraits.cached(it.id) }
                                     val tile = if (material) CircleShape else RoundedCornerShape(if (brutal) 0.dp else 12.dp)
-                                    val color = when (slot) {
-                                        0 -> accent
-                                        1 -> colors.tertiary
-                                        else -> colors.secondary
-                                    }
                                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Box(Modifier.widthIn(max = 100.dp).fillMaxWidth().aspectRatio(1f)
-                                            .clip(tile).background(color)) {
-                                            Canvas(Modifier.fillMaxSize()) {
-                                                val r = size.minDimension * .42f
-                                                val point = Offset(size.width * (.32f + .18f * slot), size.height * .55f)
-                                                drawCircle(Color.Black.copy(alpha = .86f), r, point)
-                                                repeat(5) { drawCircle(Color.White.copy(alpha = .18f),
-                                                    r * (.5f + it * .1f), point, style = Stroke(1.dp.toPx())) }
-                                                drawCircle(Color.White, r * .26f, point)
-                                                drawCircle(Color.Black, r * .06f, point)
-                                            }
+                                            .clip(tile).previewCover(slot)) {
                                             if (!art.isNullOrBlank()) AsyncImage(
                                                 model = moe.susil.sonora.ui.home.rememberTileArtwork(art),
                                                 contentDescription = null, contentScale = ContentScale.Crop,
                                                 modifier = Modifier.matchParentSize())
                                         }
                                         val label = artist?.name ?: taste.languages.elementAtOrNull(slot)?.nativeLabel
-                                        if (label != null) Text(if (brutal) label.uppercase() else label,
+                                            ?: stringResource(when (slot) {
+                                                0 -> R.string.home_dial_feed
+                                                1 -> R.string.radio
+                                                else -> R.string.replay
+                                            })
+                                        Text(if (brutal) label.uppercase() else label,
                                             style = MaterialTheme.typography.labelMedium, maxLines = 1,
                                             textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
                                     }
@@ -1303,11 +1393,12 @@ private fun AppearancePage(name: String, taste: MusicTaste, reduce: Boolean, act
                             }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Row(Modifier.fillMaxWidth().background(ink.copy(alpha = .06f), shape).padding(3.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly) {
                         listOf(R.string.setup_home, R.string.setup_library).forEachIndexed { tab, label ->
                             val selected = library == (tab == 1)
                             val highlight by androidx.compose.animation.animateColorAsState(
-                                if (selected) ink.copy(alpha = .12f) else Color.Transparent,
+                                if (selected) ink else Color.Transparent,
                                 animationSpec = if (reduce) snap() else tween(160), label = "Preview tab")
                             Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(shape)
                                 .background(highlight)
@@ -1317,7 +1408,7 @@ private fun AppearancePage(name: String, taste: MusicTaste, reduce: Boolean, act
                                         haptics.play(Haptic.Select)
                                     }
                                 }), contentAlignment = Alignment.Center) {
-                                Text(stringResource(label), fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                Text(stringResource(label), color = if (selected) surface else ink, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
                             }
                         }
                     }
@@ -1327,15 +1418,17 @@ private fun AppearancePage(name: String, taste: MusicTaste, reduce: Boolean, act
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             styles.forEachIndexed { index, option ->
                 val selected = pager.currentPage == index
-                Column(Modifier.weight(1f).selectable(selected, enabled = active, role = Role.RadioButton,
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                    .background(if (selected) accent.copy(alpha = .13f) else Color.Transparent)
+                    .selectable(selected, enabled = active, role = Role.RadioButton,
                     onClick = { scope.launch {
                         if (reduce) pager.scrollToPage(index) else pager.animateScrollToPage(index)
                     } }).heightIn(min = 48.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center) {
                     Text(option.label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge,
                         color = if (selected) colors.onBackground else colors.onSurfaceVariant)
-                    Spacer(Modifier.padding(top = 6.dp).size(24.dp, 3.dp).background(
-                        if (selected) accent else Color.Transparent, CircleShape))
+                    if (selected) Box(Modifier.padding(top = 4.dp).size(18.dp, 2.dp)
+                        .background(accent, CircleShape))
                 }
             }
         }
