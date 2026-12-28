@@ -143,7 +143,7 @@ internal class OnboardingWelcomeCueController(
     private val _startedAt = MutableStateFlow<Long?>(null)
     val startedAt: StateFlow<Long?> = _startedAt.asStateFlow()
 
-    // Only an explicit unmute can request another preview after a prior start.
+    // Explicit unmute or returning to a paused card reveal can resume the saved position.
     fun replay(onMarkPlayed: () -> Unit) {
         if (activePlayer != null || pendingStart != null) return
         triggered = false

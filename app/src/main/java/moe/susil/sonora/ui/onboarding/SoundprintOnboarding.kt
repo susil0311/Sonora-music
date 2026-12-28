@@ -126,6 +126,9 @@ internal fun editorialHeading(size: Int, lineHeight: Int, weight: FontWeight) =
 
 internal enum class SoundprintPage { WELCOME, TERMS, SIGN_IN, NAME, LANGUAGES, ARTISTS, APPEARANCE, READY }
 
+internal fun SoundprintPage.canStartWelcomeCue(muted: Boolean, accepted: Boolean, completing: Boolean) =
+    this == SoundprintPage.READY && !muted && accepted && !completing
+
 internal fun SoundprintPage.previous(accepted: Boolean) = when (this) {
     SoundprintPage.WELCOME, SoundprintPage.TERMS -> SoundprintPage.WELCOME
     SoundprintPage.SIGN_IN -> if (accepted) SoundprintPage.WELCOME else SoundprintPage.TERMS
@@ -221,19 +224,34 @@ internal fun SoundprintOnboarding(
     val forward = if (androidx.compose.ui.platform.LocalLayoutDirection.current ==
         androidx.compose.ui.unit.LayoutDirection.Rtl) -1 else 1
 
-    fun startCue() {
-        if (!muted && lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
-            cue.startOnce(
-                alreadyPlayed = { AppSettings.onboardingWelcomeCuePlayed.value },
-                onMarkPlayed = AppSettings::setOnboardingWelcomeCuePlayed,
-            )
-        }
+    // The position lives in the controller, so never restore a resume request without it.
+    var resumeCue by remember(cue) { mutableStateOf(false) }
+
+    fun pauseReveal() {
+        if (cue.playbackSnapshot() != null) resumeCue = true
+        cue.mute()
     }
 
-    LaunchedEffect(page, muted, owner, cue) {
-        if (page == SoundprintPage.NAME && !muted) {
-            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                cue.prepare(AppSettings.onboardingWelcomeCuePlayed.value)
+    LaunchedEffect(page, muted, accepted, completing, owner, cue) {
+        if (completing || muted || !accepted) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            when {
+                page.canStartWelcomeCue(muted, accepted, completing) && chosen != null -> {
+                    if (resumeCue) {
+                        resumeCue = false
+                        cue.replay(AppSettings::setOnboardingWelcomeCuePlayed)
+                    } else {
+                        cue.startOnce(
+                            alreadyPlayed = { AppSettings.onboardingWelcomeCuePlayed.value },
+                            onMarkPlayed = AppSettings::setOnboardingWelcomeCuePlayed,
+                        )
+                    }
+                }
+                // Prepare without playWhenReady. Appearance also covers a cancelled
+                // preload after a background transition or a late unmute.
+                !resumeCue && (page == SoundprintPage.NAME || page == SoundprintPage.APPEARANCE) ->
+                    cue.prepare(AppSettings.onboardingWelcomeCuePlayed.value)
+                else -> Unit
             }
         }
     }
@@ -242,7 +260,8 @@ internal fun SoundprintOnboarding(
         if (completing || connecting || signInActive) return
         focus.clearFocus()
         haptics.play(Haptic.Tap)
-        if (page == SoundprintPage.LANGUAGES) cue.stop()
+        if (page == SoundprintPage.READY) pauseReveal()
+        if (page == SoundprintPage.NAME) cue.stop()
         page = page.previous(accepted)
         if (page == SoundprintPage.WELCOME) skipTerms = accepted
     }
@@ -271,6 +290,7 @@ internal fun SoundprintOnboarding(
         if (completing) {
             if (AppSettings.acceptedOnboardingTermsVersion.value != AppSettings.ONBOARDING_TERMS_VERSION ||
                 normalizeOnboardingName(name) == null) {
+                cue.stop()
                 completing = false
                 page = if (AppSettings.acceptedOnboardingTermsVersion.value != AppSettings.ONBOARDING_TERMS_VERSION)
                     SoundprintPage.TERMS else SoundprintPage.NAME
@@ -285,6 +305,7 @@ internal fun SoundprintOnboarding(
     LaunchedEffect(accepted, page) {
         if (AppSettings.acceptedOnboardingTermsVersion.value != AppSettings.ONBOARDING_TERMS_VERSION &&
             page.ordinal >= SoundprintPage.SIGN_IN.ordinal) {
+            cue.stop()
             page = SoundprintPage.TERMS
         }
     }
@@ -309,7 +330,6 @@ internal fun SoundprintOnboarding(
                 if (chosen == null || !accepted) return
                 focus.clearFocus()
                 haptics.play(Haptic.Tap)
-                startCue()
                 page = SoundprintPage.LANGUAGES
             }
             SoundprintPage.LANGUAGES -> {
@@ -383,11 +403,8 @@ internal fun SoundprintOnboarding(
                         IconButton(enabled = !completing && !signInActive, onClick = {
                             muted = !muted
                             haptics.play(Haptic.Select)
-                            if (muted) {
-                                cue.mute()
-                            } else if (page.ordinal >= SoundprintPage.LANGUAGES.ordinal && lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
-                                cue.replay(AppSettings::setOnboardingWelcomeCuePlayed)
-                            }
+                            if (muted) pauseReveal()
+                            else if (page == SoundprintPage.READY) resumeCue = true
                         }, modifier = Modifier.size(48.dp)) {
                             Icon(androidx.compose.ui.res.painterResource(if (muted) R.drawable.pass_muted else R.drawable.pass_sound),
                                 stringResource(if (muted) R.string.pass_sound_off else R.string.pass_sound_on), Modifier.size(19.dp))
@@ -460,6 +477,7 @@ internal fun SoundprintOnboarding(
                                     onEditTaste = {
                                         if (page == SoundprintPage.READY && !completing && !connecting && !signInActive) {
                                             haptics.play(Haptic.Tap)
+                                            pauseReveal()
                                             page = SoundprintPage.LANGUAGES
                                         }
                                     },

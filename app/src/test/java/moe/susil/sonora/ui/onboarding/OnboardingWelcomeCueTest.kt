@@ -9,6 +9,17 @@ import org.junit.Test
 
 class OnboardingWelcomeCueTest {
 
+    @Test
+    fun `only the final card can start or resume welcome audio`() {
+        for (page in SoundprintPage.entries) {
+            assertEquals(page == SoundprintPage.READY,
+                page.canStartWelcomeCue(muted = false, accepted = true, completing = false))
+            assertFalse(page.canStartWelcomeCue(muted = true, accepted = true, completing = false))
+            assertFalse(page.canStartWelcomeCue(muted = false, accepted = false, completing = false))
+            assertFalse(page.canStartWelcomeCue(muted = false, accepted = true, completing = true))
+        }
+    }
+
     private fun normalEnv() = WelcomeCueEnvironment(
         alreadyPlayedInSession = false,
         alreadyPlayedPersisted = false,
