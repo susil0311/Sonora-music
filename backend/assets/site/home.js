@@ -23,7 +23,7 @@ function applyReleases(releases, links) {
       count++;
       link.href = match.asset.browser_download_url;
       link.textContent = 'Download APK';
-      detail.textContent = match.release.tag_name + (match.asset.size > 0 ? ' · ' + (match.asset.size / 1048576).toFixed(1) + ' MB' : '');
+      detail.textContent = match.release.tag_name + published(match.release) + (match.asset.size > 0 ? ' · ' + (match.asset.size / 1048576).toFixed(1) + ' MB' : '');
     } else {
       link.textContent = 'View releases';
       detail.textContent = available.length ? 'Check releases for architecture-specific APKs' : 'No public APK found for this device';
@@ -32,7 +32,7 @@ function applyReleases(releases, links) {
   }
   version.textContent = count ? 'Choose your device · latest published APKs' :
     available.length ? 'Stable releases · no matching public APKs' : 'Public APK downloads coming soon';
-  hero.textContent = available.length ? 'Stable · ' + available[0].tag_name : 'Android · TV · Wear OS';
+  hero.textContent = available.length ? 'Stable · ' + available[0].tag_name + published(available[0]) : 'Android · TV · Wear OS';
   const history = document.querySelector('#release-history');
   for (const release of available.slice(0, 4)) {
     const details = document.createElement('details');
@@ -87,20 +87,111 @@ if (downloadLinks.length) {
   })();
 }
 
+
+function published(release) {
+  return release.published_at ? ' · ' + release.published_at.slice(0,10) : '';
+}
+
+function deviceHint(agent) {
+  if (/Wear OS|Android Wear/i.test(agent)) return 'watch';
+  if (/Android TV|GoogleTV|Google TV|SMART-TV|AFT\w+/i.test(agent)) return 'tv';
+  if (/Android.*Mobile/i.test(agent)) return 'phone';
+}
+const device = deviceHint(navigator.userAgent);
+if (device) {
+  const label = document.createElement('small');
+  label.className = 'device-match';
+  label.textContent = 'Suggested for this device';
+  document.querySelector('[data-device="' + device + '"] [data-platform]')?.after(label);
+}
+
+const project = document.querySelector('#project-info');
+if (project) {
+  async function metadata(path, render) {
+    const key = 'sonora-site-v1:' + path;
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(key));
+      if (cached && Date.now() - cached.at < 900000) return render(cached.data);
+    } catch {}
+    try {
+      const response = await fetch('https://api.github.com/repos/susil0311/Sonora-music' + path,
+        {credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6000)});
+      if (!response.ok) return;
+      const data = await response.json();
+      render(data);
+      sessionStorage.setItem(key, JSON.stringify({at:Date.now(),data}));
+    } catch { /* Optional project details stay hidden offline. */ }
+  }
+  metadata('', data => {
+    if (!Number.isInteger(data.stargazers_count)) return;
+    const stars = document.querySelector('#stars');
+    stars.textContent = '★ ' + data.stargazers_count.toLocaleString() + ' on GitHub';
+    stars.hidden = project.hidden = false;
+  });
+  metadata('/contributors?per_page=6', people => {
+    const authors = document.querySelector('#authors');
+    for (const person of people) {
+      if (!/^[a-z\d-]+$/i.test(person.login) || !person.avatar_url?.startsWith('https://avatars.githubusercontent.com/')) continue;
+      const link = document.createElement('a');
+      link.href = 'https://github.com/' + person.login;
+      const photo = new Image(32,32);
+      photo.alt = person.login;
+      photo.referrerPolicy = 'no-referrer';
+      photo.src = person.avatar_url;
+      link.append(photo);
+      authors.append(link);
+      authors.hidden = project.hidden = false;
+    }
+  });
+}
+
 const zoom = document.querySelector('#zoom');
 if (zoom?.showModal) {
+  const gallery = [...document.querySelectorAll('.filmstrip .shot')];
   const image = zoom.querySelector('img');
+  let index = 0;
+  function show(position) {
+    index = (position + gallery.length) % gallery.length;
+    image.src = gallery[index].href;
+    image.alt = gallery[index].querySelector('img').alt;
+    zoom.querySelector('output').textContent = image.alt + ' · ' + (index + 1) + '/' + gallery.length;
+  }
   for (const link of document.querySelectorAll('.shot')) {
     link.addEventListener('click', event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const start = gallery.findIndex(item => item.href === link.href);
+      if (start < 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      image.src = link.href;
-      image.alt = link.querySelector('img').alt;
+      show(start);
       zoom.showModal();
     });
   }
-  zoom.addEventListener('click', event => {
-    if (event.target === zoom) zoom.close();
-  });
-  zoom.addEventListener('close', () => image.removeAttribute('src'));
+  const [prev,next] = zoom.querySelectorAll('.viewer-controls button');
+  prev.onclick = () => show(index - 1);
+  next.onclick = () => show(index + 1);
+  zoom.onkeydown = event => {
+    if (event.key === 'ArrowLeft') prev.click();
+    if (event.key === 'ArrowRight') next.click();
+  };
+  let touch;
+  image.ontouchstart = e => { touch = e.touches.length === 1 ? e.touches[0] : null; };
+  image.ontouchend = e => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.clientX;
+    const dy = e.changedTouches[0].clientY - touch.clientY;
+    touch = null;
+    if (Math.abs(dx) > Math.max(48, Math.abs(dy)*1.5)) show(index + (dx < 0 ? 1 : -1));
+  };
+  zoom.onclick = e => { if (e.target === zoom) zoom.close(); };
+  zoom.onclose = () => image.removeAttribute('src');
+}
+
+const pizza = document.querySelector('#pizza');
+if (pizza) {
+  pizza.disabled = false;
+  let slices = 0;
+  pizza.onclick = () => {
+    const notes = ['One slice for the bug hunter.', 'Two slices for whoever fixed it.', 'Secret track unlocked. Extra cheese.'];
+    document.querySelector('#slice').textContent = notes[slices++ % notes.length];
+  };
+  if (new Date().getMonth() === 11) pizza.classList.add('winter');
 }

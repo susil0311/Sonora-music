@@ -712,8 +712,9 @@ p { font-size: 16px; color: var(--muted); line-height: 1.65; max-width: 48ch; }
 .filmstrip figcaption { margin-top: 18px; font-size: 14px; }
 #zoom { background: transparent; padding: 0; border: 0; max-width: 96vw; max-height: 96dvh; }
 #zoom::backdrop { background: #080609e8; }
-#zoom img { display: block; max-height: 94dvh; max-width: 95vw; }
-#zoom button { position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; background: #111d; color: white; border-radius: 50%; font-size: 26px; }
+#zoom img { display: block; max-height: calc(94dvh - 64px); max-width: 95vw; margin: auto; touch-action: pan-y pinch-zoom; }
+#zoom form button { position: absolute; right: 8px; top: 8px; }
+#zoom button { flex: none; width: 44px; height: 44px; background: #111d; color: white; border-radius: 50%; font-size: 26px; }
 body:has(#zoom[open]) { overflow: hidden; }
 .music-home .changes { margin: 0 auto; }
 #download #version { margin: 16px 0 26px; max-width: none; }
@@ -742,4 +743,48 @@ body:has(#zoom[open]) { overflow: hidden; }
 }
 @media (forced-colors: active) {
   .music-home .brand b, .introduction h1 span { color: CanvasText; }
+}
+
+:root[data-theme=amoled], :root[data-theme=amoled] body {
+  --paper: #000;
+  --surface: #090909;
+  --glass: #000;
+  background: #000;
+}
+.quick-strip {
+  display: flex;
+  gap: 28px;
+  padding-block: 18px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+  font: 12px/2 ui-monospace, monospace;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.quick-strip a::before { content: "✦"; margin-right: 12px; color: var(--taupe); }
+.quick-strip a:hover { text-decoration: underline; }
+#project-info, #authors, .viewer-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+#project-info { margin-top: 18px; gap: 20px; font-size: 14px; }
+#authors img { display: block; border-radius: 50%; }
+#authors a + a { margin-left: -14px; }
+.viewer-controls { justify-content: space-between; padding: 6px; color: white; background: #101011; flex-wrap: nowrap; }
+.viewer-controls output { font-size: 13px; text-align: center; }
+.package .device-match { color: var(--taupe); }
+#pizza { position: relative; float: right; width: min(26%, 180px); margin-left: 16px; background: transparent; }
+#pizza img { width: 100%; }
+#pizza.winter::after { content: "❄"; position: absolute; right: 10%; top: 0; color: var(--taupe); }
+.music-home .footer-links { display: grid; grid-template-columns: repeat(3, auto); font-size: 14px; }
+@media (max-width: 580px) {
+  .music-home .footer-links { grid-template-columns: repeat(2, auto); }
+  .connections h2 { font-size: 27px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .music-home, .music-home .site-header, .music-home .package { transition: background-color .25s, color .25s; }
+  .introduction h1 span { background-size: 180% 100%; animation: title-tint 4s ease-in-out alternate 2; }
+  .handsets img:nth-child(2) { animation: lift-phone 3s ease-in-out alternate 2; }
+  .quick-strip a:active::before, #pizza:active::after { display: inline-block; transform: scale(1.6) rotate(24deg); }
+  #pizza:active { transform: rotate(-5deg); }
+  @keyframes lift-phone { to { translate: 0 -8px; } }
+  @keyframes title-tint { to { background-position: 100% 0; } }
 }
