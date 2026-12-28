@@ -788,3 +788,9 @@ body:has(#zoom[open]) { overflow: hidden; }
   @keyframes lift-phone { to { translate: 0 -8px; } }
   @keyframes title-tint { to { background-position: 100% 0; } }
 }
+
+.music-home .introduction .tagline {
+  margin: 0 0 16px;
+  font-size: clamp(23px, 2.2vw, 32px);
+  line-height: 1.2;
+}
