@@ -1,42 +1,48 @@
 package moe.susil.sonora.ui.screens
 
-import java.time.Instant
-import java.time.ZoneId
+import kotlin.random.Random
 
-private const val MIN_OPEN_GAP = 30 * 60 * 1000L
-private const val DAY = 24 * 60 * 60 * 1000L
-private const val REQUIRED_ACTIVE_DAYS = 7
-private const val REQUIRED_OPENS = 10
+internal const val LISTEN_STEP_MS = 10_000L
+internal const val FIRST_REMINDER_MS = 300_000L
+internal const val QUALIFYING_LISTEN_MS = 30_000L
+private const val HOUR = 3_600_000L
+private const val WEEK = 168 * HOUR
 
-/** First ask uses active calendar days. Repeat and snooze use elapsed time across updates. */
+/** One open and three listening opportunities per window. Missed slots never stack. */
 internal data class SupportReminderPolicy(
-    val lastOpenAt: Long = 0L,
-    val opens: Int = 0,
-    val activeDays: Int = 0,
+    val playedMs: Long = 0L,
     val lastShownAt: Long = 0L,
+    val windowStart: Long = 0L,
+    val openAt: Long = 0L,
+    val listens: List<Long> = emptyList(),
+    val pending: Boolean = false,
     val snoozedAt: Long = 0L,
     val disabled: Boolean = false,
 ) {
-    fun recordOpen(now: Long, zone: ZoneId = ZoneId.systemDefault()): SupportReminderPolicy {
-        if (disabled || now <= 0L || now < lastOpenAt ||
-            (lastOpenAt > 0L && now - lastOpenAt < MIN_OPEN_GAP)
-        ) return this
-        fun date(time: Long) = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
-        val newDay = lastOpenAt == 0L || date(now).isAfter(date(lastOpenAt))
-        return copy(
-            lastOpenAt = now,
-            opens = (opens + 1).coerceAtMost(REQUIRED_OPENS),
-            activeDays = if (newDay) (activeDays + 1).coerceAtMost(REQUIRED_ACTIVE_DAYS) else activeDays,
-        )
+    private fun schedule(now: Long): SupportReminderPolicy {
+        fun next() = now + Random.nextLong(6 * HOUR, WEEK)
+        return copy(windowStart = now, openAt = next(), listens = List(3) { next() }.sorted())
     }
 
-    fun isDue(now: Long): Boolean {
-        if (disabled || now <= 0L || now < lastOpenAt) return false
-        if (snoozedAt > 0L && now - snoozedAt < 7 * DAY) return false
-        return if (lastShownAt > 0L) now - lastShownAt >= 5 * DAY
-        else opens >= REQUIRED_OPENS && activeDays >= REQUIRED_ACTIVE_DAYS
+    fun tick(): SupportReminderPolicy {
+        if (disabled || pending || lastShownAt != 0L) return this
+        val total = (playedMs + LISTEN_STEP_MS).coerceAtMost(FIRST_REMINDER_MS)
+        return copy(playedMs = total, pending = total == FIRST_REMINDER_MS)
     }
 
-    fun markShown(now: Long) = copy(lastShownAt = now, snoozedAt = 0L)
-    fun maybeLater(now: Long) = copy(snoozedAt = maxOf(now, lastShownAt))
+    fun checkSlot(now: Long, appOpen: Boolean): SupportReminderPolicy {
+        if (disabled || pending || lastShownAt == 0L || now < lastShownAt) return this
+        if (windowStart == 0L || now - windowStart >= WEEK) return schedule(now)
+        if (now - lastShownAt < 12 * HOUR || (snoozedAt > 0 && now - snoozedAt < WEEK)) return this
+        return when {
+            appOpen && openAt in 1L..now -> copy(openAt = 0, pending = true)
+            !appOpen && listens.any { it <= now } -> copy(listens = listens.filter { it > now }, pending = true)
+            else -> this
+        }
+    }
+
+    fun shown(now: Long): SupportReminderPolicy {
+        val next = if (windowStart == 0L) schedule(now) else this
+        return next.copy(pending = false, lastShownAt = now, snoozedAt = 0L)
+    }
 }

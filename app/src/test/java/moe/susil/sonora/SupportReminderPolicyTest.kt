@@ -7,57 +7,56 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SupportReminderPolicyTest {
-    private val minute = 60_000L
-    private val day = 24 * 60 * minute
-    private val start = 100 * day
-    private val zone = java.time.ZoneOffset.UTC
+    private val hour = 3_600_000L
+    private val week = 168 * hour
+    private val start = 10 * week
 
-    @Test fun freshInstallNeedsSevenActiveDaysAndTenSessions() {
+    @Test fun firstPromptRequiresThirtyCompleteListeningSteps() {
         var state = SupportReminderPolicy()
-        repeat(6) { state = state.recordOpen(start + it * day, zone) }
-        assertFalse(state.isDue(start + 20 * day))
-        repeat(4) { state = state.recordOpen(start + 5 * day + (it + 1) * 30 * minute, zone) }
-        assertEquals(10, state.opens)
-        assertEquals(6, state.activeDays)
-        assertFalse(state.isDue(start + 6 * day))
-        state = state.recordOpen(start + 6 * day, zone)
-        assertTrue(state.isDue(start + 6 * day))
+        repeat(29) { state = state.tick() }
+        assertFalse(state.pending)
+        assertFalse(state.checkSlot(start, true).pending)
+        state = state.tick()
+        assertTrue(state.pending)
+        val first = state.shown(start)
+        assertFalse(first.pending)
+        assertEquals(3, first.listens.size)
+        assertEquals(first.listens.sorted(), first.listens)
+        assertTrue((first.listens + first.openAt).all { it in (start + 6 * hour) until (start + week) })
     }
 
-    @Test fun sevenDaysAloneAreNotEnough() {
-        val state = (0..6).fold(SupportReminderPolicy()) { s, i -> s.recordOpen(start + i * day, zone) }
-        assertFalse(state.isDue(start + 7 * day))
+    private val schedule = SupportReminderPolicy(
+        lastShownAt = start, windowStart = start, openAt = start + 6 * hour,
+        listens = listOf(start + 8 * hour, start + 10 * hour, start + 48 * hour),
+    )
+
+    @Test fun minimumGapAppliesAcrossBothTriggers() {
+        val due = start + 12 * hour
+        assertFalse(schedule.checkSlot(due - 1, true).pending)
+        assertFalse(schedule.checkSlot(due - 1, false).pending)
+        val open = schedule.checkSlot(due, true)
+        assertTrue(open.pending)
+        assertEquals(0L, open.openAt)
+        val shown = open.shown(due)
+        assertFalse(shown.checkSlot(due + 12 * hour - 1, false).pending)
+        assertFalse(shown.checkSlot(due + 12 * hour, true).pending)
+        val listen = shown.checkSlot(due + 12 * hour, false)
+        assertTrue(listen.pending)
+        assertEquals(listOf(start + 48 * hour), listen.listens)
     }
 
-    @Test fun quickResumesAndClockRollbackDoNotCount() {
-        val first = SupportReminderPolicy().recordOpen(start, zone)
-        assertEquals(first, first.recordOpen(start + 29 * minute, zone))
-        assertEquals(first, first.recordOpen(start - day, zone))
-        assertEquals(2, first.recordOpen(start + 30 * minute, zone).opens)
+    @Test fun missedWindowsResetWithoutAnImmediatePrompt() {
+        val next = schedule.checkSlot(start + week, true)
+        assertEquals(start + week, next.windowStart)
+        assertFalse(next.pending)
+        assertEquals(3, next.listens.size)
+        assertFalse(schedule.copy(windowStart = 0L).checkSlot(start + hour, true).pending)
     }
 
-    @Test fun periodicReminderIsDueAtFiveDaysWithoutExtraVisitQuota() {
-        val shown = SupportReminderPolicy().markShown(start)
-        assertFalse(shown.isDue(start + 5 * day - 1))
-        assertTrue(shown.isDue(start + 5 * day))
-        assertFalse(shown.markShown(start + 5 * day).isDue(start + 6 * day))
-    }
-
-    @Test fun snoozeRunsFromTapAndThenReturnsToFiveDays() {
-        val tap = start + minute
-        val later = SupportReminderPolicy().markShown(start).maybeLater(tap)
-        val due = tap + 7 * day
-        assertFalse(later.isDue(start + 5 * day))
-        assertFalse(later.isDue(due - 1))
-        assertTrue(later.isDue(due))
-        val next = later.markShown(due)
-        assertEquals(0L, next.snoozedAt)
-        assertTrue(next.isDue(due + 5 * day))
-    }
-
-    @Test fun optOutSurvivesEveryDeadline() {
-        val off = SupportReminderPolicy(disabled = true, lastShownAt = start)
-        assertEquals(off, off.recordOpen(start + day, zone))
-        assertFalse(off.isDue(start + 100 * day))
+    @Test fun optOutAndSnoozeAreRespected() {
+        val off = schedule.copy(disabled = true)
+        assertEquals(off, off.checkSlot(start + week, true))
+        assertFalse(schedule.copy(snoozedAt = start).checkSlot(start + 60 * hour, false).pending)
+        assertEquals(schedule, schedule.checkSlot(start - 1, false))
     }
 }

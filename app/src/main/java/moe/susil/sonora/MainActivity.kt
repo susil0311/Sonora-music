@@ -7025,9 +7025,8 @@ private fun SonoraApp(
             SupportReminderHost(
                 foreground = appForeground,
                 onboardingComplete = onboardingComplete && !onboardingVisible,
-                canShow = selectedTab == TAB_HOME && route == null && detail == null &&
-                    selectedMoodGenre == null && !showNowPlaying && !player.isPlaying &&
-                    !playPauseRequested && !playPauseBusy && welcomeCueStartedAt == null &&
+                playingId = if (player.isPlaying && !welcomeHandoffInFlight) player.song?.videoId else null,
+                canShow = route != AppRoute.Support && !playPauseBusy && welcomeCueStartedAt == null &&
                     !welcomeHandoffRequested && !welcomeHandoffInFlight &&
                     !partyState.inParty && incomingJamInvite == null && webSession == null &&
                     !showUpdateDialog && privatePlaybackConfirmation == null &&
@@ -7036,7 +7035,10 @@ private fun SonoraApp(
                     offlinePlaylistTarget == null && !creatingPlaylist && !creatingOfflinePlaylist &&
                     !showSpotifyImportDialog && ringtoneTarget == null &&
                     replayStory == null && !showReplayShare,
-                onSupport = { navigator.push(AppRoute.Support) },
+                onSupport = {
+                    if (showNowPlaying) dismissPlayer()
+                    navigator.push(AppRoute.Support)
+                },
             )
 
             privatePlaybackConfirmation?.let { (roomCode, action) ->

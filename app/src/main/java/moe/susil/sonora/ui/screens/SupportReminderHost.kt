@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,33 +60,39 @@ import androidx.compose.ui.unit.sp
 
 private const val REPO_URL = "https://github.com/susil0311/Sonora-music"
 
-private fun SharedPreferences.readReminder() = SupportReminderPolicy(
-    lastOpenAt = getLong("last_open", 0L),
-    opens = getInt("open_count", 0),
-    activeDays = getInt("active_days", if (getLong("last_open", 0L) > 0L) 1 else 0),
-    // Older install prompts recorded an install ID without a display timestamp.
-    lastShownAt = getLong("last_shown", 0L).takeIf { it > 0L }
-        ?: if (contains("last_shown_install")) getLong("last_open", 0L) else 0L,
-    snoozedAt = getLong("snoozed_at", 0L),
-    disabled = getBoolean("disabled", false),
-)
+private fun SharedPreferences.readReminder(): SupportReminderPolicy {
+    val previous = getLong("last_shown", 0L).takeIf { it > 0L }
+        ?: if (contains("last_shown_install")) getLong("last_open", 0L) else 0L
+    return SupportReminderPolicy(
+        playedMs = getLong("played_ms", 0L),
+        lastShownAt = previous,
+        windowStart = getLong("window_start", 0L),
+        openAt = getLong("open_at", 0L),
+        listens = getString("listen_slots", null).orEmpty().split(',').mapNotNull { it.toLongOrNull() },
+        pending = getBoolean("pending", false),
+        snoozedAt = getLong("snoozed_at", 0L),
+        disabled = getBoolean("disabled", false),
+    )
+}
 
 private fun SharedPreferences.saveReminder(state: SupportReminderPolicy) {
-    edit().putLong("last_open", state.lastOpenAt)
+    edit().putLong("played_ms", state.playedMs)
         .putLong("last_shown", state.lastShownAt)
+        .putLong("window_start", state.windowStart)
+        .putLong("open_at", state.openAt)
+        .putString("listen_slots", state.listens.joinToString(","))
+        .putBoolean("pending", state.pending)
         .putLong("snoozed_at", state.snoozedAt)
-        .putInt("open_count", state.opens)
-        .putInt("active_days", state.activeDays)
-        .remove("last_shown_install")
         .putBoolean("disabled", state.disabled)
+        .remove("last_shown_install").remove("open_count").remove("active_days").remove("last_open")
         .apply()
 }
 
-/** A new session can wait for a safe moment on Home. */
 @Composable
 internal fun SupportReminderHost(
     foreground: Boolean,
     onboardingComplete: Boolean,
+    playingId: String?,
     canShow: Boolean,
     onSupport: () -> Unit,
 ) {
@@ -93,52 +100,53 @@ internal fun SupportReminderHost(
     val prefs = remember(context) {
         context.applicationContext.getSharedPreferences("support_reminder", android.content.Context.MODE_PRIVATE)
     }
+    var state by remember(prefs) { mutableStateOf(prefs.readReminder()) }
     var visible by remember { mutableStateOf(false) }
-    // Null until this foreground visit has been recorded. Home/navigation
-    // changes may affect when we show, but never count as additional visits.
-    var distinctVisit by remember { mutableStateOf<Boolean?>(null) }
-
-    LaunchedEffect(foreground, onboardingComplete) {
-        if (!foreground || !onboardingComplete) {
-            distinctVisit = null
-            return@LaunchedEffect
-        }
-        val before = prefs.readReminder()
-        val recorded = before.recordOpen(System.currentTimeMillis())
-        if (recorded != before) prefs.saveReminder(recorded)
-        distinctVisit = recorded != before
+    var lastCounted by remember { mutableStateOf<String?>(null) }
+    fun update(next: SupportReminderPolicy) {
+        if (next == state) return
+        state = next
+        prefs.saveReminder(next)
     }
 
-    LaunchedEffect(foreground, onboardingComplete, canShow, distinctVisit) {
-        if (!foreground || !onboardingComplete || !canShow) {
-            visible = false
-            return@LaunchedEffect
-        }
-        if (distinctVisit != true) return@LaunchedEffect
-        if (!prefs.readReminder().isDue(System.currentTimeMillis())) {
-            return@LaunchedEffect
-        }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateFlow.collectAsState()
+    val resumed = foreground && lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    LaunchedEffect(resumed, onboardingComplete, state.disabled) {
+        if (!resumed || !onboardingComplete || state.disabled) return@LaunchedEffect
+        delay(2_000L)
+        update(state.checkSlot(System.currentTimeMillis(), appOpen = true))
+    }
 
-        // Wait for startup or onboarding navigation to settle. Changes to the
-        // foreground or safe-screen state cancel this delay and defer the prompt.
-        delay(1_200)
-        val current = prefs.readReminder()
-        val shownAt = System.currentTimeMillis()
-        if (!current.isDue(shownAt)) return@LaunchedEffect
-        prefs.saveReminder(current.markShown(shownAt))
-        visible = true
+    // Changing track or pausing cancels the unfinished step. Never count onboarding audio.
+    LaunchedEffect(playingId, onboardingComplete, state.disabled) {
+        if (!onboardingComplete || playingId == null || state.disabled) return@LaunchedEffect
+        if (state.lastShownAt == 0L) {
+            while (!state.pending && state.lastShownAt == 0L) {
+                delay(LISTEN_STEP_MS)
+                update(state.tick())
+            }
+            lastCounted = playingId
+        } else if (playingId != lastCounted) {
+            delay(QUALIFYING_LISTEN_MS)
+            lastCounted = playingId
+            update(state.checkSlot(System.currentTimeMillis(), appOpen = false))
+        }
+    }
+
+    LaunchedEffect(resumed, onboardingComplete, canShow, state.pending) {
+        if (resumed && onboardingComplete && canShow && state.pending && !state.disabled) {
+            update(state.shown(System.currentTimeMillis()))
+            visible = true
+        }
     }
 
     if (visible) {
         SupportReminderSheet(
             onDismiss = { visible = false },
             onSupport = { visible = false; onSupport() },
-            onLater = {
-                prefs.saveReminder(prefs.readReminder().maybeLater(System.currentTimeMillis()))
-            },
-            onOptOut = {
-                prefs.saveReminder(prefs.readReminder().copy(disabled = true))
-            },
+            onLater = { update(state.copy(snoozedAt = System.currentTimeMillis())) },
+            onOptOut = { update(state.copy(disabled = true)) },
         )
     }
 }
