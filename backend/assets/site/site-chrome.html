@@ -1,12 +1,12 @@
 {{define "site-header"}}
 <header class="wrap site-header">
-  <a class="brand" href="{{if eq . "home"}}#top{{else}}/{{end}}" aria-label="Sonora home"><img alt="" src="/assets/site/sonora-mark.svg?v=orbit" width="32" height="32">Sonora</a>
+  <a class="brand" href="{{if eq . "home"}}#top{{else}}/{{end}}" aria-label="Sonora home"><img alt="" src="/assets/site/sonora-mark.svg?v=orbit" width="32" height="32">{{if eq . "home"}}<span>Sonora<b>Music</b></span>{{else}}Sonora{{end}}</a>
   <nav aria-label="Main" id="nav-links">
     <a href="/#features">Features</a>
     <a href="/#screens">Showcase</a>
-    <a href="/#community">Community</a>
+    <a href="/listen-together">Listen Together</a>
     <a href="/#changelog">Updates</a>
-    <a href="/privacy">Privacy</a>
+    <a href="/#community">Community</a>
     <a href="/#download" class="nav-download">{{if development}}Releases{{else}}Download{{end}}</a>
     {{if development}}<a class="mobile-source" href="/#faq">FAQ</a>{{else}}<a class="mobile-source" href="https://github.com/susil0311/Sonora-music">GitHub</a>{{end}}
   </nav>

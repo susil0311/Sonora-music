@@ -86,3 +86,21 @@ if (downloadLinks.length) {
     }
   })();
 }
+
+const zoom = document.querySelector('#zoom');
+if (zoom?.showModal) {
+  const image = zoom.querySelector('img');
+  for (const link of document.querySelectorAll('.shot')) {
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      image.src = link.href;
+      image.alt = link.querySelector('img').alt;
+      zoom.showModal();
+    });
+  }
+  zoom.addEventListener('click', event => {
+    if (event.target === zoom) zoom.close();
+  });
+  zoom.addEventListener('close', () => image.removeAttribute('src'));
+}

@@ -20,9 +20,9 @@
   <link rel="preload" href="/assets/site/sonora-mark.svg?v=orbit" as="image" type="image/svg+xml">
   <link rel="preload" href="/assets/site/plus-jakarta.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="/assets/site/fraunces-semibold-italic.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/assets/site/home.css?v=31">
+  <link rel="stylesheet" href="/assets/site/home.css?v=32">
   <script src="/assets/site/theme.js?v=3"></script>
-  {{if .Listen}}<script src="/assets/site/experience.js?v=9" defer></script>{{else}}{{if development}}{{else}}<script src="/assets/site/home.js?v=28" defer></script>{{end}}{{end}}
+  {{if .Listen}}<script src="/assets/site/experience.js?v=9" defer></script>{{else}}<script src="/assets/site/home.js?v=29" defer></script>{{end}}
   <noscript><link rel="stylesheet" href="/assets/site/no-script.css?v=3"></noscript>
 </head>
 <body id="top"{{if .Listen}}{{else}} class="music-home"{{end}}>
@@ -91,54 +91,89 @@
   {{else}}
   <section class="wrap introduction" aria-labelledby="title">
     <div>
-      <div class="eyebrow">Open source &nbsp; / &nbsp; GPL-3.0 &nbsp; / &nbsp; Android 8+</div>
-      <h1 id="title">Sonora Music<br><em>for Android.</em></h1>
-      <p>Play YouTube Music alongside the songs on your phone. Follow the lyrics, save albums for offline listening or share a queue with friends.</p>
+      <div class="eyebrow"><span class="dot"></span> Open source · GPL-3.0</div>
+      <h1 id="title">Sonora Music<br>for <span>Android.</span></h1>
+      <p>Play YouTube Music and the songs on your phone in one app. Follow the lyrics, keep your albums offline and pass the queue around with friends.</p>
       <div class="actions">
-        <a class="button primary" href="#download">{{if development}}Release status{{else}}Download{{end}} ↓</a>
-        <a class="button ghost" href="#screens">Showcase</a>
+        <a class="button primary" href="#download">↓ {{if development}}Check availability{{else}}Download for Android{{end}}</a>
+        {{if development}}<a class="button ghost" href="#screens">View screenshots</a>{{else}}<a class="button ghost" href="https://github.com/susil0311/Sonora-music">View on GitHub ↗</a>{{end}}
       </div>
-      <small id="hero-version">{{if development}}Sonora 2.0 · In development{{else}}Android · TV · Wear OS{{end}}</small>
+      <dl class="build-facts">
+        <div><dt>Release</dt><dd id="hero-version">{{if development}}2.0 · In development{{else}}GitHub releases{{end}}</dd></div>
+        <div><dt>Requires</dt><dd>Android 8+</dd></div>
+      </dl>
     </div>
     <div class="handsets" aria-hidden="true">
-      <img src="/assets/site/screen-verse.webp" alt="" width="691" height="1536">
-      <img src="/assets/site/screen-daylight.webp" alt="" width="691" height="1536" fetchpriority="high">
+      <img src="/assets/site/screen-artist.webp" alt="" loading="lazy" decoding="async">
+      <img src="/assets/site/screen-daylight.webp" alt="" fetchpriority="high" decoding="async">
+      <img src="/assets/site/screen-verse.webp" alt="" loading="lazy" decoding="async">
     </div>
   </section>
   <section class="wrap section" id="features">
-    <h2>Features</h2>
-    <div class="feature-list">
-      <article><span aria-hidden="true">01</span><h3>Home</h3><p>Pick up a recent track or start a mix from Speed Dial.</p></article>
-      <article><span aria-hidden="true">02</span><h3>Live lyrics</h3><p>Follow each line as it plays on supported tracks.</p></article>
-      <article><span aria-hidden="true">03</span><h3>Your library</h3><p>Keep local files, liked songs and downloads together.</p></article>
-      <article><span aria-hidden="true">04</span><h3>Recognition</h3><p>Identify a song nearby and save it for later.</p></article>
-      <article><span aria-hidden="true">05</span><h3>Listen Together</h3><p>Share a queue online or pair over a local network.</p></article>
-      <article><span aria-hidden="true">06</span><h3>Replay</h3><p>Look back at the artists and songs you played most.</p></article>
+    <div class="eyebrow">Features · 06 screens</div>
+    <h2>Inside Sonora.</h2>
+    <p>Tap a screenshot to see it full size.</p>
+    <article class="app-story">
+      <a class="shot" href="/assets/site/screen-daylight.webp" aria-label="Enlarge Home screenshot"><img src="/assets/site/screen-daylight.webp" alt="Home" loading="lazy" decoding="async"></a>
+      <div><span class="eyebrow">01</span><h3>Home</h3>
+        <p>Start with your recent plays, a mix made for you or a favourite from Speed Dial.</p>
+        <ul><li>Top picks</li><li>Recents</li><li>Speed Dial</li></ul>
+      </div>
+    </article>
+    <article class="app-story">
+      <a class="shot" href="/assets/site/screen-verse.webp" aria-label="Enlarge Live lyrics screenshot"><img src="/assets/site/screen-verse.webp" alt="Live lyrics" loading="lazy" decoding="async"></a>
+      <div><span class="eyebrow">02</span><h3>Live lyrics</h3>
+        <p>Follow each line as the vocals come in. The current words stand out while the rest of the song fades into the background.</p>
+        <ul><li>Synced lyrics</li><li>Word highlighting</li></ul>
+      </div>
+    </article>
+    <article class="app-story">
+      <a class="shot" href="/assets/site/screen-artist.webp" aria-label="Enlarge Artists screenshot"><img src="/assets/site/screen-artist.webp" alt="Artists" loading="lazy" decoding="async"></a>
+      <div><span class="eyebrow">03</span><h3>Artists</h3>
+        <p>Go straight from an artist’s latest release to their top songs, or shuffle their catalogue.</p>
+        <ul><li>New releases</li><li>Top songs</li><li>Shuffle</li></ul>
+      </div>
+    </article>
+    <article class="app-story">
+      <a class="shot" href="/assets/site/screen-player.webp" aria-label="Enlarge Now playing screenshot"><img src="/assets/site/screen-player.webp" alt="Now playing" loading="lazy" decoding="async"></a>
+      <div><span class="eyebrow">04</span><h3>Now playing</h3>
+        <p>See the artwork, save a favourite and check what’s next without losing your place.</p>
+        <ul><li>Playback</li><li>Queue</li><li>Favourites</li></ul>
+      </div>
+    </article>
+    <article class="app-story">
+      <a class="shot" href="/assets/site/screen-library.webp" aria-label="Enlarge Library screenshot"><img src="/assets/site/screen-library.webp" alt="Library" loading="lazy" decoding="async"></a>
+      <div><span class="eyebrow">05</span><h3>Library</h3>
+        <p>Find saved songs, playlists and local tracks together. Open your downloads when you’re offline.</p>
+        <ul><li>Playlists</li><li>Local files</li><li>Downloads</li></ul>
+      </div>
+    </article>
+    <article class="app-story">
+      <a class="shot" href="/assets/site/screen-together.webp" aria-label="Enlarge Listen Together screenshot"><img src="/assets/site/screen-together.webp" alt="Listen Together" loading="lazy" decoding="async"></a>
+      <div><span class="eyebrow">06</span><h3>Listen Together</h3>
+        <p>Share a queue with friends. Send a room code for an online session or pair nearby on the same network.</p>
+        <ul><li>Online rooms</li><li>Nearby</li></ul>
+      </div>
+    </article>
+  </section>
+  <section id="screens" class="wrap section">
+    <div class="eyebrow">Showcase</div>
+    <h2>At a glance.</h2>
+    <div class="filmstrip" role="region" aria-label="Sonora screenshots" tabindex="0">
+      <figure><a class="shot" href="/assets/site/screen-daylight.webp" aria-label="Enlarge Home screenshot"><img src="/assets/site/screen-daylight.webp" alt="Home" loading="lazy" decoding="async"></a><figcaption><span>01</span> Home</figcaption></figure>
+      <figure><a class="shot" href="/assets/site/screen-verse.webp" aria-label="Enlarge Live lyrics screenshot"><img src="/assets/site/screen-verse.webp" alt="Live lyrics" loading="lazy" decoding="async"></a><figcaption><span>02</span> Live lyrics</figcaption></figure>
+      <figure><a class="shot" href="/assets/site/screen-artist.webp" aria-label="Enlarge Artists screenshot"><img src="/assets/site/screen-artist.webp" alt="Artists" loading="lazy" decoding="async"></a><figcaption><span>03</span> Artists</figcaption></figure>
+      <figure><a class="shot" href="/assets/site/screen-player.webp" aria-label="Enlarge Now playing screenshot"><img src="/assets/site/screen-player.webp" alt="Now playing" loading="lazy" decoding="async"></a><figcaption><span>04</span> Now playing</figcaption></figure>
+      <figure><a class="shot" href="/assets/site/screen-library.webp" aria-label="Enlarge Library screenshot"><img src="/assets/site/screen-library.webp" alt="Library" loading="lazy" decoding="async"></a><figcaption><span>05</span> Library</figcaption></figure>
+      <figure><a class="shot" href="/assets/site/screen-together.webp" aria-label="Enlarge Listen Together screenshot"><img src="/assets/site/screen-together.webp" alt="Listen Together" loading="lazy" decoding="async"></a><figcaption><span>06</span> Listen Together</figcaption></figure>
     </div>
   </section>
-  <section id="screens" class="wrap section release-gallery">
-    <h2>Showcase</h2>
-    <div class="release-phones">
-      <figure>
-        <img src="/assets/site/screen-daylight.webp" alt="Personalised music picks and recent tracks" width="691" height="1536" loading="lazy" decoding="async">
-        <figcaption>Home</figcaption>
-      </figure>
-      <figure>
-        <img src="/assets/site/screen-artist.webp" alt="Artist profile with recent releases" width="691" height="1536" loading="lazy" decoding="async">
-        <figcaption>Artist</figcaption>
-      </figure>
-      <figure>
-        <img src="/assets/site/screen-verse.webp" alt="Synced lyrics in the dark theme" width="691" height="1536" loading="lazy" decoding="async">
-        <figcaption>Lyrics</figcaption>
-      </figure>
-      <figure>
-        <img src="/assets/site/screen-library.webp" alt="Saved music in the Sonora library" width="691" height="1536" loading="lazy" decoding="async">
-        <figcaption>Library</figcaption>
-      </figure>
-    </div>
-  </section>
+  <dialog id="zoom" aria-label="Full size screenshot">
+    <form method="dialog"><button aria-label="Close screenshot" autofocus>×</button></form>
+    <img alt="">
+  </dialog>
   <section class="wrap section changes" id="changelog">
-      <div><h2>Updates</h2></div>
+      <div><div class="eyebrow">Updates</div><h2>What’s new.</h2></div>
       <div>
         {{if development}}{{else}}<div id="release-history"></div>{{end}}
         {{if development}}<details open>{{else}}<details>{{end}}<summary>Sonora 2.0 · development highlights</summary>
@@ -156,7 +191,7 @@
       </div>
   </section>
   <section id="download" class="wrap section">
-    <h2>{{if development}}Download availability{{else}}Download Sonora{{end}}</h2>
+    <div class="eyebrow">Download</div><h2>Choose your device.</h2>
     <p id="version" role="status">{{if development}}Public APKs are not available yet. Device requirements are listed below.{{else}}Choose your device to view published builds on GitHub.{{end}}</p>
     <div class="packages">
       <div class="package" data-device="phone"><svg aria-hidden="true"><use href="#i-phone"/></svg><div><strong>Android phone</strong><small data-platform>Android 8.0+</small></div>
