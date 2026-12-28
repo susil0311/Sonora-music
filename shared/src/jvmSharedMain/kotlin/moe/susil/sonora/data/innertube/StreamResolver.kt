@@ -19,7 +19,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.runInterruptible
 import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -634,14 +633,9 @@ object StreamResolver {
     }
 
     /**
-     * The first ask for [videoId], hedged: when it has no playable link after
-     * [HEDGE_DELAY_MS], a second ask starts beside it, and whichever link
-     * passes its probe first is the one played.
-     *
-     * Not a race of every client from the start. That would ask YouTube for
-     * each track as five devices at once, which looks like what it is, and the
-     * fastest answer is usually the anonymous one at lower quality. Hedging
-     * costs a second ask only when the first is slow, which is when it helps.
+     * Eligible taps start two probes together. A tap joining a prefetch wakes
+     * its existing timer. Other requests retain the normal delayed fallback.
+     * Only a validated response can win.
      *
      * The second ask is visionOS by name, or InnerTubeX's anonymous clients
      * once visionOS has been refused, so the account is never seen asking for
@@ -661,34 +655,25 @@ object StreamResolver {
         priority: Deferred<Unit>?,
     ): Probed? {
         val started = MonotonicClock.nowMs()
-        val primary = resolverScope.async(TrackLog.about(videoId)) {
-            askAndProbe(videoId, maxKbps, skip, requireM4a, uploaded = false)
-        }
-        var hedge: Deferred<Probed?>? = null
-        // Never change the primary client or accelerate the named fallback
-        // for Premium, downloads, low-bitrate requests or known uploads.
         val visionOs = skip.none(::isVisionOs)
         val learn = priority != null && visionOs && !requireM4a && !premiumAudio() && maxKbps > 64
-        val hedgeDelay = when {
-            learn && fastVisionOs.isRecent(MonotonicClock.nowMs()) -> FAST_HEDGE_DELAY_MS
-            else -> HEDGE_DELAY_MS
+        val selected = learn && priority?.isCompleted == true
+        // Reserve the named fallback for the parallel request. Never mutate the
+        // caller's skip set while a losing extractor may still be winding down.
+        val snapshot = skip.toSet()
+        val primarySkip = if (selected) snapshot + VISIONOS else snapshot
+        val primary = resolverScope.async(TrackLog.about(videoId)) {
+            askAndProbe(videoId, maxKbps, primarySkip, requireM4a, uploaded = false)
         }
+        var hedge: Deferred<Probed?>? = null
         try {
-            // The deadline is relative to the original request, even for a later tap.
-            val promoted = withTimeoutOrNull(hedgeDelay) {
-                select<Boolean> {
-                    primary.onJoin { false }
-                    if (learn && priority != null) priority.onAwait { true }
-                }
-            }
-            if (promoted == true) {
-                val remaining = SELECTED_HEDGE_DELAY_MS - (MonotonicClock.nowMs() - started)
-                if (remaining > 0L) withTimeoutOrNull(remaining) { primary.join() }
+            if (!selected) {
+                val delayMs = if (learn && fastVisionOs.isRecent(started)) FAST_HEDGE_DELAY_MS else HEDGE_DELAY_MS
+                awaitPlaybackHedge(primary, if (learn) priority else null, delayMs)
             }
             if (primary.isCompleted) {
                 val first = primary.await()
-                if (first != null || !learn || priority?.isCompleted != true) return first
-                // A selected track got no candidate. Try the alternate before fallback extraction.
+                if (first?.verdict == Probe.OK || !learn || priority?.isCompleted != true) return first
             }
             // visionOS by name: anonymous, past InnerTubeX's rules for which
             // tracks it may serve. Once its link has been refused for this
@@ -701,9 +686,9 @@ object StreamResolver {
             )
             hedge = resolverScope.async(TrackLog.about(videoId)) {
                 if (visionOs) {
-                    askAndProbe(videoId, maxKbps, skip, requireM4a, uploaded = false, client = VISIONOS)
+                    askAndProbe(videoId, maxKbps, snapshot, requireM4a, uploaded = false, client = VISIONOS)
                 } else {
-                    askAndProbe(videoId, maxKbps, skip, requireM4a, uploaded = false, anonymousOnly = true)
+                    askAndProbe(videoId, maxKbps, snapshot, requireM4a, uploaded = false, anonymousOnly = true)
                 }
             }
             val pending = mutableListOf(primary, hedge)
@@ -798,7 +783,6 @@ object StreamResolver {
      * something, a slow client or a slow connection.
      */
     private const val HEDGE_DELAY_MS = 1_500L
-    private const val SELECTED_HEDGE_DELAY_MS = 650L
     private const val FAST_HEDGE_DELAY_MS = 1_000L
     private val fastVisionOs = FastHedgeHint()
 

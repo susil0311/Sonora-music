@@ -1,5 +1,19 @@
 package moe.susil.sonora.data.innertube
 
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** End the head start when playback takes over, the primary finishes or the timer expires. */
+internal suspend fun awaitPlaybackHedge(primary: Deferred<*>, priority: Deferred<Unit>?, delayMs: Long) {
+    withTimeoutOrNull(delayMs) {
+        select<Unit> {
+            primary.onJoin { Unit }
+            if (priority != null) priority.onAwait { Unit }
+        }
+    }
+}
+
 /** Short-lived evidence that the existing anonymous fallback was fast and playable. */
 internal class FastHedgeHint {
     @Volatile

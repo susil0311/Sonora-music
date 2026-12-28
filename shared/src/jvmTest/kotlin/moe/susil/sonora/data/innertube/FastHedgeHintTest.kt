@@ -1,10 +1,45 @@
 package moe.susil.sonora.data.innertube
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class FastHedgeHintTest {
+    @Test
+    fun tapReleasesPrefetchDelayWithoutCancellingThePrimary() = runBlocking {
+        withTimeout(5_000L) {
+            val primary = CompletableDeferred<Unit>()
+            val tap = CompletableDeferred<Unit>()
+            val waiting = async(start = CoroutineStart.UNDISPATCHED) {
+                awaitPlaybackHedge(primary, tap, 60_000L)
+            }
+            assertFalse(waiting.isCompleted)
+            tap.complete(Unit)
+            waiting.await()
+            assertFalse(primary.isCompleted)
+            primary.complete(Unit)
+        }
+        Unit
+    }
+
+    @Test
+    fun backgroundWaitEndsOnPrimaryCompletion() = runBlocking {
+        withTimeout(5_000L) {
+            val primary = CompletableDeferred<Unit>()
+            val waiting = async(start = CoroutineStart.UNDISPATCHED) {
+                awaitPlaybackHedge(primary, null, 60_000L)
+            }
+            assertFalse(waiting.isCompleted)
+            primary.complete(Unit)
+            waiting.await()
+        }
+    }
+
     @Test
     fun noEarlyHedgeUntilThereIsAFastSuccessfulFallback() {
         val hint = FastHedgeHint()
