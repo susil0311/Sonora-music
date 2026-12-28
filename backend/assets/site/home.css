@@ -737,8 +737,8 @@ body:has(#zoom[open]) { overflow: hidden; }
 }
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    .app-story { animation: enter-story linear both; animation-timeline: view(); animation-range: entry 0% entry 26%; }
-    @keyframes enter-story { from { opacity: .15; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+    .app-story .shot { animation: enter-story linear both; animation-timeline: view(); animation-range: entry 0% entry 32%; }
+    @keyframes enter-story { from { opacity: .4; transform: translateY(16px); } to { opacity: 1; transform: none; } }
   }
 }
 @media (forced-colors: active) {
@@ -781,6 +781,8 @@ body:has(#zoom[open]) { overflow: hidden; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .music-home, .music-home .site-header, .music-home .package { transition: background-color .25s, color .25s; }
+  .music-home .site-header .brand img { animation: logo-nod .85s ease-out; }
+  @keyframes logo-nod { 0% { transform: rotate(-16deg) scale(.9); } 60% { transform: rotate(5deg); } }
   .introduction h1 span { background-size: 180% 100%; animation: title-tint 4s ease-in-out alternate 2; }
   .handsets img:nth-child(2) { animation: lift-phone 3s ease-in-out alternate 2; }
   .quick-strip a:active::before, #pizza:active::after { display: inline-block; transform: scale(1.6) rotate(24deg); }
@@ -793,4 +795,15 @@ body:has(#zoom[open]) { overflow: hidden; }
   margin: 0 0 16px;
   font-size: clamp(23px, 2.2vw, 32px);
   line-height: 1.2;
+}
+
+.music-home .notices .signoff { color: var(--taupe); font: italic 600 19px/1.4 Fraunces, Georgia, serif; }
+.music-home .app-story p { text-wrap: pretty; max-width: 40ch; }
+@media (max-width: 680px) {
+  .music-home .app-story { gap: 24px; margin-top: 52px; }
+  .music-home .app-story h3 { margin: 8px 0; }
+  .music-home .app-story p, .music-home .connections p { font-size: 16px; line-height: 1.55; }
+  .music-home .connections h2 { text-wrap: balance; }
+  .music-home .connections .button { width: 100%; }
+  .music-home .introduction h1 { margin-bottom: 12px; }
 }
