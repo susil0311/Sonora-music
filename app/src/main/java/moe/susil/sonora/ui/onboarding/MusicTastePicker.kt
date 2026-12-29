@@ -80,6 +80,19 @@ private fun TasteHeader(title: String?, body: String) {
 internal fun MusicLanguagePicker(enabled: Boolean, modifier: Modifier = Modifier, showHeading: Boolean = true) {
     val taste by MusicTastePreferences.state.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
+    val reduce = rememberOnboardingReduceMotion() || moe.susil.sonora.data.settings.AppSettings.lightweightMotion.collectAsStateWithLifecycle().value
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
+    val suggested = remember(locale) {
+        val label = java.util.Locale.forLanguageTag(locale).getDisplayLanguage(java.util.Locale.ENGLISH)
+        MusicLanguage.entries.firstOrNull { it.label.equals(label, ignoreCase = true) }
+    }
+    val ordered = remember(taste.languages, suggested) {
+        MusicLanguage.entries.sortedBy { when {
+            it in taste.languages -> 0
+            it == suggested -> 1
+            else -> 2
+        } }
+    }
     val title = if (showHeading) voiceText(VoiceLine.TASTE_LANGUAGES_TITLE,
         stringResource(R.string.taste_languages_title)) else null
     LazyVerticalGrid(
@@ -92,8 +105,9 @@ internal fun MusicLanguagePicker(enabled: Boolean, modifier: Modifier = Modifier
         item(key = "intro", span = { GridItemSpan(maxLineSpan) }) {
             TasteHeader(title, stringResource(R.string.taste_languages_body))
         }
-        gridItems(MusicLanguage.entries, key = { it.name }) { language ->
-            LanguageTile(language, language in taste.languages, enabled) {
+        gridItems(ordered, key = { it.name }) { language ->
+            LanguageTile(language, language in taste.languages, enabled, language == suggested,
+                reduce, if (reduce) Modifier else Modifier.animateItem()) {
                 haptics.play(Haptic.Select)
                 MusicTastePreferences.toggle(language)
             }
@@ -112,16 +126,25 @@ internal fun MusicLanguagePicker(enabled: Boolean, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun LanguageTile(language: MusicLanguage, selected: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+private fun LanguageTile(language: MusicLanguage, selected: Boolean, enabled: Boolean, suggested: Boolean, reduce: Boolean, modifier: Modifier, onToggle: () -> Unit) {
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val accent = tokens.brandAccent(colors.background)
+    val tint by androidx.compose.animation.animateColorAsState(
+        if (selected) colors.primary else colors.surfaceContainerLow,
+        animationSpec = if (reduce) snap() else tween(240), label = "Language selection")
+    val halo by animateFloatAsState(if (selected) 8f else 0f,
+        animationSpec = if (reduce) snap() else tween(240), label = "Language glow")
     Surface(
+        modifier = modifier.graphicsLayer {
+            shape = tokens.cardShape
+            shadowElevation = halo.dp.toPx()
+            ambientShadowColor = colors.primary
+            spotShadowColor = colors.primary
+        },
         shape = tokens.cardShape,
-        color = if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
-        contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
-        border = BorderStroke(if (selected) tokens.borderWidth.coerceAtLeast(1.5.dp) else tokens.borderWidth,
-            if (selected) accent else colors.outlineVariant),
+        color = tint,
+        contentColor = if (selected) colors.onPrimary else colors.onSurface,
+        border = BorderStroke(1.dp, if (selected) colors.primary else colors.outlineVariant),
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 60.dp)
@@ -130,9 +153,10 @@ private fun LanguageTile(language: MusicLanguage, selected: Boolean, enabled: Bo
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(language.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                if (language.nativeLabel != language.label) Text(language.nativeLabel,
-                    style = MaterialTheme.typography.bodySmall)
+                Text(language.nativeLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (language.nativeLabel != language.label) Text(language.label, style = MaterialTheme.typography.bodySmall)
+                if (suggested && !selected) Text(stringResource(R.string.setup_device_language),
+                    style = MaterialTheme.typography.labelSmall, color = colors.primary)
             }
             if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
         }
@@ -187,7 +211,7 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
         loading = false
     }
 
-    val reduce = rememberOnboardingReduceMotion()
+    val reduce = rememberOnboardingReduceMotion() || moe.susil.sonora.data.settings.AppSettings.lightweightMotion.collectAsStateWithLifecycle().value
     val scope = rememberCoroutineScope()
     val permits = remember { Semaphore(3) }
     val gridState = rememberLazyGridState()
@@ -324,10 +348,10 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
         Column(Modifier.fillMaxSize().padding(top = 10.dp)) {
             if (!compact && showHeading) {
                 Text(voiceText(VoiceLine.TASTE_ARTISTS_TITLE,
-                    if (english) "Pick artists you like" else stringResource(R.string.taste_artists_title)),
+                    if (english) "Favourite artists" else stringResource(R.string.taste_artists_title)),
                     style = editorialHeading(34, 40, FontWeight.SemiBold), textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().semantics { heading() })
-                Text(voiceText(VoiceLine.ARTIST_PICK_HINT, stringResource(R.string.taste_artists_body),
+                Text(if (english) stringResource(R.string.setup_headphone_picks) else voiceText(VoiceLine.ARTIST_PICK_HINT, stringResource(R.string.taste_artists_body),
                     MusicTastePreferences.MAX_ARTISTS.toString()),
                     style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 16.dp))
@@ -431,17 +455,17 @@ private fun ArtistTile(artist: FavouriteArtist, selected: Boolean, enabled: Bool
     LaunchedEffect(artist.id, artist.artwork, enabled) {
         if (enabled && portrait == null) portrait = ArtistPortraits.load(artist.id)
     }
-    val scale by animateFloatAsState(if (selected) .9f else 1f,
+    val scale by animateFloatAsState(if (selected) .96f else 1f,
         animationSpec = if (reduce) snap() else spring(dampingRatio = .55f, stiffness = 420f),
         label = "artist portrait")
     val ring by androidx.compose.animation.animateColorAsState(
         if (selected) accent else Color.Transparent,
         animationSpec = if (reduce) snap() else tween(180), label = "artist selection")
-    Column(modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+    Column(modifier.padding(horizontal = 2.dp, vertical = 8.dp)
         .toggleable(selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle() }),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-            Box(Modifier.fillMaxSize().border(3.dp, ring, CircleShape).padding(6.dp)
+            Box(Modifier.fillMaxSize().border(3.dp, ring, CircleShape).padding(4.dp)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clip(CircleShape).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
                 Text(artist.name.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall,

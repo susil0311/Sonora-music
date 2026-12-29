@@ -4,6 +4,13 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.composed
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -32,16 +39,35 @@ internal val setupGradient = Brush.verticalGradient(
     .67f to Color(0xff1c0710), 1f to Color(0xff090508)
 )
 
+internal fun Modifier.setupSky(still: Boolean, finale: Boolean = false) = composed {
+    val drift = remember { Animatable(0f) }
+    val shade by animateFloatAsState(if (finale) .46f else 0f, tween(if (still) 0 else 800), label = "Listening dusk")
+    LaunchedEffect(still) {
+        if (still) drift.snapTo(0f)
+        else drift.animateTo(1f, infiniteRepeatable(tween(9700), RepeatMode.Reverse))
+    }
+    val glow = remember { Brush.radialGradient(listOf(Color(0x40ff486f), Color.Transparent)) }
+    background(setupGradient).drawBehind {
+        if (!still) {
+            val x = size.width * (drift.value - .5f)
+            translate(left = x, top = -size.height * .35f) {
+                drawRect(glow)
+            }
+        }
+        if (shade > 0f) drawRect(Color.Black, alpha = shade)
+    }
+}
+
 @Composable
 internal fun ReadyIntro(modifier: Modifier, still: Boolean, next: () -> Unit) {
     var written by rememberSaveable { mutableStateOf(false) }
     val ink = remember { Animatable(if (still || written) 1f else 0f) }
     LaunchedEffect(still) {
         if (still) ink.snapTo(1f)
-        else if (!written) ink.animateTo(1f, tween(1900, easing = LinearEasing))
+        else if (!written) ink.animateTo(1f, tween(1580, easing = LinearEasing))
         written = true
     }
-    Box(modifier.fillMaxSize().background(setupGradient).safeDrawingPadding(), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxSize().setupSky(still).safeDrawingPadding(), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(42.dp))
@@ -53,8 +79,9 @@ internal fun ReadyIntro(modifier: Modifier, still: Boolean, next: () -> Unit) {
                     fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { heading() })
             }
-            Button(next, Modifier.padding(vertical = 14.dp).fillMaxWidth().heightIn(min = 54.dp),
-                shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+            val fade by animateFloatAsState(if (written || still) 1f else 0f, tween(if (still) 0 else 320), label = "Begin")
+            Button(next, Modifier.graphicsLayer { alpha = fade }.padding(vertical = 14.dp).fillMaxWidth().heightIn(min = 54.dp),
+                enabled = written || still, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
                 Text(stringResource(R.string.taste_continue), fontWeight = FontWeight.Bold)
             }
         }
