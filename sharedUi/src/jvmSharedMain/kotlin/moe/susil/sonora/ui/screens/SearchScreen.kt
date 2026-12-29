@@ -706,7 +706,8 @@ private fun TopResultCard(
 ) {
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val cardShape = if (LocalNocturne.current) RoundedCornerShape(18.dp) else tokens.cardShape
+    val isNocturne = LocalNocturne.current
+    val cardShape = if (isNocturne) RoundedCornerShape(18.dp) else tokens.cardShape
     val thumbShape = tokens.thumbnailShape
     Column(
         modifier = modifier
@@ -735,7 +736,7 @@ private fun TopResultCard(
                 .clip(cardShape)
                 .background(if (tokens.isBrutalist) colors.surface else colors.surfaceContainerLow)
                 .then(if (tokens.isBrutalist || tokens.isMaterialYou) Modifier else Modifier.drawWithCache {
-                    val tint = if (LocalNocturne.current) Nocturne.champagne else if (isCurrent) colors.primary else colors.tertiary
+                    val tint = if (isNocturne) Nocturne.champagne else if (isCurrent) colors.primary else colors.tertiary
                     val wash = Brush.linearGradient(listOf(tint.copy(alpha = .13f), Color.Transparent))
                     onDrawBehind { drawRect(wash) }
                 })
@@ -744,7 +745,7 @@ private fun TopResultCard(
                     color = when {
                         tokens.isBrutalist -> colors.outline
                         isCurrent -> colors.primary
-                        LocalNocturne.current -> Nocturne.rim
+                        isNocturne -> Nocturne.rim
                     tokens.isMaterialYou -> Color.Transparent
                         else -> colors.outlineVariant.copy(alpha = .65f)
                     },
