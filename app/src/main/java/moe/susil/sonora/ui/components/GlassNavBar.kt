@@ -9,6 +9,9 @@
 
 package moe.susil.sonora.ui.components
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableIntStateOf
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -372,17 +375,6 @@ private fun GlassNowPlaying(
         label = "accessoryPressScale",
     )
 
-    val titleStyle = MaterialTheme.typography.titleMedium.copy(
-        fontSize = if (isInline) ACCESSORY_TITLE_SIZE else 15.sp,
-        lineHeight = if (isInline) 18.sp else 20.sp,
-        fontWeight = ACCESSORY_TITLE_WEIGHT,
-        letterSpacing = ACCESSORY_TITLE_TRACKING,
-    )
-    val artistStyle = MaterialTheme.typography.bodyMedium.copy(
-        fontSize = if (isInline) ACCESSORY_ARTIST_SIZE else 13.sp,
-        lineHeight = if (isInline) 16.sp else 18.sp,
-        letterSpacing = ACCESSORY_ARTIST_TRACKING,
-    )
     val glyphSlot = if (isInline) 44.dp else MidnightTokens.miniPlayerControlSize
     val glyphSize = if (isInline) 24.dp else EXPANDED_GLYPH_SIZE
     val artSize = if (isInline) ACCESSORY_ART_SIZE else MidnightTokens.miniPlayerArtworkSize
@@ -429,10 +421,14 @@ private fun GlassNowPlaying(
             ),
     ) {
         val compact = isInline && LocalDesignTokens.current.isBrutalist
+        val rowWidth = remember { mutableIntStateOf(0) }
+        val density = LocalDensity.current
+        val motionEnabled = animationsActive && !reduceAnimation && !lightweightMotion
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
+                .onSizeChanged { rowWidth.intValue = it.width }
                 .padding(
                     start = if (compact) 7.dp else if (isInline) 10.dp else 12.dp,
                     end = if (compact) 4.dp else if (isInline) 8.dp else 12.dp,
@@ -476,25 +472,21 @@ private fun GlassNowPlaying(
                     )
                 }
             }
-            Spacer(Modifier.width(if (compact) 6.dp else if (isInline) 8.dp else 9.dp))
+            Spacer(Modifier.width(if (compact) 6.dp else if (isInline) 8.dp else 12.dp))
             // Keep the compact title readable; the expanded card has room for
             // more prominent type. Long metadata fades at the end.
-            Column(Modifier.weight(1f)) {
-                val secondary = contentColor.copy(alpha = 0.85f)
-                ExplicitSongTitle(
-                    song = song,
-                    style = titleStyle,
-                    color = contentColor,
-                    badgeColor = secondary,
-                    fadeOverflow = true,
-                    fadeWidth = 16.dp,
-                )
-                FadingLine(
-                    fadeWidth = 16.dp,
-                    text = song.artist,
-                    style = artistStyle,
-                    color = secondary,
-                )
+            MiniTrackLines(
+                song = song, modifier = Modifier.weight(1f), primary = contentColor,
+                secondary = contentColor.copy(alpha = .78f),
+                animateChanges = motionEnabled && !isInline,
+                compact = isInline,
+            )
+            // Reserve room for long titles, video covers and larger system type.
+            val minimumWidth = with(density) {
+                (artWidth + glyphSlot * 3 + 48.dp + 108.dp * fontScale.coerceAtLeast(1f)).roundToPx()
+            }
+            if (!isInline && rowWidth.intValue >= minimumWidth) {
+                MiniPreviousControl(controlsLocked, contentColor, motionEnabled, onPrevious)
             }
             val showLoading = shouldShowPlaybackLoading(isLoading, isPlaying, allowTransportWhileLoading)
             val transportEnabled = !isLoading || allowTransportWhileLoading
@@ -579,21 +571,16 @@ private val INLINE_LIFT = 7.dp
  * these sizes — the title less so than measured, tuned by eye on device: in
  * Semibold +0.4 read loose and the cut's own spacing tight.
  */
-private val ACCESSORY_TITLE_SIZE = 13.sp
 
 /**
  * W700, which in this app's family draws the Semibold cut (see SFProDisplay):
  * Apple's accessory sets its title in Semibold, and the scale's W600 — the
  * Medium cut — read thin at 13sp.
  */
-private val ACCESSORY_TITLE_WEIGHT = FontWeight.W700
-private val ACCESSORY_TITLE_TRACKING = 0.15.sp
-private val ACCESSORY_ARTIST_SIZE = 12.sp
-private val ACCESSORY_ARTIST_TRACKING = 0.35.sp
 
 /** Compact artwork; the expanded card uses the shared 40dp size. */
 private val ACCESSORY_ART_SIZE = 32.dp
 private val ACCESSORY_ART_CORNER = MidnightTokens.thumbnailRadius * .7f
 
 /** The expanded play glyph: its triangle about Apple's 15pt tall. */
-private val EXPANDED_GLYPH_SIZE = 29.dp
+private val EXPANDED_GLYPH_SIZE = 28.dp
