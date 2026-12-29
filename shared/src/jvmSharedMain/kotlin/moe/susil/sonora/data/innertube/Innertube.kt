@@ -1208,6 +1208,39 @@ object Innertube {
      * it refuses — a playlist the account merely saved rather than owns is
      * the usual reason — so the body is checked as well as the status line.
      */
+    suspend fun editCollaboration(
+        id: String, enabled: Boolean?, token: String?, privacy: String?, vote: Int?,
+    ): String? {
+        require(id.matches(Regex("PL[A-Za-z0-9_-]{8,100}")))
+        require(privacy == null || privacy in setOf("UNLISTED", "PUBLIC"))
+        require(vote == null || vote in 1..3)
+        require(token == null || (token.isNotBlank() && enabled == null && privacy == null && vote == null))
+        val response = editPlaylist(id) {
+            if (token != null) addJsonObject {
+                put("action", "ACTION_JOIN_COLLABORATION")
+                put("joinCollaborationToken", token)
+            }
+            if (privacy != null) addJsonObject {
+                put("action", "ACTION_SET_PLAYLIST_PRIVACY")
+                put("playlistPrivacy", privacy)
+            }
+            if (enabled == true) addJsonObject {
+                put("action", "ACTION_CREATE_COLLABORATION_INVITE_LINK")
+            }
+            if (enabled == false) addJsonObject {
+                put("action", "ACTION_SET_CLOSED_TO_CONTRIBUTIONS")
+                put("closedToContributions", true)
+            }
+            if (vote != null) addJsonObject {
+                put("action", "ACTION_SET_ALLOW_ITEM_VOTE")
+                put("itemVotePermission", vote)
+            }
+        }
+        check(response["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
+        return if (enabled == true) response["collaborationInviteLink"]?.jsonPrimitive?.contentOrNull
+            ?: error("Missing invitation") else null
+    }
+
     private suspend fun editPlaylist(
         playlistId: String,
         actions: JsonArrayBuilder.() -> Unit,

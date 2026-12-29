@@ -8,6 +8,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+internal fun inviteUri(input: String, expected: String = ""): Uri? = runCatching {
+    val raw = input.trim()
+    require(raw.length in 1..4096 && raw.none { it.isWhitespace() || it == '\\' })
+    val u = Uri.parse(raw)
+    require(u.scheme == "https" && u.encodedAuthority in setOf(
+        "music.youtube.com", "www.youtube.com", "youtube.com", "m.youtube.com"))
+    require(u.encodedPath == "/playlist" && u.fragment == null)
+    val id = u.getQueryParameters("list").single()
+    require(id.matches(Regex("PL[A-Za-z0-9_-]{8,100}")) && (expected.isEmpty() || expected == id))
+    val token = u.getQueryParameters("jct").single()
+    require(token.isNotBlank() && token.none { it.isWhitespace() || it.isISOControl() })
+    u
+}.getOrNull()
+
 /** What an intent from outside the app turned out to be asking for. */
 sealed interface LinkRequest {
     /** A song, by video id — `watch?v=`, a `youtu.be` short link, a Short. */
@@ -15,6 +29,8 @@ sealed interface LinkRequest {
 
     /** An album, playlist or artist page, by browse id. */
     data class Page(val browseId: String) : LinkRequest
+
+    class Invite(val url: String) : LinkRequest
 
     /**
      * Words rather than an id: "play Blinding Lights", or a shared search URL.
@@ -132,7 +148,9 @@ object MusicLink {
             // stands in when the link names no video at all, which is how YT
             // Music writes "play this album" links.
             "watch" -> uri.getQueryParameter("v")?.let(::track) ?: playlist(list)
-            "playlist" -> playlist(list)
+            "playlist" -> if ("jct" in uri.queryParameterNames) {
+                inviteUri(uri.toString())?.let { LinkRequest.Invite(it.toString()) }
+            } else playlist(list)
             // A Short and an embed are both a bare id in the path.
             "shorts", "embed", "v" -> segments.getOrNull(1)?.let(::track)
             // `channel/UC…` is an artist; `browse/MPREb…` is a release. Both

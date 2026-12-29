@@ -814,6 +814,9 @@ object InnertubeParser {
             // is simply absent, which is what makes "remove from playlist"
             // offer itself exactly where it means something.
             setVideoId = renderer.o("playlistItemData").s("playlistSetVideoId"),
+            playlistContributor = renderer.o("contributorsAvatars").o("avatarStackViewModel")
+                .a("avatars")?.firstOrNull().o("avatarViewModel").s("accessibilityText")
+                ?.takeIf { it.isNotBlank() },
             // The row type word is the clean signal when present ("All" tab).
             // YouTube also states the kind on the play endpoint, and that is
             // the one to trust over art: a music video can carry a square

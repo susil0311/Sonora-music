@@ -44,6 +44,13 @@ import java.util.Locale
 
 /** Suspend API over Innertube. Every call returns a Result so the UI can show a real error. */
 object YtMusicRepository {
+    suspend fun editCollaboration(
+        id: String, enabled: Boolean? = null, token: String? = null,
+        privacy: String? = null, vote: Int? = null,
+    ): Result<String?> = call("playlist:collaboration") {
+        Innertube.editCollaboration(id, enabled, token, privacy, vote)
+    }
+
 
     private const val TAG = "Sonora"
     private data class ScopedKey(val identity: String?, val id: String)

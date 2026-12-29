@@ -1404,13 +1404,23 @@ private fun SonoraApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
-    var collaboration by remember(signedIn, activeAccountId, activeProfileId) {
+    var inviteMode by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var collaboration by remember {
         androidx.compose.runtime.mutableStateOf<Pair<String,String>?>(null)
     }
-    collaboration?.let { target ->
-        androidx.compose.runtime.key(activeAccountId, activeProfileId, target) {
-            moe.susil.sonora.ui.screens.CollaborationSheet(target.first, target.second,
-                create = viewModel::createForCollaboration, close = { collaboration = null })
+    if (webSession == null) collaboration?.let { target ->
+        androidx.compose.runtime.key(signedIn, activeAccountId, activeProfileId, target) {
+            moe.susil.sonora.ui.screens.CollaborationSheet(target.first, target.second, invite = target.first.isNotEmpty() && inviteMode,
+                signedIn = signedIn,
+                signIn = { webSession = WebSessionRequest(WebSessionMode.SIGN_IN) },
+                create = viewModel::createForCollaboration,
+                joined = { id, title ->
+                    collaboration = null
+                    viewModel.loadPlaylists()
+                    viewModel.loadLibrary()
+                    viewModel.openDetail("VL" + id, title, type = BrowseType.PLAYLIST)
+                },
+                close = { collaboration = null })
         }
     }
     // Keep the preview controller alive after onboarding leaves composition.
@@ -2761,6 +2771,10 @@ private fun SonoraApp(
                         QueueSource(sharedLinkLabel, PlaybackSourceType.SHARED_LINK, song.videoId),
                     )
                 }
+            }
+            is LinkRequest.Invite -> {
+                dismissPlayer()
+                collaboration = "" to request.url
             }
             is LinkRequest.Page -> {
                 dismissPlayer()
@@ -4309,7 +4323,12 @@ private fun SonoraApp(
                             DetailScreen(
                                 collaborationCard = if (signedIn && ownedPlaylists[page.browseId] == true &&
                                     page.browseId.removePrefix("VL").startsWith("PL")) {
-                                    { moe.susil.sonora.ui.screens.CollaborationCard { collaboration = page.browseId to page.title } }
+                                    {
+                                        moe.susil.sonora.ui.screens.CollaborationCard { invite ->
+                                            inviteMode = invite
+                                            collaboration = page.browseId to page.title
+                                        }
+                                    }
                                 } else null,
                                 page = page,
                                 currentSong = player.song,
@@ -4868,8 +4887,7 @@ private fun SonoraApp(
                                 onShelfItemLongPress = onBrowseLongPress,
                                 onNewPlaylist = { creatingPlaylist = true },
                                 onCollaborate = {
-                                    if (signedIn) collaboration = "" to ""
-                                    else webSession = WebSessionRequest(WebSessionMode.SIGN_IN)
+                                    collaboration = "" to ""
                                 },
                                 onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },

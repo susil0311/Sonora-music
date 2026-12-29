@@ -154,6 +154,7 @@ data class Song(
     val isPodcast: Boolean = false,
     /** Optional industry recording code supplied by a catalogue. */
     val isrc: String? = null,
+    val playlistContributor: String? = null,
 ) {
     /** Legacy derived property: true if and only if [queueTier] is [QueueTier.AUTOPLAY]. */
     val fromAutoplay: Boolean get() = queueTier == QueueTier.AUTOPLAY
