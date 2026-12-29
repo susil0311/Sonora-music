@@ -364,6 +364,12 @@ internal fun SoundprintOnboarding(
             .onFailure { Toast.makeText(context, R.string.soundprint_policy_open_failed, Toast.LENGTH_SHORT).show() }
     }
 
+    if (page == SoundprintPage.WELCOME) {
+        pageState.SaveableStateProvider("tour") {
+            FirstRunTour(modifier, still, ::next) { SetupTransfer(suggestBlur, onImportPlaylist) }
+        }
+        return
+    }
     val brandPainter = sharedPainter(Res.drawable.ic_sonora_logo)
     val target = if (completing) homeLogoBounds() else null
     Box(modifier.fillMaxSize().onGloballyPositioned { origin = it.boundsInRoot() }) {
@@ -435,10 +441,7 @@ internal fun SoundprintOnboarding(
                     ) { shown ->
                         pageState.SaveableStateProvider(shown.name) {
                             when (shown) {
-                                SoundprintPage.WELCOME -> WelcomeEditorial(
-                                    reduceMotion = still,
-                                    transfer = { SetupTransfer(suggestBlur, onImportPlaylist) },
-                                )
+                                SoundprintPage.WELCOME -> Unit
                                 SoundprintPage.TERMS -> TermsEditorial(
                                     reduceMotion = still,
                                     active = page == SoundprintPage.TERMS,
@@ -762,6 +765,27 @@ private fun MusicSignInStep(signedIn: Boolean, account: moe.susil.sonora.data.mo
     val colors = MaterialTheme.colorScheme
     val accent = LocalDesignTokens.current.brandAccent(colors.background)
     val name = account?.name?.takeIf { it.isNotBlank() }
+    if (!signedIn) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
+                listOf(-1, 1, 0).forEach { slot ->
+                    Box(Modifier.offset(x = (slot * 82).dp).graphicsLayer {
+                        rotationZ = slot * 13f
+                        scaleX = if (slot == 0) 1f else .78f
+                        scaleY = scaleX
+                    }.size(148.dp).clip(RoundedCornerShape(16.dp)).previewCover(slot + 1))
+                }
+            }
+            Text("Bring your library", style = editorialHeading(34, 40, FontWeight.SemiBold),
+                textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.setup_sign_in_intro), textAlign = TextAlign.Center,
+                color = colors.onSurfaceVariant, modifier = Modifier.padding(12.dp))
+            Text(stringResource(R.string.setup_account_help), textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        return
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text(stringResource(if (signedIn) R.string.setup_connected else R.string.setup_sign_in),
@@ -914,45 +938,6 @@ private fun ReadyTasteSummary(taste: MusicTaste, enabled: Boolean, onEdit: () ->
 }
 
 /** The illustration is the hero, not a separate card. Compact windows remain scrollable. */
-@Composable
-private fun WelcomeEditorial(reduceMotion: Boolean, transfer: @Composable () -> Unit) {
-
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val largeText = LocalDensity.current.fontScale >= 1.3f
-        val compact = maxHeight < 420.dp || maxWidth > maxHeight || largeText
-        val portraitSize = minOf(maxWidth, (maxHeight * (if (compact) 0.55f else 0.65f)).coerceIn(132.dp, 360.dp))
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 20.dp, Alignment.CenterVertically),
-        ) {
-            RecordSleeve(reduceMotion, Modifier.fillMaxWidth().height(portraitSize * .83f), cover = true)
-            WelcomeHeadline()
-
-            transfer()
-        }
-    }
-}
-
-@Composable
-private fun WelcomeHeadline() {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            voiceText(VoiceLine.SOUNDPRINT_WELCOME_TITLE, stringResource(R.string.soundprint_welcome_title)),
-            style = editorialHeading(44, 48, weight = FontWeight.SemiBold),
-            color = colors.onBackground, textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            voiceText(VoiceLine.SOUNDPRINT_WELCOME_BODY, stringResource(R.string.soundprint_welcome_body)),
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
-        )
-    }
-}
-
 /** Make the existing policy sections readable offline; enable acceptance once the end is reached. */
 @Composable
 private fun TermsEditorial(
@@ -1233,7 +1218,7 @@ internal fun AuraPass(
 }
 
 // Local cover art for empty slots. Artist images paint over these as they load.
-private fun Modifier.previewCover(slot: Int) = drawWithCache {
+internal fun Modifier.previewCover(slot: Int) = drawWithCache {
     val w = size.width
     val h = size.height
     val sky = Brush.verticalGradient(when (slot) {
