@@ -28,39 +28,39 @@ import moe.susil.sonora.data.settings.AppFont
 // spots (Replay's rank badge) that want that specific red regardless of theme.
 val AccentRed = Color(0xFFFA2D48)
 
-// Midnight: plum shadows, rose accents and neutral transport controls.
+// Nocturne is the dark presentation of Midnight.
 internal val DarkColors = darkColorScheme(
-    primary = Color(0xFFFFF6F8),
-    onPrimary = Color(0xFF101012),
-    primaryContainer = Color(0xFF413745),
-    onPrimaryContainer = Color(0xFFFFF6F8),
-    inversePrimary = Color(0xFF45454D),
-    secondary = Color(0xFFFFB2C4),
-    onSecondary = Color(0xFF501529),
-    secondaryContainer = Color(0xFF5A2036),
-    onSecondaryContainer = Color(0xFFFFE0E8),
-    tertiary = Color(0xFFD1C2ED),
-    onTertiary = Color(0xFF332849),
-    tertiaryContainer = Color(0xFF47385D),
-    onTertiaryContainer = Color(0xFFF1E6FF),
-    background = Color(0xFF100D12),
-    onBackground = Color(0xFFFFF6F8),
-    surface = Color(0xFF1B171E),
-    onSurface = Color(0xFFFFF6F8),
-    surfaceVariant = Color(0xFF2D2530),
-    onSurfaceVariant = Color(0xFFC9BCC6),
-    surfaceDim = Color(0xFF151116),
-    surfaceBright = Color(0xFF413745),
-    surfaceContainerLowest = Color(0xFF100D12),
-    surfaceContainerLow = Color(0xFF1B171E),
-    surfaceContainer = Color(0xFF231D26),
-    surfaceContainerHigh = Color(0xFF332A36),
-    surfaceContainerHighest = Color(0xFF413745),
-    surfaceTint = Color(0xFFFFF6F8),
-    outline = Color(0xFF948591),
-    outlineVariant = Color(0xFF413745),
-    inverseSurface = Color(0xFFFFF6F8),
-    inverseOnSurface = Color(0xFF202024),
+    primary = Nocturne.champagne,
+    onPrimary = Color(0xFF201A10),
+    primaryContainer = Color(0xFF463820),
+    onPrimaryContainer = Color(0xFFFFE8BA),
+    inversePrimary = Color(0xFF73551D),
+    secondary = Nocturne.champagne,
+    onSecondary = Color(0xFF33250F),
+    secondaryContainer = Color(0xFF392F20),
+    onSecondaryContainer = Nocturne.champagne,
+    tertiary = Color(0xFFD6C5B5),
+    onTertiary = Color(0xFF392E25),
+    tertiaryContainer = Color(0xFF473C32),
+    onTertiaryContainer = Color(0xFFF4E6D9),
+    background = Nocturne.ink,
+    onBackground = Nocturne.ivory,
+    surface = Nocturne.graphite,
+    onSurface = Nocturne.ivory,
+    surfaceVariant = Color(0xFF262626),
+    onSurfaceVariant = Nocturne.muted,
+    surfaceDim = Color(0xFF101010),
+    surfaceBright = Color(0xFF393939),
+    surfaceContainerLowest = Nocturne.ink,
+    surfaceContainerLow = Nocturne.graphite,
+    surfaceContainer = Color(0xFF1D1D1D),
+    surfaceContainerHigh = Color(0xFF292929),
+    surfaceContainerHighest = Color(0xFF333333),
+    surfaceTint = Nocturne.champagne,
+    outline = Color(0xFF96938E),
+    outlineVariant = Color(0xFF41403E),
+    inverseSurface = Nocturne.ivory,
+    inverseOnSurface = Color(0xFF202020),
 )
 
 internal val AmoledColors = DarkColors.copy(
@@ -70,7 +70,7 @@ internal val AmoledColors = DarkColors.copy(
     surfaceVariant = Color(0xFF141416),
     surfaceContainerLowest = Color.Black,
     surfaceContainerLow = Color(0xFF0A0A0C),
-    surfaceContainer = Color(0xFF151116),
+    surfaceContainer = Nocturne.graphite,
     surfaceContainerHigh = Color(0xFF1A1A1D),
     surfaceContainerHighest = Color(0xFF26262A),
     outline = Color(0xFF3E3E44),
@@ -170,6 +170,16 @@ private val SonoraTypography = Typography(
     labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.25.sp),
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.3.sp),
 ).withFamily(SFProDisplay)
+
+private val NocturneTypography = SonoraTypography.run {
+    copy(
+        displayLarge = displayLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-.8).sp),
+        displayMedium = displayMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-.65).sp),
+        headlineLarge = headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-.55).sp),
+        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold, lineHeight = 23.sp),
+        bodyMedium = bodyMedium.copy(lineHeight = 21.sp, letterSpacing = .15.sp),
+    )
+}
 
 /**
  * SF Pro Display as the app first shipped it, before [SFProDisplay] moved every
@@ -374,7 +384,11 @@ fun SonoraTheme(
         isBrutalist -> BrutalistDesignTokens
         else -> MidnightDesignTokens
     }
-    CompositionLocalProvider(LocalDesignTokens provides tokens) {
+    val nocturne = darkTheme && designStyle == DesignStyle.MIDNIGHT
+    CompositionLocalProvider(
+        LocalDesignTokens provides tokens,
+        LocalNocturne provides nocturne,
+    ) {
         MaterialTheme(
             colorScheme = when {
                 materialPalette != null -> materialPalette.scheme(darkTheme, amoled)
@@ -395,6 +409,7 @@ fun SonoraTheme(
                 font == AppFont.LEGACY -> LegacyTypography
                 materialPalette != null -> MaterialYouTypography
                 isBrutalist -> BrutalistTypography
+                nocturne -> NocturneTypography
                 else -> SonoraTypography
             },
             content = content,

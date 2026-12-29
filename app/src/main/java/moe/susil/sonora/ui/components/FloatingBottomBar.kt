@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.theme.brutalistHardShadow
 
@@ -195,6 +198,7 @@ fun FloatingBottomBar(
 ) {
     val pillShape = RoundedCornerShape(percent = 50)
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val nocturne = LocalNocturne.current
     val container = if (tokens.isMaterialYou) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
@@ -345,7 +349,7 @@ fun FloatingBottomBar(
                 if (reduceDynamicBlur || tokens.disableBlur) {
                     Modifier.background(if (tokens.isBrutalist) MaterialTheme.colorScheme.surface else container)
                 } else if (useGlass) {
-                    Modifier.liquidGlass(shape = pillShape)
+                    Modifier.liquidGlass(shape = pillShape, surfaceTint = if (nocturne) Nocturne.glass else null)
                 } else {
                     Modifier.optimizedHazeEffect(
                         state = hazeState,
@@ -355,7 +359,7 @@ fun FloatingBottomBar(
             )
             .border(
                 if (tokens.isMaterialYou) tokens.borderWidth else if (tokens.isBrutalist) effectiveBorder else GLASS_EDGE_WIDTH,
-                if (tokens.isBrutalist) MaterialTheme.colorScheme.outline
+                if (nocturne) Nocturne.rim else if (tokens.isBrutalist) MaterialTheme.colorScheme.outline
                 else if (useGlass && !reduceDynamicBlur) glassEdgeColor()
                 else if (tokens.isMaterialYou) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
                 effectiveShape,
@@ -390,7 +394,7 @@ fun FloatingBottomBar(
                         } else if (tokens.isBrutalist) {
                             tokens.brutalistAccentAt(selectedIndex, MaterialTheme.colorScheme.background)
                         } else {
-                            if (useGlass) MaterialTheme.colorScheme.primary.copy(alpha = .16f)
+                            if (nocturne) Nocturne.selection else if (useGlass) MaterialTheme.colorScheme.primary.copy(alpha = .16f)
                             else MaterialTheme.colorScheme.secondaryContainer
                         },
                     )
@@ -415,7 +419,7 @@ fun FloatingBottomBar(
             // color instead and picks pure black or white, same as the tint
             // Echo's floating nav bar uses for its own liquid glass.
             val glassTint = glassContentColor()
-            val adaptiveTint = if (useGlass && !tokens.isBrutalist && !tokens.isMaterialYou) glassTint else null
+            val adaptiveTint = if (useGlass && !nocturne && !tokens.isBrutalist && !tokens.isMaterialYou) glassTint else null
             val activeAccent = tokens.brutalistAccentAt(selectedIndex, MaterialTheme.colorScheme.background)
             val brutalistSelectedTint = if (tokens.isBrutalist) tokens.brutalistOnAccent(activeAccent) else null
             tabs.forEachIndexed { index, tab ->
@@ -423,7 +427,7 @@ fun FloatingBottomBar(
                     tab = tab,
                     selected = index == selectedIndex,
                     glassSpec = glassSpec,
-                    selectedTint = brutalistSelectedTint ?: adaptiveTint ?: MaterialTheme.colorScheme.onSecondaryContainer,
+                    selectedTint = if (nocturne) Nocturne.champagne else brutalistSelectedTint ?: adaptiveTint ?: MaterialTheme.colorScheme.onSecondaryContainer,
                     unselectedTint = adaptiveTint?.copy(alpha = 0.78f),
                     onClick = { onTabSelected(index) },
                     onActiveTabTap = onActiveTabTap,

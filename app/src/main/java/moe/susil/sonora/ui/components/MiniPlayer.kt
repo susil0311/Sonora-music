@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.R
@@ -380,13 +383,20 @@ fun MiniPlayer(
     val artCorner = if (tokens.isMaterialYou) tokens.thumbnailRadius else ART_CORNER
     val shadowColor = tokens.shadowColor(MaterialTheme.colorScheme.background)
     val scheme = MaterialTheme.colorScheme
-    val borderColor = if (tokens.isBrutalist) scheme.outline else scheme.outline.copy(alpha = .38f)
+    val nocturne = LocalNocturne.current
+    val borderColor = when {
+        nocturne -> Nocturne.rim
+        tokens.isBrutalist -> scheme.outline
+        else -> scheme.outline.copy(alpha = .38f)
+    }
     val playFill = when {
+        nocturne -> Color.Transparent
         tokens.isMaterialYou -> scheme.primary
         tokens.isBrutalist -> tokens.brutalistAccentAt(0, scheme.background)
         else -> scheme.secondaryContainer
     }
     val playInk = when {
+        nocturne -> Nocturne.ivory
         tokens.isMaterialYou -> scheme.onPrimary
         tokens.isBrutalist -> tokens.brutalistOnAccent(playFill)
         else -> scheme.onSecondaryContainer
@@ -424,8 +434,8 @@ fun MiniPlayer(
                 } else {
                     Modifier.optimizedHazeEffect(
                         state = hazeState,
-                        style = HazeMaterials.thin(MaterialTheme.colorScheme.surface),
-                    )
+                        style = HazeMaterials.thin(scheme.surface),
+                    ).then(if (nocturne) Modifier.background(Nocturne.ink.copy(alpha = .45f)) else Modifier)
                 },
             )
             .then(if (tokens.isMaterialYou) Modifier else Modifier.border(borderWidth, borderColor, shape))

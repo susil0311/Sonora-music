@@ -1,6 +1,7 @@
 package moe.susil.sonora
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import moe.susil.sonora.ui.theme.BrutalistAmoledColors
 import moe.susil.sonora.ui.theme.BrutalistDarkColors
@@ -13,6 +14,7 @@ import moe.susil.sonora.ui.theme.MaterialYouLightColors
 import moe.susil.sonora.ui.theme.DarkColors
 import moe.susil.sonora.ui.theme.LightColors
 import moe.susil.sonora.ui.theme.MidnightTokens
+import moe.susil.sonora.ui.theme.Nocturne
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,6 +24,19 @@ class MidnightThemeTest {
         val a = foreground.luminance()
         val b = background.luminance()
         return (maxOf(a, b) + .05f) / (minOf(a, b) + .05f)
+    }
+
+    @Test
+    fun nocturneControlsStayReadableOnBrightArtwork() {
+        for (scheme in listOf(DarkColors, AmoledColors)) {
+            assertEquals(Nocturne.champagne, scheme.primary)
+            assertTrue(contrast(scheme.onPrimary, scheme.primary) >= 4.5f)
+        }
+        val glass = Nocturne.glass.compositeOver(Color.White)
+        val selected = Nocturne.selection.compositeOver(glass)
+        assertTrue(contrast(Nocturne.champagne, selected) >= 4.5f)
+        assertTrue(contrast(Nocturne.ivory.copy(alpha = .78f).compositeOver(glass), glass) >= 4.5f)
+        assertEquals(Color.Black, AmoledColors.background)
     }
 
     @Test

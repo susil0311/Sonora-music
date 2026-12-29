@@ -9,6 +9,9 @@
 
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -82,7 +85,7 @@ import androidx.compose.foundation.layout.fillMaxSize
  * controls and the tabs are one component rather than two stacked bars.
  *
  * Expanded, it is a full width now playing pill sitting over the tab pill, with
- * Search as the pill's last tab. Scrolling down collapses it inline — the tabs
+ * Search kept separate in Nocturne. Scrolling down collapses it inline — the tabs
  * fold down to just the selected one, the now playing controls narrow into the
  * gap between it and Search, and the whole thing becomes a single row the width
  * of the screen. Scrolling back up expands it. The fold is driven by
@@ -131,10 +134,15 @@ fun GlassNavBar(
     val tokens = LocalDesignTokens.current
     val scheme = MaterialTheme.colorScheme
     val pillShape = remember { RoundedCornerShape(percent = 50) }
+    val nocturne = LocalNocturne.current
     val activeAccent = tokens.brutalistAccentAt(selectedIndex, scheme.background)
     val glassContent = glassContentColor()
-    val contentColor = if (tokens.isBrutalist) scheme.onSurface else glassContent
-    val selectedColor = if (tokens.isBrutalist) tokens.brutalistOnAccent(activeAccent) else contentColor
+    val contentColor = if (tokens.isBrutalist || nocturne) scheme.onSurface else glassContent
+    val selectedColor = when {
+        nocturne -> Nocturne.champagne
+        tokens.isBrutalist -> tokens.brutalistOnAccent(activeAccent)
+        else -> contentColor
+    }
     val unselectedColor = if (tokens.isBrutalist) scheme.onSurfaceVariant else contentColor.copy(alpha = .78f)
     val haptics = rememberHaptics()
 
@@ -147,7 +155,7 @@ fun GlassNavBar(
 
     // Search is the odd one out when collapsed: a circle of its own at the end
     // of the row. It is the last tab in Sonora's order, which is where the
-    // shape wants it anyway. Expanded, it is folded back into the pill.
+    // shape wants it anyway. Other themes merge it when expanded.
     val standaloneIndex = tabs.lastIndex
 
     // A factory, not a value — see the note in FloatingTabBar's header. Each of
@@ -172,10 +180,10 @@ fun GlassNavBar(
         } else {
             Modifier.liquidGlass(
                 shape = pillShape,
-                surfaceTint = if (tokens.isMaterialYou) null else scheme.surface.copy(
+                surfaceTint = if (nocturne) Nocturne.glass else if (tokens.isMaterialYou) null else scheme.surface.copy(
                     alpha = if (scheme.surface.luminance() > .5f) .72f else .68f,
                 ),
-            )
+            ).then(if (nocturne) Modifier.border(.5.dp, Nocturne.rim, pillShape) else Modifier)
         }
     }
 
@@ -239,7 +247,11 @@ fun GlassNavBar(
         colors = FloatingTabBarDefaults.colors(
             backgroundColor = Color.Transparent,
             accessoryBackgroundColor = Color.Transparent,
-            indicatorColor = if (tokens.isBrutalist) activeAccent else glassIndicatorColor(),
+            indicatorColor = when {
+                nocturne -> Nocturne.selection
+                tokens.isBrutalist -> activeAccent
+                else -> glassIndicatorColor()
+            },
         ),
         // Flat, because the glass is not. Every surface here already draws its
         // own [Shadow.Default] as part of the backdrop pass, and the library's
@@ -272,12 +284,11 @@ fun GlassNavBar(
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor, tokens.isBrutalist, activeAccent, unselectedColor) {
-            listOf(selectedIndex, tabs, contentColor, tokens.isBrutalist, activeAccent, unselectedColor)
+        contentKey = remember(selectedIndex, tabs, contentColor, tokens.isBrutalist, activeAccent, selectedColor, unselectedColor) {
+            listOf(selectedIndex, tabs, contentColor, tokens.isBrutalist, activeAccent, selectedColor, unselectedColor)
         },
-        // Expanded, Search shares the tab pill; collapsed, it is the circle at
-        // the end of the row.
-        mergeStandaloneWhenExpanded = true,
+        // Nocturne keeps Search separate at both bar sizes.
+        mergeStandaloneWhenExpanded = !nocturne,
     ) {
         tabs.forEachIndexed { index, tab ->
             val isSelected = index == selectedIndex

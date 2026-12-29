@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.home
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -179,16 +182,18 @@ private fun DialTrackCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val tokens = LocalDesignTokens.current
-    val shape = tokens.artworkShape
+    val nocturne = LocalNocturne.current
+    val shape = if (nocturne) androidx.compose.foundation.shape.RoundedCornerShape(Nocturne.dialRadius) else tokens.artworkShape
     val haptics = rememberHaptics()
     var menu by remember(entry.item.dialId) { mutableStateOf(false) }
-    val accent = tokens.brandAccent(colors.surfaceContainerHigh)
+    val accent = if (nocturne) Nocturne.champagne else tokens.brandAccent(colors.surfaceContainerHigh)
     Box(
         modifier = modifier.aspectRatio(1f)
             .clip(shape)
             .background(colors.surfaceContainerHigh)
             .border(
                 when {
+                    nocturne -> 1.dp
                     current || entry.pinned -> 2.dp
                     tokens.isBrutalist -> tokens.borderWidth
                     else -> 1.dp
@@ -196,6 +201,7 @@ private fun DialTrackCard(
                 when {
                     current || entry.pinned -> accent
                     tokens.isBrutalist -> colors.outline
+                    nocturne -> Nocturne.rim
                     else -> Color.White.copy(alpha = .14f)
                 }, shape)
             .combinedClickable(onClick = { haptics.play(Haptic.Tap); onClick() },
@@ -239,7 +245,7 @@ private fun DialTrackCard(
             }
         }
         Text(entry.item.title, style = MaterialTheme.typography.labelMedium,
-            color = Color.White, fontWeight = FontWeight.Bold,
+            color = Color.White, fontWeight = if (nocturne) FontWeight.SemiBold else FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp))
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
