@@ -1,5 +1,15 @@
 package moe.susil.sonora.ui.components
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.theme.brutalistHardShadow
 import moe.susil.sonora.R
@@ -91,7 +101,7 @@ import kotlin.math.sqrt
 private val GLYPH_SLOT = MidnightTokens.miniPlayerControlSize
 
 /** Keep the glyphs smaller than their 48dp touch targets. */
-private val GLYPH_SIZE = 32.dp
+private val GLYPH_SIZE = 28.dp
 
 /**
  * The gap between the two transport controls.
@@ -102,7 +112,7 @@ private val TRANSPORT_GAP = 4.dp
 private val ROW_PADDING_VERTICAL = 6.dp
 
 /** Room for the artwork and trailing transport near the rounded card edges. */
-private val ROW_PADDING_HORIZONTAL = 12.dp
+private val ROW_PADDING_HORIZONTAL = 8.dp
 
 /** Match the shared artwork treatment. */
 private val ART_CORNER = MidnightTokens.thumbnailRadius
@@ -206,6 +216,7 @@ internal fun Modifier.miniPlayerGestures(
     val scope = rememberCoroutineScope()
     // Read at draw only, in the layer below: a pull moves the bar without
     // recomposing it.
+    val rebound = remember { arrayOfNulls<Job>(1) }
     val shift = remember { mutableFloatStateOf(0f) }
     val lift = remember { mutableFloatStateOf(0f) }
     val settle = remember { arrayOfNulls<Job>(1) }
@@ -238,6 +249,7 @@ internal fun Modifier.miniPlayerGestures(
             val slopped = start ?: return@awaitEachGesture
 
             if (!vertical) {
+                rebound[0]?.cancel()
                 val tracker = VelocityTracker()
                 tracker.addPointerInputChange(down)
                 tracker.addPointerInputChange(slopped)
@@ -253,7 +265,16 @@ internal fun Modifier.miniPlayerGestures(
                         change.consume()
                     }
                 } finally {
-                    shift.floatValue = 0f
+                    val from = shift.floatValue
+                    if (currentReduceMotion || currentLocked || from == 0f) {
+                        shift.floatValue = 0f
+                    } else {
+                        rebound[0] = scope.launch {
+                            animate(from, 0f, animationSpec = spring(dampingRatio = .88f, stiffness = 520f)) { value, _ ->
+                                shift.floatValue = value
+                            }
+                        }
+                    }
                 }
                 if (!finished) return@awaitEachGesture
                 val direction = trackSwipeDirection(dragged / density, tracker.calculateVelocity().x / density, threshold / density)
@@ -384,12 +405,12 @@ fun MiniPlayer(
     val playFill = when {
         tokens.isMaterialYou -> scheme.primary
         tokens.isBrutalist -> tokens.brutalistAccentAt(0, scheme.background)
-        else -> scheme.secondaryContainer
+        else -> Color.Transparent
     }
     val playInk = when {
         tokens.isMaterialYou -> scheme.onPrimary
         tokens.isBrutalist -> tokens.brutalistOnAccent(playFill)
-        else -> scheme.onSecondaryContainer
+        else -> scheme.onSurface
     }
     val borderWidth = if (tokens.isBrutalist) tokens.borderWidth else 0.5.dp
     Box(
@@ -434,9 +455,13 @@ fun MiniPlayer(
             // its own confirmation. The glyphs on it still buzz.
             .clickable(onClickLabel = stringResource(R.string.open_now_playing), onClick = onExpand),
     ) {
+        val rowWidth = remember { mutableIntStateOf(0) }
+        val density = LocalDensity.current
+        val motionEnabled = animationsActive && !reduceAnimation && !lightweightMotion
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .onSizeChanged { rowWidth.intValue = it.width }
                 .padding(
                     horizontal = ROW_PADDING_HORIZONTAL,
                     vertical = ROW_PADDING_VERTICAL,
@@ -473,25 +498,19 @@ fun MiniPlayer(
                     )
                 }
             }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                // The badge in the artist line's colour and a long line faded
-                // out at its end, as on the glass bar's mini player.
-                ExplicitSongTitle(
-                    song = song,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fadeOverflow = true,
-                    fadeWidth = 16.dp,
-                )
-                val timer = if (animationsActive) sleepTimerStatus() else null
-                FadingLine(
-                    fadeWidth = 16.dp,
-                    text = if (timer == null) song.artist else "☾ $timer  ·  ${song.artist}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Spacer(Modifier.width(12.dp))
+            MiniTrackLines(
+                song = song, modifier = Modifier.weight(1f), primary = scheme.onSurface,
+                secondary = scheme.onSurfaceVariant,
+                animateChanges = motionEnabled,
+                timer = if (animationsActive) sleepTimerStatus()?.toString() else null,
+            )
+            // Reserve room for long titles, video covers and larger system type.
+            val minimumWidth = with(density) {
+                (artWidth + GLYPH_SLOT * 3 + 48.dp + 108.dp * fontScale.coerceAtLeast(1f)).roundToPx()
+            }
+            if (rowWidth.intValue >= minimumWidth) {
+                MiniPreviousControl(controlsLocked, scheme.onSurface, motionEnabled, onPrevious)
             }
             val showLoading = shouldShowPlaybackLoading(isLoading, isPlaying, allowTransportWhileLoading)
             val transportEnabled = !isLoading || allowTransportWhileLoading
@@ -591,3 +610,79 @@ internal fun MiniPlayerNextGlyph(tint: Color, motion: PlayerSkipMotion) {
 }
 
 private val NEXT_GLYPH_SIZE = 25.dp
+
+/** Both floating and docked players keep a single artwork anchor for the sheet. */
+@Composable
+internal fun MiniTrackLines(
+    song: Song,
+    modifier: Modifier,
+    primary: Color,
+    secondary: Color,
+    animateChanges: Boolean,
+    compact: Boolean = false,
+    timer: String? = null,
+) {
+    val titleStyle = MaterialTheme.typography.bodyMedium.copy(
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        fontSize = if (compact) 13.sp else 15.sp,
+        lineHeight = if (compact) 18.sp else 20.sp,
+    )
+    val subtitleStyle = MaterialTheme.typography.bodySmall.copy(
+        fontSize = if (compact) 12.sp else 13.sp,
+        lineHeight = if (compact) 16.sp else 18.sp,
+    )
+    val lines: @Composable (Song) -> Unit = { track ->
+        Column(Modifier.fillMaxWidth()) {
+            ExplicitSongTitle(
+                song = track, style = titleStyle, color = primary, badgeColor = secondary,
+                fadeOverflow = true, fadeWidth = 16.dp,
+            )
+            val subtitle = remember(track.artist, track.albumName, compact) {
+                val album = track.albumName.orEmpty().trim()
+                when {
+                    compact || album.isBlank() || album.equals(track.artist, ignoreCase = true) -> track.artist
+                    track.artist.isBlank() -> album
+                    else -> "${track.artist} · $album"
+                }
+            }
+            if (timer != null || subtitle.isNotBlank()) {
+                FadingLine(fadeWidth = 16.dp, style = subtitleStyle, color = secondary,
+                    text = if (timer == null) subtitle else "☾ $timer  ·  $subtitle")
+            }
+        }
+    }
+    if (animateChanges) {
+        AnimatedContent(
+            targetState = song, contentKey = { it.videoId }, modifier = modifier,
+            transitionSpec = {
+                (fadeIn(tween(165)) + slideInVertically(tween(210)) { it / 4 }) togetherWith
+                    (fadeOut(tween(100)) + slideOutVertically(tween(150)) { -it / 4 })
+            },
+            label = "Mini track",
+        ) { track -> lines(track) }
+    } else Box(modifier) { lines(song) }
+}
+
+@Composable
+internal fun MiniPreviousControl(
+    locked: Boolean, tint: Color, motionEnabled: Boolean, onPrevious: () -> Unit,
+) {
+    val haptics = rememberHaptics()
+    val motion = rememberPlayerSkipMotion(active = motionEnabled, reduceMotion = !motionEnabled)
+    IconButton(
+        onClick = {
+            haptics.play(Haptic.SkipPrevious)
+            motion.onTap()
+            onPrevious()
+        },
+        enabled = !locked,
+        modifier = Modifier.size(GLYPH_SLOT),
+    ) {
+        PlayerSkipGlyph(
+            motion = motion, contentDescription = stringResource(R.string.widget_previous),
+            tint = if (locked) tint.copy(alpha = .3f) else tint,
+            modifier = Modifier.size(NEXT_GLYPH_SIZE).graphicsLayer { scaleX = -1f; scaleY = .85f },
+        )
+    }
+    Spacer(Modifier.width(TRANSPORT_GAP))
+}
