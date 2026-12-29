@@ -138,8 +138,9 @@ internal fun StudioDialog(close: () -> Unit) {
                             }
                             Hint(s.scene.detail)
                             if (s.scene == Scene.BINAURAL) {
+                                CameraTrackingControl(s)
                                 Control(s, Dial.HEAD)
-                                OutlinedButton(onClick = { fitting = true }, modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(onClick = { HeadMotion.stop(); fitting = true }, modifier = Modifier.fillMaxWidth()) {
                                     Text("Fit to my head")
                                 }
                                 Hint("Optional front-camera estimate or manual width. Only the width is saved.")

@@ -21,6 +21,8 @@ internal class ConsoleProcessor {
     private var phase = 0.0
     private var wet = 0f
     private var position = 0f
+    private var earPan = 0f
+    private var trackedHeight = 0f
     private var gain = 1f
 
     fun configure(sampleRate: Int, channels: Int) {
@@ -34,7 +36,7 @@ internal class ConsoleProcessor {
         filters.forEach { it.clear() }
         cursor = 0
         lowL = 0f; lowR = 0f; lastL = 0f; lastR = 0f; sub = 0f
-        phase = 0.0; wind = 0f; wet = 0f; position = 0f
+        phase = 0.0; wind = 0f; wet = 0f; position = 0f; earPan = 0f; trackedHeight = 0f
         previous = null
     }
 
@@ -63,10 +65,16 @@ internal class ConsoleProcessor {
             position = if (orbit) sin(phase).toFloat() * .85f else s[Dial.AZIMUTH]
             if (orbit) phase = (phase + PI * count / (rate * 8.0)) % (2 * PI)
         }
-        val lag = (abs(position) * shadow).roundToInt()
+        // A single pose snapshot per PCM block. Do not move the saved source or orbit.
+        val pose = if (scene == Scene.BINAURAL) HeadMotion.pose else null
+        val targetPan = (position + (pose?.pan ?: 0f)).coerceIn(-1f, 1f)
+        val binaural = scene == Scene.BINAURAL
+        val fixed = (abs(position) * shadow).roundToInt()
+        val targetHeight = pose?.elevation ?: 0f
+        val ease = 1f - exp(-1f / (.035f * rate))
         val far = if (scene == Scene.BINAURAL) .38f else .16f
         val distance = 1f - .36f * s[Dial.DISTANCE]
-        val high = air + s[Dial.ELEVATION] * .16f
+        val elevation = s[Dial.ELEVATION]
         val lp = 1f - exp(-942f / rate)
         val subLp = 1f - exp(-377f / rate)
         val punch = s[Dial.PUNCH] * .38f
@@ -90,6 +98,14 @@ internal class ConsoleProcessor {
             sub += subLp * ((lowL + lowR) * .5f - sub)
             val dl = l - lastL; val dr = r - lastR
             lastL = l; lastR = r
+            if (binaural) {
+                earPan += (targetPan - earPan) * ease
+                trackedHeight += (targetHeight - trackedHeight) * ease
+            } else {
+                earPan = targetPan
+                trackedHeight = 0f
+            }
+            val high = air + (elevation + trackedHeight).coerceIn(-1f, 1f) * .16f
             val transient = high + punch - hiss * min(1f, (abs(dl) + abs(dr)) * 3f)
             l += lowL * bass + sub * subGain + dl * transient + cross * (lowR - lowL)
             r += lowR * bass + sub * subGain + dr * transient + cross * (lowL - lowR)
@@ -100,10 +116,24 @@ internal class ConsoleProcessor {
             l = mid + side; r = mid - side
             left[cursor] = (l + b * tail).coerceIn(-2f, 2f)
             right[cursor] = (r + a * tail).coerceIn(-2f, 2f)
-            if (lag > 0) {
-                val delay = (cursor - lag) and 16383
-                if (position > 0) l = left[delay] * (1f - position * far)
-                else r = right[delay] * (1f + position * far)
+            // Fractional delay avoids single-sample jumps when the listener turns.
+            val amount = abs(earPan)
+            if (!binaural) {
+                if (fixed > 0) {
+                    val index = (cursor - fixed) and 16383
+                    if (earPan > 0) l = left[index] * (1f - amount * far)
+                    else r = right[index] * (1f - amount * far)
+                }
+            } else if (amount > .0001f) {
+                val lag = amount * shadow
+                val whole = lag.toInt()
+                val blend = lag - whole
+                val first = (cursor - whole) and 16383
+                val second = (first - 1) and 16383
+                val history = if (earPan > 0f) left else right
+                val near = if (whole > 0) history[first] else if (earPan > 0f) l else r
+                val delayed = (near + (history[second] - near) * blend) * (1f - amount * far)
+                if (earPan > 0f) l = delayed else r = delayed
             }
             if (scene == Scene.BINAURAL) {
                 l += .12f * (right[(cursor - shadow) and 16383] - l)
