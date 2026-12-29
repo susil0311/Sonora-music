@@ -13,7 +13,7 @@
     <string name="best_part_description">Skip to the best part</string>
     <string name="automix_stopped_in_party">Automix: stopped in listen together</string>
     <string name="autoplay">AutoPlay</string>
-    <string name="autoplay_empty_description">The good vibes carry on with similar songs.</string>
+    <string name="autoplay_empty_description">When your queue ends, similar songs play automatically.</string>
     <string name="autoplay_off">AutoPlay off</string>
     <string name="autoplay_on">AutoPlay on</string>
     <string name="autoplay_queue_description">Similar music, selected to play next</string>
@@ -106,7 +106,7 @@
     <string name="next_from">Next from: %1$s</string>
     <string name="next_in_queue">Next in queue</string>
     <string name="no_lyrics_for_track">No lyrics for this track</string>
-    <string name="no_lyrics_empty_hint">No synced or plain lyrics yet. Air karaoke, anyone?</string>
+    <string name="no_lyrics_empty_hint">No synced or plain lyrics are available.</string>
     <string name="no_lyrics_found">No lyrics found</string>
     <string name="now_playing">Now playing</string>
     <string name="previously_played">Previously played</string>
@@ -166,15 +166,15 @@
     <string name="retry">Retry</string>
     <string name="saved_to_youtube_music">Saved to YouTube Music</string>
     <string name="search">Search</string>
-    <string name="search_empty">Millions of songs, and you only need one good crush. Search YouTube Music.</string>
+    <string name="search_empty">Search for a song, artist or album.</string>
     <string name="search_hint">Songs, artists, lyrics…</string>
-    <string name="search_library_empty">Let’s find that song hiding in your Local Music folder.</string>
+    <string name="search_library_empty">Search your library.</string>
     <string name="search_library_hint">Songs, Artists and Albums</string>
     <string name="search_addons_hint">Search your add-ons</string>
     <string name="search_addons_lookup_title">Lossless FLAC lookup</string>
     <string name="search_addons_lookup_detail">Availability is checked during playback. Only permitted sources are tried, with the original track as a fallback.</string>
-    <string name="search_addons_empty">One search, all your enabled add-ons. Find a gem and play it straight from the source.</string>
-    <string name="search_addons_no_results">No add-on found “%1$s”. Give another search a shot.</string>
+    <string name="search_addons_empty">Search your enabled add-ons.</string>
+    <string name="search_addons_no_results">No matches for “%1$s” in your add-ons. Try another spelling.</string>
     <string name="search_library_no_results">No local match for “%1$s”. Try another search.</string>
     <string name="selected">Selected</string>
     <string name="share">Share</string>
@@ -356,7 +356,7 @@
         <item>Sing like the microphone is off.</item>
     </string-array>
     <string name="filter_all">All</string>
-    <string name="home_chip_empty">Nothing here yet. Let’s try another vibe.</string>
+    <string name="home_chip_empty">Nothing here yet. Try another category.</string>
     <string name="filter_playlists_hint">Filter playlists</string>
     <string name="no_playlists_in_filter">No playlists here yet</string>
     <string name="karaoke_failed">Karaoke couldn’t read this song</string>
@@ -379,14 +379,14 @@
     <string name="queue_from_autoplay">From AutoPlay</string>
     <string name="queue_from_autoplay_repeat_all">From AutoPlay (Queue is repeating, AutoPlay paused)</string>
     <string name="queue_from_autoplay_repeat_one">From AutoPlay (Track is repeating, skip for similar music)</string>
-    <string name="queue_is_empty">Queue’s empty. Pick our next song.</string>
+    <string name="queue_is_empty">Your queue is empty.</string>
     <string name="karaoke_stem_vocals">Vocals</string>
     <string name="karaoke_stem_drums">Drums</string>
     <string name="karaoke_stem_bass">Bass</string>
     <string name="karaoke_stem_other">Instruments</string>
     <string name="karaoke_device_too_slow">Karaoke needs a high-performance phone. This one isn’t fast enough to run it smoothly.</string>
     <string name="speed_dial">Speed dial</string>
-    <string name="search_no_matches">No matches. Try another search or filter, detective.</string>
+    <string name="search_no_matches">No matches. Try fewer words or remove a filter.</string>
     <string name="explore_no_categories">No categories right now. Check back for more tunes.</string>
     <string name="library_manage_pins">Manage pins</string>
     <string name="library_pin_count">Pinned %1$d/%2$d</string>

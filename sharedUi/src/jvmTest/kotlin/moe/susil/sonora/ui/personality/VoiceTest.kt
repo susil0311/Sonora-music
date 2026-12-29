@@ -21,7 +21,8 @@ class VoiceTest {
     }
 
     @Test fun oldPreferencesNeverEnableCrush() {
-        assertEquals(5, Voice.entries.size)
+        assertEquals(4, Voice.entries.size)
+        assertEquals(Voice.SONORA, Voice.fromPreference("friendly_v2"))
         listOf(null, "CLASSIC", "PLAYFUL", "MEME", "FLIRTY", "unknown").forEach {
             assertEquals(Voice.SONORA, Voice.fromPreference(it))
         }

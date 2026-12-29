@@ -57,7 +57,6 @@ internal fun appVoice(): Voice? {
 
 private val Voice.label get() = when (this) {
     Voice.CLASSIC -> R.string.voice_classic
-    Voice.FRIENDLY -> R.string.voice_friendly
     Voice.CHAOTIC -> R.string.voice_chaotic
     Voice.SONORA -> R.string.voice_sonora
     Voice.FLIRTY -> R.string.voice_crush
@@ -65,7 +64,6 @@ private val Voice.label get() = when (this) {
 
 private val Voice.description get() = when (this) {
     Voice.CLASSIC -> R.string.voice_classic_description
-    Voice.FRIENDLY -> R.string.voice_friendly_description
     Voice.CHAOTIC -> R.string.voice_chaotic_description
     Voice.SONORA -> R.string.voice_sonora_description
     Voice.FLIRTY -> R.string.voice_crush_description

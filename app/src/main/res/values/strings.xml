@@ -111,7 +111,7 @@
     <string name="artists">Artists</string>
     <string name="albums">Albums</string>
     <string name="no_album_metadata">None of these tracks say what album they are from.</string>
-    <string name="search_empty">Millions of songs, and you only need one good crush. Search YouTube Music.</string>
+    <string name="search_empty">Search for a song, artist or album.</string>
     <string name="recent_searches">Recent searches</string>
     <string name="clear">Clear</string>
     <string name="search_hint">Songs, artists, lyrics…</string>
@@ -593,9 +593,9 @@
     <string name="nothing_to_explore">Nothing to explore right now</string>
     <string name="no_youtube_music_results">No results from YouTube Music</string>
     <string name="library_empty">Your library is empty. Let’s find some favourites.</string>
-    <string name="library_no_artists">No artists yet. Who’s your next musical crush?</string>
+    <string name="library_no_artists">Your saved artists will appear here.</string>
     <string name="history_sign_in_required">Sign in to see what you have been listening to</string>
-    <string name="history_empty">No listening history yet. Let’s make some memories.</string>
+    <string name="history_empty">Songs you play will appear here.</string>
     <string name="no_results">No results</string>
     <string name="downloaded_playlist_empty">Nothing from this playlist remains on this device</string>
     <string name="no_local_audio_found">No audio files found on this device</string>
@@ -689,7 +689,7 @@
     <string name="addon_url_description">Paste the add-on’s URL — either its root or its manifest.json. Sonora reads what it can search and stream, then asks it for tracks over plain HTTP.</string>
     <string name="monthly_listeners">%1$s monthly listeners</string>
     <string name="name">Name</string>
-    <string name="no_playlists_yet">No playlists yet. Create one above and give your favourites a home.</string>
+    <string name="no_playlists_yet">Create your first playlist.</string>
     <string name="no_tracks_here">No tracks here yet</string>
     <string name="not_connected">Not connected</string>
     <string name="one_hour">1 hour</string>
@@ -713,7 +713,7 @@
     <string name="rename_playlist">Rename playlist</string>
     <string name="add_description">Add description</string>
     <string name="edit_description">Edit description</string>
-    <string name="playlist_description_hint">A little lore for your playlist…</string>
+    <string name="playlist_description_hint">Describe your playlist…</string>
     <string name="reorder_songs">Reorder songs</string>
     <string name="reorder_failed">Couldn\'t save the new order</string>
     <string name="playlist_tracks">Tracks</string>
@@ -1082,7 +1082,7 @@
     <string name="listen_together_code">Party code</string>
     <string name="listen_together_code_footer">Read it out or send it. O and I aren’t used, so an “oh” is always a zero.</string>
     <string name="copy_code">Copy code</string>
-    <string name="listen_together_share_text">Come catch a vibe with me on Sonora! 🎧 Party code: %1$s</string>
+    <string name="listen_together_share_text">Listen with me on Sonora 🎧 Party code: %1$s</string>
     <string name="listen_together_now_playing">Now playing</string>
     <string name="listen_together_nothing_playing">Nothing playing yet. Who’s picking first?</string>
     <string name="listen_together_listening">Listening · %1$d of %2$d</string>
@@ -1091,7 +1091,7 @@
     <string name="listen_together_host">Host</string>
     <string name="listen_together_away">Away — their slot is held</string>
     <string name="listen_together_landing_title">Start a party</string>
-    <string name="listen_together_landing_subtitle">Good taste is better shared. Invite your friends, add songs and listen in sync, wherever you are.</string>
+    <string name="listen_together_landing_subtitle">Invite friends, share the queue and listen in sync.</string>
     <string name="listen_together_create_action">Start a room</string>
     <string name="listen_together_join_existing">Join with a code</string>
     <string name="listen_together_create_sheet_subtitle">Pick your party look and how many friends can join.</string>
@@ -1354,7 +1354,7 @@
     <string name="folders">Folders</string>
     <string name="folder">Folder</string>
     <string name="no_local_folders">No folders with music in them</string>
-    <string name="offline_playlist_empty">This playlist is waiting for its first crush. Add songs from their menu.</string>
+    <string name="offline_playlist_empty">This playlist is empty. Add a song from its menu.</string>
     <string name="offline_liked_empty">Give a song a heart and it’ll show up here.</string>
     <string name="saved_on_this_device">Saved on this device</string>
     <string name="spotify_import_empty_playlist">No songs in this playlist</string>
@@ -1971,7 +1971,7 @@
     <string name="recognition_title">Sonora Recognition</string>
     <string name="recognition_intro">Heard a banger? Bring your phone closer and I’ll help find that song.</string>
     <string name="recognition_listening">Listening for up to 12 seconds…</string>
-    <string name="recognition_identifying">Playing musical detective…</string>
+    <string name="recognition_identifying">Identifying song…</string>
     <string name="recognition_found">Found your song. It’s a match! ♡</string>
     <string name="recognition_no_match">No match yet. Try again closer to the music.</string>
     <string name="recognition_failed">Recognition is unavailable right now. Check your connection and try again.</string>
