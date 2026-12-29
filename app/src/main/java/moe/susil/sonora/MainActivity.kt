@@ -680,7 +680,6 @@ private fun SonoraApp(
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val showPreviewTab by AppSettings.showPreviewTab.collectAsStateWithLifecycle()
-    val showPreviewHomeCard by AppSettings.showPreviewHomeCard.collectAsStateWithLifecycle()
     val showHomeDials by AppSettings.showHomeDials.collectAsStateWithLifecycle()
     var previewOverlayOpen by rememberSaveable { mutableStateOf(false) }
     var reopenPreviewAfterDetail by remember { mutableStateOf(false) }
@@ -4455,8 +4454,8 @@ private fun SonoraApp(
                         } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
                             TAB_HOME -> {
                                 val currentHomeShelves = (visibleHomeState as? UiState.Success)?.data.orEmpty()
-                                LaunchedEffect(currentHomeShelves, showPreviewTab, showPreviewHomeCard, onboardingComplete) {
-                                    if (onboardingComplete && currentHomeShelves.isNotEmpty() && (showPreviewTab || showPreviewHomeCard)) {
+                                LaunchedEffect(currentHomeShelves, showPreviewTab, onboardingComplete) {
+                                    if (onboardingComplete && currentHomeShelves.isNotEmpty() && showPreviewTab) {
                                         moe.susil.sonora.ui.screens.PreviewFeed.warm(currentHomeShelves)
                                     }
                                 }
@@ -4477,20 +4476,6 @@ private fun SonoraApp(
                                 listState = homeListState,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
-                                headerExtra = if (showPreviewHomeCard) {
-                                    {
-                                        val previewCards = remember(currentHomeShelves) {
-                                            moe.susil.sonora.ui.screens.previewSongs(currentHomeShelves).take(3)
-                                        }
-                                        moe.susil.sonora.ui.screens.PreviewHomeCard(
-                                            previews = previewCards,
-                                            onClick = {
-                                                controller?.pause()
-                                                previewOverlayOpen = true
-                                            },
-                                        )
-                                    }
-                                } else null,
                                 homeDials = if (dialData != null) {
                                     {
                                         moe.susil.sonora.ui.home.SonoraHomeDial(

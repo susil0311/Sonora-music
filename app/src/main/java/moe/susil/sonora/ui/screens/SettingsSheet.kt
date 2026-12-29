@@ -374,7 +374,6 @@ fun SettingsScreen(
     val dacSoftwareVolume by AppSettings.dacSoftwareVolume.collectForSettings(section == SettingsCategory.AUDIO_OUTPUT || searchingAllSettings)
     val showHomeDials by AppSettings.showHomeDials.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val showPreviewTab by AppSettings.showPreviewTab.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
-    val showPreviewHomeCard by AppSettings.showPreviewHomeCard.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val previewVideoFirst by AppSettings.previewVideoFirst.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val previewMusicVideoFolderUri by AppSettings.previewMusicVideoFolderUri.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val previewLicensedHlsCatalog by AppSettings.previewLicensedHlsCatalog.collectAsStateWithLifecycle()
@@ -1730,36 +1729,14 @@ fun SettingsScreen(
                             checked = showPreviewTab,
                             onCheckedChange = { enabled ->
                                 AppSettings.setShowPreviewTab(enabled)
-                                if (!enabled && !showPreviewHomeCard) stopPreviewWork()
+                                if (!enabled) stopPreviewWork()
                             },
                         )
                     },
                     onClick = {
                         val next = !showPreviewTab
                         AppSettings.setShowPreviewTab(next)
-                        if (!next && !showPreviewHomeCard) stopPreviewWork()
-                    },
-                )
-            }
-            val previewHomeCardTitle = stringResource(R.string.preview_home_card)
-            row(previewHomeCardTitle, "preview", "home", "card", "reels") {
-                SettingsRow(
-                    icon = SonoraIcons.Play,
-                    title = previewHomeCardTitle,
-                    subtitle = stringResource(R.string.preview_home_card_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = showPreviewHomeCard,
-                            onCheckedChange = { enabled ->
-                                AppSettings.setShowPreviewHomeCard(enabled)
-                                if (!enabled && !showPreviewTab) stopPreviewWork()
-                            },
-                        )
-                    },
-                    onClick = {
-                        val next = !showPreviewHomeCard
-                        AppSettings.setShowPreviewHomeCard(next)
-                        if (!next && !showPreviewTab) stopPreviewWork()
+                        if (!next) stopPreviewWork()
                     },
                 )
             }

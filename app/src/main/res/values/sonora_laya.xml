@@ -40,10 +40,6 @@
     <string name="preview_tab">Preview</string>
     <string name="preview_tab_title">Preview tab</string>
     <string name="preview_tab_subtitle">Swipe through 30-second song previews with video and Canvas</string>
-    <string name="preview_home_card">Show Preview card on Home</string>
-    <string name="preview_home_card_subtitle">Quick banner to jump straight into the Preview feed</string>
-    <string name="preview_home_card_title">Preview</string>
-    <string name="preview_home_card_body">Swipe 30-second clips tuned to your taste</string>
     <string name="preview_open">Open Preview</string>
     <string name="preview_play_full">Play full song</string>
     <string name="preview_for_you">For You</string>

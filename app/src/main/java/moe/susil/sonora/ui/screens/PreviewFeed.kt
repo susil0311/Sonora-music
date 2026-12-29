@@ -63,7 +63,7 @@ internal object PreviewFeed {
     var resume: PreviewItem? = null
 
     fun warm(shelves: List<HomeShelf>) {
-        if (!AppSettings.showPreviewTab.value && !AppSettings.showPreviewHomeCard.value) return
+        if (!AppSettings.showPreviewTab.value) return
         forgetIfReset()
         if (shelves.isNotEmpty()) {
             val all = previewSongs(shelves).shuffled()

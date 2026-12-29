@@ -907,8 +907,6 @@ object AppSettings {
     val showHomeDials = MutableStateFlow(true)
     /** Shows the Laya-style Preview reels tab in the bottom navigation bar. */
     val showPreviewTab = MutableStateFlow(true)
-    /** Shows the Preview discovery banner card on the Home screen. */
-    val showPreviewHomeCard = MutableStateFlow(true)
     /** Prefer reels with matched playable motion artwork when it is available. */
     val previewVideoFirst = MutableStateFlow(true)
     /** An explicitly selected document-tree library of music videos for Preview. */
@@ -1546,7 +1544,6 @@ object AppSettings {
         dacSoftwareVolume.value = prefs.getBoolean(KEY_DAC_SOFTWARE_VOLUME, true)
         showHomeDials.value = prefs.getBoolean(KEY_SHOW_HOME_DIALS, true)
         showPreviewTab.value = prefs.getBoolean(KEY_SHOW_PREVIEW_TAB, true)
-        showPreviewHomeCard.value = prefs.getBoolean(KEY_SHOW_PREVIEW_HOME_CARD, true)
         previewVideoFirst.value = prefs.getBoolean(KEY_PREVIEW_VIDEO_FIRST, true)
         previewMusicVideoFolderUri.value = prefs.getString(KEY_PREVIEW_MUSIC_VIDEO_FOLDER, "").orEmpty()
         previewLicensedHlsCatalog.value = prefs.getString(KEY_PREVIEW_LICENSED_HLS_CATALOG, "").orEmpty()
@@ -2722,11 +2719,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SHOW_PREVIEW_TAB, value).apply()
     }
 
-    fun setShowPreviewHomeCard(value: Boolean) {
-        showPreviewHomeCard.value = value
-        prefs.edit().putBoolean(KEY_SHOW_PREVIEW_HOME_CARD, value).apply()
-    }
-
     fun setPreviewVideoFirst(value: Boolean) {
         previewVideoFirst.value = value
         prefs.edit().putBoolean(KEY_PREVIEW_VIDEO_FIRST, value).apply()
@@ -3239,7 +3231,6 @@ object AppSettings {
     private const val KEY_HOME_DIAL_PINS = "home_dial_pins"
     private const val KEY_HOME_DIAL_HIDDEN = "home_dial_hidden"
     private const val KEY_SHOW_PREVIEW_TAB = "show_preview_tab"
-    private const val KEY_SHOW_PREVIEW_HOME_CARD = "show_preview_home_card"
     private const val KEY_PREVIEW_VIDEO_FIRST = "preview_video_first"
     private const val KEY_PREVIEW_MUSIC_VIDEO_FOLDER = "preview_music_video_folder"
     private const val KEY_PREVIEW_LICENSED_HLS_CATALOG = "preview_licensed_hls_catalog"
