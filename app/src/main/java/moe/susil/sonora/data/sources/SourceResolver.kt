@@ -10,6 +10,12 @@ import moe.susil.sonora.data.settings.AudioQuality
 import moe.susil.sonora.data.settings.DownloadQuality
 import moe.susil.sonora.playback.StreamContainer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import moe.susil.sonora.data.innertube.SharedStreamResolve
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -41,6 +47,17 @@ import kotlinx.coroutines.withTimeoutOrNull
  * terms, whichever of them a track was queued from.
  */
 object SourceResolver {
+    // Concurrent range opens must share only the exact same playback decision.
+    // The pool retains no result after completion and cancels abandoned work.
+    private data class PlaybackLookup(
+        val configId: String, val trackId: String, val target: TrackMatcher.Target,
+        val mix: String?, val request: StreamRequest, val sources: List<MusicSource>,
+        val timeoutMs: Long,
+    )
+    private val playbackLookups = SharedStreamResolve<PlaybackLookup, SourceStream?>(
+        CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    )
+
 
     private const val TAG = "Sonora"
 
@@ -204,6 +221,22 @@ object SourceResolver {
     ): SourceStream? {
         val request = requestForNow()
         val active = SourceRegistry.activeForPlayback()
+        val key = PlaybackLookup(configId, trackId, target, pickedMix, request, active,
+            AppSettings.streamSearchTimeoutMs.coerceAtLeast(1L))
+        return playbackLookups.await(key) {
+            resolvePlayback(key)
+        }?.takeIf { stream ->
+            stream.freshAt(System.currentTimeMillis()) &&
+                requestForNow() == request &&
+                SourceRegistry.activeForPlayback() == active && active.any { it.configId == stream.sourceConfigId }
+        }
+    }
+
+    internal fun playbackFallbacks(active: List<MusicSource>, pinnedId: String, mix: String?): List<MusicSource> =
+        if (mix != null) emptyList() else active.filterNot { it.configId == pinnedId }
+
+    private suspend fun resolvePlayback(key: PlaybackLookup): SourceStream? {
+        val (configId, trackId, target, pickedMix, request, active, budgetMs) = key
         // A pin identifies where the row originally came from; it does not
         // override the source switch. Looking the instance up directly used to
         // reopen disabled JioSaavn/addon tracks already sitting in the queue.
@@ -220,16 +253,13 @@ object SourceResolver {
         val picked = pickedMix != null && pinned is AddonSource
         // One budget for the complete lookup. Keep a slice for fallback rather
         // than spending a fresh full timeout on each stage. An explicit mix
-        // still excludes YouTube and a disabled source cannot be reopened.
-        val budgetMs = AppSettings.streamSearchTimeoutMs.coerceAtLeast(1L)
+        // stays on the exact source. Never reopen a disabled source.
         val started = System.nanoTime()
         val deadline = started + budgetMs * 1_000_000L
-        val fallbacks = active.filterNot {
-            it.configId == configId || (pickedMix != null && it.kind == SourceKind.YOUTUBE)
-        }
+        val fallbacks = playbackFallbacks(active, configId, pickedMix)
         val fallbackReserve = if (fallbacks.isEmpty()) 0L else (budgetMs / 3).coerceAtLeast(1L)
         val beforeFallback = deadline - fallbackReserve * 1_000_000L
-        if (!picked && request is StreamRequest.Lossless && pinned?.kind?.canServeLossless != true) {
+        if (pickedMix == null && request is StreamRequest.Lossless && pinned?.kind?.canServeLossless != true) {
             val upgrades = rankedAbove(configId, active).filter { it.kind.canServeLossless }
             val available = remainingMs(beforeFallback)
             val upgradeBudget = if (pinned != null) available / 2 else available
@@ -254,7 +284,7 @@ object SourceResolver {
                         pinned.stream(trackId, request)
                     }
                 }
-            }?.let { return it.copy(sourceConfigId = pinned.configId) }
+            }?.takeIf { it.freshAt(System.currentTimeMillis()) }?.let { return it.copy(sourceConfigId = pinned.configId) }
         }
 
         val fallbackBudget = remainingMs(deadline)
@@ -557,7 +587,7 @@ object SourceResolver {
         val youtube = active.firstOrNull { it.kind == SourceKind.YOUTUBE } ?: return null
         val quick = rankedAbove(youtube.configId, active).filter { it.kind.worthPrefetching }
         if (quick.isEmpty()) return null
-        val (source, stream) = bestAcross(quick, target, requestForNow()) ?: return null
+        val (source, stream) = bestAcross(quick, target, requestForNow(), startupBudgetMs = AppSettings.streamSearchTimeoutMs) ?: return null
         TrackLog.d(
             TAG,
             "warmed: '${target.title}' from ${source.displayName} at ${stream.format.summary}",
@@ -1169,26 +1199,34 @@ object SourceResolver {
         accept: (MusicSource, SourceStream) -> Boolean = { _, _ -> true },
     ): Pair<MusicSource, SourceStream>? = coroutineScope {
         val startupDeadlineNs = startupBudgetMs?.let { System.nanoTime() + it * 1_000_000L }
-        val until = timeoutMs?.let { System.nanoTime() + it * 1_000_000 }
+        val until = listOfNotNull(startupDeadlineNs, timeoutMs?.let { System.nanoTime() + it * 1_000_000 }).minOrNull()
+        if (sources.isEmpty()) return@coroutineScope null
+        if (until != null && remainingMs(until) == 0L) {
+            onBudgetExhausted()
+            return@coroutineScope null
+        }
         var settledUntil: Long? = null
-        val rank = sources.withIndex().associate { (index, source) -> source to index }
-        val running: MutableList<Deferred<Pair<MusicSource, SourceStream?>>> = sources
+        val distinct = sources.distinctBy { it.configId }
+        val rank = distinct.withIndex().associate { (index, source) -> source to index }
+        val running: MutableList<Deferred<Pair<MusicSource, SourceStream?>>> = distinct
             .map { source ->
                 async {
-                    val stream = matchAndStream(
-                        source,
-                        target,
-                        request,
-                        waitForAll,
-                        strictLength,
-                        requireSharedArtist,
-                        driftSec,
-                        lengthLater,
-                        checkFileLength,
-                        deadlineNs = until,
-                        onBudgetExhausted = onBudgetExhausted,
-                        startupDeadlineNs = startupDeadlineNs,
-                    )?.let { refine(source, it) }
+                    val stream = attempt(source) {
+                        matchAndStream(
+                            source,
+                            target,
+                            request,
+                            waitForAll,
+                            strictLength,
+                            requireSharedArtist,
+                            driftSec,
+                            lengthLater,
+                            checkFileLength,
+                            deadlineNs = until,
+                            onBudgetExhausted = onBudgetExhausted,
+                            startupDeadlineNs = startupDeadlineNs,
+                        )?.let { refine(source, it) }
+                    }
                     source to stream
                 }
             }
@@ -1223,7 +1261,7 @@ object SourceResolver {
                 for (done in ready) {
                     val (source, stream) = done.await()
                     if (stream == null) continue
-                    if (!accept(source, stream)) continue
+                    if (!stream.freshAt(System.currentTimeMillis()) || !accept(source, stream)) continue
                     val held = best
                     val wins = held == null || isBetter(stream.format, held.second.format) ||
                         (!isBetter(held.second.format, stream.format) && rank.getValue(source) < rank.getValue(held.first))
@@ -1656,6 +1694,7 @@ object SourceResolver {
             // The row this URL came from knows how long the recording is; the
             // URL itself doesn't. Carried along so a caller swapping this into
             // a track already playing can check it — see [SourceStream.durationSec].
+            if (!opened.freshAt(System.currentTimeMillis())) continue
             val rowDuration = TrackMatcher.secondsOf(match.durationText)
             // Keep the actual details response runtime when available: the
             // search row must not overwrite contradictory evidence.
@@ -1843,7 +1882,10 @@ object SourceResolver {
     private suspend fun <T> attempt(source: MusicSource, block: suspend () -> T): T? = try {
         block()
     } catch (e: CancellationException) {
-        throw e
+        // A provider can time out its own child request. A cancelled caller must
+        // still tear down the entire race immediately.
+        currentCoroutineContext().ensureActive()
+        null
     } catch (e: Exception) {
         TrackLog.w(TAG, "${source.displayName} failed: ${e.javaClass.simpleName}: ${e.message}")
         null

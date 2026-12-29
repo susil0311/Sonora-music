@@ -1724,7 +1724,7 @@ object SmartTrackBuffer {
         )
         val inFlight = ArrayDeque<Deferred<File?>>()
         var index = 0
-        while (index < ordered.size) {
+        while (index < ordered.size || inFlight.isNotEmpty()) {
             coroutineContext.ensureActive()
             val stillActive = synchronized(lock) {
                 !state.cancelled &&
@@ -1732,7 +1732,10 @@ object SmartTrackBuffer {
                     state.activePlan === plan
             }
             if (!stillActive) return
-            while (inFlight.size < MAX_CONCURRENT_SEGMENTS && index < ordered.size) {
+            // Leave scarce bandwidth and memory for the player's own reads.
+            // Existing transfers finish normally, including the final partial window.
+            val window = if (AppSettings.runtimeResourcePressure.value) 1 else MAX_CONCURRENT_SEGMENTS
+            while (inFlight.size < window && index < ordered.size) {
                 val descriptor = ordered[index++]
                 val stream = Stream(
                     url = descriptor.url,

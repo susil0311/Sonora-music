@@ -1237,6 +1237,80 @@ class SourcesTest {
             format?.let { SourceStream(url = "https://$displayName/$trackId", format = it) }
     }
 
+    @Test fun providerTimeoutDoesNotCancelAnotherAnswer() = kotlinx.coroutines.test.runTest {
+        val slow = FakeSource("Timeout", 1000L, StreamFormat("flac"))
+        val timed = object : MusicSource by slow {
+            override suspend fun search(
+                query: String, limit: Int, waitForAll: Boolean, request: StreamRequest?,
+                target: TrackMatcher.Target?,
+            ): List<Song> = kotlinx.coroutines.withTimeout(5L) {
+                slow.search(query, limit, waitForAll, request, target)
+            }
+        }
+        val working = FakeSource("Online", 30L, StreamFormat("flac"))
+        val result = SourceResolver.bestAcross(listOf(timed, working), raceTarget(), StreamRequest.Lossless)
+        assertTrue(slow.cancelled)
+        assertEquals("Online", result?.first?.displayName)
+    }
+
+    @Test fun explicitMixNeverSilentlyChangesProviders() {
+        val first = FakeSource("First", 1L, null)
+        val second = FakeSource("Second", 1L, null)
+        val third = FakeSource("Third", 1L, null)
+        val sources = listOf(first, second, third)
+        assertEquals(listOf(first, third), SourceResolver.playbackFallbacks(sources, "Second", null))
+        assertTrue(SourceResolver.playbackFallbacks(sources, "Second", SourceResolver.MIX_STEREO).isEmpty())
+        assertTrue(SourceResolver.playbackFallbacks(sources, "Disabled", SourceResolver.MIX_ATMOS).isEmpty())
+    }
+
+    @Test fun simultaneousEqualFormatsRetainConfiguredOrder() = kotlinx.coroutines.test.runTest {
+        val first = FakeSource("First", 10L, StreamFormat("flac"))
+        val second = FakeSource("Second", 10L, StreamFormat("flac"))
+        val answer = SourceResolver.bestAcross(listOf(second, first), raceTarget(), StreamRequest.Lossless)
+        assertEquals("Second", answer?.first?.displayName)
+    }
+
+    @Test fun expiredAnswerCannotWinWhileAnotherProviderIsRunning() = kotlinx.coroutines.test.runTest {
+        val stale = FakeSource("Expired", 1L, StreamFormat("flac"))
+        val usable = FakeSource("Usable", 20L, StreamFormat("flac"))
+        val result = SourceResolver.bestAcross(listOf(stale, usable), raceTarget(), StreamRequest.Lossless,
+            refine = { source, stream -> if (source == stale) stream.copy(expiresAtMs = 1L) else stream })
+        assertEquals("Usable", result?.first?.displayName)
+    }
+
+    @Test fun repeatedConfigIsAskedOnlyOnce() = kotlinx.coroutines.test.runTest {
+        val first = FakeSource("Mirror", 10L, StreamFormat("flac"))
+        val duplicate = FakeSource("Mirror", 1L, StreamFormat("flac"))
+        val result = SourceResolver.bestAcross(listOf(first, duplicate), raceTarget(), StreamRequest.Lossless)
+        assertEquals(first, result?.first)
+        assertFalse(duplicate.asked)
+    }
+
+    @Test fun patientUpgradeComparesActualLosslessDepthAndRate() = kotlinx.coroutines.test.runTest {
+        val cd = FakeSource("CD", 2L, StreamFormat("flac", bitDepth = 16, sampleRateHz = 44100))
+        val hi = FakeSource("Hi", 10L, StreamFormat("flac", bitDepth = 24, sampleRateHz = 96000))
+        val result = SourceResolver.bestAcross(listOf(cd, hi), raceTarget(), StreamRequest.Lossless, waitForAll = true)
+        assertEquals(hi, result?.first)
+    }
+
+    @Test fun callerCancellationStopsEveryCandidate() = kotlinx.coroutines.test.runTest {
+        val a = FakeSource("A", 500L, StreamFormat("flac"))
+        val b = FakeSource("B", 500L, StreamFormat("flac"))
+        val outcome = kotlinx.coroutines.withTimeoutOrNull(50L) {
+            SourceResolver.bestAcross(listOf(a, b), raceTarget(), StreamRequest.Lossless)
+        }
+        assertNull(outcome)
+        assertTrue(a.cancelled && b.cancelled)
+    }
+
+    @Test fun zeroStartupBudgetDoesNotStartNetworkWork() = kotlinx.coroutines.test.runTest {
+        val slow = FakeSource("Slow", 500L, StreamFormat("flac"))
+        val result = SourceResolver.bestAcross(listOf(slow), raceTarget(), StreamRequest.Lossless,
+            startupBudgetMs = 0L)
+        assertNull(result)
+        assertFalse(slow.asked)
+    }
+
     private fun raceTarget() = TrackMatcher.Target(RACE_TITLE, RACE_ARTIST, durationSec = 120)
 
     /** A source holding several rows, each streaming its own format. */

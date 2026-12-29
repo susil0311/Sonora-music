@@ -162,6 +162,9 @@ import moe.susil.sonora.data.sources.SourceKind
 import moe.susil.sonora.data.sources.addon.AddonAuth
 import moe.susil.sonora.data.sources.SourceResolver
 import moe.susil.sonora.data.sources.SourceStream
+import moe.susil.sonora.data.ExpiringLruCache
+import moe.susil.sonora.data.sources.MusicSource
+import moe.susil.sonora.data.sources.StreamRequest
 import moe.susil.sonora.data.sources.StreamFormat
 import moe.susil.sonora.data.sources.TrackMatcher
 import moe.susil.sonora.playback.smart.AutomixAnalysisSource
@@ -1255,7 +1258,7 @@ class PlaybackService : MediaLibraryService() {
     /** Rate limit for listener-requested retries; automatic upgrades do not touch it. */
     private val manualUpgradeThrottle = ManualUpgradeThrottle(MANUAL_UPGRADE_COOLDOWN_MS)
     /** The upcoming ids read-ahead was last asked to warm, so an unchanged queue isn't asked again. */
-    private var preferredPrefetchRequest: List<String>? = null
+    private var preferredPrefetchRequest: List<Pair<String, String?>>? = null
     private var autoplaySeed: String? = null
 
     /** Index in the live queue represented by entry zero of the persisted window. */
@@ -1994,7 +1997,7 @@ class PlaybackService : MediaLibraryService() {
                         stream.sourceConfigId?.let { it in eligible } ?: true
                     }
                     StreamChoice.forgetWhere(keep) { !allowed(it) }
-                    restoreStagedPreloads(active) { eligible.isEmpty() || !allowed(it) }
+                    restoreStagedPreloads(active) { true }
                     QualityUpgrade.onCeilingLowered(keep, allowed)
                     prefetchAround(active)
                 }
@@ -2046,17 +2049,17 @@ class PlaybackService : MediaLibraryService() {
                 }
                 val directYouTube =
                     dataSpec.uri.getQueryParameter(DIRECT_YOUTUBE_PARAMETER) == "1"
-                val linkKey = dataSpec.uri.toString()
+                val linkKey = SourceLinkKey(dataSpec.uri.toString(), SourceResolver.requestForNow(), SourceRegistry.activeForPlayback())
                 if (!directYouTube) {
-                    sourceLinks[linkKey]?.let { (kept, at) ->
-                        if (SystemClock.elapsedRealtime() - at < SOURCE_LINK_REUSE_MS) {
+                    sourceLinks[linkKey]?.let { kept ->
+                        if (kept.freshAt(System.currentTimeMillis()) && SourceRegistry.permitsForPlayback(kept.sourceConfigId)) {
                             TrackLog.d("Sonora", "reopening ${dataSpec.uri.getQueryParameter("n")} on kept link", about = mediaIdIn(dataSpec.uri))
                             return@Resolver dataSpec.buildUpon()
                                 .setUri(Uri.parse(kept.url))
                                 .setHttpRequestHeaders(kept.headers)
                                 .build()
                         }
-                        sourceLinks.remove(linkKey)
+                        sourceLinks.removeIf(linkKey) { it === kept }
                     }
                 }
                 val stream = try {
@@ -2079,8 +2082,7 @@ class PlaybackService : MediaLibraryService() {
                     },
                 )
                 if (!directYouTube) {
-                    if (sourceLinks.size >= MAX_SOURCE_LINKS) sourceLinks.clear()
-                    sourceLinks[linkKey] = stream to SystemClock.elapsedRealtime()
+                    sourceLinks[linkKey] = stream
                 }
                 val configId = dataSpec.uri.getQueryParameter("s")
                 val sourceName = if (directYouTube) {
@@ -5605,7 +5607,8 @@ class PlaybackService : MediaLibraryService() {
      * reused on ExoPlayer reopen (dropped connection, seek past buffer) so a
      * mid-song session expiry does not kill playback. Cleared by [recoverFrom].
      */
-    private val sourceLinks = ConcurrentHashMap<String, Pair<SourceStream, Long>>()
+    private data class SourceLinkKey(val uri: String, val quality: StreamRequest, val providers: List<MusicSource>)
+    private val sourceLinks = ExpiringLruCache<SourceLinkKey, SourceStream>(MAX_SOURCE_LINKS, SOURCE_LINK_REUSE_MS)
 
     /** Whether the source behind [uri] is still enabled and authorized to serve. */
     private fun sourceStillServes(uri: Uri): Boolean {
@@ -5736,7 +5739,7 @@ class PlaybackService : MediaLibraryService() {
         ) return
         val attempts = recoveries.getOrDefault(mediaId, 0) + 1
         recoveries[mediaId] = attempts
-        uri?.let { sourceLinks.remove(it.toString()) }
+        uri?.let { failed -> sourceLinks.remove(SourceLinkKey(failed.toString(), SourceResolver.requestForNow(), SourceRegistry.activeForPlayback())) }
         TrackLog.w(
             "Sonora",
             "playback failed for $mediaId at ${position}ms (${error.errorCodeName}), attempt $attempts",
@@ -5750,6 +5753,7 @@ class PlaybackService : MediaLibraryService() {
             val refusedUrl = refusal.dataSpec.uri.toString()
             StreamResolver.onPlaybackRefused(refusedUrl, refusal.responseCode)
             SourceRegistry.forgetAddonStreamUrl(refusedUrl)
+            sourceLinks.removeMatching { it.url == refusedUrl }
         }
         // A local file that is not there is the one failure retrying cannot
         // touch, and the only one where the fix is to stop asking for the file.
@@ -8293,12 +8297,12 @@ class PlaybackService : MediaLibraryService() {
             repeatOne = player.repeatMode == Player.REPEAT_MODE_ONE,
         ).map(player::getMediaItemAt)
             .filterNot(MusicOnlyPlayback::wants)
-            .map { it.toSong() }
         // So whatever read-ahead writes for these can be named in the Cached
         // songs folder; its own requests carry nothing but an id.
-        val request = upcomingSongs.map { it.videoId }
+        val request = upcomingSongs.map { it.mediaId to it.queueEntryId?.toString() }
         if (request == preferredPrefetchRequest) return
-        AudioCache.noteSongs(upcomingSongs)
+        val songsToWarm = upcomingSongs.map { it.toSong() }
+        AudioCache.noteSongs(songsToWarm)
         preferredPrefetchRequest = request
 
         fun warm(songs: List<Song>) {
@@ -8315,7 +8319,7 @@ class PlaybackService : MediaLibraryService() {
             )
         }
 
-        warm(upcomingSongs)
+        warm(songsToWarm)
         prepareUpcomingLossless(player)
     }
 
@@ -8361,6 +8365,7 @@ class PlaybackService : MediaLibraryService() {
         val target = TrackMatcher.targetOf(song)
         if (target.durationSec == null) return
         val currentEntry = active.currentMediaItem?.queueEntryId
+        val sourceOrder = SourceResolver.substitutionIds()
         fun stillNext(): Boolean {
             val next = active.nextMediaItemIndex
             return player === active && active.currentMediaItem?.queueEntryId == currentEntry &&
@@ -8370,6 +8375,7 @@ class PlaybackService : MediaLibraryService() {
                 active.getMediaItemAt(next).localConfiguration?.uri == uri
         }
         fun foregroundSafe(): Boolean = stillNext() && active.isPlaying &&
+            !AppSettings.runtimeResourcePressure.value &&
             LosslessPreloading.allowed(this) && !ListenTogether.state.value.inParty && !speakers.active &&
             crossfade?.isTransitioning() != true && versionSwapJob?.isActive != true &&
             upgradeJob?.isActive != true &&
@@ -8391,11 +8397,11 @@ class PlaybackService : MediaLibraryService() {
                 it.format.isLossless == true && it.freshAt(System.currentTimeMillis()) &&
                     SourceRegistry.permitsForPlayback(it.sourceConfigId)
             }
-            if (stream == null || !foregroundSafe()) {
+            if (stream == null || !foregroundSafe() || sourceOrder != SourceResolver.substitutionIds()) {
                 LosslessPreloading.status.value = LosslessPreloading.Status(song.title, "No ready lossless copy")
                 return@launch
             }
-            LosslessPreloading.remember(item.mediaId, target, stream)
+            LosslessPreloading.remember(item.mediaId, target, stream, sourceOrder)
             val source = stream.sourceConfigId?.let { SourceRegistry.config(it)?.displayName } ?: "Lossless"
             val markedUri = QualityUpgrade.upgradedUri(uri.toString(), stream)
             val marked = Uri.parse(markedUri)
@@ -8413,7 +8419,7 @@ class PlaybackService : MediaLibraryService() {
                     // Fetch bounded slices so each slice can re-check foreground health.
                     var position = withContext(Dispatchers.IO) { AudioCache.cachedPrefixBytes(marked) }
                     var limit = wanted
-                    while (position < limit && foregroundSafe()) {
+                    while (position < limit && foregroundSafe() && stream.freshAt(System.currentTimeMillis())) {
                         val count = minOf(512L * 1024, limit - position)
                         val next = withContext(Dispatchers.IO) {
                             AudioCache.warmRange(marked, position, count)
@@ -8427,13 +8433,16 @@ class PlaybackService : MediaLibraryService() {
                         }
                         LosslessPreloading.status.value = LosslessPreloading.Status(song.title, "Buffering", source, position, limit)
                     }
-                    if (position < minOf(64L * 1024, limit)) return@launch
+                    if (position < minOf(64L * 1024, limit)) {
+                        LosslessPreloading.status.value = LosslessPreloading.Status(song.title, "Preload unavailable")
+                        return@launch
+                    }
                     LosslessPreloading.status.value = LosslessPreloading.Status(song.title, "Ready", source, position, limit)
                 }
                 // Restore normal telemetry before replacing the queued media
                 // source. A ready stream is never written over a base entry.
                 QualityUpgrade.endPreload(item.mediaId, tag)
-                if (foregroundSafe() && stream.freshAt(System.currentTimeMillis()) &&
+                if (foregroundSafe() && sourceOrder == SourceResolver.substitutionIds() && stream.freshAt(System.currentTimeMillis()) &&
                     SourceRegistry.permitsForPlayback(stream.sourceConfigId)
                 ) {
                     val next = active.nextMediaItemIndex
@@ -13010,7 +13019,7 @@ class PlaybackService : MediaLibraryService() {
         /** How long a source track's stream link is reused on reopen; past it the source is asked again. */
         const val SOURCE_LINK_REUSE_MS = 30 * 60_000L
 
-        /** Bound on [sourceLinks]: a queue's worth, then start over. */
+        /** Bound on [sourceLinks]. Evict only the least recently used entry. */
         const val MAX_SOURCE_LINKS = 32
 
         /**

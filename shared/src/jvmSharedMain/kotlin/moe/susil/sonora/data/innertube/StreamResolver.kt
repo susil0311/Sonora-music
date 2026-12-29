@@ -1511,6 +1511,17 @@ object StreamResolver {
 
     private fun remember(videoId: String, stream: Stream) {
         // Evict a single cold URL rather than purging all warmed queue entries.
-        recent[videoId] = stream
+        val lifetime = playbackUrlLifetimeMs(stream.url, System.currentTimeMillis(), URL_TTL_MS)
+        if (lifetime > 0L) recent.put(videoId, stream, lifetime)
     }
+}
+
+
+/** Honor explicit Unix-second expiry and leave time for a decoder to reopen the URL. */
+internal fun playbackUrlLifetimeMs(url: String, nowMs: Long, maximumMs: Long): Long {
+    val raw = url.substringBefore('#').substringAfter('?', "")
+        .splitToSequence('&').firstOrNull { it.startsWith("expire=") }
+        ?.substringAfter('=')?.toLongOrNull() ?: return maximumMs
+    if (raw !in 0..Long.MAX_VALUE / 1000) return maximumMs
+    return (raw * 1000L - nowMs - 15_000L).coerceIn(0L, maximumMs)
 }

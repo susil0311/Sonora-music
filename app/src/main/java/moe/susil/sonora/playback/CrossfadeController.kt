@@ -1673,7 +1673,7 @@ class CrossfadeController(
         if (!out.playWhenReady) return bail()
 
         val expired = SystemClock.elapsedRealtime() > armDeadline
-        val ready = into.playbackState == Player.STATE_READY
+        val ready = into.playbackState == Player.STATE_READY && into.playerError == null
         val nextIndex = out.nextMediaItemIndex
         if (out.currentMediaItemIndex != outgoingItemIndex ||
             nextIndex !in 0 until out.mediaItemCount ||
@@ -1684,7 +1684,7 @@ class CrossfadeController(
         // A standby that never got the incoming track ready has nothing to fade
         // up. Give up and let the queue move on plainly rather than fading into
         // silence.
-        if (shouldAbandonUnreadyMix(ready, expired, fadeEndMs - out.currentPosition, fadeMs)) {
+        if (into.playerError != null || shouldAbandonUnreadyMix(ready, expired, fadeEndMs - out.currentPosition, fadeMs)) {
             val current = out.currentMediaItem
             val next = into.currentMediaItem
             if (current != null && next != null) {
@@ -1715,7 +1715,7 @@ class CrossfadeController(
         // analyzed mix-out anchor when it ends before the file does.
         val atFadePoint = fadeEndMs <= 0L || fadeEndMs - out.currentPosition <= fadeMs
         if (!atFadePoint) return
-        if (ready) startFade()
+        if (ready && out.isPlaying) startFade()
     }
 
     /**

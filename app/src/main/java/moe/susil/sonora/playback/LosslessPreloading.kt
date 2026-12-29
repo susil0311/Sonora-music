@@ -23,13 +23,13 @@ internal object LosslessPreloading {
         val requestedBytes: Long = 0,
     )
     private data class Ready(val mediaId: String, val target: TrackMatcher.Target,
-        val stream: SourceStream, val at: Long)
+        val stream: SourceStream, val at: Long, val order: List<String>)
 
     val status = MutableStateFlow(Status())
     @Volatile private var ready: Ready? = null
 
-    fun remember(mediaId: String, target: TrackMatcher.Target, stream: SourceStream) {
-        ready = Ready(mediaId, target, stream, SystemClock.elapsedRealtime())
+    fun remember(mediaId: String, target: TrackMatcher.Target, stream: SourceStream, order: List<String>) {
+        ready = Ready(mediaId, target, stream, SystemClock.elapsedRealtime(), order.toList())
     }
 
     fun find(mediaId: String, target: TrackMatcher.Target): SourceStream? =
@@ -38,6 +38,7 @@ internal object LosslessPreloading {
                 SystemClock.elapsedRealtime() - it.at < 60_000L &&
                 it.stream.freshAt(System.currentTimeMillis()) &&
                 SourceResolver.requestForNow() is StreamRequest.Lossless &&
+                it.order == SourceResolver.substitutionIds() && it.stream.sourceConfigId in it.order &&
                 SourceRegistry.permitsForPlayback(it.stream.sourceConfigId)
         }?.stream
 
@@ -50,7 +51,7 @@ internal object LosslessPreloading {
     }
 
     fun allowed(context: Context): Boolean {
-        if (seconds() <= 0 || SourceResolver.requestForNow() !is StreamRequest.Lossless) return false
+        if (AppSettings.runtimeResourcePressure.value || seconds() <= 0 || SourceResolver.requestForNow() !is StreamRequest.Lossless) return false
         val power = context.getSystemService(PowerManager::class.java)
         if (power?.isPowerSaveMode == true) return false
         val battery = context.getSystemService(BatteryManager::class.java)

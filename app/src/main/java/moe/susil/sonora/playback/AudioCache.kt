@@ -1439,7 +1439,6 @@ object AudioCache {
     fun prefetchQueue(upcoming: List<Upcoming>) {
         val mediaIds = upcoming.map { it.mediaId }
         if (mediaIds == pendingQueue) return
-        android.util.Log.d("BCFetchDebug", "prefetchQueue: head ${pendingQueue.firstOrNull()} -> ${mediaIds.firstOrNull()}")
         pendingQueue = mediaIds
         job?.cancel()
         // Both halves of the read-ahead below go through [StreamResolver],
@@ -1488,7 +1487,8 @@ object AudioCache {
                 val nextUrlWarm = launch(TrackLog.about(next)) warmUrl@{
                     delay(upcomingWarmDelayMs(AppSettings.meteredConnection.value,
                         SmartTrackBuffer.holdsBandwidthForCurrentTrack()))
-                    if (AppSettings.runtimeResourcePressure.value || isOffline()) return@warmUrl
+                    if (AppSettings.runtimeResourcePressure.value || isOffline() || next in Downloads.saved.value ||
+                        StreamResolver.cachedPlaybackUrl(next) != null) return@warmUrl
                     if (!substitutable || !StreamChoice.isSubstitute(next)) {
                         runCatching { StreamResolver.resolve(next) }
                             .onFailure {
@@ -1541,7 +1541,8 @@ object AudioCache {
                             AppSettings.meteredConnection.value != false ||
                             SmartTrackBuffer.holdsBandwidthForCurrentTrack()) break
                         // The immediate next URL has its own earlier warm-up.
-                        if (substitutable && StreamChoice.isSubstitute(id)) continue
+                        if (id in Downloads.saved.value || StreamResolver.cachedPlaybackUrl(id) != null ||
+                        (substitutable && StreamChoice.isSubstitute(id))) continue
                         runCatching { StreamResolver.resolve(id) }
                             .onFailure {
                                 if (it is kotlinx.coroutines.CancellationException) throw it
