@@ -10,7 +10,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,3 +35,32 @@ jobs:
           bash gradlew ":app:merge${variant}Resources" ":app:compile${variant}Kotlin" \
             ":app:test${variant}UnitTest" :shared:jvmTest :sharedUi:jvmTest \
             ":tv:compile${variant}Kotlin" ":wearos:compile${variant}Kotlin" --continue
+
+      - name: Assemble and inspect release APKs with an ephemeral CI key
+        if: github.ref == 'refs/heads/feat/stability-and-experience' && contains(github.event.head_commit.message, '[verify-apk]')
+        env:
+          LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER || vars.LISTEN_TOGETHER_SERVER }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$LISTEN_TOGETHER_SERVER"
+          test ! -e keystore.properties
+          umask 077
+          key="$RUNNER_TEMP/sonora-verification.p12"
+          trap 'rm -f keystore.properties "$key"' EXIT
+          password=$(openssl rand -hex 20)
+          keytool -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$password" \
+            -alias verify -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=Sonora CI'
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=verify\nkeyPassword=%s\n' "$key" "$password" "$password" > keystore.properties
+          bash gradlew :app:assembleProdRelease --max-workers=2
+          sdk=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for apk in app/build/outputs/apk/prod/release/*.apk; do
+            echo "Inspecting $apk"
+            unzip -tq "$apk"
+            "$sdk/apksigner" verify --verbose "$apk"
+            "$sdk/zipalign" -c 4 "$apk"
+            "$sdk/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+            grep -F "package: name='moe.susil.sonora'" "$RUNNER_TEMP/badging.txt"
+            if grep -q application-debuggable "$RUNNER_TEMP/badging.txt"; then exit 1; fi
+            python3 .github/scripts/measure-sonora-session.py --apk "$apk"
+          done

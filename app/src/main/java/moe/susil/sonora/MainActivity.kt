@@ -472,33 +472,6 @@ private const val SCROLL_TO_TOP_DURATION_MS = 550
 /** Number of items above which we treat a list as "far" and do a bounded jump near the top. */
 private const val FAR_LIST_THRESHOLD = 15
 
-internal fun shouldSkipAfterDislike(
-    previousStatus: LikeStatus,
-    targetVideoId: String,
-    currentVideoId: String?,
-): Boolean = previousStatus != LikeStatus.DISLIKE && targetVideoId == currentVideoId
-
-/**
- * [shown] keeps [page]'s own order: every entry is the page's, in the page's
- * sequence, though a search may have left some out. A sort breaks that, and
- * then the page snapshot can't stand in for the list on screen (#1141).
- */
-internal fun inPageOrder(shown: List<String>, page: List<String>): Boolean {
-    val rest = page.iterator()
-    return shown.all { key -> rest.asSequence().any { it == key } }
-}
-
-/**
- * The tracks a release page's own menu can act on as they stand: all of them
- * once the page has loaded its last page, none while a continuation is still
- * to come. None makes the menu fetch the whole list itself, so Download, Play
- * Next and Add to Queue never stop at however far the page had scrolled in
- * (#1178).
- */
-internal fun <T> loadedWhole(songs: List<T>, continuation: String?): List<T> =
-    if (continuation == null) songs else emptyList()
-
-
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -7887,30 +7860,6 @@ private const val SNAPSHOT_RELEASE_DELAY_MS = 400L
 private object PlayerSheetShape : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         Outline.Rectangle(Rect(0f, -size.height, size.width, size.height))
-}
-
-/** Only the Listen Together fields which can change the app shell's UI. */
-private data class PartyChromeState(
-    val code: String?,
-    val controlsLocked: Boolean,
-    val autoplayOverride: Boolean?,
-    val playedVideoId: String?,
-    val playedByName: String?,
-) {
-    val inParty: Boolean get() = code != null
-}
-
-private fun partyChromeState(state: ListenTogether.State): PartyChromeState {
-    val playback = state.playback
-    return PartyChromeState(
-        code = state.code,
-        controlsLocked = state.controlsLocked,
-        autoplayOverride = if (state.inParty) autoplayEnabledFor(state, false) else null,
-        playedVideoId = playback.track?.videoId,
-        playedByName = playback.startedByName?.takeIf(String::isNotBlank)
-            ?: state.members.firstOrNull { it.memberId == playback.startedBy }
-                ?.displayName?.takeIf(String::isNotBlank),
-    )
 }
 
 private const val TAB_HOME = 0

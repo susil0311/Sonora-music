@@ -59,6 +59,31 @@ private val LineShape = RoundedCornerShape(4.dp)
 private val TitleWidths = listOf(0.68f, 0.46f, 0.58f, 0.74f, 0.52f)
 private val SubtitleWidths = listOf(0.34f, 0.44f, 0.27f, 0.38f, 0.31f)
 
+private val StaticSweep = androidx.compose.runtime.mutableStateOf(-1f)
+private val LocalSweep = androidx.compose.runtime.compositionLocalOf<androidx.compose.runtime.State<Float>?> { null }
+
+@Composable
+private fun rememberSweep(): androidx.compose.runtime.State<Float> {
+    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
+    val foreground = rememberIsForeground()
+    if (reduced || lightweightMotion || !foreground) {
+        return StaticSweep
+    }
+    return rememberInfiniteTransition(label = "skeleton").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(SHIMMER_PERIOD_MS, easing = LinearEasing)),
+        label = "sweep",
+    )
+}
+
+@Composable
+private fun SharedSweep(content: @Composable () -> Unit) {
+    val sweep = LocalSweep.current ?: rememberSweep()
+    androidx.compose.runtime.CompositionLocalProvider(LocalSweep provides sweep, content = content)
+}
+
 /**
  * One placeholder block, with a highlight sweeping across it.
  *
@@ -69,22 +94,14 @@ private val SubtitleWidths = listOf(0.34f, 0.44f, 0.27f, 0.38f, 0.31f)
 @Composable
 fun ShimmerBox(modifier: Modifier = Modifier, shape: Shape = BlockShape) {
     val base = MaterialTheme.colorScheme.surfaceVariant
-    val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
-    val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
-    val foreground = rememberIsForeground()
-    if (reduced || lightweightMotion || !foreground) {
+    val sweep = LocalSweep.current ?: rememberSweep()
+    if (sweep === StaticSweep) {
         Box(modifier.clip(shape).background(base))
         return
     }
     val highlight = MaterialTheme.colorScheme.onSurfaceVariant
         .copy(alpha = 0.16f)
         .compositeOver(base)
-    val sweep = rememberInfiniteTransition(label = "skeleton").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(SHIMMER_PERIOD_MS, easing = LinearEasing)),
-        label = "sweep",
-    )
     Box(
         modifier
             .clip(shape)
@@ -110,7 +127,7 @@ fun ShimmerBox(modifier: Modifier = Modifier, shape: Shape = BlockShape) {
 private fun SkeletonLine(fraction: Float, height: Dp, modifier: Modifier = Modifier) {
     ShimmerBox(
         modifier = modifier.fillMaxWidth(fraction).height(height),
-        shape = LineShape,
+        shape = if (LocalDesignTokens.current.isBrutalist) androidx.compose.ui.graphics.RectangleShape else LineShape,
     )
 }
 
@@ -130,7 +147,7 @@ fun SectionHeaderSkeleton(index: Int = 0) {
  * [circular] matches the browse rows, where artists are drawn as circles.
  */
 @Composable
-fun SongRowSkeleton(index: Int = 0, circular: Boolean = false, modifier: Modifier = Modifier) {
+fun SongRowSkeleton(index: Int = 0, circular: Boolean = false, modifier: Modifier = Modifier) = SharedSweep {
     val tokens = LocalDesignTokens.current
     Row(
         modifier = modifier
@@ -211,7 +228,7 @@ private fun RecentsHeaderSkeleton() {
  * shelf's is — which is the whole point of a skeleton.
  */
 @Composable
-fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: Dp = LocalDesignTokens.current.artworkRadius) {
+fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: Dp = LocalDesignTokens.current.artworkRadius) = SharedSweep {
     Column(Modifier.padding(bottom = MidnightTokens.shelfSpacing)) {
         SectionHeaderSkeleton(index = index)
         LazyRow(
@@ -253,7 +270,7 @@ fun LazyListScope.feedMoreSkeleton() {
  * corner, so the row lands in place rather than pushing the shelves down.
  */
 @Composable
-fun ReplayCardRowSkeleton(modifier: Modifier = Modifier) {
+fun ReplayCardRowSkeleton(modifier: Modifier = Modifier) = SharedSweep {
     LazyRow(
         modifier = modifier.padding(vertical = 6.dp),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -278,7 +295,7 @@ fun LazyListScope.librarySkeleton() {
 
 /** The Play / Shuffle / Save controls matching DetailScreen's actual dimensions. */
 @Composable
-private fun DetailActionsSkeleton(isArtist: Boolean) {
+private fun DetailActionsSkeleton(isArtist: Boolean) = SharedSweep {
     if (isArtist) {
         Row(
             modifier = Modifier
@@ -344,7 +361,7 @@ fun LazyListScope.detailSkeleton(isArtist: Boolean) {
                 ShelfSkeleton(index = 2)
             }
         }
-        return
+        return@SharedSweep
     }
     item(key = "skeleton:detail:actions") {
         Column(Modifier.graphicsLayer { alpha = 0.4f }) {
@@ -357,7 +374,7 @@ fun LazyListScope.detailSkeleton(isArtist: Boolean) {
 
 /** The tighter row used inside the artist page's top-songs pager. */
 @Composable
-private fun CompactSongRowSkeleton(index: Int) {
+private fun CompactSongRowSkeleton(index: Int) = SharedSweep {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
