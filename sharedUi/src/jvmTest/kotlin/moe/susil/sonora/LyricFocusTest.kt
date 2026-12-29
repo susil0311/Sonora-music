@@ -7,6 +7,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LyricFocusTest {
+    @Test fun stripMatchesProviderOrderAtDuplicatesGapsAndBackwardSeeks() {
+        for (starts in listOf(emptyList(), listOf(100L, 100L, 500L), listOf(500L, 50L, 300L))) {
+            val rows = starts.map { LyricLine(it, "line") }
+            val boundaries = LyricBoundaries(rows)
+            for (time in listOf(Long.MIN_VALUE, 100L, 501L, 80L, 300L, 99L, Long.MAX_VALUE)) {
+                assertEquals(rows.indexOfLast { it.timeMs <= time }, boundaries.latestAt(time))
+            }
+        }
+    }
+
     private val overlap = listOf(
         LyricLine(1_000, "upper", sungUntilMs = 4_000),
         LyricLine(2_000, "middle", sungUntilMs = 5_000),

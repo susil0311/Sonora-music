@@ -37,7 +37,16 @@ class LocalPlaylistRemoveSongTest {
     @Test
     fun `a song held twice loses one copy`() {
         val playlist = save("a", "b", "a")
+        // An ID alone cannot identify which duplicate the listener selected.
         LocalPlaylistStore.removeSong(playlist.browseId, song("a"))
+        assertEquals(listOf("a", "b", "a"), idsOf(playlist.browseId))
+        val target = LocalPlaylistStore.Occurrence(playlist.browseId, 0, playlist.songs)
+        val removed = requireNotNull(LocalPlaylistStore.removeOccurrence(target))
+        assertEquals(listOf("b", "a"), idsOf(playlist.browseId))
+        assertTrue(LocalPlaylistStore.removeOccurrence(target) == null)
+        assertTrue(LocalPlaylistStore.undoRemoval(removed))
+        assertEquals(listOf("a", "b", "a"), idsOf(playlist.browseId))
+        assertTrue(LocalPlaylistStore.removeOccurrence(target) != null)
         assertEquals(listOf("b", "a"), idsOf(playlist.browseId))
     }
 

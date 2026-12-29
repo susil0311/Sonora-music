@@ -17,7 +17,21 @@ internal fun activeLyricRows(lines: List<LyricLine>, positionMs: Long): List<Int
  * focus calculations to these boundaries. Word painting keeps the frame clock.
  * Sorting timestamps separately preserves provider order, including equal starts.
  */
-internal class LyricBoundaries(lines: List<LyricLine>) {
+internal class LyricBoundaries(private val lines: List<LyricLine>) {
+    private val ordered = (1 until lines.size).all { lines[it - 1].timeMs <= lines[it].timeMs }
+
+    // Upper bound keeps the last simultaneous row, matching provider order.
+    fun latestAt(positionMs: Long): Int {
+        if (!ordered) return lines.indexOfLast { it.timeMs <= positionMs }
+        var low = 0
+        var high = lines.size
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            if (lines[mid].timeMs <= positionMs) low = mid + 1 else high = mid
+        }
+        return low - 1
+    }
+
     private val times = LongArray(lines.size + lines.count { it.canOverlap() }).apply {
         var i = 0
         for (line in lines) {

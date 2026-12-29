@@ -623,10 +623,9 @@ internal fun CurrentLyricStrip(
     // Direction, label and word highlighting must use the same clock and intro text.
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     val clock = if (isSynced) rememberLyricClock(trackKey, playhead, isPlaying) else null
-    val boundary = if (clock == null) Long.MIN_VALUE else remember(lines) { LyricBoundaries(lines) }.currentBoundary(clock)
-    val index = remember(lines, boundary) {
-        if (clock == null) -1 else lines.indexOfLast { it.timeMs <= boundary }
-    }
+    val boundaries = remember(lines) { if (isSynced) LyricBoundaries(lines) else null }
+    val boundary = if (clock == null) Long.MIN_VALUE else boundaries?.currentBoundary(clock) ?: Long.MIN_VALUE
+    val index = remember(boundaries, boundary) { boundaries?.latestAt(boundary) ?: -1 }
     val current = lines.getOrNull(index)
     val firstSung = remember(lines) { lines.indexOfFirst { !it.isGap } }
     val introLine = if (isSynced) {
