@@ -31,6 +31,8 @@ enum class TrackAnalysisState {
 data class SmartAnalysis(
     val current: TrackAnalysisState = TrackAnalysisState.WAITING,
     val next: TrackAnalysisState = TrackAnalysisState.WAITING,
+    val mediaId: String? = null,
+    val energy: List<moe.susil.sonora.playback.smart.EnergySample> = emptyList(),
 )
 
 /**

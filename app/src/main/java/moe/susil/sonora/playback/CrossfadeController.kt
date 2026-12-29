@@ -1356,8 +1356,12 @@ class CrossfadeController(
         val currentItem = player.currentMediaItem
         val nextIndex = player.nextMediaItemIndex
         val nextItem = if (nextIndex == C.INDEX_UNSET) null else player.getMediaItemAt(nextIndex)
+        val measured = currentItem?.let { analysisFor(it) }
+        val status = if (currentItem != null && measured != null) stateOf(currentItem, measured) else TrackAnalysisState.WAITING
         AppSettings.smartAnalysis.value = SmartAnalysis(
-            current = currentItem?.let { stateOf(it, analysisFor(it)) } ?: TrackAnalysisState.WAITING,
+            current = status,
+            mediaId = currentItem?.mediaId,
+            energy = if (status == TrackAnalysisState.ANALYSED) measured?.energyCurve.orEmpty() else emptyList(),
             next = nextItem?.let { stateOf(it, analysisFor(it)) } ?: TrackAnalysisState.WAITING,
         )
     }

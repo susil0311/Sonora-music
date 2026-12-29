@@ -1753,7 +1753,7 @@ private fun InlineQueueRow(
                     else -> Modifier
                 },
             )
-            .heightIn(min = 60.dp)
+            .heightIn(min = if (industrial) 52.dp else 60.dp)
             // Disabled rather than ignored: a tap that ripples and then does
             // nothing reads as the app having missed it.
             .then(
@@ -1763,7 +1763,7 @@ private fun InlineQueueRow(
                 )
                 else Modifier.longPressMenuClickable(enabled = !locked, onClick = onClick, onLongClick = onLongPress),
             )
-            .padding(horizontal = 0.dp, vertical = if (industrial) 9.dp else 6.dp),
+            .padding(horizontal = 0.dp, vertical = if (industrial) 3.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selectionChecked != null) {
@@ -1791,7 +1791,7 @@ private fun InlineQueueRow(
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .trackArtSize(44.dp, song.isVideo)
+                .trackArtSize(if (industrial) 40.dp else 44.dp, song.isVideo)
                 .clip(thumbShape)
                 .then(
                     if (industrial) Modifier
@@ -1803,7 +1803,7 @@ private fun InlineQueueRow(
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
                 song = song,
-                style = if (industrial) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                style = if (industrial) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                     else MaterialTheme.typography.titleMedium,
                 color = if (industrial) IndustrialPlayerStyle.ink else Color.White.copy(alpha = 0.92f),
             )

@@ -2480,7 +2480,11 @@ fun NowPlayingScreen(
         val palette = rememberArtworkColors(remoteArt)
         remember(palette) { playerAccent(palette.colors) }
     } else IndustrialPlayerStyle.queueAccent
-    CompositionLocalProvider(LocalPlayerAccent provides playerAccentColor) {
+    val envelope = if (industrialPlayer) {
+        val analysis by PlayerSettings.smartAnalysis.collectAsStateWithLifecycle()
+        remember(analysis, song.videoId, durationMs) { seekEnvelope(analysis, song.videoId, durationMs) }
+    } else null
+    CompositionLocalProvider(LocalPlayerAccent provides playerAccentColor, LocalSeekEnvelope provides envelope) {
     FrostedPlayerFrame(
         modifier = modifier,
         // Off where a music video is the backdrop: it can go bright under the
@@ -4617,9 +4621,9 @@ fun NowPlayingScreen(
                                         MarqueeText(
                                             text = song.title,
                                             style = MaterialTheme.typography.titleLarge.copy(
-                                                fontSize = if (industrialPlayer) 27.sp else 22.sp,
+                                                fontSize = if (industrialPlayer) 25.sp else 22.sp,
                                                 lineHeight = if (industrialPlayer) 32.sp else 28.sp,
-                                                fontWeight = if (industrialPlayer) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                fontWeight = if (industrialPlayer) FontWeight.Bold else FontWeight.SemiBold,
                                             ),
                                             color = if (industrialPlayer) IndustrialPlayerStyle.ink else Color.White,
                                             enabled = scrolling,
@@ -4733,7 +4737,10 @@ fun NowPlayingScreen(
                                     trigger = lyricsTranslation.transition,
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(top = HEADER_HEIGHT)
+                                        .padding(
+                                            top = HEADER_HEIGHT,
+                                            bottom = if (industrialPlayer && lyricsControlsOpen && !lyricPicker.picking) 44.dp else 0.dp,
+                                        )
                                         // Keep the prepared list measured but completely
                                         // outside hit-testing/drawing until it is needed.
                                         .offset {

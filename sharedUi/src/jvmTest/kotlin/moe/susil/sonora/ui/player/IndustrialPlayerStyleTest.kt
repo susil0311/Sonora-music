@@ -11,6 +11,20 @@ import org.junit.Test
 
 class IndustrialPlayerStyleTest {
     @Test
+    fun measuredSeekRailRejectsPartialAndStaleTracks() {
+        val samples = (0..48).map {
+            moe.susil.sonora.playback.smart.EnergySample(it.toDouble(), if (it == 20) 1.0 else .1)
+        }
+        val state = moe.susil.sonora.data.settings.SmartAnalysis(mediaId = "song", energy = samples)
+        val bars = requireNotNull(seekEnvelope(state, "song", 48000L))
+        assertTrue(bars[20] > bars[5])
+        assertTrue(bars.all { it in 0f..1f })
+        assertTrue(seekEnvelope(state, "next", 48000L) == null)
+        assertTrue(seekEnvelope(state, "song", 120000L) == null)
+        assertTrue(seekEnvelope(state.copy(energy = emptyList()), "song", 48000L) == null)
+    }
+
+    @Test
     fun artworkAccentKeepsControlsReadable() {
         assertEquals(IndustrialPlayerStyle.queueAccent, playerAccent(emptyList()))
         assertEquals(IndustrialPlayerStyle.queueAccent, playerAccent(listOf(Color.Gray)))

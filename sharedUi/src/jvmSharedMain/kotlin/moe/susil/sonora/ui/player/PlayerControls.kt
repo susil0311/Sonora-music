@@ -932,11 +932,11 @@ internal fun PlayerActionRow(
     // Just the output glyph in the middle.
     val compact = !showPartyButton && !inParty
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val segmentWidth = PILL_SEGMENT_WIDTH
+        val segmentWidth = if (dock) (maxWidth / 4).coerceIn(44.dp, 90.dp) else PILL_SEGMENT_WIDTH
         // Keep the original output/party spacing and the closer inset for a
         // lone output glyph. Only party visibility changes the spacing now.
-        val edgeInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(3)) / 4).coerceAtLeast(0.dp)
-        val compactInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(2)) / 4).coerceAtLeast(0.dp)
+        val edgeInset = if (dock) ((maxWidth / 4 - BOTTOM_ACTION_SIZE) / 2).coerceAtLeast(0.dp) else ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(3)) / 4).coerceAtLeast(0.dp)
+        val compactInset = if (dock) ((maxWidth / 3 - BOTTOM_ACTION_SIZE) / 2).coerceAtLeast(0.dp) else ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(2)) / 4).coerceAtLeast(0.dp)
         val closeIn = compactInset - edgeInset
         // Held as State and read only in the glyphs' placement, so the slide
         // re-places two glyphs a frame rather than recomposing and remeasuring
@@ -1535,7 +1535,8 @@ internal fun TransportGlyph(
         label = "transportAlpha",
     )
     val blockSize = maxOf(touchSize, if (isPlayPause) size + 16.dp else size + 18.dp)
-    val blockShape = tokens.cardShape
+    val keyRadius = if (isPlayPause && tokens.isBrutalist) blockSize * .35f else tokens.cardRadius
+    val blockShape = if (tokens.isBrutalist) RoundedCornerShape(keyRadius) else tokens.cardShape
     val blockFill = if (isPlayPause) LocalPlayerAccent.current else IndustrialPlayerStyle.key
     val blockShadow = IndustrialPlayerStyle.shadow
     val blockRim = if (isPlayPause) LocalPlayerAccent.current else IndustrialPlayerStyle.rim
@@ -1556,7 +1557,7 @@ internal fun TransportGlyph(
                         .brutalistKeycap(
                             offset = if (isPlayPause) 4.dp else 2.dp,
                             color = blockShadow,
-                            cornerRadius = tokens.cardRadius,
+                            cornerRadius = keyRadius,
                             pressed = pressed && enabled && !reduceMotion,
                         )
                         .clip(blockShape)
@@ -1802,7 +1803,7 @@ private fun OutputPartyPill(
             onClick = onOutput,
             vibrant = true,
         )
-        PillDivider()
+        if (!moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist) PillDivider()
         Box {
             var quickActions by remember(badge.inParty) { mutableStateOf(false) }
             val countLabel = stringResource(Res.string.listen_together_open_count, badge.members)
@@ -2287,8 +2288,14 @@ internal fun MarqueeText(
         }
         BoxWithConstraints(Modifier.weight(1f, fill = false).clipToBounds()) {
             val maxWidthPx = constraints.maxWidth
-            val layout = remember(text, style, maxWidthPx) {
-                textMeasurer.measure(text = text, style = style, maxLines = 1, softWrap = false)
+            val adaptive = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
+            val (displayStyle, layout) = remember(text, style, maxWidthPx, adaptive, textMeasurer) {
+                val natural = textMeasurer.measure(text = text, style = style, maxLines = 1, softWrap = false)
+                if (adaptive && style.fontSize.isSp && natural.size.width > maxWidthPx && maxWidthPx > 0) {
+                    val fit = (maxWidthPx.toFloat() / natural.size.width).coerceIn(.84f, 1f)
+                    val fitted = style.copy(fontSize = style.fontSize * fit)
+                    fitted to textMeasurer.measure(text = text, style = fitted, maxLines = 1, softWrap = false)
+                } else style to natural
             }
             val overflowing = layout.size.width > maxWidthPx
             val crawls = enabled && overflowing
@@ -2303,12 +2310,12 @@ internal fun MarqueeText(
             }
 
             val offsetX = remember { Animatable(0f) }
-            LaunchedEffect(text, travelPx, startDelayMillis) {
+            LaunchedEffect(text, travelPx, startDelayMillis, adaptive) {
                 offsetX.snapTo(0f)
                 if (travelPx <= 0) return@LaunchedEffect
                 val pxPerMs = with(density) { MARQUEE_DP_PER_SEC.dp.toPx() } / 1000f
                 val scrollMs = (travelPx / pxPerMs).roundToInt().coerceAtLeast(400)
-                delay(startDelayMillis)
+                delay(if (adaptive) maxOf(startDelayMillis, 1800L) else startDelayMillis)
                 while (true) {
                     offsetX.animateTo(-travelPx.toFloat(), tween(scrollMs, easing = LinearEasing))
                     // Invisible: the trailing copy has arrived at the leading
@@ -2330,10 +2337,10 @@ internal fun MarqueeText(
                     .offset { IntOffset(offsetX.value.roundToInt(), 0) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MarqueeLine(text = text, style = style, color = color)
+                MarqueeLine(text = text, style = displayStyle, color = color)
                 if (crawls) {
                     Spacer(Modifier.width(MARQUEE_GAP))
-                    MarqueeLine(text = text, style = style, color = color)
+                    MarqueeLine(text = text, style = displayStyle, color = color)
                 }
             }
         }

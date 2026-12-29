@@ -60,8 +60,8 @@ internal fun Modifier.industrialBackdropShade(blackFraction: () -> Float = { 0f 
     val shade = Brush.verticalGradient(
         0f to Color.Black.copy(alpha = 0.36f),
         0.32f to Color.Black.copy(alpha = 0.60f),
-        0.72f to Color.Black.copy(alpha = 0.76f),
-        1f to Color.Black.copy(alpha = 0.91f),
+        0.72f to Color.Black.copy(alpha = 0.66f),
+        1f to Color.Black.copy(alpha = 0.81f),
     )
     onDrawWithContent {
         drawContent()
@@ -77,7 +77,7 @@ internal data class IndustrialTransportSizes(val play: Dp, val skip: Dp)
 internal fun industrialTransportSizes(width: Dp, compact: Boolean): IndustrialTransportSizes {
     val usable = ((if (width.value.isFinite()) width else 280.dp) - 12.dp).coerceAtLeast(0.dp)
     val play = minOf(
-        if (compact) 72.dp else 90.dp,
+        if (compact) 66.dp else 78.dp,
         usable * 0.42f,
         usable - 96.dp,
     ).coerceAtLeast(48.dp)
@@ -110,5 +110,33 @@ internal fun Modifier.industrialArtworkFrame(
         )
     } else {
         drawContent()
+    }
+}
+
+internal val LocalSeekEnvelope = androidx.compose.runtime.compositionLocalOf<FloatArray?> { null }
+
+/** Reject stale or partial measurements. Bin by time because samples may be irregular. */
+internal fun seekEnvelope(
+    state: moe.susil.sonora.data.settings.SmartAnalysis,
+    mediaId: String,
+    durationMs: Long,
+): FloatArray? {
+    val points = state.energy
+    val seconds = durationMs / 1000.0
+    if (state.mediaId != mediaId || seconds <= 0 || points.size < 8) return null
+    if (points.first().time > seconds * .1 || points.last().time !in seconds * .9..seconds * 1.1) return null
+    val bars = FloatArray(48)
+    var previous = -1.0
+    for (sample in points) {
+        if (!sample.time.isFinite() || !sample.energy.isFinite() || sample.time < previous) return null
+        val index = (sample.time / seconds * bars.size).toInt().coerceIn(bars.indices)
+        bars[index] = maxOf(bars[index], sample.energy.toFloat())
+        previous = sample.time
+    }
+    val peak = bars.maxOrNull()?.takeIf { it.isFinite() && it > 0f } ?: return null
+    return FloatArray(bars.size) { i ->
+        val left = bars[maxOf(0, i - 1)]
+        val right = bars[minOf(i + 1, bars.lastIndex)]
+        kotlin.math.sqrt((left * .2f + bars[i] * .6f + right * .2f) / peak)
     }
 }

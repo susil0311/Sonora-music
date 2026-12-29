@@ -111,7 +111,7 @@ fun ThinSlider(
      */
     vibrant: Boolean = false,
     reduceMotion: Boolean = false,
-    /** On the Brutalist seek rail: a stylized waveform with a round playhead. */
+    /** On the Brutalist seek rail: a measured energy envelope with a round playhead. */
     industrialTicks: Boolean = false,
     /** A secondary rail, e.g. volume, retains its touch area but draws less chrome. */
     industrialCompact: Boolean = false,
@@ -220,9 +220,10 @@ fun ThinSlider(
         val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
         val slimIndustrial = tokens.isBrutalist && (industrialTicks || industrialCompact)
         val waveform = slimIndustrial && industrialTicks && !industrialCompact
+        val levels = if (waveform) LocalSeekEnvelope.current else null
         val accent = LocalPlayerAccent.current
         val trackHeight = when {
-            waveform -> 20.dp
+            waveform -> 18.dp
             tokens.isMaterialYou -> maxOf(height, 10.dp)
             tokens.isBrutalist -> maxOf(height, 10.dp)
             else -> height
@@ -238,7 +239,7 @@ fun ThinSlider(
             val railHeight = if (tokens.isMaterialYou) {
                 minOf(size.height, (if (dragging) 8.dp else 6.dp).toPx())
             } else if (slimIndustrial) {
-                minOf(size.height, (if (dragging) 4.dp else 2.dp).toPx())
+                minOf(size.height, (if (dragging) 6.dp else if (industrialCompact || levels == null) 4.dp else 2.dp).toPx())
             } else size.height
             val railSize = Size(size.width, railHeight)
             val railTop = (size.height - railHeight) / 2f
@@ -330,17 +331,17 @@ fun ThinSlider(
                     )
                 }
             }
-            if (waveform && !sheenVisible && size.width > 0f) {
-                // Decorative envelope. No audio decoding or per-frame random jitter.
-                val count = (size.width / 4.dp.toPx()).toInt().coerceIn(1, 240)
+            if (levels != null && !sheenVisible && size.width > 0f) {
+                val count = levels.size
                 val pitch = size.width / count
                 repeat(count) { i ->
                     val x = (i + .5f) * pitch
-                    val half = size.height * (.12f + .33f * ((i * 17 + i * i * 3) % 31) / 30f)
+                    val half = size.height * (.10f + .38f * levels[i])
                     drawLine(
                         if (x <= filled) accent else Color.White.copy(alpha = .36f),
                         Offset(x, size.height / 2f - half), Offset(x, size.height / 2f + half),
-                        strokeWidth = pitch * .56f,
+                        strokeWidth = minOf(3.dp.toPx(), pitch * .54f),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
                     )
                 }
             }
