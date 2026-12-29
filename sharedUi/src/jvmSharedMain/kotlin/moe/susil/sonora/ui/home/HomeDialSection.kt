@@ -6,9 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MusicNote
@@ -34,7 +31,6 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import moe.susil.sonora.data.home.DialEntry
-import moe.susil.sonora.data.home.SpeedDial
 import moe.susil.sonora.data.home.dialId
 import moe.susil.sonora.data.model.CARD_ART_PX
 import moe.susil.sonora.data.model.ShelfItem
@@ -43,7 +39,6 @@ import moe.susil.sonora.ui.components.SearchPlayingBars
 import moe.susil.sonora.ui.haptics.Haptic
 import moe.susil.sonora.ui.haptics.rememberHaptics
 import moe.susil.sonora.ui.theme.LocalDesignTokens
-import moe.susil.sonora.ui.theme.brutalistHardShadow
 
 /** Data is dealt outside the lazy Home item, so scrolling cannot reshuffle it. */
 data class HomeDialPresentation(
@@ -51,7 +46,6 @@ data class HomeDialPresentation(
     val artists: List<DialEntry>,
     val luckyPool: List<ShelfItem>,
     val showSpeedDial: Boolean,
-    val rows: Int,
     val mood: Boolean,
 )
 
@@ -61,7 +55,9 @@ private sealed interface DialCell {
     data object Surprise : DialCell
 }
 
-/** Three-column pages with Sonora's original card treatment, pinning and song actions. */
+private val DialShape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+
+/** Both shelves scroll independently, with three tiles per column. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeDialSection(
@@ -72,7 +68,6 @@ fun HomeDialSection(
     historyLabel: String,
     surpriseLabel: String,
     emptyLabel: String,
-    pageLabel: @Composable (Int, Int) -> String,
     onItemClick: (ShelfItem) -> Unit,
     onHistory: () -> Unit,
     onItemMore: (ShelfItem) -> Unit,
@@ -90,37 +85,33 @@ fun HomeDialSection(
     portraitLookup: (suspend (String) -> String?)? = null,
 ) {
     if (!data.showSpeedDial && data.artists.isEmpty()) return
-    val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val haptics = rememberHaptics()
-    val capacity = (if (data.rows == 0) 3 else data.rows.coerceIn(2, 4)) * SpeedDial.COLUMNS
-    Column(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+    Column(modifier.fillMaxWidth().padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         for (artistsPage in listOf(false, true)) {
             if (artistsPage && data.artists.isEmpty() || !artistsPage && !data.showSpeedDial) continue
             key(artistsPage) {
-                val pages = remember(data, capacity, artistsPage) {
+                val columns = remember(data, artistsPage) {
                     buildList<DialCell> {
                         val items = if (artistsPage) data.artists else data.entries
                         addAll(items.map { DialCell.Item(it) })
                         if (!artistsPage && !data.mood) {
                             val dice = data.luckyPool.isNotEmpty()
-                            val end = minOf(size, capacity - if (dice) 2 else 1)
-                            add(end, DialCell.History)
-                            if (dice) add(end + 1, DialCell.Surprise)
+                            add(DialCell.History)
+                            if (dice) add(DialCell.Surprise)
                         }
-                    }.chunked(capacity)
+                    }.chunked(3)
                 }
                 Text(
                     if (artistsPage) artistsTitle else speedDialTitle,
                     color = colors.onSurface,
-                    style = if (tokens.isMaterialYou) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                    fontWeight = if (tokens.isBrutalist) FontWeight.ExtraBold else FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth().padding(start = 2.dp, top = 12.dp, bottom = 8.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, bottom = 10.dp),
                 )
                 if (!artistsPage && !data.mood && data.entries.isEmpty()) {
                     Text(emptyLabel, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
                 }
                 val renderCell: @Composable (DialCell, Modifier) -> Unit = { cell, tile ->
                     when (cell) {
@@ -147,54 +138,18 @@ fun HomeDialSection(
                             reduceMotion, tile)
                     }
                 }
-                if (data.rows == 0 && !artistsPage && pages.isNotEmpty()) {
-                    val columns = remember(pages) { pages.flatten().chunked(3) }
+                if (columns.isNotEmpty()) {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val side = (maxWidth / 3.6f).coerceIn(64.dp, 144.dp)
-                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val side = ((maxWidth - 16.dp) / 3.35f - 8.dp).coerceIn(56.dp, 144.dp)
+                        androidx.compose.foundation.lazy.LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             items(columns.size) { index ->
                                 Column(Modifier.width(side), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    columns[index].forEach { renderCell(it, Modifier.fillMaxWidth()) }
+                                    columns[index].forEach { cell -> renderCell(cell, Modifier.fillMaxWidth()) }
                                 }
-                            }
-                        }
-                    }
-                } else if (pages.isNotEmpty()) {
-                    // Separate pager state for artist/music pages; a shorter page never keeps an invalid index.
-                    key(artistsPage, data.mood) {
-                        val pager = rememberPagerState(pageCount = { pages.size })
-                        HorizontalPager(
-                            state = pager,
-                            modifier = Modifier.widthIn(max = 510.dp).fillMaxWidth(),
-                            pageSpacing = 6.dp,
-                            verticalAlignment = Alignment.Top,
-                        ) { page ->
-                            Column(verticalArrangement = Arrangement.spacedBy(if (tokens.isBrutalist) 11.dp else 5.dp)) {
-                                pages.getOrNull(page).orEmpty().chunked(SpeedDial.COLUMNS).forEach { row ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (tokens.isBrutalist) 11.dp else 5.dp)) {
-                                        row.forEach { cell -> renderCell(cell, Modifier.weight(1f)) }
-                                        repeat(SpeedDial.COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
-                                    }
-                                }
-                            }
-                        }
-                        if (pages.size > 1) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(top = 10.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                repeat(pages.size) { index ->
-                                    val target = if (index == pager.currentPage) 18.dp else 6.dp
-                                    val width = if (reduceMotion) target else androidx.compose.animation.core.animateDpAsState(
-                                        targetValue = target, label = "dialPageWidth",
-                                    ).value
-                                    Box(Modifier.padding(horizontal = 3.dp).size(width, 6.dp)
-                                        .background(if (index == pager.currentPage) colors.primary else colors.outlineVariant, CircleShape))
-                                }
-                                Text(pageLabel(pager.currentPage.coerceIn(0, pages.lastIndex) + 1, pages.size),
-                                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant,
-                                    modifier = Modifier.padding(start = 8.dp))
                             }
                         }
                     }
@@ -226,24 +181,16 @@ private fun DialTrackCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val tokens = LocalDesignTokens.current
-    val shape = if (tokens.isMaterialYou) tokens.artworkShape else if (tokens.isBrutalist) tokens.cardShape else androidx.compose.foundation.shape.RoundedCornerShape(11.dp)
+    val shape = DialShape
     val haptics = rememberHaptics()
     var menu by remember(entry.item.dialId) { mutableStateOf(false) }
     val accent = tokens.brandAccent(colors.surfaceContainerHigh)
-    val strip = when {
-        !tokens.isBrutalist -> Color.Transparent
-        current -> tokens.brutalistAccentAt(0, colors.background)
-        entry.pinned -> tokens.brutalistAccentAt(1, colors.background)
-        else -> colors.surface
-    }
     Box(
-        modifier = modifier.aspectRatio(if (tokens.isBrutalist) .84f else 1f)
-            .then(if (tokens.isBrutalist) Modifier.brutalistHardShadow(tokens.hardShadowOffset * .65f,
-                tokens.shadowColor(colors.background), tokens.cardRadius) else Modifier)
+        modifier = modifier.aspectRatio(1f)
             .clip(shape)
             .background(colors.surfaceContainerHigh)
-            .border(if (current || entry.pinned) 2.dp else tokens.borderWidth,
-                if (current || entry.pinned) accent else if (tokens.isMaterialYou) Color.Transparent else if (tokens.isBrutalist) colors.outline else colors.outlineVariant, shape)
+            .border(if (entry.pinned) 2.dp else 1.dp,
+                if (entry.pinned) accent else Color.White.copy(alpha = .12f), shape)
             .combinedClickable(onClick = { haptics.play(Haptic.Tap); onClick() },
                 onLongClick = { haptics.play(Haptic.Select); menu = true }),
         contentAlignment = Alignment.Center,
@@ -260,14 +207,14 @@ private fun DialTrackCard(
             }
         }
         val model = rememberTileArtwork(fallback ?: original)
-        Box(Modifier.fillMaxSize().padding(bottom = if (tokens.isBrutalist) 36.dp else 0.dp),
+        Box(Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center) {
             if (artist) Text(entry.item.title.take(1).uppercase(), color = colors.onSurface, style = MaterialTheme.typography.headlineLarge)
             else Icon(Icons.Rounded.MusicNote, null, tint = colors.onSurfaceVariant)
             if (model != null) AsyncImage(model = model, contentDescription = null, onError = { failed = true },
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            if (!tokens.isBrutalist) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                0f to Color.Transparent, 0.52f to Color.Transparent, 1f to Color.Black.copy(alpha = .83f))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                0f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = .75f))))
             if (current && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
             if (entry.isNewRelease || entry.pinned) {
                 Text(if (entry.pinned) "★" else newBadgeLabel,
@@ -277,17 +224,10 @@ private fun DialTrackCard(
                         .background(colors.secondaryContainer).padding(horizontal = 5.dp, vertical = 2.dp))
             }
         }
-        if (tokens.isBrutalist) {
-            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(strip)) {
-                HorizontalDivider(thickness = tokens.borderWidth, color = colors.outline)
-                Text(entry.item.title, style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold, color = tokens.brutalistOnAccent(strip),
-                    minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
-            }
-        } else Text(entry.item.title, style = if (tokens.isMaterialYou) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium, color = Color.White, fontWeight = FontWeight.SemiBold,
+        Text(entry.item.title, style = MaterialTheme.typography.labelMedium,
+            color = Color.White, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
-            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(if (tokens.isMaterialYou) 10.dp else 6.dp))
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp))
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             onPin?.let { pin ->
                 DropdownMenuItem(text = { Text(if (entry.pinned) unpinLabel else pinLabel) },
@@ -304,11 +244,7 @@ private fun DialActionCard(label: String, icon: ImageVector, onClick: () -> Unit
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
-    Box(modifier.aspectRatio(if (tokens.isBrutalist) .84f else 1f).then(if (tokens.isBrutalist) Modifier
-        .brutalistHardShadow(tokens.hardShadowOffset * .65f, tokens.shadowColor(colors.background), tokens.cardRadius)
-        .border(tokens.borderWidth, colors.outline, tokens.cardShape)
-        .clip(tokens.cardShape)
-        else Modifier.clip(if (tokens.isMaterialYou) tokens.artworkShape else tokens.thumbnailShape)).background(colors.secondaryContainer)
+    Box(modifier.aspectRatio(1f).clip(DialShape).background(colors.secondaryContainer)
         .clickable { haptics.play(Haptic.Tap); onClick() }, contentAlignment = Alignment.Center) {
         if (covers.size == 4) {
             Column(Modifier.fillMaxSize()) {
@@ -351,11 +287,7 @@ private fun LuckyTile(label: String, pool: List<ShelfItem>, open: (ShelfItem) ->
         5 -> listOf(0, 2, 4, 6, 8)
         else -> listOf(0, 2, 3, 5, 6, 8)
     }
-    Box(modifier.aspectRatio(if (tokens.isBrutalist) .84f else 1f).then(if (tokens.isBrutalist) Modifier
-        .brutalistHardShadow(tokens.hardShadowOffset * .65f, tokens.shadowColor(colors.background), tokens.cardRadius)
-        .border(tokens.borderWidth, colors.outline, tokens.cardShape)
-        .clip(tokens.cardShape)
-        else Modifier.clip(if (tokens.isMaterialYou) tokens.artworkShape else tokens.thumbnailShape))
+    Box(modifier.aspectRatio(1f).clip(DialShape)
         .then(if (tokens.isBrutalist) Modifier.background(diceFill)
             else Modifier.background(Brush.linearGradient(listOf(colors.surfaceContainerHigh, colors.tertiaryContainer))))
         .semantics { contentDescription = label }

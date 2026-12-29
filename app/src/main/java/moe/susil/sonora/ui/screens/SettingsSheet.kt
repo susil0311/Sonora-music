@@ -459,7 +459,6 @@ fun SettingsScreen(
     val hideTopPicks by AppSettings.hideTopPicks.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
     val homeSpeedDial by AppSettings.homeSpeedDial.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
     val homeDialSource by AppSettings.homeDialSource.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
-    val homeDialRows by AppSettings.homeDialRows.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
     val hideHomeChips by AppSettings.hideHomeChips.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
     val hideHomeMoods by AppSettings.hideHomeMoods.collectForSettings(section == SettingsCategory.CONTENT_PREFERENCES || searchingAllSettings)
     val smartVersionAlignment by AppSettings.smartVersionAlignment.collectForSettings(section == SettingsCategory.MISCELLANEOUS || searchingAllSettings)
@@ -1562,16 +1561,6 @@ fun SettingsScreen(
                         options = listOf(stringResource(R.string.home_dial_feed), stringResource(R.string.home_dial_listening)),
                         selectedIndex = homeDialSource.ordinal,
                         onSelect = { AppSettings.setHomeDialSource(moe.susil.sonora.data.home.HomeDialSource.entries[it]) },
-                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                    )
-                }
-                val dialSizeTitle = stringResource(R.string.home_dial_rows)
-                row(dialSizeTitle, "speed dial", "grid", "rows") {
-                    SettingsRow(icon = SfIcons.Apps, title = dialSizeTitle)
-                    SegmentedControl(
-                        options = listOf("2", "3", "4", stringResource(R.string.home_dial_scroll_mode)),
-                            selectedIndex = if (homeDialRows == 0) 3 else homeDialRows - 2,
-                            onSelect = { AppSettings.setHomeDialRows(if (it == 3) 0 else it + 2) },
                         modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                     )
                 }

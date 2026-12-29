@@ -34,7 +34,6 @@ internal fun rememberSonoraHomeDial(
     signedIn: Boolean,
 ): HomeDialPresentation {
     val source by AppSettings.homeDialSource.collectAsStateWithLifecycle()
-    val rows by AppSettings.homeDialRows.collectAsStateWithLifecycle()
     val showSpeed by AppSettings.homeSpeedDial.collectAsStateWithLifecycle()
     val pins by AppSettings.homeDialPins.collectAsStateWithLifecycle()
     val hidden by AppSettings.homeDialHidden.collectAsStateWithLifecycle()
@@ -152,7 +151,7 @@ internal fun rememberSonoraHomeDial(
             it.dialKind == DialKind.TRACK || it.dialKind == DialKind.PLAYLIST
         }
     }
-    return HomeDialPresentation(entries, artists, lucky, showSpeed, rows, mood)
+    return HomeDialPresentation(entries, artists, lucky, showSpeed, mood)
 }
 
 @Composable
@@ -178,7 +177,6 @@ internal fun SonoraHomeDial(
         historyLabel = stringResource(R.string.home_dial_history),
         surpriseLabel = stringResource(R.string.home_dial_lucky),
         emptyLabel = stringResource(R.string.home_dial_empty),
-        pageLabel = { index, count -> stringResource(R.string.home_dial_page, index, count) },
         onItemClick = onOpen,
         onHistory = onHistory,
         onItemMore = onMore,
