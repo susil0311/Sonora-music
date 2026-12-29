@@ -588,8 +588,8 @@ private fun PlaylistShelf(
         })
         if (onCollaborate != null) {
             add("collaborate" to {
-                NewShelfCard(icon = SonoraIcons.Share, label = "Collaborate",
-                    subtitle = "Make a playlist together", onClick = onCollaborate)
+                NewShelfCard(icon = SonoraIcons.Share, label = stringResource(Res.string.collab_label),
+                    subtitle = stringResource(Res.string.collab_subtitle), onClick = onCollaborate)
             })
         }
         if (onImportSpotifyPlaylist != null) {

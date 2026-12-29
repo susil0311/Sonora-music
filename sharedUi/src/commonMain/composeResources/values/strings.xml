@@ -398,5 +398,9 @@
     <string name="search_no_local_matches">No matches in the loaded results. Try a shorter filter.</string>
     <string name="search_try_also">Try searching for</string>
     <string name="search_lyrics_phrase">Search these words as lyrics</string>
+
+    <!-- Collaborative playlists -->
+    <string name="collab_label">Collaborate</string>
+    <string name="collab_subtitle">Make a playlist together</string>
 </resources>
 

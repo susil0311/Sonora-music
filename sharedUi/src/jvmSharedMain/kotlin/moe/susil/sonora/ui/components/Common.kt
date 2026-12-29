@@ -650,7 +650,7 @@ private fun SongRowContent(
             val subtitle = listOfNotNull(
                 song.artist.takeIf { it.isNotBlank() },
                 song.downloadFormat,
-                song.playlistContributor?.let { "Added by $it" },
+                song.playlistContributor?.let { stringResource(Res.string.queue_added_by, it) },
             ).joinToString(" · ")
             val quality = if (showSourceQuality) song.sourceQualityBadge() else null
             Row(verticalAlignment = Alignment.CenterVertically) {

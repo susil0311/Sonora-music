@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import moe.susil.sonora.R
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -33,18 +35,19 @@ private enum class Step { Start, New, Join, Settings, Invite }
 
 @Composable
 internal fun CollaborationCard(open: (Boolean) -> Unit) {
+    val settingsLabel = stringResource(R.string.collab_settings)
     Surface(onClick = { open(false) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(SonoraIcons.Share, null)
             Column(Modifier.weight(1f)) {
-                Text("Make it collaborative", style = MaterialTheme.typography.titleMedium)
-                Text("Invites and playlist settings", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.collab_make), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.collab_subtitle), style = MaterialTheme.typography.bodySmall)
             }
-            Button(onClick = { open(true) }) { Text("Invite") }
+            Button(onClick = { open(true) }) { Text(stringResource(R.string.listen_together_invite)) }
             IconButton(onClick = { open(false) }) {
-                Text("•••", modifier = Modifier.semantics { contentDescription = "Playlist settings" })
+                Text("•••", modifier = Modifier.semantics { contentDescription = settingsLabel })
             }
         }
     }
@@ -95,7 +98,7 @@ internal fun CollaborationSheet(
     var vote by remember { mutableStateOf<Int?>(null) }
     var auto by remember { mutableStateOf(id.isNotEmpty() && capture.target() == id) }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
+    var error by remember { mutableIntStateOf(0) }
     var preview by remember { mutableStateOf("") }
     var qr by remember { mutableStateOf(false) }
     val uri = remember(link) { inviteUri(link) }
@@ -106,7 +109,7 @@ internal fun CollaborationSheet(
     fun runAction(block: suspend () -> Unit) {
         if (busy) return
         busy = true
-        error = ""
+        error = 0
         scope.launch {
             try {
                 block()
@@ -114,9 +117,9 @@ internal fun CollaborationSheet(
                 throw e
             } catch (_: Exception) {
                 error = when {
-                    step == Step.Join -> "Check the invite and your account. You may already be a member."
-                    id.isEmpty() -> "Couldn’t create the playlist. Check your connection and try again."
-                    else -> "Couldn’t finish updating this playlist. Check access and try again."
+                    step == Step.Join -> R.string.collab_join_error
+                    id.isEmpty() -> R.string.collab_create_error
+                    else -> R.string.collab_update_error
                 }
             } finally {
                 busy = false
@@ -160,113 +163,113 @@ internal fun CollaborationSheet(
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 if (!signedIn || step == Step.Start) {
                     Cover()
-                    Text("Make a playlist together", style = MaterialTheme.typography.headlineSmall,
+                    Text(stringResource(R.string.collab_intro), style = MaterialTheme.typography.headlineSmall,
                         textAlign = TextAlign.Center)
-                    Text("Share a link and let friends add songs from Sonora. See who picked each track when credits are available.",
+                    Text(stringResource(R.string.collab_intro_description),
                         textAlign = TextAlign.Center)
                     if (!signedIn) {
-                        Text("Sign in with your YouTube account to create or join a playlist.", textAlign = TextAlign.Center)
-                        Button(signIn, wide) { Text("Sign in") }
+                        Text(stringResource(R.string.collab_sign_in_hint), textAlign = TextAlign.Center)
+                        Button(signIn, wide) { Text(stringResource(R.string.sign_in)) }
                     } else {
-                        Button({ link = ""; preview = ""; step = Step.New }, wide) { Text("New collaborative playlist") }
-                        OutlinedButton({ step = Step.Join }, wide) { Text("Join with a link") }
+                        Button({ link = ""; preview = ""; step = Step.New }, wide) { Text(stringResource(R.string.collab_new)) }
+                        OutlinedButton({ step = Step.Join }, wide) { Text(stringResource(R.string.collab_join_link)) }
                     }
                 } else {
                     if (id.isEmpty()) {
-                        TextButton({ step = Step.Start; error = "" }, Modifier.align(Alignment.Start), enabled = !busy) {
-                            Text("‹  Back")
+                        TextButton({ step = Step.Start; error = 0 }, Modifier.align(Alignment.Start), enabled = !busy) {
+                            Text(stringResource(R.string.onboarding_back))
                         }
                     }
                     when (step) {
                         Step.Join -> {
-                            Text("Join a playlist", style = MaterialTheme.typography.headlineSmall)
-                            OutlinedTextField(link, { link = it; preview = ""; error = "" }, Modifier.fillMaxWidth(),
-                                enabled = !busy, singleLine = true, label = { Text("Paste an invite link") })
-                            if (link.isNotBlank() && uri == null) Text("Use a playlist invite with a join token.")
+                            Text(stringResource(R.string.collab_join_title), style = MaterialTheme.typography.headlineSmall)
+                            OutlinedTextField(link, { link = it; preview = ""; error = 0 }, Modifier.fillMaxWidth(),
+                                enabled = !busy, singleLine = true, label = { Text(stringResource(R.string.collab_paste_link)) })
+                            if (link.isNotBlank() && uri == null) Text(stringResource(R.string.collab_invalid_link))
                             if (preview.isEmpty()) {
                                 Button({ runAction {
                                     preview = checkNotNull(YtMusicRepository.releaseHeader("VL" + list)
                                         .getOrThrow()?.title?.takeIf { it.isNotBlank() })
-                                } }, wide, enabled = !busy && uri != null) { Text("Preview playlist") }
+                                } }, wide, enabled = !busy && uri != null) { Text(stringResource(R.string.collab_preview)) }
                             } else {
                                 Cover()
                                 Text(preview, style = MaterialTheme.typography.titleLarge)
-                                Text("You’ll join with your current YouTube account.")
+                                Text(stringResource(R.string.collab_join_account))
                                 Button({ runAction {
                                     YtMusicRepository.editCollaboration(list,
                                         token = checkNotNull(uri?.getQueryParameter("jct"))).getOrThrow()
                                     joined(list, preview)
-                                } }, wide, enabled = !busy) { Text("Join playlist") }
+                                } }, wide, enabled = !busy) { Text(stringResource(R.string.collab_join)) }
                             }
                         }
                         Step.Invite -> {
                             if (qr) moe.susil.sonora.ui.components.QrCode(content = link) else Cover()
                             Text(name, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-                            Text("You’re invited to add songs")
+                            Text(stringResource(R.string.collab_invited))
                             Text(link.take(24) + "…" + link.takeLast(8), style = MaterialTheme.typography.bodySmall)
-                            Text("Anyone with this link can join using their YouTube account.", textAlign = TextAlign.Center)
+                            Text(stringResource(R.string.collab_invite_hint), textAlign = TextAlign.Center)
                             Button({
                                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
-                                context.startActivity(Intent.createChooser(send, "Share invite"))
-                            }, wide) { Text("Share invite") }
+                                context.startActivity(Intent.createChooser(send, context.getString(R.string.collab_share)))
+                            }, wide) { Text(stringResource(R.string.collab_share)) }
                             OutlinedButton({
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Playlist invite", link))
-                            }, wide) { Text("Copy link") }
-                            TextButton({ qr = !qr }) { Text(if (qr) "Hide QR code" else "Show QR code") }
+                                clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.collab_clipboard), link))
+                            }, wide) { Text(stringResource(R.string.collab_copy)) }
+                            TextButton({ qr = !qr }) { Text(if (qr) stringResource(R.string.collab_hide_qr) else stringResource(R.string.collab_show_qr)) }
                         }
                         Step.New, Step.Settings -> {
                             val new = step == Step.New
-                            Text(if (new) "New playlist" else "Playlist settings", style = MaterialTheme.typography.headlineSmall)
+                            Text(if (new) stringResource(R.string.new_playlist) else stringResource(R.string.collab_settings), style = MaterialTheme.typography.headlineSmall)
                             if (new) {
                                 Cover(true)
                                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
-                                    enabled = !busy, label = { Text("Playlist name") })
+                                    enabled = !busy, label = { Text(stringResource(R.string.playlist_name)) })
                                 OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(),
-                                    enabled = !busy, label = { Text("Description (optional)") })
-                                Toggle("Let people add songs", "Anyone with the invite can join.", allow == true, !busy) { allow = it }
-                                Toggle("Voting", "Everyone can vote songs up or down.", vote == 1, !busy) { vote = if (it) 1 else null }
-                                Text("Unlisted on YouTube. Anyone with the link can view it.")
+                                    enabled = !busy, label = { Text(stringResource(R.string.collab_description)) })
+                                Toggle(stringResource(R.string.collab_allow), stringResource(R.string.collab_allow_hint), allow == true, !busy) { allow = it }
+                                Toggle(stringResource(R.string.collab_voting), stringResource(R.string.collab_voting_hint), vote == 1, !busy) { vote = if (it) 1 else null }
+                                Text(stringResource(R.string.collab_unlisted_hint))
                             } else {
                                 Text(name, style = MaterialTheme.typography.titleMedium)
-                                Text("Only selected changes will be applied. Private playlists need link access before inviting friends.")
+                                Text(stringResource(R.string.collab_settings_hint))
                                 @Composable fun choice(title: String, selected: Boolean, click: () -> Unit) {
                                     FilterChip(selected, click, { Text(title) }, enabled = !busy)
                                 }
-                                Text("Contributions")
+                                Text(stringResource(R.string.collab_contributions))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    choice("Enable and invite", allow == true) { allow = if (allow == true) null else true }
-                                    choice("Stop additions", allow == false) {
+                                    choice(stringResource(R.string.collab_enable), allow == true) { allow = if (allow == true) null else true }
+                                    choice(stringResource(R.string.collab_stop), allow == false) {
                                         allow = if (allow == false) null else false
                                         if (vote == 2) vote = null
                                     }
                                 }
-                                Text("Voting")
+                                Text(stringResource(R.string.collab_voting))
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    for ((value, title) in listOf(3 to "Off", 1 to "Everyone", 2 to "Collaborators")) {
+                                    for ((value, title) in listOf(3 to stringResource(R.string.off), 1 to stringResource(R.string.collab_everyone), 2 to stringResource(R.string.collab_collaborators))) {
                                         if (value != 2 || allow != false) choice(title, vote == value) {
                                             vote = if (vote == value) null else value
                                         }
                                     }
                                 }
-                                Text("Who can find it")
+                                Text(stringResource(R.string.collab_visibility))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    choice("People with the link", privacy == "UNLISTED") {
+                                    choice(stringResource(R.string.collab_link_only), privacy == "UNLISTED") {
                                         privacy = if (privacy == "UNLISTED") null else "UNLISTED"
                                     }
-                                    choice("Anyone", privacy == "PUBLIC") {
+                                    choice(stringResource(R.string.collab_anyone), privacy == "PUBLIC") {
                                         privacy = if (privacy == "PUBLIC") null else "PUBLIC"
                                     }
                                 }
                             }
-                            Toggle("Add what I play", "After 30 seconds, add each song once. Replaces any other auto-add playlist.",
+                            Toggle(stringResource(R.string.collab_auto), stringResource(R.string.collab_auto_hint),
                                 auto, !busy) { auto = it }
                             Button({ save() }, wide, enabled = !busy && (!new || name.isNotBlank())) {
                                 Text(when {
-                                    new && allow == true -> "Create and invite"
-                                    new -> "Create playlist"
-                                    allow == true -> "Save and invite"
-                                    else -> "Done"
+                                    new && allow == true -> stringResource(R.string.collab_create_invite)
+                                    new -> stringResource(R.string.create_playlist)
+                                    allow == true -> stringResource(R.string.collab_save_invite)
+                                    else -> stringResource(R.string.done)
                                 })
                             }
                         }
@@ -274,7 +277,7 @@ internal fun CollaborationSheet(
                     }
                 }
                 if (busy) CircularProgressIndicator()
-                if (error.isNotEmpty()) Text(error, color = colors.error)
+                if (error != 0) Text(stringResource(error), color = colors.error)
             }
         }
     }
