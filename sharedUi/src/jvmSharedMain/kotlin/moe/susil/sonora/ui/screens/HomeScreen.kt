@@ -309,29 +309,46 @@ fun HomeScreen(
     // Flat themes never render the ambient glow. Avoid even scheduling palette
     // extraction (including a new decode when the playing track changes).
     val ambientArtwork = if (title != null && !homeTokens.disableBlur) {
-        rememberArtworkAccent(currentSong?.thumbnailUrl)
+        val firstCover = remember(rowPlan) {
+            rowPlan.byKey.values.asSequence().flatMap { it.items.asSequence() }
+                .mapNotNull { it.thumbnailUrl }.firstOrNull { it.isNotBlank() }
+        }
+        rememberArtworkAccent(currentSong?.thumbnailUrl ?: firstCover)
     } else Color.Transparent
     val ambientBrand = homeTokens.brandAccent(ambientScheme.background)
-    val glowAlphaPrimary = if (ambientDark) 0.14f else 0.08f
-    val glowAlphaSecondary = if (ambientDark) 0.11f else 0.06f
+    val glowAlphaPrimary = if (ambientDark) 0.22f else 0.11f
+    val glowAlphaSecondary = if (ambientDark) 0.15f else 0.08f
 
     Box(
         modifier.drawWithCache {
             // Cache the gradient brushes across scroll frames.
             val enabled = title != null && !homeTokens.disableBlur && size.width > 0f
             val primary = if (enabled) Brush.radialGradient(
-                colors = listOf(ambientArtwork.copy(alpha = glowAlphaPrimary), Color.Transparent),
+                colors = listOf((if (ambientArtwork.alpha == 0f) ambientBrand else ambientArtwork).copy(alpha = glowAlphaPrimary), Color.Transparent),
                 center = Offset(size.width * 0.16f, size.width * 0.08f),
-                radius = size.width * 0.78f,
+                radius = minOf(size.width * 0.88f, 420.dp.toPx()),
             ) else null
             val secondary = if (enabled) Brush.radialGradient(
                 colors = listOf(ambientBrand.copy(alpha = glowAlphaSecondary), Color.Transparent),
-                center = Offset(size.width * 0.88f, size.width * 0.22f),
-                radius = size.width * 0.65f,
+                center = Offset(size.width * 0.88f, minOf(size.width * 0.18f, 100.dp.toPx())),
+                radius = minOf(size.width * 0.68f, 360.dp.toPx()),
             ) else null
             onDrawBehind {
-                primary?.let { drawRect(brush = it) }
-                secondary?.let { drawRect(brush = it) }
+                // Read the scroll offset only during drawing. No feed recomposition per pixel.
+                if (primary != null && secondary != null) {
+                    val strength = when {
+                        reduceMotion || lightMotion -> 1f
+                        listState.firstVisibleItemIndex > 0 -> 0f
+                        else -> {
+                            val header = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0
+                            1f - (listState.firstVisibleItemScrollOffset / header.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                        }
+                    }
+                    if (strength > 0f) {
+                        drawRect(brush = primary, alpha = strength)
+                        drawRect(brush = secondary, alpha = strength)
+                    }
+                }
             }
         },
     ) {
@@ -534,14 +551,14 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
     }
     val colors = MaterialTheme.colorScheme
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
-    val chipShape = tokens.fieldShape
+    val chipShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
     val chipAccent = tokens.brutalistAccentAt(index, colors.background)
     val fill by animateColorAsState(
         when {
             selected && tokens.isBrutalist -> chipAccent
-            selected -> colors.primary
+            selected -> colors.onSurface
             tokens.isBrutalist -> colors.surface
-            else -> colors.surfaceContainerHigh.copy(alpha = 0.72f)
+            else -> colors.surfaceContainerHigh.copy(alpha = .88f)
         },
         animationSpec = if (reduced) snap() else tween(tokens.quickMotionMs),
         label = "chipFill",
@@ -549,7 +566,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
     val label by animateColorAsState(
         when {
             selected && tokens.isBrutalist -> tokens.brutalistOnAccent(chipAccent)
-            selected -> colors.onPrimary
+            selected -> colors.surface
             else -> colors.onSurface
         },
         animationSpec = if (reduced) snap() else tween(tokens.quickMotionMs),
@@ -596,7 +613,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (selected) {
+            if (selected && tokens.isBrutalist) {
                 // The selected dot always uses the foreground of its actual fill.
                 Box(Modifier.size(7.dp).background(label, if (tokens.isBrutalist) chipShape else CircleShape))
             }
@@ -1014,8 +1031,8 @@ private fun HomeGreeting(
 ) {
     val paperStyle = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
     val greetingStyle = MaterialTheme.typography.headlineMedium.copy(
-        fontSize = if (paperStyle) 29.sp else 28.sp,
-        lineHeight = 36.sp,
+        fontSize = if (paperStyle) 29.sp else 25.sp,
+        lineHeight = if (paperStyle) 36.sp else 31.sp,
         fontFamily = if (paperStyle) MaterialTheme.typography.headlineMedium.fontFamily
             else family ?: MaterialTheme.typography.headlineMedium.fontFamily,
         fontWeight = if (paperStyle) FontWeight.ExtraBold else if (family == null) FontWeight.Bold else FontWeight.Medium,
@@ -1079,7 +1096,7 @@ private fun HomeGreeting(
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
-            .padding(top = 12.dp, bottom = 14.dp),
+            .padding(top = 6.dp, bottom = 8.dp),
     ) {
         val maxWidthPx = constraints.maxWidth
         val resolvedName = remember(greetingName, namedTemplate, greetingStyle, maxWidthPx, textMeasurer, paperStyle) {

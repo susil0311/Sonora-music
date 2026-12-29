@@ -12,8 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import androidx.compose.material3.*
@@ -57,7 +55,7 @@ private sealed interface DialCell {
     data object Surprise : DialCell
 }
 
-/** Both shelves scroll independently, with three tiles per column. */
+/** Two rows of quick picks and a separate single row of artist portraits. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeDialSection(
@@ -100,12 +98,12 @@ fun HomeDialSection(
                             add(DialCell.History)
                             if (dice) add(DialCell.Surprise)
                         }
-                    }.chunked(3)
+                    }.chunked(if (artistsPage) 1 else 2)
                 }
                 Text(
                     if (artistsPage) artistsTitle else speedDialTitle,
                     color = colors.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, bottom = 10.dp),
                 )
@@ -140,14 +138,24 @@ fun HomeDialSection(
                 }
                 if (columns.isNotEmpty()) {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val side = ((maxWidth - 16.dp) / 3.35f - 8.dp).coerceIn(56.dp, 144.dp)
+                        val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                        val visible = when {
+                            maxWidth < 300.dp || (fontScale > 1.35f && maxWidth < 440.dp) -> 1
+                            maxWidth >= 600.dp && fontScale <= 1.35f -> 3
+                            else -> 2
+                        }
+                        val side = if (artistsPage) {
+                            ((maxWidth - 16.dp) / 3.5f - 10.dp).coerceIn(76.dp, 112.dp)
+                        } else {
+                            ((maxWidth - 32.dp - 10.dp * (visible - 1)) / visible).coerceIn(120.dp, 280.dp)
+                        }
                         androidx.compose.foundation.lazy.LazyRow(
                             modifier = Modifier.fillMaxWidth(),
                             contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             items(columns.size) { index ->
-                                Column(Modifier.width(side), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(Modifier.width(side), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     columns[index].forEach { cell -> renderCell(cell, Modifier.fillMaxWidth()) }
                                 }
                             }
@@ -181,26 +189,25 @@ private fun DialTrackCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val tokens = LocalDesignTokens.current
-    val shape = tokens.artworkShape
+    val shape = if (tokens.isBrutalist) tokens.artworkShape else androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+    val coverShape = if (artist && !tokens.isBrutalist) androidx.compose.foundation.shape.CircleShape else shape
     val haptics = rememberHaptics()
     val press = remember(entry.item.dialId) { MutableInteractionSource() }
     var menu by remember(entry.item.dialId) { mutableStateOf(false) }
     val accent = tokens.brandAccent(colors.surfaceContainerHigh)
     Box(
-        modifier = modifier.aspectRatio(1f).pressScale(press, targetScale = .96f)
+        modifier = modifier.pressScale(press, targetScale = .96f)
             .clip(shape)
-            .background(colors.surfaceContainerHigh)
-            .border(
-                when {
-                    current || entry.pinned -> 2.dp
-                    tokens.isBrutalist -> tokens.borderWidth
-                    else -> 1.dp
-                },
-                when {
-                    current || entry.pinned -> accent
-                    tokens.isBrutalist -> colors.outline
-                    else -> Color.White.copy(alpha = .14f)
-                }, shape)
+            .background(when {
+                artist -> Color.Transparent
+                current -> colors.primaryContainer
+                else -> colors.surfaceContainerHigh
+            })
+            .then(when {
+                current -> Modifier.border(2.dp, accent, shape)
+                tokens.isBrutalist -> Modifier.border(tokens.borderWidth, colors.outline, shape)
+                else -> Modifier
+            })
             .combinedClickable(
                 interactionSource = press,
                 indication = androidx.compose.foundation.LocalIndication.current,
@@ -220,34 +227,53 @@ private fun DialTrackCard(
             }
         }
         val model = rememberTileArtwork(fallback ?: original)
-        Box(Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center) {
-            if (artist) Text(entry.item.title.take(1).uppercase(), color = colors.onSurface, style = MaterialTheme.typography.headlineLarge)
-            else Icon(Icons.Rounded.MusicNote, null, tint = colors.onSurfaceVariant)
-            if (model != null) AsyncImage(model = model, contentDescription = null, onError = { failed = true },
-                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                0f to Color.Transparent, .40f to Color.Transparent,
-                .78f to Color.Black.copy(alpha = .58f), 1f to Color.Black.copy(alpha = .90f))))
-            if (current && isPlaying) {
-                Box(Modifier.align(Alignment.Center).size(34.dp)
-                    .background(colors.surface.copy(alpha = .94f), androidx.compose.foundation.shape.CircleShape),
-                    contentAlignment = Alignment.Center) {
-                    SearchPlayingBars(Modifier)
+        val cover: @Composable (Modifier) -> Unit = { bounds ->
+            Box(bounds.clip(coverShape).background(colors.surfaceContainerHighest),
+                contentAlignment = Alignment.Center) {
+                if (artist) Text(entry.item.title.take(1).uppercase(), color = colors.onSurface, style = MaterialTheme.typography.headlineLarge)
+                else Icon(Icons.Rounded.MusicNote, null, tint = colors.onSurfaceVariant)
+                if (model != null) AsyncImage(model = model, contentDescription = null, onError = { failed = true },
+                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                if (current && isPlaying) {
+                    Box(Modifier.align(Alignment.Center).size(34.dp)
+                        .background(colors.surface.copy(alpha = .94f), androidx.compose.foundation.shape.CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        SearchPlayingBars(Modifier)
+                    }
                 }
             }
-            if (entry.isNewRelease || entry.pinned) {
-                Text(if (entry.pinned) "★" else newBadgeLabel,
-                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                    color = colors.onSecondaryContainer,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).clip(tokens.fieldShape)
-                        .background(colors.secondaryContainer).padding(horizontal = 5.dp, vertical = 2.dp))
+        }
+        if (artist) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                cover(Modifier.fillMaxWidth().aspectRatio(1f))
+                Text(entry.item.title, style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurface, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp))
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+                cover(Modifier.size(60.dp))
+                Column(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 5.dp)) {
+                    val ink = if (current) colors.onPrimaryContainer else colors.onSurface
+                    Text(entry.item.title, style = MaterialTheme.typography.labelLarge,
+                        color = ink, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (entry.item.subtitle.isNotBlank()) {
+                        Text(entry.item.subtitle, style = MaterialTheme.typography.bodySmall,
+                            color = ink.copy(alpha = .76f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
         }
-        Text(entry.item.title, style = MaterialTheme.typography.labelMedium,
-            color = Color.White, fontWeight = FontWeight.Bold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
-            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp))
+        if (entry.isNewRelease || entry.pinned) {
+            Text(if (entry.pinned) "★" else newBadgeLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                color = colors.onSecondaryContainer,
+                modifier = Modifier.align(Alignment.TopStart).padding(2.dp).widthIn(max = 56.dp)
+                    .clip(tokens.fieldShape).background(colors.secondaryContainer)
+                    .padding(horizontal = 4.dp, vertical = 1.dp))
+        }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             onPin?.let { pin ->
                 DropdownMenuItem(text = { Text(if (entry.pinned) unpinLabel else pinLabel) },
@@ -265,25 +291,26 @@ private fun DialActionCard(label: String, icon: ImageVector, onClick: () -> Unit
     val colors = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
     val press = remember { MutableInteractionSource() }
-    Box(modifier.aspectRatio(1f).pressScale(press, targetScale = .96f).clip(tokens.artworkShape).background(colors.secondaryContainer)
-        .clickable(interactionSource = press, indication = androidx.compose.foundation.LocalIndication.current) { haptics.play(Haptic.Tap); onClick() }, contentAlignment = Alignment.Center) {
-        if (covers.size == 4) {
-            Column(Modifier.fillMaxSize()) {
-                covers.chunked(2).forEach { pair ->
-                    Row(Modifier.weight(1f).fillMaxWidth()) {
-                        pair.forEach { entry ->
-                            AsyncImage(model = rememberTileArtwork(entry.item.thumbnailUrl), contentDescription = null,
-                                contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
+    Row(modifier.heightIn(min = 60.dp).pressScale(press, targetScale = .96f).clip(tokens.artworkShape).background(colors.secondaryContainer)
+        .clickable(interactionSource = press, indication = androidx.compose.foundation.LocalIndication.current) { haptics.play(Haptic.Tap); onClick() }, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(60.dp).clip(tokens.artworkShape), contentAlignment = Alignment.Center) {
+            if (covers.size == 4) {
+                Column(Modifier.fillMaxSize()) {
+                    covers.chunked(2).forEach { pair ->
+                        Row(Modifier.weight(1f).fillMaxWidth()) {
+                            pair.forEach { entry ->
+                                AsyncImage(model = rememberTileArtwork(entry.item.thumbnailUrl), contentDescription = null,
+                                    contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
+                            }
                         }
                     }
                 }
             }
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .76f)))))
+            Icon(icon, null, Modifier.size(30.dp), tint = Color.White)
         }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .76f)))))
-        Icon(icon, null, Modifier.size(30.dp), tint = Color.White)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSecondaryContainer,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(8.dp))
     }
 }
 
@@ -309,10 +336,9 @@ private fun LuckyTile(label: String, pool: List<ShelfItem>, open: (ShelfItem) ->
         else -> listOf(0, 2, 3, 5, 6, 8)
     }
     val press = remember { MutableInteractionSource() }
-    Box(modifier.aspectRatio(1f).pressScale(press, targetScale = .96f).clip(tokens.artworkShape)
+    Row(modifier.heightIn(min = 60.dp).pressScale(press, targetScale = .96f).clip(tokens.artworkShape)
         .then(if (tokens.isBrutalist) Modifier.background(diceFill)
             else Modifier.background(Brush.linearGradient(listOf(colors.surfaceContainerHigh, colors.tertiaryContainer))))
-        .semantics { contentDescription = label }
         .clickable(interactionSource = press, indication = androidx.compose.foundation.LocalIndication.current,
             enabled = !rolling && pool.isNotEmpty()) {
             rolling = true
@@ -324,14 +350,16 @@ private fun LuckyTile(label: String, pool: List<ShelfItem>, open: (ShelfItem) ->
                     latestPool.randomOrNull()?.let(latest)
                 } finally { rolling = false }
             }
-        }, contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth(.61f).aspectRatio(1f)) {
+        }, verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.Canvas(Modifier.size(60.dp).padding(14.dp)) {
             val unit = size.minDimension / 3f
             repeat(9) { i ->
                 val center = androidx.compose.ui.geometry.Offset((i % 3 + .5f) * unit, (i / 3 + .5f) * unit)
                 drawCircle(ink.copy(alpha = if (i in dots) .98f else .08f), unit * .34f, center)
             }
         }
+        Text(label, style = MaterialTheme.typography.labelLarge, color = ink,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(8.dp))
     }
 }
 

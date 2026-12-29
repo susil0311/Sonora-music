@@ -138,25 +138,30 @@ internal fun RecognitionDiscoveryCard(modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
         shape = tokens.cardShape,
-        color = colors.surfaceContainerLow,
-        border = BorderStroke(tokens.borderWidth, if (tokens.isBrutalist) colors.outline else colors.outlineVariant),
+        color = colors.surfaceContainerHigh,
+        border = BorderStroke(tokens.borderWidth, if (tokens.isBrutalist) colors.outline else colors.primary.copy(alpha = .18f)),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(colors.primary.copy(alpha = if (tokens.isBrutalist) 0f else .13f), Color.Transparent)
+                    )
+                )
+                .padding(horizontal = 14.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .background(colors.primary.copy(alpha = 0.14f), CircleShape),
+                    .background(colors.primary, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Mic,
                     contentDescription = null,
-                    tint = colors.primary,
+                    tint = colors.onPrimary,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -164,9 +169,9 @@ internal fun RecognitionDiscoveryCard(modifier: Modifier = Modifier) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.recognition_title),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = colors.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -184,11 +189,11 @@ internal fun RecognitionDiscoveryCard(modifier: Modifier = Modifier) {
                     0f, 1f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "Wave",
                 )
             } else null
-            Canvas(Modifier.size(32.dp, 24.dp)) {
+            Canvas(Modifier.size(36.dp, 32.dp)) {
                 val progress = wave?.value ?: .5f
-                repeat(6) { index ->
-                    val x = size.width * (index + .5f) / 6f
-                    val height = size.height * (.12f + .27f * kotlin.math.abs(kotlin.math.sin(index * .73f + progress * 2f)))
+                repeat(8) { index ->
+                    val x = size.width * (index + .5f) / 8f
+                    val height = size.height * (.12f + .27f * kotlin.math.abs(kotlin.math.sin(index * .67f + progress * 3f)))
                     drawLine(colors.primary, Offset(x, center.y - height), Offset(x, center.y + height),
                         strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
                 }
