@@ -123,7 +123,10 @@ internal fun editorialHeading(size: Int, lineHeight: Int, weight: FontWeight) =
             fontSize = size.sp, lineHeight = lineHeight.sp, fontWeight = weight,
         )
         else -> OnboardingType.display(size, lineHeight, weight = weight)
-    }
+    }.copy(
+        letterSpacing = (if (size >= 30) -0.55f else -0.25f).sp,
+        lineBreak = androidx.compose.ui.text.style.LineBreak.Heading,
+    )
 
 internal enum class SoundprintPage { WELCOME, NAME, LANGUAGES, ARTISTS, SIGN_IN, READY }
 
@@ -175,7 +178,20 @@ internal fun SoundprintOnboarding(
     onImportPlaylist: () -> Unit = {},
     account: moe.susil.sonora.data.model.Account? = null,
 ) {
-    MaterialTheme(colorScheme = darkColorScheme(
+    val base = MaterialTheme.typography
+    val type = remember(base) {
+        base.copy(
+            bodyLarge = OnboardingType.ui(16, lineHeight = 24),
+            bodyMedium = OnboardingType.ui(15, lineHeight = 22),
+            bodySmall = OnboardingType.ui(13, lineHeight = 18),
+            titleMedium = OnboardingType.ui(16, FontWeight.SemiBold, 22),
+            titleSmall = OnboardingType.ui(14, FontWeight.SemiBold, 20),
+            labelLarge = OnboardingType.ui(14, FontWeight.SemiBold, 20),
+            labelMedium = OnboardingType.ui(12, FontWeight.SemiBold, 17),
+            labelSmall = OnboardingType.ui(11, FontWeight.Medium, 16),
+        )
+    }
+    MaterialTheme(typography = type, colorScheme = darkColorScheme(
         background = Color(0xff10060c), onBackground = Color.White,
         surface = Color(0xff2e1420), onSurface = Color.White,
         surfaceVariant = Color(0xff492330), onSurfaceVariant = Color(0xffefdae2),
@@ -574,7 +590,7 @@ private fun SetupFlow(
                             else -> localizedAction
                         }
                         Text(if (showPicks) "$actionLabel · ${musicTaste.artists.size}" else actionLabel,
-                            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                            style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                     }
                     if (page == SoundprintPage.SIGN_IN && !signedIn) {
                         TextButton(
@@ -848,7 +864,7 @@ private fun ReadyEditorial(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = colors.onSurface)
                 Text(stringResource(R.string.setup_aura_ready), style = MaterialTheme.typography.labelMedium,
-                    letterSpacing = 1.4.sp, color = colors.onSurface)
+                    letterSpacing = 1.sp, color = colors.onSurface)
             }
             // Never wait for a network stream to show the greeting. Its entrance
             // is immediate; the single accent lands when the cue is actually audible.
