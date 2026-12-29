@@ -586,7 +586,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
                             cornerRadius = tokens.fieldRadius,
                             pressed = pressed,
                         )
-                    } else mod.pressScale(interaction, targetScale = 0.97f)
+                    } else mod.pressScale(interaction, targetScale = 0.96f)
                 }
                 .heightIn(min = if (tokens.isBrutalist) 38.dp else 32.dp)
                 .clip(chipShape)
@@ -1527,7 +1527,7 @@ internal fun NewShelfCard(
     val dashedStrokeColor = if (tokens.isBrutalist) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)
     Column(
         modifier = modifier
-            .pressScale(interaction)
+            .pressScale(interaction, targetScale = .975f)
             .clickable(
                 interactionSource = interaction,
                 indication = androidx.compose.foundation.LocalIndication.current,
@@ -1669,7 +1669,7 @@ internal fun ShelfCard(
     val openCover = rememberCoverTap(coverId, coverSource, onClick)
     Column(
         modifier = modifier
-            .pressScale(interaction)
+            .pressScale(interaction, targetScale = .975f)
             .longPressMenuClickable(
                 onClick = openCover,
                 onLongClick = onLongPress,

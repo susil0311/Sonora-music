@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.components.pressScale
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -1059,10 +1061,12 @@ private fun SuggestionRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val press = remember { MutableInteractionSource() }
     Row(
         modifier = modifier.heightIn(min = 52.dp)
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .pressScale(press, targetScale = .985f)
+            .clickable(interactionSource = press, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
             .padding(
                 start = PAGE_GUTTER,
                 end = 8.dp,

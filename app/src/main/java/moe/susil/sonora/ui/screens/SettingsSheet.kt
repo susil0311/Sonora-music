@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import moe.susil.sonora.ui.personality.MemeCopy
 import moe.susil.sonora.ui.personality.memeMode
 
@@ -3888,6 +3891,19 @@ internal fun SettingsRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val rowTokens = LocalDesignTokens.current
+    val rowAction = if (onClick == null) Modifier else {
+        val source = remember { MutableInteractionSource() }
+        val pressed by source.collectIsPressedAsState()
+        val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+        val light by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+        val feedback = if (reduced || light || !enabled) Modifier else {
+            val scale by animateFloatAsState(if (pressed) .985f else 1f,
+                animationSpec = tween(if (pressed) 85 else 155), label = "Settings press")
+            Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+        }
+        feedback.clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current,
+            enabled = enabled, onClick = onClick)
+    }
     val material = rowTokens.isMaterialYou
     val scheme = MaterialTheme.colorScheme
     if (material && badge == null && value == null) {
@@ -3909,7 +3925,7 @@ internal fun SettingsRow(
         }
         androidx.compose.material3.ListItem(
             modifier = modifier.fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
+                .then(rowAction)
                 .alpha(if (enabled) 1f else 0.45f),
             headlineContent = { Text(title, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis) },
             supportingContent = support,
@@ -3934,7 +3950,7 @@ internal fun SettingsRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
+            .then(rowAction)
             .alpha(if (enabled) 1f else 0.45f)
             .heightIn(min = if (material || rowTokens.isBrutalist) 64.dp else 56.dp)
             .padding(horizontal = ROW_INSET, vertical = 12.dp),

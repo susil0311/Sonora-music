@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -449,13 +450,19 @@ private fun BottomBarItem(
     // The same spring the indicator rides, so the glyph arriving and the glass
     // arriving are one movement rather than two that nearly agree.
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    val tabInteraction = remember { MutableInteractionSource() }
+    val pressed by tabInteraction.collectIsPressedAsState()
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val scale by animateFloatAsState(
-        targetValue = if (selected && !tokens.isMaterialYou) 1.08f else 1f,
+        targetValue = when {
+            pressed && !reduced -> .91f
+            selected && !tokens.isMaterialYou -> 1.06f
+            else -> 1f
+        },
         animationSpec = glassSpec,
         label = "tabScale",
     )
     val haptics = rememberHaptics()
-    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val surfaceColor = MaterialTheme.colorScheme.surface
     val brutalistAccent = tokens.brandAccent(surfaceColor)
     val brutalistSelectedTint = tokens.brutalistOnAccent(brutalistAccent)
@@ -483,7 +490,7 @@ private fun BottomBarItem(
                 this.role = Role.Tab
             }
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = tabInteraction,
                 indication = if (tokens.isMaterialYou) androidx.compose.foundation.LocalIndication.current else null,
             ) {
                 if (selected) {

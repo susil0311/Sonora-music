@@ -1079,11 +1079,13 @@ private const val ROW_ART_PX_LIB = 226
 
 @Composable
 private fun LibraryNewPlaylistRow(onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .pressScale(press, targetScale = .985f)
+            .clickable(interactionSource = press, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
             .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
     ) {
         Box(

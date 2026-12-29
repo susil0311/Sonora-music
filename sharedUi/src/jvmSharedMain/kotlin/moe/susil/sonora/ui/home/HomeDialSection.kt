@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.home
 
+import moe.susil.sonora.ui.components.pressScale
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -181,10 +183,11 @@ private fun DialTrackCard(
     val tokens = LocalDesignTokens.current
     val shape = tokens.artworkShape
     val haptics = rememberHaptics()
+    val press = remember(entry.item.dialId) { MutableInteractionSource() }
     var menu by remember(entry.item.dialId) { mutableStateOf(false) }
     val accent = tokens.brandAccent(colors.surfaceContainerHigh)
     Box(
-        modifier = modifier.aspectRatio(1f)
+        modifier = modifier.aspectRatio(1f).pressScale(press, targetScale = .96f)
             .clip(shape)
             .background(colors.surfaceContainerHigh)
             .border(
@@ -198,7 +201,10 @@ private fun DialTrackCard(
                     tokens.isBrutalist -> colors.outline
                     else -> Color.White.copy(alpha = .14f)
                 }, shape)
-            .combinedClickable(onClick = { haptics.play(Haptic.Tap); onClick() },
+            .combinedClickable(
+                interactionSource = press,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = { haptics.play(Haptic.Tap); onClick() },
                 onLongClick = { haptics.play(Haptic.Select); menu = true }),
         contentAlignment = Alignment.Center,
     ) {
@@ -258,8 +264,9 @@ private fun DialActionCard(label: String, icon: ImageVector, onClick: () -> Unit
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
-    Box(modifier.aspectRatio(1f).clip(tokens.artworkShape).background(colors.secondaryContainer)
-        .clickable { haptics.play(Haptic.Tap); onClick() }, contentAlignment = Alignment.Center) {
+    val press = remember { MutableInteractionSource() }
+    Box(modifier.aspectRatio(1f).pressScale(press, targetScale = .96f).clip(tokens.artworkShape).background(colors.secondaryContainer)
+        .clickable(interactionSource = press, indication = androidx.compose.foundation.LocalIndication.current) { haptics.play(Haptic.Tap); onClick() }, contentAlignment = Alignment.Center) {
         if (covers.size == 4) {
             Column(Modifier.fillMaxSize()) {
                 covers.chunked(2).forEach { pair ->
@@ -301,11 +308,13 @@ private fun LuckyTile(label: String, pool: List<ShelfItem>, open: (ShelfItem) ->
         5 -> listOf(0, 2, 4, 6, 8)
         else -> listOf(0, 2, 3, 5, 6, 8)
     }
-    Box(modifier.aspectRatio(1f).clip(tokens.artworkShape)
+    val press = remember { MutableInteractionSource() }
+    Box(modifier.aspectRatio(1f).pressScale(press, targetScale = .96f).clip(tokens.artworkShape)
         .then(if (tokens.isBrutalist) Modifier.background(diceFill)
             else Modifier.background(Brush.linearGradient(listOf(colors.surfaceContainerHigh, colors.tertiaryContainer))))
         .semantics { contentDescription = label }
-        .clickable(enabled = !rolling && pool.isNotEmpty()) {
+        .clickable(interactionSource = press, indication = androidx.compose.foundation.LocalIndication.current,
+            enabled = !rolling && pool.isNotEmpty()) {
             rolling = true
             haptics.play(Haptic.Select)
             scope.launch {

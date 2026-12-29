@@ -148,6 +148,8 @@ val LocalPlayerDock = staticCompositionLocalOf<PlayerDock?> { null }
 // The slope returns to 1 at full size, preserving the existing landing.
 internal fun dockGrowth(t: Float): Float {
     val x = t.coerceIn(0f, 1f)
-    // Pick up the sleeve earlier without moving ahead of the drag.
-    return x - x * (1f - x) * (1f - x) * (1f - .5f * x)
+    // Let the cover travel first. The correction vanishes at both ends
+    // without a visible size jump when the mini player takes it back.
+    val remaining = 1f - x
+    return x * x * (2f - x) - .45f * x * x * remaining * remaining
 }

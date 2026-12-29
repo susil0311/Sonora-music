@@ -356,10 +356,20 @@ class PlayerSheetMotion(
             initialValue = from,
             targetValue = to,
             // A fast release on a short remaining path must not slam into the end stop.
-            initialVelocity = velocity.coerceIn(-travel * 5f, travel * 5f),
+            initialVelocity = velocity.coerceIn(-travel * 5f, travel * 5f).let { speed ->
+                // Bound a fling toward the endpoint by the remaining distance.
+                // Leave a reversal alone so it still follows the finger.
+                val delta = to - from
+                if (speed * delta > 0f) speed.coerceIn(-17f * kotlin.math.abs(delta), 17f * kotlin.math.abs(delta))
+                else speed
+            },
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = if (lightweight) 410f else 310f,
+                stiffness = when {
+                    lightweight -> 410f
+                    to == 0f -> 350f
+                    else -> 390f
+                },
                 visibilityThreshold = SLIDE_SETTLED_PX,
             ),
         ) { value, _ ->
