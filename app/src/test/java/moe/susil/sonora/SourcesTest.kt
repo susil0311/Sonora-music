@@ -1237,6 +1237,30 @@ class SourcesTest {
             format?.let { SourceStream(url = "https://$displayName/$trackId", format = it) }
     }
 
+    @Test fun saavnTopTierAllows256To320OnlyWithKnownRates() {
+        val top = StreamFormat("mp4", kbps = 320)
+        val current = StreamFormat("opus", kbps = 256)
+        assertTrue(SourceResolver.worthSwapping(top, current, SourceKind.JIOSAAVN))
+        assertTrue(SourceResolver.worthSwapping(top, current, SourceKind.MORNYE_JIOSAAVN))
+        assertFalse(SourceResolver.worthSwapping(top, current, SourceKind.ADDON))
+        assertFalse(SourceResolver.worthSwapping(top.copy(kbpsInferred = true), current, SourceKind.JIOSAAVN))
+        assertFalse(SourceResolver.worthSwapping(top, null, SourceKind.JIOSAAVN))
+        assertFalse(SourceResolver.worthSwapping(top, current.copy(kbps = 320), SourceKind.JIOSAAVN))
+    }
+
+    @Test fun progressiveAudioIsOfferedWhileLosslessIsStillSearching() = kotlinx.coroutines.test.runTest {
+        val quick = FakeSource("JioSaavn", 5L, StreamFormat("mp4", kbps = 320))
+        val slow = FakeSource("Album", 250L, StreamFormat("flac"))
+        val ready = mutableListOf<String?>()
+        val result = SourceResolver.bestAcross(
+            listOf(quick, slow), raceTarget(), StreamRequest.Lossless,
+            preferRequestedTier = true, onPlayable = { ready.add(it.sourceConfigId) },
+        )
+        assertEquals(listOf("JioSaavn"), ready)
+        assertEquals(slow, result?.first)
+        assertFalse(slow.cancelled)
+    }
+
     @Test fun providerTimeoutDoesNotCancelAnotherAnswer() = kotlinx.coroutines.test.runTest {
         val slow = FakeSource("Timeout", 1000L, StreamFormat("flac"))
         val timed = object : MusicSource by slow {

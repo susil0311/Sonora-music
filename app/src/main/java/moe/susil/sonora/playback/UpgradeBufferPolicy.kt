@@ -19,3 +19,6 @@ internal fun hasUpgradeBuffer(
     val minimumMs = if (metered) 6_000L else 3_000L
     return (bufferedPositionMs - positionMs) / playbackSpeed >= minimumMs
 }
+
+/** Only shorten the opening runway on a known unmetered connection. */
+internal fun initialPlaybackBufferMs(metered: Boolean?): Int = if (metered == false) 300 else 500

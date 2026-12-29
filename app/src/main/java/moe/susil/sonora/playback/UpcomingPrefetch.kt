@@ -17,8 +17,8 @@ internal fun upcomingPrefetchIndices(
 
 /** Unknown connectivity gets the same budget as mobile data. */
 internal fun upcomingWarmDelayMs(metered: Boolean?, buffering: Boolean): Long =
-    if (metered == false && !buffering) 850L else 2_000L
+    if (metered == false && !buffering) 600L else 2_000L
 
 /** Warm only the next opening early, never an entire file on the fast timer. */
 internal fun openingDelayMs(metered: Boolean?, buffering: Boolean): Long =
-    if (metered == false && !buffering) 3_000L else 8_000L
+    if (metered == false && !buffering) 2_000L else 8_000L

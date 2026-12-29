@@ -6398,8 +6398,12 @@ class PlaybackService : MediaLibraryService() {
             ) {
                 return@launch
             }
+            val measuredKbps = player.audioFormat?.bitrate
+                ?.takeIf { it > 0 && player.currentMediaItem?.mediaId == mediaId &&
+                    audioFormatFor == mediaId && audioFormatForUri == uri?.toString() }
+                ?.div(1000)?.takeIf { it > 0 }
             val better = withContext(Dispatchers.IO) {
-                QualityUpgrade.lookAgain(mediaId, playingSeconds)
+                QualityUpgrade.lookAgain(mediaId, playingSeconds, measuredKbps)
             } ?: return@launch
             try {
                 swapIn(mediaId, better)
@@ -7286,7 +7290,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private suspend fun boundedYouTubeFallback(videoId: String): String =
-        withTimeoutOrNull(RESOLVE_TIMEOUT_MS) { resolvePlaybackUrl(videoId) }
+        StreamResolver.cachedPlaybackUrl(videoId) ?: withTimeoutOrNull(RESOLVE_TIMEOUT_MS) { resolvePlaybackUrl(videoId) }
             ?: throw java.io.IOException("YouTube fallback timed out for $videoId")
 
     /**
@@ -7360,13 +7364,17 @@ class PlaybackService : MediaLibraryService() {
         // Start the normal YouTube resolve first. Both jobs remain concurrent,
         // so a ready addon wins (including a tie); a cached YouTube URL must
         // never wait on the configured addon search timeout.
-        val fallback = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
-            runCatching { boundedYouTubeFallback(videoId) }
-                .onFailure { if (it is CancellationException) throw it }
-        }
+        val fallback = StreamResolver.cachedPlaybackUrl(videoId)?.let { CompletableDeferred(Result.success(it)) }
+            ?: scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
+                runCatching { boundedYouTubeFallback(videoId) }
+                    .onFailure { if (it is CancellationException) throw it }
+            }
+        val playable = CompletableDeferred<SourceStream>()
         val lookup = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
             try {
-                preloaded ?: withTimeoutOrNull(AppSettings.streamSearchTimeoutMs) { SourceResolver.substituteForYouTube(target) }
+                preloaded ?: withTimeoutOrNull(AppSettings.streamSearchTimeoutMs) {
+                    SourceResolver.substituteForYouTube(target) { playable.complete(it) }
+                } ?: if (playable.isCompleted) playable.await() else null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -7379,7 +7387,7 @@ class PlaybackService : MediaLibraryService() {
         return withStartupRaceCleanup(fallback, lookup, onFailure = {
             NerdStats.onLosslessRaceEnd(videoId)
         }) {
-            val quick = chooseFastStartSubstitute(fallback, lookup)
+            val quick = chooseFastStartSubstitute(fallback, lookup, playable)
             if (!SourceResolver.canSubstituteForYouTube() ||
                 quick?.sourceConfigId?.let { it !in SourceResolver.substitutionIds() } == true
             ) {
@@ -7444,16 +7452,19 @@ class PlaybackService : MediaLibraryService() {
                 fallback.cancel()
                 // Everything that was asked for, ahead of the fallback: the
                 // ordinary good case, and the one with no seam in it.
-                if (!quick.belowRequest) {
+                // The final answer may arrive between select and this line.
+                val continuing = lookup.takeIf {
+                    playable.isCompleted && quick.format.isLossless != true && !quick.format.isDolbyAtmos
+                }
+                if (continuing == null && !quick.belowRequest) {
                     NerdStats.onLosslessRaceEnd(videoId)
                     return@withStartupRaceCleanup Resolved.Module(quick)
                 }
-                // Less than was asked for — but a lossy copy from a module still
-                // beats going back to YouTube for one. Worth a second look, and
-                // with this lookup already finished that look starts from scratch.
+                // Give the still-running lookup to the upgrade path before opening audio.
                 val settled = QualityUpgrade.settledForLess(
                     mediaId = videoId,
                     target = target,
+                    inFlight = continuing,
                     playing = quick.format,
                     servedBy = quick.sourceConfigId,
                 )
@@ -7471,6 +7482,7 @@ class PlaybackService : MediaLibraryService() {
                 mediaId = videoId,
                 target = target,
                 inFlight = lookup.takeUnless { it.isCancelled },
+                playable = playable,
                 playing = NerdStats.pickedBitrateKbps(videoId)?.let { StreamFormat(kbps = it) },
             )
             if (!pending) NerdStats.onLosslessRaceEnd(videoId)
@@ -8964,7 +8976,7 @@ class PlaybackService : MediaLibraryService() {
         .setBufferDurationsMs(
             DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
             /* maxBufferMs = */ FAR_BUFFER_MS,
-            /* bufferForPlaybackMs = */ START_PLAYBACK_MS,
+            /* bufferForPlaybackMs = */ initialPlaybackBufferMs(AppSettings.meteredConnection.value),
             /* bufferForPlaybackAfterRebufferMs = */ RESUME_PLAYBACK_MS,
         )
         .setTargetBufferBytes(FAR_BUFFER_BYTES)

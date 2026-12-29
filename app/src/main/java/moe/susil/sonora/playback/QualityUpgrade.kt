@@ -4,6 +4,7 @@ import android.net.Uri
 import android.util.Log
 import moe.susil.sonora.data.TrackLog
 import moe.susil.sonora.data.NerdStats
+import moe.susil.sonora.data.settings.AppSettings
 import moe.susil.sonora.data.sources.SourceRegistry
 import moe.susil.sonora.data.sources.SourceKind
 import moe.susil.sonora.data.sources.StreamLengthProbe
@@ -59,6 +60,12 @@ import java.util.concurrent.ConcurrentHashMap
 object QualityUpgrade {
 
     private const val TAG = "Sonora"
+
+    internal fun upgradeFloor(declared: StreamFormat?, measuredKbps: Int?): StreamFormat? {
+        if (declared?.kbps != null || measuredKbps == null || measuredKbps <= 0) return declared
+        return (declared ?: StreamFormat()).copy(kbps = measuredKbps)
+    }
+
     private const val STARTUP_LOOKUP_GRACE_MS = 3_000L
     private const val TIMEOUT_RETRY_WAIT_MS = 750L
     private const val TIMEOUT_RETRY_BUDGET_MS = 10_000L
@@ -106,6 +113,7 @@ object QualityUpgrade {
         val servedBy: String? = null,
         // Each pending request has identity even when its metadata is equal.
         val generation: Any = Any(),
+        val playable: Deferred<SourceStream>? = null,
     )
 
     private val pending = ConcurrentHashMap<String, Pending>()
@@ -129,7 +137,8 @@ object QualityUpgrade {
     internal fun needsLosslessFollowUp(format: StreamFormat): Boolean =
         SourceResolver.requestForNow() is StreamRequest.Lossless &&
             format.isLossless != true &&
-            !format.isDolbyAtmos
+            !format.isDolbyAtmos &&
+            SourceRegistry.activeForPlayback().any { it.kind.canServeLossless }
 
     /**
      * Tracks whose upgraded stream is being *proved* rather than played — see
@@ -232,6 +241,7 @@ object QualityUpgrade {
         inFlight: Deferred<SourceStream?>? = null,
         playing: StreamFormat? = null,
         servedBy: String? = null,
+        playable: Deferred<SourceStream>? = null,
     ): Boolean {
         // Not gated on the request being lossless. A source ranked above
         // YouTube can be worth swapping to on bitrate alone — see
@@ -246,7 +256,7 @@ object QualityUpgrade {
             inFlight?.cancel()
             return false
         }
-        val replacement = Pending(target, inFlight, playing, servedBy)
+        val replacement = Pending(target, inFlight, playing, servedBy, playable = playable)
         var displaced: Pending? = null
         pending.compute(mediaId) { _, previous ->
             // Reopening identical audio must not invalidate a useful search
@@ -511,8 +521,9 @@ object QualityUpgrade {
         return shortFloor.coerceIn(16L * 1024, normal)
     }
 
-    suspend fun lookAgain(mediaId: String, playingDurationSec: Int?): SourceStream? {
+    suspend fun lookAgain(mediaId: String, playingDurationSec: Int?, measuredKbps: Int? = null): SourceStream? {
         val waiting = pending[mediaId] ?: return null
+        val playingFloor = upgradeFloor(waiting.playing, measuredKbps)
         // Only one second look may own this media id. A reopened data source
         // or repeated progress tick must not race another search or audition.
         if (activeLookups.putIfAbsent(mediaId, waiting) != null) return null
@@ -554,9 +565,12 @@ object QualityUpgrade {
             // which played for five seconds of silence and was then put back.
             val lateMatch = (waiting.inFlight ?: LosslessPreloading.find(mediaId, waiting.target)
                 ?.let { kotlinx.coroutines.CompletableDeferred(it) })?.let { lookup ->
-                val late = withTimeoutOrNull(STARTUP_LOOKUP_GRACE_MS) {
+                // The startup job already has a deadline. Join it before opening
+                // another catalogue search for the same recording.
+                val late = withTimeoutOrNull(maxOf(STARTUP_LOOKUP_GRACE_MS,
+                    AppSettings.streamSearchTimeoutMs)) {
                     try {
-                        lookup.await()
+                        awaitStartupUpgrade(lookup, waiting.playable)
                     } catch (_: CancellationException) {
                         currentCoroutineContext().ensureActive()
                         null
@@ -580,11 +594,11 @@ object QualityUpgrade {
                         about = mediaId,
                     )
                 }
+                val sourceKind = late?.sourceConfigId?.let(SourceRegistry::config)?.kind
                 val candidate = late?.takeIf {
-                    sameLength && SourceResolver.worthSwapping(it.format, waiting.playing) &&
+                    sameLength && SourceResolver.worthSwapping(it.format, playingFloor, sourceKind) &&
                         SourceRegistry.permitsForPlayback(it.sourceConfigId)
                 }
-                val sourceKind = candidate?.sourceConfigId?.let(SourceRegistry::config)?.kind
                 if (candidate != null &&
                     (sourceKind == SourceKind.JIOSAAVN || sourceKind == SourceKind.MORNYE_JIOSAAVN) &&
                     !StreamLengthProbe.verifySaavn(candidate, candidate.durationSec)
@@ -614,19 +628,12 @@ object QualityUpgrade {
                     maxWaitMs = TIMEOUT_RETRY_BUDGET_MS,
                 ) ?: floor
             }
-            // Keep a worthwhile lossy match in reserve while looking for lossless.
-            val candidate = when {
-                lateMatch == null -> patientLookup(waiting.playing, waiting.servedBy)
-                lateMatch.format.isDolbyAtmos -> lateMatch
-                lateMatch.format.isLossless == true -> lateMatch
-                needsLosslessFollowUp(lateMatch.format) -> patientLookup(
-                    lateMatch.format, lateMatch.sourceConfigId ?: waiting.servedBy,
-                ) ?: lateMatch
-                else -> lateMatch
-            }?.takeIf {
+            // The startup race already gave concurrent lossless providers a chance.
+            // Prove the best available copy now. A further pass can run after the swap.
+            val candidate = (lateMatch ?: patientLookup(playingFloor, waiting.servedBy))?.takeIf {
                 SourceRegistry.permitsForPlayback(it.sourceConfigId) &&
                     SourceResolver.sameRecordingAs(it.durationSec, effectiveDurationSec, SourceResolver.upgradeSlackSec()) &&
-                    SourceResolver.worthSwapping(it.format, waiting.playing)
+                    SourceResolver.worthSwapping(it.format, playingFloor, it.sourceConfigId?.let(SourceRegistry::config)?.kind)
             }
             currentCoroutineContext().ensureActive()
             // The player or quality setting can change while a source answers.
@@ -637,7 +644,9 @@ object QualityUpgrade {
             if (candidate != null && needsLosslessFollowUp(candidate.format)) {
                 followUps[mediaId] = waiting.copy(
                     target = target,
-                    inFlight = null,
+                    // Preserve a FLAC result that finished while Saavn was being checked.
+                    inFlight = waiting.inFlight?.takeIf { waiting.playable?.isCompleted == true && lateMatch != null },
+                    playable = null,
                     playing = candidate.format,
                     servedBy = candidate.sourceConfigId,
                 )
@@ -651,7 +660,7 @@ object QualityUpgrade {
                 // resume, and leaving it out of [asked] would let
                 // [adoptUnresolved] offer the same track again at the next
                 // progress sample.
-                waiting.inFlight?.cancel()
+                if (followUps[mediaId]?.inFlight !== waiting.inFlight) waiting.inFlight?.cancel()
                 if (!pending.containsKey(mediaId)) asked += mediaId
             }
             // Otherwise the search was cancelled — the queue moved on while it
@@ -906,7 +915,7 @@ object QualityUpgrade {
     fun onCeilingLowered(keep: Set<String>, permitted: (SourceStream) -> Boolean) {
         pending.replaceAll { _, waiting ->
             waiting.inFlight?.cancel()
-            waiting.copy(inFlight = null, generation = Any())
+            waiting.copy(inFlight = null, playable = null, generation = Any())
         }
         followUps.values.forEach { it.inFlight?.cancel() }
         followUps.clear()
@@ -972,7 +981,10 @@ object QualityUpgrade {
      */
     fun continueAfterLossySwap(mediaId: String): Boolean {
         val next = followUps.remove(mediaId) ?: return false
-        if (mediaId in refused || !needsLosslessFollowUp(next.playing ?: return false)) return false
+        if (mediaId in refused || next.playing == null || !needsLosslessFollowUp(next.playing)) {
+            next.inFlight?.cancel()
+            return false
+        }
         pending[mediaId] = next
         asked -= mediaId
         NerdStats.onLosslessRaceStart(mediaId)

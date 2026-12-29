@@ -320,7 +320,10 @@ object SourceResolver {
      * runs with sound already playing and is where a slow source's better answer
      * gets its hearing.
      */
-    suspend fun substituteForYouTube(target: TrackMatcher.Target): SourceStream? {
+    suspend fun substituteForYouTube(
+        target: TrackMatcher.Target,
+        onPlayable: ((SourceStream) -> Unit)? = null,
+    ): SourceStream? {
         // Video rows always use YouTube's own stream unless the listener
         // explicitly converts the current item in the player. A module match
         // is another recording and can be a wrong song altogether.
@@ -328,9 +331,17 @@ object SourceResolver {
         val active = SourceRegistry.activeForPlayback()
         val youtube = active.firstOrNull { it.kind == SourceKind.YOUTUBE } ?: return null
         val request = requestForNow()
+        val sources = rankedAbove(youtube.configId, active)
+        val keepSearching = onPlayable != null && request is StreamRequest.Lossless &&
+            sources.size > 1 && sources.any { it.kind.canServeLossless }
         val (source, stream) = bestAcross(
-            rankedAbove(youtube.configId, active), target, request,
+            sources, target, request,
+            strictLength = target.durationSec != null,
+            driftSec = upgradeSlackSec(),
+            requireSharedArtist = target.artist.isNotBlank(),
             startupBudgetMs = AppSettings.streamSearchTimeoutMs,
+            preferRequestedTier = keepSearching,
+            onPlayable = if (keepSearching) onPlayable else null,
         ) ?: return null
         // Says what was found, not what the caller will do with it. This
         // line used to read "substituted" unconditionally, including for
@@ -691,7 +702,7 @@ object SourceResolver {
             settleAfter = { request is StreamRequest.Lossless && isStrongUpgrade(it) },
         ) { candidate, stream ->
             (SourceRegistry.permitsForPlayback(stream.sourceConfigId) &&
-                worthSwapping(stream.format, playing)).also { worth ->
+                worthSwapping(stream.format, playing, candidate.kind)).also { worth ->
                 // Named rather than skipped silently. This is the one refusal
                 // in the upgrade path that discards a stream already found,
                 // matched and length-checked, and a silent skip reads in the log
@@ -1021,7 +1032,11 @@ object SourceResolver {
         format.isDolbyAtmos || (format.isLossless == true &&
             (format.bitDepth ?: 0) >= 24 && (format.sampleRateHz ?: 0) >= 192_000)
 
-    internal fun worthSwapping(candidate: StreamFormat, playing: StreamFormat?): Boolean {
+    internal fun worthSwapping(
+        candidate: StreamFormat,
+        playing: StreamFormat?,
+        sourceKind: SourceKind? = null,
+    ): Boolean {
         // Never away from an immersive mix. A FLAC is a better *copy* and a
         // worse *mix* once Atmos is what the listener chose, and cutting one in
         // over the other mid-song is a downgrade dressed as an upgrade.
@@ -1042,7 +1057,10 @@ object SourceResolver {
         }
         if (candidate.isLossless == true) return true
         val gain = (candidate.kbps ?: return false) - (playing?.kbps ?: return false)
-        return gain >= UPGRADE_MIN_GAIN_KBPS
+        // Only a declared top-tier Saavn rendition gets the smaller margin.
+        val saavn = sourceKind == SourceKind.JIOSAAVN || sourceKind == SourceKind.MORNYE_JIOSAAVN
+        return gain >= UPGRADE_MIN_GAIN_KBPS ||
+            (saavn && !candidate.kbpsInferred && candidate.kbps == 320 && gain >= 64)
     }
 
     /**
@@ -1196,6 +1214,7 @@ object SourceResolver {
         preferRequestedTier: Boolean = false,
         onBudgetExhausted: () -> Unit = {},
         startupBudgetMs: Long? = null,
+        onPlayable: ((SourceStream) -> Unit)? = null,
         accept: (MusicSource, SourceStream) -> Boolean = { _, _ -> true },
     ): Pair<MusicSource, SourceStream>? = coroutineScope {
         val startupDeadlineNs = startupBudgetMs?.let { System.nanoTime() + it * 1_000_000L }
@@ -1278,6 +1297,12 @@ object SourceResolver {
                     val waitingForLossless = preferRequestedTier && request is StreamRequest.Lossless &&
                         format.isLossless != true && !format.isDolbyAtmos
                     if (!waitingForLossless) break
+                    // A progressive answer can start playing while the original
+                    // lossless requests remain owned by this bounded lookup.
+                    val available = currentBest.second
+                    if (running.isNotEmpty() && !StreamContainer.isManifest(available.url)) {
+                        onPlayable?.invoke(available)
+                    }
                 }
                 if (settledUntil == null && best?.second?.format?.let { settleAfter?.invoke(it) } == true) {
                     settledUntil = System.nanoTime() + UPGRADE_SETTLE_GRACE_MS * 1_000_000

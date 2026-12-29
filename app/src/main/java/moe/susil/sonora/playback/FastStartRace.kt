@@ -13,9 +13,19 @@ import kotlinx.coroutines.selects.select
 internal suspend fun <T> chooseFastStartSubstitute(
     youtube: Deferred<Result<String>>,
     addon: Deferred<T?>,
+    playable: Deferred<T>? = null,
 ): T? = select {
+    // Prefer a completed final answer over an earlier intermediate one.
     addon.onAwait { it }
-    youtube.onAwait { result -> if (result.isSuccess) null else addon.await() }
+    if (playable != null) playable.onAwait { it }
+    youtube.onAwait { result ->
+        if (result.isSuccess) null
+        else if (playable == null) addon.await()
+        else select<T?> {
+            addon.onAwait { it }
+            playable.onAwait { it }
+        }
+    }
 }
 
 /**
@@ -36,4 +46,20 @@ internal inline fun <T> withStartupRaceCleanup(
     addon.cancel()
     onFailure()
     throw failure
+}
+
+/** Give an imminent lossless answer a short chance to avoid two swaps.
+ * The caller retains the original lookup if the intermediate copy is used.
+ */
+internal suspend fun <T> awaitStartupUpgrade(
+    result: Deferred<T?>,
+    playable: Deferred<T>?,
+): T? {
+    if (playable == null) return result.await()
+    return select<T?> {
+        result.onAwait { it }
+        playable.onAwait { first ->
+            kotlinx.coroutines.withTimeoutOrNull(1_600L) { result.await() } ?: first
+        }
+    }
 }
