@@ -1417,7 +1417,8 @@ class SourcesTest {
      * between two that answered at the same moment.
      */
     @Test
-    fun `prefers the better of two answers that arrive together`() = runBlocking {
+    fun `prefers the better of two answers that arrive together`() = kotlinx.coroutines.test.runTest {
+        // Both delays must expire at the same instant, independent of runner load.
         val worse = FakeSource("Ricky's Addon", answerAfterMs = 5, format = StreamFormat("mp3", kbps = 128))
         val better = FakeSource("JioSaavn", answerAfterMs = 5, format = StreamFormat("mp4", kbps = 320))
         val (source, stream) = SourceResolver.bestAcross(
