@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.player
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -2859,8 +2862,9 @@ private fun PanelVoice(
         isActive && !browsing && !picking -> 0.70f
         else -> IndustrialPlayerStyle.lyricUnsungAlpha
     }
-    val lyricInk = if (industrial && isActive && !browsing && !picking && synced) {
-        LocalPlayerAccent.current
+    val nocturne = LocalNocturne.current
+    val lyricInk = if ((industrial || nocturne) && isActive && !browsing && !picking && synced) {
+        if (nocturne) Nocturne.champagne else LocalPlayerAccent.current
     } else Color.White
     val tvSpacing = LocalTvLyricSpacing.current
     val spacedStyle = remember(style, line.text, industrial, tamil, picking, tvSpacing) {

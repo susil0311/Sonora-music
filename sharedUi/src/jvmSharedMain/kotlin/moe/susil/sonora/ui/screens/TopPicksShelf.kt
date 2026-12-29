@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import moe.susil.sonora.ui.theme.MidnightTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -150,7 +153,17 @@ private val TOP_PICK_MAX_WIDTH = 280.dp
 
 private val TopPickShape = RoundedCornerShape(MidnightTokens.cardRadius)
 
-private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
+@Composable
+private fun topPickWidth(available: Dp): Dp =
+    if (LocalNocturne.current) minOf(available * .86f, 480.dp)
+    else minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
+
+@Composable
+private fun pickRatio(): Float {
+    if (!LocalNocturne.current) return TOP_PICK_RATIO
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+    return (1.38f / scale).coerceAtLeast(TOP_PICK_RATIO)
+}
 
 @Composable
 internal fun TopPicksShelf(
@@ -218,7 +231,7 @@ fun LazyListScope.topPicksSkeleton() {
                 ) {
                     items(2, key = { "skeleton:top-pick:$it" }) {
                         ShimmerBox(
-                            modifier = Modifier.width(cardWidth).aspectRatio(TOP_PICK_RATIO),
+                            modifier = Modifier.width(cardWidth).aspectRatio(pickRatio()),
                             shape = TopPickShape,
                         )
                     }
@@ -304,7 +317,7 @@ private fun TopPickCard(
     val longPress = onLongPress?.let { { it(pick) } }
     Box(
         modifier = modifier
-            .aspectRatio(TOP_PICK_RATIO)
+            .aspectRatio(pickRatio())
             .let { mod ->
                 if (tokens.isBrutalist) {
                     mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius)
@@ -390,7 +403,12 @@ private fun TopPickCard(
                 branded = false
             }
         }
-        if (branded) {
+    if (LocalNocturne.current) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0f to Color.Transparent, .38f to Color.Transparent, 1f to Color.Black.copy(alpha = .82f),
+        )))
+    }
+    if (branded) {
             Icon(
                 painter = painterResource(Res.drawable.ic_logo),
                 contentDescription = null,
@@ -402,7 +420,7 @@ private fun TopPickCard(
                     .aspectRatio(1f),
             )
         }
-        CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart))
+        CardCaption(text, if (LocalNocturne.current) Nocturne.champagne else eyebrowColor, Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -422,7 +440,7 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
         )
         Text(
             text = text.title,
-            style = MaterialTheme.typography.titleMedium.copy(
+            style = if (LocalNocturne.current) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium.copy(
                 fontSize = 17.sp,
                 lineHeight = 21.sp,
                 fontWeight = FontWeight.SemiBold,

@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import moe.susil.sonora.ui.theme.MidnightTokens
 import moe.susil.sonora.ui.theme.LocalDesignTokens
 import moe.susil.sonora.ui.theme.brutalistHardShadow
@@ -114,6 +117,7 @@ internal fun PartyCover(track: PartyTrack?, modifier: Modifier) {
  */
 @Composable
 internal fun roomArtworkAccent(state: ListenTogether.State, active: Boolean): Color {
+    if (LocalNocturne.current) return Nocturne.champagne
     val colors = MaterialTheme.colorScheme
     val art = rememberArtworkAccent(state.playback.track?.thumbnailUrl.takeIf { active })
     // The artwork accent has its own transition; do not animate the
@@ -196,6 +200,7 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
     val secondaryInk = colors.onSurfaceVariant
     val synchronizedInk = if (dark) Color(0xFFA0E8C4) else Color(0xFF23664B)
     val waitingInk = if (dark) Color(0xFFFFCA8A) else Color(0xFF865018)
+    val orbit = LocalNocturne.current && song != null && !privatePlayback && state.members.isNotEmpty()
     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)
         .let { mod -> if (tokens.isBrutalist) mod.brutalistHardShadow(tokens.hardShadowOffset, tokens.shadowColor(colors.background), tokens.cardRadius) else mod }
         .clip(shape)
@@ -217,7 +222,7 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                     verticalAlignment = Alignment.CenterVertically) {
                     val members = state.members
                     val initialIds = remember(state.code) { members.map { it.memberId }.toSet() }
-                    members.take(3).forEach { person ->
+                    if (!orbit) members.take(3).forEach { person ->
                         key(state.code, person.memberId) {
                             Box(partyArrival(person.memberId, reduced, 5.dp, scale = true,
                                 animate = person.memberId !in initialIds)) {
@@ -225,7 +230,9 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                             }
                         }
                     }
-                    if (members.size > 3) {
+                    if (orbit) {
+                    Text(state.members.size.toString() + " • " + position, color = secondaryInk, style = MaterialTheme.typography.labelMedium)
+                } else if (members.size > 3) {
                         Box(Modifier.size(32.dp).background(colors.surfaceContainerHighest, CircleShape)
                             .border(1.dp, colors.outlineVariant, CircleShape),
                             contentAlignment = Alignment.Center) {
@@ -259,7 +266,15 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (orbit && song != null) {
+                ListenerOrbit(state, accent, reduced || lightEffects)
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(title, style = MaterialTheme.typography.headlineMedium, color = ink,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = secondaryInk,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.animation.Crossfade(targetState = song, animationSpec = tween(if (reduced || lightEffects) 0 else MidnightTokens.standardMotionMs),
                     label = "Party artwork") { cover -> PartyCover(cover, Modifier.size(94.dp)) }
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
@@ -281,7 +296,36 @@ internal fun PartyHero(state: ListenTogether.State, title: String, position: Str
             }
             if (progress != null) LinearProgressIndicator(progress = { progress },
                 modifier = Modifier.fillMaxWidth().padding(top = 18.dp).height(4.dp),
-                color = tokens.brandAccent(ground), trackColor = colors.surfaceContainerHighest)
+                color = if (LocalNocturne.current) Nocturne.champagne else tokens.brandAccent(ground), trackColor = colors.surfaceContainerHighest)
+        }
+    }
+}
+
+/** Keep the full member list and moderation controls below the artwork. */
+@Composable
+private fun ListenerOrbit(state: ListenTogether.State, accent: Color, reduced: Boolean) {
+    val listeners = state.members.take(4)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(202.dp), contentAlignment = Alignment.Center) {
+        val radius = minOf(78.dp, (maxWidth / 2 - 22.dp).coerceAtLeast(0.dp))
+        Canvas(Modifier.size(radius * 2)) {
+            repeat(3) { band ->
+                drawCircle(accent.copy(alpha = .32f - .09f * band), size.minDimension * (.5f - .06f * band),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
+            }
+        }
+        androidx.compose.animation.Crossfade(
+            targetState = state.playback.track,
+            animationSpec = tween(if (reduced) 0 else MidnightTokens.standardMotionMs),
+            label = "Room sleeve",
+        ) { PartyCover(it, Modifier.size(radius)) }
+        listeners.forEachIndexed { i, member ->
+            key(member.memberId) {
+                val angle = kotlin.math.PI * (2.0 * i / listeners.size - .75)
+                Box(Modifier.offset(radius * kotlin.math.cos(angle).toFloat(), radius * kotlin.math.sin(angle).toFloat())
+                    .then(partyArrival(member.memberId, reduced, 5.dp, scale = true, animate = !reduced))) {
+                    PartyMemberPortrait(member, accent, 38.dp)
+                }
+            }
         }
     }
 }

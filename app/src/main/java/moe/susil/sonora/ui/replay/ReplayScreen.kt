@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.replay
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -118,7 +121,7 @@ fun ReplayScreen(
     val context = LocalContext.current
     val summary = state.summary
     val leadArtwork = summary?.songs?.firstOrNull()?.song?.thumbnailUrl
-    val palette = rememberArtworkColors(leadArtwork)
+    val palette = if (LocalNocturne.current) null else rememberArtworkColors(leadArtwork)
     val topSongs = stringResource(R.string.top_songs)
     val topArtists = stringResource(R.string.top_artists)
     val topAlbums = stringResource(R.string.top_albums)
@@ -146,7 +149,7 @@ fun ReplayScreen(
     }
 
     Box(modifier.fillMaxSize()) {
-        MeshGradientBackground(palette = palette, trackKey = leadArtwork, animated = false)
+        if (palette != null) MeshGradientBackground(palette = palette, trackKey = leadArtwork, animated = false)
         // The mesh is built to sit behind a player, where the only thing over it
         // is a handful of large controls. A page of ranked lists needs a good
         // deal more separation than that, so most of it is put back under ink.
@@ -272,7 +275,13 @@ private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, 
     val context = LocalContext.current
     val textColor = if (dark) Color.White else Color.Black
     Column(Modifier.padding(horizontal = PAGE_GUTTER + 4.dp)) {
-        Spacer(Modifier.height(48.dp))
+        if (LocalNocturne.current) {
+            Spacer(Modifier.height(16.dp))
+            moe.susil.sonora.ui.theme.NocturneVinyl(
+                Modifier.size(138.dp).align(Alignment.CenterHorizontally),
+            )
+            Spacer(Modifier.height(12.dp))
+        } else Spacer(Modifier.height(48.dp))
         Text(
             text = stringResource(R.string.replay),
             style = MaterialTheme.typography.displayLarge,
@@ -282,7 +291,7 @@ private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, 
         Text(
             text = state.summary?.localizedLabel(context) ?: state.period.localizedChip(context),
             style = MaterialTheme.typography.titleMedium,
-            color = textColor.copy(alpha = 0.6f),
+            color = if (LocalNocturne.current) Nocturne.champagne else textColor.copy(alpha = 0.6f),
         )
         Spacer(Modifier.height(14.dp))
         PeriodPicker(state.period, onPeriodChange, dark)

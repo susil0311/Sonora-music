@@ -1,5 +1,7 @@
 package moe.susil.sonora.ui.player
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+
 import androidx.compose.foundation.border
 import androidx.compose.runtime.CompositionLocalProvider
 import moe.susil.sonora.ui.theme.LocalDesignTokens
@@ -371,6 +373,7 @@ private fun PlayerMeshBackdrop(
     ambient: AutoMixAmbient,
     entry: QueueEntryIdentity?,
 ) {
+    val nocturne = LocalNocturne.current
     val seed = ambient.incoming?.mesh
     val snapKey = rememberAmbientSnapKey(ambient.snapKey(seed != null))
     val mix = ambient.mixFor(seed != null)
@@ -399,7 +402,7 @@ private fun PlayerMeshBackdrop(
         ArtworkMeshBackdrop(
             mesh = mesh,
             seam = { seam.value },
-            modifier = modifier.graphicsLayer { this.alpha = alpha() },
+            modifier = modifier.graphicsLayer { this.alpha = alpha() * if (nocturne) .34f else 1f },
             mix = mix,
             currentIsOutgoing = entry == mix?.outgoing,
             directSelection = ambient.direct,
@@ -2480,7 +2483,7 @@ fun NowPlayingScreen(
         val palette = rememberArtworkColors(remoteArt)
         remember(palette) { playerAccent(palette.colors) }
     } else IndustrialPlayerStyle.queueAccent
-    val envelope = if (industrialPlayer) {
+    val envelope = if (industrialPlayer || LocalNocturne.current) {
         val analysis by PlayerSettings.smartAnalysis.collectAsStateWithLifecycle()
         remember(analysis, song.videoId, durationMs) { seekEnvelope(analysis, song.videoId, durationMs) }
     } else null

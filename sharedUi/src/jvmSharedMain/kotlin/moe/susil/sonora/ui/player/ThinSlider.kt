@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.player
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -218,10 +221,11 @@ fun ThinSlider(
         contentAlignment = Alignment.Center,
     ) {
         val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
-        val slimIndustrial = tokens.isBrutalist && (industrialTicks || industrialCompact)
+    val nocturne = LocalNocturne.current && industrialTicks && !industrialCompact
+    val slimIndustrial = nocturne || (tokens.isBrutalist && (industrialTicks || industrialCompact))
         val waveform = slimIndustrial && industrialTicks && !industrialCompact
         val levels = if (waveform) LocalSeekEnvelope.current else null
-        val accent = LocalPlayerAccent.current
+        val accent = if (nocturne) Nocturne.champagne else LocalPlayerAccent.current
         val trackHeight = when {
             waveform -> 18.dp
             tokens.isMaterialYou -> maxOf(height, 10.dp)
@@ -246,7 +250,7 @@ fun ThinSlider(
             val railOrigin = Offset(0f, railTop)
             val radius = if (tokens.isBrutalist && !slimIndustrial) CornerRadius(4.dp.toPx()) else CornerRadius(railHeight / 2f)
             drawRoundRect(
-                color = if (slimIndustrial) IndustrialPlayerStyle.rim.copy(alpha = 0.80f)
+                color = if (nocturne) inactiveColor else if (slimIndustrial) IndustrialPlayerStyle.rim.copy(alpha = 0.80f)
                     else if (tokens.isBrutalist) Color(0xFF1A1A1A) else inactiveColor,
                 topLeft = railOrigin,
                 size = railSize,
@@ -350,7 +354,7 @@ fun ThinSlider(
                     (if (industrialCompact) 3.5.dp else 4.5.dp).toPx())
                 if (thumbRadius > 0f) {
                     drawCircle(
-                        color = IndustrialPlayerStyle.signal,
+                        color = if (nocturne) Nocturne.ivory else IndustrialPlayerStyle.signal,
                         radius = thumbRadius,
                         center = Offset(
                             (size.width * base).coerceIn(thumbRadius, size.width - thumbRadius),

@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.components
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -391,7 +394,7 @@ private fun RecognitionDialog(
     }
 
     val tokens = LocalDesignTokens.current
-    val palette = if (found != null && !tokens.disableBlur) rememberArtworkPalette(found?.artworkUrl) else null
+    val palette = if (!LocalNocturne.current && found != null && !tokens.disableBlur) rememberArtworkPalette(found?.artworkUrl) else null
     val colors = MaterialTheme.colorScheme
     val accent = palette?.accent ?: colors.primary
     val foreground = palette?.onBackground ?: colors.onSurface
@@ -634,6 +637,18 @@ private fun RecognitionSignal(
 ) {
     val tokens = LocalDesignTokens.current
     val haptics = rememberHaptics()
+    val nocturne = LocalNocturne.current
+    // Precompute the polar positions once. The existing listening pulse only scales the ring.
+    val sparks = remember(nocturne) {
+        if (!nocturne) emptyList() else {
+            val random = kotlin.random.Random(47)
+            List(420) { index ->
+                val angle = index * 2.0 * kotlin.math.PI / 420
+                val radius = 1f + (random.nextFloat() - random.nextFloat()) * .18f
+                Offset(kotlin.math.cos(angle).toFloat() * radius, kotlin.math.sin(angle).toFloat() * radius)
+            }
+        }
+    }
     val scale = if (busy && !reduceMotion) {
         val pulse = rememberInfiniteTransition(label = "Listening pulse")
         val value by pulse.animateFloat(.84f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "Listening radius")
@@ -645,9 +660,19 @@ private fun RecognitionSignal(
         }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(158.dp)) {
                 val radius = size.minDimension * .42f
+            if (nocturne) {
+                val strength = if (listening && !reduceMotion) levels.lastOrNull()?.coerceIn(0f, 1f) ?: 0f else 0f
+                val spread = radius * (scale + .045f * strength)
+                drawCircle(Nocturne.champagne.copy(alpha = .08f), spread, style = Stroke(9.dp.toPx()))
+                sparks.forEachIndexed { index, point ->
+                    drawCircle(Nocturne.champagne.copy(alpha = .32f + .12f * (index % 6)),
+                        (.45f + .22f * (index % 4)).dp.toPx(), center + point * spread)
+                }
+            } else {
                 drawCircle(accent.copy(alpha = .09f), radius * scale)
-                drawCircle(accent.copy(alpha = .20f), radius * scale, style = Stroke(1.5.dp.toPx()))
+                    drawCircle(accent.copy(alpha = .20f), radius * scale, style = Stroke(1.5.dp.toPx()))
                 drawCircle(accent.copy(alpha = .28f), radius * .76f, style = Stroke(1.dp.toPx()))
+            }
                 if (listening) drawArc(accent, -90f, (progress.coerceIn(0f, 1f) * 360f).coerceAtLeast(2f),
                     useCenter = false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
             }
@@ -658,7 +683,7 @@ private fun RecognitionSignal(
                     actionLabel, tint = accent, modifier = Modifier.size(42.dp))
             }
         }
-        if (listening) Canvas(Modifier.fillMaxWidth().height(40.dp)) {
+        if (listening && levels.isNotEmpty()) Canvas(Modifier.fillMaxWidth().height(40.dp)) {
             val step = size.width / levels.size
             levels.forEachIndexed { i, value ->
                 val half = (2.dp.toPx() + (size.height / 2f - 2.dp.toPx()) * value.coerceIn(0f, 1f))

@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.onboarding
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -981,8 +984,9 @@ internal fun AuraPass(
     }
     val phase = remember { Animatable(0f) }
     val reflection = remember { mutableFloatStateOf(0f) }
-    val sheen = remember { Brush.linearGradient(
-        listOf(Color.Transparent, Color.White.copy(alpha = .17f), Color.Transparent),
+    val nocturne = LocalNocturne.current
+    val sheen = remember(nocturne) { Brush.linearGradient(
+        listOf(Color.Transparent, (if (nocturne) Nocturne.champagne else Color.White).copy(alpha = .17f), Color.Transparent),
         start = Offset.Zero, end = Offset(260f, 84f)) }
     val label = stringResource(R.string.soundprint_signature_label)
     val haptics = rememberHaptics()
@@ -1034,6 +1038,16 @@ internal fun AuraPass(
                 drawAuraStrip(c, strip, t)
                 c.restore()
             }
+        }
+        if (nocturne && portrait == null) {
+            moe.susil.sonora.ui.theme.NocturneVinyl(
+                Modifier.align(Alignment.CenterEnd).fillMaxWidth(.237f).aspectRatio(1f)
+                    .graphicsLayer {
+                        translationX = -size.width * .874f
+                        translationY = -size.height * .246f
+                        alpha = auraStage(assembly.value, .25f)
+                    },
+            )
         }
         if (portrait != null) AsyncImage(
             model = android.net.Uri.parse(portrait), contentDescription = null, contentScale = ContentScale.Crop,

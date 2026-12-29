@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.player
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -1599,7 +1602,7 @@ private fun QueueCurrentTrackCard(song: Song) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.cardRadius)
     val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
-    val accent = if (tokens.isBrutalist) LocalPlayerAccent.current else MidnightTokens.crimsonDark
+    val accent = if (LocalNocturne.current) Nocturne.champagne else if (tokens.isBrutalist) LocalPlayerAccent.current else MidnightTokens.crimsonDark
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PLAYER_GUTTER, vertical = 8.dp)
             .let { mod ->
@@ -1737,6 +1740,7 @@ private fun InlineQueueRow(
             )
             .clip(rowShape)
             .background(when {
+                selectionChecked == true && LocalNocturne.current -> Nocturne.selection
                 lifted -> if (industrial) IndustrialPlayerStyle.key else Color.White.copy(alpha = 0.10f)
                 selectionChecked == true -> if (industrial) IndustrialPlayerStyle.key else Color.White.copy(alpha = 0.13f)
                 industrial -> if (preview) IndustrialPlayerStyle.key
@@ -1747,13 +1751,13 @@ private fun InlineQueueRow(
             .then(
                 when {
                     selectionChecked == true && industrial -> Modifier.border(tokens.borderWidth, LocalPlayerAccent.current, rowShape)
-                    selectionChecked == true -> Modifier.border(1.dp, Color.White.copy(alpha = 0.36f), rowShape)
+                    selectionChecked == true -> Modifier.border(1.dp, if (LocalNocturne.current) Nocturne.champagne else Color.White.copy(alpha = 0.36f), rowShape)
                     (lifted || preview) && industrial -> Modifier.border(tokens.borderWidth, LocalPlayerAccent.current, rowShape)
                     industrial -> Modifier
                     else -> Modifier
                 },
             )
-            .heightIn(min = if (industrial) 52.dp else 60.dp)
+            .heightIn(min = if (LocalNocturne.current) 68.dp else if (industrial) 52.dp else 60.dp)
             // Disabled rather than ignored: a tap that ripples and then does
             // nothing reads as the app having missed it.
             .then(

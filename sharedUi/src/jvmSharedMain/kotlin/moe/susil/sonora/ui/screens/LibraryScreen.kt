@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -440,7 +443,7 @@ private fun LibraryBentoTile(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val shadowColor = if (tokens.isBrutalist) tokens.brutalistShadowAt(colorIndex, colors.background) else tokens.shadowColor(colors.background)
-    val accent = if (tokens.isBrutalist) tokens.brutalistAccentAt(colorIndex, colors.background) else libraryLinkAccent(link.item.browseId, colors.primary, dark)
+    val accent = if (LocalNocturne.current) Nocturne.champagne else if (tokens.isBrutalist) tokens.brutalistAccentAt(colorIndex, colors.background) else libraryLinkAccent(link.item.browseId, colors.primary, dark)
     val material = tokens.isMaterialYou
     val ink = if (!material) colors.onSurface else when (colorIndex % 4) {
         0 -> colors.onPrimaryContainer
@@ -454,7 +457,7 @@ private fun LibraryBentoTile(
         2 -> colors.tertiaryContainer
         else -> colors.surfaceContainerHigh
     } else if (tokens.isBrutalist) tokens.brutalistCardFillAt(colorIndex, colors.background) else colors.surfaceContainerLow
-    val borderColor = if (material) Color.Transparent else if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = 0.65f)
+    val borderColor = if (LocalNocturne.current) Nocturne.rim else if (material) Color.Transparent else if (tokens.isBrutalist) colors.outline else colors.outlineVariant.copy(alpha = 0.65f)
     val iconBg = when {
         material -> Color.Transparent
         tokens.isBrutalist -> if (dark) accent else cardFill
@@ -641,17 +644,38 @@ internal fun LibraryGridShelf(
     pinnedPlaylists: List<String> = emptyList(),
 ) {
     val extraCount = leadingCards.size + trailingCards.size
-    val visibleItems = remember(shelf.items, extraCount) {
-        shelf.items.take((LIBRARY_ROW_MAX_ITEMS - extraCount).coerceAtLeast(0))
+    val paired = LocalNocturne.current && extraCount == 0
+    val limit = if (paired) 4 else LIBRARY_ROW_MAX_ITEMS
+    val visibleItems = remember(shelf.items, extraCount, limit) {
+        shelf.items.take((limit - extraCount).coerceAtLeast(0))
     }
     val cardKeys = remember(visibleItems) { shelfCardKeys(visibleItems) }
     Column(Modifier.padding(bottom = MidnightTokens.shelfSpacing)) {
         SectionHeader(
             title = shelf.title,
             subtitle = shelf.subtitle,
-            onShowAll = onShowAll.takeIf { alwaysShowAll || shelf.items.size + extraCount > LIBRARY_ROW_MAX_ITEMS },
+            onShowAll = onShowAll.takeIf { alwaysShowAll || shelf.items.size + extraCount > limit },
         )
-        ShelfRow(
+        if (paired && visibleItems.size >= 2) {
+            Column(Modifier.padding(horizontal = PAGE_GUTTER), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                visibleItems.chunked(2).forEachIndexed { row, pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING)) {
+                        pair.forEachIndexed { col, item ->
+                            androidx.compose.runtime.key(cardKeys[row * 2 + col]) {
+                                ShelfCard(
+                                    item = item,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onItemClick(item) },
+                                    onLongPress = { onItemLongPress(item) },
+                                    isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
+                                )
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        } else ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
             flingBehavior = ScrollableDefaults.flingBehavior(),
@@ -734,7 +758,11 @@ fun LibraryGridPage(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val grid = libraryGrid(maxWidth - PAGE_GUTTER * 2)
         LazyVerticalGrid(
-            columns = GridCells.Fixed(if (gridView) grid.columns else 1),
+            columns = GridCells.Fixed(when {
+                !gridView -> 1
+                LocalNocturne.current && maxWidth in 320.dp..599.dp -> 2
+                else -> grid.columns
+            }),
             state = gridState,
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(if (gridView) LIBRARY_GRID_SPACING else 0.dp),

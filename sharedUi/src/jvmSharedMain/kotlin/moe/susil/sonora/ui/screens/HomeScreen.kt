@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import moe.susil.sonora.ui.personality.MemeCopy
 import moe.susil.sonora.ui.personality.memeMode
 
@@ -304,11 +307,16 @@ fun HomeScreen(
     PausedWhileScrolling(listState) {
 
     val homeTokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
+    // Promote the existing recommendations only for the default feed. A custom order wins.
+    val featured = LocalNocturne.current && title != null && hasPicks &&
+        homeLayout == HomeLayout.Default && homeLayout.isVisible(HomeLayout.TOP_PICKS) &&
+        !topPicks.isNullOrEmpty()
     val ambientScheme = MaterialTheme.colorScheme
+    val nocturne = LocalNocturne.current
     val ambientDark = ambientScheme.background.luminance() < 0.5f
     // Flat themes never render the ambient glow. Avoid even scheduling palette
     // extraction (including a new decode when the playing track changes).
-    val ambientArtwork = if (title != null && !homeTokens.disableBlur) {
+    val ambientArtwork = if (!nocturne && title != null && !homeTokens.disableBlur) {
         rememberArtworkAccent(currentSong?.thumbnailUrl)
     } else Color.Transparent
     val ambientBrand = homeTokens.brandAccent(ambientScheme.background)
@@ -318,7 +326,7 @@ fun HomeScreen(
     Box(
         modifier.drawWithCache {
             // Cache the gradient brushes across scroll frames.
-            val enabled = title != null && !homeTokens.disableBlur && size.width > 0f
+            val enabled = !nocturne && title != null && !homeTokens.disableBlur && size.width > 0f
             val primary = if (enabled) Brush.radialGradient(
                 colors = listOf(ambientArtwork.copy(alpha = glowAlphaPrimary), Color.Transparent),
                 center = Offset(size.width * 0.16f, size.width * 0.08f),
@@ -365,6 +373,11 @@ fun HomeScreen(
                     }
                 }
             }
+            if (featured && onTopPickClick != null) {
+                item(key = "nocturne-picks") {
+                    TopPicksShelf(topPicks.orEmpty(), listenerName, onTopPickClick, onTopPickLongPress)
+                }
+            }
             if (!signedIn && onSignIn != null) {
                 item(key = "signed-out-banner") {
                     SignInBanner(
@@ -395,7 +408,7 @@ fun HomeScreen(
             // Top Picks can paint before the feed lands. Once it has, every
             // row — Top Picks, moods and shelves alike — is drawn in the
             // listener's own order by [homeRows].
-            if (state !is UiState.Success && onTopPickClick != null && !chipFeed &&
+            if (!featured && state !is UiState.Success && onTopPickClick != null && !chipFeed &&
                 homeLayout.isVisible(HomeLayout.TOP_PICKS)
             ) {
                 when {
@@ -440,7 +453,7 @@ fun HomeScreen(
                     // imposed on shelves it was never arranged for.
                     homeRows(
                         plan = rowPlan,
-                        topPicks = topPicks,
+                        topPicks = if (featured) emptyList() else topPicks,
                         topPicksLoading = topPicksLoading,
                         listenerName = listenerName,
                         onTopPickClick = onTopPickClick.takeUnless { chipFeed },
@@ -534,7 +547,7 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
     }
     val colors = MaterialTheme.colorScheme
     val reduced by AppUi.reduceMotion.collectAsStateWithLifecycle()
-    val chipShape = tokens.fieldShape
+    val chipShape = if (LocalNocturne.current) RoundedCornerShape(percent = 50) else tokens.fieldShape
     val chipAccent = tokens.brutalistAccentAt(index, colors.background)
     val fill by animateColorAsState(
         when {
@@ -866,7 +879,7 @@ fun CompactTrackRow(
     val interaction = remember { MutableInteractionSource() }
     val shape = if (tokens.isBrutalist || tokens.isMaterialYou) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
     val thumbShape = if (tokens.isBrutalist || tokens.isMaterialYou) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
-    val accent = tokens.brandAccent(colors.background)
+    val accent = if (LocalNocturne.current) Nocturne.champagne else tokens.brandAccent(colors.background)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -964,8 +977,7 @@ private fun HomeBrand(title: String, replayYear: ReplayYearBadge?, height: Dp, e
                     painter = painterResource(Res.drawable.ic_sonora_logo),
                     contentDescription = null,
                     modifier = logoModifier.fillMaxSize(),
-                    // A single theme-aware monochrome mark matches the wordmark.
-                    colorFilter = ColorFilter.tint(brandColor),
+                colorFilter = ColorFilter.tint(if (LocalNocturne.current) Nocturne.champagne else brandColor),
                 )
                 if (capTap != null) {
                     // Seat the fur brim on the upper orbit of the actual logo

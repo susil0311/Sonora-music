@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
@@ -114,7 +117,7 @@ import java.util.Locale
 internal fun RecordSearchMark() {
     val colors = MaterialTheme.colorScheme
     val tokens = LocalDesignTokens.current
-    val accent = tokens.brandAccent(colors.background)
+    val accent = if (LocalNocturne.current) Nocturne.champagne else tokens.brandAccent(colors.background)
     androidx.compose.foundation.Canvas(Modifier.size(76.dp)) {
         val disc = Offset(size.width * .43f, size.height * .43f)
         val radius = size.minDimension * .38f
@@ -238,6 +241,7 @@ fun SearchScreen(
     onHistoryRemoveEntity: ((SearchHistoryEntity) -> Unit)? = null,
 ) {
     val tokens = LocalDesignTokens.current
+    val nocturneHistory = LocalNocturne.current
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -412,6 +416,7 @@ fun SearchScreen(
                         item(key = "search:idle-empty") { SearchPrompt(voiceText(VoiceLine.SEARCH_EMPTY, stringResource(Res.string.search_empty))) }
                     } else {
                         recentSearches(
+                            showArtistRail = nocturneHistory,
                             history = history,
                             reduced = reduced,
                             currentSong = currentSong,
@@ -701,7 +706,7 @@ private fun TopResultCard(
 ) {
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val cardShape = tokens.cardShape
+    val cardShape = if (LocalNocturne.current) RoundedCornerShape(18.dp) else tokens.cardShape
     val thumbShape = tokens.thumbnailShape
     Column(
         modifier = modifier
@@ -730,7 +735,7 @@ private fun TopResultCard(
                 .clip(cardShape)
                 .background(if (tokens.isBrutalist) colors.surface else colors.surfaceContainerLow)
                 .then(if (tokens.isBrutalist || tokens.isMaterialYou) Modifier else Modifier.drawWithCache {
-                    val tint = if (isCurrent) colors.primary else colors.tertiary
+                    val tint = if (LocalNocturne.current) Nocturne.champagne else if (isCurrent) colors.primary else colors.tertiary
                     val wash = Brush.linearGradient(listOf(tint.copy(alpha = .13f), Color.Transparent))
                     onDrawBehind { drawRect(wash) }
                 })
@@ -739,7 +744,8 @@ private fun TopResultCard(
                     color = when {
                         tokens.isBrutalist -> colors.outline
                         isCurrent -> colors.primary
-                        tokens.isMaterialYou -> Color.Transparent
+                        LocalNocturne.current -> Nocturne.rim
+                    tokens.isMaterialYou -> Color.Transparent
                         else -> colors.outlineVariant.copy(alpha = .65f)
                     },
                     shape = cardShape,
@@ -749,7 +755,7 @@ private fun TopResultCard(
                 .padding(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.trackArtSize(72.dp, song.isVideo)) {
+                Box(Modifier.trackArtSize(if (LocalNocturne.current) 88.dp else 72.dp, song.isVideo)) {
                     AsyncImage(
                         model = song.thumbnailUrl?.artworkAt(ROW_ART_PX),
                         contentDescription = null,
@@ -1060,6 +1066,7 @@ private fun TypeaheadSongRow(
  * blank search page isn't just a sentence any more.
  */
 private fun LazyListScope.recentSearches(
+    showArtistRail: Boolean,
     reduced: Boolean,
     history: List<SearchHistoryEntity>,
     currentSong: Song?,
@@ -1093,12 +1100,49 @@ private fun LazyListScope.recentSearches(
                 Text(
                     text = stringResource(Res.string.clear),
                     style = MaterialTheme.typography.titleMedium,
-                    color = LocalDesignTokens.current.brandAccent(MaterialTheme.colorScheme.background),
+                    color = if (LocalNocturne.current) Nocturne.champagne else LocalDesignTokens.current.brandAccent(MaterialTheme.colorScheme.background),
                 )
             }
         }
     }
-    items(history, key = { "recent:${it.entityType}:${it.id}" }) { entity ->
+    val artists = if (showArtistRail) history.filter { it.entityType == EntityType.ARTIST } else emptyList()
+    if (artists.isNotEmpty()) {
+        item(key = "recent:portraits") {
+            androidx.compose.foundation.lazy.LazyRow(
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(artists, key = { it.id }) { artist ->
+                    Box(Modifier.width(104.dp)) {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .clickable { onClick(artist) }.padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            AsyncImage(
+                                model = artist.artworkUrl.artworkAt(ROW_ART_PX),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(78.dp).clip(CircleShape).background(Nocturne.graphite),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(artist.title, style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Box(Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape)
+                            .clickable { onRemove(artist) }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Close,
+                                contentDescription = stringResource(Res.string.recent_search_remove, artist.title),
+                                tint = Nocturne.ivory,
+                                modifier = Modifier.size(22.dp).background(Nocturne.graphite, CircleShape).padding(4.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val rows = if (artists.isEmpty()) history else history.filterNot { it.entityType == EntityType.ARTIST }
+    items(rows, key = { "recent:${it.entityType}:${it.id}" }) { entity ->
         // A recent track gets the same menu and swipe as a result row, so it can
         // be queued without interrupting what's playing. The ids an old build
         // saved as raw queries ("q:…") have no track behind them.
@@ -1231,7 +1275,7 @@ private fun RecentSearchEntityRow(
             } else {
                 LocalDesignTokens.current.thumbnailShape
             }
-            Box(Modifier.size(52.dp)) {
+            Box(Modifier.size(if (LocalNocturne.current) 60.dp else 52.dp), contentAlignment = Alignment.Center) {
                 AsyncImage(
                     model = entity.artworkUrl.artworkAt(ROW_ART_PX),
                     contentDescription = null,

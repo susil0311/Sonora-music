@@ -1,5 +1,8 @@
 package moe.susil.sonora.ui.screens
 
+import moe.susil.sonora.ui.theme.LocalNocturne
+import moe.susil.sonora.ui.theme.Nocturne
+
 
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
@@ -1282,7 +1285,7 @@ private fun ReleaseHeader(
         Spacer(Modifier.height(20.dp))
         Text(
             text = page.title,
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = if (LocalNocturne.current) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
             color = palette.onBackground,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -1913,11 +1916,11 @@ private fun ArtistHeader(
             text = page.title,
             style = MaterialTheme.typography.displayLarge,
             color = palette.onBackground,
-            textAlign = TextAlign.Center,
+            textAlign = if (LocalNocturne.current) TextAlign.Start else TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .align(Alignment.BottomCenter)
+                .align(if (LocalNocturne.current) Alignment.BottomStart else Alignment.BottomCenter)
                 .graphicsLayer { alpha = 1f - identityAlpha.value }
                 .semantics { heading() }
                 // Bottom is half the top inset — the stats pills (or, absent
@@ -2113,7 +2116,7 @@ private fun ActionRow(
             onClick = onPlay,
             size = ARTIST_PLAY_BUTTON,
             iconScale = ARTIST_PLAY_ICON_SCALE,
-            containerColor = playColor ?: palette.onBackground,
+            containerColor = if (LocalNocturne.current) Nocturne.champagne else playColor ?: palette.onBackground,
         )
 
         if (subscription != null) {
@@ -2172,9 +2175,10 @@ private fun ActionPill(
     )
     val tokens = LocalDesignTokens.current
     val pillShape = if (tokens.isBrutalist) tokens.cardShape else CircleShape
-    val fillAccent = brutalistAccent ?: if (filled) tokens.brandAccent(palette.background) else null
+    val fillAccent = brutalistAccent ?: if (filled && LocalNocturne.current) Nocturne.champagne else if (filled) tokens.brandAccent(palette.background) else null
     val content = when {
         tokens.isBrutalist && fillAccent != null -> tokens.brutalistOnAccent(fillAccent)
+        filled && LocalNocturne.current -> Nocturne.ink
         filled -> palette.background
         else -> palette.onBackground
     }
@@ -2202,7 +2206,7 @@ private fun ActionPill(
                     tokens.isBrutalist && fillAccent != null -> Modifier
                         .background(fillAccent)
                         .border(tokens.borderWidth, palette.onBackground, pillShape)
-                    filled -> Modifier.background(palette.onBackground)
+                    filled -> Modifier.background(if (LocalNocturne.current) Nocturne.champagne else palette.onBackground)
                     tokens.isBrutalist -> Modifier
                         .background(palette.onBackground.copy(alpha = 0.08f), pillShape)
                         .border(tokens.borderWidth, palette.onBackground.copy(alpha = 0.85f), pillShape)
