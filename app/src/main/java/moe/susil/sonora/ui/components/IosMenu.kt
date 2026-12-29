@@ -168,7 +168,7 @@ val IosMenuShape: Shape = RoundedCornerShape(MidnightTokens.cardRadius).continuo
 private val IosMenuShadowShape: Shape = RoundedCornerShape(MidnightTokens.cardRadius)
 
 /** Wide enough for "Remove from listening history" on one line or two. */
-val IosMenuWidth = 256.dp
+val IosMenuWidth = 272.dp
 
 /**
  * Shadow, slab and rim — the menu's material, without its contents.
@@ -286,7 +286,7 @@ fun IosMenuSeparator(colors: IosMenuColors = iosMenuColors()) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(17.dp)
+            .height(13.dp)
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -403,8 +403,8 @@ fun IosMenuRow(
                     Modifier
                 },
             )
-            .heightIn(min = 52.dp)
-            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+            .heightIn(min = 50.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
@@ -533,12 +533,12 @@ fun <T : Any> IosMenuPopover(
                     tween(durationMillis = 120, easing = LinearEasing)
                 } else {
                     // Critically damped: it settles without overshooting.
-                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f)
+                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f)
                 },
             )
         } else {
             if (systemAnimationsOff) progress.snapTo(0f)
-            else progress.animateTo(0f, tween(durationMillis = if (reduceMotion) 100 else 170, easing = FastOutSlowInEasing))
+            else progress.animateTo(0f, tween(durationMillis = if (reduceMotion) 100 else 145, easing = FastOutSlowInEasing))
             last = null
         }
     }
@@ -640,7 +640,8 @@ fun <T : Any> IosMenuPopover(
         val bottom = height - insets.getBottom(this) - 12.dp.roundToPx()
 
         val scrimPlaceable = measurables[0].measure(Constraints.fixed(width, height))
-        val panelWidth = IosMenuWidth.roundToPx().coerceAtMost(width - margin * 2)
+        val availableWidth = (width - margin * 2).coerceAtLeast(0)
+        val panelWidth = (IosMenuWidth * fontScale.coerceIn(1f, 1.3f)).roundToPx().coerceAtMost(availableWidth)
         val panel = measurables[2].measure(
             Constraints(minWidth = panelWidth, maxWidth = panelWidth, maxHeight = (bottom - top).coerceAtLeast(0)),
         )
@@ -653,12 +654,19 @@ fun <T : Any> IosMenuPopover(
         val hangsDown = anchorBounds != null && anchorBounds.center.y < height / 2f
         val panelY = if (hangsDown) anchorBounds.top.roundToInt().coerceIn(top, lowest) else lowest
 
+        // Use the final clamped panel position for both the surface and its shadow.
+        val pivot = anchorBounds?.let { bounds ->
+            TransformOrigin(
+                ((bounds.center.x - panelX) / panel.width.coerceAtLeast(1)).coerceIn(0f, 1f),
+                ((bounds.center.y - panelY) / panel.height.coerceAtLeast(1)).coerceIn(0f, 1f),
+            )
+        } ?: TransformOrigin(.5f, 1f)
         val growth: GraphicsLayerScope.() -> Unit = {
             val p = progress.value
             alpha = (p * 2.5f).coerceIn(0f, 1f)
             if (!reduceMotion) {
-                transformOrigin = TransformOrigin(1f, if (hangsDown) 0f else 1f)
-                val scale = lerp(0.3f, 1f, p)
+                transformOrigin = pivot
+                val scale = lerp(.84f, 1f, p)
                 scaleX = scale
                 scaleY = scale
             }

@@ -274,10 +274,13 @@ fun SettingsScreen(
     var showLyricsStyle by remember { mutableStateOf(false) }
     if (showLyricsStyle && lyricsStyle != null) {
         AlertDialog(
-            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
+            shape = if (LocalDesignTokens.current.isBrutalist) LocalDesignTokens.current.cardShape
+                else RoundedCornerShape(26.dp),
+            tonalElevation = 0.dp,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showLyricsStyle = false },
-            title = { Text(stringResource(R.string.lyrics_appearance_title)) },
+            title = { Text(stringResource(R.string.lyrics_appearance_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.lyrics_appearance_size), style = MaterialTheme.typography.labelLarge)
@@ -426,10 +429,13 @@ fun SettingsScreen(
     )
     if (showRecommendationExclusions) {
         AlertDialog(
-            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
+            shape = if (LocalDesignTokens.current.isBrutalist) LocalDesignTokens.current.cardShape
+                else RoundedCornerShape(26.dp),
+            tonalElevation = 0.dp,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showRecommendationExclusions = false },
-            title = { Text(stringResource(R.string.manage_recommendation_exclusions)) },
+            title = { Text(stringResource(R.string.manage_recommendation_exclusions), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
             text = {
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                     if (recommendationExclusions.count == 0) Text(stringResource(R.string.no_recommendation_exclusions))
@@ -3036,10 +3042,18 @@ fun SettingsScreen(
     // Everything in the Cached songs folder goes with it, so say so first.
     if (confirmClearSongCache) {
         AlertDialog(
-            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
+            shape = if (LocalDesignTokens.current.isBrutalist) LocalDesignTokens.current.cardShape
+                else RoundedCornerShape(26.dp),
+            tonalElevation = 0.dp,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            icon = {
+                Icon(SfIcons.DeleteSweep, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(44.dp).background(MaterialTheme.colorScheme.errorContainer, CircleShape).padding(10.dp))
+            },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmClearSongCache = false },
-            title = { Text(stringResource(R.string.clear_song_cache_title)) },
+            title = { Text(stringResource(R.string.clear_song_cache_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.clear_song_cache_warning)) },
             confirmButton = {
                 TextButton(onClick = {
@@ -3064,10 +3078,18 @@ fun SettingsScreen(
     // download their models again.
     if (confirmDeleteAutomixModel) {
         AlertDialog(
-            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
+            shape = if (LocalDesignTokens.current.isBrutalist) LocalDesignTokens.current.cardShape
+                else RoundedCornerShape(26.dp),
+            tonalElevation = 0.dp,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            icon = {
+                Icon(SfIcons.DeleteSweep, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(44.dp).background(MaterialTheme.colorScheme.errorContainer, CircleShape).padding(10.dp))
+            },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmDeleteAutomixModel = false },
-            title = { Text(stringResource(R.string.automix_model_delete_title)) },
+            title = { Text(stringResource(R.string.automix_model_delete_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     stringResource(
@@ -3099,10 +3121,18 @@ fun SettingsScreen(
     // thrown away, and that is true whichever file gets picked.
     if (confirmImport) {
         AlertDialog(
-            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
+            shape = if (LocalDesignTokens.current.isBrutalist) LocalDesignTokens.current.cardShape
+                else RoundedCornerShape(26.dp),
+            tonalElevation = 0.dp,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            icon = {
+                Icon(SfIcons.Info, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(44.dp).background(MaterialTheme.colorScheme.errorContainer, CircleShape).padding(10.dp))
+            },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { confirmImport = false },
-            title = { Text(stringResource(R.string.import_backup_title)) },
+            title = { Text(stringResource(R.string.import_backup_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
             text = {
                 Text(stringResource(R.string.import_backup_warning))
             },
@@ -3124,10 +3154,13 @@ fun SettingsScreen(
 
     if (showPerformanceWarning) {
         AlertDialog(
-            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
+            shape = if (LocalDesignTokens.current.isBrutalist) LocalDesignTokens.current.cardShape
+                else RoundedCornerShape(26.dp),
+            tonalElevation = 0.dp,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPerformanceWarning = false },
-            title = { Text(stringResource(R.string.high_performance_before_enabling)) },
+            title = { Text(stringResource(R.string.high_performance_before_enabling), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.high_performance_battery_warning)) },
             confirmButton = {
                 TextButton(
@@ -3155,10 +3188,13 @@ fun SettingsScreen(
 
     if (showPerformanceConfirmation) {
         AlertDialog(
-            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
+            shape = if (LocalDesignTokens.current.isBrutalist) LocalDesignTokens.current.cardShape
+                else RoundedCornerShape(26.dp),
+            tonalElevation = 0.dp,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPerformanceConfirmation = false },
-            title = { Text(stringResource(R.string.enable_high_performance_title)) },
+            title = { Text(stringResource(R.string.enable_high_performance_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.enable_high_performance_confirmation)) },
             confirmButton = {
                 TextButton(
@@ -3183,10 +3219,13 @@ fun SettingsScreen(
         val validCatalog = catalogInput.isBlank() ||
             moe.susil.sonora.data.preview.isLicensedPreviewCatalogUrl(catalogInput)
         AlertDialog(
-            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
+            shape = if (LocalDesignTokens.current.isBrutalist) LocalDesignTokens.current.cardShape
+                else RoundedCornerShape(26.dp),
+            tonalElevation = 0.dp,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPreviewHlsCatalogDialog = false },
-            title = { Text(stringResource(R.string.preview_licensed_hls_catalog)) },
+            title = { Text(stringResource(R.string.preview_licensed_hls_catalog), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.preview_licensed_hls_description))
@@ -3224,10 +3263,13 @@ fun SettingsScreen(
     if (showListenBrainzTokenDialog) {
         var tokenInput by remember { mutableStateOf(listenBrainzToken) }
         AlertDialog(
-            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
+            shape = if (LocalDesignTokens.current.isBrutalist) LocalDesignTokens.current.cardShape
+                else RoundedCornerShape(26.dp),
+            tonalElevation = 0.dp,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showListenBrainzTokenDialog = false },
-            title = { Text(stringResource(R.string.listenbrainz_token)) },
+            title = { Text(stringResource(R.string.listenbrainz_token), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = tokenInput,
@@ -3259,10 +3301,13 @@ fun SettingsScreen(
         var lastfmError by remember { mutableStateOf<String?>(null) }
         var lastfmLoading by remember { mutableStateOf(false) }
         AlertDialog(
-            shape = RoundedCornerShape(LocalDesignTokens.current.sheetRadius),
+            shape = if (LocalDesignTokens.current.isBrutalist) LocalDesignTokens.current.cardShape
+                else RoundedCornerShape(26.dp),
+            tonalElevation = 0.dp,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { if (!lastfmLoading) showLastfmLoginDialog = false },
-            title = { Text(stringResource(R.string.lastfm_login)) },
+            title = { Text(stringResource(R.string.lastfm_login), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     if (lastfmError != null) {
@@ -3787,12 +3832,12 @@ internal fun SettingsGroup(
         Spacer(Modifier.height(topSpacing))
     }
     val tokens = LocalDesignTokens.current
-    val groupShape = tokens.cardShape
+    val groupShape = if (tokens.isBrutalist || tokens.isMaterialYou) tokens.cardShape else RoundedCornerShape(22.dp)
     val shadowColor = tokens.shadowColor(MaterialTheme.colorScheme.background)
     val borderColor = if (tokens.isBrutalist) {
         MaterialTheme.colorScheme.outline
     } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = .75f)
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = .32f)
     }
     Column(
         modifier = Modifier
@@ -3947,6 +3992,7 @@ internal fun SettingsRow(
         .background(tile, rowTokens.thumbnailShape)
         .border(rowTokens.borderWidth, scheme.outline, rowTokens.thumbnailShape).padding(7.dp)
     else Modifier.size(ICON_SIZE)
+    val hasLeading = iconContent != null || iconPainter != null || icon != null
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -3973,13 +4019,13 @@ internal fun SettingsRow(
                 modifier = leading,
             )
         }
-        Spacer(Modifier.width(ICON_GAP))
-        Column(Modifier.weight(1f)) {
+        if (hasLeading) Spacer(Modifier.width(ICON_GAP))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
                     modifier = Modifier.weight(1f, fill = false),
-                    style = if (rowTokens.isBrutalist) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                    style = if (rowTokens.isBrutalist) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = titleMaxLines,
                     overflow = TextOverflow.Ellipsis,
@@ -4358,14 +4404,18 @@ private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
     val tokens = LocalDesignTokens.current
     val accents = listOf(colors.primary, colors.tertiary, colors.secondary, colors.onSurfaceVariant)
     groups.forEachIndexed { groupIndex, categories ->
-        SettingsGroup(topSpacing = if (groupIndex == 0) 26.dp else 14.dp) {
+        SettingsGroup(topSpacing = if (groupIndex == 0) 18.dp else 12.dp) {
             categories.forEachIndexed { index, category ->
-                if (index > 0) RowDivider()
+                if (index > 0) {
+                    if (tokens.isBrutalist || tokens.isMaterialYou) RowDivider()
+                    else HorizontalDivider(Modifier.padding(start = ROW_INSET + 40.dp + ICON_GAP),
+                        thickness = .5.dp, color = colors.outlineVariant.copy(alpha = .45f))
+                }
                 SettingsRow(
                     iconContent = {
                         val tint = if (tokens.isBrutalist) colors.onSurface else accents[groupIndex]
-                        Box(Modifier.size(38.dp).clip(tokens.thumbnailShape)
-                            .background(if (tokens.isBrutalist) colors.surface else tint.copy(alpha = .12f))
+                        Box(Modifier.size(40.dp).clip(if (tokens.isBrutalist) tokens.thumbnailShape else CircleShape)
+                            .background(if (tokens.isBrutalist) colors.surface else tint.copy(alpha = .15f))
                             .then(if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline,
                                 tokens.thumbnailShape) else Modifier), contentAlignment = Alignment.Center) {
                             Icon(category.icon, contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))

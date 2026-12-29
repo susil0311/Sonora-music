@@ -6,7 +6,6 @@ import moe.susil.sonora.ui.personality.occasional
 import moe.susil.sonora.ui.personality.VoiceLine
 import moe.susil.sonora.ui.personality.voiceText
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import moe.susil.sonora.ui.theme.MidnightTokens
@@ -59,6 +58,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -146,6 +146,8 @@ fun PlaylistPickerSheet(
     LaunchedEffect(query) { listState.scrollToItem(0) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val reduced by moe.susil.sonora.data.settings.AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val light by moe.susil.sonora.data.settings.AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     // Once only: the sheet is still up, and tappable, while it slides away, and
     // a second tap on the tick would file the track a second time.
@@ -270,6 +272,7 @@ fun PlaylistPickerSheet(
                                 PlaylistRow(
                                     playlist = playlist,
                                     selected = ticked,
+                                    animateSelection = !reduced && !light,
                                     onClick = {
                                         selected = if (ticked) selected - playlist.playlistId else selected + playlist.playlistId
                                     },
@@ -327,13 +330,13 @@ private fun SheetTopBar(
         }
         title()
         IconButton(onClick = onConfirm, enabled = confirmEnabled,
-            modifier = Modifier.background(if (confirmEnabled) MaterialTheme.colorScheme.primaryContainer
+            modifier = Modifier.background(if (confirmEnabled) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)) {
             Icon(
                 SfIcons.Check,
                 contentDescription = confirmDescription,
                 tint = if (confirmEnabled) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                 },
@@ -343,24 +346,29 @@ private fun SheetTopBar(
 }
 
 @Composable
-private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -> Unit) {
+private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, animateSelection: Boolean, onClick: () -> Unit) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
-    val shape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(MidnightTokens.fieldRadius)
+    val shape = if (tokens.isBrutalist) tokens.fieldShape else RoundedCornerShape(16.dp)
     val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
     val accent = tokens.brandAccent(colors.surface)
+    val fill = when {
+        selected && tokens.isBrutalist -> accent.copy(alpha = .16f)
+        selected -> colors.secondaryContainer
+        else -> colors.surfaceContainerLow
+    }
+    val rowColor by androidx.compose.animation.animateColorAsState(
+        targetValue = fill,
+        animationSpec = if (!animateSelection) androidx.compose.animation.core.snap()
+            else androidx.compose.animation.core.tween(150),
+        label = "Playlist selection",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .padding(horizontal = 16.dp, vertical = 3.dp)
             .clip(shape)
-            .background(
-                when {
-                    selected && tokens.isBrutalist -> accent.copy(alpha = 0.16f)
-                    selected -> colors.secondaryContainer
-                    else -> Color.Transparent
-                },
-            )
+            .background(rowColor)
             .then(
                 when {
                     selected && tokens.isBrutalist -> Modifier.border(tokens.borderWidth, accent, shape)
@@ -377,7 +385,7 @@ private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(thumbShape)
                 .then(
                     if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, thumbShape)
@@ -385,7 +393,7 @@ private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -
                 )
                 .background(colors.surfaceVariant),
         )
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = playlist.title,
