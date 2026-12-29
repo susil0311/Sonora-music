@@ -28,10 +28,9 @@ class OnboardingWelcomeCueTest {
     fun `only the final card can start or resume welcome audio`() {
         for (page in SoundprintPage.entries) {
             assertEquals(page == SoundprintPage.READY,
-                page.canStartWelcomeCue(muted = false, accepted = true, completing = false))
-            assertFalse(page.canStartWelcomeCue(muted = true, accepted = true, completing = false))
-            assertFalse(page.canStartWelcomeCue(muted = false, accepted = false, completing = false))
-            assertFalse(page.canStartWelcomeCue(muted = false, accepted = true, completing = true))
+                page.canStartWelcomeCue(muted = false, completing = false))
+            assertFalse(page.canStartWelcomeCue(muted = true, completing = false))
+            assertFalse(page.canStartWelcomeCue(muted = false, completing = true))
         }
     }
 

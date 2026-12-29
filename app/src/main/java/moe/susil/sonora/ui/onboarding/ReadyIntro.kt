@@ -44,19 +44,14 @@ internal fun ReadyIntro(modifier: Modifier, still: Boolean, next: () -> Unit) {
     Box(modifier.fillMaxSize().background(setupGradient).safeDrawingPadding(), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            TextButton(next, Modifier.align(Alignment.End)) {
-                Text(stringResource(R.string.taste_skip), color = Color.White)
-            }
+            Spacer(Modifier.height(42.dp))
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 ReadyInk { ink.value }
                 Spacer(Modifier.height(16.dp))
-                Text("Welcome to Sonora", color = Color.White, fontSize = 29.sp, lineHeight = 36.sp,
+                Text(stringResource(R.string.setup_sonora_welcome), color = Color.White, fontSize = 29.sp, lineHeight = 36.sp,
                     fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { heading() })
-                Spacer(Modifier.height(12.dp))
-                Text("Let’s set up your first listen.", color = Color.White.copy(alpha = .78f),
-                    fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
             }
             Button(next, Modifier.padding(vertical = 14.dp).fillMaxWidth().heightIn(min = 54.dp),
                 shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
@@ -71,8 +66,12 @@ internal fun ReadyIntro(modifier: Modifier, still: Boolean, next: () -> Unit) {
     val strokes = remember {
         listOf(
             Path().apply {
-                moveTo(22f,54f); quadTo(12f,78f,8f,99f)
-                cubicTo(12f,78f,38f,60f,51f,60f)
+                moveTo(12f,99f); quadTo(21f,61f,34f,21f)
+            },
+            Path().apply {
+                moveTo(13f,34f)
+                cubicTo(56f,0f,94f,38f,23f,61f)
+                quadTo(44f,75f,50f,100f)
             },
             Path().apply {
                 moveTo(56f,79f); cubicTo(87f,78f,99f,48f,78f,54f)
@@ -108,7 +107,7 @@ internal fun ReadyIntro(modifier: Modifier, still: Boolean, next: () -> Unit) {
     } }
     val segment = remember { Path() }
     Canvas(Modifier.widthIn(max = 170.dp).fillMaxWidth().aspectRatio(326f/148f)
-        .semantics { contentDescription = "ready?" }) {
+        .semantics { contentDescription = "Ready?" }) {
         var distance = total * progress()
         val canvas = drawContext.canvas.nativeCanvas
         val save = canvas.save()

@@ -1,7 +1,6 @@
 package moe.susil.sonora.ui.onboarding
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,16 +16,17 @@ class SoundprintTest {
     }
 
     @Test
-    fun acceptedTermsAreSkippedInBothDirections() {
-        val flow = listOf(SoundprintPage.WELCOME, SoundprintPage.SIGN_IN, SoundprintPage.NAME,
-            SoundprintPage.LANGUAGES, SoundprintPage.ARTISTS, SoundprintPage.APPEARANCE, SoundprintPage.READY)
-        assertEquals(flow, SoundprintPage.entries.filterNot { it == SoundprintPage.TERMS })
-        flow.zipWithNext().forEach { (before, after) -> assertEquals(before, after.previous(true)) }
-        assertEquals(SoundprintPage.TERMS, SoundprintPage.SIGN_IN.previous(false))
-        flow.forEachIndexed { index, page ->
-            assertEquals((index + 1) / 7f, page.progress(skipTerms = true), .0001f)
+    fun signInFollowsArtistSelectionAndExistingAccountsSkipIt() {
+        val flow = listOf(SoundprintPage.WELCOME, SoundprintPage.NAME, SoundprintPage.LANGUAGES,
+            SoundprintPage.ARTISTS, SoundprintPage.SIGN_IN, SoundprintPage.READY)
+        assertEquals(flow, SoundprintPage.entries.toList())
+        for (signedIn in listOf(false, true)) {
+            val steps = flow.filterNot { signedIn && it == SoundprintPage.SIGN_IN }
+            steps.zipWithNext().forEach { (before, after) -> assertEquals(before, after.previous(signedIn)) }
+            steps.forEachIndexed { index, page ->
+                assertEquals((index + 1f) / steps.size, page.progress(signedIn), .0001f)
+            }
         }
-        assertEquals(4f / 8, SoundprintPage.NAME.progress(skipTerms = false), .0001f)
     }
 
     @Test
@@ -72,12 +72,4 @@ class SoundprintTest {
         }
     }
 
-    @Test
-    fun termsReviewWaitsForMeasuredEnd() {
-        assertFalse(soundprintTermsEndReached(Int.MAX_VALUE, 0))
-        assertFalse(soundprintTermsEndReached(300, 298))
-        assertTrue(soundprintTermsEndReached(300, 299))
-        assertTrue(soundprintTermsEndReached(300, 300))
-        assertTrue(soundprintTermsEndReached(0, 0))
-    }
 }
