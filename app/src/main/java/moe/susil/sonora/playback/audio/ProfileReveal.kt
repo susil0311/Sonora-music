@@ -21,7 +21,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import kotlin.math.*
 
-private val Scene.tint get() = when (this) {
+internal val Scene.tint get() = when (this) {
     Scene.STEREO -> Color(0xFFACC6FF)
     Scene.AIR -> Color(0xFFAE91FF)
     Scene.RESONANCE -> Color(0xFFF583D6)
@@ -73,7 +73,7 @@ internal fun ProfileReveal(scene: Scene, reduced: Boolean, status: String, close
     }
 }
 
-private fun DrawScope.profileArt(scene: Scene, time: Float) {
+internal fun DrawScope.profileArt(scene: Scene, time: Float) {
     val r = size.minDimension * .42f
     if (r < 1f) return
     val ink = scene.tint

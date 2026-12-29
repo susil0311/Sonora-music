@@ -66,7 +66,16 @@ internal object SoundStudio {
             eq = List(10) { number("band$it", -9f, 9f, 0f) },
         )
         prefs = p
+        response.value = p.getString("hrir", null)?.let { runCatching { Response.parse(it) }.getOrNull() }
         state.value = restored
+    }
+
+    val response = MutableStateFlow<Response?>(null)
+
+    @Synchronized fun install(raw: String?) {
+        val next = raw?.let { Response.parse(it) }
+        prefs?.edit()?.putString("hrir", raw)?.apply()
+        response.value = next
     }
 
     @Synchronized fun change(save: Boolean = true, update: (StudioState) -> StudioState) {
@@ -97,4 +106,17 @@ internal object SoundStudio {
         !s.shapesAudio -> "Flat · no tone effects"
         else -> "Waiting for PCM"
     }
+}
+
+internal fun StudioState.matchField(): StudioState {
+    if (this[Dial.LOCK] >= .5f) return this
+    val low = (eq[0]+eq[1]+eq[2])/3f
+    val mid = (eq[4]+eq[5]+eq[6])/3f
+    val high = (eq[7]+eq[8]+eq[9])/3f
+    return copy(controls = controls + mapOf(
+        Dial.AZIMUTH to 0f, Dial.ORBIT to 0f,
+        Dial.WIDTH to (((low+high)*.5f-mid)/18f).coerceIn(0f,1f),
+        Dial.ELEVATION to ((high-low)/18f).coerceIn(-1f,1f),
+        Dial.DISTANCE to ((low-mid)/18f).coerceIn(0f,1f)
+    ))
 }

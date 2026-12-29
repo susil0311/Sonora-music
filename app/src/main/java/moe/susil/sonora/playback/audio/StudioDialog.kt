@@ -1,5 +1,7 @@
 package moe.susil.sonora.playback.audio
 
+import android.media.AudioFormat
+import android.media.AudioAttributes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -131,14 +133,25 @@ internal fun StudioDialog(close: () -> Unit) {
                                             },
                                             modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                                             shape = RoundedCornerShape(16.dp),
-                                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                        ) { Box(Modifier.padding(10.dp), contentAlignment = Alignment.Center) { Text(scene.title) } }
+                                            border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, scene.tint) else null,
+                                            color = if (selected) scene.tint.copy(alpha = .18f) else MaterialTheme.colorScheme.surface,
+                                        ) {
+                                            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+                                                Canvas(Modifier.size(32.dp)) { profileArt(scene, .65f) }
+                                                Text(scene.title, style = MaterialTheme.typography.labelLarge)
+                                            }
+                                        }
                                     }
                                 }
                             }
                             Hint(s.scene.detail)
+                            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                HeadsetStatus(stats?.playbackSampleRateHz ?: stats?.sampleRateHz, stats?.channels)
+                            }
                             if (s.scene == Scene.BINAURAL) {
                                 CameraTrackingControl(s)
+                                ResponsePicker(stats?.playbackSampleRateHz ?: stats?.sampleRateHz)
                                 Control(s, Dial.HEAD)
                                 OutlinedButton(onClick = { HeadMotion.stop(); fitting = true }, modifier = Modifier.fillMaxWidth()) {
                                     Text("Fit to my head")
@@ -156,8 +169,9 @@ internal fun StudioDialog(close: () -> Unit) {
                                 if (s[Dial.ORBIT] < .5f) Control(s, Dial.AZIMUTH)
                                 Control(s, Dial.ELEVATION)
                                 Control(s, Dial.DISTANCE)
+                                TextButton(onClick = { SoundStudio.change { it.matchField() } }) { Text("Match to my EQ") }
                                 TextButton(onClick = { SoundStudio.change { it.copy(controls = it.controls -
-                                    listOf(Dial.AZIMUTH, Dial.ELEVATION, Dial.DISTANCE, Dial.ORBIT)) } }) { Text("Reset to centre") }
+                                    listOf(Dial.AZIMUTH, Dial.ELEVATION, Dial.DISTANCE, Dial.ORBIT, Dial.WIDTH)) } }) { Text("Reset to centre") }
                             }
                             Hint("Drag for left/right placement and tonal height. Use headphones for the stereo simulation.")
                         }
@@ -179,7 +193,11 @@ internal fun StudioDialog(close: () -> Unit) {
                         Panel("Clarity") {
                             Control(s, Dial.DEESS); Control(s, Dial.AIR); Control(s, Dial.SUB)
                             Control(s, Dial.DETAIL)
-                            Hint("Treble enhancement brightens the signal. It cannot restore discarded audio.")
+                            Hint(when {
+                                stats?.isLossless == true -> "Treble enhancement rests on lossless tracks."
+                                stats?.mimeType.orEmpty() !in listOf("audio/opus","audio/mpeg","audio/mp4a-latm","audio/vorbis") -> "Waiting for a supported compressed stream."
+                                else -> "Adds subtle harmonics when highs are weak at 44.1–48 kHz. Original detail cannot be recovered."
+                            })
                         }
                     }
                     item {
@@ -360,4 +378,89 @@ private val curves = linkedMapOf(
         drawCircle(accent.copy(alpha = .18f), 19.dp.toPx(), marker)
         drawCircle(accent, (10f - 4f * s[Dial.DISTANCE]).dp.toPx(), marker)
     }
+}
+
+@Composable private fun ResponsePicker(rate: Int?) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val profile by SoundStudio.response.collectAsStateWithLifecycle()
+    var error by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val bytes = ByteArray(32769)
+                    var count = 0
+                    requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                        while (count < bytes.size) {
+                            val read = input.read(bytes, count, bytes.size-count)
+                            if (read <= 0) break
+                            count += read
+                        }
+                    }
+                    require(count < bytes.size)
+                    SoundStudio.install(String(bytes, 0, count, Charsets.UTF_8))
+                }
+                error = false
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                error = true
+            } finally {
+                busy = false
+            }
+        }
+    }
+    OutlinedButton(enabled = !busy, onClick = {
+        runCatching { picker.launch(arrayOf("application/json","text/plain")) }.onFailure { error = true }
+    }) { Text("Import measured HRIR") }
+    if (error) Hint("Couldn’t load profile. Use a four-path JSON file up to 32 KB.")
+    profile?.let { h ->
+        Hint("Saved locally · ${h.rate} Hz · ${h.ll.size} taps per path. " +
+            if (rate == h.rate) "Applied at matching stereo rates." else "Other rates use simulated ears.")
+        TextButton(enabled = !busy, onClick = { SoundStudio.install(null) }) { Text("Remove profile") }
+    }
+}
+
+@androidx.annotation.RequiresApi(33)
+@Composable private fun HeadsetStatus(rate: Int?, channels: Int?) {
+    val context = LocalContext.current
+    val status by produceState("Checking headphone tracking…", rate, channels, context) {
+        while (true) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching {
+                    val system = requireNotNull(context.getSystemService(android.media.AudioManager::class.java)).spatializer
+                    val mask = when (channels) {
+                        2 -> AudioFormat.CHANNEL_OUT_STEREO
+                        6 -> AudioFormat.CHANNEL_OUT_5POINT1
+                        8 -> AudioFormat.CHANNEL_OUT_7POINT1_SURROUND
+                        else -> null
+                    }
+                    when {
+                        !system.isAvailable -> "Android spatial audio unavailable on this output."
+                        !system.isEnabled -> "Android spatial audio is off."
+                        !system.isHeadTrackerAvailable -> "No Android head tracker available."
+                        mask == null || rate == null -> "Head tracker available. Format unknown."
+                        system.canBeSpatialized(
+                            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(),
+                            AudioFormat.Builder().setChannelMask(mask).setSampleRate(rate)
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()
+                        ) -> "Head tracker available. Android controls tracking for eligible playback."
+                        else -> "Head tracker available. This PCM format is ineligible."
+                    }
+                }.getOrDefault("Couldn't query Android spatial audio.")
+            }
+            kotlinx.coroutines.delay(3000)
+        }
+    }
+    Hint(status)
+    TextButton(onClick = {
+        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)) }
+            .onFailure { android.widget.Toast.makeText(context,"Sound settings unavailable",android.widget.Toast.LENGTH_SHORT).show() }
+    }) { Text("Android sound settings") }
 }

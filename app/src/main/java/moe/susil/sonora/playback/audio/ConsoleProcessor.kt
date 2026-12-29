@@ -4,6 +4,9 @@ import kotlin.math.*
 
 /** One per decoder. Fixed memory, no allocation or I/O inside the sample loop. */
 internal class ConsoleProcessor {
+    private val ears = EarFilter()
+    private val exciteL = Exciter()
+    private val exciteR = Exciter()
     private var rate = 0
     private var stereo = false
     private val left = FloatArray(16384)
@@ -32,6 +35,9 @@ internal class ConsoleProcessor {
     }
     fun supportsFormat() = stereo && rate in 16000..96000
     fun reset() {
+        ears.select(null)
+        exciteL.clear()
+        exciteR.clear()
         left.fill(0f); right.fill(0f)
         filters.forEach { it.clear() }
         cursor = 0
@@ -54,7 +60,13 @@ internal class ConsoleProcessor {
         val scene = s.scene
         val width = 1f + scene.space + s[Dial.WIDTH] * .6f
         val bass = s[Dial.BASS] * .65f + if (scene == Scene.CINEMA) .22f else 0f
-        val air = scene.tone + s[Dial.AIR] * .22f + s[Dial.DETAIL] * .12f
+        val air = scene.tone + s[Dial.AIR] * .22f
+        val response = if (scene == Scene.BINAURAL) SoundStudio.response.value?.takeIf { it.rate == rate } else null
+        ears.select(response)
+        val mime = moe.susil.sonora.data.NerdStats.current.value?.mimeType
+        val detail = if (rate in 44100..48000 && (mime == "audio/opus" || mime == "audio/mpeg" ||
+            mime == "audio/mp4a-latm" || mime == "audio/vorbis")) s[Dial.DETAIL] else 0f
+        if (detail == 0f) { exciteL.clear(); exciteR.clear() }
         val cross = s[Dial.CROSS] * .35f + if (scene == Scene.REFERENCE) .12f else 0f
         val depth = max(s[Dial.DEPTH], if (scene == Scene.RESONANCE) .42f else 0f)
         val echo = (rate * (.019f + .064f * depth + .015f * s[Dial.HEIGHT])).toInt()
@@ -109,6 +121,10 @@ internal class ConsoleProcessor {
             val transient = high + punch - hiss * min(1f, (abs(dl) + abs(dr)) * 3f)
             l += lowL * bass + sub * subGain + dl * transient + cross * (lowR - lowL)
             r += lowR * bass + sub * subGain + dr * transient + cross * (lowL - lowR)
+            if (detail > 0f) {
+                l += detail * exciteL.tick(dl)
+                r += detail * exciteR.tick(dr)
+            }
             val mid = (l + r) * .5f * cut
             val side = (l - r) * .5f * width
             val a = left[(cursor - echo) and 16383]
@@ -135,7 +151,11 @@ internal class ConsoleProcessor {
                 val delayed = (near + (history[second] - near) * blend) * (1f - amount * far)
                 if (earPan > 0f) l = delayed else r = delayed
             }
-            if (scene == Scene.BINAURAL) {
+            if (response != null) {
+                ears.tick(l,r)
+                l = ears.left
+                r = ears.right
+            } else if (scene == Scene.BINAURAL) {
                 l += .12f * (right[(cursor - shadow) and 16383] - l)
                 r += .12f * (left[(cursor - shadow) and 16383] - r)
             }
