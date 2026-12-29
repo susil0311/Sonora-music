@@ -250,17 +250,16 @@ object MusicVideoEngine {
                     return
                 }
             }
-            // Above 1080p YouTube serves VP9 and AV1, which not every phone
-            // decodes: one more try on the H.264 ladder before giving up.
+            // Retry progressively smaller pictures without changing the saved preference.
             val failedHeight = minOf(loadedCap, _quality.value.activeHeight?.takeIf { it > 0 } ?: loadedCap)
-                val lower = when {
-                    failedHeight > AUTO_HEIGHT -> AUTO_HEIGHT
-                    failedHeight > 720 -> 720
-                    failedHeight > METERED_HEIGHT -> METERED_HEIGHT
-                    else -> null
-                }
-                if (lower != null && lower < loadedCap && !isRefusal(error)) {
-                    stepDown[id] = lower
+            val lower = when {
+                failedHeight > AUTO_HEIGHT -> AUTO_HEIGHT
+                failedHeight > 720 -> 720
+                failedHeight > METERED_HEIGHT -> METERED_HEIGHT
+                else -> null
+            }
+            if (lower != null && lower < loadedCap && !isRefusal(error)) {
+                stepDown[id] = lower
                 load(id)
                 return
             }

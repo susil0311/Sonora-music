@@ -3253,12 +3253,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // what filled results with songs the user never plays.
                 val identity = listenerKey()
                 val primary = YtMusicRepository.searchPage(request.query, request.filter, anonymous = false)
+                if (request.requestId != newestRequestId.get() || identity != listenerKey()) return@collectLatest
                 val result = if (request.filter != SearchFilter.ALL) primary else primary.map { page ->
                     val tracks = page.rows.filterIsInstance<SearchResult.Track>()
                     val sparse = tracks.size < 4
                     val targeted = wantsVideos(request.query) && tracks.count { it.song.isVideo } < 3
                     val extra = if (sparse || targeted) {
-                        withTimeoutOrNull(if (tracks.isEmpty()) 2000L else 850L) {
+                        // Keep pagination paused until the final first page has been merged.
+                        if (page.rows.isNotEmpty() && exact == null) {
+                            _results.value = UiState.Success(discoveryRows(request.query, page.rows, emptyList()))
+                        }
+                        withTimeoutOrNull(if (page.rows.isEmpty()) 2000L else 850L) {
                             YtMusicRepository.searchPage(request.query, SearchFilter.VIDEOS, anonymous = true)
                                 .getOrNull()?.rows
                         }.orEmpty()
