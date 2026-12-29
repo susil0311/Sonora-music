@@ -59,6 +59,7 @@ internal fun StudioDialog(close: () -> Unit) {
     LaunchedEffect(blocked) {
         if (blocked) { spotlight = null; fitting = false }
     }
+    var treble by remember { mutableStateOf("Idle") }
     var status by remember { mutableStateOf("Loading…") }
     LaunchedEffect(context) {
         withContext(Dispatchers.IO) { SoundStudio.load(context) }
@@ -67,6 +68,8 @@ internal fun StudioDialog(close: () -> Unit) {
     LaunchedEffect(s, exact, direct.active) {
         while (isActive) {
             status = SoundStudio.statusText(s, exact != BitPerfectMode.OFF, direct.active)
+            treble = if (SoundStudio.playing && SoundStudio.runtime == StudioRuntime.ACTIVE)
+                SoundStudio.treble else "Idle"
             delay(500)
         }
     }
@@ -194,9 +197,10 @@ internal fun StudioDialog(close: () -> Unit) {
                             Control(s, Dial.DEESS); Control(s, Dial.AIR); Control(s, Dial.SUB)
                             Control(s, Dial.DETAIL)
                             Hint(when {
-                                stats?.isLossless == true -> "Treble enhancement rests on lossless tracks."
-                                stats?.mimeType.orEmpty() !in listOf("audio/opus","audio/mpeg","audio/mp4a-latm","audio/vorbis") -> "Waiting for a supported compressed stream."
-                                else -> "Adds subtle harmonics when highs are weak at 44.1–48 kHz. Original detail cannot be recovered."
+                                s[Dial.DETAIL] == 0f -> "Treble enhancement is off"
+                                !s.active -> "Studio processing is paused"
+                                stats?.isLossless == true -> "Resting on lossless audio"
+                                else -> treble
                             })
                         }
                     }
@@ -269,8 +273,21 @@ internal fun StudioDialog(close: () -> Unit) {
 }
 
 @Composable private fun Quality(label: String, current: AudioQuality, set: (AudioQuality) -> Unit) {
-    Text(label)
-    Choices(AudioQuality.entries.map { it.name.lowercase() }, current.ordinal) { set(AudioQuality.entries[it]) }
+    Text(label, style = MaterialTheme.typography.titleSmall)
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
+        Column {
+            AudioQuality.entries.forEach { option ->
+                val chosen = current == option
+                Row(Modifier.fillMaxWidth()
+                    .background(if (chosen) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { set(option) }.padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(option.name.lowercase().replace('_',' ').replaceFirstChar { it.uppercase() }, Modifier.weight(1f))
+                    RadioButton(selected = chosen, onClick = { set(option) })
+                }
+            }
+        }
+    }
 }
 
 @Composable private fun Parameter(title: String, value: Float, range: ClosedFloatingPointRange<Float>,

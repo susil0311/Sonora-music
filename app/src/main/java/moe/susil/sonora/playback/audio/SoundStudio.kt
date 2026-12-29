@@ -50,6 +50,7 @@ internal data class StudioState(
 internal object SoundStudio {
     val state = MutableStateFlow(StudioState())
     @Volatile var runtime = StudioRuntime.IDLE
+    @Volatile var treble = "Idle"
     @Volatile var playing = false
     private var prefs: SharedPreferences? = null
 

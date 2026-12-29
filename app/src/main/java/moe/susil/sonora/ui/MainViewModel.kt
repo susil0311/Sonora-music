@@ -1256,6 +1256,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * track's menu — one request, so it can't half-succeed into an empty
      * playlist the user has to add to again.
      */
+    suspend fun createForCollaboration(name: String, description: String, publicList: Boolean): String? {
+        if (!requireSignIn() || name.isBlank()) return null
+        val account = activeAccountId.value
+        val profile = activeProfileId.value
+        val id = YtMusicRepository.createPlaylist(name.trim(),
+            if (publicList) PlaylistPrivacy.PUBLIC else PlaylistPrivacy.UNLISTED,
+            description = description.trim()).getOrNull()?.removePrefix("VL") ?: return null
+        if (activeAccountId.value != account || activeProfileId.value != profile || !signedIn.value) return null
+        publishCreatedPlaylist(id, name.trim(), "", null)
+        return id
+    }
+
     fun createPlaylist(title: String, privacy: PlaylistPrivacy, song: Song? = null) {
         if (!requireSignIn()) return
         val name = title.trim().ifBlank { text(R.string.new_playlist) }

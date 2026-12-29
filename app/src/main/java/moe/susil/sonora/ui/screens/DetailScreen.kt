@@ -339,6 +339,7 @@ private fun String.looksLikeCredit() = CREDIT_SEPARATOR.containsMatchIn(this)
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 fun DetailScreen(
+    collaborationCard: (@Composable () -> Unit)? = null,
     page: DetailPage,
     currentSong: Song?,
     isPlaying: Boolean,
@@ -790,6 +791,9 @@ fun DetailScreen(
                 }
             }
             if (!isArtist) aboutItem()
+            if (isPlaylist && collaborationCard != null) {
+                item(key = "collaboration-card") { collaborationCard() }
+            }
 
             when (val state = page.songs) {
                 is UiState.Loading -> detailSkeleton(isArtist)

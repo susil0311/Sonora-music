@@ -181,6 +181,7 @@ fun LibraryScreen(
     deviceItems: List<ShelfItem>,
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
+    onCollaborate: (() -> Unit)? = null,
     customPlaylistIds: List<String>? = null,
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
@@ -226,6 +227,7 @@ fun LibraryScreen(
                         onItemClick = onShelfItemClick,
                         onItemLongPress = onShelfItemLongPress,
                         onNewPlaylist = onNewPlaylist,
+                        onCollaborate = onCollaborate,
                         onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                         onShowAll = { onShowAll(emptyPlaylists) },
                     )
@@ -258,6 +260,7 @@ fun LibraryScreen(
                                 onItemClick = onShelfItemClick,
                                 onItemLongPress = onShelfItemLongPress,
                                 onNewPlaylist = onNewPlaylist,
+                                onCollaborate = onCollaborate,
                                 onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                                 onShowAll = { onShowAll(emptyPlaylists) },
                             )
@@ -277,6 +280,7 @@ fun LibraryScreen(
                                     onItemClick = onShelfItemClick,
                                     onItemLongPress = onShelfItemLongPress,
                                     onNewPlaylist = onNewPlaylist,
+                                    onCollaborate = onCollaborate,
                                     onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                                     onShowAll = { onShowAll(displayed) },
                                     pinnedPlaylists = pinnedPlaylists,
@@ -560,6 +564,7 @@ private fun LibraryBentoTile(
  */
 @Composable
 private fun PlaylistShelf(
+    onCollaborate: (() -> Unit)? = null,
     shelf: HomeShelf,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: (ShelfItem) -> Unit,
@@ -581,6 +586,12 @@ private fun PlaylistShelf(
                 onClick = onNewPlaylist,
             )
         })
+        if (onCollaborate != null) {
+            add("collaborate" to {
+                NewShelfCard(icon = SonoraIcons.Share, label = "Collaborate",
+                    subtitle = "Make a playlist together", onClick = onCollaborate)
+            })
+        }
         if (onImportSpotifyPlaylist != null) {
             add("import-spotify" to {
                 NewShelfCard(

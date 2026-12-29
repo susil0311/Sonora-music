@@ -1406,6 +1406,15 @@ private fun SonoraApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+    var collaboration by remember(signedIn, activeAccountId, activeProfileId) {
+        androidx.compose.runtime.mutableStateOf<Pair<String,String>?>(null)
+    }
+    collaboration?.let { target ->
+        androidx.compose.runtime.key(activeAccountId, activeProfileId, target) {
+            moe.susil.sonora.ui.screens.CollaborationSheet(target.first, target.second,
+                create = viewModel::createForCollaboration, close = { collaboration = null })
+        }
+    }
     // Keep the preview controller alive after onboarding leaves composition.
     // It still stops when the activity pauses or is disposed.
     val onboardingCue = rememberOnboardingWelcomeCueController()
@@ -4296,7 +4305,14 @@ private fun SonoraApp(
                             }
                             // This page's songs being rearranged, drawn in place of its list.
                             val reordering = reorderTarget?.takeIf { it == page.browseId }
+                            LaunchedEffect(page.browseId, signedIn, activeAccountId, activeProfileId) {
+                                if (signedIn) viewModel.resolvePlaylistOwnership(page.browseId)
+                            }
                             DetailScreen(
+                                collaborationCard = if (signedIn && ownedPlaylists[page.browseId] == true &&
+                                    page.browseId.removePrefix("VL").startsWith("PL")) {
+                                    { moe.susil.sonora.ui.screens.CollaborationCard { collaboration = page.browseId to page.title } }
+                                } else null,
                                 page = page,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
@@ -4862,6 +4878,10 @@ private fun SonoraApp(
                                 // does nothing; see [onBrowseLongPress].
                                 onShelfItemLongPress = onBrowseLongPress,
                                 onNewPlaylist = { creatingPlaylist = true },
+                                onCollaborate = {
+                                    if (signedIn) collaboration = "" to ""
+                                    else webSession = WebSessionRequest(WebSessionMode.SIGN_IN)
+                                },
                                 onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                 replay = {

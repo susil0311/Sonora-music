@@ -7,6 +7,9 @@ internal class ConsoleProcessor {
     private val ears = EarFilter()
     private val exciteL = Exciter()
     private val exciteR = Exciter()
+    var treble = "Idle"
+        private set
+    private var enhancedFrames = 0
     private var rate = 0
     private var stereo = false
     private val left = FloatArray(16384)
@@ -35,6 +38,8 @@ internal class ConsoleProcessor {
     }
     fun supportsFormat() = stereo && rate in 16000..96000
     fun reset() {
+        treble = "Idle"
+        enhancedFrames = 0
         ears.select(null)
         exciteL.clear()
         exciteR.clear()
@@ -97,6 +102,7 @@ internal class ConsoleProcessor {
         val noise = s[Dial.NOISE] * .025f
         val tail = s[Dial.TAIL] * depth
         val subGain = s[Dial.SUB] * .55f
+        var added = false
         var i = 0
         while (i + 1 < count) {
             val dryL = samples[i].takeIf { it.isFinite() } ?: 0f
@@ -122,8 +128,11 @@ internal class ConsoleProcessor {
             l += lowL * bass + sub * subGain + dl * transient + cross * (lowR - lowL)
             r += lowR * bass + sub * subGain + dr * transient + cross * (lowL - lowR)
             if (detail > 0f) {
-                l += detail * exciteL.tick(dl)
-                r += detail * exciteR.tick(dr)
+                val extraL = detail * exciteL.tick(dl)
+                val extraR = detail * exciteR.tick(dr)
+                if (abs(extraL) + abs(extraR) > .00001f) added = true
+                l += extraL
+                r += extraR
             }
             val mid = (l + r) * .5f * cut
             val side = (l - r) * .5f * width
@@ -182,6 +191,12 @@ internal class ConsoleProcessor {
             samples[i] = dryL + (l * gain - dryL) * wet
             samples[i + 1] = dryR + (r * gain - dryR) * wet
             i += 2
+        }
+        enhancedFrames = if (added) rate / 2 else (enhancedFrames - count / 2).coerceAtLeast(0)
+        treble = when {
+            detail == 0f -> "Bypassed for this format"
+            enhancedFrames > 0 -> "Adding subtle harmonics"
+            else -> "Listening for weak highs"
         }
         return true
     }
