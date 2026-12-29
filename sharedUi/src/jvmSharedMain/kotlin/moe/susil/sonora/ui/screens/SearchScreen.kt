@@ -44,6 +44,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material3.TextButton
+import moe.susil.sonora.data.model.MusicSearch
+import moe.susil.sonora.ui.theme.rememberArtworkAccent
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -236,6 +244,9 @@ fun SearchScreen(
     sourceWarning: String? = null,
     onRetrySource: () -> Unit = {},
     onHistoryRemoveEntity: ((SearchHistoryEntity) -> Unit)? = null,
+    onToggleCurrent: (() -> Unit)? = null,
+    alternatives: List<String> = emptyList(),
+    addonLabel: (Song) -> String? = { null },
 ) {
     val tokens = LocalDesignTokens.current
     val focusRequester = remember { FocusRequester() }
@@ -257,7 +268,38 @@ fun SearchScreen(
     // appear as a dropdown beneath the text completions rather than floating
     // after the search has committed.
     val showTypeahead = typeaheadResults.isNotEmpty() && suggesting
-    val resultRows = (results as? UiState.Success)?.data.orEmpty()
+    val playPreview: (Song) -> Unit = { song ->
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        if (song.videoId == currentSong?.videoId && onToggleCurrent != null) onToggleCurrent()
+        else onTopResultPlay(song)
+    }
+    val allRows = (results as? UiState.Success)?.data.orEmpty()
+    var within by rememberSaveable(query, filter, searchingLibrary, searchingAddons) { mutableStateOf<String?>(null) }
+    val refining = !within.isNullOrBlank()
+    LaunchedEffect(within) {
+        if (within != null) listState.scrollToItem(0)
+    }
+    val resultRows = remember(allRows, within) {
+        if (within.isNullOrBlank()) allRows else {
+            val match = MusicSearch(within.orEmpty())
+            allRows.filter { row ->
+                when (row) {
+                    is SearchResult.Browse -> match.matches(row.item.title + " " + row.item.subtitle)
+                    is SearchResult.Track -> match.matches(row.song.title + " " + row.song.artist)
+                    is SearchResult.TopTrack -> match.matches(row.song.title + " " + row.song.artist)
+                }
+            }
+        }
+    }
+    val primaryArtist = remember(query, resultRows, filter) {
+        if (filter != SearchFilter.ALL) null else {
+            val match = MusicSearch(query)
+            resultRows.filterIsInstance<SearchResult.Browse>().firstOrNull {
+                it.item.type == BrowseType.ARTIST && match.exact(it.item.title)
+            }
+        }
+    }
     val tracks = remember(resultRows) {
         resultRows.mapNotNull { row ->
             when (row) {
@@ -267,9 +309,19 @@ fun SearchScreen(
             }
         }
     }
-    val sections = remember(resultRows, filter) { searchSections(resultRows, filter) }
-    val topResult = remember(resultRows) {
-        resultRows.firstNotNullOfOrNull { it as? SearchResult.TopTrack }
+    val topResult = remember(query, resultRows, filter) {
+        if (filter != SearchFilter.ALL) null else {
+            val promoted = resultRows.firstNotNullOfOrNull { it as? SearchResult.TopTrack }
+            val first = resultRows.firstOrNull() as? SearchResult.Track
+            promoted ?: first?.takeIf { MusicSearch(query).exact(it.song.title) }
+                ?.let { SearchResult.TopTrack(it.song) }
+        }
+    }
+    val sections = remember(resultRows, filter, primaryArtist, topResult) {
+        val remaining = resultRows.filterNot {
+            it == primaryArtist || (it is SearchResult.Track && it.song.videoId == topResult?.song?.videoId)
+        }
+        searchSections(remaining, filter)
     }
     val isCurrentRow = remember(tracks, currentSong) { playingRowMatcher(tracks, currentSong) }
     val reduceMotion by AppUi.reduceMotion.collectAsStateWithLifecycle()
@@ -287,8 +339,8 @@ fun SearchScreen(
         }
     }
     val loadMore = rememberUpdatedState(onLoadMore)
-    LaunchedEffect(listState, results, loadingMore, searchingLibrary, searchingAddons, suggesting, pageError) {
-        if (results !is UiState.Success || searchingLibrary || searchingAddons || suggesting || pageError != null) return@LaunchedEffect
+    LaunchedEffect(listState, results, loadingMore, searchingLibrary, searchingAddons, suggesting, pageError, refining) {
+        if (refining || results !is UiState.Success || searchingLibrary || searchingAddons || suggesting || pageError != null) return@LaunchedEffect
         snapshotFlow {
             val layout = listState.layoutInfo
             val total = layout.totalItemsCount
@@ -334,13 +386,30 @@ fun SearchScreen(
             // The same selector as the sources above it and a folder's tabs, so
             // the app has one look for "pick one of these".
             if (results != null && !suggesting && !searchingLibrary && !searchingAddons) {
-                PillSegmentedControl(
-                    options = SearchFilter.entries.map { it.label },
-                    selectedIndex = filter.ordinal,
-                    onSelect = { onFilterChange(SearchFilter.entries[it]) },
-                    separateBrutalistChips = true,
-                    modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 6.dp),
-                )
+                Row(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (within == null) {
+                        PillSegmentedControl(
+                            options = SearchFilter.entries.map { it.label },
+                            selectedIndex = filter.ordinal,
+                            onSelect = { onFilterChange(SearchFilter.entries[it]) },
+                            separateBrutalistChips = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (allRows.size >= 8) IconButton(onClick = { within = "" }) {
+                            Icon(SonoraIcons.Search, stringResource(Res.string.search_refine))
+                        }
+                    } else {
+                        val localFocus = remember { FocusRequester() }
+                        SearchField(query = within.orEmpty(), onQueryChange = { within = it },
+                            onSubmit = { focusManager.clearFocus() }, focusRequester = localFocus,
+                            placeholder = stringResource(Res.string.search_refine), modifier = Modifier.weight(1f))
+                        LaunchedEffect(localFocus) { localFocus.requestFocus() }
+                        IconButton(onClick = { within = null; focusManager.clearFocus() }) {
+                            Icon(Icons.Rounded.Close, stringResource(Res.string.search_refine_close))
+                        }
+                    }
+                }
             }
         }
 
@@ -354,6 +423,7 @@ fun SearchScreen(
                     query = query.trim(),
                     results = if (searchingAddons) addonResults else libraryResults,
                     addons = searchingAddons,
+                    addonLabel = addonLabel,
                     addonHistory = addonHistory,
                     onAddonHistoryClick = onAddonHistoryClick,
                     onAddonHistoryRemove = onAddonHistoryRemove,
@@ -372,6 +442,13 @@ fun SearchScreen(
                 suggesting -> {
                     searchSuggestions(
                         suggestions = suggestions,
+                        preview = typeaheadResults.firstOrNull(),
+                        onPreviewSong = playPreview,
+                        onPreviewBrowse = { item -> focusManager.clearFocus(); onBrowseClick(item) },
+                        onLongPress = onTypeaheadLongPress,
+                        onSwipe = onSongSwipe,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
                         reduced = reduced,
                         // Picking one is done typing, so the keyboard comes down
                         // with it and the results get the whole screen.
@@ -382,14 +459,20 @@ fun SearchScreen(
                         },
                         onFill = { term -> suggestionFeedback.play(Haptic.Tap); onQueryChange(term) },
                     )
-                    if (showTypeahead) {
-                        searchTypeaheadDropdown(
-                            typeaheadResults = typeaheadResults,
-                            onSongClick = { song ->
+                    if (query.trim().contains(' ') && !query.trim().endsWith(" lyrics", ignoreCase = true)) {
+                        item(key = "search:lyrics") {
+                            TextButton(onClick = {
                                 focusManager.clearFocus()
-                                keyboardController?.hide()
-                                onTopResultPlay(song)
-                            },
+                                onSuggestionClick(query.trim() + " lyrics")
+                            }, modifier = Modifier.padding(horizontal = PAGE_GUTTER)) {
+                                Text(stringResource(Res.string.search_lyrics_phrase))
+                            }
+                        }
+                    }
+                    if (showTypeahead && typeaheadResults.size > 1) {
+                        searchTypeaheadDropdown(
+                            typeaheadResults = typeaheadResults.drop(1),
+                            onSongClick = playPreview,
                             onSongLongPress = onTypeaheadLongPress,
                             onSongSwipe = onSongSwipe,
                             onBrowseClick = { item ->
@@ -403,6 +486,11 @@ fun SearchScreen(
                     }
                 }
                 results == null -> {
+                    item(key = "search:title") {
+                        Text(stringResource(Res.string.search),
+                            style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp).semantics { heading() })
+                    }
                     if (discoveryHeader != null) {
                         item(key = "search:discovery-header") {
                             discoveryHeader()
@@ -435,7 +523,20 @@ fun SearchScreen(
                 results is UiState.Success -> {
                     if (resultRows.isEmpty()) {
                         item(key = "search:no-matches") {
-                            SearchPrompt(voiceText(VoiceLine.SEARCH_NO_MATCHES, stringResource(Res.string.search_no_matches)))
+                            SearchPrompt(if (refining) stringResource(Res.string.search_no_local_matches)
+                                else voiceText(VoiceLine.SEARCH_NO_MATCHES, stringResource(Res.string.search_no_matches)))
+                        }
+                        if (!refining && alternatives.isNotEmpty()) {
+                            item(key = "search:try") { SearchHeading(stringResource(Res.string.search_try_also)) }
+                            items(alternatives) { term ->
+                                SuggestionRow(term, false, { onQueryChange(term) }, { onSuggestionClick(term) })
+                            }
+                        }
+                    }
+                    if (primaryArtist != null) {
+                        item(key = "search:artist:" + primaryArtist.item.browseId) {
+                            BrowseRow(primaryArtist.item, { onBrowseClick(primaryArtist.item) },
+                                onBrowseLongPress?.let { { it(primaryArtist.item) } })
                         }
                     }
                     if (filter == SearchFilter.ALL && topResult != null) {
@@ -449,8 +550,11 @@ fun SearchScreen(
                                 TopResultCard(
                                     song = topResult.song,
                                     isCurrent = isCurrentRow(topResult.song),
-                                    isPlaying = isPlaying && isCurrentRow(topResult.song),
-                                    onPlay = { onTopResultPlay(topResult.song) },
+                                    isPlaying = onToggleCurrent != null && isPlaying && isCurrentRow(topResult.song),
+                                    onPlay = {
+                                        if (isCurrentRow(topResult.song) && onToggleCurrent != null) onToggleCurrent()
+                                        else onTopResultPlay(topResult.song)
+                                    },
                                     onPlaylist = { onTopResultPlaylist(topResult.song) },
                                     onLongPress = { onSongLongPress(topResult.song) },
                                 )
@@ -475,6 +579,14 @@ fun SearchScreen(
                                     color = MaterialTheme.colorScheme.onBackground,
                                 )
                             }
+                        }
+                        if (filter == SearchFilter.ALL &&
+                            (section.titleRes == Res.string.artists || section.titleRes == Res.string.albums)) {
+                            item(key = "search:shelf:$sectionIndex:$query") {
+                                SearchShelf(section.rows.filterIsInstance<SearchResult.Browse>().map { it.item },
+                                    onBrowseClick, onBrowseLongPress)
+                            }
+                            return@forEachIndexed
                         }
                         itemsIndexed(
                             items = section.rows,
@@ -534,11 +646,60 @@ fun SearchScreen(
     }
 }
 
+@Composable
+private fun SearchHeading(title: String) {
+    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 10.dp).semantics { heading() })
+}
+
+@Composable
+private fun SearchShelf(
+    entries: List<BrowseItem>,
+    onOpen: (BrowseItem) -> Unit,
+    onHold: ((BrowseItem) -> Unit)? = null,
+    onRemove: ((BrowseItem) -> Unit)? = null,
+) {
+    val tokens = LocalDesignTokens.current
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        items(entries.distinctBy { it.type to it.browseId }, key = { "${it.type}:${it.browseId}" }) { entry ->
+            val artist = entry.type == BrowseType.ARTIST
+            val shape = if (artist) CircleShape else tokens.thumbnailShape
+            Column(Modifier.width(116.dp)
+                .longPressMenuClickable(onClick = { onOpen(entry) },
+                    onLongClick = onHold?.let { hold -> { hold(entry) } })
+                .padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box {
+                    AsyncImage(model = entry.thumbnailUrl.artworkAt(ROW_ART_PX),
+                        contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(112.dp).clip(shape).thumbnailBorder(shape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant))
+                    if (onRemove != null) {
+                        IconButton(onClick = { onRemove(entry) }, modifier = Modifier.align(Alignment.TopEnd)) {
+                            Icon(Icons.Rounded.Close, stringResource(Res.string.recent_search_remove, entry.title),
+                                modifier = Modifier.background(MaterialTheme.colorScheme.surface, CircleShape)
+                                    .padding(5.dp).size(16.dp))
+                        }
+                    }
+                }
+                Text(entry.title, style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 8.dp), maxLines = 2,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
 private data class SearchSection(val titleRes: org.jetbrains.compose.resources.StringResource?, val rows: List<SearchResult>)
 
 /** The unfiltered page is useful only when its mixed result types are readable at a glance. */
 private fun searchSections(rows: List<SearchResult>, filter: SearchFilter): List<SearchSection> {
-    if (filter != SearchFilter.ALL) return listOf(SearchSection(null, rows))
+    if (filter != SearchFilter.ALL) return listOf(SearchSection(null, rows.map {
+        if (it is SearchResult.TopTrack) SearchResult.Track(it.song) else it
+    }))
     // Group once rather than walking the accumulated list for each section.
     val songs = mutableListOf<SearchResult>()
     val artists = mutableListOf<SearchResult>()
@@ -575,6 +736,7 @@ private fun LazyListScope.librarySearchResults(
     query: String,
     results: UiState<List<Song>>?,
     addons: Boolean,
+    addonLabel: (Song) -> String?,
     addonHistory: List<String>,
     onAddonHistoryClick: (String) -> Unit,
     onAddonHistoryRemove: (String) -> Unit,
@@ -673,6 +835,15 @@ private fun LazyListScope.librarySearchResults(
                         isPlaying = isPlaying && isCurrentRow(song),
                         searchPlayingStyle = true,
                         showSourceQuality = addons,
+                        trailing = if (addons) {
+                            {
+                                addonLabel(song)?.let { provider ->
+                                    Text(provider, style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary, maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 76.dp))
+                                }
+                            }
+                        } else null,
                     )
                     if (index < tracks.lastIndex && !LocalDesignTokens.current.isBrutalist) {
                         HorizontalDivider(
@@ -701,6 +872,8 @@ private fun TopResultCard(
 ) {
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
+    val tint = if (tokens.isMaterialYou || tokens.isBrutalist) colors.primary
+        else rememberArtworkAccent(song.thumbnailUrl)
     val cardShape = tokens.cardShape
     val thumbShape = tokens.thumbnailShape
     Column(
@@ -730,8 +903,7 @@ private fun TopResultCard(
                 .clip(cardShape)
                 .background(if (tokens.isBrutalist) colors.surface else colors.surfaceContainerLow)
                 .then(if (tokens.isBrutalist || tokens.isMaterialYou) Modifier else Modifier.drawWithCache {
-                    val tint = if (isCurrent) colors.primary else colors.tertiary
-                    val wash = Brush.linearGradient(listOf(tint.copy(alpha = .13f), Color.Transparent))
+                    val wash = Brush.linearGradient(listOf(tint.copy(alpha = .19f), Color.Transparent))
                     onDrawBehind { drawRect(wash) }
                 })
                 .border(
@@ -804,9 +976,9 @@ private fun TopResultCard(
                         contentColor = colors.onPrimary,
                     ),
                 ) {
-                    Icon(SonoraIcons.Play, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(if (isPlaying) Icons.Rounded.Pause else SonoraIcons.Play, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.play))
+                    Text(stringResource(if (isPlaying) Res.string.pause else Res.string.play))
                 }
                 OutlinedButton(
                     onClick = onPlaylist,
@@ -840,6 +1012,13 @@ internal fun searchCompletions(suggestions: List<String>): List<String> {
  * past.
  */
 private fun LazyListScope.searchSuggestions(
+    preview: SearchResult?,
+    onPreviewSong: (Song) -> Unit,
+    onPreviewBrowse: (BrowseItem) -> Unit,
+    onLongPress: ((Song) -> Unit)?,
+    onSwipe: (Song) -> Unit,
+    currentSong: Song?,
+    isPlaying: Boolean,
     reduced: Boolean,
     suggestions: List<String>,
     onClick: (String) -> Unit,
@@ -853,7 +1032,11 @@ private fun LazyListScope.searchSuggestions(
     if (exact.isNotEmpty()) item(key = "suggestions:query") {
         SuggestionRow(term = exact, isQueryAction = true, onFill = null, onClick = { onClick(exact) })
     }
-    val choices = searchCompletions(suggestions)
+    if (preview != null) {
+        searchTypeaheadDropdown(listOf(preview), onPreviewSong, onLongPress, onSwipe, onPreviewBrowse,
+            currentSong, isPlaying, dividerKey = "typeahead:best")
+    }
+    val choices = searchCompletions(suggestions).take(2)
     itemsIndexed(choices, key = { _, term -> "suggest:$term" }) { _, term ->
         SuggestionRow(
             term = term, isQueryAction = false, onFill = { onFill(term) }, onClick = { onClick(term) },
@@ -944,12 +1127,13 @@ private fun LazyListScope.searchTypeaheadDropdown(
     onBrowseClick: (BrowseItem) -> Unit,
     currentSong: Song?,
     isPlaying: Boolean,
+    dividerKey: String = "typeahead:divider",
 ) {
     val isCurrentRow = playingRowMatcher(
         typeaheadResults.mapNotNull { (it as? SearchResult.Track)?.song ?: (it as? SearchResult.TopTrack)?.song },
         currentSong,
     )
-    item(key = "typeahead:divider") {
+    item(key = dividerKey) {
         HorizontalDivider(
             modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER),
             thickness = 0.5.dp,
@@ -1098,7 +1282,18 @@ private fun LazyListScope.recentSearches(
             }
         }
     }
-    items(history, key = { "recent:${it.entityType}:${it.id}" }) { entity ->
+    val shortcuts = history.filter { it.entityType == EntityType.ARTIST || it.entityType == EntityType.ALBUM }
+    if (shortcuts.isNotEmpty()) {
+        item(key = "recent:shortcuts") {
+            val entries = shortcuts.map {
+                BrowseItem(it.id, it.title, it.subtitle, it.artworkUrl,
+                    if (it.entityType == EntityType.ARTIST) BrowseType.ARTIST else BrowseType.ALBUM)
+            }
+            fun entity(item: BrowseItem) = shortcuts[entries.indexOf(item)]
+            SearchShelf(entries, onOpen = { onClick(entity(it)) }, onRemove = { onRemove(entity(it)) })
+        }
+    }
+    items(history.filterNot { it in shortcuts }, key = { "recent:${it.entityType}:${it.id}" }) { entity ->
         // A recent track gets the same menu and swipe as a result row, so it can
         // be queued without interrupting what's playing. The ids an old build
         // saved as raw queries ("q:…") have no track behind them.
@@ -1232,7 +1427,9 @@ private fun RecentSearchEntityRow(
                 LocalDesignTokens.current.thumbnailShape
             }
             Box(Modifier.size(52.dp)) {
-                AsyncImage(
+                if (entity.id.startsWith("q:")) {
+                    Icon(SonoraIcons.Search, null, modifier = Modifier.align(Alignment.Center).size(22.dp))
+                } else AsyncImage(
                     model = entity.artworkUrl.artworkAt(ROW_ART_PX),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
@@ -1257,7 +1454,7 @@ private fun RecentSearchEntityRow(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = entity.subtitle.ifBlank { entity.entityType.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
+                    text = if (entity.id.startsWith("q:")) stringResource(Res.string.search) else entity.subtitle.ifBlank { entity.entityType.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

@@ -393,5 +393,10 @@
     <string name="library_save_pins">Save</string>
     <string name="library_playlist_no_matches">No matching playlists. Try a different search.</string>
     <string name="santa_cap_play">Play Christmas music</string>
+    <string name="search_refine">Find in loaded results</string>
+    <string name="search_refine_close">Close result filter</string>
+    <string name="search_no_local_matches">No matches in the loaded results. Try a shorter filter.</string>
+    <string name="search_try_also">Try searching for</string>
+    <string name="search_lyrics_phrase">Search these words as lyrics</string>
 </resources>
 

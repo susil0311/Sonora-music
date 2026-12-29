@@ -4670,6 +4670,8 @@ private fun SonoraApp(
                                 },
                                 onSongLongPress = openSongMenu,
                                 onSongSwipe = onSongSwipe,
+                                onToggleCurrent = togglePlayPause,
+                                alternatives = viewModel.alternatives.collectAsStateWithLifecycle().value,
                                 onTopResultPlay = { song ->
                                     viewModel.recordEntity(SearchHistoryEntity(
                                         id = song.videoId,
@@ -4732,14 +4734,13 @@ private fun SonoraApp(
                                 suggestions = searchSuggestions,
                                 typeaheadResults = viewModel.typeaheadResults.collectAsStateWithLifecycle().value,
                                 onSubmit = viewModel::submitSearch,
-                                // Suggestions land in search history via searchFor → recordSearch.
                                 // History items (onHistoryClick) navigate/play without re-logging.
                                 onSuggestionClick = viewModel::searchFor,
                                 onHistoryClick = { entity ->
-                                    // Tap a history entity: navigate to it or play it directly.
-                                    // Do NOT recordEntity here — tapping an existing history item
-                                    // must not update its timestamp and push it to the top.
-                                    when (entity.entityType) {
+                                    // Text entries rerun the query. Entity IDs open directly.
+                                    if (entity.id.startsWith("q:")) {
+                                        viewModel.searchFor(entity.title)
+                                    } else when (entity.entityType) {
                                         EntityType.TRACK -> {
                                             // Play the track by its video id
                                             playRadio(
@@ -4793,6 +4794,10 @@ private fun SonoraApp(
                                 libraryResults = libraryResults,
                                 searchingAddons = searchSource == SearchSource.ADDONS,
                                 addonResults = addonResults,
+                                addonLabel = { song ->
+                                    SourceRegistry.parseTrackKey(song.videoId)?.first
+                                        ?.let(SourceRegistry::config)?.displayName
+                                },
                                 isBlocked = { song ->
                                     val configId = SourceRegistry.parseTrackKey(song.videoId)?.first
                                     !SourceRegistry.permitsForPlayback(configId, addonCeiling)

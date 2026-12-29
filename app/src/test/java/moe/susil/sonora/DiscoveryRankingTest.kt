@@ -7,6 +7,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DiscoveryRankingTest {
+    @Test fun exactSongMovesAheadOfPartialMatches() {
+        val exact = SearchResult.Track(Song("a", "Pachai Nirame", "Singer", null))
+        val remix = SearchResult.Track(Song("b", "Pachai Nirame remix", "Singer", null))
+        assertEquals(listOf(exact, remix), discoveryRows("pachai nirame", listOf(remix, exact), emptyList()))
+    }
+
+    @Test fun crossScriptTitlesAndArtistPunctuation() {
+        val match = moe.susil.sonora.data.model.MusicSearch("Pachai Nirame")
+        assertTrue(match.exact("பச்சை நிறமே"))
+        assertTrue(match.matches("பச்சை நிறமே Singer"))
+        assertFalse(match.exact("Pachai Nirame remix"))
+        assertTrue(moe.susil.sonora.data.model.MusicSearch("AR Rahman").exact("A. R. Rahman"))
+    }
+
     @Test fun discoveryHonoursIntentAndDeduplicates() {
         val song = SearchResult.Track(Song("a", "Title", "Band", null))
         val remix = SearchResult.Track(Song("b", "Title remix", "DJ", null, isVideo = true))

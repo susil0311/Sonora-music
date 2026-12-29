@@ -70,6 +70,7 @@ import moe.susil.sonora.data.model.MoodGenre
 import moe.susil.sonora.data.model.MoodGenreSection
 import moe.susil.sonora.data.model.PlaylistPrivacy
 import moe.susil.sonora.data.model.SearchFilter
+import moe.susil.sonora.data.model.MusicSearch
 import moe.susil.sonora.data.model.SearchResult
 import moe.susil.sonora.data.model.ShelfItem
 import moe.susil.sonora.data.model.KeyedMix
@@ -125,7 +126,6 @@ import moe.susil.sonora.ui.screens.CACHE_FOLDER_BROWSE_ID
 import moe.susil.sonora.data.LocalGroup
 import moe.susil.sonora.data.LocalGroups
 import moe.susil.sonora.data.OfflinePlaylists
-import moe.susil.sonora.data.matchesSearch
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -296,6 +296,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * stays correct if it never does — YouTube's list never contains the
      * half-typed text, only completions of it.
      */
+    private val _alternatives = MutableStateFlow<List<String>>(emptyList())
+    val alternatives = _alternatives.asStateFlow()
     private val _suggestions = MutableStateFlow<List<String>>(emptyList())
     val suggestions: StateFlow<List<String>> = _suggestions.asStateFlow()
 
@@ -356,7 +358,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val term = query.trim()
         when {
             source != SearchSource.LIBRARY || term.isEmpty() -> null
-            state is UiState.Success -> UiState.Success(state.data.filter { it.matchesSearch(term) })
+            state is UiState.Success -> {
+                val match = MusicSearch(term)
+                UiState.Success(state.data.filter { song ->
+                    match.matches(listOfNotNull(song.title, song.artist, song.albumName).joinToString(" "))
+                })
+            }
             else -> state
         }
     }.flowOn(Dispatchers.Default)
@@ -373,7 +380,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private data class SuggestRequest(val input: String, val requestId: Long)
     private val suggestRequests = MutableStateFlow<SuggestRequest?>(null)
     private var searchPageJob: Job? = null
+    private var searchAlternativesJob: Job? = null
     private var searchWarmJob: Job? = null
+    private var warmingSearchId: String? = null
 
     private val newestRequestId = AtomicLong(0L)
     private var failedSearchContinuation: String? = null
@@ -2805,83 +2814,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun recordEntity(entity: SearchHistoryEntity) = SearchHistory.record(entity)
 
-    /**
-     * Records a track entity from a search hit.
-     * Checks _typeaheadResults first (live media while typing), then _results
-     * (committed search). Falls back to recording the raw query if no song data
-     * is available.
-     */
-    fun recordSearch() {
-        val q = _query.value.trim()
-        if (q.isEmpty()) return
-        // Prefer typeahead results — they are live and always available while typing.
-        val fromTypeahead = _typeaheadResults.value.firstOrNull {
-            it is SearchResult.TopTrack || it is SearchResult.Track
-        }
-        if (fromTypeahead is SearchResult.Track) {
-            recordEntity(SearchHistoryEntity(
-                id = fromTypeahead.song.videoId,
-                title = fromTypeahead.song.title,
-                subtitle = listOfNotNull(fromTypeahead.song.artist).joinToString(" · "),
-                artworkUrl = fromTypeahead.song.thumbnailUrl,
-                entityType = EntityType.TRACK,
-            ))
-            return
-        }
-        if (fromTypeahead is SearchResult.TopTrack) {
-            recordEntity(SearchHistoryEntity(
-                id = fromTypeahead.song.videoId,
-                title = fromTypeahead.song.title,
-                subtitle = listOfNotNull(fromTypeahead.song.artist).joinToString(" · "),
-                artworkUrl = fromTypeahead.song.thumbnailUrl,
-                entityType = EntityType.TRACK,
-            ))
-            return
-        }
-        // Fall back to committed search results.
-        val topResult = (_results.value as? UiState.Success)?.data?.firstOrNull {
-            it is SearchResult.TopTrack || it is SearchResult.Track
-        }
-        if (topResult is SearchResult.Track) {
-            recordEntity(SearchHistoryEntity(
-                id = topResult.song.videoId,
-                title = topResult.song.title,
-                subtitle = listOfNotNull(topResult.song.artist).joinToString(" · "),
-                artworkUrl = topResult.song.thumbnailUrl,
-                entityType = EntityType.TRACK,
-            ))
-        } else if (topResult is SearchResult.TopTrack) {
-            recordEntity(SearchHistoryEntity(
-                id = topResult.song.videoId,
-                title = topResult.song.title,
-                subtitle = listOfNotNull(topResult.song.artist).joinToString(" · "),
-                artworkUrl = topResult.song.thumbnailUrl,
-                entityType = EntityType.TRACK,
-            ))
-        } else {
-            // Fallback: record as a raw-text entity for backwards compatibility
-            recordEntity(SearchHistoryEntity(
-                id = "q:$q",
-                title = q,
-                subtitle = "",
-                artworkUrl = null,
-                entityType = EntityType.TRACK,
-            ))
-        }
+    private fun rememberQuery(term: String) {
+        val query = normalizedSearch(term)
+        if (query.isNotEmpty()) recordEntity(SearchHistoryEntity(
+            id = "q:$query", title = query, subtitle = "", artworkUrl = null, entityType = EntityType.OTHER,
+        ))
     }
 
-    /**
-     * Runs a term the user picked out of a list rather than typed — a recent
-     * search, or one of [suggestions] — and floats it to the top of the
-     * history. Picking is as deliberate as submitting, so it searches on the
-     * spot.
-     *
-     * Recording happens downstream via [recordSearch] when the user actually
-     * interacts with a result (taps a song, album, or artist card), which
-     * ensures the saved entity carries real artwork and metadata instead of
-     * a blank placeholder.
-     */
-    fun searchFor(term: String) {
+    fun searchFor(term: String) = searchTerm(term, SearchFilter.ALL)
+
+    private fun searchTerm(term: String, filter: SearchFilter) {
+        if (term.isBlank()) return
+        _filter.value = filter
         _query.value = term
         searchSubmitted = true
         _suggestions.value = emptyList()
@@ -2891,7 +2835,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // term picked here is a whole query, the same one YouTube Music's own
         // app files in history when its suggestion is tapped.
         when (_searchSource.value) {
-            SearchSource.YOUTUBE -> runSearch()
+            SearchSource.YOUTUBE -> {
+                rememberQuery(term)
+                runSearch()
+            }
             SearchSource.ADDONS -> if (term.isNotBlank()) runAddonSearch(term.trim())
             SearchSource.LIBRARY -> Unit
         }
@@ -2900,8 +2847,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Recognition always opens song matches rather than retaining an artist/album filter. */
     fun searchRecognizedSong(term: String) {
         if (term.isBlank() || _searchSource.value != SearchSource.YOUTUBE) return
-        _filter.value = SearchFilter.SONGS
-        searchFor(term)
+        searchTerm(term, SearchFilter.SONGS)
     }
 
     fun removeSearch(id: String) = SearchHistory.remove(id)
@@ -2912,6 +2858,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onQueryChange(newValue: String) {
         if (_query.value == newValue) return
         _query.value = newValue
+        _filter.value = SearchFilter.ALL
+        if (newValue.isNotBlank() && _searchSource.value == SearchSource.YOUTUBE) _searchScrollReset.value += 1
         _results.value = null
         invalidateSearch()
         addonSearchJob?.cancel()
@@ -2937,7 +2885,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_searchSource.value != SearchSource.YOUTUBE) return
         val immediate = freshCompletion(completionKey(newValue))?.data
         _suggestions.value = completionRows(newValue, immediate?.suggestions.orEmpty())
-        _typeaheadResults.value = immediate?.rows.orEmpty().take(TYPEAHEAD_MAX_RESULTS)
+        _typeaheadResults.value = immediate?.rows.orEmpty().distinctBy(::searchResultKey).take(TYPEAHEAD_MAX_RESULTS)
         // While typing, surface text completions — the pipeline already feeds
         // them through [suggestRequests] and publishes results via typeahead.
         suggestRequests.value = SuggestRequest(newValue, newestRequestId.get())
@@ -2957,6 +2905,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             runAddonSearch(q)
             return
         }
+        rememberQuery(q)
         runSearch(refresh = true)
     }
 
@@ -3190,6 +3139,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         searchAccountPrefix() + "${filter.name}:" + normalizedSearch(query).lowercase(Locale.ROOT)
 
     private fun invalidateSearch(): Long {
+        searchAlternativesJob?.cancel()
+        _alternatives.value = emptyList()
         val id = newestRequestId.incrementAndGet()
         searchRequests.value = null
         suggestRequests.value = null
@@ -3197,6 +3148,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         searchPageJob = null
         searchWarmJob?.cancel()
         searchWarmJob = null
+        warmingSearchId = null
         searchSession = null
         failedSearchContinuation = null
         _searchPageError.value = null
@@ -3241,6 +3193,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // An explicit submit still has to reach the server even when
                 // the same query is cached: that call is what records it in
                 // the account's history.
+                if (exact != null) prefetchTopResult(exact.rows)
                 if (exact != null && !request.refresh) {
                     searchSession = SearchSession(key, request.requestId, request.filter, exact.continuation)
                     return@collectLatest
@@ -3273,7 +3226,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val extra = if (sparse || targeted) {
                         // Keep pagination paused until the final first page has been merged.
                         if (page.rows.isNotEmpty() && exact == null) {
-                            _results.value = UiState.Success(discoveryRows(request.query, page.rows, emptyList()))
+                            val initial = discoveryRows(request.query, page.rows, emptyList())
+                            _results.value = UiState.Success(initial)
+                            prefetchTopResult(initial)
                         }
                         withTimeoutOrNull(if (page.rows.isEmpty()) 2000L else 850L) {
                             YtMusicRepository.searchPage(request.query, SearchFilter.VIDEOS, anonymous = true)
@@ -3384,11 +3339,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val key = completionKey(input)
             val cached = freshCompletion(key)
             val query = normalizedSearch(input)
+            val began = android.os.SystemClock.elapsedRealtime()
             val fetched = cached?.data ?: YtMusicRepository.searchCompletions(query).getOrNull()
                 ?: return@collectLatest
             if (!current()) return@collectLatest
             _suggestions.value = completionRows(input, fetched.suggestions)
-            _typeaheadResults.value = fetched.rows.take(TYPEAHEAD_MAX_RESULTS)
+            _typeaheadResults.value = fetched.rows.distinctBy(::searchResultKey).take(TYPEAHEAD_MAX_RESULTS)
             var completion = fetched
             var mediaChecked = cached?.mediaChecked == true || fetched.rows.isNotEmpty()
             val storedAt = cached?.storedAtMs ?: android.os.SystemClock.elapsedRealtime()
@@ -3396,7 +3352,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // media rows. The media fallback is an independent optional step.
             completionCache.put(key, CompletionCacheEntry(completion, mediaChecked, storedAt))
             if (shouldFetchSearchMedia(query, fetched.rows.isNotEmpty(), mediaChecked, AppSettings.runtimeResourcePressure.value)) {
-                delay((TYPEAHEAD_MEDIA_DEBOUNCE_MS - SUGGEST_DEBOUNCE_MS).coerceAtLeast(0L))
+                val spent = android.os.SystemClock.elapsedRealtime() - began
+                delay((TYPEAHEAD_MEDIA_DEBOUNCE_MS - SUGGEST_DEBOUNCE_MS - spent).coerceAtLeast(0L))
                 if (!current() || AppSettings.runtimeResourcePressure.value) return@collectLatest
                 val fallback = YtMusicRepository.searchTypeaheadFallback(query).getOrNull()
                 if (fallback != null) {
@@ -3406,7 +3363,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (!current()) return@collectLatest
             completionCache.put(key, CompletionCacheEntry(completion, mediaChecked, storedAt))
-            _typeaheadResults.value = completion.rows.take(TYPEAHEAD_MAX_RESULTS)
+            _typeaheadResults.value = completion.rows.distinctBy(::searchResultKey).take(TYPEAHEAD_MAX_RESULTS)
         }
     }
 
@@ -3420,7 +3377,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         requestId: Long,
     ): UiState<List<SearchResult>> {
         val rows = page.rows
-        if (rows.isEmpty()) return UiState.Error(text(R.string.no_results))
+        if (rows.isEmpty()) {
+            val input = _query.value
+            val cached = freshCompletion(completionKey(input))?.data?.suggestions
+            if (cached != null) {
+                _alternatives.value = completionRows(input, cached).drop(1).take(3)
+            } else if (input.length >= 3 && !AppSettings.runtimeResourcePressure.value) {
+                searchAlternativesJob = viewModelScope.launch {
+                    val choices = withTimeoutOrNull(1_500L) {
+                        YtMusicRepository.searchCompletions(input).getOrNull()?.suggestions
+                    } ?: return@launch
+                    if (requestId == newestRequestId.get() && key == cacheKey(input, _filter.value)) {
+                        _alternatives.value = completionRows(input, choices).drop(1).take(3)
+                    }
+                }
+            }
+            return UiState.Success(emptyList())
+        }
         searchCache.put(key, SearchCacheEntry(rows, page.continuation))
         searchSession = SearchSession(key, requestId, _filter.value, page.continuation)
         prefetchTopResult(rows)
@@ -3498,13 +3471,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // media connection even when a YouTube URL was ready. The player races
         // enabled sources on tap, and can still upgrade while audio plays.
         if (DirectSourceGate.isActive() || SourceRegistry.parseTrackKey(song.videoId) != null ||
-            AppSettings.runtimeResourcePressure.value || AppSettings.meteredConnection.value == true) return
+            AppSettings.runtimeResourcePressure.value || AppSettings.meteredConnection.value != false) return
+        if (warmingSearchId == song.videoId && searchWarmJob?.isActive == true) return
         searchWarmJob?.cancel()
+        if (StreamResolver.cachedPlaybackUrl(song.videoId) != null) return
+        warmingSearchId = song.videoId
         searchWarmJob = viewModelScope.launch {
-            // An actual tap is free to start resolution immediately; the
-            // shared resolver joins it if this speculative work is underway.
-            delay(250)
-            if (AppSettings.runtimeResourcePressure.value || DirectSourceGate.isActive()) return@launch
+            delay(100)
+            if (AppSettings.runtimeResourcePressure.value || DirectSourceGate.isActive() ||
+                AppSettings.meteredConnection.value != false || StreamResolver.cachedPlaybackUrl(song.videoId) != null
+            ) return@launch
             try {
                 withTimeoutOrNull(3_500L) { StreamResolver.resolve(song.videoId) }
             } catch (cancelled: CancellationException) {
@@ -3538,7 +3514,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
          * long enough that "cold" isn't four lookups, short enough that the
          * list is up by the time the thumb has left the key.
          */
-        const val SUGGEST_DEBOUNCE_MS = 180L
+        const val SUGGEST_DEBOUNCE_MS = 120L
 
         /**
          * Debounce for the parallel media-search pipeline. Slightly longer than
@@ -3546,7 +3522,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
          * full search is heavier than a suggestion request, and the UI only
          * needs a few results to fill the dropdown.
          */
-        const val TYPEAHEAD_MEDIA_DEBOUNCE_MS = 350L
+        const val TYPEAHEAD_MEDIA_DEBOUNCE_MS = 250L
 
         /**
          * Maximum number of live media results shown in the typeahead dropdown.

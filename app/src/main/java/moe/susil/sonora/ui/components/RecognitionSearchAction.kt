@@ -177,6 +177,22 @@ internal fun RecognitionDiscoveryCard(modifier: Modifier = Modifier) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            val reduced by moe.susil.sonora.ui.AppUi.reduceMotion.collectAsStateWithLifecycle()
+            val light by moe.susil.sonora.data.settings.AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+            val wave = if (!reduced && !light) {
+                rememberInfiniteTransition(label = "Recognition").animateFloat(
+                    0f, 1f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "Wave",
+                )
+            } else null
+            Canvas(Modifier.size(32.dp, 24.dp)) {
+                val progress = wave?.value ?: .5f
+                repeat(6) { index ->
+                    val x = size.width * (index + .5f) / 6f
+                    val height = size.height * (.12f + .27f * kotlin.math.abs(kotlin.math.sin(index * .73f + progress * 2f)))
+                    drawLine(colors.primary, Offset(x, center.y - height), Offset(x, center.y + height),
+                        strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                }
+            }
             Spacer(Modifier.size(10.dp))
             Icon(
                 imageVector = SfIcons.ChevronRight,
