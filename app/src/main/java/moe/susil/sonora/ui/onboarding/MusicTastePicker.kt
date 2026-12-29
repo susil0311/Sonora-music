@@ -40,6 +40,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.request.crossfade
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import moe.susil.sonora.ui.home.rememberTileArtwork
@@ -93,17 +95,16 @@ internal fun MusicLanguagePicker(enabled: Boolean, modifier: Modifier = Modifier
             else -> 2
         } }
     }
-    val title = if (showHeading) voiceText(VoiceLine.TASTE_LANGUAGES_TITLE,
-        stringResource(R.string.taste_languages_title)) else null
+    val title = if (showHeading) stringResource(R.string.setup_languages_question) else null
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(132.dp),
+        columns = GridCells.Adaptive(if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) 190.dp else 144.dp),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "intro", span = { GridItemSpan(maxLineSpan) }) {
-            TasteHeader(title, stringResource(R.string.taste_languages_body))
+            TasteHeader(title, stringResource(if (showHeading) R.string.setup_languages_hint else R.string.taste_languages_body))
         }
         gridItems(ordered, key = { it.name }) { language ->
             LanguageTile(language, language in taste.languages, enabled, language == suggested,
@@ -153,12 +154,18 @@ private fun LanguageTile(language: MusicLanguage, selected: Boolean, enabled: Bo
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(language.nativeLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(language.nativeLabel, style = MaterialTheme.typography.titleMedium,
+                    fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
                 if (language.nativeLabel != language.label) Text(language.label, style = MaterialTheme.typography.bodySmall)
                 if (suggested && !selected) Text(stringResource(R.string.setup_device_language),
                     style = MaterialTheme.typography.labelSmall, color = colors.primary)
             }
-            if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
+            Box(Modifier.size(20.dp).graphicsLayer {
+                val amount = (halo / 8f).coerceIn(0f, 1f)
+                alpha = amount
+                scaleX = .65f + .35f * amount
+                scaleY = scaleX
+            }) { Icon(Icons.Rounded.Check, null, Modifier.fillMaxSize()) }
         }
     }
 }
@@ -346,19 +353,16 @@ internal fun FavouriteArtistPicker(enabled: Boolean, modifier: Modifier = Modifi
         val compact = maxHeight < 410.dp || maxHeight < 520.dp &&
             androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
         Column(Modifier.fillMaxSize().padding(top = 10.dp)) {
-            if (!compact && showHeading) {
-                Text(voiceText(VoiceLine.TASTE_ARTISTS_TITLE,
-                    if (english) "Favourite artists" else stringResource(R.string.taste_artists_title)),
-                    style = editorialHeading(34, 40, FontWeight.SemiBold), textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().semantics { heading() })
-                Text(if (english) stringResource(R.string.setup_headphone_picks) else voiceText(VoiceLine.ARTIST_PICK_HINT, stringResource(R.string.taste_artists_body),
-                    MusicTastePreferences.MAX_ARTISTS.toString()),
-                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 16.dp))
+            if (showHeading && !compact) {
+                TasteHeader(stringResource(R.string.setup_headphone_picks), stringResource(R.string.setup_artists_hint))
+                Spacer(Modifier.height(14.dp))
             }
             TextField(
                 value = query, onValueChange = { query = it.take(100) }, enabled = enabled,
                 modifier = Modifier.fillMaxWidth(), singleLine = true, shape = tokens.fieldShape,
+                label = if (compact && showHeading) {
+                    { Text(stringResource(R.string.taste_artists_tab), Modifier.semantics { heading() }) }
+                } else null,
                 placeholder = { Text(stringResource(R.string.taste_artist_search)) },
                 colors = TextFieldDefaults.colors(
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
@@ -455,6 +459,10 @@ private fun ArtistTile(artist: FavouriteArtist, selected: Boolean, enabled: Bool
     LaunchedEffect(artist.id, artist.artwork, enabled) {
         if (enabled && portrait == null) portrait = ArtistPortraits.load(artist.id)
     }
+    val tile = rememberTileArtwork(portrait)
+    val artwork = remember(tile, reduce) {
+        if (reduce) tile else tile?.newBuilder()?.crossfade(180)?.build()
+    }
     val scale by animateFloatAsState(if (selected) .96f else 1f,
         animationSpec = if (reduce) snap() else spring(dampingRatio = .55f, stiffness = 420f),
         label = "artist portrait")
@@ -470,7 +478,7 @@ private fun ArtistTile(artist: FavouriteArtist, selected: Boolean, enabled: Bool
                 .clip(CircleShape).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
                 Text(artist.name.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)
-                if (portrait != null) AsyncImage(model = rememberTileArtwork(portrait), contentDescription = null,
+                if (artwork != null) AsyncImage(model = artwork, contentDescription = null,
                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
             if (busy && !reduce) CircularProgressIndicator(Modifier.fillMaxSize(),

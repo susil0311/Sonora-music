@@ -225,7 +225,6 @@ private fun SetupFlow(
     val lifecycle by owner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
 
     val colors = MaterialTheme.colorScheme
-    val accent = LocalDesignTokens.current.brandAccent(colors.background)
     val haptics = rememberHaptics()
     val focus = LocalFocusManager.current
     val finish by rememberUpdatedState(onFinish)
@@ -234,7 +233,8 @@ private fun SetupFlow(
     var name by rememberSaveable { mutableStateOf(limitOnboardingName(initialName)) }
 
     var muted by rememberSaveable { mutableStateOf(false) }
-    var editingTaste by rememberSaveable { mutableStateOf(false) }
+    var skippedSignIn by rememberSaveable { mutableStateOf(false) }
+    val skipSignIn = signedIn || skippedSignIn
     var connecting by rememberSaveable { mutableStateOf(false) }
     var completing by rememberSaveable { mutableStateOf(false) }
     var continueAfterFinish by rememberSaveable { mutableStateOf(false) }
@@ -294,8 +294,7 @@ private fun SetupFlow(
         haptics.play(Haptic.Tap)
         if (page == SoundprintPage.READY) pauseReveal()
         if (page == SoundprintPage.NAME) cue.stop()
-        if (page == SoundprintPage.LANGUAGES) editingTaste = false
-        page = page.previous(signedIn)
+        page = page.previous(skipSignIn)
     }
 
     fun complete(continueCue: Boolean = false) {
@@ -357,8 +356,7 @@ private fun SetupFlow(
                 if (chosen == null) return
                 focus.clearFocus()
                 haptics.play(Haptic.Tap)
-                page = if (signedIn || editingTaste) SoundprintPage.READY else SoundprintPage.SIGN_IN
-                editingTaste = false
+                page = if (skipSignIn) SoundprintPage.READY else SoundprintPage.SIGN_IN
             }
             SoundprintPage.SIGN_IN -> {
                 if (!signedIn) {
@@ -374,22 +372,29 @@ private fun SetupFlow(
         }
     }
 
-    if (page == SoundprintPage.WELCOME) {
-        pageState.SaveableStateProvider("ready-intro") {
-            ReadyIntro(modifier, still, ::next)
-        }
-        return
-    }
     val brandPainter = sharedPainter(Res.drawable.ic_sonora_logo)
     val target = if (completing) homeLogoBounds() else null
     Box(modifier.fillMaxSize().onGloballyPositioned { origin = it.boundsInRoot() }) {
+        // Keep the animated gradient alive between the introduction and the form.
+        Box(Modifier.matchParentSize().graphicsLayer { alpha = 1f - handoff.value }
+            .setupSky(still, page == SoundprintPage.READY))
+        if (page == SoundprintPage.WELCOME) {
+            pageState.SaveableStateProvider("ready-intro") {
+                ReadyIntro(Modifier, still, ::next)
+            }
+            return@Box
+        }
+        val entrance = remember { Animatable(if (!still && page == SoundprintPage.NAME) 0f else 1f) }
+        LaunchedEffect(still) {
+            if (still) entrance.snapTo(1f)
+            else if (entrance.value < 1f) entrance.animateTo(1f, tween(300))
+        }
         Box(
             Modifier.fillMaxSize().graphicsLayer {
                 val progress = handoff.value
-                alpha = 1f - progress
-                translationY = if (still) 0f else -8.dp.toPx() * progress
+                alpha = (1f - progress) * entrance.value
+                translationY = if (still) 0f else (1f - entrance.value - progress) * 8.dp.toPx()
             }
-                .setupSky(still, page == SoundprintPage.READY)
                 .safeDrawingPadding().imePadding(),
         ) {
             CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
@@ -429,8 +434,8 @@ private fun SetupFlow(
                     }
 
                     SoundprintProgress(
-                        steps = SoundprintPage.entries.size - (if (signedIn || editingTaste) 1 else 0),
-                        progress = page.progress(signedIn || editingTaste),
+                        steps = SoundprintPage.entries.size - (if (skipSignIn) 1 else 0),
+                        progress = page.progress(skipSignIn),
                         reduceMotion = still,
                     )
 
@@ -465,7 +470,7 @@ private fun SetupFlow(
                                     active = page == SoundprintPage.NAME && !signInActive,
                                     reduceMotion = still,
                                     onNameChange = { if (page == SoundprintPage.NAME) name = limitOnboardingName(it) },
-                                    onDone = { focus.clearFocus() },
+                                    onDone = { if (page == SoundprintPage.NAME && chosen != null) next() },
                                     extras = { SetupPhotoButton(portrait, enabled = page == SoundprintPage.NAME) },
                                     restore = { if (signedIn) SetupTransfer(suggestBlur, onImportPlaylist) },
                                 )
@@ -509,7 +514,6 @@ private fun SetupFlow(
                                         if (page == SoundprintPage.READY && !completing && !connecting && !signInActive) {
                                             haptics.play(Haptic.Tap)
                                             pauseReveal()
-                                            editingTaste = true
                                             page = SoundprintPage.LANGUAGES
                                         }
                                     },
@@ -580,7 +584,7 @@ private fun SetupFlow(
                             SoundprintPage.SIGN_IN -> when {
                                 connecting || signInActive -> R.string.pass_connecting
                                 signedIn -> R.string.taste_continue
-                                else -> R.string.sign_in_youtube_music
+                                else -> R.string.setup_connect_music
                             }
                             SoundprintPage.READY -> R.string.aura_start_listening
                         })
@@ -589,18 +593,30 @@ private fun SetupFlow(
                             SoundprintPage.READY -> voiceText(VoiceLine.SETUP_FINISH, localizedAction)
                             else -> localizedAction
                         }
-                        Text(if (showPicks) "$actionLabel · ${musicTaste.artists.size}" else actionLabel,
+                        Text(actionLabel, modifier = Modifier.weight(1f, fill = false),
                             style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                        if (showPicks) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(musicTaste.artists.size.toString(),
+                                modifier = Modifier.background(LocalContentColor.current.copy(alpha = .14f), CircleShape)
+                                    .padding(horizontal = 9.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.titleSmall)
+                        }
                     }
                     if (page == SoundprintPage.SIGN_IN && !signedIn) {
+                        Text(stringResource(R.string.music_login_intro),
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp).heightIn(max = 88.dp)
+                                .verticalScroll(rememberScrollState()), textAlign = TextAlign.Center)
                         TextButton(
                             enabled = actionEnabled,
                             onClick = {
                                 haptics.play(Haptic.Tap)
+                                skippedSignIn = true
                                 page = SoundprintPage.READY
                             },
                             modifier = Modifier.heightIn(min = 48.dp),
-                        ) { Text(voiceText(VoiceLine.SETUP_LATER, stringResource(R.string.setup_not_now)), style = MaterialTheme.typography.titleMedium) }
+                        ) { Text(stringResource(R.string.setup_not_now), style = MaterialTheme.typography.titleMedium) }
                     }
 
                     Spacer(Modifier.height(12.dp))
@@ -707,7 +723,7 @@ private fun NameEditorial(
             }
             Box(Modifier.widthIn(max = 380.dp).fillMaxWidth().auraBackdrop(accent)
                 .padding(horizontal = 6.dp, vertical = 8.dp)) {
-                AuraPass(name, portrait, reduceMotion, silverDefault = false, finish = finish, modifier = card)
+                AuraPass(name, portrait, reduceMotion, silverDefault = false, finish = finish, modifier = card, liveName = true)
                 Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)) { extras() }
             }
             OutlinedTextField(
@@ -768,7 +784,6 @@ private fun MusicSignInStep(signedIn: Boolean, account: moe.susil.sonora.data.mo
     taste: MusicTaste, still: Boolean, card: Modifier, listener: String, photo: String?,
     finish: MutableState<Boolean>, transfer: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val accent = LocalDesignTokens.current.brandAccent(colors.background)
     val name = account?.name?.takeIf { it.isNotBlank() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -807,13 +822,6 @@ private fun MusicSignInStep(signedIn: Boolean, account: moe.susil.sonora.data.mo
         }, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(16.dp))
-        listOf(R.string.setup_sign_in_library_benefit, R.string.setup_sign_in_home_benefit, R.string.setup_account_help).forEach { line ->
-            Row(Modifier.widthIn(max = 380.dp).fillMaxWidth().padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = accent)
-                Text(stringResource(line), style = MaterialTheme.typography.bodyMedium)
-            }
-        }
         transfer()
     }
 }
@@ -873,7 +881,7 @@ private fun ReadyEditorial(
                 color = colors.onBackground, textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() }.graphicsLayer {
                     val p = if (reduceMotion) 1f else reveal.value
-                    alpha = 0.72f + 0.28f * p
+                    alpha = p
                     translationY = (1f - p) * 5.dp.toPx()
                     val accent = if (reduceMotion) 1f else audioAccent.value
                     scaleX = 1f + (accent - 1f) * 0.4f
@@ -884,14 +892,21 @@ private fun ReadyEditorial(
                 modifier = Modifier.graphicsLayer {
                     val p = if (reduceMotion) 1f else reveal.value
                     val delayed = ((p - 0.15f) / 0.85f).coerceIn(0f, 1f)
-                    alpha = 0.65f + 0.35f * delayed
+                    alpha = delayed
                     translationY = (1f - delayed) * 4.dp.toPx()
                 })
             val capture = rememberGraphicsLayer()
             var assembled by remember(reduceMotion) { mutableStateOf(reduceMotion) }
+            val glint = remember { Animatable(1f) }
+            LaunchedEffect(cueStartedAt, reduceMotion) {
+                if (!reduceMotion && cueStartedAt != null && SystemClock.elapsedRealtime() - cueStartedAt in 0L..850L) {
+                    glint.snapTo(0f)
+                    glint.animateTo(1f, tween(750))
+                } else glint.snapTo(1f)
+            }
             Box(Modifier.fillMaxWidth().auraBackdrop(accent).padding(vertical = 16.dp)) {
                 AuraPass(name, portrait, reduceMotion, silverDefault = true, finish = finish,
-                    capture = capture, onAssembled = { assembled = true; onCardReady() }, modifier = card.graphicsLayer {
+                    capture = capture, glint = { glint.value }, onAssembled = { assembled = true; onCardReady() }, modifier = card.graphicsLayer {
                         val progress = if (reduceMotion) 1f else reveal.value
                         scaleX = (.94f + .06f * progress) * (if (reduceMotion) 1f else audioAccent.value)
                         scaleY = scaleX
@@ -964,6 +979,8 @@ internal fun AuraPass(
     capture: androidx.compose.ui.graphics.layer.GraphicsLayer? = null,
     finish: MutableState<Boolean>? = null,
     onAssembled: (() -> Unit)? = null,
+    liveName: Boolean = false,
+    glint: (() -> Float)? = null,
     onOpen: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -973,6 +990,16 @@ internal fun AuraPass(
         if (name.isBlank() && onOpen == null) seed.map { .04f } else auraSamples(seed, taste)
     }
 
+    val interactive = liveName && !reduce
+    // Snapshot the last drawn levels when typing interrupts an earlier transition.
+    val currentBars = remember(interactive) { samples.toMutableList() }
+    val previousBars = remember(interactive, samples) { currentBars.toList() }
+    val morph = remember(interactive, samples) {
+        Animatable(if (interactive && previousBars != samples) 0f else 1f)
+    }
+    LaunchedEffect(morph) {
+        if (morph.value < 1f) morph.animateTo(1f, tween(210))
+    }
     val listener = if (name.isBlank() && onOpen == null) "—"
         else if (name.isBlank()) stringResource(R.string.pass_wordmark) else name.trim()
     val caption = stringResource(when {
@@ -1017,7 +1044,7 @@ internal fun AuraPass(
             }
         }) {
         // Record each static layer once. The timeline only updates its transform.
-        val layers: List<AuraLayer?> = if (settled) listOf(null) else AuraLayer.entries
+        val layers: List<AuraLayer?> = if (settled && !interactive) listOf(null) else AuraLayer.entries
         for (layer in layers) {
             Canvas(Modifier.matchParentSize().graphicsLayer {
                 val p = when (layer) {
@@ -1027,15 +1054,23 @@ internal fun AuraPass(
                     AuraLayer.SERIAL -> auraStage(assembly.value, .58f)
                     else -> 1f
                 }
-                alpha = p
+                val typing = if (interactive && layer == AuraLayer.NAME) 1f - morph.value else 0f
+                alpha = p * (1f - .14f * typing)
                 translationX = if (layer == AuraLayer.NAME) (p - 1f) * 24.dp.toPx() else 0f
-                translationY = (1f - p) * (if (layer == AuraLayer.PORTRAIT) -18.dp.toPx() else 10.dp.toPx())
+                translationY = (1f - p) * (if (layer == AuraLayer.PORTRAIT) -18.dp.toPx() else 10.dp.toPx()) + typing * 3.dp.toPx()
             }) {
                 drawIntoCanvas {
                     val c = it.nativeCanvas
                     c.save()
                     c.scale(size.width / SOUNDPRINT_CARD_WIDTH, size.height / SOUNDPRINT_CARD_HEIGHT)
-                    drawAuraPlate(c, context, listener, caption, detail, tagline, samples, silver, null, layer)
+                    val bars = if (interactive && layer == AuraLayer.WAVE) {
+                        val fraction = morph.value
+                        for (i in samples.indices) {
+                            currentBars[i] = soundprintInterpolatedLevel(previousBars[i], samples[i], fraction)
+                        }
+                        currentBars
+                    } else samples
+                    drawAuraPlate(c, context, listener, caption, detail, tagline, bars, silver, null, layer)
                     c.restore()
                 }
             }
@@ -1063,7 +1098,8 @@ internal fun AuraPass(
                 .clip(CircleShape),
         )
         if (!reduce && onOpen == null) Canvas(Modifier.matchParentSize()) {
-            val sweep = .5f - .72f * kotlin.math.cos(phase.value * 2f * PI).toFloat()
+            val beat = glint?.invoke() ?: 1f
+            val sweep = if (beat < 1f) beat * 1.6f - .3f else .5f - .72f * kotlin.math.cos(phase.value * 2f * PI).toFloat()
             val x = size.width * (sweep + reflection.floatValue / 60f)
             translate(left = x - 130f) {
                 drawRect(sheen, topLeft = Offset(-size.height, 0f),

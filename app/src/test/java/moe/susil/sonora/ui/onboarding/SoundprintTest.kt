@@ -6,6 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SoundprintTest {
+    @Test fun handwritingFinishesWithTheDot() {
+        val phases = (0..2090).map { readyInkPhase(it.toFloat()) }
+        assertTrue(phases.zipWithNext().all { (a, b) -> a <= b })
+        assertEquals(0f, phases.first(), 0f)
+        assertEquals(1f, phases[1450], 0f)
+        assertEquals(2f, phases[1900], 0f)
+        assertTrue(phases[2089] < 3f)
+        assertEquals(3f, phases.last(), 0f)
+    }
+
+
     @Test fun cardStagesSettleBeforeSharing() {
         for (start in listOf(0f, .1f, .25f, .4f, .58f)) {
             assertEquals(0f, auraStage(start, start), 0f)

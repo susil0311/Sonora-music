@@ -58,34 +58,48 @@ internal fun Modifier.setupSky(still: Boolean, finale: Boolean = false) = compos
     }
 }
 
+private const val INK_DURATION = 2090f
+
+internal fun readyInkPhase(ms: Float): Float = when {
+    ms < 1450f -> {
+        val t = ms.coerceAtLeast(0f) / 1450f
+        // Ease through each loop without stopping between letters.
+        t - .009f * kotlin.math.sin(t * 10f * kotlin.math.PI.toFloat())
+    }
+    ms < 1580f -> 1f
+    ms < 1900f -> 1f + (ms - 1580f) / 320f
+    ms < 1990f -> 2f
+    else -> 2f + ((ms - 1990f) / 100f).coerceAtMost(1f)
+}
+
 @Composable
 internal fun ReadyIntro(modifier: Modifier, still: Boolean, next: () -> Unit) {
-    var written by rememberSaveable { mutableStateOf(false) }
-    val ink = remember { Animatable(if (still || written) 3f else 0f) }
+    // Save elapsed writing time, including pen lifts, across recreation.
+    var elapsed by rememberSaveable { mutableFloatStateOf(if (still) INK_DURATION else 0f) }
     LaunchedEffect(still) {
-        if (still) ink.snapTo(3f)
-        else if (!written) {
-            ink.animateTo(1f, tween(1450, easing = LinearEasing))
-            kotlinx.coroutines.delay(130)
-            ink.animateTo(2f, tween(320))
-            kotlinx.coroutines.delay(90)
-            ink.animateTo(3f, tween(100))
-            kotlinx.coroutines.delay(2_000)
+        if (still) elapsed = INK_DURATION
+        else if (elapsed < INK_DURATION) {
+            androidx.compose.animation.core.animate(
+                initialValue = elapsed, targetValue = INK_DURATION,
+                animationSpec = tween((INK_DURATION - elapsed).toInt().coerceAtLeast(1), easing = LinearEasing),
+            ) { value, _ -> elapsed = value }
         }
-        written = true
     }
-    val revealed = written || still
+    val revealed by remember(still) { derivedStateOf { still || elapsed >= INK_DURATION } }
     val fade by animateFloatAsState(if (revealed) 1f else 0f, tween(if (still) 0 else 360), label = "Welcome")
     // Reserve space while writing so the lettering stays in place during the reveal.
-    val reveal = Modifier.graphicsLayer { alpha = fade }
+    val reveal = Modifier.graphicsLayer {
+        alpha = fade
+        translationY = (1f - fade) * 8.dp.toPx()
+    }
         .then(if (revealed) Modifier else Modifier.clearAndSetSemantics {})
-    Box(modifier.fillMaxSize().setupSky(still).safeDrawingPadding(), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(42.dp))
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                ReadyInk { ink.value }
+                ReadyInk { if (still) 3f else readyInkPhase(elapsed) }
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.setup_opening_line), color = Color.White,
                     style = editorialHeading(26, 33, FontWeight.SemiBold), textAlign = TextAlign.Center,
@@ -144,15 +158,29 @@ private fun ReadyInk(progress: () -> Float) {
         strokeWidth = 7f
     } }
     val segment = remember { Path() }
+    val tangent = remember { FloatArray(2) }
+    val question = stringResource(R.string.setup_ready_question)
     Canvas(Modifier.widthIn(max = 246.dp).fillMaxWidth().aspectRatio(266f / 116f)
-        .semantics { contentDescription = "Ready?" }) {
+        .semantics { contentDescription = question }) {
         val phase = progress()
         val canvas = drawContext.canvas.nativeCanvas
         val save = canvas.save()
         try {
             canvas.scale(size.width / 266f, size.height / 116f)
+            // A little more pressure on downstrokes. The same outline is used at rest.
+            val end = word.length * phase.coerceIn(0f, 1f)
+            var start = 0f
+            while (start < end) {
+                val stop = minOf(start + 8f, end)
+                word.getPosTan((start + stop) / 2f, null, tangent)
+                pen.strokeWidth = 6.6f + tangent[1] * .85f
+                segment.rewind()
+                word.getSegment(start, stop, segment, true)
+                canvas.drawPath(segment, pen)
+                start = stop
+            }
             segment.rewind()
-            word.getSegment(0f, word.length * phase.coerceIn(0f, 1f), segment, true)
+            pen.strokeWidth = 7f
             if (phase > 1f) {
                 hook.getSegment(0f, hook.length * (phase - 1f).coerceAtMost(1f), segment, true)
             }
