@@ -50,6 +50,13 @@ internal fun StudioDialog(close: () -> Unit) {
     val normalize by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
     val reverb by AppSettings.reverbEnabled.collectAsStateWithLifecycle()
     val room by AppSettings.reverbSettings.collectAsStateWithLifecycle()
+    var spotlight by remember { mutableStateOf<Scene?>(null) }
+    var fitting by remember { mutableStateOf(false) }
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val lightweight by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    LaunchedEffect(blocked) {
+        if (blocked) { spotlight = null; fitting = false }
+    }
     var status by remember { mutableStateOf("Loading…") }
     LaunchedEffect(context) {
         withContext(Dispatchers.IO) { SoundStudio.load(context) }
@@ -65,6 +72,16 @@ internal fun StudioDialog(close: () -> Unit) {
         onDispose { if (loaded) SoundStudio.change { it.copy(comparing = false) } }
     }
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        if (!blocked) {
+            spotlight?.let { scene ->
+                ProfileReveal(scene, reduced || lightweight, status) { spotlight = null }
+            }
+            if (fitting) HeadFit(s[Dial.HEAD], onDismiss = { fitting = false }) { width ->
+                SoundStudio.adjust(Dial.HEAD, width)
+                fitting = false
+                spotlight = Scene.BINAURAL
+            }
+        }
         Column(Modifier.fillMaxWidth().fillMaxHeight(.94f).padding(horizontal = 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Sound Studio", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
@@ -108,7 +125,10 @@ internal fun StudioDialog(close: () -> Unit) {
                                         val selected = s.scene == scene
                                         Surface(
                                             selected = selected,
-                                            onClick = { SoundStudio.change { it.copy(scene = scene) } },
+                                            onClick = {
+                                                SoundStudio.change { it.copy(scene = scene, comparing = false) }
+                                                spotlight = scene
+                                            },
                                             modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                                             shape = RoundedCornerShape(16.dp),
                                             color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
@@ -117,7 +137,13 @@ internal fun StudioDialog(close: () -> Unit) {
                                 }
                             }
                             Hint(s.scene.detail)
-                            if (s.scene == Scene.BINAURAL) Control(s, Dial.HEAD)
+                            if (s.scene == Scene.BINAURAL) {
+                                Control(s, Dial.HEAD)
+                                OutlinedButton(onClick = { fitting = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Fit to my head")
+                                }
+                                Hint("Optional front-camera estimate or manual width. Only the width is saved.")
+                            }
                         }
                     }
                     item {
