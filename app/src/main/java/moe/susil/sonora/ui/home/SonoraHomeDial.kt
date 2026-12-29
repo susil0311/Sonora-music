@@ -73,7 +73,13 @@ internal fun rememberSonoraHomeDial(
             it.song.videoId.matches(catalogVideoId) && it.song.localUri == null &&
                 rules.allows(it.song) && (!hideVideos || it.song.videoId in musicIds)
         }
-        (eligible.sortedByDescending { it.lastPlayedMs }.take(12) + eligible.take(SpeedDial.MAX_ITEMS))
+        val now = System.currentTimeMillis()
+        val ranked = eligible.sortedByDescending {
+            SpeedDial.listeningScore(it.plays, it.ms, (now - it.lastPlayedMs) / 86_400_000.0)
+        }
+        val rediscover = eligible.filter { it.plays >= 2 && now - it.lastPlayedMs >= 30L * 86_400_000 }
+            .maxByOrNull { it.plays }
+        (ranked.take(5) + listOfNotNull(rediscover) + ranked.take(SpeedDial.MAX_ITEMS))
             .distinctBy { it.song.videoId }.map { it.song.toDialShelfItem() }
     }
     val live = remember(shelves, recents, played, hidden, source, mood, signedIn, tasteKey, personalizedDial) {
@@ -89,8 +95,8 @@ internal fun rememberSonoraHomeDial(
     // This state lives outside the lazy list, so scrolling and starting music don't redeal cards.
     var previous by remember(profileKey, moodTitle, source, hideVideos, rules, tasteKey, personalizedDial) { mutableStateOf(emptyList<ShelfItem>()) }
     var refreshPending by remember(profileKey, moodTitle, source, hideVideos, rules, tasteKey, personalizedDial) { mutableStateOf(false) }
-    LaunchedEffect(live, pins, hidden, refreshing, settled) {
-        if (refreshing) {
+    LaunchedEffect(live, pins, hidden, refreshing, settled, stats) {
+        if (refreshing || (source == HomeDialSource.HISTORY && stats == null && !mood)) {
             refreshPending = true
         } else if (settled) {
             previous = SpeedDial.stableDeal(

@@ -110,6 +110,12 @@ private val ART_CORNER = MidnightTokens.thumbnailRadius
 /** Distance that makes a horizontal drag an intentional track change. */
 private val TRACK_SWIPE_THRESHOLD = 72.dp
 
+internal fun trackSwipeDirection(distanceDp: Float, velocityDp: Float, thresholdDp: Float): Int {
+    if (distanceDp * velocityDp < 0f && abs(velocityDp) >= 240f) return 0
+    if (abs(distanceDp) < thresholdDp && !(abs(distanceDp) >= 24f && abs(velocityDp) >= 720f)) return 0
+    return if (distanceDp < 0f) -1 else 1
+}
+
 /**
  * How much further a drag may go sideways than up and still be a pull. A
  * thumb swiping up from the bottom of the screen travels on an arc, and judged
@@ -200,10 +206,11 @@ internal fun Modifier.miniPlayerGestures(
     val scope = rememberCoroutineScope()
     // Read at draw only, in the layer below: a pull moves the bar without
     // recomposing it.
+    val shift = remember { mutableFloatStateOf(0f) }
     val lift = remember { mutableFloatStateOf(0f) }
     val settle = remember { arrayOfNulls<Job>(1) }
     return pointerInput(Unit) {
-        val trackThreshold = TRACK_SWIPE_THRESHOLD.toPx()
+        val maxThreshold = TRACK_SWIPE_THRESHOLD.toPx()
         val liftEase = PULL_LIFT_EASE.toPx()
         val maxVelocity = viewConfiguration.maximumFlingVelocity
         awaitEachGesture {
@@ -231,18 +238,30 @@ internal fun Modifier.miniPlayerGestures(
             val slopped = start ?: return@awaitEachGesture
 
             if (!vertical) {
+                val tracker = VelocityTracker()
+                tracker.addPointerInputChange(down)
+                tracker.addPointerInputChange(slopped)
+                val threshold = (size.width * .18f).coerceIn(44.dp.toPx(), maxThreshold)
                 var dragged = slopped.position.x - down.position.x
-                // Read before consuming: a consumed change reports no movement.
-                val finished = drag(pointer) { change ->
-                    dragged += change.positionChange().x
-                    change.consume()
+                val finished = try {
+                    drag(pointer) { change ->
+                        tracker.addPointerInputChange(change)
+                        dragged += change.positionChange().x
+                        if (!currentReduceMotion && !currentLocked) {
+                            shift.floatValue = dragged.coerceIn(-threshold, threshold) * .18f
+                        }
+                        change.consume()
+                    }
+                } finally {
+                    shift.floatValue = 0f
                 }
                 if (!finished) return@awaitEachGesture
-                val crossed = dragged <= -trackThreshold || dragged >= trackThreshold
+                val direction = trackSwipeDirection(dragged / density, tracker.calculateVelocity().x / density, threshold / density)
                 when {
-                    currentLocked -> if (crossed) currentOnBlocked()
-                    dragged <= -trackThreshold -> currentOnNext()
-                    dragged >= trackThreshold -> currentOnPrevious()
+                    direction == 0 -> Unit
+                    currentLocked -> currentOnBlocked()
+                    direction < 0 -> currentOnNext()
+                    else -> currentOnPrevious()
                 }
                 return@awaitEachGesture
             }
@@ -287,7 +306,7 @@ internal fun Modifier.miniPlayerGestures(
                 ) { value, _ -> lift.floatValue = value }
             }
         }
-    }.graphicsLayer { translationY = -lift.floatValue }
+    }.graphicsLayer { translationY = -lift.floatValue; translationX = shift.floatValue }
 }
 
 /**

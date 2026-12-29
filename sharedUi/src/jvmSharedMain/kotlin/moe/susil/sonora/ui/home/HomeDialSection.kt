@@ -93,7 +93,7 @@ fun HomeDialSection(
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
-    val capacity = data.rows.coerceIn(2, 4) * SpeedDial.COLUMNS
+    val capacity = (if (data.rows == 0) 3 else data.rows.coerceIn(2, 4)) * SpeedDial.COLUMNS
     Column(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         for (artistsPage in listOf(false, true)) {
@@ -122,7 +122,44 @@ fun HomeDialSection(
                     Text(emptyLabel, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
                 }
-                if (pages.isNotEmpty()) {
+                val renderCell: @Composable (DialCell, Modifier) -> Unit = { cell, tile ->
+                    when (cell) {
+                        is DialCell.Item -> key(cell.entry.item.dialId) {
+                            val entry = cell.entry
+                            DialTrackCard(
+                                entry = entry,
+                                artist = artistsPage,
+                                cachedPortrait = cachedPortrait, portraitLookup = portraitLookup,
+                                current = entry.item.videoId != null && entry.item.videoId == currentId,
+                                isPlaying = isPlaying,
+                                newBadgeLabel = newBadgeLabel,
+                                pinLabel = pinLabel, unpinLabel = unpinLabel,
+                                removeLabel = removeLabel, moreLabel = moreLabel,
+                                onClick = { onItemClick(entry.item) },
+                                onMore = { onItemMore(entry.item) },
+                                onPin = if (artistsPage || data.mood) null else ({ onTogglePin(entry.item.dialId) }),
+                                onRemove = { onRemove(entry.item.dialId) },
+                                modifier = tile,
+                            )
+                        }
+                        DialCell.History -> DialActionCard(historyLabel, Icons.Rounded.History, onHistory, tile, data.entries.take(4))
+                        DialCell.Surprise -> LuckyTile(surpriseLabel, data.luckyPool, onItemClick,
+                            reduceMotion, tile)
+                    }
+                }
+                if (data.rows == 0 && !artistsPage && pages.isNotEmpty()) {
+                    val columns = remember(pages) { pages.flatten().chunked(3) }
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val side = (maxWidth / 3.6f).coerceIn(64.dp, 144.dp)
+                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(columns.size) { index ->
+                                Column(Modifier.width(side), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    columns[index].forEach { renderCell(it, Modifier.fillMaxWidth()) }
+                                }
+                            }
+                        }
+                    }
+                } else if (pages.isNotEmpty()) {
                     // Separate pager state for artist/music pages; a shorter page never keeps an invalid index.
                     key(artistsPage, data.mood) {
                         val pager = rememberPagerState(pageCount = { pages.size })
@@ -135,31 +172,7 @@ fun HomeDialSection(
                             Column(verticalArrangement = Arrangement.spacedBy(if (tokens.isBrutalist) 11.dp else 5.dp)) {
                                 pages.getOrNull(page).orEmpty().chunked(SpeedDial.COLUMNS).forEach { row ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (tokens.isBrutalist) 11.dp else 5.dp)) {
-                                        row.forEach { cell ->
-                                            when (cell) {
-                                                is DialCell.Item -> key(cell.entry.item.dialId) {
-                                                    val entry = cell.entry
-                                                    DialTrackCard(
-                                                        entry = entry,
-                                                        artist = artistsPage,
-                                                        cachedPortrait = cachedPortrait, portraitLookup = portraitLookup,
-                                                        current = entry.item.videoId != null && entry.item.videoId == currentId,
-                                                        isPlaying = isPlaying,
-                                                        newBadgeLabel = newBadgeLabel,
-                                                        pinLabel = pinLabel, unpinLabel = unpinLabel,
-                                                        removeLabel = removeLabel, moreLabel = moreLabel,
-                                                        onClick = { onItemClick(entry.item) },
-                                                        onMore = { onItemMore(entry.item) },
-                                                        onPin = if (artistsPage || data.mood) null else ({ onTogglePin(entry.item.dialId) }),
-                                                        onRemove = { onRemove(entry.item.dialId) },
-                                                        modifier = Modifier.weight(1f),
-                                                    )
-                                                }
-                                                DialCell.History -> DialActionCard(historyLabel, Icons.Rounded.History, onHistory, Modifier.weight(1f), data.entries.take(4))
-                                                DialCell.Surprise -> LuckyTile(surpriseLabel, data.luckyPool, onItemClick,
-                                                    reduceMotion, Modifier.weight(1f))
-                                            }
-                                        }
+                                        row.forEach { cell -> renderCell(cell, Modifier.weight(1f)) }
                                         repeat(SpeedDial.COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
@@ -172,7 +185,11 @@ fun HomeDialSection(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 repeat(pages.size) { index ->
-                                    Box(Modifier.padding(horizontal = 3.dp).size(if (index == pager.currentPage) 8.dp else 5.dp)
+                                    val target = if (index == pager.currentPage) 18.dp else 6.dp
+                                    val width = if (reduceMotion) target else androidx.compose.animation.core.animateDpAsState(
+                                        targetValue = target, label = "dialPageWidth",
+                                    ).value
+                                    Box(Modifier.padding(horizontal = 3.dp).size(width, 6.dp)
                                         .background(if (index == pager.currentPage) colors.primary else colors.outlineVariant, CircleShape))
                                 }
                                 Text(pageLabel(pager.currentPage.coerceIn(0, pages.lastIndex) + 1, pages.size),

@@ -142,11 +142,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
     private val _home = MutableStateFlow<UiState<List<HomeShelf>>>(UiState.Loading)
+    private val snapshotStore = HomeSnapshot(app.cacheDir)
+    private val restoredHome = MutableStateFlow<List<HomeShelf>>(emptyList())
+    private val visibleHome = combine(_home, restoredHome) { live, cached ->
+        if (cached.isEmpty()) live else {
+            val fresh = (live as? UiState.Success)?.data.orEmpty()
+            val titles = fresh.mapTo(hashSetOf()) { it.title.trim().lowercase(Locale.ROOT) }
+            UiState.Success(fresh + cached.filterNot { it.title.trim().lowercase(Locale.ROOT) in titles })
+        }
+    }
     private val tasteHome = MutableStateFlow<TasteHome?>(null)
     private fun currentMusicTaste() =
         if (AppSettings.onboardingComplete.value) MusicTastePreferences.state.value else MusicTaste()
     val home: StateFlow<UiState<List<HomeShelf>>> = combine(
-        _home, tasteHome, MusicTastePreferences.state, _signedIn, AppSettings.onboardingComplete,
+        visibleHome, tasteHome, MusicTastePreferences.state, _signedIn, AppSettings.onboardingComplete,
     ) { base, seed, taste, signedIn, complete ->
         mergeTasteHome(base, seed, if (complete) taste else MusicTaste(), signedIn,
             app.getString(R.string.taste_home_title), ::isSpeedDialSource)
@@ -2237,10 +2246,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun homeOwner(identity: String?): String? = when {
+        identity != null -> "profile:$identity"
+        _signedIn.value || _activeAccountId.value != null -> null
+        else -> "guest"
+    }
+
+    private fun rememberHomePage(identity: String?, shelves: List<HomeShelf>) {
+        if (shelves.isEmpty()) return
+        restoredHome.value = emptyList()
+        val owner = homeOwner(identity) ?: return
+        viewModelScope.launch(Dispatchers.IO) { snapshotStore.write(owner, shelves) }
+    }
+
     fun loadHome() {
         val identity = listenerKey()
         val generation = homeLoadGeneration.incrementAndGet()
         cancelHomeRequests()
+        restoredHome.value = emptyList()
         _home.value = UiState.Loading
         _homeChips.value = emptyList()
         homeContinuation = null
@@ -2258,6 +2281,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             loadTopPicks(identity, rebuild = false)
         }
         homeInitialJob = viewModelScope.launch {
+            val owner = homeOwner(identity)
+            if (owner != null) {
+                val cached = withContext(Dispatchers.IO) { snapshotStore.read(owner) }
+                if (!isCurrentHomeLoad(identity, generation)) return@launch
+                if (owner == homeOwner(identity)) restoredHome.value = cached
+            }
             launch {
                 try {
                     YtMusicRepository.home()
@@ -2266,6 +2295,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             homeContinuation = feed.continuation
                             _homeChips.value = feed.chips
                             publishHomeShelves(feed.shelves)
+                            rememberHomePage(identity, feed.shelves)
                         }
                         .onFailure { failure ->
                             if (isCurrentHomeLoad(identity, generation) && _home.value !is UiState.Success) {
@@ -2455,7 +2485,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Keep discovery requests bounded so they don't crowd the core feed or playback. */
     private suspend fun loadHomeSupplements(identity: String?, generation: Long) = coroutineScope {
-        val permits = Semaphore(if (AppSettings.runtimeResourcePressure.value) 1 else 2)
+        val permits = Semaphore(if (AppSettings.lightweightMotion.value || AppSettings.runtimeResourcePressure.value) 1 else 2)
         YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
             launch {
                 try {
@@ -2523,6 +2553,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val shelves = feed.shelves.withoutRepeatsOf(emptyList())
                 .filter { homeSeenTitles.add(it.title.trim().lowercase(Locale.ROOT)) }
             if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves)
+            rememberHomePage(identity, shelves)
             // Refreshing the core page must not permanently remove its
             // supplementary discovery shelves. They refill progressively.
             launch { loadHomeSupplements(identity, generation) }
@@ -3221,7 +3252,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // search by the listener's history, and an anonymous one is
                 // what filled results with songs the user never plays.
                 val identity = listenerKey()
-                val result = YtMusicRepository.searchPage(request.query, request.filter, anonymous = false)
+                val primary = YtMusicRepository.searchPage(request.query, request.filter, anonymous = false)
+                val result = if (request.filter != SearchFilter.ALL) primary else primary.map { page ->
+                    val tracks = page.rows.filterIsInstance<SearchResult.Track>()
+                    val sparse = tracks.size < 4
+                    val targeted = wantsVideos(request.query) && tracks.count { it.song.isVideo } < 3
+                    val extra = if (sparse || targeted) {
+                        withTimeoutOrNull(if (tracks.isEmpty()) 2000L else 850L) {
+                            YtMusicRepository.searchPage(request.query, SearchFilter.VIDEOS, anonymous = true)
+                                .getOrNull()?.rows
+                        }.orEmpty()
+                    } else emptyList()
+                    page.copy(rows = discoveryRows(request.query, page.rows, extra))
+                }
                 // A search that has been superseded shouldn't land on screen,
                 // whether it succeeded or failed.
                 if (request.requestId != newestRequestId.get() || identity != listenerKey()) return@collectLatest
@@ -3438,7 +3481,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // media connection even when a YouTube URL was ready. The player races
         // enabled sources on tap, and can still upgrade while audio plays.
         if (DirectSourceGate.isActive() || SourceRegistry.parseTrackKey(song.videoId) != null ||
-            AppSettings.runtimeResourcePressure.value) return
+            AppSettings.runtimeResourcePressure.value || AppSettings.meteredConnection.value == true) return
         searchWarmJob?.cancel()
         searchWarmJob = viewModelScope.launch {
             // An actual tap is free to start resolution immediately; the

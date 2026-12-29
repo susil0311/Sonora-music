@@ -1569,9 +1569,9 @@ fun SettingsScreen(
                 row(dialSizeTitle, "speed dial", "grid", "rows") {
                     SettingsRow(icon = SfIcons.Apps, title = dialSizeTitle)
                     SegmentedControl(
-                        options = listOf("2", "3", "4"),
-                        selectedIndex = homeDialRows - 2,
-                        onSelect = { AppSettings.setHomeDialRows(it + 2) },
+                        options = listOf("2", "3", "4", stringResource(R.string.home_dial_scroll_mode)),
+                            selectedIndex = if (homeDialRows == 0) 3 else homeDialRows - 2,
+                            onSelect = { AppSettings.setHomeDialRows(if (it == 3) 0 else it + 2) },
                         modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                     )
                 }

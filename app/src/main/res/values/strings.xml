@@ -2072,4 +2072,5 @@
     <string name="party_room_listening">Listening with friends</string>
     <string name="party_room_slow_connection">Slow connection</string>
     <string name="party_room_connected">Connected</string>
+    <string name="home_dial_scroll_mode">Scroll</string>
 </resources>

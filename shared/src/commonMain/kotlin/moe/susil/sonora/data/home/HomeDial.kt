@@ -48,6 +48,19 @@ object SpeedDial {
     }
     private const val OTHER = 4
 
+    fun listeningScore(plays: Int, listenedMs: Long, ageDays: Double): Double {
+        val engagement = (listenedMs / (plays.coerceAtLeast(1) * 120000.0)).coerceIn(0.2, 1.0)
+        return (1.0 + plays) * engagement / (1.0 + ageDays.coerceAtLeast(0.0) / 30.0)
+    }
+
+    fun diversify(items: List<ShelfItem>): List<ShelfItem> {
+        val artists = mutableSetOf<String>()
+        val (first, _) = items.partition {
+            it.subtitle.isBlank() || artists.add(it.subtitle.trim().lowercase())
+        }
+        return first.take(9) + (items - first.take(9).toSet())
+    }
+
     fun pool(
         shelves: List<HomeShelf>,
         recents: List<ShelfItem> = emptyList(),
@@ -57,7 +70,7 @@ object SpeedDial {
         mostPlayed: List<ShelfItem> = emptyList(),
     ): List<ShelfItem> {
         fun ranked(rank: Int) = shelves.filter { shelfRank(it.title) == rank }.flatMap { it.items }
-        val listening = recents + mostPlayed
+        val listening = if (source == HomeDialSource.HISTORY) diversify((mostPlayed + recents).distinctBy { it.dialId }) else recents + mostPlayed
         val items = if (source == HomeDialSource.HISTORY) listening else
             ranked(0) + ranked(1) + listening + ranked(2) + ranked(3) +
                 shelves.filter { shelfRank(it.title) == OTHER }.flatMap { it.items }

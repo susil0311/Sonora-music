@@ -181,8 +181,8 @@ object MusicVideoEngine {
     /** What the loaded stream was asked for, so a failed high one can step down once. */
     private var loadedCap = 0
 
-    /** Videos whose held height wouldn't decode here, played at [AUTO_HEIGHT] instead. */
-    private val stepDown = HashSet<String>()
+    /** Temporary per-track decode fallback. Never overwrite the listener's quality choice. */
+    private val stepDown = mutableMapOf<String, Int>()
 
     private val _playing = MutableStateFlow(false)
 
@@ -252,7 +252,15 @@ object MusicVideoEngine {
             }
             // Above 1080p YouTube serves VP9 and AV1, which not every phone
             // decodes: one more try on the H.264 ladder before giving up.
-            if (loadedCap > AUTO_HEIGHT && stepDown.add(id)) {
+            val failedHeight = minOf(loadedCap, _quality.value.activeHeight?.takeIf { it > 0 } ?: loadedCap)
+                val lower = when {
+                    failedHeight > AUTO_HEIGHT -> AUTO_HEIGHT
+                    failedHeight > 720 -> 720
+                    failedHeight > METERED_HEIGHT -> METERED_HEIGHT
+                    else -> null
+                }
+                if (lower != null && lower < loadedCap && !isRefusal(error)) {
+                    stepDown[id] = lower
                 load(id)
                 return
             }
@@ -374,9 +382,13 @@ object MusicVideoEngine {
     /** The height asked for: the held one, else what Auto opens at for this connection. */
     private fun capFor(videoId: String): Int {
         val metered = AppSettings.meteredConnection.value == true
-        val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
-        val held = _quality.value.held ?: return auto
-        return if (videoId in stepDown) minOf(held, AUTO_HEIGHT) else held
+        val auto = when {
+            metered || AppSettings.runtimeResourcePressure.value -> METERED_HEIGHT
+            AppSettings.lightweightMotion.value -> 720
+            else -> AUTO_HEIGHT
+        }
+        val requested = _quality.value.held ?: auto
+        return minOf(requested, stepDown[videoId] ?: Int.MAX_VALUE)
     }
 
     /** A refusal from googlevideo itself, as opposed to a decoder or network failure. */
@@ -511,6 +523,7 @@ object MusicVideoEngine {
         loadedId = videoId
         val cap = capFor(videoId)
         loadedCap = cap
+        _quality.value = _quality.value.copy(activeHeight = null)
         loadJob = scope.launch {
             val stream = try {
                 cachedStream(videoId, cap)

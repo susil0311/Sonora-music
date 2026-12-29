@@ -1,7 +1,7 @@
 name: Verify Sonora mobile
 on:
   push:
-    branches: [feat/sonora-sound-studio, feat/stability-and-experience]
+    branches: [feat/sonora-sound-studio, feat/stability-and-experience, feat/discovery-and-quick-dial]
 permissions:
   contents: read
 concurrency:

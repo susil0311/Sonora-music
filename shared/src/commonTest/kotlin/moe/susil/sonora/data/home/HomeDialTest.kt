@@ -7,6 +7,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class HomeDialTest {
+    @Test fun listeningDecaysAndRepeatsKeepTheirRelativeOrder() {
+        val fresh = SpeedDial.listeningScore(5, 600000, 0.0)
+        assertEquals(fresh / 2, SpeedDial.listeningScore(5, 600000, 30.0))
+        assertTrue(fresh > SpeedDial.listeningScore(5, 5000, 0.0))
+        val items = listOf("A", "A", "B").mapIndexed { i, artist -> ShelfItem("$i", artist, null, "$i", null) }
+        assertEquals(listOf("0", "2", "1"), SpeedDial.diversify(items).map { it.title })
+    }
+
 
     @Test
     fun ranksPinsFirstAndExcludesHiddenItems() {

@@ -398,7 +398,7 @@ object YtMusicRepository {
         call("search:${filter.name}") {
             InnertubeParser.parseSearchPage(
                 Innertube.search(query, filter.params, anonymous),
-                includeVideos = filter == SearchFilter.VIDEOS,
+                includeVideos = filter == SearchFilter.VIDEOS, mixed = filter == SearchFilter.ALL,
             ).let { page ->
                 SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
             }
@@ -408,7 +408,7 @@ object YtMusicRepository {
     suspend fun searchContinuation(token: String, filter: SearchFilter): Result<SearchPage> = call("search:continuation") {
         InnertubeParser.parseSearchPage(
             Innertube.searchContinuation(token),
-            includeVideos = filter == SearchFilter.VIDEOS,
+            includeVideos = filter == SearchFilter.VIDEOS, mixed = filter == SearchFilter.ALL,
         ).let { page ->
             SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
         }
@@ -476,7 +476,7 @@ object YtMusicRepository {
     /** Only call when the shared suggestion response did not contain media cards. */
     suspend fun searchTypeaheadFallback(input: String): Result<SearchPage> =
         call("typeahead-fallback") {
-            InnertubeParser.parseSearchPage(Innertube.searchTypeahead(input), includeVideos = false)
+            InnertubeParser.parseSearchPage(Innertube.searchTypeahead(input), mixed = true)
                 .let { SearchPage(it.rows.distinctBy { row -> row.identityKey() }, it.continuation) }
         }
 
@@ -487,7 +487,7 @@ object YtMusicRepository {
             if (cards.isNotEmpty()) return@call SearchPage(cards, continuation = null)
             InnertubeParser.parseSearchPage(
                 Innertube.searchTypeahead(input),
-                includeVideos = false,
+                mixed = true,
             ).let { page ->
                 SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
             }
