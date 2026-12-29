@@ -49,7 +49,7 @@ internal fun ReadyIntro(modifier: Modifier, still: Boolean, next: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 ReadyInk { ink.value }
                 Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.setup_sonora_welcome), color = Color.White, fontSize = 29.sp, lineHeight = 36.sp,
+                Text(stringResource(R.string.setup_opening_line), color = Color.White, fontSize = 21.sp, lineHeight = 28.sp,
                     fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { heading() })
             }
@@ -61,7 +61,7 @@ internal fun ReadyIntro(modifier: Modifier, still: Boolean, next: () -> Unit) {
     }
 }
 
-// Separate pen lifts keep the cross strokes and punctuation in writing order.
+// Separate pen lifts keep the cross strokes in writing order.
 @Composable private fun ReadyInk(progress: () -> Float) {
     val strokes = remember {
         listOf(
@@ -90,11 +90,6 @@ internal fun ReadyIntro(modifier: Modifier, still: Boolean, next: () -> Unit) {
                 moveTo(219f,60f); cubicTo(231f,63f,207f,111f,229f,91f)
                 quadTo(242f,80f,253f,62f); quadTo(228f,112f,218f,137f)
             },
-            Path().apply {
-                moveTo(285f,35f); cubicTo(275f,9f,324f,-1f,315f,25f)
-                cubicTo(308f,42f,284f,46f,281f,75f)
-            },
-            Path().apply { moveTo(278f,95f); lineTo(274f,99f) }
         ).map { PathMeasure(it, false) }
     }
     val total = remember(strokes) { strokes.sumOf { it.length.toDouble() }.toFloat() }
@@ -106,13 +101,13 @@ internal fun ReadyIntro(modifier: Modifier, still: Boolean, next: () -> Unit) {
         strokeWidth = 7.4f
     } }
     val segment = remember { Path() }
-    Canvas(Modifier.widthIn(max = 170.dp).fillMaxWidth().aspectRatio(326f/148f)
-        .semantics { contentDescription = "Ready?" }) {
+    Canvas(Modifier.widthIn(max = 170.dp).fillMaxWidth().aspectRatio(266f/148f)
+        .semantics { contentDescription = "Ready" }) {
         var distance = total * progress()
         val canvas = drawContext.canvas.nativeCanvas
         val save = canvas.save()
         try {
-            canvas.scale(size.width / 326f, size.height / 148f)
+            canvas.scale(size.width / 266f, size.height / 148f)
             for (stroke in strokes) {
                 if (distance <= 0f) break
                 segment.rewind()

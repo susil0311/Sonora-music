@@ -1,9 +1,9 @@
 <resources>
-    <string name="setup_sonora_welcome">Welcome to Sonora</string>
+    <string name="setup_opening_line">Let’s find your sound.</string>
     <string name="setup_identity_heading">Your identity</string>
     <string name="setup_identity_caption">Type your name to see your Aura take shape. Pick a finish and add a photo if you like.</string>
     <string name="setup_aura_ready">YOUR SONORA AURA</string>
-    <string name="setup_listener_ready">You’re ready, %1$s.</string>
+    <string name="setup_listener_ready">Welcome to Sonora, %1$s!</string>
     <string name="setup_intro_artists">You picked %1$s. Who will be your most played by the end of the month?</string>
     <string name="setup_intro_languages">You picked %1$s. Let’s see which songs you keep coming back to.</string>
     <string name="setup_intro_fresh">Your Aura starts with your name. Every favourite you choose gives it a new shape.</string>
