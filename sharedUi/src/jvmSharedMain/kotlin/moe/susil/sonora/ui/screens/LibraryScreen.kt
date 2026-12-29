@@ -327,8 +327,8 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
     val dark = colors.background.luminance() < 0.5f
     val haptics = rememberHaptics()
     val useBento = links.size >= 4
-    val bentoLinks = if (useBento) links.take(4) else emptyList()
-    val listLinks = if (useBento) links.drop(4) else links
+    val bentoLinks = remember(links) { if (useBento) links.take(4) else emptyList() }
+    val listLinks = remember(links) { if (useBento) links.drop(4) else links }
 
     Column(
         modifier = Modifier
@@ -346,7 +346,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                     else -> 1
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    bentoLinks.chunked(columns).forEachIndexed { rowIndex, row ->
+                    remember(bentoLinks, columns) { bentoLinks.chunked(columns) }.forEachIndexed { rowIndex, row ->
                         Row(
                             modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),

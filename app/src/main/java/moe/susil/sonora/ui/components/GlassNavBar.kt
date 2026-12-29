@@ -396,6 +396,7 @@ private fun GlassNowPlaying(
         modifier = Modifier
             // Outside the press scale, which it lifts along with everything else.
             .miniPlayerGestures(
+                reduceMotion = reduceAnimation || lightweightMotion || !animationsActive,
                 pull = pull,
                 onNext = {
                     haptics.play(Haptic.SkipNext)

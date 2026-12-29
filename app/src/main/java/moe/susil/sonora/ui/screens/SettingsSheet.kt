@@ -348,7 +348,8 @@ fun SettingsScreen(
     val lockScreenTallArtwork by AppSettings.lockScreenTallArtwork.collectForSettings(section == SettingsCategory.LOCK_SCREEN || searchingAllSettings)
     val lockScreenQuickActions by AppSettings.lockScreenQuickActions.collectForSettings(section == SettingsCategory.LOCK_SCREEN || searchingAllSettings)
     val lockScreenKeepAwake by AppSettings.lockScreenKeepAwake.collectForSettings(section == SettingsCategory.LOCK_SCREEN || searchingAllSettings)
-    val reduceAnimation by AppSettings.reduceAnimation.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val lightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val disableBlendEffects by AppSettings.disableBlendEffects.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
     val liquidGlass by AppSettings.liquidGlass.collectForSettings(section == SettingsCategory.APPEARANCE || searchingAllSettings)
@@ -632,7 +633,8 @@ fun SettingsScreen(
         }
     }
 
-    Column(
+    SettingsMotionColumn(
+        quiet = reduceAnimation || lightMotion,
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(scrollState)
@@ -850,12 +852,10 @@ fun SettingsScreen(
                 val soundprintSubtitle = stringResource(R.string.soundprint_card_settings_subtitle)
                 row(soundprintTitle, soundprintSubtitle, "aura", "echo", "soundprint", "share", "identity", "listening mix") {
                     if (!searching && section == null && nickname.isNotBlank()) {
-                        val quiet by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-                        val light by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
                         moe.susil.sonora.ui.onboarding.AuraPass(
                             name = nickname,
                             portrait = moe.susil.sonora.ui.onboarding.rememberSetupPortrait().value,
-                            reduce = quiet || light,
+                            reduce = reduceAnimation || lightMotion,
                             silverDefault = false, modifier = Modifier.padding(12.dp),
                             onOpen = { showingSoundprint = true },
                         )
@@ -3939,9 +3939,7 @@ internal fun SettingsRow(
     val rowAction = if (onClick == null) Modifier else {
         val source = remember { MutableInteractionSource() }
         val pressed by source.collectIsPressedAsState()
-        val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-        val light by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
-        val feedback = if (reduced || light || !enabled) Modifier else {
+        val feedback = if (!enabled || quietSettingsMotion()) Modifier else {
             val scale by animateFloatAsState(if (pressed) .985f else 1f,
                 animationSpec = tween(if (pressed) 85 else 155), label = "Settings press")
             Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
@@ -4072,6 +4070,30 @@ internal fun SettingsRow(
  * Set per row by [SearchableSettingsGroup], which knows which rows are divided.
  */
 private val LocalSubRowStandalone = staticCompositionLocalOf { false }
+
+// Share the two motion subscriptions across the entire settings list. Rows
+// embedded elsewhere (such as the equalizer) still follow the same policy.
+private val LocalQuietSettings = androidx.compose.runtime.compositionLocalOf<Boolean?> { null }
+
+@Composable
+private fun SettingsMotionColumn(
+    quiet: Boolean,
+    modifier: Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    CompositionLocalProvider(LocalQuietSettings provides quiet) {
+        Column(modifier = modifier, content = content)
+    }
+}
+
+@Composable
+private fun quietSettingsMotion(): Boolean {
+    val shared = LocalQuietSettings.current
+    if (shared != null) return shared
+    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val light by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    return reduced || light
+}
 
 /**
  * A toggle that reads as part of the option above it rather than a setting

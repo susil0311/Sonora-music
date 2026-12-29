@@ -195,6 +195,7 @@ interface MiniPlayerPull {
  */
 @Composable
 internal fun Modifier.miniPlayerGestures(
+    reduceMotion: Boolean,
     pull: MiniPlayerPull?,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -205,9 +206,7 @@ internal fun Modifier.miniPlayerGestures(
     // Playback state updates can recompose the bar while a finger is down.
     // Keep the gesture coroutine alive through those updates while still
     // dispatching to the latest controller callbacks when the drag finishes.
-    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val lightweightMotion by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
-    val currentReduceMotion by rememberUpdatedState(reduceAnimation || lightweightMotion)
+    val currentReduceMotion by rememberUpdatedState(reduceMotion)
     val currentPull by rememberUpdatedState(pull)
     val currentOnNext by rememberUpdatedState(onNext)
     val currentOnPrevious by rememberUpdatedState(onPrevious)
@@ -418,6 +417,7 @@ fun MiniPlayer(
             .padding(horizontal = BAR_GUTTER)
             // Ahead of the surface, so a pull lifts the whole of it, frost and all.
             .miniPlayerGestures(
+                reduceMotion = reduceAnimation || lightweightMotion || !animationsActive,
                 pull = pull,
                 onNext = {
                     haptics.play(Haptic.SkipNext)

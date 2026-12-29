@@ -325,6 +325,10 @@ fun SearchScreen(
     val reduceMotion by AppUi.reduceMotion.collectAsStateWithLifecycle()
     val lightweight by moe.susil.sonora.ui.player.PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     val reduced = reduceMotion || lightweight
+    // Partition once per history change, preserving rank within each section.
+    val recentGroups = remember(history) {
+        history.partition { it.entityType == EntityType.ARTIST || it.entityType == EntityType.ALBUM }
+    }
     val suggestionFeedback = rememberHaptics()
     // Only a deliberate drag dismisses the keyboard; resetting or restoring
     // the list position on a query change must not steal typing focus.
@@ -498,7 +502,8 @@ fun SearchScreen(
                         item(key = "search:idle-empty") { SearchPrompt(voiceText(VoiceLine.SEARCH_EMPTY, stringResource(Res.string.search_empty))) }
                     } else {
                         recentSearches(
-                            history = history,
+                            shortcuts = recentGroups.first,
+                            rows = recentGroups.second,
                             reduced = reduced,
                             currentSong = currentSong,
                             isPlaying = isPlaying,
@@ -581,7 +586,7 @@ fun SearchScreen(
                         if (filter == SearchFilter.ALL &&
                             (section.titleRes == Res.string.artists || section.titleRes == Res.string.albums)) {
                             item(key = "search:shelf:$sectionIndex:$query") {
-                                SearchShelf(section.rows.filterIsInstance<SearchResult.Browse>().map { it.item },
+                                SearchShelf(remember(section.rows) { section.rows.filterIsInstance<SearchResult.Browse>().map { it.item } },
                                     onBrowseClick, onBrowseLongPress)
                             }
                             return@forEachIndexed
@@ -658,11 +663,12 @@ private fun SearchShelf(
     onRemove: ((BrowseItem) -> Unit)? = null,
 ) {
     val tokens = LocalDesignTokens.current
+    val uniqueEntries = remember(entries) { entries.distinctBy { it.type to it.browseId } }
     LazyRow(
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        items(entries.distinctBy { it.type to it.browseId }, key = { "${it.type}:${it.browseId}" }) { entry ->
+        items(uniqueEntries, key = { "${it.type}:${it.browseId}" }) { entry ->
             val artist = entry.type == BrowseType.ARTIST
             val shape = if (artist) CircleShape else if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(16.dp)
             Column(Modifier.width(104.dp)
@@ -1236,7 +1242,8 @@ private fun TypeaheadSongRow(
  */
 private fun LazyListScope.recentSearches(
     reduced: Boolean,
-    history: List<SearchHistoryEntity>,
+    shortcuts: List<SearchHistoryEntity>,
+    rows: List<SearchHistoryEntity>,
     currentSong: Song?,
     isPlaying: Boolean,
     onClick: (SearchHistoryEntity) -> Unit,
@@ -1273,18 +1280,19 @@ private fun LazyListScope.recentSearches(
             }
         }
     }
-    val shortcuts = history.filter { it.entityType == EntityType.ARTIST || it.entityType == EntityType.ALBUM }
     if (shortcuts.isNotEmpty()) {
         item(key = "recent:shortcuts") {
-            val entries = shortcuts.map {
-                BrowseItem(it.id, it.title, it.subtitle, it.artworkUrl,
-                    if (it.entityType == EntityType.ARTIST) BrowseType.ARTIST else BrowseType.ALBUM)
+            val entries = remember(shortcuts) {
+                shortcuts.map {
+                    BrowseItem(it.id, it.title, it.subtitle, it.artworkUrl,
+                        if (it.entityType == EntityType.ARTIST) BrowseType.ARTIST else BrowseType.ALBUM)
+                }
             }
             fun entity(item: BrowseItem) = shortcuts[entries.indexOf(item)]
             SearchShelf(entries, onOpen = { onClick(entity(it)) }, onRemove = { onRemove(entity(it)) })
         }
     }
-    items(history.filterNot { it in shortcuts }, key = { "recent:${it.entityType}:${it.id}" }) { entity ->
+    items(rows, key = { "recent:${it.entityType}:${it.id}" }) { entity ->
         // A recent track gets the same menu and swipe as a result row, so it can
         // be queued without interrupting what's playing. The ids an old build
         // saved as raw queries ("q:…") have no track behind them.

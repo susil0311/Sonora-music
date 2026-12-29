@@ -424,6 +424,7 @@ fun FloatingBottomBar(
                     tab = tab,
                     selected = index == selectedIndex,
                     glassSpec = glassSpec,
+                    reduced = reduceAnimation,
                     selectedTint = brutalistSelectedTint ?: adaptiveTint ?: MaterialTheme.colorScheme.onSecondaryContainer,
                     unselectedTint = adaptiveTint?.copy(alpha = 0.78f),
                     onClick = { onTabSelected(index) },
@@ -440,6 +441,7 @@ private fun BottomBarItem(
     tab: BottomTab,
     selected: Boolean,
     glassSpec: AnimationSpec<Float>,
+    reduced: Boolean,
     onClick: () -> Unit,
     onActiveTabTap: () -> Unit,
     modifier: Modifier = Modifier,
@@ -452,7 +454,6 @@ private fun BottomBarItem(
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val tabInteraction = remember { MutableInteractionSource() }
     val pressed by tabInteraction.collectIsPressedAsState()
-    val reduced by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val scale by animateFloatAsState(
         targetValue = when {
             pressed && !reduced -> .91f

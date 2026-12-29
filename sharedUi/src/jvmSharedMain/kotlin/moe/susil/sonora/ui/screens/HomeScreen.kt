@@ -72,6 +72,7 @@ import androidx.compose.runtime.setValue
 import kotlin.random.Random
 import moe.susil.sonora.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -252,18 +253,18 @@ fun HomeScreen(
 ) {
     // Keep the fade outside the lazy item so scrolling back doesn't replay it.
     val reduceMotion by AppUi.reduceMotion.collectAsStateWithLifecycle()
+    val lightMotion by moe.susil.sonora.ui.player.PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     val holiday = remember { isHolidaySeason() }
     var snowBurst by remember { mutableIntStateOf(0) }
-    LaunchedEffect(artworkMotion, reduceMotion) {
-        if (!artworkMotion || reduceMotion) snowBurst = 0
+    LaunchedEffect(artworkMotion, reduceMotion, lightMotion) {
+        if (!artworkMotion || reduceMotion || lightMotion) snowBurst = 0
     }
     val capTap = onSantaCapTap?.takeIf { holiday }?.let { tap ->
         {
-            if (artworkMotion && !reduceMotion) snowBurst++
+            if (artworkMotion && !reduceMotion && !lightMotion) snowBurst++
             tap()
         }
     }
-    val lightMotion by moe.susil.sonora.ui.player.PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
     val moveGreeting = animateGreeting && !reduceMotion && !lightMotion
     val greetingMotionMs = moe.susil.sonora.ui.theme.LocalDesignTokens.current.standardMotionMs
     val greetingAlpha = remember { Animatable(if (moveGreeting) 0f else 1f) }
@@ -296,7 +297,7 @@ fun HomeScreen(
     val feedReady = state !is UiState.Loading
     CompositionLocalProvider(
         LocalHomeDisplay provides displayFlags,
-        LocalArtworkMotion provides (artworkMotion && feedReady),
+        LocalArtworkMotion provides (artworkMotion && feedReady && !lightMotion && !reduceMotion),
         LocalArtworkImages provides feedReady,
     ) {
     // The loops also hold still while the feed is being scrolled — see
@@ -308,7 +309,7 @@ fun HomeScreen(
     val ambientDark = ambientScheme.background.luminance() < 0.5f
     // Flat themes never render the ambient glow. Avoid even scheduling palette
     // extraction (including a new decode when the playing track changes).
-    val ambientArtwork = if (title != null && !homeTokens.disableBlur) {
+    val ambientArtwork = if (title != null && feedReady && !lightMotion && !homeTokens.disableBlur) {
         val firstCover = remember(rowPlan) {
             rowPlan.byKey.values.asSequence().flatMap { it.items.asSequence() }
                 .mapNotNull { it.thumbnailUrl }.firstOrNull { it.isNotBlank() }
@@ -322,7 +323,7 @@ fun HomeScreen(
     Box(
         modifier.drawWithCache {
             // Cache the gradient brushes across scroll frames.
-            val enabled = title != null && !homeTokens.disableBlur && size.width > 0f
+            val enabled = title != null && feedReady && !lightMotion && !homeTokens.disableBlur && size.width > 0f
             val primary = if (enabled) Brush.radialGradient(
                 colors = listOf((if (ambientArtwork.alpha == 0f) ambientBrand else ambientArtwork).copy(alpha = glowAlphaPrimary), Color.Transparent),
                 center = Offset(size.width * 0.16f, size.width * 0.08f),
@@ -337,7 +338,7 @@ fun HomeScreen(
                 // Read the scroll offset only during drawing. No feed recomposition per pixel.
                 if (primary != null && secondary != null) {
                     val strength = when {
-                        reduceMotion || lightMotion -> 1f
+                        reduceMotion -> 1f
                         listState.firstVisibleItemIndex > 0 -> 0f
                         else -> {
                             val header = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0
@@ -470,7 +471,7 @@ fun HomeScreen(
                         currentSong = currentSong,
                         isPlaying = isPlaying,
                         fadeMs = homeTokens.quickMotionMs,
-                        reduceMotion = reduceMotion,
+                        reduceMotion = reduceMotion || lightMotion,
                     )
                     if (pageFailed) item(key = "page-failure") {
                             MessageState(stringResource(Res.string.hq_failed), actionLabel = stringResource(Res.string.retry), onAction = retryPage)
@@ -483,7 +484,7 @@ fun HomeScreen(
         }
     }
     // Over the feed; draws only, so taps and scrolls pass through it.
-    if (artworkMotion && !reduceMotion) Snowfall(snowBurst)
+    if (artworkMotion && !reduceMotion && !lightMotion) Snowfall(snowBurst)
     }
 
     }
@@ -524,10 +525,10 @@ private fun HomeChipRow(
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(CHIP_SPACING),
     ) {
-        items(chips, key = { it.title }) { chip ->
+        itemsIndexed(chips, key = { _, chip -> chip.title }) { index, chip ->
             HomeChipItem(
                 title = chip.title,
-                index = chips.indexOf(chip),
+                index = index,
                 selected = chip == selected,
                 onClick = {
                     haptics.play(Haptic.Select)

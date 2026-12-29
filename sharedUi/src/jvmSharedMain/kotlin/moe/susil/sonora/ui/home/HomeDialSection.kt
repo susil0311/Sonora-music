@@ -89,7 +89,7 @@ fun HomeDialSection(
         for (artistsPage in listOf(false, true)) {
             if (artistsPage && data.artists.isEmpty() || !artistsPage && !data.showSpeedDial) continue
             key(artistsPage) {
-                val columns = remember(data, artistsPage) {
+                val columns = remember(data.entries, data.artists, data.mood, data.luckyPool.isNotEmpty(), artistsPage) {
                     buildList<DialCell> {
                         val items = if (artistsPage) data.artists else data.entries
                         addAll(items.map { DialCell.Item(it) })
@@ -131,7 +131,7 @@ fun HomeDialSection(
                                 modifier = tile,
                             )
                         }
-                        DialCell.History -> DialActionCard(historyLabel, Icons.Rounded.History, onHistory, tile, data.entries.take(4))
+                        DialCell.History -> DialActionCard(historyLabel, Icons.Rounded.History, onHistory, tile, remember(data.entries) { data.entries.take(4) })
                         DialCell.Surprise -> LuckyTile(surpriseLabel, data.luckyPool, onItemClick,
                             reduceMotion, tile)
                     }
@@ -226,7 +226,7 @@ private fun DialTrackCard(
                 fallback = portraitLookup(id)
             }
         }
-        val model = rememberTileArtwork(fallback ?: original)
+        val model = rememberSizedTileArtwork(fallback ?: original, if (artist) 320 else dialDecodeSize(60))
         val cover: @Composable (Modifier) -> Unit = { bounds ->
             Box(bounds.clip(coverShape).background(colors.surfaceContainerHighest),
                 contentAlignment = Alignment.Center) {
@@ -296,10 +296,10 @@ private fun DialActionCard(label: String, icon: ImageVector, onClick: () -> Unit
         Box(Modifier.size(60.dp).clip(tokens.artworkShape), contentAlignment = Alignment.Center) {
             if (covers.size == 4) {
                 Column(Modifier.fillMaxSize()) {
-                    covers.chunked(2).forEach { pair ->
+                    remember(covers) { covers.chunked(2) }.forEach { pair ->
                         Row(Modifier.weight(1f).fillMaxWidth()) {
                             pair.forEach { entry ->
-                                AsyncImage(model = rememberTileArtwork(entry.item.thumbnailUrl), contentDescription = null,
+                                AsyncImage(model = rememberSizedTileArtwork(entry.item.thumbnailUrl, dialDecodeSize(30)), contentDescription = null,
                                     contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight())
                             }
                         }
@@ -365,12 +365,23 @@ private fun LuckyTile(label: String, pool: List<ShelfItem>, open: (ShelfItem) ->
 
 /** Keep the same decoded size and memory key across grid layouts and navigation. */
 @Composable
-fun rememberTileArtwork(url: String?): ImageRequest? {
+fun rememberTileArtwork(url: String?): ImageRequest? = rememberSizedTileArtwork(url, 320)
+
+// Round up to a cache bucket without exceeding the original decode size.
+@Composable
+private fun dialDecodeSize(sideDp: Int): Int {
+    val pixels = with(androidx.compose.ui.platform.LocalDensity.current) { sideDp.dp.roundToPx() }
+    return (((pixels + 31) / 32) * 32).coerceIn(64, 320)
+}
+
+// Separate memory keys keep small history thumbnails out of the portrait cache.
+@Composable
+private fun rememberSizedTileArtwork(url: String?, pixels: Int): ImageRequest? {
     val context = LocalPlatformContext.current
-    return remember(context, url) {
+    return remember(context, url, pixels) {
         val source = url?.takeIf { it.isNotBlank() }.artworkAt(CARD_ART_PX) ?: return@remember null
-        val key = "sonora:tile:320:$source"
-        ImageRequest.Builder(context).data(source).size(320, 320)
+        val key = "sonora:tile:$pixels:$source"
+        ImageRequest.Builder(context).data(source).size(pixels, pixels)
             .memoryCacheKey(key).placeholderMemoryCacheKey(key)
             .crossfade(false).build()
     }
