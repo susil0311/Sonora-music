@@ -61,6 +61,26 @@ def apk_stats(path):
     return {"bytes": path.stat().st_size, "compressed_entries": sizes}
 
 
+def charge_uah(raw):
+    fields = dict(line.strip().lower().split(": ", 1) for line in raw.splitlines() if ": " in line.strip())
+    if "updates stopped" in raw.lower() or fields.get("status") != "3":
+        raise ValueError("Battery must be discharging with live updates")
+    if not {"ac powered", "usb powered", "wireless powered"} <= fields.keys() or any(
+            value != "false" for key, value in fields.items() if key.endswith(" powered")):
+        raise ValueError("Disconnect power and use wireless ADB")
+    charge = int(fields.get("charge counter", "0"))
+    if charge <= 0:
+        raise ValueError("No usable charge counter")
+    return charge
+
+
+def battery_stats(samples):
+    if any(end > start for start, end in zip(samples, samples[1:])):
+        raise ValueError("Charge rose during sampling. Repeat unplugged.")
+    delta = samples[0] - samples[-1]
+    return {"device_discharge_mah": delta / 1000 if delta else None, "charge_samples_uah": samples}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", default="moe.susil.sonora")
@@ -69,6 +89,7 @@ def main():
     parser.add_argument("--apk", type=pathlib.Path)
     parser.add_argument("--baseline-apk", type=pathlib.Path)
     parser.add_argument("--logs", type=pathlib.Path, help="Optional recorded diagnostic log for the same session")
+    parser.add_argument("--battery", action="store_true", help="Sample device discharge via wireless ADB")
     args = parser.parse_args()
     if args.apk:
         result = apk_stats(args.apk)
@@ -84,14 +105,28 @@ def main():
         return subprocess.check_output(adb + ["shell", "dumpsys", kind, args.package, *extra],
                                        timeout=30, text=True)
 
+    def charge():
+        return charge_uah(subprocess.check_output(adb + ["shell", "dumpsys", "battery"],
+                                                  timeout=15, text=True))
+
     initial = pss(dump("meminfo"))
     dump("gfxinfo", "reset")
     started = time.monotonic()
-    time.sleep(args.seconds)
+    samples = []
+    if args.battery:
+        samples.append(charge())
+        deadline = started + args.seconds
+        while (remaining := deadline - time.monotonic()) > 0:
+            time.sleep(min(30, remaining))
+            samples.append(charge())
+    else:
+        time.sleep(args.seconds)
     report = gfx(dump("gfxinfo"))
     report["elapsed_seconds"] = round(time.monotonic() - started, 2)
     final = pss(dump("meminfo"))
     report.update(package=args.package, start_pss_kib=initial, end_pss_kib=final, delta_pss_kib=final-initial)
+    if samples:
+        report.update(battery_stats(samples))
     if args.logs:
         report.update(timing(args.logs.read_text(errors="replace")))
     print(json.dumps(report, indent=2))

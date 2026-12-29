@@ -361,7 +361,7 @@ fun LazyListScope.detailSkeleton(isArtist: Boolean) {
                 ShelfSkeleton(index = 2)
             }
         }
-        return@SharedSweep
+        return
     }
     item(key = "skeleton:detail:actions") {
         Column(Modifier.graphicsLayer { alpha = 0.4f }) {
