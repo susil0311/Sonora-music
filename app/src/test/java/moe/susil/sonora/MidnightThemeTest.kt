@@ -7,6 +7,9 @@ import moe.susil.sonora.ui.theme.BrutalistDarkColors
 import moe.susil.sonora.ui.theme.BrutalistLightColors
 import moe.susil.sonora.ui.theme.BrutalistDesignTokens
 import moe.susil.sonora.ui.theme.MidnightDesignTokens
+import moe.susil.sonora.ui.theme.AmoledColors
+import moe.susil.sonora.ui.theme.MaterialYouDarkColors
+import moe.susil.sonora.ui.theme.MaterialYouLightColors
 import moe.susil.sonora.ui.theme.DarkColors
 import moe.susil.sonora.ui.theme.LightColors
 import moe.susil.sonora.ui.theme.MidnightTokens
@@ -28,6 +31,17 @@ class MidnightThemeTest {
                 val accent = MidnightTokens.brandAccent(surface)
                 assertTrue("Accent contrast on $surface", contrast(accent, surface) >= 4.5f)
             }
+        }
+    }
+
+    @Test
+    fun selectedNavigationAndPlayerControlsStayLegible() {
+        for (scheme in listOf(DarkColors, LightColors, AmoledColors, MaterialYouDarkColors, MaterialYouLightColors)) {
+            assertTrue(contrast(scheme.onSecondaryContainer, scheme.secondaryContainer) >= 4.5f)
+            assertTrue(contrast(scheme.onPrimary, scheme.primary) >= 4.5f)
+        }
+        for (scheme in listOf(DarkColors, LightColors, AmoledColors)) {
+            assertTrue(contrast(scheme.onSurfaceVariant, scheme.surfaceContainerHighest) >= 4.5f)
         }
     }
 

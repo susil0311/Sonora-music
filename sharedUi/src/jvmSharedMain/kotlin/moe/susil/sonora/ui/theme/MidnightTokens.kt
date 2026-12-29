@@ -17,8 +17,8 @@ object MidnightTokens {
 
     // A small brand accent, never a replacement for the artwork palette or
     // neutral transport. Both shades are readable on their base surfaces.
-    val crimsonDark = Color(0xFFE46B85)
-    val crimsonLight = Color(0xFF9B264A)
+    val crimsonDark = Color(0xFFFF90AC)
+    val crimsonLight = Color(0xFF9B214B)
     fun brandAccent(background: Color): Color {
         val lightSurface = background.luminance() >= .5f
         val preferred = if (lightSurface) crimsonLight else crimsonDark
@@ -31,11 +31,11 @@ object MidnightTokens {
     }
 
     // Neutral Midnight surfaces shared by dark-only player chrome and drawers.
-    val darkBackground = Color(0xFF0D0D0F)
-    val darkSurface = Color(0xFF17171A)
-    val darkSurfaceElevated = Color(0xFF1C1C20)
-    val darkSurfaceHigh = Color(0xFF232327)
-    val darkSurfaceFocused = Color(0xFF28282D)
+    val darkBackground = Color(0xFF100D12)
+    val darkSurface = Color(0xFF1B171E)
+    val darkSurfaceElevated = Color(0xFF231D26)
+    val darkSurfaceHigh = Color(0xFF2D2530)
+    val darkSurfaceFocused = Color(0xFF332A36)
 
     val shelfSpacing = 24.dp
     val compactShelfSpacing = 12.dp

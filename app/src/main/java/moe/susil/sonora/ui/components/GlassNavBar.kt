@@ -135,7 +135,7 @@ fun GlassNavBar(
     val glassContent = glassContentColor()
     val contentColor = if (tokens.isBrutalist) scheme.onSurface else glassContent
     val selectedColor = if (tokens.isBrutalist) tokens.brutalistOnAccent(activeAccent) else contentColor
-    val unselectedColor = if (tokens.isBrutalist) scheme.onSurface.copy(alpha = 0.72f) else contentColor.copy(alpha = 0.65f)
+    val unselectedColor = if (tokens.isBrutalist) scheme.onSurfaceVariant else contentColor.copy(alpha = .78f)
     val haptics = rememberHaptics()
 
     // The tab content lambdas below are captured once per contentKey and held
@@ -272,8 +272,8 @@ fun GlassNavBar(
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor, tokens.isBrutalist, activeAccent) {
-            listOf(selectedIndex, tabs, contentColor, tokens.isBrutalist, activeAccent)
+        contentKey = remember(selectedIndex, tabs, contentColor, tokens.isBrutalist, activeAccent, unselectedColor) {
+            listOf(selectedIndex, tabs, contentColor, tokens.isBrutalist, activeAccent, unselectedColor)
         },
         // Expanded, Search shares the tab pill; collapsed, it is the circle at
         // the end of the row.
@@ -301,7 +301,7 @@ fun GlassNavBar(
             val title = @Composable {
                 Text(
                     text = tab.label,
-                    style = tabLabelStyle(),
+                    style = if (isSelected) tabLabelStyle().copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else tabLabelStyle(),
                     color = tint,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

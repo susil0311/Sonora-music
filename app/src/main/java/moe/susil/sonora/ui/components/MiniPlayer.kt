@@ -379,7 +379,18 @@ fun MiniPlayer(
     val shape = if (tokens.isMaterialYou) tokens.chromeShape else tokens.pillShape
     val artCorner = if (tokens.isMaterialYou) tokens.thumbnailRadius else ART_CORNER
     val shadowColor = tokens.shadowColor(MaterialTheme.colorScheme.background)
-    val borderColor = if (tokens.isBrutalist) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant
+    val scheme = MaterialTheme.colorScheme
+    val borderColor = if (tokens.isBrutalist) scheme.outline else scheme.outline.copy(alpha = .38f)
+    val playFill = when {
+        tokens.isMaterialYou -> scheme.primary
+        tokens.isBrutalist -> tokens.brutalistAccentAt(0, scheme.background)
+        else -> scheme.secondaryContainer
+    }
+    val playInk = when {
+        tokens.isMaterialYou -> scheme.onPrimary
+        tokens.isBrutalist -> tokens.brutalistOnAccent(playFill)
+        else -> scheme.onSecondaryContainer
+    }
     val borderWidth = if (tokens.isBrutalist) tokens.borderWidth else 0.5.dp
     Box(
         modifier = modifier
@@ -493,12 +504,12 @@ fun MiniPlayer(
                 },
                 enabled = transportEnabled,
                 modifier = Modifier.size(GLYPH_SLOT).then(
-                    if (tokens.isMaterialYou) Modifier.background(MaterialTheme.colorScheme.primary, if (isPlaying) tokens.fieldShape else tokens.pillShape) else Modifier,
+                    Modifier.background(playFill, if (tokens.isMaterialYou && isPlaying) tokens.fieldShape else tokens.pillShape),
                 ),
             ) {
                 if (showLoading) {
                     PlaybackLoadingGlyph(
-                        tint = if (tokens.isMaterialYou) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
+                        tint = playInk,
                         size = 22.dp,
                         strokeWidth = 2.dp,
                         actionLabel = actionLabel.takeIf { transportEnabled },
@@ -511,7 +522,7 @@ fun MiniPlayer(
                         playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
                         pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
                         contentDescription = actionLabel,
-                        tint = if (tokens.isMaterialYou) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
+                        tint = playInk,
                         modifier = Modifier.size(GLYPH_SIZE),
                     )
                 }

@@ -136,10 +136,10 @@ internal val TAB_ICON_LABEL_GAP = 1.dp
  */
 internal val TAB_ICON_SIZE = 28.dp
 
-/** A tab's label: Apple's 10pt, letter-spaced as SF Pro Text sets it. */
+/** Keep compact labels legible when the Preview tab shares the available width. */
 @Composable
 internal fun tabLabelStyle(): TextStyle =
-    MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.5.sp)
+    MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 0.1.sp)
 
 /**
  * The spring the selection indicator and the tab glyphs both travel on.
@@ -390,7 +390,8 @@ fun FloatingBottomBar(
                         } else if (tokens.isBrutalist) {
                             tokens.brutalistAccentAt(selectedIndex, MaterialTheme.colorScheme.background)
                         } else {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            if (useGlass) MaterialTheme.colorScheme.primary.copy(alpha = .16f)
+                            else MaterialTheme.colorScheme.secondaryContainer
                         },
                     )
                     .then(
@@ -422,8 +423,8 @@ fun FloatingBottomBar(
                     tab = tab,
                     selected = index == selectedIndex,
                     glassSpec = glassSpec,
-                    selectedTint = brutalistSelectedTint ?: adaptiveTint,
-                    unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
+                    selectedTint = brutalistSelectedTint ?: adaptiveTint ?: MaterialTheme.colorScheme.onSecondaryContainer,
+                    unselectedTint = adaptiveTint?.copy(alpha = 0.78f),
                     onClick = { onTabSelected(index) },
                     onActiveTabTap = onActiveTabTap,
                     modifier = Modifier.weight(1f),
@@ -508,7 +509,9 @@ private fun BottomBarItem(
         Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
         Text(
             text = tab.label,
-            style = if (tokens.isMaterialYou && selected) MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else if (tokens.isMaterialYou) MaterialTheme.typography.labelSmall else tabLabelStyle(),
+            style = (if (tokens.isMaterialYou) MaterialTheme.typography.labelSmall else tabLabelStyle()).let {
+                if (selected) it.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else it
+            },
             color = tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -55,8 +55,6 @@ private sealed interface DialCell {
     data object Surprise : DialCell
 }
 
-private val DialShape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
-
 /** Both shelves scroll independently, with three tiles per column. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -181,7 +179,7 @@ private fun DialTrackCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val tokens = LocalDesignTokens.current
-    val shape = DialShape
+    val shape = tokens.artworkShape
     val haptics = rememberHaptics()
     var menu by remember(entry.item.dialId) { mutableStateOf(false) }
     val accent = tokens.brandAccent(colors.surfaceContainerHigh)
@@ -189,8 +187,17 @@ private fun DialTrackCard(
         modifier = modifier.aspectRatio(1f)
             .clip(shape)
             .background(colors.surfaceContainerHigh)
-            .border(if (entry.pinned) 2.dp else 1.dp,
-                if (entry.pinned) accent else Color.White.copy(alpha = .12f), shape)
+            .border(
+                when {
+                    current || entry.pinned -> 2.dp
+                    tokens.isBrutalist -> tokens.borderWidth
+                    else -> 1.dp
+                },
+                when {
+                    current || entry.pinned -> accent
+                    tokens.isBrutalist -> colors.outline
+                    else -> Color.White.copy(alpha = .14f)
+                }, shape)
             .combinedClickable(onClick = { haptics.play(Haptic.Tap); onClick() },
                 onLongClick = { haptics.play(Haptic.Select); menu = true }),
         contentAlignment = Alignment.Center,
@@ -214,8 +221,15 @@ private fun DialTrackCard(
             if (model != null) AsyncImage(model = model, contentDescription = null, onError = { failed = true },
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                0f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = .75f))))
-            if (current && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+                0f to Color.Transparent, .40f to Color.Transparent,
+                .78f to Color.Black.copy(alpha = .58f), 1f to Color.Black.copy(alpha = .90f))))
+            if (current && isPlaying) {
+                Box(Modifier.align(Alignment.Center).size(34.dp)
+                    .background(colors.surface.copy(alpha = .94f), androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    SearchPlayingBars(Modifier)
+                }
+            }
             if (entry.isNewRelease || entry.pinned) {
                 Text(if (entry.pinned) "★" else newBadgeLabel,
                     style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
@@ -225,9 +239,9 @@ private fun DialTrackCard(
             }
         }
         Text(entry.item.title, style = MaterialTheme.typography.labelMedium,
-            color = Color.White, fontWeight = FontWeight.SemiBold,
+            color = Color.White, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
-            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp))
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp))
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             onPin?.let { pin ->
                 DropdownMenuItem(text = { Text(if (entry.pinned) unpinLabel else pinLabel) },
@@ -244,7 +258,7 @@ private fun DialActionCard(label: String, icon: ImageVector, onClick: () -> Unit
     val tokens = LocalDesignTokens.current
     val colors = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
-    Box(modifier.aspectRatio(1f).clip(DialShape).background(colors.secondaryContainer)
+    Box(modifier.aspectRatio(1f).clip(tokens.artworkShape).background(colors.secondaryContainer)
         .clickable { haptics.play(Haptic.Tap); onClick() }, contentAlignment = Alignment.Center) {
         if (covers.size == 4) {
             Column(Modifier.fillMaxSize()) {
@@ -258,7 +272,7 @@ private fun DialActionCard(label: String, icon: ImageVector, onClick: () -> Unit
                 }
             }
         }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .76f)))))
         Icon(icon, null, Modifier.size(30.dp), tint = Color.White)
         Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -287,7 +301,7 @@ private fun LuckyTile(label: String, pool: List<ShelfItem>, open: (ShelfItem) ->
         5 -> listOf(0, 2, 4, 6, 8)
         else -> listOf(0, 2, 3, 5, 6, 8)
     }
-    Box(modifier.aspectRatio(1f).clip(DialShape)
+    Box(modifier.aspectRatio(1f).clip(tokens.artworkShape)
         .then(if (tokens.isBrutalist) Modifier.background(diceFill)
             else Modifier.background(Brush.linearGradient(listOf(colors.surfaceContainerHigh, colors.tertiaryContainer))))
         .semantics { contentDescription = label }
