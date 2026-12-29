@@ -353,7 +353,6 @@ class PrecisionAudioSink(
             dspChain.process(audioBlock)
             if (isAudible()) {
                 SoundStudio.runtime = dspChain.studioRuntime
-                SoundStudio.treble = dspChain.studio.treble
             }
 
             // Encode processed samples to target PCM output buffer (Float32 or PCM16)

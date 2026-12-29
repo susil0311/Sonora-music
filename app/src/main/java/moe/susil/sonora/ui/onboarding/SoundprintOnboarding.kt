@@ -186,6 +186,34 @@ internal fun SoundprintOnboarding(
     onImportPlaylist: () -> Unit = {},
     account: moe.susil.sonora.data.model.Account? = null,
 ) {
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = Color(0xff10060c), onBackground = Color.White,
+        surface = Color(0xff2e1420), onSurface = Color.White,
+        surfaceVariant = Color(0xff492330), onSurfaceVariant = Color(0xffefdae2),
+        primary = Color(0xffffc3d4), onPrimary = Color(0xff490e20),
+        primaryContainer = Color(0xff72223a), onPrimaryContainer = Color.White
+    )) {
+        SetupFlow(signedIn, signInActive, signInAccepted, initialName, reduceMotion, cue,
+            onNameChosen, onSignIn, homeLogoBounds, onFinish, modifier, onImportPlaylist, account)
+    }
+}
+
+@Composable
+private fun SetupFlow(
+    signedIn: Boolean,
+    signInActive: Boolean,
+    signInAccepted: Boolean,
+    initialName: String,
+    reduceMotion: Boolean,
+    cue: OnboardingWelcomeCueController,
+    onNameChosen: (String) -> Unit,
+    onSignIn: () -> Unit,
+    homeLogoBounds: () -> Rect?,
+    onFinish: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    onImportPlaylist: () -> Unit = {},
+    account: moe.susil.sonora.data.model.Account? = null,
+) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val lifecycle by owner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
@@ -365,8 +393,8 @@ internal fun SoundprintOnboarding(
     }
 
     if (page == SoundprintPage.WELCOME) {
-        pageState.SaveableStateProvider("tour") {
-            FirstRunTour(modifier, still, ::next) { SetupTransfer(suggestBlur, onImportPlaylist) }
+        pageState.SaveableStateProvider("ready-intro") {
+            ReadyIntro(modifier, still, ::next)
         }
         return
     }
@@ -379,7 +407,7 @@ internal fun SoundprintOnboarding(
                 alpha = 1f - progress
                 translationY = if (still) 0f else -8.dp.toPx() * progress
             }
-                .background(colors.background)
+                .background(setupGradient)
                 .safeDrawingPadding().imePadding(),
         ) {
             CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
@@ -469,7 +497,7 @@ internal fun SoundprintOnboarding(
                                     enabled = page == SoundprintPage.ARTISTS && !signInActive,
                                 )
                                 SoundprintPage.APPEARANCE -> AppearancePage(name, musicTaste, reduceMotion || lightweightMotion, page == shown)
-                                SoundprintPage.SIGN_IN -> MusicSignInStep(signedIn, account)
+                                SoundprintPage.SIGN_IN -> MusicSignInStep(signedIn, account) { SetupTransfer(suggestBlur, onImportPlaylist) }
                                 SoundprintPage.READY -> ReadyEditorial(
                                     finish = cardFinish,
                                     name = chosen.orEmpty(),
@@ -512,10 +540,10 @@ internal fun SoundprintOnboarding(
                             scaleX = buttonScale
                             scaleY = buttonScale
                         },
-                        shape = if (LocalDesignTokens.current.isBrutalist) RoundedCornerShape(0.dp) else CircleShape,
+                        shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (LocalDesignTokens.current.isMaterialYou) colors.primary else colors.onBackground,
-                            contentColor = if (LocalDesignTokens.current.isMaterialYou) colors.onPrimary else colors.background,
+                            containerColor = Color.White,
+                            contentColor = Color.Black,
                             disabledContainerColor = colors.surfaceVariant,
                             disabledContentColor = colors.onSurfaceVariant,
                         ),
@@ -761,31 +789,10 @@ private fun NameEditorial(
 }
 
 @Composable
-private fun MusicSignInStep(signedIn: Boolean, account: moe.susil.sonora.data.model.Account?) {
+private fun MusicSignInStep(signedIn: Boolean, account: moe.susil.sonora.data.model.Account?, transfer: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val accent = LocalDesignTokens.current.brandAccent(colors.background)
     val name = account?.name?.takeIf { it.isNotBlank() }
-    if (!signedIn) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
-                listOf(-1, 1, 0).forEach { slot ->
-                    Box(Modifier.offset(x = (slot * 82).dp).graphicsLayer {
-                        rotationZ = slot * 13f
-                        scaleX = if (slot == 0) 1f else .78f
-                        scaleY = scaleX
-                    }.size(148.dp).clip(RoundedCornerShape(16.dp)).previewCover(slot + 1))
-                }
-            }
-            Text("Bring your library", style = editorialHeading(34, 40, FontWeight.SemiBold),
-                textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-            Text(stringResource(R.string.setup_sign_in_intro), textAlign = TextAlign.Center,
-                color = colors.onSurfaceVariant, modifier = Modifier.padding(12.dp))
-            Text(stringResource(R.string.setup_account_help), textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        }
-        return
-    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text(stringResource(if (signedIn) R.string.setup_connected else R.string.setup_sign_in),
@@ -808,6 +815,7 @@ private fun MusicSignInStep(signedIn: Boolean, account: moe.susil.sonora.data.mo
                 model = account?.thumbnailUrl, contentDescription = null,
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
+        transfer()
         listOf(R.string.setup_sign_in_library_benefit, R.string.setup_sign_in_home_benefit, R.string.setup_account_help).forEach { line ->
             Row(Modifier.widthIn(max = 380.dp).fillMaxWidth().padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1218,7 +1226,7 @@ internal fun AuraPass(
 }
 
 // Local cover art for empty slots. Artist images paint over these as they load.
-internal fun Modifier.previewCover(slot: Int) = drawWithCache {
+private fun Modifier.previewCover(slot: Int) = drawWithCache {
     val w = size.width
     val h = size.height
     val sky = Brush.verticalGradient(when (slot) {

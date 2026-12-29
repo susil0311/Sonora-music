@@ -649,7 +649,6 @@ private fun SonoraApp(
     viewModel: MainViewModel = viewModel(),
 ) {
     val context = LocalContext.current
-    moe.susil.sonora.playback.audio.HeadTrackingHost()
     val clipboard = LocalClipboardManager.current
     val hazeState = remember { HazeState() }
     // Recording the backdrop layer costs a draw pass, so it only runs when a

@@ -13,7 +13,7 @@ import moe.susil.sonora.playback.TransitionFilterProcessor
  * Composite DSP chain executing Sonora's custom audio processors in their canonical sequence:
  *
  * AudioBlock(Float32) -> KaraokeProcessor -> SpatialAudioProcessor -> EqualizerProcessor
- *   -> ReverbProcessor -> ConsoleProcessor -> TransitionFilterProcessor -> LoudnessProcessor -> AudioBlock(Float32)
+ *   -> ReverbProcessor -> StudioEngine -> TransitionFilterProcessor -> LoudnessProcessor -> AudioBlock(Float32)
  *
  * Operates purely on in-place Float32 audio blocks without intermediate fixed-point quantization,
  * preserving full dynamic range and headroom.
@@ -43,7 +43,7 @@ class DspChain(
     val reverb: ReverbProcessor = ReverbProcessor(),
 ) : FloatAudioProcessor {
 
-    internal val studio = ConsoleProcessor()
+    internal val studio = StudioEngine().also(SoundStudio::attach)
     internal var studioActive = false
     internal var studioRuntime = StudioRuntime.IDLE
     private var currentSampleRate: Int = 0
@@ -65,7 +65,7 @@ class DspChain(
     /** A new track has begun gaplessly on this sink; see [LoudnessProcessor.onStreamBoundary]. */
     fun onStreamBoundary() {
         karaoke.onStreamBoundary()
-        studio.reset()
+        studio.onStreamBoundary()
         loudness.onStreamBoundary()
     }
 
@@ -97,13 +97,18 @@ class DspChain(
         equalizer.process(block)
         reverb.process(block.samples, block.sampleCount)
         val state = SoundStudio.state.value
+        val plan = if (state.enabled && state.amount > 0f) state.module?.plan else null
         val exactRequested = moe.susil.sonora.data.settings.AppSettings.bitPerfectMode.value !=
             moe.susil.sonora.data.settings.BitPerfectMode.OFF
-        studioActive = studio.process(block.samples, block.sampleCount, state, exactRequested)
+        studioActive = studio.process(
+            block.samples, block.sampleCount, plan, state.amount,
+            exactRequested, transition.studioBlend, state.comparing, state.matchLevel,
+        )
         studioRuntime = when {
             exactRequested -> StudioRuntime.DRY
             studioActive -> StudioRuntime.ACTIVE
-            state.active && !studio.supportsFormat() -> StudioRuntime.UNSUPPORTED_FORMAT
+            studio.overloaded() -> StudioRuntime.OVERLOADED
+            plan != null && !studio.supportsFormat() -> StudioRuntime.UNSUPPORTED_FORMAT
             else -> StudioRuntime.DRY
         }
         transition.process(block)
