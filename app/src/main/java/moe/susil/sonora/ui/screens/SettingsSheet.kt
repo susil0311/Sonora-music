@@ -1209,8 +1209,8 @@ fun SettingsScreen(
             // keeps its row — but one level in, at the foot of the equaliser
             // screen, rather than as a second equaliser entry alongside ours.
             val studioTitle = stringResource(R.string.polish_studio_title)
-            val studioSummary = stringResource(R.string.polish_studio_summary)
-            row(studioTitle, studioSummary, "Sound Studio", "presets", "effects", "DSP", "modules", "audio", "playback", "sound processing") {
+            val studioSummary = "Spatial sound, 10-band EQ, room, pitch and headphones"
+            row(studioTitle, studioSummary, "Sound Studio", "presets", "effects", "DSP", "pitch", "crossfeed", "3D", "ambience", "audio", "playback", "sound processing") {
                 SettingsRow(
                     icon = SfIcons.Tune,
                     title = studioTitle,

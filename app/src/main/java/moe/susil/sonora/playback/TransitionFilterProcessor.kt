@@ -33,8 +33,6 @@ import kotlin.math.tan
  */
 @UnstableApi
 class TransitionFilterProcessor : BaseAudioProcessor() {
-    /** Positive for the leaving deck, negative for the arriving deck. */
-    @Volatile internal var studioBlend = 0f
 
     @Volatile
     private var targetLowPassHz: Float = OPEN_HZ

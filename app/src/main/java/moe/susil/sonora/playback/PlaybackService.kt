@@ -2856,10 +2856,6 @@ class PlaybackService : MediaLibraryService() {
             onArmIncoming = { item, nextId -> spareLoudness().track(item.mediaId, nextId) },
             onArmAutoMixIncoming = ::prefetchAutoMixIncoming,
             // Both sinks, not a role: the trim is about what the pair sums to.
-            onStudioBlend = { incoming, outgoing, handedOff ->
-                activeFilter.studioBlend = if (handedOff) -incoming else outgoing
-                spareFilter.studioBlend = if (handedOff) outgoing else -incoming
-            },
             onBlendHeadroom = { trim ->
                 loudnessA.setBlendTrim(trim)
                 loudnessB.setBlendTrim(trim)
@@ -3272,7 +3268,7 @@ class PlaybackService : MediaLibraryService() {
             // The listener's speed, not the active player's: straight after an
             // Advanced Automix blend the active player is still easing off its
             // beatmatch stretch, and copying that would keep it for good.
-            standbyPlayer.setPlaybackSpeed(AppSettings.playbackSpeed.value)
+            standbyPlayer.playbackParameters = PlaybackParameters(AppSettings.playbackSpeed.value, consolePitch())
             standbyPlayer.volume = 0f
             standbyPlayer.setMediaItems(newItems, currentIndex, alignedStartPos)
             spareLoudness().track(mediaId, nextMediaIdOf(standbyPlayer))
@@ -9098,7 +9094,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun applySettings(player: ExoPlayer) {
         player.skipSilenceEnabled = AppSettings.skipSilence.value
-        player.setPlaybackSpeed(AppSettings.playbackSpeed.value)
+        player.playbackParameters = PlaybackParameters(AppSettings.playbackSpeed.value, consolePitch())
         // Restore persisted shuffle and repeat states on startup. Assign both
         // values: Android can destroy and recreate the service while retaining
         // this process, so QueueShuffle's process-wide object may still hold
@@ -9418,7 +9414,23 @@ class PlaybackService : MediaLibraryService() {
         spare?.let(body)
     }
 
+    private fun consolePitch(): Float {
+        val settings = moe.susil.sonora.playback.audio.SoundStudio.state.value
+        return if (settings.active && AppSettings.bitPerfectMode.value == BitPerfectMode.OFF)
+            settings[moe.susil.sonora.playback.audio.Dial.PITCH] else 1f
+    }
+
     private fun observeSettings() {
+        scope.launch {
+            combine(moe.susil.sonora.playback.audio.SoundStudio.state, AppSettings.bitPerfectMode) { _, _ ->
+                consolePitch()
+            }.distinctUntilChanged().collect { pitch ->
+                eachPlayer { deck ->
+                    val current = deck.playbackParameters
+                    if (current.pitch != pitch) deck.playbackParameters = PlaybackParameters(current.speed, pitch)
+                }
+            }
+        }
         scope.launch {
             AppSettings.autoMixArtwork.collect {
                 if (autoMixArtworkGeneration?.let { !allowsAnyAutoMixArtwork(it) } == true) {
