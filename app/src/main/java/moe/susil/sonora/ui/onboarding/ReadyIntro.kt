@@ -75,14 +75,14 @@ internal fun ReadyIntro(modifier: Modifier, still: Boolean, next: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 ReadyInk { ink.value }
                 Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.setup_opening_line), color = Color.White, fontSize = 21.sp, lineHeight = 28.sp,
-                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                Text(stringResource(R.string.setup_opening_line), color = Color.White,
+                    style = editorialHeading(26, 33, FontWeight.SemiBold), textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { heading() })
             }
             val fade by animateFloatAsState(if (written || still) 1f else 0f, tween(if (still) 0 else 320), label = "Begin")
             Button(next, Modifier.graphicsLayer { alpha = fade }.padding(vertical = 14.dp).fillMaxWidth().heightIn(min = 54.dp),
                 enabled = written || still, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
-                Text(stringResource(R.string.taste_continue), fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.taste_continue), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
