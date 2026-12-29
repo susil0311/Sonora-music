@@ -13,6 +13,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+internal val LocalPlayerAccent = androidx.compose.runtime.compositionLocalOf { IndustrialPlayerStyle.queueAccent }
+
+// Choose a chromatic swatch, then lift all channels so black glyphs stay legible.
+internal fun playerAccent(colors: List<Color>): Color {
+    fun chroma(c: Color) = maxOf(c.red, c.green, c.blue) - minOf(c.red, c.green, c.blue)
+    val seed = colors.maxByOrNull(::chroma)?.takeIf { chroma(it) >= 0.09f }
+        ?: return IndustrialPlayerStyle.queueAccent
+    return Color(0.68f + 0.32f * seed.red, 0.68f + 0.32f * seed.green, 0.68f + 0.32f * seed.blue)
+}
+
 /** The instrument-like surfaces of the optional Brutalist player. */
 internal object IndustrialPlayerStyle {
     val panel = Color(0xFF171716)
@@ -35,7 +45,7 @@ internal object IndustrialPlayerStyle {
     const val lyricInactiveAlphaFloor = 0.74f
     const val lyricUnsungAlpha = 0.90f
     const val lyricBrowsingAlpha = 0.92f
-    const val lyricReturnMs = 320
+    const val lyricReturnMs = 280
     const val tamilLineHeightEm = 1.42f
 
     /** Opaque reveal keeps swipe action contrast independent of the album gradient. */
@@ -49,9 +59,9 @@ internal object IndustrialPlayerStyle {
 internal fun Modifier.industrialBackdropShade(blackFraction: () -> Float = { 0f }): Modifier = drawWithCache {
     val shade = Brush.verticalGradient(
         0f to Color.Black.copy(alpha = 0.36f),
-        0.38f to Color.Black.copy(alpha = 0.58f),
-        0.68f to Color.Black.copy(alpha = 0.68f),
-        1f to Color.Black.copy(alpha = 0.82f),
+        0.32f to Color.Black.copy(alpha = 0.60f),
+        0.72f to Color.Black.copy(alpha = 0.76f),
+        1f to Color.Black.copy(alpha = 0.91f),
     )
     onDrawWithContent {
         drawContent()
@@ -67,11 +77,11 @@ internal data class IndustrialTransportSizes(val play: Dp, val skip: Dp)
 internal fun industrialTransportSizes(width: Dp, compact: Boolean): IndustrialTransportSizes {
     val usable = ((if (width.value.isFinite()) width else 280.dp) - 12.dp).coerceAtLeast(0.dp)
     val play = minOf(
-        if (compact) 68.dp else 84.dp,
+        if (compact) 72.dp else 90.dp,
         usable * 0.42f,
         usable - 96.dp,
     ).coerceAtLeast(48.dp)
-    val skip = minOf(if (compact) 50.dp else 60.dp, (usable - play) / 2f).coerceAtLeast(48.dp)
+    val skip = minOf(if (compact) 48.dp else 56.dp, (usable - play) / 2f).coerceAtLeast(48.dp)
     return IndustrialTransportSizes(play, skip)
 }
 

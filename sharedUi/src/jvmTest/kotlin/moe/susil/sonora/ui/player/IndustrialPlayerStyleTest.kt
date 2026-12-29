@@ -11,6 +11,17 @@ import org.junit.Test
 
 class IndustrialPlayerStyleTest {
     @Test
+    fun artworkAccentKeepsControlsReadable() {
+        assertEquals(IndustrialPlayerStyle.queueAccent, playerAccent(emptyList()))
+        assertEquals(IndustrialPlayerStyle.queueAccent, playerAccent(listOf(Color.Gray)))
+        for (seed in listOf(Color.Red, Color.Green, Color.Blue, Color.Cyan, Color.Yellow)) {
+            val accent = playerAccent(listOf(Color.Black, seed))
+            assertTrue(midnightContrast(IndustrialPlayerStyle.shadow, accent) >= 4.5f)
+            assertTrue(midnightContrast(BrutalistDesignTokens.brutalistOnAccent(accent), accent) >= 4.5f)
+        }
+    }
+
+    @Test
     fun transportKeysFitPortraitAndLandscapeWidths() {
         for (compact in listOf(false, true)) {
             for (width in 156..720) {

@@ -1073,7 +1073,7 @@ private fun QueueHeading(
     }) { width ->
         QueueHeadingText(
             title, width, MaterialTheme.typography.titleMedium.copy(fontWeight = if (industrial) FontWeight.ExtraBold else FontWeight.SemiBold),
-            if (industrial) IndustrialPlayerStyle.queueAccent else Color.White, reduceAnimation,
+            if (industrial) LocalPlayerAccent.current else Color.White, reduceAnimation,
         )
     }
 }
@@ -1183,7 +1183,7 @@ private fun QueueSourceHeading(
                 text = source,
                 width = width,
                 style = if (industrial) MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium,
-                color = if (industrial) IndustrialPlayerStyle.queueAccent else Color.White.copy(alpha = 0.62f),
+                color = if (industrial) LocalPlayerAccent.current else Color.White.copy(alpha = 0.62f),
                 reduceAnimation = reduceAnimation,
                 maxLines = subtitleMaxLines,
                 overflow = TextOverflow.Ellipsis,
@@ -1291,7 +1291,7 @@ private fun QueueAddAllButton(locked: Boolean, interactive: Boolean, onClick: ()
             Icon(
                 Icons.AutoMirrored.Rounded.PlaylistAdd,
                 contentDescription = label,
-                tint = if (industrial && !locked) IndustrialPlayerStyle.queueAccent else Color.White.copy(alpha = if (locked) 0.25f else 0.75f),
+                tint = if (industrial && !locked) LocalPlayerAccent.current else Color.White.copy(alpha = if (locked) 0.25f else 0.75f),
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -1337,7 +1337,7 @@ private fun StandaloneAutoplayHeading(
         Icon(
             SonoraIcons.Infinity,
             contentDescription = null,
-            tint = if (industrial) IndustrialPlayerStyle.queueAccent else Color.White.copy(alpha = 0.75f),
+            tint = if (industrial) LocalPlayerAccent.current else Color.White.copy(alpha = 0.75f),
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(8.dp))
@@ -1599,7 +1599,7 @@ private fun QueueCurrentTrackCard(song: Song) {
     val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
     val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.cardRadius)
     val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(MidnightTokens.thumbnailRadius)
-    val accent = if (tokens.isBrutalist) IndustrialPlayerStyle.queueAccent else MidnightTokens.crimsonDark
+    val accent = if (tokens.isBrutalist) LocalPlayerAccent.current else MidnightTokens.crimsonDark
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PLAYER_GUTTER, vertical = 8.dp)
             .let { mod ->
@@ -1722,7 +1722,13 @@ private fun InlineQueueRow(
             .fillMaxWidth()
             .then(
                 // The LazyColumn already owns the horizontal player gutter.
-                if (industrial) Modifier.padding(vertical = 3.dp) else Modifier,
+                if (industrial && !lifted && !preview && selectionChecked != true) Modifier.drawWithContent {
+                    drawContent()
+                    val inset = 56.dp.toPx().coerceAtMost(size.width)
+                    val y = size.height - 0.5.dp.toPx()
+                    drawLine(Color.White.copy(alpha = .12f), Offset(if (ltr) inset else 0f, y),
+                        Offset(if (ltr) size.width else size.width - inset, y), 1.dp.toPx())
+                } else Modifier,
             )
             .then(
                 if (industrial && lifted) Modifier.brutalistHardShadow(
@@ -1735,15 +1741,15 @@ private fun InlineQueueRow(
                 selectionChecked == true -> if (industrial) IndustrialPlayerStyle.key else Color.White.copy(alpha = 0.13f)
                 industrial -> if (preview) IndustrialPlayerStyle.key
                     else if (tokens.pureBlackQueue) IndustrialPlayerStyle.amoledQueuePanel
-                    else IndustrialPlayerStyle.queuePanel
+                    else Color.Transparent
                 else -> Color.Transparent
             })
             .then(
                 when {
-                    selectionChecked == true && industrial -> Modifier.border(tokens.borderWidth, IndustrialPlayerStyle.queueAccent, rowShape)
+                    selectionChecked == true && industrial -> Modifier.border(tokens.borderWidth, LocalPlayerAccent.current, rowShape)
                     selectionChecked == true -> Modifier.border(1.dp, Color.White.copy(alpha = 0.36f), rowShape)
-                    (lifted || preview) && industrial -> Modifier.border(tokens.borderWidth, IndustrialPlayerStyle.queueAccent, rowShape)
-                    industrial -> Modifier.border(1.dp, IndustrialPlayerStyle.rim, rowShape)
+                    (lifted || preview) && industrial -> Modifier.border(tokens.borderWidth, LocalPlayerAccent.current, rowShape)
+                    industrial -> Modifier
                     else -> Modifier
                 },
             )
@@ -1757,7 +1763,7 @@ private fun InlineQueueRow(
                 )
                 else Modifier.longPressMenuClickable(enabled = !locked, onClick = onClick, onLongClick = onLongPress),
             )
-            .padding(horizontal = if (industrial) 8.dp else 0.dp, vertical = 6.dp),
+            .padding(horizontal = 0.dp, vertical = if (industrial) 9.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selectionChecked != null) {
@@ -1769,7 +1775,7 @@ private fun InlineQueueRow(
                 // The album-driven player stays dark even when the app is light.
                 colors = if (industrial) {
                     CheckboxDefaults.colors(
-                        checkedColor = IndustrialPlayerStyle.queueAccent,
+                        checkedColor = LocalPlayerAccent.current,
                         uncheckedColor = IndustrialPlayerStyle.secondaryInk,
                         checkmarkColor = IndustrialPlayerStyle.shadow,
                         disabledCheckedColor = IndustrialPlayerStyle.secondaryInk.copy(alpha = 0.38f),
@@ -1788,7 +1794,7 @@ private fun InlineQueueRow(
                 .trackArtSize(44.dp, song.isVideo)
                 .clip(thumbShape)
                 .then(
-                    if (industrial) Modifier.border(1.dp, IndustrialPlayerStyle.rim, thumbShape)
+                    if (industrial) Modifier
                     else Modifier.thumbnailBorder(RoundedCornerShape(MidnightTokens.thumbnailRadius)),
                 )
                 .background(Color.White.copy(alpha = 0.08f)),

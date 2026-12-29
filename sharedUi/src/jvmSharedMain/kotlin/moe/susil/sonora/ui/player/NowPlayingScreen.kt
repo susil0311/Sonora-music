@@ -2476,6 +2476,11 @@ fun NowPlayingScreen(
         PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
     )
     val frost = if (frostOff) null else PlayerPlatform.host.rememberPlayerFrost()
+    val playerAccentColor = if (industrialPlayer) {
+        val palette = rememberArtworkColors(remoteArt)
+        remember(palette) { playerAccent(palette.colors) }
+    } else IndustrialPlayerStyle.queueAccent
+    CompositionLocalProvider(LocalPlayerAccent provides playerAccentColor) {
     FrostedPlayerFrame(
         modifier = modifier,
         // Off where a music video is the backdrop: it can go bright under the
@@ -3220,7 +3225,7 @@ fun NowPlayingScreen(
                                         clip = true
                                     }
                                 }
-                                .then(if (heroMode) Modifier.artworkBottomFade({ 1f }, { HERO_FADE_FRACTION }) else Modifier)
+                                .then(if (heroMode) Modifier.artworkBottomFade({ 1f }, { if (industrialPlayer) (HERO_FADE_FRACTION * 1.2f).coerceAtMost(1f) else HERO_FADE_FRACTION }) else Modifier)
                                 .then(if (!frostOff) Modifier.hazeSource(playerHaze) else Modifier),
                         )
                     }
@@ -4612,8 +4617,8 @@ fun NowPlayingScreen(
                                         MarqueeText(
                                             text = song.title,
                                             style = MaterialTheme.typography.titleLarge.copy(
-                                                fontSize = if (industrialPlayer) 25.sp else 22.sp,
-                                                lineHeight = if (industrialPlayer) 30.sp else 28.sp,
+                                                fontSize = if (industrialPlayer) 27.sp else 22.sp,
+                                                lineHeight = if (industrialPlayer) 32.sp else 28.sp,
                                                 fontWeight = if (industrialPlayer) FontWeight.ExtraBold else FontWeight.SemiBold,
                                             ),
                                             color = if (industrialPlayer) IndustrialPlayerStyle.ink else Color.White,
@@ -5106,6 +5111,7 @@ fun NowPlayingScreen(
                 }
             }
         }
+    }
     }
 }
 

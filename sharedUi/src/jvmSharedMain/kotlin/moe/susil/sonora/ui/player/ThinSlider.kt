@@ -111,7 +111,7 @@ fun ThinSlider(
      */
     vibrant: Boolean = false,
     reduceMotion: Boolean = false,
-    /** On the Brutalist seek rail: a clean progress line with a round playhead. */
+    /** On the Brutalist seek rail: a stylized waveform with a round playhead. */
     industrialTicks: Boolean = false,
     /** A secondary rail, e.g. volume, retains its touch area but draws less chrome. */
     industrialCompact: Boolean = false,
@@ -219,7 +219,10 @@ fun ThinSlider(
     ) {
         val tokens = moe.susil.sonora.ui.theme.LocalDesignTokens.current
         val slimIndustrial = tokens.isBrutalist && (industrialTicks || industrialCompact)
+        val waveform = slimIndustrial && industrialTicks && !industrialCompact
+        val accent = LocalPlayerAccent.current
         val trackHeight = when {
+            waveform -> 20.dp
             tokens.isMaterialYou -> maxOf(height, 10.dp)
             tokens.isBrutalist -> maxOf(height, 10.dp)
             else -> height
@@ -231,12 +234,11 @@ fun ThinSlider(
                 .height(trackHeight)
                 .vibrantChrome(vibrant && !tokens.disableBlur),
         ) {
-            // Keep the industrial seek rail slim, but let volume use its own
-            // full animated capsule height instead of inheriting the seek cap.
+            // The waveform and volume rail retain the same gesture region.
             val railHeight = if (tokens.isMaterialYou) {
                 minOf(size.height, (if (dragging) 8.dp else 6.dp).toPx())
-            } else if (slimIndustrial && !industrialCompact) {
-                minOf(size.height, (if (dragging) 6.dp else 4.dp).toPx())
+            } else if (slimIndustrial) {
+                minOf(size.height, (if (dragging) 4.dp else 2.dp).toPx())
             } else size.height
             val railSize = Size(size.width, railHeight)
             val railTop = (size.height - railHeight) / 2f
@@ -306,7 +308,7 @@ fun ThinSlider(
             if (filled > 0f) {
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
                 drawRoundRect(
-                    color = if (tokens.isBrutalist) tokens.accentDark.copy(alpha = if (dragging) 1f else alpha.coerceAtLeast(0.85f))
+                    color = if (tokens.isBrutalist) accent.copy(alpha = if (dragging) 1f else alpha.coerceAtLeast(0.85f))
                     else activeColor.copy(alpha = alpha),
                     topLeft = railOrigin,
                     size = Size(
@@ -325,6 +327,20 @@ fun ThinSlider(
                         topLeft = Offset(x, 0f),
                         size = Size(width, size.height),
                         cornerRadius = CornerRadius(width / 2f),
+                    )
+                }
+            }
+            if (waveform && !sheenVisible && size.width > 0f) {
+                // Decorative envelope. No audio decoding or per-frame random jitter.
+                val count = (size.width / 4.dp.toPx()).toInt().coerceIn(1, 240)
+                val pitch = size.width / count
+                repeat(count) { i ->
+                    val x = (i + .5f) * pitch
+                    val half = size.height * (.12f + .33f * ((i * 17 + i * i * 3) % 31) / 30f)
+                    drawLine(
+                        if (x <= filled) accent else Color.White.copy(alpha = .36f),
+                        Offset(x, size.height / 2f - half), Offset(x, size.height / 2f + half),
+                        strokeWidth = pitch * .56f,
                     )
                 }
             }

@@ -786,14 +786,14 @@ internal fun TransportRow(
     val industrial = tokens.isBrutalist
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
-    val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation || lightweightMotion || industrial)
-    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation || lightweightMotion || industrial)
+    val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation || lightweightMotion)
+    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation || lightweightMotion)
     val playVector = vectorResource(Res.drawable.ic_player_play)
     val pauseVector = vectorResource(Res.drawable.ic_player_pause)
     val playPauseMotion = rememberExpandedPlayPauseMotion(
         isPlaying = isPlaying,
         active = animationsActive && !isLoading && playVector.root.size > 0 && pauseVector.root.size > 0,
-        reduceMotion = reduceAnimation || lightweightMotion || industrial,
+        reduceMotion = reduceAnimation || lightweightMotion,
     )
     val keys: @Composable (IndustrialTransportSizes?) -> Unit = { instrument ->
         val playSize = instrument?.let { it.play - 16.dp } ?: if (tokens.isMaterialYou) { if (compact) 38.dp else 46.dp } else if (compact) 58.dp else 74.dp
@@ -927,6 +927,7 @@ internal fun PlayerActionRow(
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lightweightMotion by PlayerPlatform.host.lightweightMotion.collectAsStateWithLifecycle()
+    val dock = moe.susil.sonora.ui.theme.LocalDesignTokens.current.isBrutalist
     val inParty = rememberPartyBadge().inParty
     // Just the output glyph in the middle.
     val compact = !showPartyButton && !inParty
@@ -942,11 +943,15 @@ internal fun PlayerActionRow(
         // the row — the capsule's own animation included — on every one.
         val compactness = animateFloatAsState(
             targetValue = if (compact) 1f else 0f,
-            animationSpec = if (reduceAnimation || lightweightMotion) snap() else tween(220),
+            animationSpec = if (reduceAnimation || lightweightMotion) snap() else if (dock) spring(dampingRatio = .84f, stiffness = 480f) else tween(220),
             label = "actionRowCompact",
         )
         Box(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = edgeInset),
+            modifier = Modifier.fillMaxWidth().then(
+                if (dock) Modifier.clip(RoundedCornerShape(22.dp))
+                    .background(Color.White.copy(alpha = .095f))
+                else Modifier,
+            ).padding(horizontal = edgeInset),
             contentAlignment = Alignment.Center,
         ) {
             Box(
@@ -1208,10 +1213,10 @@ private fun QueuePlaybackPill(
     val shape = if (industrial) tokens.fieldShape else CircleShape
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val targetFill = if (industrial) {
-        if (active) IndustrialPlayerStyle.queueAccent else IndustrialPlayerStyle.panel
+        if (active) LocalPlayerAccent.current else Color.White.copy(alpha = .07f)
     } else Color.White.copy(alpha = if (active) 0.76f else 0.14f)
     val targetInk = if (industrial) {
-        if (active) tokens.brutalistOnAccent(IndustrialPlayerStyle.queueAccent) else IndustrialPlayerStyle.ink
+        if (active) tokens.brutalistOnAccent(LocalPlayerAccent.current) else IndustrialPlayerStyle.ink
     } else if (active) Color.Black.copy(alpha = 0.9f) else Color.White
     val fill by animateColorAsState(targetFill,
         animationSpec = if (reduceAnimation) snap() else tween(MidnightTokens.quickMotionMs), label = "queuePillFill")
@@ -1249,7 +1254,7 @@ private fun QueuePlaybackPill(
             modifier = Modifier.fillMaxWidth()
                 .height(if (industrial) 44.dp else 36.dp)
                 .then(
-                    if (industrial) Modifier.brutalistKeycap(
+                    if (industrial && active) Modifier.brutalistKeycap(
                         offset = 2.dp,
                         color = IndustrialPlayerStyle.shadow,
                         cornerRadius = tokens.fieldRadius,
@@ -1259,11 +1264,7 @@ private fun QueuePlaybackPill(
                 .clip(shape)
                 .background(fill)
                 .then(
-                    if (industrial) Modifier.border(
-                        if (active) tokens.borderWidth else 1.dp,
-                        if (active) IndustrialPlayerStyle.queueAccent else IndustrialPlayerStyle.rim,
-                        shape,
-                    ) else Modifier,
+                    if (industrial && active) Modifier.border(1.dp, fill, shape) else Modifier,
                 )
                 .indication(interaction, ripple(bounded = false, color = ink)),
             contentAlignment = Alignment.Center,
@@ -1397,7 +1398,7 @@ internal fun CircleGlyph(
             .size(34.dp)
             .clip(glyphShape)
             .then(
-                if (tokens.isBrutalist && !showDisc) Modifier.border(1.dp, IndustrialPlayerStyle.rim, glyphShape)
+                if (tokens.isBrutalist && !showDisc && active) Modifier.background(Color.White.copy(alpha = .12f))
                 else Modifier,
             )
             .clickable(
@@ -1415,7 +1416,7 @@ internal fun CircleGlyph(
                     Modifier
                         .matchParentSize()
                         .background(if (active) tokens.brutalistPink else Color(0xCC0B0B0B))
-                        .border(tokens.borderWidth, Color(0xFFF4F2EC), glyphShape),
+                        ,
                 )
             } else {
                 // The disc carries the blend, dodged as the bottom row's glyphs are, and
@@ -1535,9 +1536,9 @@ internal fun TransportGlyph(
     )
     val blockSize = maxOf(touchSize, if (isPlayPause) size + 16.dp else size + 18.dp)
     val blockShape = tokens.cardShape
-    val blockFill = if (isPlayPause) IndustrialPlayerStyle.queueAccent else IndustrialPlayerStyle.key
+    val blockFill = if (isPlayPause) LocalPlayerAccent.current else IndustrialPlayerStyle.key
     val blockShadow = IndustrialPlayerStyle.shadow
-    val blockRim = if (isPlayPause) IndustrialPlayerStyle.queueAccent else IndustrialPlayerStyle.rim
+    val blockRim = if (isPlayPause) LocalPlayerAccent.current else IndustrialPlayerStyle.rim
     val scheme = MaterialTheme.colorScheme
     val materialFill = if (isPlayPause) scheme.primary else scheme.surfaceContainerHighest
     val materialTint = if (isPlayPause) scheme.onPrimary else scheme.onSurface
@@ -1548,7 +1549,9 @@ internal fun TransportGlyph(
         modifier = Modifier
             .size(if (tokens.isBrutalist) blockSize else touchSize)
             .let { mod ->
-                if (tokens.isBrutalist) {
+                if (tokens.isBrutalist && !isPlayPause) {
+                    mod.clip(CircleShape).background(if (pressed && enabled) Color.White.copy(alpha = .14f) else Color.Transparent)
+                } else if (tokens.isBrutalist) {
                     mod
                         .brutalistKeycap(
                             offset = if (isPlayPause) 4.dp else 2.dp,
@@ -1731,11 +1734,7 @@ private fun Pill(
         modifier = modifier
             .height(BOTTOM_ACTION_SIZE)
             .clip(shape)
-            .background(if (tokens.isBrutalist) IndustrialPlayerStyle.panel else Color.White.copy(alpha = 0.12f))
-            .then(
-                if (tokens.isBrutalist) Modifier.border(1.dp, IndustrialPlayerStyle.rim, shape)
-                else Modifier,
-            )
+            .background(if (tokens.isBrutalist) Color.Transparent else Color.White.copy(alpha = 0.12f))
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = 0.82f,
@@ -2124,7 +2123,7 @@ internal fun BottomGlyph(
     // The lit tile dodged like the glyphs around it, so lyrics or the queue
     // being up reads in the cover's colour rather than as a white patch.
     val tileDodged = tileChrome && vibrant && BOTTOM_ROW_BRIGHT
-    val tileColor = if (industrial) IndustrialPlayerStyle.queueAccent
+    val tileColor = if (industrial) LocalPlayerAccent.current
         else if (tileDodged) brightRowInk() else chromeWhite(BOTTOM_ACTIVE_TILE_ALPHA)
     Box(
         modifier = Modifier
@@ -2181,7 +2180,7 @@ internal fun BottomGlyph(
         // layer above, which is blended as a whole.
         val chrome = LocalPlayerChrome.current && !highlighted && !industrial
         val tint = when {
-            industrial && highlighted -> tokens.brutalistOnAccent(IndustrialPlayerStyle.queueAccent)
+            industrial && highlighted -> tokens.brutalistOnAccent(LocalPlayerAccent.current)
             industrial -> IndustrialPlayerStyle.secondaryInk
             vibrant && chrome -> brightRowInk()
             highlighted -> Color.White

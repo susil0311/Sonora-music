@@ -1505,7 +1505,7 @@ internal fun TranslationToggleButton(
     val active = showingTranslation || state is LyricsTranslationUiState.Loading
     val chrome = LocalPlayerChrome.current
     val btnShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
-    val activeColor = IndustrialPlayerStyle.queueAccent
+    val activeColor = LocalPlayerAccent.current
     val tint = when {
         tokens.isBrutalist && active -> tokens.brutalistOnAccent(activeColor)
         tokens.isBrutalist && (!enabled || state is LyricsTranslationUiState.SameLanguage) -> Color(0xFFF4F2EC).copy(alpha = 0.35f)
@@ -1523,7 +1523,7 @@ internal fun TranslationToggleButton(
             .size(34.dp)
             .let { mod ->
                 if (tokens.isBrutalist && active) {
-                    mod.brutalistHardShadow(2.dp, Color(0xFFF4F2EC), tokens.fieldRadius)
+                    mod.brutalistHardShadow(2.dp, IndustrialPlayerStyle.shadow, tokens.fieldRadius)
                 } else mod
             }
             .clip(btnShape)
@@ -1531,7 +1531,7 @@ internal fun TranslationToggleButton(
                 if (tokens.isBrutalist) {
                     Modifier
                         .background(if (active) activeColor else Color(0xCC0B0B0B))
-                        .border(1.5.dp, Color(0xFFF4F2EC).copy(alpha = if (enabled) 1f else 0.4f), btnShape)
+
                 } else {
                     Modifier
                         .additiveChrome(chrome)
@@ -1578,7 +1578,7 @@ internal fun RomanizationToggleButton(
     val active = showingRomanization || state is LyricsTranslationUiState.Loading
     val chrome = LocalPlayerChrome.current
     val btnShape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape
-    val activeColor = IndustrialPlayerStyle.queueAccent
+    val activeColor = LocalPlayerAccent.current
     val tint = when {
         tokens.isBrutalist && active -> tokens.brutalistOnAccent(activeColor)
         tokens.isBrutalist && (!enabled || state is LyricsTranslationUiState.SameLanguage) -> Color(0xFFF4F2EC).copy(alpha = 0.35f)
@@ -1596,7 +1596,7 @@ internal fun RomanizationToggleButton(
             .size(34.dp)
             .let { mod ->
                 if (tokens.isBrutalist && active) {
-                    mod.brutalistHardShadow(2.dp, Color(0xFFF4F2EC), tokens.fieldRadius)
+                    mod.brutalistHardShadow(2.dp, IndustrialPlayerStyle.shadow, tokens.fieldRadius)
                 } else mod
             }
             .clip(btnShape)
@@ -1604,7 +1604,7 @@ internal fun RomanizationToggleButton(
                 if (tokens.isBrutalist) {
                     Modifier
                         .background(if (active) activeColor else Color(0xCC0B0B0B))
-                        .border(1.5.dp, Color(0xFFF4F2EC).copy(alpha = if (enabled) 1f else 0.4f), btnShape)
+
                 } else {
                     Modifier
                         .additiveChrome(chrome)
@@ -2198,7 +2198,7 @@ internal fun LyricsPanel(
             start = PLAYER_GUTTER - GLOW_ROOM,
             end = PLAYER_GUTTER - GLOW_ROOM,
         ),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
+        verticalArrangement = Arrangement.spacedBy(if (industrialLyrics && !picking) 4.dp else 0.dp),
     ) {
         itemsIndexed(lines) { index, line ->
             if (!isSynced && isGeniusSectionHeader(line.text)) {
@@ -2283,7 +2283,7 @@ internal fun LyricsPanel(
                     // Reading by hand is not following along: the stack flattens
                     // to one brightness so no row is being pointed at.
                     browsing -> if (industrialLyrics) IndustrialPlayerStyle.lyricBrowsingAlpha else BROWSING_ALPHA
-                    industrialLyrics -> falloff[step].coerceIn(IndustrialPlayerStyle.lyricInactiveAlphaFloor, 0.78f)
+                    industrialLyrics -> falloff[step].coerceIn(IndustrialPlayerStyle.lyricInactiveAlphaFloor, 0.82f)
                     else -> falloff[step]
                 },
                 animationSpec = if (!active) snap() else tween(lyricFollowDuration(reduceDecorativeMotion, LYRIC_SETTLE_MS), easing = LYRIC_EASING),
@@ -2378,13 +2378,13 @@ internal fun LyricsPanel(
                 val alignEnd = duet && line.alignment == LyricAlignment.End
                 val tamil = remember(line.text) { containsTamilLyricText(line.text) }
                 val compactTamil = picking && tamil
-                val industrialTamil = industrialLyrics && tamil && !picking
+                val industrialReading = industrialLyrics && !picking
                 val fontSize = mainLyricFontSize(line.text, synced = isSynced, picking = picking).sp
-                val fontWeight = if (industrialTamil) FontWeight.Bold else FontWeight.ExtraBold
+                val fontWeight = if (industrialReading) FontWeight.Bold else FontWeight.ExtraBold
                 val baseStyle = if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
                         fontSize = fontSize,
-                        lineHeight = if (compactTamil) 37.sp else 41.sp,
+                        lineHeight = if (compactTamil) 37.sp else if (industrialLyrics && !picking) 44.sp else 41.sp,
                         fontWeight = fontWeight,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
@@ -2497,8 +2497,8 @@ internal fun LyricsPanel(
                         if (rowTokens.isBrutalist) {
                             when {
                                 index in picked -> mod
-                                    .background(IndustrialPlayerStyle.queueAccent.copy(alpha = 0.24f))
-                                    .border(rowTokens.borderWidth, IndustrialPlayerStyle.queueAccent, RoundedCornerShape(10.dp))
+                                    .background(LocalPlayerAccent.current.copy(alpha = 0.24f))
+                                    .border(rowTokens.borderWidth, LocalPlayerAccent.current, RoundedCornerShape(10.dp))
                                 picking -> mod
                                     .background(Color.White.copy(alpha = 0.06f))
                                     .border(1.dp, Color(0xFFF4F2EC).copy(alpha = 0.35f), RoundedCornerShape(10.dp))
@@ -2753,7 +2753,7 @@ private fun BackToCurrentLineButton(
         label = "backToCurrentLineScale",
     )
     val shape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(MidnightTokens.chromeRadius)
-    val bgColor = IndustrialPlayerStyle.queueAccent
+    val bgColor = LocalPlayerAccent.current
     val fgColor = if (tokens.isBrutalist) tokens.brutalistOnAccent(bgColor) else Color.White
     Row(
         modifier = Modifier
@@ -2860,7 +2860,7 @@ private fun PanelVoice(
         else -> IndustrialPlayerStyle.lyricUnsungAlpha
     }
     val lyricInk = if (industrial && isActive && !browsing && !picking && synced) {
-        IndustrialPlayerStyle.queueAccent
+        LocalPlayerAccent.current
     } else Color.White
     val tvSpacing = LocalTvLyricSpacing.current
     val spacedStyle = remember(style, line.text, industrial, tamil, picking, tvSpacing) {
