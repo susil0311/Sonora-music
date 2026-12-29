@@ -630,7 +630,7 @@ internal fun CurrentLyricStrip(
     val firstSung = remember(lines) { lines.indexOfFirst { !it.isGap } }
     val introLine = if (isSynced) {
         val intros = stringArrayResource(Res.array.lyrics_intro_lines)
-        remember(trackKey) { intros.random() }
+        remember(trackKey, intros) { intros.random() }
     } else ""
     val text = when {
         !isSynced -> ""

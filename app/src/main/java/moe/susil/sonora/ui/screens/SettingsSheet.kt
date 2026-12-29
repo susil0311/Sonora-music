@@ -1211,7 +1211,7 @@ fun SettingsScreen(
             // screen, rather than as a second equaliser entry alongside ours.
             val studioTitle = stringResource(R.string.polish_studio_title)
             val studioSummary = stringResource(R.string.polish_studio_summary)
-            row(studioTitle, studioSummary, "Sound Studio", "presets", "effects", "DSP", "modules", "audio") {
+            row(studioTitle, studioSummary, "Sound Studio", "presets", "effects", "DSP", "modules", "audio", "playback", "sound processing") {
                 SettingsRow(
                     icon = SfIcons.Tune,
                     title = studioTitle,
@@ -1242,7 +1242,7 @@ fun SettingsScreen(
             // than needing it set to anything first.
             if (!smartFade) {
                 val crossfadeTitle = stringResource(R.string.crossfade)
-                row(crossfadeTitle, "fade", "gapless") {
+                row(crossfadeTitle, "fade", "gapless", "transition", "blend", "audio") {
                     BypassedByBitPerfect(bitPerfectReady) {
                         SliderRow(
                             icon = SfIcons.Waves,
@@ -1316,7 +1316,7 @@ fun SettingsScreen(
             // plays, which only a fast one keeps up with, and it runs hot doing it. Turning
             // it on says so first; turning it off needs no warning.
             val karaokeTitle = stringResource(R.string.karaoke_setting)
-            row(karaokeTitle, "karaoke", "sing", "stems", "vocals", "beta") {
+            row(karaokeTitle, "karaoke", "sing", "stems", "vocals", "beta", "vocal separator", "audio") {
                 val karaokeFeature by AppSettings.karaokeFeature.collectAsStateWithLifecycle()
                 val karaokeUnsupported by moe.susil.sonora.playback.karaoke.KaraokeDevice.unsupported
                     .collectAsStateWithLifecycle()
@@ -1369,7 +1369,7 @@ fun SettingsScreen(
             // lets them be fetched ahead of time, retried after a failure, or
             // removed to free the space.
             val automixModelTitle = stringResource(R.string.automix_model)
-            row(automixModelTitle, "automix", "karaoke", "model", "download", "storage", "free space") {
+            row(automixModelTitle, "automix", "karaoke", "model", "download", "storage", "free space", "vocal separator", "UVR", "stems") {
                 val modelMb = (AutomixModels.totalBytes / 1_000_000).toInt()
                 when (val model = automixModels) {
                     is AutomixModels.State.Downloading -> SettingsRow(

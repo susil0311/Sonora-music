@@ -8,6 +8,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -39,7 +40,7 @@ internal object VoicePreferences {
             val id = prefs(context).getString("voice", null)
             Voice.fromPreference(id)
         }
-        return selected.collectAsState().value ?: initial
+        return selected.collectAsStateWithLifecycle().value ?: initial
     }
 
     fun select(context: Context, voice: Voice) {
@@ -134,10 +135,12 @@ internal fun VoiceSetting() {
                             }
                         }
                     }
-                    val reduceMotion by moe.susil.sonora.data.settings.AppSettings.reduceAnimation.collectAsState()
-                    if (reduceMotion) VoiceSamplePreview(shownVoice)
+                    val reduceMotion by moe.susil.sonora.data.settings.AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+                    val lightweight by moe.susil.sonora.data.settings.AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+                    if (reduceMotion || lightweight) VoiceSamplePreview(shownVoice)
                     else androidx.compose.animation.Crossfade(
                         targetState = shownVoice,
+                        animationSpec = androidx.compose.animation.core.tween(LocalDesignTokens.current.quickMotionMs),
                         label = "Personality preview",
                     ) { VoiceSamplePreview(it) }
                 }
@@ -164,10 +167,8 @@ private fun VoiceSamplePreview(voice: Voice) {
             VoicePreviewLine(stringResource(R.string.voice_preview_home), "$greeting\n${VoiceLine.QUOTE1.render(voice, seed = sample)}")
             VoicePreviewLine(stringResource(R.string.voice_preview_search), VoiceLine.SEARCH_NO_MATCHES.render(voice, seed = sample))
             VoicePreviewLine(stringResource(R.string.voice_preview_library), VoiceLine.LIBRARY_FIRST_PLAYLIST_HINT.render(voice, seed = sample))
-            if (voice == Voice.FLIRTY) {
-                TextButton(onClick = { sample++ }) {
-                    Text(stringResource(R.string.voice_next_sample))
-                }
+            TextButton(onClick = { sample++ }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.voice_next_sample))
             }
         }
     }

@@ -5,6 +5,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchWorkPolicyTest {
+    @Test fun suggestionsKeepTypedTextAndSkipBlankAndEquivalentRows() {
+        val input = "  Café Tamil "
+        val rows = listOf("", " ", "CAFE\u0301   TAMIL", "தமிழ்", "தமிழ்") + List(100) { "item $it" }
+        val result = completionRows(input, rows)
+        org.junit.Assert.assertEquals(listOf(input, "தமிழ்", "item 0"), result.take(3))
+        org.junit.Assert.assertEquals(12, result.size)
+    }
+
     @Test fun completionCacheExpiresAndRejectsClockRollback() {
         assertTrue(isSearchCompletionFresh(1_000, 120_999))
         assertFalse(isSearchCompletionFresh(1_000, 121_000))

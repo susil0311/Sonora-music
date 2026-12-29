@@ -991,7 +991,7 @@ class PlaybackService : MediaLibraryService() {
     private var trackSelectedAt: Long? = null
 
     /** Includes the UI-side queue build in addition to the existing service timing. */
-    private var selectionTiming: Pair<String, Long>? = null
+    private val selectionTiming = QueueSelectionTiming()
     @Volatile private var startingMediaId: String? = null
 
     private fun prioritizeLocalStart(id: String?) {
@@ -1009,11 +1009,11 @@ class PlaybackService : MediaLibraryService() {
     private fun recordQueueSelection(mediaId: String, requestedAtMs: Long) {
         val now = SystemClock.elapsedRealtime()
         prioritizeLocalStart(mediaId)
-        selectionTiming = if (requestedAtMs in 1L..now &&
-            !speakers.active && !ListenTogether.state.value.inParty
-        ) mediaId to requestedAtMs else null
-        selectionTiming?.let {
-            TrackLog.d("Sonora", "TIMING selection queue ready: ${now - it.second}ms", about = mediaId)
+        selectionTiming.begin(
+            mediaId, requestedAtMs, now,
+            local = !speakers.active && !ListenTogether.state.value.inParty,
+        )?.let {
+            TrackLog.d("Sonora", "TIMING selection queue ready: ${it}ms", about = mediaId)
         }
     }
 
@@ -1720,12 +1720,11 @@ class PlaybackService : MediaLibraryService() {
             if (mediaId != null && mediaId == player?.currentMediaItem?.mediaId) {
                 if (startingMediaId == mediaId) startingMediaId = null
                 playbackQueueRequests.noteAudioOutput(mediaId)
-                selectionTiming?.takeIf { it.first == mediaId }?.let { (_, requestedAtMs) ->
-                    selectionTiming = null
+                selectionTiming.firstAudio(mediaId, SystemClock.elapsedRealtime())?.let { elapsed ->
                     val source = NerdStats.exactSourceFor(mediaId)?.let { " via $it" }.orEmpty()
                     TrackLog.d(
                         "Sonora",
-                        "TIMING selection to first audio: ${SystemClock.elapsedRealtime() - requestedAtMs}ms$source",
+                        "TIMING selection to first audio: ${elapsed}ms$source",
                         about = mediaId,
                     )
                 }
@@ -2675,7 +2674,7 @@ class PlaybackService : MediaLibraryService() {
                 playbackQueueRequests.cancelPending()
                 BoundedContextRequests.cancelPending()
                 PlaybackStartupWarmup.cancel()
-                selectionTiming = null
+                selectionTiming.reset()
             }
         },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
@@ -5164,7 +5163,7 @@ class PlaybackService : MediaLibraryService() {
         } else if (alreadyAudible || startingMediaId != mediaItem?.mediaId) {
             startingMediaId = null
         }
-        if (selectionTiming?.first != mediaItem?.mediaId) selectionTiming = null
+        selectionTiming.retainOnly(mediaItem?.mediaId)
         // Another song: Karaoke goes off, and [syncKaraoke] below takes the cut out.
         if (AppSettings.karaokeEnabled.value && karaokeSongId != null && mediaItem?.mediaId != karaokeSongId) {
             AppSettings.karaokeEnabled.value = false
@@ -10162,7 +10161,7 @@ class PlaybackService : MediaLibraryService() {
         LosslessPreloading.clear()
         stagedPreloads.clear()
         PlaybackStartupWarmup.cancel()
-        selectionTiming = null
+        selectionTiming.reset()
         QueueAutoplayStatus.current.value = null
         runCatching { unregisterReceiver(carConnectionReceiver) }
         runCatching { unregisterReceiver(screenStateReceiver) }

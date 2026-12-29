@@ -37,6 +37,17 @@ class DownloadSessionTest {
     )
 
     @Test
+    fun cancellingBatchPreservesFinishedAndUnrelatedRows() {
+        listOf("a", "b", "c", "d").forEach { DownloadSession.queued(song(it), "Album") }
+        DownloadSession.done("a")
+        DownloadSession.forgetBatch(setOf("b", "d", "missing"))
+        val rows = DownloadSession.state.value.items
+        assertEquals(setOf("a", "c"), rows.map { it.videoId }.toSet())
+        assertTrue(rows.single { it.videoId == "a" }.progress.settled)
+        assertFalse(rows.single { it.videoId == "c" }.progress.settled)
+    }
+
+    @Test
     fun restorePreservesOrderAndReusesRetrySlot() {
         DownloadSession.queued(song("a"), "Album")
         DownloadSession.failed("a", "offline")

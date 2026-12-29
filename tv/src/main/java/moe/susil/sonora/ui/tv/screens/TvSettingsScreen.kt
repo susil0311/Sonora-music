@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -55,40 +55,40 @@ fun TvSettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     TvChromePinned()
-    val signedIn by viewModel.signedIn.collectAsState()
-    val account by viewModel.account.collectAsState()
+    val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
+    val account by viewModel.account.collectAsStateWithLifecycle()
 
-    val automix by AppSettings.smartFadeEnabled.collectAsState()
-    val automixModels by moe.susil.sonora.playback.smart.AutomixModels.state.collectAsState()
-    val crossfade by AppSettings.crossfadeSeconds.collectAsState()
-    val autoplay by AppSettings.autoplay.collectAsState()
-    val skipSilence by AppSettings.skipSilence.collectAsState()
-    val eqEnabled by AppSettings.equalizerEnabled.collectAsState()
-    val spatial by TvSettings.spatialAudioEnabled.collectAsState()
-    val loudness by AppSettings.loudnessNormalization.collectAsState()
-    val usbDac by AppSettings.preferUsbDac.collectAsState()
-    val syncedLyrics by AppSettings.syncedLyrics.collectAsState()
-    val lyricsSources by AppSettings.lyricsSources.collectAsState()
-    val canvas by AppSettings.animatedCanvas.collectAsState()
-    val lyricsCanvas by TvSettings.tvLyricsCanvasEnabled.collectAsState()
-    val nerdStats by AppSettings.showNerdStats.collectAsState()
-    val themeId by TvSettings.tvTheme.collectAsState()
-    val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
-    val uiScale by TvSettings.tvUiScale.collectAsState()
-    val refreshRate by TvRefreshRateController.preference.collectAsState()
-    val reduceMotion by AppSettings.reduceAnimation.collectAsState()
-    val reduceTransparency by AppSettings.reduceDynamicBlur.collectAsState()
+    val automix by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+    val automixModels by moe.susil.sonora.playback.smart.AutomixModels.state.collectAsStateWithLifecycle()
+    val crossfade by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
+    val autoplay by AppSettings.autoplay.collectAsStateWithLifecycle()
+    val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
+    val eqEnabled by AppSettings.equalizerEnabled.collectAsStateWithLifecycle()
+    val spatial by TvSettings.spatialAudioEnabled.collectAsStateWithLifecycle()
+    val loudness by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
+    val usbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
+    val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
+    val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
+    val canvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
+    val lyricsCanvas by TvSettings.tvLyricsCanvasEnabled.collectAsStateWithLifecycle()
+    val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
+    val themeId by TvSettings.tvTheme.collectAsStateWithLifecycle()
+    val playerStyle by TvSettings.tvPlayerStyle.collectAsStateWithLifecycle()
+    val uiScale by TvSettings.tvUiScale.collectAsStateWithLifecycle()
+    val refreshRate by TvRefreshRateController.preference.collectAsStateWithLifecycle()
+    val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val reduceTransparency by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
 
     var blurb by remember { mutableStateOf(DefaultBlurb) }
     var sheet by remember { mutableStateOf<SettingsSheet?>(null) }
-    val update by AppUpdateChecker.available.collectAsState()
+    val update by AppUpdateChecker.available.collectAsStateWithLifecycle()
 
     val categories = remember { listOf("Account", "Playback", "Sound", "Now Playing", "Display", "Connections", "General") }
     var category by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
-    val styleChoice by TvSettings.style.collectAsState()
-    val lyricLayoutChoice by TvSettings.lyricLayout.collectAsState()
-    val lyricSizeChoice by TvSettings.lyricSize.collectAsState()
-    val hideDelayChoice by TvSettings.hideDelay.collectAsState()
+    val styleChoice by TvSettings.style.collectAsStateWithLifecycle()
+    val lyricLayoutChoice by TvSettings.lyricLayout.collectAsStateWithLifecycle()
+    val lyricSizeChoice by TvSettings.lyricSize.collectAsStateWithLifecycle()
+    val hideDelayChoice by TvSettings.hideDelay.collectAsStateWithLifecycle()
     Row(modifier = modifier.fillMaxSize().padding(top = TvDimensions.ContentTop)) {
         LazyColumn(
             modifier = Modifier.weight(0.28f).fillMaxHeight(),

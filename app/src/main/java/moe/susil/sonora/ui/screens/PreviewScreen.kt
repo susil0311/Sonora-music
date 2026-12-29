@@ -338,11 +338,11 @@ fun PreviewScreen(
                 userPaused = true
                 clips.setPaused(true)
             }
-            !userPaused -> clips.setPaused(!foreground)
+            !userPaused -> clips.setPaused(!foreground || pager.isScrollInProgress)
         }
     }
 
-    KeepScreenOnEffect(enabled = !userPaused && feed.isNotEmpty())
+    KeepScreenOnEffect(enabled = foreground && !userPaused && feed.isNotEmpty())
     DisposableEffect(clips) { onDispose { clips.release() } }
 
     val inView = feed.getOrNull(pager.settledPage)?.song?.videoId
@@ -353,6 +353,8 @@ fun PreviewScreen(
     LaunchedEffect(inView, previewPaused) {
         if (inView != null) clips.setPaused(previewPaused)
     }
+    val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val instantTransition by rememberUpdatedState(reduceMotion)
     val previewMetered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
     val previewLightweight by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
     // The standby deck owns the next clip. At most one further speculative
@@ -366,14 +368,16 @@ fun PreviewScreen(
     LaunchedEffect(inView) {
         val page = pager.settledPage
         val item = feed.getOrNull(page) ?: return@LaunchedEffect
-        userPaused = false
+        userPaused = appPlaying && appWasQuiet[0]
         if (AiSongs.isAi(item.song.videoId)) {
             if (page + 1 < feed.size) pager.scrollToPage(page + 1)
             return@LaunchedEffect
         }
         clips.play(item.preview.clipUrl)
-        clips.setPaused(!foreground || pager.isScrollInProgress)
-        if (foreground) feed.getOrNull(page + 1)?.preview?.clipUrl?.let(clips::ready)
+        clips.setPaused(userPaused || !foreground || pager.isScrollInProgress)
+        if (foreground && !userPaused && !previewLightweight && previewMetered != true) {
+            feed.getOrNull(page + 1)?.preview?.clipUrl?.let(clips::ready)
+        }
         var waited = 0L
         while (clips.positionMs < 0 && !clips.ended && !clips.failed && waited < 10_000) {
             delay(40)
@@ -408,7 +412,10 @@ fun PreviewScreen(
         }
         // Do not start an automatic swipe while the user is paused or dragging.
         while (previewPausedNow) delay(100)
-        if (page + 1 < feed.size) pager.animateScrollToPage(page + 1)
+        if (page + 1 < feed.size) {
+            if (instantTransition || AppSettings.lightweightMotion.value) pager.scrollToPage(page + 1)
+            else pager.animateScrollToPage(page + 1)
+        }
     }
 
     // Preview is floating chrome over artwork, in either design style. Read

@@ -32,7 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -113,12 +113,12 @@ fun TvApp(
     playerState: PlayerState,
     modifier: Modifier = Modifier,
 ) {
-    val setupVersionCompleted by TvSettings.tvSetupVersionCompleted.collectAsState()
+    val setupVersionCompleted by TvSettings.tvSetupVersionCompleted.collectAsStateWithLifecycle()
     var isRunningSetup by remember(setupVersionCompleted) { mutableStateOf(setupVersionCompleted == 0) }
     var isNowPlayingOpen by remember { mutableStateOf(false) }
-    val googleAccounts by viewModel.googleAccounts.collectAsState()
-    val activeAccountId by viewModel.activeAccountId.collectAsState()
-    val activeProfileId by viewModel.activeProfileId.collectAsState()
+    val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
+    val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
+    val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
 
     val initialProfileLocked = remember {
         val profId = viewModel.activeProfileId.value
@@ -173,15 +173,15 @@ fun TvApp(
 
     // Offered once per launch, and not over first-time setup. Settings'
     // "Software Update" row reopens it after it is dismissed.
-    val update by viewModel.updateAvailable.collectAsState()
+    val update by viewModel.updateAvailable.collectAsStateWithLifecycle()
     var updateDismissed by remember { mutableStateOf(false) }
 
-    val spatialAudio by TvSettings.spatialAudioEnabled.collectAsState()
+    val spatialAudio by TvSettings.spatialAudioEnabled.collectAsStateWithLifecycle()
     LaunchedEffect(spatialAudio) {
         moe.susil.sonora.ui.tv.audio.TvSpatialAudioEngine.setEnabled(spatialAudio)
     }
 
-    val signedIn by viewModel.signedIn.collectAsState()
+    val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
     LaunchedEffect(signedIn) {
         if (!signedIn) {
             TvSettings.wipeAllPins()
@@ -313,8 +313,8 @@ private fun TvMainShell(
     // The card each pushed page was opened from, so Back can hand focus back to it.
     val returnFocus = remember { mutableListOf<FocusRequester?>() }
 
-    val signedIn by viewModel.signedIn.collectAsState()
-    val activeProfileId by viewModel.activeProfileId.collectAsState()
+    val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
+    val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
     LaunchedEffect(signedIn, activeProfileId) {
         if (!signedIn) {
             if (detailStack.isNotEmpty()) {
@@ -565,11 +565,11 @@ private fun TvTopBar(
     onOpenAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val googleAccounts by viewModel.googleAccounts.collectAsState()
-    val activeAccountId by viewModel.activeAccountId.collectAsState()
-    val activeProfileId by viewModel.activeProfileId.collectAsState()
-    val account by viewModel.account.collectAsState()
-    val signedIn by viewModel.signedIn.collectAsState()
+    val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
+    val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
+    val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
+    val account by viewModel.account.collectAsStateWithLifecycle()
+    val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
 
     val avatarUrl = remember(googleAccounts, activeAccountId, activeProfileId, account) {
         googleAccounts.firstOrNull { it.accountId == activeAccountId }

@@ -1660,9 +1660,15 @@ private fun SonoraApp(
         delay(1_000)
         Toast.makeText(context, error, Toast.LENGTH_LONG).show()
     }
-    LaunchedEffect(queueNotice?.id) {
+    val noticeAccessibility = androidx.compose.ui.platform.LocalAccessibilityManager.current
+    LaunchedEffect(queueNotice?.id, noticeAccessibility) {
         val shown = queueNotice ?: return@LaunchedEffect
-        delay(if (localPlaylistUndo != null || playlistRetryNotice) 8_000 else 3_000)
+        val actionable = localPlaylistUndo != null || playlistRetryNotice
+        val timeout = if (actionable) 8_000L else 3_000L
+        delay(noticeAccessibility?.calculateRecommendedTimeoutMillis(
+            originalTimeoutMillis = timeout, containsIcons = false,
+            containsText = true, containsControls = actionable,
+        ) ?: timeout)
         if (queueNotice?.id == shown.id) {
             queueNotice = null
             localPlaylistUndo = null

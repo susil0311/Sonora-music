@@ -2489,15 +2489,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (prepend) {
             // YouTube's core home can also contain a stale "Recently played"
             // shelf. The dedicated history endpoint wins and replaces it.
-            val replacing = shelves.map { it.title.lowercase(Locale.ROOT) }.toSet()
+            val replacing = shelves.map { it.title.trim().lowercase(Locale.ROOT) }.toSet()
             homeSeenTitles.addAll(replacing)
             _home.value = UiState.Success(shelves + existing.filterNot {
-                it.title.lowercase(Locale.ROOT) in replacing
+                it.title.trim().lowercase(Locale.ROOT) in replacing
             })
             return
         }
         val added = shelves.withoutRepeatsOf(existing)
-            .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
+            .filter { homeSeenTitles.add(it.title.trim().lowercase(Locale.ROOT)) }
         if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
     }
 
@@ -2521,7 +2521,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _homeChips.value = feed.chips
             homeSeenTitles.clear()
             val shelves = feed.shelves.withoutRepeatsOf(emptyList())
-                .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
+                .filter { homeSeenTitles.add(it.title.trim().lowercase(Locale.ROOT)) }
             if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves)
             // Refreshing the core page must not permanently remove its
             // supplementary discovery shelves. They refill progressively.
@@ -2551,7 +2551,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (isCurrentHomeLoad(identity, generation)) {
                         val existing = (_home.value as? UiState.Success)?.data ?: emptyList()
                         val added = feed.shelves.withoutRepeatsOf(existing)
-                            .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
+                            .filter { homeSeenTitles.add(it.title.trim().lowercase(Locale.ROOT)) }
                         // A page with nothing new signals the feed has looped back on
                         // itself rather than run dry with a token still attached —
                         // treat it the same as exhausted so scrolling can't spin here.
@@ -2619,7 +2619,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .onSuccess { feed ->
                 homeChipSeenTitles.clear()
                 val shelves = feed.shelves.withoutRepeatsOf(emptyList())
-                    .filter { homeChipSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
+                    .filter { homeChipSeenTitles.add(it.title.trim().lowercase(Locale.ROOT)) }
                 homeChipContinuation = feed.continuation.takeIf { shelves.isNotEmpty() }
                 _homeChipFeed.value = if (shelves.isNotEmpty() || !keepShown) {
                     UiState.Success(shelves)
@@ -2648,7 +2648,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (generation != chipGeneration || identity != listenerKey() || _selectedHomeChip.value != chip) return@onSuccess
                     val existing = (_homeChipFeed.value as? UiState.Success)?.data.orEmpty()
                     val added = feed.shelves.withoutRepeatsOf(existing)
-                        .filter { homeChipSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
+                        .filter { homeChipSeenTitles.add(it.title.trim().lowercase(Locale.ROOT)) }
                     homeChipContinuation = feed.continuation?.takeIf { it != token && added.isNotEmpty() }
                     if (added.isNotEmpty()) _homeChipFeed.value = UiState.Success(existing + added)
                 }.onFailure {
@@ -2880,7 +2880,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (newValue.isBlank()) {
             searchSubmitted = false
             _suggestions.value = emptyList()
-            _results.value = null
             // The list is about to switch from search results to recent
             // searches (or the empty state) — without this it can keep
             // whatever scroll offset the results list was left at, landing
@@ -3141,17 +3140,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val refresh: Boolean = false,
     )
 
-    private val SEARCH_WHITESPACE = Regex("\\s+")
-
-    private fun normalizedSearch(query: String): String =
-        java.text.Normalizer.normalize(query, java.text.Normalizer.Form.NFC)
-            .trim().replace(SEARCH_WHITESPACE, " ")
-
     private fun searchAccountPrefix(): String = "${listenerKey().orEmpty()}|"
     private fun completionKey(query: String): String = searchAccountPrefix() + normalizedSearch(query).lowercase(Locale.ROOT)
-
-    private fun completionRows(input: String, rows: List<String>): List<String> =
-        (listOf(input) + rows).distinctBy { normalizedSearch(it).lowercase(Locale.ROOT) }.take(12)
 
     private fun cacheKey(query: String, filter: SearchFilter) =
         searchAccountPrefix() + "${filter.name}:" + normalizedSearch(query).lowercase(Locale.ROOT)
@@ -3377,11 +3367,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return UiState.Success(rows)
     }
 
-    private fun searchResultKey(row: SearchResult): String = when (row) {
-        is SearchResult.TopTrack -> "v:${row.song.videoId}"
-        is SearchResult.Track -> "v:${row.song.videoId}"
-        is SearchResult.Browse -> "b:${row.item.browseId}"
-    }
 
     /**
      * The enabled non-YouTube sources, asked at the same time and returned

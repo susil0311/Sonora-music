@@ -198,7 +198,8 @@ fun TvNowPlayingScreen(
     }
     // Focus follows what's on screen: Play/Pause when the transport rises,
     // the stage (which takes the remote's presses) when it goes.
-    LaunchedEffect(controlsVisible) {
+    LaunchedEffect(controlsVisible, sheet, upNextOpen) {
+        if (sheet != null || upNextOpen) return@LaunchedEffect
         delay(60)
         runCatching {
             when {
@@ -208,8 +209,8 @@ fun TvNowPlayingScreen(
             }
         }
     }
-    LaunchedEffect(upNextOpen) {
-        if (upNextOpen) {
+    LaunchedEffect(upNextOpen, sheet) {
+        if (upNextOpen && sheet == null) {
             delay(60)
             runCatching { upNextFocus.requestFocus() }
         }
@@ -219,7 +220,6 @@ fun TvNowPlayingScreen(
         when {
             upNextOpen -> {
                 upNextOpen = false
-                runCatching { scrubberFocus.requestFocus() }
             }
             controlsVisible -> hideControls()
             karaoke -> singing = false

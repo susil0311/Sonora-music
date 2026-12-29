@@ -398,7 +398,6 @@ object Downloads {
     /**
      * Drop [videoId] from the queue, or stop it if it is one of the ones
      * running.
-     *
      */
     fun cancel(videoId: String) = cancelBatch(listOf(videoId))
 
@@ -413,7 +412,7 @@ object Downloads {
                 running[id]
             }
             _active.update { it - ids }
-            ids.forEach { DownloadSession.forget(it) }
+            DownloadSession.forgetBatch(ids)
             attached
         }
         jobs.forEach { it.cancel() }
@@ -1170,6 +1169,8 @@ object Downloads {
         val (recoverable, abandoned) = synchronized(lock) {
             val ids = LinkedHashSet(pending.keys)
             ids += running.keys
+            // Explicit cancellations must not reappear as failed or recoverable.
+            ids.removeAll(draining.keys)
             pending.clear()
             running.clear()
             draining.values.forEach { it.complete(Unit) }
@@ -1235,9 +1236,10 @@ object Downloads {
             DownloadSession.retitle(id, plan.track)
             transfer(context, song, plan)
         } catch (e: CancellationException) {
-            if (synchronized(lock) { id !in draining }) clear(id)
+            if (synchronized(lock) { id in running && id !in draining }) clear(id)
             throw e
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             Log.w(TAG, "download failed for $id: ${e.message}", e)
             fail(id, e.friendly())
         }

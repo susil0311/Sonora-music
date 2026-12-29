@@ -116,7 +116,13 @@ fun TvSearchScreen(
 
     val listState = rememberLazyListState()
     TvChromeScrollEffect(listState)
-    LaunchedEffect(scrollReset) { if (scrollReset > 0) listState.scrollToItem(0) }
+    var appliedReset by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(scrollReset) }
+    LaunchedEffect(scrollReset) {
+        if (appliedReset != scrollReset) {
+            listState.scrollToItem(0)
+            appliedReset = scrollReset
+        }
+    }
 
     val playSong: (Song) -> Unit = { song ->
         scope.launch {
@@ -195,9 +201,9 @@ fun TvSearchScreen(
                     modifier = Modifier.padding(top = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    TvButton("Search", onClick = submitSearch, isPrimary = true, enabled = voice.active || query.isNotBlank())
+                    TvButton(stringResource(R.string.search), onClick = submitSearch, isPrimary = true, enabled = voice.active || query.isNotBlank())
                     VoiceSearchButton(voice, showLabel = true)
-                    TvButton("Clear", enabled = voice.active || query.isNotEmpty(), onClick = {
+                    TvButton(stringResource(R.string.clear), enabled = voice.active || query.isNotEmpty(), onClick = {
                         voice.cancel()
                         queryFocus.requestFocus()
                         viewModel.onQueryChange("")
@@ -272,8 +278,8 @@ fun TvSearchScreen(
             is UiState.Success -> if (deduped.isEmpty()) {
                 item(key = "empty") {
                     TvEmptyState(
-                        title = "No Results",
-                        message = "No matches for \"$query\". Try another title or artist.",
+                        title = stringResource(R.string.no_results),
+                        message = stringResource(R.string.nothing_matches, query),
                         modifier = Modifier.height(256.dp),
                     )
                 }
@@ -320,8 +326,8 @@ private fun LazyListScope.idleContent(
     if (history.isEmpty()) {
         item(key = "idleEmpty") {
             TvEmptyState(
-                title = "Search Sonora",
-                message = "Find songs, albums, artists and playlists.",
+                title = stringResource(R.string.tv_display_search),
+                message = stringResource(R.string.search_hint),
                 modifier = Modifier.height(240.dp),
             )
         }
@@ -329,8 +335,8 @@ private fun LazyListScope.idleContent(
     }
     item(key = "recentTitle") {
         TvShelfTitle(
-            title = "Recent Searches",
-            trailing = { TvButton(text = "Clear", onClick = onClearHistory) },
+            title = stringResource(R.string.recent_searches),
+            trailing = { TvButton(text = stringResource(R.string.clear), onClick = onClearHistory) },
             modifier = Modifier.padding(top = 6.dp, bottom = 5.dp),
         )
     }

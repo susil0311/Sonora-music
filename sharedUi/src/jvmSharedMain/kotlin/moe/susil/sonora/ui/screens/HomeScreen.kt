@@ -276,6 +276,19 @@ fun HomeScreen(
     // (see [SpeedDialShelf]); off leaves the shelf as the feed's other rows are.
     val speedDialOn by SpeedDialSetting.enabled.collectAsStateWithLifecycle()
     val chipFeed = selectedChip != null
+    // Playback and progress changes cannot invalidate the feed's ordering.
+    val hasPicks = !chipFeed && onTopPickClick != null
+    val hasMoods = !chipFeed && onMoodClick != null
+    val rowPlan = remember(state, chipFeed, customSpeedDial, speedDialOn, homeLayout, hasPicks, hasMoods) {
+        val rows = if (state is UiState.Success) state.data else emptyList()
+        planHomeRows(
+            if (customSpeedDial && !chipFeed) rows.filterNot {
+                moe.susil.sonora.data.home.SpeedDial.shelfRank(it.title) == 0
+            } else rows,
+            if (chipFeed) HomeLayout.Default else homeLayout,
+            speedDialOn && !chipFeed && !customSpeedDial, hasPicks, hasMoods,
+        )
+    }
     var moodSeed by rememberSaveable { mutableIntStateOf(Random.nextInt()) }
     LaunchedEffect(refreshing) { if (refreshing) moodSeed = Random.nextInt() }
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
@@ -426,10 +439,7 @@ fun HomeScreen(
                     // rows step aside, and the listener's Home order is not
                     // imposed on shelves it was never arranged for.
                     homeRows(
-                        shelves = if (customSpeedDial && !chipFeed) state.data.filterNot {
-                            moe.susil.sonora.data.home.SpeedDial.shelfRank(it.title) == 0
-                        } else state.data,
-                        layout = if (chipFeed) HomeLayout.Default else homeLayout,
+                        plan = rowPlan,
                         topPicks = topPicks,
                         topPicksLoading = topPicksLoading,
                         listenerName = listenerName,
@@ -442,8 +452,7 @@ fun HomeScreen(
                         onItemLongPress = onItemLongPress,
                         currentSong = currentSong,
                         isPlaying = isPlaying,
-                        // A chip's feed is YouTube's page, not the listener's Home.
-                        speedDialGrid = speedDialOn && !chipFeed && !customSpeedDial,
+                        fadeMs = homeTokens.quickMotionMs,
                         reduceMotion = reduceMotion,
                     )
                     if (pageFailed) item(key = "page-failure") {
@@ -607,10 +616,40 @@ private fun HomeChipItem(title: String, index: Int, selected: Boolean, onClick: 
 private val ChipShape = RoundedCornerShape(MidnightTokens.fieldRadius)
 private val CHIP_SPACING = 6.dp
 
+internal data class HomeRowPlan(
+    val dial: String?,
+    val byKey: Map<String, HomeShelf>,
+    val sections: List<HomeSectionPref>,
+)
+
+internal fun planHomeRows(
+    shelves: List<HomeShelf>,
+    layout: HomeLayout,
+    speedDial: Boolean,
+    picks: Boolean,
+    moods: Boolean,
+): HomeRowPlan {
+    val byKey = linkedMapOf<String, HomeShelf>()
+    var dial: String? = null
+    val natural = buildList {
+        if (picks) add(HomeSectionPref(HomeLayout.TOP_PICKS, "Top Picks"))
+        for (shelf in shelves) {
+            val key = HomeLayout.keyForShelf(shelf.title, RECENTS_TITLE)
+            if (key in byKey) continue
+            byKey[key] = shelf
+            if (speedDial && dial == null && isSpeedDialSource(shelf.title) && shelf.items.isNotEmpty()) dial = key
+            add(HomeSectionPref(key, shelf.title))
+            if (moods && byKey.size == 1) add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, "Find Your Mood"))
+        }
+        if (moods && byKey.isEmpty()) add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, "Find Your Mood"))
+    }
+    return HomeRowPlan(dial, byKey, layout.arrange(natural.prioritizeHomeSections()).withSpeedDialLeading(dial, layout))
+}
+
 /**
  * Home's rows in the listener's order.
  *
- * [shelves] is the feed as it arrived; the layout is an arrangement of keys,
+ * The input is the feed as it arrived; the layout is an arrangement of keys,
  * so this builds the feed's own order first (Top Picks, the lead shelf, Find
  * Your Mood, the rest) and lets [HomeLayout.arrange] reorder and hide it. A
  * row the layout has never seen stays at the end, in feed order, which is how
@@ -618,8 +657,8 @@ private val CHIP_SPACING = 6.dp
  * appears without the listener having to opt in.
  */
 private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
-    shelves: List<HomeShelf>,
-    layout: HomeLayout,
+    plan: HomeRowPlan,
+    fadeMs: Int,
     topPicks: List<TopPick>?,
     topPicksLoading: Boolean,
     listenerName: String?,
@@ -632,35 +671,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     onItemLongPress: ((ShelfItem) -> Unit)?,
     currentSong: Song?,
     isPlaying: Boolean,
-    speedDialGrid: Boolean,
     reduceMotion: Boolean,
 ) {
-    val speedDialKey = if (speedDialGrid) {
-        shelves.firstOrNull { isSpeedDialSource(it.title) && it.items.isNotEmpty() }
-            ?.let { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
-    } else {
-        null
-    }
-    val natural = buildList {
-        if (onTopPickClick != null) {
-            add(HomeSectionPref(HomeLayout.TOP_PICKS, "Top Picks"))
-        }
-        shelves.forEachIndexed { index, shelf ->
-            add(HomeSectionPref(HomeLayout.keyForShelf(shelf.title, RECENTS_TITLE), shelf.title))
-            // Include discovery as a configurable section; the shared default order positions it.
-            if (index == 0 && onMoodClick != null) {
-                add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, "Find Your Mood"))
-            }
-        }
-        if (shelves.isEmpty() && onMoodClick != null) {
-            add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, "Find Your Mood"))
-        }
-    }.distinctBy { it.key }
-    // The feed already avoids repeat titles, but a duplicate key must never
-    // reach the lazy list: two items with one key would crash on scroll.
-    val shelfByKey = shelves.distinctBy { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
-        .associateBy { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
-    layout.arrange(natural.prioritizeHomeSections()).withSpeedDialLeading(speedDialKey, layout).forEach { section ->
+    val (speedDialKey, shelfByKey, sections) = plan
+    sections.forEach { section ->
         when (section.key) {
             HomeLayout.TOP_PICKS -> when {
                 !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
@@ -675,7 +689,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
             }
             HomeLayout.FIND_YOUR_MOOD -> item(key = "find-your-mood") {
                 Box(if (reduceMotion) Modifier else Modifier.animateItem(
-                    fadeInSpec = tween(180, easing = FastOutSlowInEasing),
+                    fadeInSpec = tween(fadeMs, easing = FastOutSlowInEasing),
                     fadeOutSpec = null,
                     placementSpec = null,
                 )) {
@@ -685,7 +699,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
             else -> shelfByKey[section.key]?.let { shelf ->
                 item(key = section.key) {
                     Box(if (reduceMotion) Modifier else Modifier.animateItem(
-                        fadeInSpec = tween(180, easing = FastOutSlowInEasing),
+                        fadeInSpec = tween(fadeMs, easing = FastOutSlowInEasing),
                         fadeOutSpec = null,
                         placementSpec = null,
                     )) {

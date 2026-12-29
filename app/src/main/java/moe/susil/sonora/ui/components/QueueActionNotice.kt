@@ -1,6 +1,8 @@
 package moe.susil.sonora.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -53,14 +55,22 @@ fun QueueActionNoticeHost(
     val scheme = MaterialTheme.colorScheme
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
 
+    val lightweight by AppSettings.lightweightMotion.collectAsStateWithLifecycle()
+    val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val glass = hazeState != null && !tokens.reduceDynamicBlur(reduceBlur) && !lightweight
+    val foreground = when {
+        tokens.isMaterialYou -> scheme.onInverseSurface
+        tokens.isBrutalist -> scheme.onSurface
+        else -> Color.White
+    }
     AnimatedContent(
         targetState = notice,
         transitionSpec = {
-            if (reduceAnimation) {
+            if (reduceAnimation || lightweight) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
-                (fadeIn() + slideInVertically { height -> height / 2 }) togetherWith
-                    (fadeOut() + slideOutVertically { height -> height / 2 })
+                (fadeIn(tween(tokens.quickMotionMs)) + slideInVertically(tween(tokens.standardMotionMs)) { height -> height / 3 }) togetherWith
+                    (fadeOut(tween(tokens.quickMotionMs)) + slideOutVertically(tween(tokens.quickMotionMs)) { height -> height / 3 })
             }
         },
         contentKey = { it?.id },
@@ -68,7 +78,7 @@ fun QueueActionNoticeHost(
         modifier = modifier.fillMaxWidth(),
     ) { current ->
         if (current != null) {
-            val shape = if (tokens.isBrutalist) {
+            val shape = if (tokens.isBrutalist || tokens.isMaterialYou) {
                 tokens.cardShape
             } else {
                 RoundedCornerShape(if (hazeState != null) moe.susil.sonora.ui.theme.MidnightTokens.artworkRadius else moe.susil.sonora.ui.theme.MidnightTokens.fieldRadius)
@@ -76,12 +86,13 @@ fun QueueActionNoticeHost(
             Surface(
                 color = when {
                     tokens.isBrutalist -> scheme.surface
-                    hazeState != null -> Color.Transparent
+                    tokens.isMaterialYou -> scheme.inverseSurface
+                    glass -> Color.Transparent
                     else -> moe.susil.sonora.ui.theme.MidnightTokens.darkSurfaceFocused
                 },
-                contentColor = if (tokens.isBrutalist) scheme.onSurface else Color.White,
+                contentColor = foreground,
                 shape = shape,
-                shadowElevation = if (hazeState != null || tokens.isBrutalist) 0.dp else 4.dp,
+                shadowElevation = if (glass || tokens.isBrutalist) 0.dp else 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
@@ -91,7 +102,7 @@ fun QueueActionNoticeHost(
                             mod
                                 .brutalistHardShadow(3.dp, tokens.shadowColor(scheme.background), tokens.cardRadius)
                                 .border(tokens.borderWidth, scheme.outline, shape)
-                        } else if (hazeState != null) {
+                        } else if (glass && hazeState != null) {
                             mod.playerBarSurface(RoundedCornerShape(16.dp), hazeState)
                         } else mod
                     }
@@ -106,15 +117,15 @@ fun QueueActionNoticeHost(
                         style = MaterialTheme.typography.bodyLarge.copy(
                             fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.Normal,
                         ),
-                        color = if (tokens.isBrutalist) scheme.onSurface else Color.White.copy(alpha = if (hazeState != null) 0.75f else 1f),
+                        color = foreground,
                         modifier = Modifier.weight(1f).padding(vertical = 16.dp),
                     )
-                    if (actionLabel != null && onAction != null) {
-                        TextButton(onClick = onAction) {
+                    if (current.id == notice?.id && actionLabel != null && onAction != null) {
+                        TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(
                                 text = if (tokens.isBrutalist) actionLabel.uppercase() else actionLabel,
                                 fontWeight = if (tokens.isBrutalist) FontWeight.Bold else FontWeight.W600,
-                                color = if (tokens.isBrutalist) tokens.brandAccent(scheme.surface) else Color.White,
+                                color = if (tokens.isBrutalist) tokens.brandAccent(scheme.surface) else foreground,
                             )
                         }
                     }

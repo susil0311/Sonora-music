@@ -8,6 +8,15 @@ import java.util.zip.ZipOutputStream
 import java.security.MessageDigest
 
 class StudioModulesTest {
+    @Test fun requestedBypassWinsOverLastProcessedBlock() {
+        fun status(state: StudioState) = SoundStudio.statusText(state, false, false, StudioRuntime.ACTIVE, true)
+        val enabled = StudioState(enabled = true)
+        assertEquals("Off", status(StudioState()))
+        assertTrue(status(enabled.copy(comparing = true)).startsWith("Original"))
+        assertTrue(status(enabled.copy(amount = 0f)).contains("zero intensity"))
+        assertTrue(status(enabled).startsWith("Active"))
+    }
+
     private val manifest = """{"id":"demo","version":"1.0","name":"Demo",
         "controls":[{"id":"volume","default":0.5}],
         "presets":[{"name":"Quiet","values":{"volume":0.25}}],

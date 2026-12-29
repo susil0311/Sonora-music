@@ -360,6 +360,7 @@ private val PortraitClipScrim = Brush.verticalGradient(
  */
 @Composable
 private fun PlayerMeshBackdrop(
+    still: Boolean,
     trackKey: String,
     imageUrl: String?,
     canvasFrame: () -> ImageBitmap?,
@@ -385,9 +386,9 @@ private fun PlayerMeshBackdrop(
     val seam = remember { Animatable(Snapshot.withoutReadObservation { seamTarget() }, Dp.VectorConverter) }
     // Glides to a clip's edge as the clip fades in, and is put straight where
     // the first measure says: nothing should be seen settling as the player opens.
-    LaunchedEffect(seam) {
+    LaunchedEffect(seam, still) {
         snapshotFlow { currentSeamTarget() }.collectLatest { target ->
-            if (seam.value == 0.dp || target == 0.dp) {
+            if (still || seam.value == 0.dp || target == 0.dp) {
                 seam.snapTo(target)
             } else {
                 seam.animateTo(target, tween(MESH_SEAM_MOVE_MS, easing = FastOutSlowInEasing))
@@ -403,15 +404,11 @@ private fun PlayerMeshBackdrop(
             currentIsOutgoing = entry == mix?.outgoing,
             directSelection = ambient.direct,
             directStill = ambient.direct != null && !live,
-            live = live && !reduceAnimationNow(),
+            live = live && !still,
         )
     }
 }
 
-/** "Reduce animation", for a scope that has no other reason to collect it. */
-@Composable
-private fun reduceAnimationNow(): Boolean =
-    PlayerSettings.reduceAnimation.collectAsStateWithLifecycle().value
 
 /** The legacy theme's backdrop, in a scope of its own for the same reason. */
 @Composable
@@ -1265,10 +1262,9 @@ fun NowPlayingScreen(
     // How often those colours are re-read — see CanvasArtworkPlayer's
     // refreshFrameEveryMs. The default theme's mesh follows the clip live;
     // the legacy one, and either under "Reduce animation", every few seconds.
-    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val meshRefreshMs = when {
         !tintsOffClip || lightweightMotion -> null
-        playerTheme == PlayerTheme.DEFAULT && !reduceAnimation -> MESH_LIVE_REFRESH_MS
+        playerTheme == PlayerTheme.DEFAULT && !reduceMotion -> MESH_LIVE_REFRESH_MS
         else -> MESH_REFRESH_MS
     }
     val meshCapturePx = when {
@@ -1391,7 +1387,7 @@ fun NowPlayingScreen(
         if (opening) closeLyrics()
     }
     val lyricsLoadingLines = stringArrayResource(Res.array.lyrics_loading_lines)
-    val lyricsLoadingText = remember(song.videoId) { lyricsLoadingLines.random() }
+    val lyricsLoadingText = remember(song.videoId, lyricsLoadingLines) { lyricsLoadingLines.random() }
     val lyricsTranslation = rememberLyricsTranslation(
         trackId = song.videoId,
         lyrics = lyrics,
@@ -2690,6 +2686,7 @@ fun NowPlayingScreen(
                                     )
                                 } else {
                                     PlayerMeshBackdrop(
+                                        still = reduceMotion || lightweightMotion,
                                         ambient = ambient,
                                         entry = coverEntry,
                                         trackKey = song.videoId,
@@ -3163,6 +3160,7 @@ fun NowPlayingScreen(
                         // Stays mounted under a full-screen Spotify Canvas, undrawn, for
                         // a panel opening over it to find ready.
                         PlayerMeshBackdrop(
+                            still = reduceMotion || lightweightMotion,
                             ambient = ambient,
                             entry = coverEntry,
                             trackKey = song.videoId,

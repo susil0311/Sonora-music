@@ -53,13 +53,13 @@ internal object SoundStudio {
         directActive -> "Bypassed · exclusive output active"
         modeRequested -> "Bypassed · bit-perfect mode requested"
         !isPlaying -> if (s.enabled) "Ready · playback paused or buffering" else "Off"
-        status == StudioRuntime.OVERLOADED && s.enabled -> "Bypassed · processing load"
-        status == StudioRuntime.ACTIVE -> "Active · DSP modifies samples"
         !s.enabled -> "Off"
-        status == StudioRuntime.UNSUPPORTED_FORMAT -> "Bypassed · requires stereo 16–96 kHz PCM"
-        status == StudioRuntime.LEGACY_OUTPUT -> "Bypassed · decoder output unavailable"
         s.comparing -> "Original · Studio bypassed"
         s.amount <= 0f -> "Bypassed · zero intensity"
+        status == StudioRuntime.OVERLOADED -> "Bypassed · processing load"
+        status == StudioRuntime.ACTIVE -> "Active · DSP modifies samples"
+        status == StudioRuntime.UNSUPPORTED_FORMAT -> "Bypassed · requires stereo 16–96 kHz PCM"
+        status == StudioRuntime.LEGACY_OUTPUT -> "Bypassed · decoder output unavailable"
         else -> "Ready · waiting for PCM"
     }
 

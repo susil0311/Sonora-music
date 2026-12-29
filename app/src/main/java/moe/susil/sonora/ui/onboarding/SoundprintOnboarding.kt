@@ -287,7 +287,7 @@ internal fun SoundprintOnboarding(
             }
         } else if (connecting && !signInActive) connecting = false
     }
-    LaunchedEffect(completing, reduceMotion) {
+    LaunchedEffect(completing, still) {
         if (completing) {
             if (AppSettings.acceptedOnboardingTermsVersion.value != AppSettings.ONBOARDING_TERMS_VERSION ||
                 normalizeOnboardingName(name) == null) {
@@ -297,7 +297,7 @@ internal fun SoundprintOnboarding(
                     SoundprintPage.TERMS else SoundprintPage.NAME
                 return@LaunchedEffect
             }
-            if (reduceMotion) handoff.snapTo(1f)
+            if (still) handoff.snapTo(1f)
             else handoff.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
             finish(continueAfterFinish)
         }
@@ -371,7 +371,7 @@ internal fun SoundprintOnboarding(
             Modifier.fillMaxSize().graphicsLayer {
                 val progress = handoff.value
                 alpha = 1f - progress
-                translationY = if (reduceMotion) 0f else -8.dp.toPx() * progress
+                translationY = if (still) 0f else -8.dp.toPx() * progress
             }
                 .background(colors.background)
                 .safeDrawingPadding().imePadding(),
@@ -394,7 +394,7 @@ internal fun SoundprintOnboarding(
                             horizontalArrangement = Arrangement.Center) {
                             Image(brandPainter, null,
                                 Modifier.size(28.dp).onGloballyPositioned { logoBounds = it.boundsInRoot() }
-                                    .graphicsLayer { alpha = if (completing && !reduceMotion && target?.isEmpty == false) 0f else 1f },
+                                    .graphicsLayer { alpha = if (completing && !still && target?.isEmpty == false) 0f else 1f },
                                 colorFilter = ColorFilter.tint(colors.onBackground))
                             Spacer(Modifier.width(7.dp))
                             Text(stringResource(R.string.pass_wordmark),
