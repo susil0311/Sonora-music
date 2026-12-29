@@ -59,7 +59,7 @@ fun QueueActionNoticeHost(
     val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val glass = hazeState != null && !tokens.reduceDynamicBlur(reduceBlur) && !lightweight
     val foreground = when {
-        tokens.isMaterialYou -> scheme.onInverseSurface
+        tokens.isMaterialYou -> scheme.inverseOnSurface
         tokens.isBrutalist -> scheme.onSurface
         else -> Color.White
     }
