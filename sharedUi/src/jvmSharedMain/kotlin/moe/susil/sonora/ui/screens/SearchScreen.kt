@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.Dp
 import moe.susil.sonora.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,7 +28,6 @@ import moe.susil.sonora.ui.components.PillSegmentedControl
 import moe.susil.sonora.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -65,12 +63,10 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -668,15 +664,15 @@ private fun SearchShelf(
     ) {
         items(entries.distinctBy { it.type to it.browseId }, key = { "${it.type}:${it.browseId}" }) { entry ->
             val artist = entry.type == BrowseType.ARTIST
-            val shape = if (artist) CircleShape else tokens.thumbnailShape
-            Column(Modifier.width(116.dp)
+            val shape = if (artist) CircleShape else if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(16.dp)
+            Column(Modifier.width(104.dp)
                 .longPressMenuClickable(onClick = { onOpen(entry) },
                     onLongClick = onHold?.let { hold -> { hold(entry) } })
                 .padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box {
                     AsyncImage(model = entry.thumbnailUrl.artworkAt(ROW_ART_PX),
                         contentDescription = null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(112.dp).clip(shape).thumbnailBorder(shape)
+                        modifier = Modifier.size(100.dp).clip(shape).thumbnailBorder(shape)
                             .background(MaterialTheme.colorScheme.surfaceVariant))
                     if (onRemove != null) {
                         IconButton(onClick = { onRemove(entry) }, modifier = Modifier.align(Alignment.TopEnd)) {
@@ -876,8 +872,8 @@ private fun TopResultCard(
     val colors = MaterialTheme.colorScheme
     val tint = if (tokens.isMaterialYou || tokens.isBrutalist) colors.primary
         else rememberArtworkAccent(song.thumbnailUrl)
-    val cardShape = tokens.cardShape
-    val thumbShape = tokens.thumbnailShape
+    val cardShape = if (tokens.isBrutalist) tokens.cardShape else RoundedCornerShape(18.dp)
+    val thumbShape = if (tokens.isBrutalist) tokens.thumbnailShape else RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -894,7 +890,7 @@ private fun TopResultCard(
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(10.dp))
-        Column(
+        androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .let { mod ->
@@ -920,78 +916,66 @@ private fun TopResultCard(
                 )
                 .longPressMenuClickable(onClick = onPlay, onLongClick = onLongPress)
                 .contextClick(onLongPress)
-                .padding(16.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.trackArtSize(72.dp, song.isVideo)) {
-                    AsyncImage(
-                        model = song.thumbnailUrl?.artworkAt(ROW_ART_PX),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .matchParentSize()
-                            .clip(thumbShape)
-                            .then(
-                                if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, thumbShape)
-                                else Modifier.thumbnailBorder(thumbShape),
-                            )
-                            .background(colors.surfaceVariant),
-                    )
-                    if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+            val stacked = maxWidth < 330.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
+            val actions: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onPlay, modifier = Modifier.size(48.dp)) {
+                        Box(Modifier.size(38.dp).background(colors.primary, if (tokens.isBrutalist) tokens.fieldShape else CircleShape),
+                            contentAlignment = Alignment.Center) {
+                            Icon(if (isPlaying) Icons.Rounded.Pause else SonoraIcons.Play,
+                                stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+                                modifier = Modifier.size(20.dp), tint = colors.onPrimary)
+                        }
+                    }
+                    IconButton(onClick = onPlaylist, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(Res.string.playlist_action),
+                            modifier = Modifier.size(23.dp), tint = colors.onSurface)
+                    }
+                    RowMoreButton(onClick = onLongPress, tint = colors.onSurfaceVariant,
+                        iconSize = 22.dp, keepWithinRow = tokens.isBrutalist)
                 }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = song.title,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (isCurrent) colors.primary else colors.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = song.artist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                RowMoreButton(
-                    onClick = onLongPress,
-                    tint = colors.onSurfaceVariant,
-                    iconSize = 22.dp,
-                    keepWithinRow = tokens.isBrutalist,
-                )
             }
-            Spacer(Modifier.height(14.dp))
-            // Let long localized action labels wrap onto a second row.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                androidx.compose.material3.Button(
-                    onClick = onPlay,
-                    shape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.primary,
-                        contentColor = colors.onPrimary,
-                    ),
-                ) {
-                    Icon(if (isPlaying) Icons.Rounded.Pause else SonoraIcons.Play, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(if (isPlaying) Res.string.pause else Res.string.play))
+            Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.trackArtSize(52.dp, song.isVideo)) {
+                        AsyncImage(
+                            model = song.thumbnailUrl?.artworkAt(ROW_ART_PX),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clip(thumbShape)
+                                .then(
+                                    if (tokens.isBrutalist) Modifier.border(tokens.borderWidth, colors.outline, thumbShape)
+                                    else Modifier.thumbnailBorder(thumbShape),
+                                )
+                                .background(colors.surfaceVariant),
+                        )
+                        if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = song.title,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (isCurrent) colors.primary else colors.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = song.artist,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (!stacked) actions()
                 }
-                OutlinedButton(
-                    onClick = onPlaylist,
-                    shape = if (tokens.isBrutalist) tokens.fieldShape else CircleShape,
-                    border = BorderStroke(if (tokens.isBrutalist) tokens.borderWidth else 0.75.dp, if (tokens.isBrutalist) colors.outline else colors.outlineVariant),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.playlist_action))
-                }
+                if (stacked) Box(Modifier.align(Alignment.End).padding(top = 4.dp)) { actions() }
             }
         }
     }
@@ -1078,10 +1062,13 @@ private fun SuggestionRow(
         Icon(
             SonoraIcons.Search,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp),
+            tint = if (isQueryAction) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(36.dp)
+                .background(if (isQueryAction) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                .padding(8.dp),
         )
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             // The first row is the deliberate action to search the exact text
             // in the field, not a server-provided completion. Naming it makes

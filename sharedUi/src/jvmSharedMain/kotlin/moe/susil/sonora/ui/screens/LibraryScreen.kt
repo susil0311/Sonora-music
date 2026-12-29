@@ -342,7 +342,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                 val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
                 val columns = when {
                     maxWidth >= 640.dp * scale -> 4
-                    maxWidth >= 260.dp * scale -> 2
+                    maxWidth >= 290.dp * scale -> 2
                     else -> 1
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -464,9 +464,9 @@ private fun LibraryBentoTile(
     val iconTint = if (tokens.isBrutalist) {
         tokens.brutalistOnAccent(iconBg)
     } else if (material) ink else accent
-    Column(
+    Box(
         modifier = modifier
-            .heightIn(min = 104.dp)
+            .heightIn(min = 82.dp)
             .let { mod ->
                 if (tokens.isBrutalist) {
                     mod.brutalistKeycap(tokens.hardShadowOffset, shadowColor, tokens.cardRadius, pressed)
@@ -490,68 +490,53 @@ private fun LibraryBentoTile(
             )
             .border(tokens.borderWidth, borderColor, shape)
             .clickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .background(iconBg, tokens.thumbnailShape)
-                    .then(if (tokens.isBrutalist) Modifier.border(1.5.dp, colors.outline, tokens.thumbnailShape) else Modifier),
+        val imageShape = when {
+            tokens.isBrutalist -> tokens.thumbnailShape
+            link.item.browseId == "app:artists" -> CircleShape
+            else -> RoundedCornerShape(10.dp)
+        }
+        // Keep the stack out of the label's bounds, including at large font scales.
+        val stackColor = if (material) ink else accent
+        Box(Modifier.align(Alignment.BottomEnd).size(52.dp), contentAlignment = Alignment.Center) {
+            if (!tokens.isBrutalist) {
+                Box(Modifier.size(40.dp).graphicsLayer { rotationZ = -14f; translationY = -5.dp.toPx() }
+                    .background(stackColor.copy(alpha = .16f), imageShape))
+            }
+            Box(Modifier.size(40.dp)
+                .graphicsLayer {
+                    if (!tokens.isBrutalist) {
+                        rotationZ = 8f
+                        translationY = 3.dp.toPx()
+                    }
+                }
+                .clip(imageShape)
+                .background(if (material) ink.copy(alpha = .10f) else iconBg)
+                .then(if (tokens.isBrutalist) Modifier.border(1.5.dp, colors.outline, imageShape) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 if (link.logo != null) {
-                    Icon(
-                        painter = painterResource(link.logo),
-                        contentDescription = null,
+                    Icon(painter = painterResource(link.logo), contentDescription = null,
                         tint = if (tokens.isBrutalist || material) iconTint else colors.onSurface,
-                        modifier = Modifier.size(19.dp),
-                    )
+                        modifier = Modifier.size(22.dp))
                 } else {
-                    Icon(
-                        imageVector = link.icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(19.dp),
-                    )
+                    Icon(imageVector = link.icon, contentDescription = null, tint = iconTint,
+                        modifier = Modifier.size(22.dp))
+                    link.item.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                        AsyncImage(model = url.artworkAt(ROW_ART_PX_LIB), contentDescription = null,
+                            contentScale = ContentScale.Crop, modifier = Modifier.size(40.dp))
+                    }
                 }
             }
-            if (!tokens.isBrutalist) Icon(
-                SonoraIcons.ChevronRight,
-                contentDescription = null,
-                tint = if (material) ink else colors.onSurfaceVariant.copy(alpha = 0.7f),
-                modifier = Modifier.size(16.dp),
-            )
         }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = link.item.title,
-                    style = if (tokens.isBrutalist) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleMedium,
-                    color = ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (link.item.subtitle.isNotBlank()) {
-                    Text(
-                        text = link.item.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (material) ink else colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (tokens.isBrutalist) {
-                Spacer(Modifier.width(6.dp))
-                Icon(SonoraIcons.ChevronRight, contentDescription = null,
-                    tint = colors.onSurface, modifier = Modifier.size(18.dp))
+        Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 54.dp, top = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(link.item.title, style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold, color = ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (link.item.subtitle.isNotBlank()) {
+                Text(link.item.subtitle, style = MaterialTheme.typography.bodySmall,
+                    color = if (material) ink else colors.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -870,9 +855,9 @@ private fun LibrarySearchField(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Icon(
@@ -904,7 +889,7 @@ private fun LibrarySearchField(
             )
         }
         if (query.isNotEmpty()) {
-            IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(32.dp)) {
+            IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(48.dp)) {
                 Icon(
                     Icons.Rounded.Close,
                     contentDescription = stringResource(Res.string.clear),
