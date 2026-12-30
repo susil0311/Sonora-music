@@ -18,7 +18,7 @@
     <string name="import_sync_sync_desc_connected">Аккаунт YouTube подключён: плейлисты, лайки и история</string>
     <string name="import_sync_tunemymusic_title">TuneMyMusic CSV</string>
     <string name="import_sync_backup_title">Резервная копия</string>
-    <string name="import_sync_export_csv_title">Экспорт в Mochy CSV</string>
+    <string name="import_sync_export_csv_title">Экспорт в Sonora CSV</string>
     <string name="import_sync_exporting">Экспорт…</string>
     <string name="import_sync_btn_ok">ОК</string>
 
@@ -42,7 +42,7 @@
     <string name="yt_sync_dialog_sign_out_body">Всё, что уже есть в вашей библиотеке, останется. Синхронизация остановится, пока вы не войдёте снова.</string>
     <string name="yt_sync_dialog_upload_title">Загрузить локальные плейлисты в YouTube?</string>
     <string name="yt_sync_dialog_upload_create">Создать</string>
-    <string name="yt_sync_dialog_upload_body">Каждый плейлист, который есть только в Mochy, получит приватную копию в вашем аккаунте YouTube. После этого изменения будут применяться с обеих сторон.</string>
+    <string name="yt_sync_dialog_upload_body">Каждый плейлист, который есть только в Sonora, получит приватную копию в вашем аккаунте YouTube. После этого изменения будут применяться с обеих сторон.</string>
     <string name="yt_sync_cancel">Отмена</string>
 
     <!-- YouTube Login Screen -->
@@ -65,7 +65,7 @@
     <string name="import_providers_signin_header">Войти и выбрать</string>
     <string name="import_providers_link_header">Или вставьте публичную ссылку</string>
     <string name="import_providers_file_header">Из файла</string>
-    <string name="import_mochy_backup_title">Резервная копия Mochy</string>
+    <string name="import_mochy_backup_title">Резервная копия Sonora</string>
     <string name="import_providers_other_header">Другие сервисы</string>
     <string name="import_other_services_title">Amazon Music, SoundCloud, Pandora…</string>
 
@@ -73,8 +73,8 @@
     <string name="account_resync_looking">Поиск новых треков в %1$s…</string>
     <string name="account_resync_missing">Не удалось найти %1$s там.</string>
     <string name="account_import_signin_title">Войти в %1$s</string>
-    <string name="account_import_resync_subtitle">На официальной странице %1$s. Mochy читает только тот плейлист, который вы синхронизируете заново</string>
-    <string name="account_import_signin_subtitle">На официальной странице %1$s. Mochy читает только ваши плейлисты</string>
+    <string name="account_import_resync_subtitle">На официальной странице %1$s. Sonora читает только тот плейлист, который вы синхронизируете заново</string>
+    <string name="account_import_signin_subtitle">На официальной странице %1$s. Sonora читает только ваши плейлисты</string>
     <string name="account_import_ytm_needs_signin">Для импорта из YouTube Music используется аккаунт YouTube в приложении. Войдите и выберите плейлисты.</string>
     <string name="account_import_reading_count">(%1$d из %2$d)</string>
     <string name="account_import_stop">Остановить</string>

@@ -13,7 +13,7 @@
     <string name="backup_waiting_browser">Завершите вход в браузере</string>
     <string name="backup_finishing_sign_in">Вход…</string>
     <string name="backup_no_browser">На этом телефоне нет браузера для входа.</string>
-    <string name="backup_dropbox_notice">Резервное копирование в Dropbox всё ещё тестируется. Подключиться могут только первые 500 человек, а Dropbox может закрыть новые входы раньше, пока не одобрит Mochy. Если Dropbox не пускает, у WebDAV нет ограничений.</string>
+    <string name="backup_dropbox_notice">Резервное копирование в Dropbox всё ещё тестируется. Подключиться могут только первые 500 человек, а Dropbox может закрыть новые входы раньше, пока не одобрит Sonora. Если Dropbox не пускает, у WebDAV нет ограничений.</string>
     <string name="backup_disconnect">Отключить</string>
     <string name="backup_connected_toast">Подключено. Теперь ваши копии сохраняются в %1$s.</string>
 
@@ -27,7 +27,7 @@
     <string name="backup_uploading">Выгрузка… %1$d%%</string>
     <string name="backup_downloading">Скачивание… %1$d%%</string>
     <string name="backup_unpacking">Распаковка… %1$d%%</string>
-    <string name="backup_restored">Восстановлено. Mochy перезапускается…</string>
+    <string name="backup_restored">Восстановлено. Sonora перезапускается…</string>
     <string name="backup_done_toast">Сохранено в %1$s</string>
     <string name="backup_last_failed">Последнее автокопирование не удалось. %1$s</string>
     <string name="backup_restore_title">Восстановить из копии</string>
@@ -70,7 +70,7 @@
     </plurals>
 
     <!-- the restore sheet -->
-    <string name="backup_restore_body">Выберите копию. Ваши библиотека, статистика и настройки будут заменены данными из неё, затем Mochy перезапустится. Скачанные треки останутся на месте.</string>
+    <string name="backup_restore_body">Выберите копию. Ваши библиотека, статистика и настройки будут заменены данными из неё, затем Sonora перезапустится. Скачанные треки останутся на месте.</string>
     <string name="backup_restore_loading">Поиск в вашем облаке…</string>
     <string name="backup_restore_empty">Там пока нет копий.</string>
     <string name="backup_restore_item">%1$s · %2$s</string>
@@ -79,7 +79,7 @@
 
     <!-- the webdav sheet -->
     <string name="webdav_title">Подключить сервер WebDAV</string>
-    <string name="webdav_body">Копии сохраняются в папку Mochy Backups по этому адресу. Ваш пароль остаётся на этом телефоне и никогда не попадает в резервную копию.</string>
+    <string name="webdav_body">Копии сохраняются в папку Sonora Backups по этому адресу. Ваш пароль остаётся на этом телефоне и никогда не попадает в резервную копию.</string>
     <string name="webdav_address">Адрес сервера</string>
     <string name="webdav_address_hint">https://cloud.example.com/remote.php/dav/files/you/</string>
     <string name="webdav_username_hint">Имя пользователя</string>
@@ -89,7 +89,7 @@
 
     <!-- what went wrong -->
     <string name="cloud_problem_offline">Не удалось подключиться к облаку. Проверьте соединение и попробуйте снова.</string>
-    <string name="cloud_problem_signed_out">Вы больше не авторизованы там в Mochy. Войдите снова, чтобы продолжить резервное копирование.</string>
+    <string name="cloud_problem_signed_out">Вы больше не авторизованы там в Sonora. Войдите снова, чтобы продолжить резервное копирование.</string>
     <string name="cloud_problem_wrong_login">Сервер отклонил это имя пользователя или пароль.</string>
     <string name="cloud_problem_bad_address">Это не похоже на адрес сервера.</string>
     <string name="cloud_problem_not_found">Не удалось найти эту папку на сервере. Проверьте адрес.</string>

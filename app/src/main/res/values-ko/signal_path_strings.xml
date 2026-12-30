@@ -17,7 +17,7 @@
     <string name="signal_badge_reshaped">변경됨</string>
     <string name="signal_badge_rounded">반올림됨</string>
     <string name="signal_badge_bypassed">우회됨</string>
-    <string name="signal_badge_mochy">Mochy 하이파이</string>
+    <string name="signal_badge_mochy">Sonora 하이파이</string>
     <string name="signal_badge_android">Android</string>
     <string name="signal_badge_stretch">타임 스트레치</string>
     <string name="signal_badge_as_needed">Android가 결정</string>
@@ -50,8 +50,8 @@
     <string name="signal_value_stream_padded">%1$s / %2$d비트 (%3$d비트 슬롯)</string>
     <string name="signal_value_buffer">%1$d프레임 · %2$d ms</string>
     <string name="signal_path_bitperfect_usb">Android의 비트 퍼펙트 USB 출력</string>
-    <string name="signal_path_direct_usb">Mochy 자체 USB 드라이버</string>
-    <string name="signal_path_direct_libusb">libusb를 통한 Mochy USB 드라이버</string>
+    <string name="signal_path_direct_usb">Sonora 자체 USB 드라이버</string>
+    <string name="signal_path_direct_libusb">libusb를 통한 Sonora USB 드라이버</string>
     <string name="signal_path_aaudio_usb">USB DAC로 가는 독점 AAudio 스트림</string>
     <string name="signal_path_aaudio_dac">내장 DAC로 가는 독점 AAudio 스트림</string>
     <string name="signal_path_mixer_bitperfect">Android 믹서, DAC는 비트 퍼펙트로 설정됨</string>

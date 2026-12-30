@@ -21,14 +21,14 @@
     <string name="module_remove_short">Удалить</string>
     <string name="module_remove_title">Удалить %1$s?</string>
     <string name="module_remove_body">Его настройки и всё, что вы в него добавили, будут удалены вместе с ним. Вы сможете добавить его снова в любой момент.</string>
-    <string name="modules_find_more_body">Модуль - это сторонний сервис. Mochy запрашивает у него только треки, тексты или оформление, и модуль не имеет доступа к остальным данным приложения.</string>
+    <string name="modules_find_more_body">Модуль - это сторонний сервис. Sonora запрашивает у него только треки, тексты или оформление, и модуль не имеет доступа к остальным данным приложения.</string>
     <string name="modules_add_from_link">Добавить по ссылке</string>
     <string name="modules_link_hint">https://… или проект на GitHub. Можно вставить несколько, по одной на строку</string>
     <string name="modules_link_check">Проверить ссылку</string>
     <string name="modules_link_checking">Проверка…</string>
     <string name="modules_link_not_a_link">Это не похоже на ссылку. Она должна начинаться с https://</string>
     <string name="modules_link_unreachable">Не удалось открыть эту ссылку. Проверьте её и подключение к сети, затем попробуйте снова.</string>
-    <string name="modules_link_not_a_module">Ссылка открылась, но это не модуль, который Mochy может использовать.</string>
+    <string name="modules_link_not_a_module">Ссылка открылась, но это не модуль, который Sonora может использовать.</string>
     <string name="modules_link_website">Это обычный сайт, а не модуль. Если это сайт Monochrome, добавьте его на странице Monochrome в разделе «Серверы».</string>
     <string name="modules_add_from_file">Добавить из файла</string>
     <string name="modules_add_from_file_body">Модуль, которым с вами поделились в виде файла .zip или .mochypck. Можно выбрать сразу несколько. Модули оформления и модули со встроенным кодом работают прямо из файла, а остальным для воспроизведения треков и показа текстов нужен работающий онлайн-сервис.</string>
@@ -58,7 +58,7 @@
     <string name="module_server_built_in">Встроенный</string>
     <string name="module_server_remove">Удалить %1$s</string>
     <string name="module_server_add">Добавить сервер</string>
-    <string name="module_server_add_body">Вставьте ссылку на сайт Monochrome или на его собственный сервер. Перед добавлением Mochy проверит, работает ли на нём поиск.</string>
+    <string name="module_server_add_body">Вставьте ссылку на сайт Monochrome или на его собственный сервер. Перед добавлением Sonora проверит, работает ли на нём поиск.</string>
     <string name="module_server_add_button">Найти и добавить</string>
     <string name="module_server_finding">Поиск сервера…</string>
     <string name="module_server_not_found">Не удалось найти там сервер Monochrome. Попробуйте указать главную страницу сайта или прямую ссылку на сервер.</string>
@@ -78,18 +78,18 @@
     <string name="module_info_version">Версия</string>
     <string name="module_info_author">Автор</string>
     <string name="module_info_status">Статус</string>
-    <string name="module_info_built_in">Встроен в Mochy</string>
+    <string name="module_info_built_in">Встроен в Sonora</string>
     <string name="module_shader_problem">Один из шейдеров не загрузился, поэтому в плеере или на панели используется запасной вариант: %1$s</string>
     <string name="module_shader_needs_13">Шейдеры плеера требуют Android 13, поэтому на этом устройстве используется запасной вариант.</string>
     <string name="module_lyrics_shader_needs_13">Особые шейдеры текстов требуют Android 13, поэтому на этом устройстве отображается обычный текст.</string>
-    <string name="module_glass_problem">Эффект стекла не загрузился, поэтому на панелях остаётся стандартное матовое стекло Mochy: %1$s</string>
+    <string name="module_glass_problem">Эффект стекла не загрузился, поэтому на панелях остаётся стандартное матовое стекло Sonora: %1$s</string>
     <string name="module_glass_needs_10">Эффект стекла требует Android 10 или новее, поэтому на этом устройстве используется запасной вариант.</string>
-    <string name="module_glass_needs_13">Эффект стекла требует Android 13 или новее, поэтому на этом устройстве сохраняется стандартное матовое стекло Mochy.</string>
+    <string name="module_glass_needs_13">Эффект стекла требует Android 13 или новее, поэтому на этом устройстве сохраняется стандартное матовое стекло Sonora.</string>
     <string name="module_look_covered">Поверх этого оформления включён модуль %1$s, поэтому при совпадении настроек приоритет у %1$s.</string>
     <string name="module_look_raise">Поднять это оформление наверх</string>
     <string name="module_data_saver_on">Включена экономия трафика</string>
     <string name="module_local_network">Локальная сеть и Tailscale</string>
-    <string name="module_local_network_desc">Позволяет этому модулю обращаться к серверам в вашей домашней сети или Tailscale, например к вашему собственному серверу. Доступа к этому устройству и самому Mochy у него по-прежнему нет. Включайте это разрешение только для модулей, которым доверяете.</string>
+    <string name="module_local_network_desc">Позволяет этому модулю обращаться к серверам в вашей домашней сети или Tailscale, например к вашему собственному серверу. Доступа к этому устройству и самому Sonora у него по-прежнему нет. Включайте это разрешение только для модулей, которым доверяете.</string>
     <string name="module_local_network_added">Этот модуль работает в вашей локальной сети или Tailscale, поэтому ему разрешён доступ к локальным серверам. Доступа к вашему устройству у него по-прежнему нет, а разрешение можно отключить на странице модуля.</string>
     <string name="module_this_phone_added">Этот модуль работает на сервере на вашем устройстве, например в Termux. Он может обращаться только к этому порту и ни к чему больше на устройстве.</string>
     <string name="modules_link_needs_http">Этот сервер находится на вашем устройстве или использует обычный HTTP в вашей сети. Включите «Разрешить HTTP» в разделе «Настройки → Конфиденциальность и безопасность» и попробуйте снова.</string>
@@ -139,10 +139,10 @@
     <string name="module_items_nothing">Внутри нет ничего, что %1$s мог бы использовать.</string>
     <string name="module_items_broken">Содержимое повреждено и не может быть запущено. Попросите автора предоставить исправленную копию.</string>
     <string name="module_items_too_big">Файл слишком велик для %1$s.</string>
-    <string name="modules_file_not_signed">Невозможно установить: этот .zip содержит собственный код приложения, а Mochy запускает только код, подписанный собственным ключом Mochy. Автор может выпустить его как пакет модулей .mochypck - их Mochy запускает в изолированной песочнице.</string>
-    <string name="modules_code_broken">Код этого модуля не запустился. Возможно, он создан для другой версии Mochy.</string>
+    <string name="modules_file_not_signed">Невозможно установить: этот .zip содержит собственный код приложения, а Sonora запускает только код, подписанный собственным ключом Sonora. Автор может выпустить его как пакет модулей .mochypck - их Sonora запускает в изолированной песочнице.</string>
+    <string name="modules_code_broken">Код этого модуля не запустился. Возможно, он создан для другой версии Sonora.</string>
     <string name="modules_github_no_release">В этом проекте GitHub ещё нет опубликованных релизов. Попросите автора выпустить релиз с прикреплённым .zip-файлом модуля.</string>
-    <string name="modules_github_no_module">В последнем релизе нет модуля. Mochy ищет .zip-файл с \"mochyymodule\" в названии, например glass.mochyymodule.zip.</string>
+    <string name="modules_github_no_module">В последнем релизе нет модуля. Sonora ищет .zip-файл с \"mochyymodule\" в названии, например glass.mochyymodule.zip.</string>
     <string name="skin_customise_row">Настроить %1$s</string>
     <string name="skin_customise_title">Настройка</string>
     <string name="skin_audio_lossy">Сжатый</string>
@@ -159,7 +159,7 @@
     <string name="module_update_to">Обновить до %1$s</string>
     <string name="module_update_now">Обновить сейчас</string>
     <string name="module_update_none">У вас новейшая версия. Проверено %1$s.</string>
-    <string name="module_update_never">Mochy проверяет обновления несколько раз в день.</string>
+    <string name="module_update_never">Sonora проверяет обновления несколько раз в день.</string>
     <string name="module_update_from">От %1$s</string>
     <string name="module_update_check">Проверить обновления</string>
     <string name="module_updated">%1$s теперь обновлён до последней версии.</string>
@@ -177,21 +177,21 @@
     <string name="module_browser_by_version">от %1$s · %2$s</string>
     <string name="module_browser_account">Вход выполнен как %1$s</string>
     <string name="module_browser_sign_in_title">Войти через Discord</string>
-    <string name="module_browser_sign_in_body">Эти модули размещены в Mochy\'s Bar в Discord, поэтому для их просмотра нужно войти в аккаунт и состоять на сервере.</string>
+    <string name="module_browser_sign_in_body">Эти модули размещены в Sonora\'s Bar в Discord, поэтому для их просмотра нужно войти в аккаунт и состоять на сервере.</string>
     <string name="module_browser_sign_in">Войти через Discord</string>
     <string name="module_browser_no_browser">Не удалось открыть браузер для входа.</string>
-    <string name="module_browser_join_title">Сначала вступите в Mochy\'s Bar</string>
-    <string name="module_browser_join_body">Вы ещё не состоите в Mochy\'s Bar. Вступите на сервер, а затем вернитесь сюда и проверьте снова.</string>
-    <string name="module_browser_join_body_named">Вы вошли как %1$s, но ещё не состоите в Mochy\'s Bar. Вступите на сервер, а затем вернитесь сюда и проверьте снова.</string>
-    <string name="module_browser_join">Вступить в Mochy\'s Bar</string>
+    <string name="module_browser_join_title">Сначала вступите в Sonora\'s Bar</string>
+    <string name="module_browser_join_body">Вы ещё не состоите в Sonora\'s Bar. Вступите на сервер, а затем вернитесь сюда и проверьте снова.</string>
+    <string name="module_browser_join_body_named">Вы вошли как %1$s, но ещё не состоите в Sonora\'s Bar. Вступите на сервер, а затем вернитесь сюда и проверьте снова.</string>
+    <string name="module_browser_join">Вступить в Sonora\'s Bar</string>
     <string name="module_browser_check_again">Я вступил(а), проверить снова</string>
-    <string name="module_browser_warming">Обозреватель впервые считывает данные Mochy\'s Bar. Подождите минуту.</string>
+    <string name="module_browser_warming">Обозреватель впервые считывает данные Sonora\'s Bar. Подождите минуту.</string>
     <string name="module_browser_offline">Не удалось подключиться к каталогу модулей. Проверьте подключение к сети и попробуйте снова.</string>
     <string name="module_browser_try_again">Повторить</string>
     <string name="module_browser_not_set_up">Каталог модулей ещё не настроен в этой сборке.</string>
     <string name="module_browser_nothing">По этому запросу пока ничего не найдено.</string>
     <string name="module_browser_fetch_failed">Не удалось скачать %1$s. Попробуйте чуть позже.</string>
-    <string name="module_browser_locked_note">%1$s - платный модуль. Получите его в Mochy\'s Bar, а затем вернитесь и добавьте сюда.</string>
+    <string name="module_browser_locked_note">%1$s - платный модуль. Получите его в Sonora\'s Bar, а затем вернитесь и добавьте сюда.</string>
     <string name="module_browser_sign_out">Выйти из каталога</string>
     <string name="module_store_best">Лучший выбор</string>
     <plurals name="module_updates_available">
@@ -216,34 +216,34 @@
     <string name="module_browser_get">Получить</string>
     <string name="settings_module_store">Хранилище модулей</string>
     <string name="module_store_welcome_title">Добро пожаловать в Хранилище модулей!</string>
-    <string name="module_store_welcome_body">Привет, %1$s! Добро пожаловать! Мы хотим сделать Mochy лучше и удобнее, поэтому создали место, где можно находить модули от сообщества. Есть одно условие: для доступа нужно состоять на нашем сервере Discord. Перед началом ознакомьтесь с условиями ниже, в том числе с тем, какие данные мы получаем из вашего аккаунта Discord.</string>
+    <string name="module_store_welcome_body">Привет, %1$s! Добро пожаловать! Мы хотим сделать Sonora лучше и удобнее, поэтому создали место, где можно находить модули от сообщества. Есть одно условие: для доступа нужно состоять на нашем сервере Discord. Перед началом ознакомьтесь с условиями ниже, в том числе с тем, какие данные мы получаем из вашего аккаунта Discord.</string>
     <string name="module_store_welcome_there">друг</string>
     <string name="module_store_terms_intro">Используя Хранилище модулей, вы соглашаетесь со следующим.</string>
     <string-array name="module_store_terms">
         <item>Что мы получаем из вашего аккаунта Discord</item>
-        <item>При входе хранилище запрашивает у Discord ваш ID пользователя, имя и аватар, а также информацию о том, состоите ли вы в Mochy\'s Bar и какие роли там имеете. На этом всё. Мы никогда не видим ваши сообщения, личные переписки, друзей, электронную почту или пароль.</item>
+        <item>При входе хранилище запрашивает у Discord ваш ID пользователя, имя и аватар, а также информацию о том, состоите ли вы в Sonora\'s Bar и какие роли там имеете. На этом всё. Мы никогда не видим ваши сообщения, личные переписки, друзей, электронную почту или пароль.</item>
         <item>Что мы храним</item>
         <item>Сервер хранилища сохраняет ваш вход через Discord, чтобы каждые несколько минут проверять, что вы всё ещё состоите на сервере. На вашем телефоне хранится только случайный код сессии. Выход в нижней части хранилища удаляет эту сессию.</item>
-        <item>Участие в Mochy\'s Bar</item>
-        <item>Хранилище предназначено для участников Mochy\'s Bar. Если вы покинете сервер или вас исключат, доступ к хранилищу пропадёт. Уже добавленные модули продолжат работать.</item>
+        <item>Участие в Sonora\'s Bar</item>
+        <item>Хранилище предназначено для участников Sonora\'s Bar. Если вы покинете сервер или вас исключат, доступ к хранилищу пропадёт. Уже добавленные модули продолжат работать.</item>
         <item>Модули сообщества</item>
-        <item>Модули создаются сообществом, а не разработчиками Mochy. Добавляйте только те модули, которым доверяете; Mochy не несёт ответственности за действия модулей.</item>
+        <item>Модули создаются сообществом, а не разработчиками Sonora. Добавляйте только те модули, которым доверяете; Sonora не несёт ответственности за действия модулей.</item>
         <item>Платные модули</item>
         <item>Платные модули продаются их авторами в Discord. Вы сможете скачать такой модуль, как только Discord подтвердит, что у вас есть к нему доступ.</item>
         <item>Только официальные сборки</item>
-        <item>Хранилище работает только в официальных сборках Mochy. Форки и изменённые копии не могут им пользоваться.</item>
+        <item>Хранилище работает только в официальных сборках Sonora. Форки и изменённые копии не могут им пользоваться.</item>
         <item>Изменения</item>
         <item>Эти условия могут меняться. Если это произойдёт, мы снова попросим вас принять их перед следующим посещением.</item>
     </string-array>
     <string name="module_store_next">Далее</string>
     <string name="module_store_read_first">Прочитайте до конца, чтобы продолжить</string>
     <string name="module_store_fork_title">Вы используете форк</string>
-    <string name="module_store_fork_body">Эта копия Mochy не является официальной сборкой, поэтому Хранилище модулей отклонило доступ.</string>
+    <string name="module_store_fork_body">Эта копия Sonora не является официальной сборкой, поэтому Хранилище модулей отклонило доступ.</string>
     <string name="module_store_fork_users_title">Что это значит для вас</string>
-    <string name="module_store_fork_users">Вы не сможете открыть Хранилище модулей в этой копии. Всё остальное работает, включая модули, добавленные вами самостоятельно. Чтобы пользоваться хранилищем, установите Mochy из официальных релизов.</string>
-    <string name="module_store_fork_devs_title">Собираете собственный Mochy?</string>
+    <string name="module_store_fork_users">Вы не сможете открыть Хранилище модулей в этой копии. Всё остальное работает, включая модули, добавленные вами самостоятельно. Чтобы пользоваться хранилищем, установите Sonora из официальных релизов.</string>
+    <string name="module_store_fork_devs_title">Собираете собственный Sonora?</string>
     <string name="module_store_fork_devs">Хранилище отвечает только официальным сборкам, содержащим ключ, которого нет в открытом коде. Чтобы убрать его из вашего форка, задайте для FeedUrl пустую строку в modules/browser/ModuleFeed.kt: карточка Хранилища модулей исчезнет из Настроек, а само хранилище отключится.</string>
-    <string name="module_store_fork_get">Скачать официальный Mochy</string>
+    <string name="module_store_fork_get">Скачать официальный Sonora</string>
     <string name="experimental_simulate_fork_title">Имитировать форк</string>
     <string name="module_store_update_title">Доступно обновление</string>
     <string name="module_store_update_versions">%1$s → %2$s</string>
@@ -264,7 +264,7 @@
     <!-- buttons and notes on a module's own pages, and on pages a module shows in place of Mochy's -->
     <string name="module_page_play">Воспроизвести</string>
     <string name="module_page_shuffle">Перемешать</string>
-    <string name="module_page_original">Открыть страницу Mochy</string>
+    <string name="module_page_original">Открыть страницу Sonora</string>
     <string name="module_page_use_player">Использовать этот плеер</string>
     <string name="module_page_more_songs">Показать ещё</string>
     <string name="module_page_no_player">Включите этот модуль, чтобы увидеть здесь его плеер.</string>
@@ -298,9 +298,9 @@
     <!-- script and code module security warning sheets -->
     <string name="module_script_warn_title">Внимание: сторонний скрипт</string>
     <string name="module_script_warn_code_title">Внимание: модуль с кодом</string>
-    <string name="module_script_warn_body">Скрипты запускают сторонний код, написанный другими людьми, а не разработчиками Mochy. Перед добавлением убедитесь, что вы доверяете источнику.</string>
+    <string name="module_script_warn_body">Скрипты запускают сторонний код, написанный другими людьми, а не разработчиками Sonora. Перед добавлением убедитесь, что вы доверяете источнику.</string>
     <string name="module_script_warn_code_body">Этот модуль содержит собственный исполняемый код (например, обработчик JS-скриптов). Устанавливайте его, только если доверяете источнику.</string>
-    <string name="module_script_sandbox_title">Что изолирует Mochy</string>
+    <string name="module_script_sandbox_title">Что изолирует Sonora</string>
     <string name="module_script_sandbox_body">Ваш логин YouTube, пароли WebDAV и облачных резервных копий, сессия Discord, API-ключи, локальная сеть и приватные файлы приложения полностью изолированы. Любая попытка извлечь их блокируется.</string>
     <string name="module_script_risks_title">Учитывайте риски</string>
     <string name="module_script_risks_body">Скрипт видит треки, которые вы ищете и слушаете через него, а также может обращаться к внешним серверам в интернете. Вы можете удалить его в любой момент на странице модуля.</string>
@@ -319,7 +319,7 @@
     <string name="modules_rule_3">3. Если есть скрипты, нужен тот же ключ подписи</string>
     <string name="modules_rule_4">4. Для локального модуля включите локальный HTTP в настройках «Конфиденциальность и безопасность»</string>
     <string name="modules_rule_5">5. См. mochy.fun/wiki/#modules-trouble</string>
-    <string name="modules_rules_footnote">Не кричите на разработчиков Mochy, если что-то не работает.</string>
+    <string name="modules_rules_footnote">Не кричите на разработчиков Sonora, если что-то не работает.</string>
     <string name="modules_blocked_title">Заблокировано</string>
     <string name="modules_blocked_not_signed_body">Этот модуль запускает собственный скрипт, а ключ подписи не совпадает с ключом этой версии приложения.</string>
     <string name="modules_blocked_http_body">Этот модуль использует обычный HTTP или локальный адрес, что запрещено в настройках «Конфиденциальность и безопасность».</string>
@@ -330,10 +330,10 @@
     <string name="modules_blocked_as_dev">Как разработчик</string>
     <string name="modules_blocked_dev_update">Пожалуйста, обновите этот модуль.</string>
     <string name="modules_blocked_dev_url">https://mochy.dev</string>
-    <string name="module_script_blocked_body">Mochy остановил запуск модуля до начала работы, так как он попытался получить доступ к защищённым данным, адресам локальной сети или внутренним компонентам приложения.</string>
+    <string name="module_script_blocked_body">Sonora остановил запуск модуля до начала работы, так как он попытался получить доступ к защищённым данным, адресам локальной сети или внутренним компонентам приложения.</string>
     <string name="module_script_blocked_reasons">Что было перехвачено</string>
     <string name="modules_confirm_code_note">Обратите внимание: этот модуль запускает собственный код. Перед добавлением откроется экран проверки безопасности.</string>
-    <string name="module_items_blocked">Заблокировано в целях безопасности: попытка доступа к приватным данным Mochy или адресам локальной сети.</string>
+    <string name="module_items_blocked">Заблокировано в целях безопасности: попытка доступа к приватным данным Sonora или адресам локальной сети.</string>
 
     <!-- interactive live surface player block -->
     <string name="skin_surface_preview_title">ИГРАТЬ</string>
@@ -341,7 +341,7 @@
     <string name="skin_surface_loading">Запуск…</string>
     <string name="skin_surface_missing_asset">Файл данных не найден в этом модуле</string>
     <string name="skin_surface_engine_missing">Этому интерактивному блоку требуется подписанный APK с кодом (module.apk)</string>
-    <string name="skin_surface_other_loaded">Уже запущен другой интерактивный движок. Перезапустите Mochy, чтобы переключиться.</string>
+    <string name="skin_surface_other_loaded">Уже запущен другой интерактивный движок. Перезапустите Sonora, чтобы переключиться.</string>
     <string name="skin_surface_error">Не удалось запустить: %1$s</string>
     <string name="skin_surface_btn_menu">ESC</string>
     <string name="skin_surface_btn_map">MAP</string>
@@ -470,7 +470,7 @@
     <string name="graph_mode_offline">Офлайн</string>
     <string name="graph_mode_online">Онлайн</string>
     <string name="graph_packs">Пакет модулей</string>
-    <string name="graph_mochy">Mochy</string>
+    <string name="graph_mochy">Sonora</string>
     <string name="graph_mochy_offline_caption">Офлайн</string>
     <string name="graph_mochy_local_row">Локальные и скачанные</string>
     <string name="graph_mochy_local_desc">Воспроизводит треки, сохранённые на этом устройстве</string>
@@ -543,7 +543,7 @@
     <string name="graph_add_can_fill">%1$s может заполнить этот слот</string>
     <string name="graph_add_nothing_yet">Среди установленного пока нет подходящих модулей</string>
     <string name="graph_templates">Шаблоны</string>
-    <string name="template_default">По умолчанию Mochy</string>
+    <string name="template_default">По умолчанию Sonora</string>
     <string name="template_local_only">Только локальные</string>
     <string name="template_lossless">Сначала Lossless</string>
     <string name="template_light">Лёгкая</string>
@@ -591,18 +591,18 @@
     <string name="modules_batch_update">Этот модуль уже есть, добавление обновит его</string>
     <string name="modules_batch_pack_verified">Официальный пакет · внутри %1$d</string>
     <string name="modules_batch_pack_community">Пакет сообщества · внутри %1$d</string>
-    <string name="modules_pack_unreadable">Mochy не удалось открыть этот файл. Попробуйте выбрать его ещё раз.</string>
-    <string name="modules_pack_too_big">Этот пакет слишком велик для Mochy.</string>
-    <string name="modules_pack_too_new">Этот пакет создан для более новой версии Mochy. Обновите приложение и попробуйте снова.</string>
-    <string name="modules_pack_too_old">Этот пакет создан для старой версии Mochy. Попросите автора предоставить обновлённую копию.</string>
+    <string name="modules_pack_unreadable">Sonora не удалось открыть этот файл. Попробуйте выбрать его ещё раз.</string>
+    <string name="modules_pack_too_big">Этот пакет слишком велик для Sonora.</string>
+    <string name="modules_pack_too_new">Этот пакет создан для более новой версии Sonora. Обновите приложение и попробуйте снова.</string>
+    <string name="modules_pack_too_old">Этот пакет создан для старой версии Sonora. Попросите автора предоставить обновлённую копию.</string>
     <string name="modules_pack_damaged">Этот пакет повреждён или не скачался до конца. Скачайте его заново и повторите попытку.</string>
-    <string name="modules_pack_unsafe">В этом пакете есть файлы, которые Mochy не может открыть из соображений безопасности, поэтому он не был добавлен.</string>
-    <string name="modules_pack_empty">В этом пакете нет ничего, что Mochy может запустить.</string>
-    <string name="modules_pack_native">Этот пакет содержит нативный код - такое разрешено только пакетам, подписанным Mochy.</string>
+    <string name="modules_pack_unsafe">В этом пакете есть файлы, которые Sonora не может открыть из соображений безопасности, поэтому он не был добавлен.</string>
+    <string name="modules_pack_empty">В этом пакете нет ничего, что Sonora может запустить.</string>
+    <string name="modules_pack_native">Этот пакет содержит нативный код - такое разрешено только пакетам, подписанным Sonora.</string>
     <string name="modules_pack_needs_81">Для этого пакета требуется Android 8.1 или новее.</string>
     <string name="modules_pack_needs_8">Для пакетов сообщества требуется Android 8 или новее.</string>
     <string name="modules_pack_id_taken">У него такое же внутреннее имя, как у уже установленного модуля (%1$s). Сначала удалите старый модуль или попросите автора переименовать свой.</string>
-    <string name="modules_pack_unknown_problem">Mochy не удалось проверить этот пакет, поэтому он не был добавлен. Попробуйте скачать его снова.</string>
+    <string name="modules_pack_unknown_problem">Sonora не удалось проверить этот пакет, поэтому он не был добавлен. Попробуйте скачать его снова.</string>
 
     <!-- the store's chart pages -->
     <plurals name="module_browser_downloads">
@@ -616,5 +616,5 @@
     <string name="module_chart_popular_blurb">То, что добавляют чаще всего. Каждый пользователь учитывается один раз.</string>
     <string name="module_chart_must_have_blurb">Модули, которые, по мнению модераторов, стоит попробовать каждому.</string>
     <string name="module_chart_hi_res_blurb">Источники с Lossless- и Hi-Res-звучанием.</string>
-    <string name="module_chart_minigames_blurb">Небольшие игры, работающие прямо внутри Mochy.</string>
+    <string name="module_chart_minigames_blurb">Небольшие игры, работающие прямо внутри Sonora.</string>
 </resources>

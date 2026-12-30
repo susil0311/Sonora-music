@@ -10,5 +10,5 @@
     android:minResizeWidth="110dp"
     android:minResizeHeight="110dp"
     android:resizeMode="horizontal|vertical"
-    android:configure="com.mochyy.mochymusic.widget.WidgetStyleConfigureActivity"
+    android:configure="moe.susil.sonora.widget.WidgetStyleConfigureActivity"
     />

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_app">앱 정보</string>
-    <string name="about_mochy_music_version">Mochy Music | %1$s</string>
-    <string name="about_app_description">Mochy Music은 조금 멋진\n음악 앱이에요.</string>
+    <string name="about_mochy_music_version">Sonora | %1$s</string>
+    <string name="about_app_description">Sonora Music은 조금 멋진\n음악 앱이에요.</string>
     <string name="about_actions">작업</string>
     <string name="about_support_me">후원해 주세요 :3 \u2192</string>
-    <string name="about_github">Mochy Music GitHub \u2192</string>
+    <string name="about_github">Sonora GitHub \u2192</string>
     <string name="about_meet_lead_dev">대표 개발자 소개</string>
     <string name="about_we_wont_exist">이분들이 있어 Mochy가 존재해요</string>
     <string name="about_and_more">더보기 \u2192</string>
@@ -70,15 +70,15 @@
     <string name="search_category_all">전체</string>
     <string name="search_category_music">음악</string>
     <string name="search_category_artist">아티스트</string>
-    <string name="search_category_users">Mochy 사용자</string>
+    <string name="search_category_users">Sonora 사용자</string>
     <string name="search_category_video">동영상</string>
     <string name="search_category_album">앨범</string>
     <string name="search_category_playlist">재생목록</string>
     <string name="search_category_featured">추천</string>
-    <string name="search_users_sign_in">사용자를 검색하려면 Mochy 소셜에 로그인하세요</string>
+    <string name="search_users_sign_in">사용자를 검색하려면 Sonora 소셜에 로그인하세요</string>
     <string name="search_users_sign_in_action">소셜 열기</string>
-    <string name="search_users_min_chars">Mochy 사용자를 검색하려면 2글자 이상 입력하세요</string>
-    <string name="search_users_empty">Mochy 사용자를 찾지 못했어요</string>
+    <string name="search_users_min_chars">Sonora 사용자를 검색하려면 2글자 이상 입력하세요</string>
+    <string name="search_users_empty">Sonora 사용자를 찾지 못했어요</string>
     <string name="search_users_see_all">모두 보기</string>
     <string name="search_top_results">주요 결과</string>
     <string name="search_exact_matches">정확히 일치하는 결과</string>

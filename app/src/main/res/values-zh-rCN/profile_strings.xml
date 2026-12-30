@@ -20,12 +20,12 @@
     <string name="profile_capsule_about">关于应用</string>
     <string name="profile_capsule_update">更新</string>
     <string name="profile_meet_dev_contributors">认识开发者和贡献者 :3</string>
-    <string name="profile_join_discord">加入 Mochy 的 Discord 服务器！</string>
+    <string name="profile_join_discord">加入 Sonora 的 Discord 服务器！</string>
     <string name="profile_discord_cd">Discord</string>
     <string name="profile_settings_title">设置</string>
     <string name="profile_open_settings">打开设置</string>
     <string name="profile_edit_title">编辑个人资料</string>
-    <string name="profile_data_privacy_hint">Mochy 绝不会把你的数据存储到网上！</string>
+    <string name="profile_data_privacy_hint">Sonora 绝不会把你的数据存储到网上！</string>
     <string name="profile_done">完成</string>
     <string name="profile_username_label">用户名</string>
     <string name="profile_username_placeholder">用户名</string>

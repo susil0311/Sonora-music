@@ -6,7 +6,7 @@
 
     <string name="byos_offline_badge">Chế độ ngoại tuyến cục bộ</string>
     <string name="byos_no_pack_title">Chưa cài gói nguồn</string>
-    <string name="byos_no_pack_body">Mochy chạy ngoại tuyến cục bộ cho đến khi bạn thêm gói nguồn .mochypck cho phát trực tuyến, tìm kiếm, ảnh bìa hoặc lời bài hát.</string>
+    <string name="byos_no_pack_body">Sonora chạy ngoại tuyến cục bộ cho đến khi bạn thêm gói nguồn .mochypck cho phát trực tuyến, tìm kiếm, ảnh bìa hoặc lời bài hát.</string>
     <string name="byos_import_pack">Nhập .mochypck</string>
     <string name="byos_open_modules">Quản lý mô-đun &amp; gói</string>
 
@@ -40,7 +40,7 @@
 
     <string name="cipher_byos_status_pack">Quản lý bởi gói nguồn</string>
     <string name="cipher_byos_status_none">Chưa cài gói luồng phát</string>
-    <string name="cipher_byos_desc">Giải mã luồng phát và script trình phát nằm trong gói backend .mochypck đã cài của bạn thay vì lõi Mochy.</string>
+    <string name="cipher_byos_desc">Giải mã luồng phát và script trình phát nằm trong gói backend .mochypck đã cài của bạn thay vì lõi Sonora.</string>
     <string name="cipher_byos_refresh_done">Đã yêu cầu khởi động lại bộ xử lý luồng phát trong gói đang hoạt động.</string>
     <string name="cipher_byos_cleared">Đã xóa bộ nhớ đệm của bộ xử lý luồng phát trong gói đang hoạt động.</string>
 </resources>

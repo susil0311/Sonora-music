@@ -30,7 +30,7 @@ NIGHTLY_NUMBER=""
 GH_BUILD=false
 GH_TARGET="release-arm64"
 
-BETA_NOTICE_FILE="app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/beta/BetaNoticeScreen.kt"
+BETA_NOTICE_FILE="app/src/main/kotlin/moe/susil/sonora/ui/screens/beta/BetaNoticeScreen.kt"
 
 cleanup() {
     # a nightly's fourth number only lives for its own build
@@ -117,9 +117,9 @@ gh_build() {
     fi
 
     if [ "$INSTALL_ON_DEVICES" = true ]; then
-        local package="com.mochy.mochymusic"
-        [ "$GH_TARGET" = "debug-arm64" ] && package="com.mochy.mochymusic.debug"
-        [ "$GH_TARGET" = "fast-arm64" ] && package="com.mochy.mochymusic.fast"
+        local package="moe.susil.sonora"
+        [ "$GH_TARGET" = "debug-arm64" ] && package="moe.susil.sonora.debug"
+        [ "$GH_TARGET" = "fast-arm64" ] && package="moe.susil.sonora.fast"
         local devices
         devices=$(adb devices | grep -v "^List" | grep -w "device" | cut -f1)
         if [ -z "$devices" ]; then
@@ -413,11 +413,11 @@ if [ "$INSTALL_ON_DEVICES" = true ]; then
     else
         DEVICES=$(adb devices | grep -v "^List" | grep -w "device" | cut -f1)
         
-        PACKAGE_NAME="com.mochy.mochymusic"
+        PACKAGE_NAME="moe.susil.sonora"
         if [ "$VARIANT" == "debug" ]; then
-            PACKAGE_NAME="com.mochy.mochymusic.debug"
+            PACKAGE_NAME="moe.susil.sonora.debug"
         elif [ "$VARIANT" == "profileable" ]; then
-            PACKAGE_NAME="com.mochy.mochymusic.profileable"
+            PACKAGE_NAME="moe.susil.sonora.profileable"
         fi
 
         if [ -z "$DEVICES" ]; then

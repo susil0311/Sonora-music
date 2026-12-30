@@ -78,17 +78,17 @@
     <string name="s3_transfer_export_open_failed">Couldn\'t open the file you picked. Try picking another folder.</string>
     <string name="s3_transfer_export_empty">Export produced an empty file. Try picking another folder.</string>
     <string name="s3_transfer_import_running">An import is already running.</string>
-    <string name="s3_transfer_import_need_space_mb">Not enough free space. Mochy needs about %1$d MB free to import this.</string>
+    <string name="s3_transfer_import_need_space_mb">Not enough free space. Sonora needs about %1$d MB free to import this.</string>
     <string name="s3_transfer_import_no_space_db">Not enough free space on this phone for your library database.</string>
     <string name="s3_transfer_import_no_library">That export has no library inside. Export again from your old app.</string>
     <string name="s3_transfer_import_cant_open">Couldn\'t open that file. Try picking it again.</string>
-    <string name="s3_transfer_import_newer">This export comes from a newer Mochy. Update Mochy first, then import it again.</string>
-    <string name="s3_transfer_import_too_old">This export is too old for Mochy to read. Update your old app, export again and import that.</string>
+    <string name="s3_transfer_import_newer">This export comes from a newer Sonora. Update Sonora first, then import it again.</string>
+    <string name="s3_transfer_import_too_old">This export is too old for Sonora to read. Update your old app, export again and import that.</string>
     <string name="s3_transfer_import_oversized_meta">This export contains an oversized metadata entry.</string>
     <string name="s3_transfer_import_oversized_settings">This export contains an oversized settings file.</string>
     <string name="s3_transfer_import_expanded_too_big">This export expanded past its declared size.</string>
     <string name="s3_transfer_import_damaged">The library in that export is damaged. Export again from your old app.</string>
-    <string name="s3_transfer_import_not_mochy">That isn\'t a Mochy export. Pick the .zip you exported from your old app.</string>
+    <string name="s3_transfer_import_not_mochy">That isn\'t a Sonora export. Pick the .zip you exported from your old app.</string>
     <string name="s3_transfer_import_no_space_finish">Not enough free space to finish importing this backup.</string>
     <string name="s3_transfer_import_failed">Couldn\'t import that file. Try exporting again or picking the file again.</string>
 
@@ -149,7 +149,7 @@
 
     <!-- Discord sign-in -->
     <string name="s3_discord_link_expired">That sign-in link had expired. Try logging in again.</string>
-    <string name="s3_discord_access_denied">You said no on Discord\'s page, so Mochy isn\'t connected.</string>
+    <string name="s3_discord_access_denied">You said no on Discord\'s page, so Sonora isn\'t connected.</string>
     <string name="s3_discord_sign_in_blocked">Discord didn\'t let the sign-in through. Try again.</string>
     <string name="s3_discord_sign_in_failed">Couldn\'t finish signing in to Discord. Check your connection and try again.</string>
 
@@ -304,7 +304,7 @@
     <string name="s3_kind_song">song</string>
     <string name="s3_kind_named">%1$s %2$s</string>
     <string name="s3_untitled_playlist">Untitled playlist</string>
-    <string name="s3_history_played_in_mochy">Played in Mochy</string>
+    <string name="s3_history_played_in_mochy">Played in Sonora</string>
 
     <!-- Web module test and status -->
     <string name="s3_web_account_answers">%1$s · %2$s answers</string>
@@ -323,7 +323,7 @@
     <string name="s3_pack_no_code_payload">Pack declares no compiled code payload</string>
     <string name="s3_pack_signer_required">Community provider APKs need one verified signing certificate</string>
     <string name="s3_pack_needs_android8">Community packs need Android 8 or newer</string>
-    <string name="s3_pack_no_native">Community packs can\'t bring native libraries, only packs signed by Mochy can</string>
+    <string name="s3_pack_no_native">Community packs can\'t bring native libraries, only packs signed by Sonora can</string>
     <string name="s3_pack_no_code">Pack has no code in it</string>
     <string name="s3_pack_needs_android81">This pack needs Android 8.1 or newer</string>
 
@@ -331,7 +331,7 @@
     <string name="s3_scan_file_limit">file exceeds 25 MB limit</string>
     <string name="s3_scan_local_host">points to localhost, local network, or blocked host</string>
     <string name="s3_scan_plain_http">uses unencrypted http://</string>
-    <string name="s3_scan_secret">carries a Mochy secret</string>
+    <string name="s3_scan_secret">carries a Sonora secret</string>
     <string name="s3_scan_zip_entries">zip has way too many entries</string>
     <string name="s3_scan_zip_traversal">path traversal inside zip</string>
     <string name="s3_scan_zip_huge_entry">zip entry is suspiciously huge</string>
@@ -339,10 +339,10 @@
     <string name="s3_scan_obfuscated">heavily obfuscated strings</string>
     <string name="s3_scan_plain_urls">talks to plain http:// URLs</string>
     <string name="s3_scan_rule_yt_cookies">references YouTube login cookies</string>
-    <string name="s3_scan_rule_secret_vault">targets Mochy secret storage</string>
+    <string name="s3_scan_rule_secret_vault">targets Sonora secret storage</string>
     <string name="s3_scan_rule_saved_tokens">targets saved account passwords/tokens</string>
     <string name="s3_scan_rule_private_files">probes private app files</string>
-    <string name="s3_scan_rule_store_api">targets Mochy\'s own module store API</string>
+    <string name="s3_scan_rule_store_api">targets Sonora\'s own module store API</string>
     <string name="s3_scan_rule_local_uri">uses local file:// or content:// URIs</string>
     <string name="s3_scan_rule_local_meta">probes localhost or local metadata</string>
     <string name="s3_scan_rule_jvm">tries to touch Android/JVM internals</string>

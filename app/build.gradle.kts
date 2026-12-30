@@ -25,13 +25,13 @@ val releaseKeystore = file("keystore/release.keystore")
 val hasReleaseSigning = releaseKeystore.exists() && listOf("STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD").all { releaseSecret(it) != null }
 
 extensions.configure<ApplicationExtension> {
-    namespace = "com.mochyy.mochymusic"
+    namespace = "moe.susil.sonora"
     compileSdk = 37
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
         // a new id since 10.0.0's own key, so it installs next to the old debug-key mochy and people can still back that one up
-        applicationId = "com.mochy.mochymusic"
+        applicationId = "moe.susil.sonora"
         minSdk = 24
         targetSdk = 37
         versionCode = 88

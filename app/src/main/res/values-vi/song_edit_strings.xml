@@ -49,7 +49,7 @@
     <string name="song_edit_year">Năm</string>
     <string name="song_edit_year_hint">Năm phát hành</string>
     <string name="song_edit_video">Video</string>
-    <string name="song_edit_video_auto">Mochy tìm</string>
+    <string name="song_edit_video_auto">Sonora tìm</string>
     <string name="song_edit_video_picked">Bạn chọn</string>
     <string name="song_edit_video_none">Không có video</string>
     <string name="song_edit_saving">Đang lưu…</string>
@@ -64,7 +64,7 @@
     <string name="video_pick_title">Chọn video</string>
     <string name="video_pick_subtitle">Sai video? Hoặc không có?</string>
     <string name="video_pick_search">Tìm video trên YouTube</string>
-    <string name="video_pick_auto">Để Mochy tìm</string>
+    <string name="video_pick_auto">Để Sonora tìm</string>
     <string name="video_pick_auto_desc">Video chính thức, nếu có</string>
     <string name="video_pick_none">Không có video</string>
     <string name="video_pick_none_desc">Bài hát này chỉ hiển thị ảnh bìa</string>

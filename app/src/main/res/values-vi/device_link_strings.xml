@@ -13,7 +13,7 @@
     <string name="devices_status_controlling">Đang điều khiển từ đây</string>
     <string name="devices_status_connected_detail">Bạn có thể điều khiển lẫn nhau</string>
     <string name="devices_stay_reachable">Luôn có thể kết nối khi chạy nền</string>
-    <string name="devices_stay_reachable_detail">Các thiết bị của bạn có thể đồng bộ, phát trực tuyến và điều khiển ngay cả khi Mochy đã đóng. Hiển thị một thông báo yên tĩnh.</string>
+    <string name="devices_stay_reachable_detail">Các thiết bị của bạn có thể đồng bộ, phát trực tuyến và điều khiển ngay cả khi Sonora đã đóng. Hiển thị một thông báo yên tĩnh.</string>
     <string name="devices_in_player_menu">Hiện thiết bị của tôi trong menu trình phát</string>
     <string name="devices_in_player_menu_detail">Phát trên chúng, xếp bài hát vào hàng đợi ở đó hoặc điều khiển chúng từ menu của trình phát</string>
     <string name="devices_notification_title">Các thiết bị của bạn có thể kết nối tới điện thoại này</string>
@@ -31,7 +31,7 @@
     <string name="devices_remote_control_phone_detail">Phát, bỏ qua và thay đổi cài đặt lẫn nhau từ một trong hai điện thoại</string>
     <string name="devices_remote_control_computer_detail">Phát, bỏ qua và thay đổi cài đặt lẫn nhau từ điện thoại này hoặc máy tính</string>
     <string name="devices_auto_control">Tự điều khiển khi kết nối</string>
-    <string name="devices_auto_control_detail">Ngay khi Mochy mở trên đó, điện thoại này sẽ trở thành điều khiển từ xa của nó</string>
+    <string name="devices_auto_control_detail">Ngay khi Sonora mở trên đó, điện thoại này sẽ trở thành điều khiển từ xa của nó</string>
     <string name="devices_stream_local">Phát trực tuyến nội dung cục bộ từ thiết bị này</string>
     <string name="devices_stream_local_detail">Các bản tải xuống và tệp bài hát của bạn phát trên đó trực tiếp từ điện thoại này</string>
     <string name="devices_override_library">Ghi đè thư viện thiết bị</string>
@@ -45,7 +45,7 @@
     <string name="devices_pairing_code">Mã chế độ ghép đôi</string>
     <string name="devices_detected">Đã phát hiện</string>
     <string name="devices_looking">Đang tìm thiết bị…</string>
-    <string name="devices_looking_detail">Mở Thêm thiết bị trên điện thoại khác, hoặc trong Tích hợp thiết bị của Mochy trên máy tính, hoặc trang điện thoại trong Mochy trên TV</string>
+    <string name="devices_looking_detail">Mở Thêm thiết bị trên điện thoại khác, hoặc trong Tích hợp thiết bị của Sonora trên máy tính, hoặc trang điện thoại trong Sonora trên TV</string>
     <string name="devices_connect">Kết nối</string>
     <string name="devices_or">Hoặc</string>
     <string name="devices_enter_code">Nhập mã</string>
@@ -55,7 +55,7 @@
     <string name="devices_wrong_code">Mã đó không khớp. Hãy kiểm tra màn hình kia và thử lại.</string>
     <string name="devices_pair_full">Một trong hai đã có 10 thiết bị. Hãy hủy liên kết một thiết bị trước.</string>
     <string name="devices_pair_failed">Không kết nối được. Hãy chắc chắn cả hai dùng chung Wi-Fi.</string>
-    <string name="devices_pair_outdated">Thiết bị đó chạy Mochy cũ hơn. Hãy cập nhật rồi thử lại mã</string>
+    <string name="devices_pair_outdated">Thiết bị đó chạy Sonora cũ hơn. Hãy cập nhật rồi thử lại mã</string>
 
     <!-- remote control mode -->
     <string name="remote_controlling">Đang điều khiển %1$s</string>
@@ -63,7 +63,7 @@
     <string name="remote_playing">Đang phát</string>
     <string name="remote_paused">Đã tạm dừng</string>
     <string name="remote_connecting">Đang hỏi đang phát gì…</string>
-    <string name="remote_unreachable">Không kết nối được lúc này. Mochy có đang mở trên đó không?</string>
+    <string name="remote_unreachable">Không kết nối được lúc này. Sonora có đang mở trên đó không?</string>
     <string name="remote_up_next">Tiếp theo</string>
     <string name="remote_hand_over">Phát hàng đợi của điện thoại này trên %1$s</string>
     <string name="remote_queued_on">Đã thêm vào hàng đợi trên %1$s</string>
@@ -77,7 +77,7 @@
     <string name="remote_remove_from_queue">Xóa khỏi hàng đợi</string>
     <string name="remote_settings_on">Cài đặt trên %1$s</string>
     <string name="remote_settings_loading">Đang lấy cài đặt của thiết bị…</string>
-    <string name="remote_settings_failed">Không lấy được cài đặt của thiết bị. Hãy chắc chắn Mochy đang mở ở đó và cho phép điện thoại này điều khiển.</string>
+    <string name="remote_settings_failed">Không lấy được cài đặt của thiết bị. Hãy chắc chắn Sonora đang mở ở đó và cho phép điện thoại này điều khiển.</string>
     <string name="remote_settings_retry">Thử lại</string>
     <string name="remote_setting_failed">Không thể thay đổi mục đó trên %1$s</string>
     <string name="remote_seconds">%1$d giây</string>

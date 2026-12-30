@@ -29,14 +29,14 @@
 
     <!-- Community & Settings -->
     <string name="profile_meet_dev_contributors">познакомься с разрабом и контрибьюторами :3</string>
-    <string name="profile_join_discord">Заходи на Discord-сервер mochy!</string>
+    <string name="profile_join_discord">Заходи на Discord-сервер Sonora!</string>
     <string name="profile_discord_cd">Discord</string>
     <string name="profile_settings_title">Настройки</string>
     <string name="profile_open_settings">Открыть настройки</string>
 
     <!-- Edit Profile Sheet -->
     <string name="profile_edit_title">Редактировать профиль</string>
-    <string name="profile_data_privacy_hint">Mochy никогда не хранит ваши данные в сети!</string>
+    <string name="profile_data_privacy_hint">Sonora никогда не хранит ваши данные в сети!</string>
     <string name="profile_done">Готово</string>
     <string name="profile_username_label">имя пользователя</string>
     <string name="profile_username_placeholder">имя пользователя</string>

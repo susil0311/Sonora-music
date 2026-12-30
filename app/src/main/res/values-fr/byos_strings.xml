@@ -6,7 +6,7 @@
 
     <string name="byos_offline_badge">Mode local hors ligne</string>
     <string name="byos_no_pack_title">Aucun pack source installé</string>
-    <string name="byos_no_pack_body">Mochy fonctionne localement hors ligne tant que vous n\'ajoutez pas un pack source .mochypck pour le streaming, la recherche, les pochettes ou les paroles.</string>
+    <string name="byos_no_pack_body">Sonora fonctionne localement hors ligne tant que vous n\'ajoutez pas un pack source .mochypck pour le streaming, la recherche, les pochettes ou les paroles.</string>
     <string name="byos_import_pack">Importer un .mochypck</string>
     <string name="byos_open_modules">Gérer les modules &amp; packs</string>
 
@@ -42,7 +42,7 @@
 
     <string name="cipher_byos_status_pack">Géré par le pack source</string>
     <string name="cipher_byos_status_none">Aucun pack de streaming installé</string>
-    <string name="cipher_byos_desc">Le déchiffrement des flux et les scripts du lecteur se trouvent dans votre pack backend .mochypck installé plutôt que dans le cœur de Mochy.</string>
+    <string name="cipher_byos_desc">Le déchiffrement des flux et les scripts du lecteur se trouvent dans votre pack backend .mochypck installé plutôt que dans le cœur de Sonora.</string>
     <string name="cipher_byos_refresh_done">Réamorçage du moteur de streaming demandé dans le pack actif.</string>
     <string name="cipher_byos_cleared">Caches du moteur de streaming vidés dans le pack actif.</string>
 </resources>

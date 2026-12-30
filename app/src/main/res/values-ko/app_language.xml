@@ -5,7 +5,7 @@
     <string name="app_language_incomplete">일부 문구는 영어로 표시될 수 있어요</string>
     <string name="app_language_update_failed">앱 언어를 변경하지 못했어요. 다시 시도해 주세요.</string>
     <string name="general_app_settings">일반 앱 설정</string>
-    <string name="settings_preload_animations">Mochy 미리 준비하기</string>
+    <string name="settings_preload_animations">Sonora 미리 준비하기</string>
     <string name="settings_preload_animations_desc">Mochy가 시작될 때 화면 전환, 블러, 플레이어 효과를 미리 준비해요.</string>
     <string name="settings_haptics">햅틱</string>
     <string name="settings_haptics_desc">버튼, 탭, 컨트롤을 누를 때 진동으로 알려 줘요</string>

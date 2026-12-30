@@ -33,7 +33,7 @@
     <string name="yt_integration_albums_desc">Синхронизировать добавленные в закладки и загруженные альбомы из YouTube Music</string>
     <string name="yt_integration_artists_title">Подписки на исполнителей</string>
     <string name="yt_integration_artists_desc">Поддерживать синхронизацию подписок на исполнителей и каналы</string>
-    <string name="yt_integration_pull_history_desc">Копировать историю прослушивания из YouTube Music в Mochy</string>
+    <string name="yt_integration_pull_history_desc">Копировать историю прослушивания из YouTube Music в Sonora</string>
     <string name="yt_integration_report_plays_desc">Отправлять ваши прослушивания в историю и рекомендации YouTube Music</string>
     <string name="yt_integration_browse_login_title">Персонализация «Главной» и «Обзора»</string>
     <string name="yt_integration_browse_login_desc">Использовать ваш аккаунт YouTube для рекомендаций и миксов</string>
@@ -46,7 +46,7 @@
     <string name="yt_integration_clear_synced_title">Очистить синхронизированные данные YouTube</string>
     <string name="yt_integration_clear_synced_desc">Удалить синхронизированные лайки, альбомы и плейлисты YouTube только с этого телефона</string>
     <string name="yt_integration_clear_dialog_title">Очистить синхронизированные данные на этом телефоне?</string>
-    <string name="yt_integration_clear_dialog_body">Это удалит синхронизированные лайки, элементы библиотеки и плейлисты YouTube из Mochy. Из вашего аккаунта YouTube Music ничего не удалится.</string>
+    <string name="yt_integration_clear_dialog_body">Это удалит синхронизированные лайки, элементы библиотеки и плейлисты YouTube из Sonora. Из вашего аккаунта YouTube Music ничего не удалится.</string>
     <string name="yt_integration_clear_confirm">Очистить локальную копию</string>
     <string name="yt_integration_chip_likes">Лайки</string>
     <string name="yt_integration_chip_library">Библиотека</string>
@@ -66,13 +66,13 @@
     <string name="svc_integration_open_integration">Открыть интеграцию</string>
     <string name="svc_integration_open_integration_desc">Просмотр плейлистов, альбомов, истории прослушивания и копирование ссылок</string>
     <string name="svc_integration_not_connected">Не подключено</string>
-    <string name="svc_integration_signed_out_hint">Войдите один раз, чтобы просматривать плейлисты, сохранённые альбомы, историю прослушивания, копировать ссылки и импортировать музыку напрямую в Mochy.</string>
+    <string name="svc_integration_signed_out_hint">Войдите один раз, чтобы просматривать плейлисты, сохранённые альбомы, историю прослушивания, копировать ссылки и импортировать музыку напрямую в Sonora.</string>
     <string name="svc_integration_loading">Загрузка из %1$s…</string>
     <string name="svc_integration_empty_playlists">В этом аккаунте плейлисты не найдены.</string>
     <string name="svc_integration_empty_albums">В этом аккаунте сохранённые альбомы не найдены.</string>
     <string name="svc_integration_empty_history">Недавняя история прослушивания отсутствует.</string>
     <string name="svc_integration_import_all_history">Импортировать недавнюю историю как плейлист</string>
-    <string name="svc_integration_import_playlist">Импортировать в Mochy</string>
+    <string name="svc_integration_import_playlist">Импортировать в Sonora</string>
     <string name="svc_integration_copy_link">Скопировать ссылку</string>
     <string name="svc_integration_paste_link_title">Скопировать или импортировать по ссылке</string>
     <string name="svc_integration_paste_link_hint">Вставьте ссылку на плейлист, альбом или трек %1$s</string>
@@ -82,7 +82,7 @@
     <string name="svc_integration_loading_tracks">Загрузка треков…</string>
     <string name="svc_integration_no_tracks">Треки не найдены.</string>
     <string name="svc_integration_sign_out_title">Выйти из %1$s?</string>
-    <string name="svc_integration_sign_out_body">Удалит сохранённую сессию %1$s из Mochy. Уже импортированные плейлисты останутся в вашей библиотеке.</string>
+    <string name="svc_integration_sign_out_body">Удалит сохранённую сессию %1$s из Sonora. Уже импортированные плейлисты останутся в вашей библиотеке.</string>
     <string name="apple_integration_subtitle">Библиотека, синхронизация, поиск и станции</string>
     <string name="spotify_integration_subtitle">Импорт плейлистов, Canvas и ссылки</string>
 
@@ -91,7 +91,7 @@
     <string name="song_share_type_link_service_hint">Скопировать ссылку на трек %1$s</string>
     <string name="song_share_service_link_copied">Ссылка %1$s скопирована</string>
     <string name="svc_pack_missing_title">Пакет %1$s не установлен</string>
-    <string name="svc_pack_missing_body">%1$s работает как отдельный устанавливаемый пакет модулей .mochypck, чтобы Mochy оставался лёгким и модульным.</string>
+    <string name="svc_pack_missing_body">%1$s работает как отдельный устанавливаемый пакет модулей .mochypck, чтобы Sonora оставался лёгким и модульным.</string>
     <string name="svc_pack_install_button">Открыть «Модули» для установки</string>
     <string name="navidrome_integration_subtitle">Ваш собственный сервер, lossless</string>
     <string name="navidrome_connect_title">Подключиться к Navidrome</string>
@@ -110,7 +110,7 @@
     <string name="svc_integration_archived_count">архивных прослушиваний: %1$d</string>
     <string name="svc_integration_search_empty">Введите название трека, исполнителя, альбома или плейлиста для прямого поиска в %1$s.</string>
     <string name="svc_integration_smart_radio">Запустить радио</string>
-    <string name="svc_integration_local_play_tag">Прослушано в Mochy</string>
+    <string name="svc_integration_local_play_tag">Прослушано в Sonora</string>
     <string name="search_service_placeholder">Поиск в %1$s…</string>
     <string name="svc_sync_history_title">История прослушивания за всё время</string>
     <string name="svc_sync_likes_title">Двусторонняя синхронизация лайков</string>

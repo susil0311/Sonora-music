@@ -17,7 +17,7 @@
     <string name="import_sync_sync_desc_connected">已连接 YouTube 账号：播放列表、点赞与历史</string>
     <string name="import_sync_tunemymusic_title">TuneMyMusic CSV</string>
     <string name="import_sync_backup_title">备份</string>
-    <string name="import_sync_export_csv_title">导出为 Mochy CSV</string>
+    <string name="import_sync_export_csv_title">导出为 Sonora CSV</string>
     <string name="import_sync_exporting">正在导出…</string>
     <string name="import_sync_btn_ok">确定</string>
     <string name="yt_sync_account_header">YouTube 账号</string>
@@ -39,7 +39,7 @@
     <string name="yt_sync_dialog_sign_out_body">媒体库中已有的内容会保留，同步会在你重新登录之前停止。</string>
     <string name="yt_sync_dialog_upload_title">将本地播放列表上传到 YouTube？</string>
     <string name="yt_sync_dialog_upload_create">创建</string>
-    <string name="yt_sync_dialog_upload_body">每个仅存在于 Mochy 中的播放列表都会在你的 YouTube 账号上创建一份私密副本，此后改动会同步到两边。</string>
+    <string name="yt_sync_dialog_upload_body">每个仅存在于 Sonora 中的播放列表都会在你的 YouTube 账号上创建一份私密副本，此后改动会同步到两边。</string>
     <string name="yt_sync_cancel">取消</string>
     <string name="yt_login_title">登录 YouTube</string>
     <string name="yt_login_signed_in_as">已登录 %1$s</string>
@@ -56,14 +56,14 @@
     <string name="import_providers_signin_header">登录后选择</string>
     <string name="import_providers_link_header">或粘贴公开链接</string>
     <string name="import_providers_file_header">从文件导入</string>
-    <string name="import_mochy_backup_title">Mochy 备份</string>
+    <string name="import_mochy_backup_title">Sonora 备份</string>
     <string name="import_providers_other_header">其他服务</string>
     <string name="import_other_services_title">Amazon Music、SoundCloud、Pandora…</string>
     <string name="account_resync_looking">正在 %1$s 上寻找新歌…</string>
     <string name="account_resync_missing">在那里没有找到 %1$s。</string>
     <string name="account_import_signin_title">登录 %1$s</string>
-    <string name="account_import_resync_subtitle">在 %1$s 自己的页面上登录。Mochy 只读取你要重新同步的播放列表</string>
-    <string name="account_import_signin_subtitle">在 %1$s 自己的页面上登录。Mochy 只读取你的播放列表</string>
+    <string name="account_import_resync_subtitle">在 %1$s 自己的页面上登录。Sonora 只读取你要重新同步的播放列表</string>
+    <string name="account_import_signin_subtitle">在 %1$s 自己的页面上登录。Sonora 只读取你的播放列表</string>
     <string name="account_import_ytm_needs_signin">YouTube Music 导入使用应用的 YouTube 账号，请登录后再选择播放列表。</string>
     <string name="account_import_reading_count">（%1$d / %2$d）</string>
     <string name="account_import_stop">停止</string>

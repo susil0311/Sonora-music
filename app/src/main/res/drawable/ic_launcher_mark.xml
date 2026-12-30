@@ -1,32 +1,7 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- launcher foreground, icon new - transparent 9.svg at the size the old icon used -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="292"
-    android:viewportHeight="292">
-    <group
-        android:translateX="28.5"
-        android:translateY="28.5">
-        <path
-            android:pathData="M163.5 96.3493C180.167 105.972 180.167 130.028 163.5 139.651L108 171.694C91.3333 181.316 70.5 169.288 70.5 150.043V85.9569C70.5 66.7119 91.3333 54.6838 108 64.3063L163.5 96.3493Z"
-            android:fillColor="#FFFFFF"
-            android:strokeColor="#212121"
-            android:strokeWidth="19"
-            android:strokeLineJoin="round" />
-        <path
-            android:pathData="M97 112L108.5 98L120 112"
-            android:fillColor="#00000000"
-            android:strokeColor="#212121"
-            android:strokeWidth="11"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <path
-            android:pathData="M110.325 125C111.871 133.439 121.868 148.704 142.944 149.92"
-            android:fillColor="#00000000"
-            android:strokeColor="#212121"
-            android:strokeWidth="11"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="1080" android:viewportHeight="1080">
+    <group android:translateX="235.0" android:translateY="257.5">
+        <path android:fillColor="#FFFFFF" android:strokeWidth="11" android:strokeColor="#24232A" android:strokeLineJoin="round" android:pathData="M331.42 76.49C283.06 83.84 228.95 106.38 183.99 137.90C141.99 167.34 108.37 206.19 90.54 245.89C78.05 273.72 77.21 297.02 88.08 314.10C105.12 340.85 151.93 356.43 226.03 360.02C258.54 361.60 314.81 359.69 293.89 357.72C270.32 355.50 231.45 346.84 211.75 339.40C147.00 314.98 138.16 282.69 183.25 235.37C193.70 224.40 209.88 210.26 221.61 201.83C252.51 179.63 294.07 159.85 327.00 151.65C384.66 137.30 418.36 147.07 418.16 178.08C418.11 185.34 416.00 196.26 413.88 200.23C412.10 203.55 414.49 202.01 418.69 197.13C429.37 184.73 439.17 167.07 442.43 154.33C448.12 132.14 443.30 113.29 428.02 97.96C418.97 88.87 407.03 82.47 391.50 78.37C382.53 76.00 379.38 75.69 361.00 75.41C347.13 75.21 337.56 75.55 331.42 76.49Z"/>
+        <path android:fillColor="#FFFFFF" android:strokeWidth="11" android:strokeColor="#24232A" android:strokeLineJoin="round" android:pathData="M317.50 221.97C376.31 237.07 412.58 257.18 424.51 281.33C435.55 303.66 426.50 327.72 395.85 357.55C350.71 401.49 278.31 436.98 233.80 437.00C213.13 437.00 200.60 431.04 194.29 418.18C191.79 413.08 191.50 411.47 191.54 402.50C191.58 394.26 192.07 391.11 194.33 384.62C195.84 380.29 196.91 376.58 196.71 376.38C195.93 375.60 182.26 393.20 177.85 400.65C166.79 419.33 163.00 435.33 166.11 450.20C173.48 485.43 223.99 498.41 295.34 483.40C327.54 476.62 360.64 465.36 390.94 450.87C431.48 431.48 460.09 411.93 486.56 385.53C502.18 369.95 508.57 362.12 516.34 349.06C550.81 291.11 516.78 242.62 429.27 225.03C398.52 218.85 375.56 216.99 331.00 217.05L298.50 217.10 317.50 221.97Z"/>
+        <path android:fillColor="#FFFFFF" android:strokeWidth="11" android:strokeColor="#24232A" android:strokeLineJoin="round" android:pathData="M292.22 254.01C282.01 256.14 272.94 263.63 268.14 273.88C265.95 278.56 265.51 280.92 265.51 288.00C265.50 295.07 265.94 297.43 268.10 302.05C271.70 309.71 275.85 314.11 283.19 318.02C295.08 324.36 309.12 323.03 320.27 314.52C325.45 310.56 330.51 303.38 332.21 297.56C332.87 295.33 333.40 290.32 333.41 286.44C333.42 277.90 330.00 269.95 323.52 263.47C315.72 255.67 302.88 251.79 292.22 254.01Z"/>
     </group>
 </vector>

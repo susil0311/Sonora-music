@@ -6,7 +6,7 @@
 
     <string name="byos_offline_badge">Modo local e off-line</string>
     <string name="byos_no_pack_title">Nenhum pacote de fontes instalado</string>
-    <string name="byos_no_pack_body">O Mochy funciona localmente e sem conexão até você adicionar um pacote de fontes .mochypck para streaming, pesquisa, capas ou letras.</string>
+    <string name="byos_no_pack_body">O Sonora funciona localmente e sem conexão até você adicionar um pacote de fontes .mochypck para streaming, pesquisa, capas ou letras.</string>
     <string name="byos_import_pack">Importar .mochypck</string>
     <string name="byos_open_modules">Gerenciar módulos e pacotes</string>
 
@@ -40,7 +40,7 @@
 
     <string name="cipher_byos_status_pack">Gerenciado pelo pacote de fontes</string>
     <string name="cipher_byos_status_none">Nenhum pacote de streaming instalado</string>
-    <string name="cipher_byos_desc">A descriptografia do streaming e os scripts do player ficam no pacote de backend .mochypck instalado, e não no núcleo do Mochy.</string>
+    <string name="cipher_byos_desc">A descriptografia do streaming e os scripts do player ficam no pacote de backend .mochypck instalado, e não no núcleo do Sonora.</string>
     <string name="cipher_byos_refresh_done">Solicitada a preparação do mecanismo de streaming no pacote ativo.</string>
     <string name="cipher_byos_cleared">Os caches do mecanismo de streaming do pacote ativo foram limpos.</string>
 </resources>

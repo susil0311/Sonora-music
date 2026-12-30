@@ -26,7 +26,7 @@
     <string name="canvas_source_spotify">Spotify</string>
     <string name="spotify_canvas_subtitle">Videos de artistas detrás de tus canciones</string>
     <string name="spotify_canvas_what_title">¿Qué es esto?</string>
-    <string name="spotify_canvas_what">Spotify Canvas es el video corto en bucle que los artistas ponen en sus canciones. Inicia sesión en Spotify y Mochy también lo buscará allí. Las canciones sin Canvas conservan su portada.</string>
+    <string name="spotify_canvas_what">Spotify Canvas es el video corto en bucle que los artistas ponen en sus canciones. Inicia sesión en Spotify y Sonora también lo buscará allí. Las canciones sin Canvas conservan su portada.</string>
     <string name="spotify_canvas_account">Cuenta</string>
     <string name="spotify_canvas_signed_in">Sesión iniciada en Spotify</string>
     <string name="spotify_canvas_signed_out">Sesión no iniciada</string>
@@ -119,9 +119,9 @@
     <string name="customise_cover_rounding">Bordes de\nportada</string>
     <string name="customise_icons">Íconos</string>
     <string name="customise_icons_caption">Tu pantalla de inicio puede tardar unos segundos en mostrar el nuevo ícono.</string>
-    <string name="app_icon_family_mark">Mochy</string>
-    <string name="app_icon_family_outline">Mochy contorno</string>
-    <string name="app_icon_family_anime">Mochy Anime</string>
+    <string name="app_icon_family_mark">Sound Orbit</string>
+    <string name="app_icon_family_outline">Sonora contorno</string>
+    <string name="app_icon_family_anime">Sonora Play</string>
     <string name="app_icon_default">Predeterminado</string>
     <string name="app_icon_white">Blanco</string>
     <string name="app_icon_black">Negro</string>
@@ -132,10 +132,10 @@
     <string name="app_icon_outline_black">Negro</string>
     <string name="app_icon_outline_material">Material You</string>
     <string name="app_icon_outline_transparent">Transparente</string>
-    <string name="app_icon_anime_white">Mochy blanco</string>
-    <string name="app_icon_anime_dark">Mochy oscuro</string>
-    <string name="app_icon_anime_material">Mochy Material You</string>
-    <string name="app_icon_anime_transparent">Mochy transparente</string>
+    <string name="app_icon_anime_white">Sonora blanco</string>
+    <string name="app_icon_anime_dark">Sonora oscuro</string>
+    <string name="app_icon_anime_material">Sonora Material You</string>
+    <string name="app_icon_anime_transparent">Sonora transparente</string>
     <string name="customise_icons_show_all">Mostrar todos los íconos</string>
     <string name="customise_icons_show_less">Mostrar menos íconos</string>
     <string name="app_icon_customize">Personalizar</string>
@@ -196,7 +196,7 @@
     <string name="settings_floating_lyrics">Letras flotantes</string>
     <string name="settings_notification_lyrics">Letras en la notificación</string>
     <string name="settings_island_lyrics">Letras en la isla</string>
-    <string name="settings_island_lyrics_permission">Activa las actualizaciones en vivo para Mochy y así mostrar las letras en la isla</string>
+    <string name="settings_island_lyrics_permission">Activa las actualizaciones en vivo para Sonora y así mostrar las letras en la isla</string>
     <string name="island_lyrics_channel">Letras en la isla</string>
     <string name="settings_section_recommendations">Recomendaciones</string>
     <string name="settings_hide_ai_music">Ocultar música de IA</string>
@@ -226,6 +226,6 @@
     <string name="settings_view_label">Vista</string>
     <string name="settings_view_grid">Vista de cuadrícula</string>
     <string name="settings_view_list">Vista de lista</string>
-    <string name="playback_run_in_background">Permitir que Mochy funcione en segundo plano</string>
-    <string name="playback_run_in_background_desc">Algunos teléfonos detienen la música cuando cierras Mochy deslizándola. Toca para permitirlo</string>
+    <string name="playback_run_in_background">Permitir que Sonora funcione en segundo plano</string>
+    <string name="playback_run_in_background_desc">Algunos teléfonos detienen la música cuando cierras Sonora deslizándola. Toca para permitirlo</string>
 </resources>

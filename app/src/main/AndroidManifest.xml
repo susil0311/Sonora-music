@@ -1078,7 +1078,7 @@
 
         <!-- local songs' covers for Android Auto, widgets and the lock screen, which can't open files in Mochy's own folder; read only, covers folder only -->
         <provider
-            android:name="com.mochyy.mochymusic.importer.LocalArtworkProvider"
+            android:name="moe.susil.sonora.importer.LocalArtworkProvider"
             android:authorities="${applicationId}.localartwork"
             android:exported="true"
             tools:ignore="ExportedContentProvider" />
@@ -1288,7 +1288,7 @@
         <!-- Google Cast Options Provider -->
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-            android:value="com.mochyy.mochymusic.cast.CastOptionsProvider" />
+            android:value="moe.susil.sonora.cast.CastOptionsProvider" />
     </application>
 
 </manifest>

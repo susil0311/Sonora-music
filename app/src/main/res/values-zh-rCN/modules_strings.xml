@@ -20,14 +20,14 @@
     <string name="module_remove_short">移除</string>
     <string name="module_remove_title">移除 %1$s？</string>
     <string name="module_remove_body">它的设置和你添加的内容都会一并移除。你可以随时重新添加。</string>
-    <string name="modules_find_more_body">模块是由他人运行的服务。Mochy 只会向它索取歌曲、歌词或外观，它无法触碰应用中的其他内容。</string>
+    <string name="modules_find_more_body">模块是由他人运行的服务。Sonora 只会向它索取歌曲、歌词或外观，它无法触碰应用中的其他内容。</string>
     <string name="modules_add_from_link">通过链接添加</string>
     <string name="modules_link_hint">https://… 或 GitHub 项目。可粘贴多个，每行一个</string>
     <string name="modules_link_check">检查链接</string>
     <string name="modules_link_checking">检查中…</string>
     <string name="modules_link_not_a_link">这看起来不像链接，应以 https:// 开头</string>
     <string name="modules_link_unreachable">无法访问该链接。请检查链接和网络连接，然后重试。</string>
-    <string name="modules_link_not_a_module">该链接有响应，但不是 Mochy 可用的模块。</string>
+    <string name="modules_link_not_a_module">该链接有响应，但不是 Sonora 可用的模块。</string>
     <string name="modules_link_website">这是一个网站，不是模块。如果是 Monochrome 网站，请改在 Monochrome 页面下的“服务器”中添加。</string>
     <string name="modules_add_from_file">通过文件添加</string>
     <string name="modules_add_from_file_body">别人发给你的 .zip 或 .mochypck 格式模块。可一次选择多个。外观可直接从文件使用，带自带代码的模块也是如此。其他播放歌曲或歌词的模块需要其服务在线。</string>
@@ -57,7 +57,7 @@
     <string name="module_server_built_in">内置</string>
     <string name="module_server_remove">移除 %1$s</string>
     <string name="module_server_add">添加服务器</string>
-    <string name="module_server_add_body">粘贴 Monochrome 网站，或其服务器自己的链接。Mochy 会先确认能否在那里搜索，然后再添加。</string>
+    <string name="module_server_add_body">粘贴 Monochrome 网站，或其服务器自己的链接。Sonora 会先确认能否在那里搜索，然后再添加。</string>
     <string name="module_server_add_button">查找并添加</string>
     <string name="module_server_finding">正在查找其服务器…</string>
     <string name="module_server_not_found">找不到 Monochrome 服务器。请尝试该网站的主页，或服务器自己的链接。</string>
@@ -77,18 +77,18 @@
     <string name="module_info_version">版本</string>
     <string name="module_info_author">作者</string>
     <string name="module_info_status">状态</string>
-    <string name="module_info_built_in">Mochy 内置</string>
+    <string name="module_info_built_in">Sonora 内置</string>
     <string name="module_shader_problem">它的某个着色器未加载，因此播放器或导航栏会显示备用样式：%1$s</string>
     <string name="module_shader_needs_13">它的播放器着色器需要 Android 13，因此这部手机会显示备用样式。</string>
     <string name="module_lyrics_shader_needs_13">它的自定义歌词着色器需要 Android 13，因此这部手机会显示普通自定义歌词。</string>
-    <string name="module_glass_problem">它的玻璃效果未加载，因此导航栏会保留 Mochy 的磨砂效果：%1$s</string>
+    <string name="module_glass_problem">它的玻璃效果未加载，因此导航栏会保留 Sonora 的磨砂效果：%1$s</string>
     <string name="module_glass_needs_10">它的玻璃效果需要 Android 10 或更高版本，因此这部手机会使用备用样式。</string>
-    <string name="module_glass_needs_13">它的玻璃效果需要 Android 13 或更高版本，因此这部手机会保留 Mochy 的磨砂效果。</string>
+    <string name="module_glass_needs_13">它的玻璃效果需要 Android 13 或更高版本，因此这部手机会保留 Sonora 的磨砂效果。</string>
     <string name="module_look_covered">%1$s 在这个外观之上开启，因此两者都改动同一处时，以 %1$s 为准。</string>
     <string name="module_look_raise">将此外观置于顶层</string>
     <string name="module_data_saver_on">省流量模式已开启</string>
     <string name="module_local_network">本地网络与 Tailscale</string>
-    <string name="module_local_network_desc">允许此模块访问家庭网络或 Tailscale 上的服务器，例如你自己搭建的服务器。它仍无法访问这部手机或 Mochy 本身。请仅为你信任的模块开启此项。</string>
+    <string name="module_local_network_desc">允许此模块访问家庭网络或 Tailscale 上的服务器，例如你自己搭建的服务器。它仍无法访问这部手机或 Sonora 本身。请仅为你信任的模块开启此项。</string>
     <string name="module_local_network_added">此模块位于你的本地网络或 Tailscale 上，因此允许访问本地服务器。它仍无法访问这部手机，你可以在它的页面上关闭此项。</string>
     <string name="module_this_phone_added">此模块位于这部手机上的服务器，例如在 Termux 中运行的服务。它只能访问那一个端口，无法访问手机上的其他内容。</string>
     <string name="modules_link_needs_http">该服务器位于这部手机上，或在你的网络中使用明文 http。请在“设置”→“安全与隐私”中开启“允许 HTTP”，然后重试。</string>
@@ -138,10 +138,10 @@
     <string name="module_items_nothing">其中没有 %1$s 能用的内容。</string>
     <string name="module_items_broken">其中的内容已损坏，无法运行。请向制作者索取修复后的副本。</string>
     <string name="module_items_too_big">对 %1$s 来说太大了，无法接收。</string>
-    <string name="modules_file_not_signed">无法安装：此 .zip 带有自己的应用代码，而 Mochy 只运行使用 Mochy 自身密钥签名的代码。其作者可以改以 .mochypck 模块包的形式发布，Mochy 会在沙盒中运行它。</string>
-    <string name="modules_code_broken">此模块的代码未能启动。它可能是为其他版本的 Mochy 制作的。</string>
+    <string name="modules_file_not_signed">无法安装：此 .zip 带有自己的应用代码，而 Sonora 只运行使用 Sonora 自身密钥签名的代码。其作者可以改以 .mochypck 模块包的形式发布，Sonora 会在沙盒中运行它。</string>
+    <string name="modules_code_broken">此模块的代码未能启动。它可能是为其他版本的 Sonora 制作的。</string>
     <string name="modules_github_no_release">该 GitHub 项目尚未发布正式版本。请让制作者发布一个附带模块 .zip 文件的版本。</string>
-    <string name="modules_github_no_module">最新版本中没有模块。Mochy 会查找名称中包含 \"mochyymodule\" 的 .zip 文件，例如 glass.mochyymodule.zip。</string>
+    <string name="modules_github_no_module">最新版本中没有模块。Sonora 会查找名称中包含 \"mochyymodule\" 的 .zip 文件，例如 glass.mochyymodule.zip。</string>
     <string name="skin_customise_row">自定义 %1$s</string>
     <string name="skin_customise_title">自定义</string>
     <string name="skin_audio_lossy">有损</string>
@@ -158,7 +158,7 @@
     <string name="module_update_to">更新到 %1$s</string>
     <string name="module_update_now">立即更新</string>
     <string name="module_update_none">你已使用最新版本。检查于 %1$s。</string>
-    <string name="module_update_never">Mochy 每天会检查几次是否有新版本。</string>
+    <string name="module_update_never">Sonora 每天会检查几次是否有新版本。</string>
     <string name="module_update_from">来自 %1$s</string>
     <string name="module_update_check">检查更新</string>
     <string name="module_updated">%1$s 已是最新版本。</string>
@@ -176,21 +176,21 @@
     <string name="module_browser_by_version">作者 %1$s · %2$s</string>
     <string name="module_browser_account">已登录为 %1$s</string>
     <string name="module_browser_sign_in_title">使用 Discord 登录</string>
-    <string name="module_browser_sign_in_body">这些模块来自 Discord 上的 Mochy\'s Bar，因此需要登录并加入该服务器才能查看。</string>
+    <string name="module_browser_sign_in_body">这些模块来自 Discord 上的 Sonora\'s Bar，因此需要登录并加入该服务器才能查看。</string>
     <string name="module_browser_sign_in">使用 Discord 登录</string>
     <string name="module_browser_no_browser">无法打开浏览器进行登录。</string>
-    <string name="module_browser_join_title">请先加入 Mochy\'s Bar</string>
-    <string name="module_browser_join_body">你尚未加入 Mochy\'s Bar。请加入后回到这里再次检查。</string>
-    <string name="module_browser_join_body_named">你已登录为 %1$s，但尚未加入 Mochy\'s Bar。请加入后回到这里再次检查。</string>
-    <string name="module_browser_join">加入 Mochy\'s Bar</string>
+    <string name="module_browser_join_title">请先加入 Sonora\'s Bar</string>
+    <string name="module_browser_join_body">你尚未加入 Sonora\'s Bar。请加入后回到这里再次检查。</string>
+    <string name="module_browser_join_body_named">你已登录为 %1$s，但尚未加入 Sonora\'s Bar。请加入后回到这里再次检查。</string>
+    <string name="module_browser_join">加入 Sonora\'s Bar</string>
     <string name="module_browser_check_again">我已加入，再次检查</string>
-    <string name="module_browser_warming">浏览器正在首次读取 Mochy\'s Bar，请稍等一分钟。</string>
+    <string name="module_browser_warming">浏览器正在首次读取 Sonora\'s Bar，请稍等一分钟。</string>
     <string name="module_browser_offline">无法访问模块浏览器。请检查网络连接，然后重试。</string>
     <string name="module_browser_try_again">重试</string>
     <string name="module_browser_not_set_up">此版本尚未设置模块浏览器。</string>
     <string name="module_browser_nothing">这里还没有与之匹配的内容。</string>
     <string name="module_browser_fetch_failed">无法下载 %1$s。请稍后再试。</string>
-    <string name="module_browser_locked_note">%1$s 是付费模块。请先在 Mochy\'s Bar 获取它，然后回来添加。</string>
+    <string name="module_browser_locked_note">%1$s 是付费模块。请先在 Sonora\'s Bar 获取它，然后回来添加。</string>
     <string name="module_browser_sign_out">退出浏览器登录</string>
     <string name="module_store_best">精选推荐</string>
     <plurals name="module_updates_available">
@@ -213,34 +213,34 @@
     <string name="module_browser_get">获取</string>
     <string name="settings_module_store">模块商店</string>
     <string name="module_store_welcome_title">欢迎来到模块商店！</string>
-    <string name="module_store_welcome_body">你好，%1$s，欢迎！我们希望让 Mochy 更好用、更容易上手，因此开设了一个可以发现社区模块的地方。但有一个条件：你需要加入我们的 Discord 才能使用。继续之前，请先阅读以下条款，包括我们会从你的 Discord 账号获取哪些信息。</string>
+    <string name="module_store_welcome_body">你好，%1$s，欢迎！我们希望让 Sonora 更好用、更容易上手，因此开设了一个可以发现社区模块的地方。但有一个条件：你需要加入我们的 Discord 才能使用。继续之前，请先阅读以下条款，包括我们会从你的 Discord 账号获取哪些信息。</string>
     <string name="module_store_welcome_there">朋友</string>
     <string name="module_store_terms_intro">使用模块商店即表示你同意以下条款。</string>
     <string-array name="module_store_terms">
         <item>我们从你的 Discord 账号获取的信息</item>
-        <item>登录时，商店会向 Discord 请求你的用户 ID、用户名和头像、你是否在 Mochy\'s Bar 中，以及你在其中的角色。仅此而已。我们看不到你的消息、私信、好友、邮箱或密码。</item>
+        <item>登录时，商店会向 Discord 请求你的用户 ID、用户名和头像、你是否在 Sonora\'s Bar 中，以及你在其中的角色。仅此而已。我们看不到你的消息、私信、好友、邮箱或密码。</item>
         <item>我们保留的信息</item>
         <item>商店的服务器会保留你的 Discord 登录信息，以便每隔几分钟确认你是否仍在服务器中。你的手机只保留一个随机会话代码。在商店底部退出登录即可丢弃该会话。</item>
-        <item>留在 Mochy\'s Bar</item>
-        <item>模块商店仅面向 Mochy\'s Bar 的成员。如果你离开服务器或被移出，将无法再访问商店。已添加的模块会继续正常工作。</item>
+        <item>留在 Sonora\'s Bar</item>
+        <item>模块商店仅面向 Sonora\'s Bar 的成员。如果你离开服务器或被移出，将无法再访问商店。已添加的模块会继续正常工作。</item>
         <item>社区模块</item>
-        <item>模块由社区制作，而非 Mochy。只添加你信任的模块；Mochy 不对模块的行为负责。</item>
+        <item>模块由社区制作，而非 Sonora。只添加你信任的模块；Sonora 不对模块的行为负责。</item>
         <item>付费模块</item>
         <item>付费模块由制作者在 Discord 上出售。Discord 确认你拥有访问权限后，即可下载。</item>
         <item>仅限官方版本</item>
-        <item>商店仅在 Mochy 官方版本中可用。分叉版本和修改过的副本无法使用。</item>
+        <item>商店仅在 Sonora 官方版本中可用。分叉版本和修改过的副本无法使用。</item>
         <item>变更</item>
         <item>条款可能会变更。如有变更，我们会在你下次访问前再次征求你的同意。</item>
     </string-array>
     <string name="module_store_next">下一步</string>
     <string name="module_store_read_first">请阅读到最后再继续</string>
     <string name="module_store_fork_title">你正在使用分叉版本</string>
-    <string name="module_store_fork_body">此 Mochy 副本不是官方版本，因此模块商店拒绝了访问。</string>
+    <string name="module_store_fork_body">此 Sonora 副本不是官方版本，因此模块商店拒绝了访问。</string>
     <string name="module_store_fork_users_title">这对你意味着什么</string>
-    <string name="module_store_fork_users">在此副本中无法打开模块商店。其他功能均可正常使用，包括自行添加的模块。要使用商店，请从 Mochy 的官方发布渠道获取。</string>
-    <string name="module_store_fork_devs_title">正在自行构建 Mochy？</string>
+    <string name="module_store_fork_users">在此副本中无法打开模块商店。其他功能均可正常使用，包括自行添加的模块。要使用商店，请从 Sonora 的官方发布渠道获取。</string>
+    <string name="module_store_fork_devs_title">正在自行构建 Sonora？</string>
     <string name="module_store_fork_devs">商店只响应官方版本，官方版本带有未公开在代码中的密钥。要在你的分叉版本中移除商店，请在 modules/browser/ModuleFeed.kt 中将 FeedUrl 设为空字符串：模块商店卡片会从“设置”中消失，商店也会自行关闭。</string>
-    <string name="module_store_fork_get">获取官方 Mochy</string>
+    <string name="module_store_fork_get">获取官方 Sonora</string>
     <string name="experimental_simulate_fork_title">模拟分叉版本</string>
     <string name="module_store_update_title">有更新</string>
     <string name="module_store_update_versions">%1$s → %2$s</string>
@@ -260,7 +260,7 @@
     <string name="module_store_gone">此模块已不在商店中。</string>
     <string name="module_page_play">播放</string>
     <string name="module_page_shuffle">随机播放</string>
-    <string name="module_page_original">打开 Mochy 的页面</string>
+    <string name="module_page_original">打开 Sonora 的页面</string>
     <string name="module_page_use_player">使用此播放器</string>
     <string name="module_page_more_songs">显示更多</string>
     <string name="module_page_no_player">开启此模块后，即可在此查看它的播放器。</string>
@@ -291,9 +291,9 @@
     <string name="skin_bar_no_lyrics">这首歌暂无歌词</string>
     <string name="module_script_warn_title">注意：第三方脚本</string>
     <string name="module_script_warn_code_title">注意：代码模块</string>
-    <string name="module_script_warn_body">脚本运行的是他人制作的第三方代码，而非 Mochy。添加前请确认你信任它的来源。</string>
+    <string name="module_script_warn_body">脚本运行的是他人制作的第三方代码，而非 Sonora。添加前请确认你信任它的来源。</string>
     <string name="module_script_warn_code_body">此模块带有自己的可执行代码（例如 JS 脚本运行器）。只有信任其来源时才安装。</string>
-    <string name="module_script_sandbox_title">Mochy 锁定的内容</string>
+    <string name="module_script_sandbox_title">Sonora 锁定的内容</string>
     <string name="module_script_sandbox_body">你的 YouTube 登录信息、WebDAV 与云备份密码、Discord 会话、API 密钥、本地网络和应用私有文件均已隔离。任何试图提取它们的行为都会被阻止。</string>
     <string name="module_script_risks_title">请注意</string>
     <string name="module_script_risks_body">脚本可以看到你通过它搜索和播放的歌曲，并可与互联网上的外部服务器通信。你可以随时从它的页面移除它。</string>
@@ -301,16 +301,16 @@
     <string name="module_script_flags_title">需要再次确认的事项</string>
     <string name="module_script_warn_continue">我已知晓，继续</string>
     <string name="module_script_blocked_title">已阻止--好险</string>
-    <string name="module_script_blocked_body">Mochy 已在运行前阻止了它，因为它试图访问受保护的数据、本地网络地址或应用内部内容。</string>
+    <string name="module_script_blocked_body">Sonora 已在运行前阻止了它，因为它试图访问受保护的数据、本地网络地址或应用内部内容。</string>
     <string name="module_script_blocked_reasons">拦截到的内容</string>
     <string name="modules_confirm_code_note">注意：此模块会运行自己的代码。添加前你会看到一次安全检查。</string>
-    <string name="module_items_blocked">出于安全原因已阻止：它试图访问 Mochy 的私有数据或本地网络地址。</string>
+    <string name="module_items_blocked">出于安全原因已阻止：它试图访问 Sonora 的私有数据或本地网络地址。</string>
     <string name="skin_surface_preview_title">开始游戏</string>
     <string name="skin_surface_preview_sub">打开播放器以运行</string>
     <string name="skin_surface_loading">正在启动…</string>
     <string name="skin_surface_missing_asset">此模块中找不到数据文件</string>
     <string name="skin_surface_engine_missing">此界面模块需要其已签名的代码 APK（module.apk）</string>
-    <string name="skin_surface_other_loaded">另一个界面引擎已在运行。请重启 Mochy 以切换。</string>
+    <string name="skin_surface_other_loaded">另一个界面引擎已在运行。请重启 Sonora 以切换。</string>
     <string name="skin_surface_error">无法启动界面：%1$s</string>
     <string name="skin_surface_btn_menu">ESC</string>
     <string name="skin_surface_btn_map">MAP</string>
@@ -431,7 +431,7 @@
     <string name="graph_mode_offline">离线</string>
     <string name="graph_mode_online">在线</string>
     <string name="graph_packs">模块包</string>
-    <string name="graph_mochy">Mochy</string>
+    <string name="graph_mochy">Sonora</string>
     <string name="graph_mochy_offline_caption">离线</string>
     <string name="graph_mochy_local_row">本地与下载</string>
     <string name="graph_mochy_local_desc">播放保存在此设备上的歌曲</string>
@@ -496,7 +496,7 @@
     <string name="graph_add_can_fill">%1$s 可以填充此处</string>
     <string name="graph_add_nothing_yet">尚无已安装内容可以填充此处</string>
     <string name="graph_templates">模板</string>
-    <string name="template_default">Mochy 默认</string>
+    <string name="template_default">Sonora 默认</string>
     <string name="template_local_only">仅本地</string>
     <string name="template_lossless">优先无损</string>
     <string name="template_light">轻量</string>
@@ -532,18 +532,18 @@
     <string name="modules_batch_update">你已有此模块，添加后会更新它</string>
     <string name="modules_batch_pack_verified">官方模块包 · 内含 %1$d 个</string>
     <string name="modules_batch_pack_community">社区模块包 · 内含 %1$d 个</string>
-    <string name="modules_pack_unreadable">Mochy 无法打开该文件。请重新选择一次。</string>
-    <string name="modules_pack_too_big">该模块包对 Mochy 来说太大了，无法接收。</string>
-    <string name="modules_pack_too_new">该模块包是为更新版本的 Mochy 制作的。请更新 Mochy，然后重试。</string>
-    <string name="modules_pack_too_old">该模块包是为旧版 Mochy 制作的。请向制作者索取更新后的副本。</string>
+    <string name="modules_pack_unreadable">Sonora 无法打开该文件。请重新选择一次。</string>
+    <string name="modules_pack_too_big">该模块包对 Sonora 来说太大了，无法接收。</string>
+    <string name="modules_pack_too_new">该模块包是为更新版本的 Sonora 制作的。请更新 Sonora，然后重试。</string>
+    <string name="modules_pack_too_old">该模块包是为旧版 Sonora 制作的。请向制作者索取更新后的副本。</string>
     <string name="modules_pack_damaged">该模块包已损坏或未完成下载。请重新下载后再试一次。</string>
-    <string name="modules_pack_unsafe">该模块包中含有 Mochy 不会打开的文件，因此未添加。</string>
-    <string name="modules_pack_empty">该模块包中没有 Mochy 可以运行的内容。</string>
-    <string name="modules_pack_native">此模块包自带原生代码，只有经 Mochy 签名的模块包才能这样做。</string>
+    <string name="modules_pack_unsafe">该模块包中含有 Sonora 不会打开的文件，因此未添加。</string>
+    <string name="modules_pack_empty">该模块包中没有 Sonora 可以运行的内容。</string>
+    <string name="modules_pack_native">此模块包自带原生代码，只有经 Sonora 签名的模块包才能这样做。</string>
     <string name="modules_pack_needs_81">此模块包需要 Android 8.1 或更高版本。</string>
     <string name="modules_pack_needs_8">社区模块包需要 Android 8 或更高版本。</string>
     <string name="modules_pack_id_taken">它的内部名称与你已有的某个模块相同（%1$s）。请先移除那个模块，或请制作者为其改名。</string>
-    <string name="modules_pack_unknown_problem">Mochy 无法检查该模块包，因此未添加。请重新下载后再试。</string>
+    <string name="modules_pack_unknown_problem">Sonora 无法检查该模块包，因此未添加。请重新下载后再试。</string>
     <plurals name="module_browser_downloads">
         <item quantity="one">%s 次下载</item>
         <item quantity="other">%s 次下载</item>
@@ -553,5 +553,5 @@
     <string name="module_chart_popular_blurb">大家添加最多的模块，每人只计一次。</string>
     <string name="module_chart_must_have_blurb">版主认为人人都该试试的模块。</string>
     <string name="module_chart_hi_res_blurb">提供无损与高解析音质的音源。</string>
-    <string name="module_chart_minigames_blurb">直接在 Mochy 内运行的小游戏。</string>
+    <string name="module_chart_minigames_blurb">直接在 Sonora 内运行的小游戏。</string>
 </resources>

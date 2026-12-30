@@ -36,7 +36,7 @@
     <string name="mobile_network_warning">Descargar actualizaciones con datos móviles o en roaming puede generar cargos adicionales.</string>
     <string name="update_size">Tamaño de la actualización: %1$s MB</string>
     <string name="check_internet_connection">Revisa tu conexión a internet e inténtalo de nuevo.</string>
-    <string name="mochy_music_version">mochy MUSIC versión %1$s</string>
+    <string name="mochy_music_version">Sonora versión %1$s</string>
     <string name="last_checked">Última comprobación: %1$s</string>
     <string name="install">Instalar</string>
     <string name="check_for_update">Buscar actualización</string>
@@ -86,9 +86,9 @@
     <string name="channel_release_tagline">Ya salió una versión estable más reciente que tu nightly, así que puedes volver a ella.</string>
     <string name="channel_release_warning">Recibirás la próxima versión estable como actualización y dejarán de aparecer las nightly.</string>
     <string name="channel_yes">Sí</string>
-    <string name="update_allow_unknown_apps">Permite que Mochy instale apps desconocidas en Ajustes, luego vuelve y toca Instalar aquí de nuevo.</string>
-    <string name="mochy_music_title">mochy MUSIC</string>
-    <string name="developer_name">mochyDH P ASHOKAN</string>
+    <string name="update_allow_unknown_apps">Permite que Sonora instale apps desconocidas en Ajustes, luego vuelve y toca Instalar aquí de nuevo.</string>
+    <string name="mochy_music_title">Sonora</string>
+    <string name="developer_name">Susil Kumar</string>
     <string name="collaborator_tboyke">T-Boyke</string>
     <string name="channel_no">No</string>
 </resources>

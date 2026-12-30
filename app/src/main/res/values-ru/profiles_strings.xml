@@ -37,7 +37,7 @@
     <string name="profiles_create_button">Создать профиль</string>
 
     <string name="profiles_sheet_title">Профиль</string>
-    <string name="profiles_mochy_page">Страница Mochy</string>
+    <string name="profiles_mochy_page">Страница Sonora</string>
     <string name="profiles_edit_home">Настроить главную</string>
     <string name="profiles_switch_to">переключиться на</string>
     <string name="edit_home_subtitle">Перетаскивайте для сортировки, смахните влево для удаления</string>
@@ -56,7 +56,7 @@
 
     <string name="profiles_delete_title">Удалить профиль %1$s?</string>
     <string name="profiles_delete_body">Его библиотека, история, настройки, входы в аккаунты и загрузки будут удалены с этого телефона. Это действие нельзя отменить.</string>
-    <string name="profiles_delete_last_body">Это последний профиль. Всё будет удалено, и Mochy начнёт работу заново с первоначальной настройки. Это действие нельзя отменить.</string>
+    <string name="profiles_delete_last_body">Это последний профиль. Всё будет удалено, и Sonora начнёт работу заново с первоначальной настройки. Это действие нельзя отменить.</string>
     <string name="profiles_delete_passcode">Введите код-пароль этого профиля для удаления</string>
     <string name="profiles_delete_confirm">Удалить</string>
 

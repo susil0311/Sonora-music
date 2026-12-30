@@ -15,7 +15,7 @@ mochy::flac::Decoder *decoderOf(jlong handle) { return reinterpret_cast<mochy::f
 extern "C" {
 
 JNIEXPORT jlong JNICALL
-Java_com_mochyy_mochymusic_playback_audio_flac_NativeFlac_open(JNIEnv *env, jobject, jbyteArray header, jintArray info) {
+Java_moe_susil_sonora_playback_audio_flac_NativeFlac_open(JNIEnv *env, jobject, jbyteArray header, jintArray info) {
     if (header == nullptr || info == nullptr || env->GetArrayLength(info) < 5) return 0;
     const jsize size = env->GetArrayLength(header);
     jbyte *bytes = env->GetByteArrayElements(header, nullptr);
@@ -31,7 +31,7 @@ Java_com_mochyy_mochymusic_playback_audio_flac_NativeFlac_open(JNIEnv *env, jobj
 }
 
 JNIEXPORT jint JNICALL
-Java_com_mochyy_mochymusic_playback_audio_flac_NativeFlac_decode(JNIEnv *env, jobject, jlong handle, jobject input, jint offset, jint length,
+Java_moe_susil_sonora_playback_audio_flac_NativeFlac_decode(JNIEnv *env, jobject, jlong handle, jobject input, jint offset, jint length,
                                                                  jobject output, jint capacity) {
     if (handle == 0) return -2;
     auto *in = static_cast<uint8_t *>(env->GetDirectBufferAddress(input));
@@ -45,12 +45,12 @@ Java_com_mochyy_mochymusic_playback_audio_flac_NativeFlac_decode(JNIEnv *env, jo
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochyy_mochymusic_playback_audio_flac_NativeFlac_flush(JNIEnv *, jobject, jlong handle) {
+Java_moe_susil_sonora_playback_audio_flac_NativeFlac_flush(JNIEnv *, jobject, jlong handle) {
     if (handle != 0) mochy::flac::flush(decoderOf(handle));
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochyy_mochymusic_playback_audio_flac_NativeFlac_close(JNIEnv *, jobject, jlong handle) {
+Java_moe_susil_sonora_playback_audio_flac_NativeFlac_close(JNIEnv *, jobject, jlong handle) {
     if (handle != 0) mochy::flac::close(decoderOf(handle));
 }
 

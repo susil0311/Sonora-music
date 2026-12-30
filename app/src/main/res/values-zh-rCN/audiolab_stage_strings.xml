@@ -65,9 +65,9 @@
     <string name="stage_output_hdmi">电视或 HDMI</string>
     <string name="stage_kind_headphones">耳机</string>
     <string name="stage_kind_speaker">扬声器</string>
-    <string name="stage_output_guessed">Mochy 根据设备猜测的结果。如不正确，请选择正确的设备。</string>
+    <string name="stage_output_guessed">Sonora 根据设备猜测的结果。如不正确，请选择正确的设备。</string>
     <string name="stage_output_set">你已为此设备选择了该项。</string>
-    <string name="stage_output_reset">让 Mochy 猜测</string>
+    <string name="stage_output_reset">让 Sonora 猜测</string>
     <string name="stage_on_speakers">在扬声器上</string>
     <string name="stage_speakers_off">关闭</string>
     <string name="stage_speakers_stereo">纯立体声</string>

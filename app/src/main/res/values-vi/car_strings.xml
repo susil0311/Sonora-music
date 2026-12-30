@@ -32,7 +32,7 @@
     <string name="car_pair_code">Mã ghép đôi</string>
     <string name="car_pair_status">Trạng thái</string>
     <string name="car_pair_how">Cách ghép đôi</string>
-    <string name="car_pair_steps">Trên điện thoại kia, mở Mochy và vào Cài đặt › Tích hợp thiết bị › Thêm thiết bị, rồi nhập mã này. Cả hai điện thoại cần cùng mạng Wi-Fi.</string>
+    <string name="car_pair_steps">Trên điện thoại kia, mở Sonora và vào Cài đặt › Tích hợp thiết bị › Thêm thiết bị, rồi nhập mã này. Cả hai điện thoại cần cùng mạng Wi-Fi.</string>
     <string name="car_pair_waiting">Chưa kết nối. Đang chờ điện thoại ghép đôi.</string>
     <string name="car_pair_connected">Đã kết nối với %1$s</string>
     <plurals name="car_pair_connected_more">

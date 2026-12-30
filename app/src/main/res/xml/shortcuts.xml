@@ -6,9 +6,9 @@
         android:shortcutId="search"
         android:shortcutShortLabel="@string/search">
         <intent
-            android:action="com.mochyy.mochymusic.action.SEARCH"
-            android:targetClass="com.mochyy.mochymusic.MainActivity"
-            android:targetPackage="com.mochy.mochymusic" />
+            android:action="moe.susil.sonora.action.SEARCH"
+            android:targetClass="moe.susil.sonora.MainActivity"
+            android:targetPackage="moe.susil.sonora" />
     </shortcut>
     <shortcut
         android:enabled="true"
@@ -16,9 +16,9 @@
         android:shortcutId="library"
         android:shortcutShortLabel="@string/filter_library">
         <intent
-            android:action="com.mochyy.mochymusic.action.LIBRARY"
-            android:targetClass="com.mochyy.mochymusic.MainActivity"
-            android:targetPackage="com.mochy.mochymusic" />
+            android:action="moe.susil.sonora.action.LIBRARY"
+            android:targetClass="moe.susil.sonora.MainActivity"
+            android:targetPackage="moe.susil.sonora" />
     </shortcut>
     <shortcut
         android:enabled="true"
@@ -27,7 +27,7 @@
         android:shortcutShortLabel="@string/chylog_title">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetClass="com.mochyy.mochymusic.ui.screens.chylog.ChyLogsActivity"
-            android:targetPackage="com.mochy.mochymusic" />
+            android:targetClass="moe.susil.sonora.ui.screens.chylog.ChyLogsActivity"
+            android:targetPackage="moe.susil.sonora" />
     </shortcut>
 </shortcuts>

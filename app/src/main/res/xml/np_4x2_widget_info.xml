@@ -10,5 +10,5 @@
     android:description="@string/widget_np_description"
     android:widgetCategory="home_screen"
     android:resizeMode="horizontal|vertical"
-    android:configure="com.mochyy.mochymusic.widget.WidgetStyleConfigureActivity"
+    android:configure="moe.susil.sonora.widget.WidgetStyleConfigureActivity"
     />

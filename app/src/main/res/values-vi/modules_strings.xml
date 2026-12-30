@@ -23,14 +23,14 @@
     <string name="module_remove_short">Xóa</string>
     <string name="module_remove_title">Xóa %1$s?</string>
     <string name="module_remove_body">Cài đặt và mọi thứ bạn đã thêm vào module sẽ bị xóa theo. Bạn có thể thêm lại bất cứ lúc nào.</string>
-    <string name="modules_find_more_body">Module là một dịch vụ do người khác vận hành. Mochy chỉ yêu cầu nó cung cấp bài hát, lời bài hát hoặc giao diện, và nó không thể chạm vào bất kỳ thứ gì khác trong ứng dụng.</string>
+    <string name="modules_find_more_body">Module là một dịch vụ do người khác vận hành. Sonora chỉ yêu cầu nó cung cấp bài hát, lời bài hát hoặc giao diện, và nó không thể chạm vào bất kỳ thứ gì khác trong ứng dụng.</string>
     <string name="modules_add_from_link">Thêm từ liên kết</string>
     <string name="modules_link_hint">https://… hoặc một dự án GitHub</string>
     <string name="modules_link_check">Kiểm tra liên kết</string>
     <string name="modules_link_checking">Đang kiểm tra…</string>
     <string name="modules_link_not_a_link">Đây không giống một liên kết. Liên kết phải bắt đầu bằng https://</string>
     <string name="modules_link_unreachable">Không thể truy cập liên kết này. Hãy kiểm tra liên kết và kết nối mạng, rồi thử lại.</string>
-    <string name="modules_link_not_a_module">Liên kết có phản hồi, nhưng đây không phải module mà Mochy dùng được.</string>
+    <string name="modules_link_not_a_module">Liên kết có phản hồi, nhưng đây không phải module mà Sonora dùng được.</string>
     <string name="modules_link_website">Đây là một trang web, không phải module. Nếu là trang Monochrome, hãy thêm nó ở trang Monochrome trong mục Máy chủ.</string>
     <string name="modules_add_from_file">Thêm từ tệp</string>
     <string name="modules_add_from_file_body">Module ai đó gửi cho bạn dưới dạng .zip. Module giao diện chạy được ngay từ tệp, module tự mang theo mã cũng vậy. Các module phát bài hát hoặc lời bài hát khác cần dịch vụ của chúng trực tuyến.</string>
@@ -60,7 +60,7 @@
     <string name="module_server_built_in">Tích hợp sẵn</string>
     <string name="module_server_remove">Xóa %1$s</string>
     <string name="module_server_add">Thêm máy chủ</string>
-    <string name="module_server_add_body">Dán một trang Monochrome, hoặc liên kết riêng của máy chủ. Mochy sẽ kiểm tra xem có tìm kiếm được ở đó không rồi mới thêm.</string>
+    <string name="module_server_add_body">Dán một trang Monochrome, hoặc liên kết riêng của máy chủ. Sonora sẽ kiểm tra xem có tìm kiếm được ở đó không rồi mới thêm.</string>
     <string name="module_server_add_button">Tìm và thêm</string>
     <string name="module_server_finding">Đang tìm máy chủ của nó…</string>
     <string name="module_server_not_found">Không tìm thấy máy chủ Monochrome ở đó. Hãy thử trang chính của trang web, hoặc liên kết riêng của máy chủ.</string>
@@ -78,11 +78,11 @@
     <string name="module_info_version">Phiên bản</string>
     <string name="module_info_author">Tác giả</string>
     <string name="module_info_status">Trạng thái</string>
-    <string name="module_info_built_in">Tích hợp sẵn trong Mochy</string>
+    <string name="module_info_built_in">Tích hợp sẵn trong Sonora</string>
     <string name="module_shader_problem">Shader trình phát của nó không tải được, nên trình phát dùng bản dự phòng: %1$s</string>
     <string name="module_shader_needs_13">Shader trình phát của nó cần Android 13, nên điện thoại này dùng bản dự phòng.</string>
-    <string name="module_glass_problem">Hiệu ứng kính của nó không tải được, nên các thanh giữ hiệu ứng mờ của Mochy: %1$s</string>
-    <string name="module_glass_needs_13">Hiệu ứng kính của nó cần Android 13 trở lên, nên điện thoại này giữ hiệu ứng mờ của Mochy.</string>
+    <string name="module_glass_problem">Hiệu ứng kính của nó không tải được, nên các thanh giữ hiệu ứng mờ của Sonora: %1$s</string>
+    <string name="module_glass_needs_13">Hiệu ứng kính của nó cần Android 13 trở lên, nên điện thoại này giữ hiệu ứng mờ của Sonora.</string>
     <string name="module_data_saver_on">Trình tiết kiệm dữ liệu đang bật</string>
     <string name="module_data_saver_capped">Khi trình tiết kiệm dữ liệu hoạt động, bài hát từ module này phát ở %1$s để dùng ít dữ liệu hơn.</string>
     <string name="module_data_saver_no_cap">Module này không có luồng nhẹ hơn, nên vẫn phát như bình thường. Hãy tắt nó khi dùng dữ liệu di động để tiết kiệm hơn.</string>
@@ -124,10 +124,10 @@
     <string name="module_items_nothing">Không có gì trong đó mà %1$s dùng được.</string>
     <string name="module_items_broken">Nội dung bên trong bị lỗi nên không chạy được. Hãy nhờ người tạo ra nó gửi bản đã sửa.</string>
     <string name="module_items_too_big">Tệp này quá lớn để %1$s tiếp nhận.</string>
-    <string name="modules_file_not_signed">Module này chạy mã riêng, nên phải được ký bằng cùng khóa với Mochy của bạn, và bản này thì không. Hãy lấy bản được làm cho bản dựng Mochy của bạn.</string>
-    <string name="modules_code_broken">Mã của module này không khởi động được. Có thể nó được làm cho một phiên bản Mochy khác.</string>
+    <string name="modules_file_not_signed">Module này chạy mã riêng, nên phải được ký bằng cùng khóa với Sonora của bạn, và bản này thì không. Hãy lấy bản được làm cho bản dựng Sonora của bạn.</string>
+    <string name="modules_code_broken">Mã của module này không khởi động được. Có thể nó được làm cho một phiên bản Sonora khác.</string>
     <string name="modules_github_no_release">Dự án GitHub đó chưa phát hành bản nào. Hãy nhờ người tạo ra nó phát hành một bản kèm tệp .zip của module.</string>
-    <string name="modules_github_no_module">Bản phát hành mới nhất không có module nào. Mochy tìm tệp .zip có \"mochyymodule\" trong tên, như glass.mochyymodule.zip.</string>
+    <string name="modules_github_no_module">Bản phát hành mới nhất không có module nào. Sonora tìm tệp .zip có \"mochyymodule\" trong tên, như glass.mochyymodule.zip.</string>
     <string name="skin_customise_row">Tùy chỉnh %1$s</string>
     <string name="skin_customise_title">Tùy chỉnh</string>
     <string name="skin_customise_body">Các mục này thay đổi diện mạo của %1$s. Chúng là cùng các cài đặt như ở trang của module.</string>
@@ -143,7 +143,7 @@
     <string name="module_look_covered">%1$s đang bật ở trên giao diện này, nên chỗ nào cả hai cùng thay đổi một thứ, %1$s sẽ thắng.</string>
     <string name="module_look_raise">Đưa giao diện này lên trên cùng</string>
     <string name="module_local_network">Mạng nội bộ &amp; Tailscale</string>
-    <string name="module_local_network_desc">Cho phép module này truy cập các máy chủ trong mạng nhà bạn hoặc Tailscale, như máy chủ do chính bạn tự dựng. Nó vẫn không thể chạm tới điện thoại này hay chính Mochy. Chỉ bật mục này cho những module bạn tin tưởng.</string>
+    <string name="module_local_network_desc">Cho phép module này truy cập các máy chủ trong mạng nhà bạn hoặc Tailscale, như máy chủ do chính bạn tự dựng. Nó vẫn không thể chạm tới điện thoại này hay chính Sonora. Chỉ bật mục này cho những module bạn tin tưởng.</string>
     <string name="module_local_network_added">Module này nằm trong mạng nội bộ hoặc Tailscale của bạn, nên được phép truy cập máy chủ cục bộ. Nó vẫn không thể chạm tới điện thoại này, và bạn có thể tắt mục này ở trang của nó.</string>
     <string name="module_this_phone_added">Module này nằm trên máy chủ chạy ngay trên điện thoại này, như một máy chủ chạy trong Termux. Nó chỉ có thể truy cập cổng đó và không gì khác trên điện thoại.</string>
     <string name="modules_link_needs_http">Máy chủ đó nằm trên điện thoại này hoặc dùng http thường trong mạng của bạn. Hãy bật Cho phép HTTP trong Cài đặt → Bảo mật &amp; quyền riêng tư, rồi thử lại.</string>
@@ -168,7 +168,7 @@
     <string name="module_update_to">Cập nhật lên %1$s</string>
     <string name="module_update_now">Cập nhật ngay</string>
     <string name="module_update_none">Bạn đang dùng bản mới nhất. Đã kiểm tra %1$s.</string>
-    <string name="module_update_never">Mochy tìm bản mới vài lần mỗi ngày.</string>
+    <string name="module_update_never">Sonora tìm bản mới vài lần mỗi ngày.</string>
     <string name="module_update_from">Từ %1$s</string>
     <string name="module_update_check">Kiểm tra cập nhật</string>
     <string name="module_updated">%1$s đã được cập nhật lên bản mới nhất.</string>
@@ -186,21 +186,21 @@
     <string name="module_browser_by_version">bởi %1$s · %2$s</string>
     <string name="module_browser_account">Đã đăng nhập với tên %1$s</string>
     <string name="module_browser_sign_in_title">Đăng nhập bằng Discord</string>
-    <string name="module_browser_sign_in_body">Những module này đến từ Mochy\'s Bar trên Discord, nên bạn cần đăng nhập và có mặt trong máy chủ để xem chúng.</string>
+    <string name="module_browser_sign_in_body">Những module này đến từ Sonora\'s Bar trên Discord, nên bạn cần đăng nhập và có mặt trong máy chủ để xem chúng.</string>
     <string name="module_browser_sign_in">Đăng nhập bằng Discord</string>
     <string name="module_browser_no_browser">Không thể mở trình duyệt để đăng nhập.</string>
-    <string name="module_browser_join_title">Hãy tham gia Mochy\'s Bar trước</string>
-    <string name="module_browser_join_body">Bạn chưa ở trong Mochy\'s Bar. Hãy tham gia, rồi quay lại đây và kiểm tra lại.</string>
-    <string name="module_browser_join_body_named">Bạn đang đăng nhập với tên %1$s, nhưng chưa ở trong Mochy\'s Bar. Hãy tham gia, rồi quay lại đây và kiểm tra lại.</string>
-    <string name="module_browser_join">Tham gia Mochy\'s Bar</string>
+    <string name="module_browser_join_title">Hãy tham gia Sonora\'s Bar trước</string>
+    <string name="module_browser_join_body">Bạn chưa ở trong Sonora\'s Bar. Hãy tham gia, rồi quay lại đây và kiểm tra lại.</string>
+    <string name="module_browser_join_body_named">Bạn đang đăng nhập với tên %1$s, nhưng chưa ở trong Sonora\'s Bar. Hãy tham gia, rồi quay lại đây và kiểm tra lại.</string>
+    <string name="module_browser_join">Tham gia Sonora\'s Bar</string>
     <string name="module_browser_check_again">Tôi đã tham gia, kiểm tra lại</string>
-    <string name="module_browser_warming">Trình duyệt module đang đọc Mochy\'s Bar lần đầu. Hãy chờ một phút.</string>
+    <string name="module_browser_warming">Trình duyệt module đang đọc Sonora\'s Bar lần đầu. Hãy chờ một phút.</string>
     <string name="module_browser_offline">Không thể kết nối tới trình duyệt module. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="module_browser_try_again">Thử lại</string>
     <string name="module_browser_not_set_up">Trình duyệt module chưa được thiết lập trong bản dựng này.</string>
     <string name="module_browser_nothing">Chưa có gì ở đây khớp với nội dung đó.</string>
     <string name="module_browser_fetch_failed">Không thể tải xuống %1$s. Hãy thử lại sau ít phút.</string>
-    <string name="module_browser_locked_note">%1$s là module trả phí. Hãy mua nó trên Mochy\'s Bar, rồi quay lại và thêm.</string>
+    <string name="module_browser_locked_note">%1$s là module trả phí. Hãy mua nó trên Sonora\'s Bar, rồi quay lại và thêm.</string>
     <string name="module_browser_sign_out">Đăng xuất khỏi trình duyệt</string>
     <string name="module_store_best">Lựa chọn hàng đầu</string>
     <plurals name="module_updates_available">
@@ -223,34 +223,34 @@
     <string name="module_browser_get">Tải về</string>
     <string name="settings_module_store">Cửa hàng Module</string>
     <string name="module_store_welcome_title">Chào mừng đến với Cửa hàng Module!</string>
-    <string name="module_store_welcome_body">Xin chào %1$s, chào mừng bạn! Chúng tôi muốn làm Mochy tốt hơn và dễ dùng hơn, nên đã tạo một nơi để tìm các module từ cộng đồng. Có một điều kiện: bạn cần ở trong Discord của chúng tôi để sử dụng. Trước khi tiếp tục, hãy đọc các điều khoản bên dưới, bao gồm những gì chúng tôi lấy từ tài khoản Discord của bạn.</string>
+    <string name="module_store_welcome_body">Xin chào %1$s, chào mừng bạn! Chúng tôi muốn làm Sonora tốt hơn và dễ dùng hơn, nên đã tạo một nơi để tìm các module từ cộng đồng. Có một điều kiện: bạn cần ở trong Discord của chúng tôi để sử dụng. Trước khi tiếp tục, hãy đọc các điều khoản bên dưới, bao gồm những gì chúng tôi lấy từ tài khoản Discord của bạn.</string>
     <string name="module_store_welcome_there">bạn</string>
     <string name="module_store_terms_intro">Khi sử dụng Cửa hàng Module, bạn đồng ý với các điều khoản sau.</string>
     <string-array name="module_store_terms">
         <item>Những gì chúng tôi lấy từ tài khoản Discord của bạn</item>
-        <item>Khi bạn đăng nhập, cửa hàng sẽ hỏi Discord về ID người dùng, tên và ảnh đại diện của bạn, việc bạn có ở trong Mochy\'s Bar hay không, và các vai trò bạn có ở đó. Chỉ vậy thôi. Chúng tôi không bao giờ thấy tin nhắn, tin nhắn riêng tư, bạn bè, email hay mật khẩu của bạn.</item>
+        <item>Khi bạn đăng nhập, cửa hàng sẽ hỏi Discord về ID người dùng, tên và ảnh đại diện của bạn, việc bạn có ở trong Sonora\'s Bar hay không, và các vai trò bạn có ở đó. Chỉ vậy thôi. Chúng tôi không bao giờ thấy tin nhắn, tin nhắn riêng tư, bạn bè, email hay mật khẩu của bạn.</item>
         <item>Những gì chúng tôi lưu giữ</item>
         <item>Máy chủ của cửa hàng lưu thông tin đăng nhập Discord của bạn để vài phút một lần kiểm tra xem bạn còn ở trong máy chủ hay không. Điện thoại của bạn chỉ lưu một mã phiên ngẫu nhiên. Đăng xuất ở cuối cửa hàng sẽ xóa phiên đó đi.</item>
-        <item>Ở lại trong Mochy\'s Bar</item>
-        <item>Cửa hàng dành cho các thành viên của Mochy\'s Bar. Nếu bạn rời máy chủ hoặc bị xóa, bạn sẽ mất quyền truy cập cửa hàng. Các module bạn đã thêm vẫn hoạt động bình thường.</item>
+        <item>Ở lại trong Sonora\'s Bar</item>
+        <item>Cửa hàng dành cho các thành viên của Sonora\'s Bar. Nếu bạn rời máy chủ hoặc bị xóa, bạn sẽ mất quyền truy cập cửa hàng. Các module bạn đã thêm vẫn hoạt động bình thường.</item>
         <item>Module cộng đồng</item>
-        <item>Module do cộng đồng tạo ra, không phải Mochy. Chỉ thêm những module bạn tin tưởng; Mochy không chịu trách nhiệm về những gì module làm.</item>
+        <item>Module do cộng đồng tạo ra, không phải Sonora. Chỉ thêm những module bạn tin tưởng; Sonora không chịu trách nhiệm về những gì module làm.</item>
         <item>Module trả phí</item>
         <item>Module trả phí được người tạo bán trên Discord. Bạn có thể tải xuống khi Discord xác nhận bạn có quyền truy cập.</item>
         <item>Chỉ bản dựng chính thức</item>
-        <item>Cửa hàng chỉ hoạt động trong các bản dựng chính thức của Mochy. Các bản fork và bản sửa đổi không dùng được.</item>
+        <item>Cửa hàng chỉ hoạt động trong các bản dựng chính thức của Sonora. Các bản fork và bản sửa đổi không dùng được.</item>
         <item>Thay đổi</item>
         <item>Các điều khoản này có thể thay đổi. Nếu có, chúng tôi sẽ hỏi bạn lại trước lần truy cập tiếp theo.</item>
     </string-array>
     <string name="module_store_next">Tiếp</string>
     <string name="module_store_read_first">Đọc đến cuối để tiếp tục</string>
     <string name="module_store_fork_title">Bạn đang dùng bản fork</string>
-    <string name="module_store_fork_body">Bản Mochy này không phải bản dựng chính thức, nên Cửa hàng Module đã từ chối.</string>
+    <string name="module_store_fork_body">Bản Sonora này không phải bản dựng chính thức, nên Cửa hàng Module đã từ chối.</string>
     <string name="module_store_fork_users_title">Điều này có nghĩa gì với bạn</string>
-    <string name="module_store_fork_users">Bạn không thể mở Cửa hàng Module trong bản này. Mọi thứ khác vẫn hoạt động, kể cả các module bạn tự thêm. Để dùng cửa hàng, hãy tải Mochy từ các bản phát hành chính thức.</string>
-    <string name="module_store_fork_devs_title">Bạn đang tự dựng Mochy?</string>
+    <string name="module_store_fork_users">Bạn không thể mở Cửa hàng Module trong bản này. Mọi thứ khác vẫn hoạt động, kể cả các module bạn tự thêm. Để dùng cửa hàng, hãy tải Sonora từ các bản phát hành chính thức.</string>
+    <string name="module_store_fork_devs_title">Bạn đang tự dựng Sonora?</string>
     <string name="module_store_fork_devs">Cửa hàng chỉ phản hồi các bản dựng chính thức, vốn mang một khóa không có trong mã công khai. Để loại bỏ nó khỏi bản fork, hãy đặt FeedUrl thành chuỗi rỗng trong modules/browser/ModuleFeed.kt: thẻ Cửa hàng Module sẽ rời khỏi Cài đặt và cửa hàng tự tắt.</string>
-    <string name="module_store_fork_get">Tải Mochy chính thức</string>
+    <string name="module_store_fork_get">Tải Sonora chính thức</string>
     <string name="experimental_simulate_fork_title">Giả làm bản fork</string>
     <string name="module_store_update_title">Có bản cập nhật</string>
     <string name="module_store_update_versions">%1$s → %2$s</string>
@@ -272,7 +272,7 @@
     <!-- buttons and notes on a module's own pages, and on pages a module shows in place of Mochy's -->
     <string name="module_page_play">Phát</string>
     <string name="module_page_shuffle">Trộn bài</string>
-    <string name="module_page_original">Mở trang của Mochy</string>
+    <string name="module_page_original">Mở trang của Sonora</string>
     <string name="module_page_use_player">Dùng trình phát này</string>
     <string name="module_page_more_songs">Xem thêm</string>
     <string name="module_page_no_player">Hãy bật module này để xem trình phát của nó ở đây.</string>
@@ -307,9 +307,9 @@
     <!-- script and code module security warning sheets -->
     <string name="module_script_warn_title">Lưu ý: script bên thứ ba</string>
     <string name="module_script_warn_code_title">Lưu ý: module mã</string>
-    <string name="module_script_warn_body">Script chạy mã của người khác, không phải của Mochy. Hãy chắc chắn bạn tin tưởng nguồn gốc trước khi thêm.</string>
+    <string name="module_script_warn_body">Script chạy mã của người khác, không phải của Sonora. Hãy chắc chắn bạn tin tưởng nguồn gốc trước khi thêm.</string>
     <string name="module_script_warn_code_body">Module này mang mã thực thi riêng (như trình chạy script JS). Chỉ cài nếu bạn tin tưởng nguồn gốc của nó.</string>
-    <string name="module_script_sandbox_title">Những gì Mochy khóa kín</string>
+    <string name="module_script_sandbox_title">Những gì Sonora khóa kín</string>
     <string name="module_script_sandbox_body">Đăng nhập YouTube, mật khẩu WebDAV và sao lưu đám mây, phiên Discord, khóa API, mạng nội bộ và các tệp riêng của ứng dụng đều được niêm phong. Mọi thứ cố trích xuất chúng đều bị chặn.</string>
     <string name="module_script_risks_title">Hãy lưu ý</string>
     <string name="module_script_risks_body">Script có thể thấy các bài hát bạn tìm và phát qua nó, và có thể liên lạc với máy chủ bên ngoài trên Internet. Bạn có thể xóa nó bất cứ lúc nào ở trang của nó.</string>
@@ -330,7 +330,7 @@
     <string name="modules_rule_5">5. Nhận trợ giúp thiết lập module</string>
     <string name="modules_rules_footnote">Chỉ thêm module từ những nhà phát triển bạn tin tưởng.</string>
     <string name="modules_blocked_title">Đã chặn</string>
-    <string name="modules_blocked_not_signed_body">Tệp ZIP này chứa mã chưa được ký hoặc được ký bằng khóa mà Mochy không nhận ra.</string>
+    <string name="modules_blocked_not_signed_body">Tệp ZIP này chứa mã chưa được ký hoặc được ký bằng khóa mà Sonora không nhận ra.</string>
     <string name="modules_blocked_http_body">Module này dùng HTTP thường hoặc địa chỉ cục bộ, vốn bị chặn trong cài đặt Bảo mật &amp; quyền riêng tư.</string>
     <string name="modules_blocked_what_you_can_do">Bạn có thể làm gì</string>
     <string name="modules_blocked_as_user">Với tư cách người dùng</string>
@@ -339,10 +339,10 @@
     <string name="modules_blocked_as_dev">Với tư cách nhà phát triển</string>
     <string name="modules_blocked_dev_update">Vui lòng cập nhật mục này.</string>
     <string name="modules_blocked_dev_url">https://mochy.dev</string>
-    <string name="module_script_blocked_body">Mochy đã dừng nó trước khi kịp chạy vì nó cố truy cập dữ liệu được bảo vệ, địa chỉ mạng nội bộ hoặc nội bộ ứng dụng.</string>
+    <string name="module_script_blocked_body">Sonora đã dừng nó trước khi kịp chạy vì nó cố truy cập dữ liệu được bảo vệ, địa chỉ mạng nội bộ hoặc nội bộ ứng dụng.</string>
     <string name="module_script_blocked_reasons">Những gì bị bắt</string>
     <string name="modules_confirm_code_note">Lưu ý: module này chạy mã riêng. Bạn sẽ thấy bước kiểm tra bảo mật trước khi nó được thêm.</string>
-    <string name="module_items_blocked">Đã chặn vì bảo mật: mục này cố truy cập dữ liệu riêng của Mochy hoặc địa chỉ mạng nội bộ.</string>
+    <string name="module_items_blocked">Đã chặn vì bảo mật: mục này cố truy cập dữ liệu riêng của Sonora hoặc địa chỉ mạng nội bộ.</string>
 
     <!-- interactive live surface player block -->
     <string name="skin_surface_preview_title">PHÁT</string>
@@ -350,7 +350,7 @@
     <string name="skin_surface_loading">Đang khởi động…</string>
     <string name="skin_surface_missing_asset">Không tìm thấy tệp dữ liệu trong module này</string>
     <string name="skin_surface_engine_missing">Khối bề mặt này cần APK mã đã ký của nó (module.apk)</string>
-    <string name="skin_surface_other_loaded">Một engine bề mặt khác đang chạy. Hãy khởi động lại Mochy để chuyển sang cái này.</string>
+    <string name="skin_surface_other_loaded">Một engine bề mặt khác đang chạy. Hãy khởi động lại Sonora để chuyển sang cái này.</string>
     <string name="skin_surface_error">Không thể khởi động bề mặt: %1$s</string>
     <string name="skin_surface_btn_menu">ESC</string>
     <string name="skin_surface_btn_map">MAP</string>
@@ -477,7 +477,7 @@
     <string name="graph_mode_offline">Ngoại tuyến</string>
     <string name="graph_mode_online">Trực tuyến</string>
     <string name="graph_packs">Gói module</string>
-    <string name="graph_mochy">Mochy</string>
+    <string name="graph_mochy">Sonora</string>
     <string name="graph_mochy_offline_caption">Ngoại tuyến</string>
     <string name="graph_mochy_local_row">Trên máy &amp; đã tải xuống</string>
     <string name="graph_mochy_local_desc">Phát các bài hát được lưu trên thiết bị này</string>
@@ -542,7 +542,7 @@
     <string name="graph_add_can_fill">%1$s có thể lấp chỗ này</string>
     <string name="graph_add_nothing_yet">Chưa có gì đã cài có thể lấp chỗ này</string>
     <string name="graph_templates">Mẫu</string>
-    <string name="template_default">Mặc định của Mochy</string>
+    <string name="template_default">Mặc định của Sonora</string>
     <string name="template_local_only">Chỉ trên máy</string>
     <string name="template_lossless">Ưu tiên lossless</string>
     <string name="template_light">Nhẹ</string>
@@ -580,18 +580,18 @@
     <string name="modules_batch_update">Bạn đã có cái này rồi, thêm lại sẽ cập nhật nó</string>
     <string name="modules_batch_pack_verified">Gói chính thức · %1$d bên trong</string>
     <string name="modules_batch_pack_community">Gói cộng đồng · %1$d bên trong</string>
-    <string name="modules_pack_unreadable">Mochy không thể mở tệp đó. Hãy thử chọn lại.</string>
-    <string name="modules_pack_too_big">Gói đó quá lớn để Mochy tiếp nhận.</string>
-    <string name="modules_pack_too_new">Gói đó được làm cho bản Mochy mới hơn. Hãy cập nhật Mochy rồi thử lại.</string>
-    <string name="modules_pack_too_old">Gói đó được làm cho bản Mochy cũ hơn. Hãy xin người tạo một bản cập nhật.</string>
+    <string name="modules_pack_unreadable">Sonora không thể mở tệp đó. Hãy thử chọn lại.</string>
+    <string name="modules_pack_too_big">Gói đó quá lớn để Sonora tiếp nhận.</string>
+    <string name="modules_pack_too_new">Gói đó được làm cho bản Sonora mới hơn. Hãy cập nhật Sonora rồi thử lại.</string>
+    <string name="modules_pack_too_old">Gói đó được làm cho bản Sonora cũ hơn. Hãy xin người tạo một bản cập nhật.</string>
     <string name="modules_pack_damaged">Gói đó bị hỏng hoặc chưa tải xong. Hãy tải lại rồi thử lần nữa.</string>
-    <string name="modules_pack_unsafe">Gói đó chứa tệp mà Mochy không mở, nên đã không được thêm.</string>
-    <string name="modules_pack_empty">Gói đó không có gì Mochy chạy được.</string>
-    <string name="modules_pack_native">Gói này mang mã gốc riêng, và chỉ gói được Mochy ký mới làm được điều đó.</string>
+    <string name="modules_pack_unsafe">Gói đó chứa tệp mà Sonora không mở, nên đã không được thêm.</string>
+    <string name="modules_pack_empty">Gói đó không có gì Sonora chạy được.</string>
+    <string name="modules_pack_native">Gói này mang mã gốc riêng, và chỉ gói được Sonora ký mới làm được điều đó.</string>
     <string name="modules_pack_needs_81">Gói này cần Android 8.1 trở lên.</string>
     <string name="modules_pack_needs_8">Gói cộng đồng cần Android 8 trở lên.</string>
     <string name="modules_pack_id_taken">Nó trùng tên bên trong với một module bạn đã có (%1$s). Hãy xóa cái kia trước, hoặc nhờ người tạo đổi tên.</string>
-    <string name="modules_pack_unknown_problem">Mochy không thể kiểm tra gói đó, nên đã không thêm. Hãy thử tải lại.</string>
+    <string name="modules_pack_unknown_problem">Sonora không thể kiểm tra gói đó, nên đã không thêm. Hãy thử tải lại.</string>
 
     <!-- the store's chart pages -->
     <plurals name="module_browser_downloads">
@@ -603,7 +603,7 @@
     <string name="module_chart_popular_blurb">Những gì mọi người thêm nhiều nhất. Mỗi người tính một lần.</string>
     <string name="module_chart_must_have_blurb">Những cái mà quản trị viên nghĩ ai cũng nên thử.</string>
     <string name="module_chart_hi_res_blurb">Các nguồn phát âm thanh lossless và hi-res.</string>
-    <string name="module_chart_minigames_blurb">Những trò chơi nhỏ chạy ngay trong Mochy.</string>
+    <string name="module_chart_minigames_blurb">Những trò chơi nhỏ chạy ngay trong Sonora.</string>
     <string name="web_check_title">Kiểm tra nhanh cho %1$s</string>
     <string name="web_check_body">Chạm vào ô để %1$s có thể phát</string>
 

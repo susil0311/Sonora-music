@@ -31,7 +31,7 @@
     <string name="car_pair_code">Код сопряжения</string>
     <string name="car_pair_status">Статус</string>
     <string name="car_pair_how">Как подключиться</string>
-    <string name="car_pair_steps">На другом телефоне откройте Mochy, перейдите в «Настройки › Интеграция устройств › Добавить устройство» и введите этот код. Оба телефона должны быть в одной сети Wi-Fi.</string>
+    <string name="car_pair_steps">На другом телефоне откройте Sonora, перейдите в «Настройки › Интеграция устройств › Добавить устройство» и введите этот код. Оба телефона должны быть в одной сети Wi-Fi.</string>
     <string name="car_pair_waiting">Не подключено. Ожидание сопряжения с телефоном.</string>
     <string name="car_pair_connected">Подключено к %1$s</string>
     <plurals name="car_pair_connected_more">

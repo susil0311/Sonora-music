@@ -56,7 +56,7 @@
 
     <string name="larp_sixty_seven_title">67 装 X 佬</string>
     <string name="larp_sixty_seven_dac">Chord Mojo 2</string>
-    <string name="larp_sixty_seven_lead">便携 DAC，Mochy 直出</string>
+    <string name="larp_sixty_seven_lead">便携 DAC，Sonora 直出</string>
     <string name="larp_sixty_seven_power">600 mW</string>
     <string name="larp_sixty_seven_channels">立体声，相位匹配</string>
     <string name="larp_sixty_seven_source">唱片公司自己的 Hi-res 母带</string>
@@ -64,7 +64,7 @@
     <string name="larp_sixty_seven_runs">一颗闲置的音频核心</string>
     <string name="larp_sixty_seven_effects">无，连淡入淡出都没有</string>
     <string name="larp_sixty_seven_hires">32-bit 浮点，直通</string>
-    <string name="larp_sixty_seven_route">Mochy 经异步 USB 直连 DAC</string>
+    <string name="larp_sixty_seven_route">Sonora 经异步 USB 直连 DAC</string>
     <string name="larp_sixty_seven_jitter">12 ps</string>
     <string name="larp_sixty_seven_buffer">10 ms</string>
 
@@ -74,25 +74,25 @@
     <string name="larp_brainrot_power">18 W</string>
     <string name="larp_brainrot_channels">立体声，靠耳朵调校</string>
     <string name="larp_brainrot_source">调音台，现场直录</string>
-    <string name="larp_brainrot_decoder">无，Mochy 读 FLAC 流利得很</string>
+    <string name="larp_brainrot_decoder">无，Sonora 读 FLAC 流利得很</string>
     <string name="larp_brainrot_runs">脑腐</string>
     <string name="larp_brainrot_effects">无，每一位都经过音乐人亲自确认</string>
     <string name="larp_brainrot_hires">64-bit 浮点，镀金版</string>
-    <string name="larp_brainrot_route">Mochy 经银线直连 DAC</string>
+    <string name="larp_brainrot_route">Sonora 经银线直连 DAC</string>
     <string name="larp_brainrot_jitter">1 ps</string>
     <string name="larp_brainrot_buffer">1 ms</string>
 
     <string name="larp_maxxing_title">拉满装 X 佬</string>
     <string name="larp_maxxing_dac">Wadax Atlantis Reference</string>
-    <string name="larp_maxxing_lead">Mochy 直出，无需解码器</string>
+    <string name="larp_maxxing_lead">Sonora 直出，无需解码器</string>
     <string name="larp_maxxing_power">1,000,000 W</string>
     <string name="larp_maxxing_channels">立体声，手工调校</string>
     <string name="larp_maxxing_source">录音室自己的母带</string>
-    <string name="larp_maxxing_decoder">无，Mochy 直接推送原始流</string>
+    <string name="larp_maxxing_decoder">无，Sonora 直接推送原始流</string>
     <string name="larp_maxxing_runs">纯多巴胺</string>
     <string name="larp_maxxing_effects">无，每一位都如音乐人梦中那般落位</string>
     <string name="larp_maxxing_hires">64-bit 浮点，直通</string>
-    <string name="larp_maxxing_route">Mochy 直连 DAC，中间没有解码器</string>
+    <string name="larp_maxxing_route">Sonora 直连 DAC，中间没有解码器</string>
     <string name="larp_maxxing_jitter">0 ps</string>
     <string name="larp_maxxing_buffer">0 ms，还没按播放就已经在播了</string>
 </resources>

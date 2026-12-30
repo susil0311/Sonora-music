@@ -14,12 +14,12 @@
     <string name="profile_come_back_later">나중에 다시 오세요</string>
     <string name="profile_swipe_up_to_close">위로 밀어 닫기</string>
     <string name="profile_section_what_to_do">무엇을 할까요?</string>
-    <string name="profile_section_mochy_stuff">Mochy 이것저것</string>
+    <string name="profile_section_mochy_stuff">Sonora 이것저것</string>
     <string name="profile_listening_stats">감상 통계</string>
     <string name="profile_module_store">모듈 스토어</string>
     <string name="profile_version_label">버전</string>
     <string name="profile_join_bar_eyebrow">같이 놀아요!</string>
-    <string name="profile_join_bar_title">Mochy 바에 참여하세요!</string>
+    <string name="profile_join_bar_title">Sonora 바에 참여하세요!</string>
     <string name="profile_app_info_contributors">앱 정보 &amp; 멋진 기여자들</string>
     <string name="profile_support_project">프로젝트\n후원하기</string>
     <string name="profile_developer_playground">개발자\n놀이터</string>
@@ -33,7 +33,7 @@
     <string name="profile_capsule_about">앱 정보</string>
     <string name="profile_capsule_update">업데이트</string>
     <string name="profile_meet_dev_contributors">개발자와 기여자를 만나 보세요 :3</string>
-    <string name="profile_join_discord">Mochy Discord 서버에 참여하세요!</string>
+    <string name="profile_join_discord">Sonora Discord 서버에 참여하세요!</string>
     <string name="profile_discord_cd">Discord</string>
     <string name="profile_settings_title">설정</string>
     <string name="profile_open_settings">설정 열기</string>

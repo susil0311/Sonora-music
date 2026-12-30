@@ -11,7 +11,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "mochy"
+rootProject.name = "Sonora"
 includeBuild("modules/google-drive-backup")
 include(":app")
 include(":providers:lastfm")

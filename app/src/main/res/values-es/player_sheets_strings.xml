@@ -199,7 +199,7 @@
     <string name="ps_action_download">Descargar</string>
     <string name="ps_action_add_to_playlist">Añadir a lista de reproducción</string>
     <string name="ps_extras_screen_can_sleep">La pantalla puede suspenderse de nuevo</string>
-    <string name="ps_extras_screen_stays_on">La pantalla permanece encendida mientras Mochy esté abierto</string>
+    <string name="ps_extras_screen_stays_on">La pantalla permanece encendida mientras Sonora esté abierto</string>
     <string name="ps_extras_download_removed">Se eliminó la descarga</string>
     <string name="ps_extras_download_stopped">Descarga detenida</string>
     <string name="ps_extras_downloading">Descargando \"%1$s\"</string>
@@ -341,8 +341,8 @@
         <item quantity="many">%1$d líneas seleccionadas</item>
         <item quantity="other">%1$d líneas seleccionadas</item>
     </plurals>
-    <string name="ps_device_link_play_there">Mochy · toca para reproducir allí</string>
-    <string name="ps_device_link_playing_there">Mochy · reproduciendo allí ahora</string>
+    <string name="ps_device_link_play_there">Sonora · toca para reproducir allí</string>
+    <string name="ps_device_link_playing_there">Sonora · reproduciendo allí ahora</string>
     <string name="ps_remote_stream_from">Reproduciendo en %1$s desde %2$s</string>
     <string name="settings_reading_in_hangul">Lecturas en hangul (japonés, chino)</string>
     <string name="ps_translate_engine">Motor de traducción</string>

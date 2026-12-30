@@ -36,7 +36,7 @@
     <string name="signal_value_float_holds">Float de 32 bits, conserva los %1$d bits</string>
     <string name="signal_value_none_bitperfect">Ninguno, bit-perfect</string>
     <string name="signal_value_none">Ninguno</string>
-    <string name="signal_value_mochy_rs">%1$s → %2$s, filtro sinc de Mochy</string>
+    <string name="signal_value_mochy_rs">%1$s → %2$s, filtro sinc de Sonora</string>
     <string name="signal_value_android_rs">%1$s → %2$s en el mezclador de Android</string>
     <string name="signal_value_off">Desactivado</string>
     <string name="signal_value_untouched">Sin tocar</string>
@@ -44,8 +44,8 @@
     <string name="signal_value_stream_padded">%1$s / %2$d bits en ranuras de %3$d bits</string>
     <string name="signal_value_buffer">%1$d fotogramas · %2$d ms</string>
     <string name="signal_path_bitperfect_usb">Salida USB bit-perfect de Android</string>
-    <string name="signal_path_direct_usb">Controlador USB propio de Mochy</string>
-    <string name="signal_path_direct_libusb">Controlador USB de Mochy, mediante libusb</string>
+    <string name="signal_path_direct_usb">Controlador USB propio de Sonora</string>
+    <string name="signal_path_direct_libusb">Controlador USB de Sonora, mediante libusb</string>
     <string name="signal_path_aaudio_usb">Transmisión AAudio exclusiva al DAC USB</string>
     <string name="signal_path_aaudio_dac">Transmisión AAudio exclusiva al DAC integrado</string>
     <string name="signal_path_mixer_bitperfect">Mezclador de Android, DAC en modo bit-perfect</string>
@@ -68,9 +68,9 @@
     <string name="signal_value_lossy">Con pérdida, %1$s</string>
     <string name="signal_value_exact">Exacto, cada bit tal como se decodificó</string>
     <string name="signal_value_untouched_after_decode">Sin tocar después de decodificar</string>
-    <string name="signal_value_rounded">Redondeado antes de que Mochy los recibiera</string>
+    <string name="signal_value_rounded">Redondeado antes de que Sonora los recibiera</string>
     <string name="signal_value_reshaped">El decodificador cambió la frecuencia o los canales</string>
-    <string name="signal_value_converted">Convertido por Mochy a una frecuencia que admite el DAC</string>
+    <string name="signal_value_converted">Convertido por Sonora a una frecuencia que admite el DAC</string>
     <string name="signal_value_decoder_exact">Exacto, con la profundidad y frecuencia propias del archivo</string>
     <string name="signal_value_cut">Reducido a 16 bits</string>
     <string name="signal_value_bypassed">Omitido</string>
@@ -82,7 +82,7 @@
     <string name="signal_value_volume_fixed">Completo, el DAC no tiene volumen propio</string>
     <string name="signal_value_volume_full">Teléfono al máximo, sin tocar</string>
     <string name="signal_value_volume_scaled">Android puede escalarlo, teléfono al %1$d%%</string>
-    <string name="signal_value_volume_mochy">Mochy lo baja al %1$d%%</string>
+    <string name="signal_value_volume_mochy">Sonora lo baja al %1$d%%</string>
     <string name="signal_value_volume_normalized">Nivelar canciones lo modifica</string>
     <string name="signal_value_volume_mixer">Lo ajusta el mezclador de Android</string>
     <string name="signal_value_clean">Limpio</string>
@@ -91,7 +91,7 @@
         <item quantity="many">%1$d puntos recortados en la grabación</item>
         <item quantity="other">%1$d puntos recortados en la grabación</item>
     </plurals>
-    <string name="signal_badge_mochy">Mochy hi-fi</string>
+    <string name="signal_badge_mochy">Sonora hi-fi</string>
     <string name="signal_badge_android">Android</string>
     <string name="signal_badge_bitperfect">Bit-perfect</string>
     <string name="signal_badge_bluetooth">Bluetooth</string>

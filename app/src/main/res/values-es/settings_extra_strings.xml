@@ -22,7 +22,7 @@
     <string name="cipher_status_not_loaded">No cargado</string>
     <string name="cipher_status_stale">Desactualizado - se actualiza en la próxima reproducción</string>
     <string name="cipher_status_ready">Listo</string>
-    <string name="cipher_card_description">YouTube firma las URL de sus transmisiones con un script del reproductor que cambia periódicamente. mochy guarda ese script en caché y lo vuelve a descargar automáticamente.</string>
+    <string name="cipher_card_description">YouTube firma las URL de sus transmisiones con un script del reproductor que cambia periódicamente. Sonora guarda ese script en caché y lo vuelve a descargar automáticamente.</string>
     <string name="cipher_player_id">ID del reproductor</string>
     <string name="cipher_last_updated">Última actualización</string>
     <string name="cipher_script_size">Tamaño del script</string>
@@ -79,10 +79,10 @@
     <string name="dev_time_years_ago">Hace %1$d a</string>
     <string name="discord_no_browser_toast">No hay un navegador para abrir la página de inicio de sesión de Discord.</string>
     <string name="discord_subtitle_rich_presence">Presencia enriquecida en tu perfil</string>
-    <string name="discord_status_not_configured">No configurado en esta versión de Mochy</string>
+    <string name="discord_status_not_configured">No configurado en esta versión de Sonora</string>
     <string name="discord_status_signing_in">Iniciando sesión…</string>
     <string name="discord_status_login_below">Inicia sesión abajo para activarlo</string>
-    <string name="discord_status_off">Desactivado, así que tu perfil no muestra nada de Mochy</string>
+    <string name="discord_status_off">Desactivado, así que tu perfil no muestra nada de Sonora</string>
     <string name="discord_status_live">En tu perfil ahora</string>
     <string name="discord_status_connecting">Conectando con Discord…</string>
     <string name="discord_status_retrying">No se puede conectar con Discord. Reintentando…</string>
@@ -119,7 +119,7 @@
     <string name="discord_cd_close">Cerrar</string>
     <string name="discord_spin_full_turn">Una vuelta completa</string>
     <string name="discord_spin_smoothness">Fluidez</string>
-    <string name="discord_spin_note">Gira sin parar. Discord solo puede mostrar imágenes de la web, así que Mochy crea un GIF de la carátula y lo sube a un alojamiento de archivos gratuito (uguu.se, que lo elimina después de tres horas). Los giros más lentos y fluidos generan un GIF más grande que tarda un poco más en aparecer; mientras tanto se muestra la carátula fija. 50 fps es lo más fluido que puede reproducir un GIF.</string>
+    <string name="discord_spin_note">Gira sin parar. Discord solo puede mostrar imágenes de la web, así que Sonora crea un GIF de la carátula y lo sube a un alojamiento de archivos gratuito (uguu.se, que lo elimina después de tres horas). Los giros más lentos y fluidos generan un GIF más grande que tarda un poco más en aparecer; mientras tanto se muestra la carátula fija. 50 fps es lo más fluido que puede reproducir un GIF.</string>
     <string name="discord_placeholder_list_title">Lista de marcadores</string>
     <string name="discord_placeholder_example_title">Por ejemplo, este nombre de actividad</string>
     <string name="discord_placeholder_shows_up_as">Aparece como</string>
@@ -131,14 +131,14 @@
     <string name="discord_image_artwork">Carátula de la música</string>
     <string name="discord_image_artist">Imagen del artista</string>
     <string name="discord_image_playback_status">Estado de reproducción</string>
-    <string name="discord_image_app_logo">Logo de Mochy</string>
+    <string name="discord_image_app_logo">Logo de Sonora</string>
     <string name="discord_image_spinning_artist">Imagen del artista giratoria</string>
     <string name="discord_image_spinning_artwork">Carátula de la música giratoria</string>
     <string name="discord_image_custom">Tu propia imagen</string>
     <string name="discord_image_canvas_or_apple">Spotify Canvas o Apple Music Animated Cover</string>
     <string name="discord_canvas_smoothness">Fluidez</string>
     <string name="discord_canvas_size">Tamaño de la imagen</string>
-    <string name="discord_canvas_note">Discord no puede reproducir video, así que Mochy crea un GIF en bucle y lo sube a un alojamiento de archivos gratuito (uguu.se, que lo elimina después de tres horas). Más fps e imágenes más grandes generan un GIF más pesado que tarda más en aparecer, y mientras tanto se muestra la carátula fija. Un GIF de más de 4 MB pierde un fotograma de cada dos. Si la canción termina antes de que acabe, el GIF sigue en segundo plano para estar listo la próxima vez.</string>
+    <string name="discord_canvas_note">Discord no puede reproducir video, así que Sonora crea un GIF en bucle y lo sube a un alojamiento de archivos gratuito (uguu.se, que lo elimina después de tres horas). Más fps e imágenes más grandes generan un GIF más pesado que tarda más en aparecer, y mientras tanto se muestra la carátula fija. Un GIF de más de 4 MB pierde un fotograma de cada dos. Si la canción termina antes de que acabe, el GIF sigue en segundo plano para estar listo la próxima vez.</string>
     <string name="discord_canvas_idle">El progreso aparece aquí mientras se crea un GIF</string>
     <string name="discord_canvas_making">Creando el GIF de %1$s</string>
     <string name="discord_canvas_ready">GIF listo para %1$s</string>
@@ -152,7 +152,7 @@
     <string name="discord_canvas_stage_frames">Cortando fotogramas</string>
     <string name="discord_canvas_stage_encode">Creando el GIF</string>
     <string name="discord_canvas_stage_upload">Subiéndolo</string>
-    <string name="discord_target_mochy">Mochy en GitHub</string>
+    <string name="discord_target_mochy">Sonora en GitHub</string>
     <string name="discord_ph_name">Nombre de la canción</string>
     <string name="discord_ph_artist">Nombre del artista</string>
     <string name="discord_ph_album">Álbum</string>
@@ -183,5 +183,5 @@
     <string name="discord_target_spotify">Spotify</string>
     <string name="discord_target_apple_music">Apple Music</string>
     <string name="discord_target_tidal">Tidal</string>
-    <string name="discord_ph_app">Mochy</string>
+    <string name="discord_ph_app">Sonora</string>
 </resources>

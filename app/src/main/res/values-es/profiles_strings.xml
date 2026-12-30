@@ -37,7 +37,7 @@
     <string name="profiles_cancel">Cancelar</string>
     <string name="profiles_delete_title">¿Eliminar a %1$s?</string>
     <string name="profiles_delete_body">Su biblioteca, historial, ajustes, sesiones y descargas se eliminan de este teléfono. Esta acción no se puede deshacer.</string>
-    <string name="profiles_delete_last_body">Este es el último perfil. Se elimina todo y Mochy empieza de cero con la configuración inicial. Esta acción no se puede deshacer.</string>
+    <string name="profiles_delete_last_body">Este es el último perfil. Se elimina todo y Sonora empieza de cero con la configuración inicial. Esta acción no se puede deshacer.</string>
     <string name="profiles_delete_passcode">Ingresa su código de acceso para eliminar</string>
     <string name="profiles_delete_confirm">Eliminar</string>
     <string name="profiles_set_passcode">Establecer código de acceso</string>
@@ -56,7 +56,7 @@
     <string name="profiles_backup_question_hint">Una pregunta que solo tú puedas responder</string>
     <string name="profiles_backup_saved">Pregunta de respaldo guardada</string>
     <string name="profiles_save">Guardar</string>
-    <string name="profiles_mochy_page">Página de Mochy</string>
+    <string name="profiles_mochy_page">Página de Sonora</string>
     <string name="profiles_edit_home">Editar inicio</string>
     <string name="profiles_switch_to">Cambiar a</string>
     <string name="edit_home_subtitle">Arrastra para reordenar, desliza a la izquierda para quitar</string>

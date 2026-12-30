@@ -33,7 +33,7 @@
     <string name="pack_module_have_it">이미 가지고 있어요</string>
     <string name="cipher_byos_status_pack">소스 팩에서 관리</string>
     <string name="cipher_byos_status_none">설치된 스트림 팩 없음</string>
-    <string name="cipher_byos_desc">스트림 복호화와 플레이어 스크립트는 Mochy 본체가 아니라 설치된 .mochypck 백엔드 팩 안에 있어요.</string>
+    <string name="cipher_byos_desc">스트림 복호화와 플레이어 스크립트는 Sonora 본체가 아니라 설치된 .mochypck 백엔드 팩 안에 있어요.</string>
     <string name="cipher_byos_refresh_done">활성 팩에 스트림 엔진 새로 준비를 요청했어요.</string>
     <string name="cipher_byos_cleared">활성 팩의 스트림 엔진 캐시를 지웠어요.</string>
 </resources>

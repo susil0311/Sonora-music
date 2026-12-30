@@ -35,7 +35,7 @@
     <string name="mobile_network_warning">Загрузка обновлений через мобильную сеть или в роуминге может привести к дополнительным расходам.</string>
     <string name="update_size">Размер обновления: %1$s МБ</string>
     <string name="check_internet_connection">Проверьте подключение к интернету и попробуйте снова.</string>
-    <string name="mochy_music_version">mochy MUSIC версии %1$s</string>
+    <string name="mochy_music_version">Sonora версии %1$s</string>
     <string name="last_checked">Последняя проверка: %1$s</string>
     <string name="install">Установить</string>
     <string name="check_for_update">Проверить обновления</string>
@@ -51,12 +51,12 @@
     <string name="update_notifications_subtitle">Показывать уведомление при выходе нового обновления</string>
     <string name="settings_check_updates_title">Проверить обновления</string>
     <string name="later">Позже</string>
-    <string name="mochy_music_title">mochy MUSIC</string>
+    <string name="mochy_music_title">Sonora</string>
     <string name="developer_section">РАЗРАБОТЧИК</string>
     <string name="collaborator_section">СОАВТОР</string>
     <string name="app_info_section">О ПРИЛОЖЕНИИ</string>
     <string name="community_section">СООБЩЕСТВО</string>
-    <string name="developer_name">mochyDH P ASHOKAN</string>
+    <string name="developer_name">Susil Kumar</string>
     <string name="app_developer">Ведущий разработчик</string>
     <string name="website">Веб-сайт</string>
     <string name="collaborator_tboyke">T-Boyke</string>
@@ -90,5 +90,5 @@
     <string name="channel_release_warning">Следующим обновлением придёт релиз, а ночные сборки перестанут предлагаться.</string>
     <string name="channel_yes">Да</string>
     <string name="channel_no">Нет</string>
-    <string name="update_allow_unknown_apps">Разрешите Mochy установку из неизвестных источников в настройках, затем вернитесь и снова нажмите «Установить».</string>
+    <string name="update_allow_unknown_apps">Разрешите Sonora установку из неизвестных источников в настройках, затем вернитесь и снова нажмите «Установить».</string>
 </resources>

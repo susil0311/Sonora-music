@@ -35,7 +35,7 @@
     <string name="mobile_network_warning">Tải bản cập nhật qua mạng di động hoặc khi chuyển vùng có thể phát sinh thêm cước phí.</string>
     <string name="update_size">Dung lượng bản cập nhật: %1$s MB</string>
     <string name="check_internet_connection">Hãy kiểm tra kết nối internet và thử lại.</string>
-    <string name="mochy_music_version">mochy MUSIC phiên bản %1$s</string>
+    <string name="mochy_music_version">Sonora phiên bản %1$s</string>
     <string name="last_checked">Kiểm tra lần cuối: %1$s</string>
     <string name="install">Cài đặt</string>
     <string name="check_for_update">Kiểm tra cập nhật</string>
@@ -75,8 +75,8 @@
     <string name="new_update">Bản cập nhật mới</string>
     <string name="release_date_v">Phát hành ngày: %1$s</string>
     <string name="update_size_v">Dung lượng: %1$s MB</string>
-    <string name="mochy_music_title">mochy MUSIC</string>
-    <string name="developer_name">mochyDH P ASHOKAN</string>
+    <string name="mochy_music_title">Sonora</string>
+    <string name="developer_name">Susil Kumar</string>
     <string name="collaborator_tboyke">T-Boyke</string>
     <string name="channel_switch_to_nightly">Chuyển sang bản Nightly</string>
     <string name="channel_switch_to_release">Chuyển sang bản phát hành</string>
@@ -90,5 +90,5 @@
     <string name="channel_release_warning">Bạn sẽ nhận bản phát hành tiếp theo dưới dạng cập nhật, và bản nightly sẽ ngừng hiện ra.</string>
     <string name="channel_yes">Có</string>
     <string name="channel_no">Không</string>
-    <string name="update_allow_unknown_apps">Hãy cho phép Mochy cài ứng dụng không rõ nguồn gốc trong Cài đặt, rồi quay lại và nhấn Cài đặt tại đây lần nữa.</string>
+    <string name="update_allow_unknown_apps">Hãy cho phép Sonora cài ứng dụng không rõ nguồn gốc trong Cài đặt, rồi quay lại và nhấn Cài đặt tại đây lần nữa.</string>
 </resources>

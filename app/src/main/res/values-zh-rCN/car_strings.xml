@@ -32,7 +32,7 @@
     <string name="car_pair_code">配对码</string>
     <string name="car_pair_status">状态</string>
     <string name="car_pair_how">如何配对</string>
-    <string name="car_pair_steps">在另一部手机上打开 Mochy，前往“设置 › 设备集成 › 添加设备”，然后输入此配对码。两部手机需要连接同一 Wi-Fi。</string>
+    <string name="car_pair_steps">在另一部手机上打开 Sonora，前往“设置 › 设备集成 › 添加设备”，然后输入此配对码。两部手机需要连接同一 Wi-Fi。</string>
     <string name="car_pair_waiting">未连接。正在等待手机配对。</string>
     <string name="car_pair_connected">已连接到 %1$s</string>
     <plurals name="car_pair_connected_more">

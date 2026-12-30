@@ -145,7 +145,7 @@ void appendInfo(std::string& out, const std::string& key, const fx::PluginInfo& 
 
 }  // namespace
 
-#define FX(name) Java_com_mochyy_mochymusic_eq_mixer_MixerNative_##name
+#define FX(name) Java_moe_susil_sonora_eq_mixer_MixerNative_##name
 
 extern "C" {
 
