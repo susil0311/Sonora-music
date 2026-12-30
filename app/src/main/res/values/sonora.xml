@@ -24,4 +24,11 @@
     <string name="sonora_origin">Show playback source</string>
     <string name="sonora_together">Show Listen Together button</string>
     <string name="sonora_stats">Show stream statistics</string>
+    <string name="sonora_theme">Player theme</string>
+    <string name="sonora_theme_default">Default</string>
+    <string name="sonora_theme_default_desc">Extend the colours along the bottom of the cover</string>
+    <string name="sonora_theme_legacy">Legacy</string>
+    <string name="sonora_theme_legacy_desc">Drift through four colours from the artwork</string>
+    <string name="sonora_theme_simple">Simple</string>
+    <string name="sonora_theme_simple_desc">Blur the full cover behind the player</string>
 </resources>

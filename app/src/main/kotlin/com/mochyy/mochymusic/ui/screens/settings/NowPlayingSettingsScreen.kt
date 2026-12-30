@@ -56,6 +56,8 @@ import com.mochyy.mochymusic.ui.player.SoftLightSupported
 import com.mochyy.mochymusic.ui.player.forgetKeptCanvases
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.utils.hyperIslandProtocol
+import com.mochyy.mochymusic.constants.SonoraTheme
+import com.mochyy.mochymusic.constants.SonoraThemeKey
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
 import kotlinx.coroutines.launch
@@ -387,9 +389,23 @@ private fun sonoraToggle(
 @Composable
 private fun sonoraItems(): List<SettingsItem> {
     val (selected) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
+    val (theme, selectTheme) = rememberEnumPreference(SonoraThemeKey, SonoraTheme.DEFAULT)
+    val sheet = LocalZoomOutOverlayState.current
+    val themeTitle = stringResource(R.string.sonora_theme)
     val (fullWidth) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = true)
     return listOf(
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraPlayerKey, true, R.string.sonora_player, "SonoraPlayer", style = true),
+        SettingsItem(
+            title = { Text(themeTitle) },
+            highlightKey = "SonoraPlayerTheme",
+            isVisible = selected,
+            isSubOption = true,
+            descriptionText = stringResource(theme.title),
+            searchText = themeTitle + " " + SonoraTheme.entries.map { stringResource(it.title) }.joinToString(" "),
+            icon = painterResource(R.drawable.graphic_eq),
+            iconShape = CircleShape,
+            onClick = { sheet.showSonoraThemeSheet(theme, selectTheme) },
+        ),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraFullBleedKey, true, R.string.sonora_fullbleed, "SonoraFullBleedKey", parent = selected),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraPortraitKey, false, R.string.sonora_portrait, "SonoraPortraitKey", parent = selected && fullWidth),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraOriginKey, true, R.string.sonora_origin, "SonoraOriginKey", parent = selected),

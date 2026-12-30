@@ -391,6 +391,10 @@ private fun PlayerSheet(
     // the Turntable is the flagship around a record player, whatever cover the flagship is set to
     val isTurntable = playerStyle == com.mochyy.mochymusic.constants.PlayerStyle.TURNTABLE
     val popupMenu = com.mochyy.mochymusic.ui.component.LocalMenuState.current
+    val (sonoraTheme) = rememberEnumPreference(
+        com.mochyy.mochymusic.constants.SonoraThemeKey,
+        com.mochyy.mochymusic.constants.SonoraTheme.DEFAULT,
+    )
     val (sonoraStats) = rememberPreference(com.mochyy.mochymusic.constants.SonoraStatsKey, defaultValue = false)
     val (sonoraTogether) = rememberPreference(com.mochyy.mochymusic.constants.SonoraTogetherKey, defaultValue = true)
     val (sonoraPlayer) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
@@ -1089,9 +1093,11 @@ private fun PlayerSheet(
                     } else null,
                     onArtBoundsChanged = { rects.cover = it },
                     onVideoShowingChange = { videoShowing = it },
-                    ambient = if (sonoraLayout && sonoraReduceBlur) null else if (isFlagship || backgroundStyle == PlayerBackgroundStyle.AMBIENT) ambient else null,
+                    sonoraTheme = sonoraTheme.takeIf { sonoraLayout },
+                    reducedBlur = sonoraReduceBlur && sonoraLayout,
+                    ambient = if (!sonoraLayout && (isFlagship || backgroundStyle == PlayerBackgroundStyle.AMBIENT)) ambient else null,
                     meltExtension = with(density) { (-artOffset).toDp() },
-                    frostedCover = isFlagship && !(sonoraLayout && sonoraReduceBlur),
+                    frostedCover = isFlagship && !sonoraLayout,
                     coverStage = coverStage,
                     adaptiveCover = adaptiveCover,
                     coverDrop = coverDrop,
@@ -1246,7 +1252,9 @@ private fun PlayerSheet(
                     turntable = isTurntable,
                     coverStyle = sidewaysCoverStyle,
                     backgroundStyle = backgroundStyle,
-                    ambient = if (isFlagship || backgroundStyle == PlayerBackgroundStyle.AMBIENT) ambient else null,
+                    sonoraTheme = sonoraTheme.takeIf { sonoraLayout },
+                    reducedBlur = sonoraLayout && sonoraReduceBlur,
+                    ambient = if (!sonoraLayout && (isFlagship || backgroundStyle == PlayerBackgroundStyle.AMBIENT)) ambient else null,
                     pureBlack = pureBlack,
                     editMode = studioEngaged,
                     sheetShowing = sheetShowingState.value,

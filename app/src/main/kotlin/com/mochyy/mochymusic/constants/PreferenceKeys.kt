@@ -1578,6 +1578,13 @@ val FontCustomizerConfigKey = stringPreferencesKey("fontCustomizerConfig")
 // true = redesigned grid settings layout (default), false = classic list layout
 val SettingsGridViewKey = booleanPreferencesKey("settingsGridView")
 
+enum class SonoraTheme(@StringRes val title: Int, @StringRes val description: Int) {
+    DEFAULT(R.string.sonora_theme_default, R.string.sonora_theme_default_desc),
+    LEGACY(R.string.sonora_theme_legacy, R.string.sonora_theme_legacy_desc),
+    SIMPLE(R.string.sonora_theme_simple, R.string.sonora_theme_simple_desc),
+}
+
+val SonoraThemeKey = stringPreferencesKey("sonoraPlayerTheme")
 val SonoraTogetherKey = booleanPreferencesKey("sonoraTogether")
 val SonoraStatsKey = booleanPreferencesKey("sonoraStats")
 val SonoraHistoryKey = booleanPreferencesKey("SonoraQueueHistory")

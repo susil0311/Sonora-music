@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import com.mochyy.mochymusic.ui.player.SonoraBackdrop
+import com.mochyy.mochymusic.constants.SonoraTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -256,6 +258,8 @@ internal fun FlagshipLandscape(
     coverStyle: PlayerCoverStyle = PlayerCoverStyle.SQUARED,
     backgroundStyle: PlayerBackgroundStyle = PlayerBackgroundStyle.AMBIENT,
     ambient: AmbientColors? = null,
+    sonoraTheme: SonoraTheme? = null,
+    reducedBlur: Boolean = false,
     pureBlack: Boolean = false,
     editMode: Boolean = false,
     compactTransport: @Composable (Modifier) -> Unit = transport,
@@ -282,7 +286,7 @@ internal fun FlagshipLandscape(
         else -> CoverLook.SQUARE
     }
     val coverBlurAvailable = rememberCoverBlurAvailable()
-    val useCoverFrost = look == CoverLook.FULL && !onTv && coverBlurAvailable
+    val useCoverFrost = look == CoverLook.FULL && !onTv && coverBlurAvailable && !reducedBlur
     val seamGlass = remember { GlassState() }
 
     val handedToBar = animateFloatAsState(
@@ -344,8 +348,8 @@ internal fun FlagshipLandscape(
     val backdropRunning by remember(sheetShowing, editMode) {
         derivedStateOf { sheetShowing && !editMode && !appObscured.value }
     }
-    LaunchedEffect(backdropRunning) {
-        if (!backdropRunning) return@LaunchedEffect
+    LaunchedEffect(backdropRunning, sonoraTheme) {
+        if (!backdropRunning || sonoraTheme != null) return@LaunchedEffect
         var last = 0L
         while (isActive) {
             withInfiniteAnimationFrameNanos { now ->
@@ -387,7 +391,15 @@ internal fun FlagshipLandscape(
                 .fillMaxSize()
                 .then(if (useCoverFrost) Modifier.glassRoot(seamGlass, isActive = { sheetShowing }) else Modifier),
         ) {
-            LandscapeBackdrop(
+            if (sonoraTheme != null) {
+                SonoraBackdrop(
+                    url = track.thumbnailUrl,
+                    theme = if (sonoraTheme == SonoraTheme.LEGACY) sonoraTheme else SonoraTheme.SIMPLE,
+                    reduced = reducedBlur,
+                    seam = { 0f },
+                    panel = { 0f },
+                )
+            } else LandscapeBackdrop(
                 ambient = ambient,
                 backgroundStyle = backgroundStyle,
                 thumbnailUrl = track.thumbnailUrl,

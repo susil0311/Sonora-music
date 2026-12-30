@@ -95,6 +95,7 @@ import coil3.request.transformations
 import coil3.size.Precision
 import coil3.size.Size as CoilSize
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.constants.SonoraTheme
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.constants.ThumbnailCornerRadius
 import com.mochyy.mochymusic.extensions.togglePlayPause
@@ -538,6 +539,8 @@ fun MorphingCover(
     ambient: AmbientColors? = null,
     // the new flagship's cover frosts into the backdrop by itself, so nothing is mirrored under it
     frostedCover: Boolean = false,
+    sonoraTheme: SonoraTheme? = null,
+    reducedBlur: Boolean = false,
     meltExtension: Dp = 0.dp,
     // a module player draws its own cover, and the mini player's flies into it once that cover was seen in an open player
     moduleCover: Boolean = false,
@@ -561,7 +564,7 @@ fun MorphingCover(
     val isDiscStyle = coverStyle.isDisc && !alternateStyle
 
     // without blur the seam can't soften the edge to edge cover's bottom, so the cover fades its own bottom edge out instead
-    val coverBlur = rememberCoverBlurAvailable()
+    val coverBlur = rememberCoverBlurAvailable() && sonoraTheme == null
     // cover frost runs on android 10-11 via fallback gl blur, so gate glassRoot recording on glass blur availability rather than api 31 coverBlur
     val glassBlur = com.mochyy.mochymusic.ui.component.rememberGlassBlurAvailable()
     // the new flagship's sharp cover fades out at its bottom into a blurred copy of itself behind it
@@ -750,7 +753,8 @@ fun MorphingCover(
     // started and stopped from a flow, read as derived state in composition its flip recomposed all of this in the frist frames of every open, and the new flagship hides the backdrop under its cover
     val backdropHidden = frostedCover && coverBlur && coverStyle == PlayerCoverStyle.EDGE_TO_EDGE
     val appObscured = com.mochyy.mochymusic.LocalAppContentObscured.current
-    LaunchedEffect(editMode, alternateStyle, backdropHidden, fullness) {
+    LaunchedEffect(editMode, alternateStyle, backdropHidden, fullness, sonoraTheme) {
+        if (sonoraTheme != null) return@LaunchedEffect
         snapshotFlow {
             !alternateStyle && !editMode && !appObscured.value && progressProvider() > 0.02f && lyricsProgressProvider() < 0.6f &&
                 !(backdropHidden && progressProvider() >= 0.999f && lyricsProgressProvider() <= 0.001f && fullness() >= 1f)
@@ -890,6 +894,8 @@ fun MorphingCover(
         val backdropRectScratch = remember { FloatArray(4) }
 
         SheetBackdrop(
+            sonoraTheme = sonoraTheme,
+            reducedBlur = reducedBlur,
             progressProvider = progressProvider,
             endpointsPx = endpointsPx,
             trackInfo = trackInfo,
@@ -2387,6 +2393,8 @@ private fun SheetPillGlass(
 // the open player's backdrop growing with the sheet, solid over the pill's glass so the opening plyer is never see through
 @Composable
 private fun SheetBackdrop(
+    sonoraTheme: SonoraTheme?,
+    reducedBlur: Boolean,
     progressProvider: () -> Float,
     endpointsPx: MorphEndpointsPx,
     trackInfo: TrackInfo,
@@ -2442,7 +2450,16 @@ private fun SheetBackdrop(
             .background(containerColor)
     ) {
         // a song without art has no cover gradient, the crossfade would hold the last song's picture so it gets the plain surface
-        if (!alternateStyle && (trackInfo.thumbnailUrl != null || backgroundStyle != PlayerBackgroundStyle.COVER_GRADIENT)) {
+        if (!alternateStyle && sonoraTheme != null) {
+            val theme = if (maxWidth >= 700.dp && sonoraTheme == SonoraTheme.DEFAULT) SonoraTheme.SIMPLE else sonoraTheme
+            SonoraBackdrop(
+                url = trackInfo.thumbnailUrl,
+                theme = theme,
+                reduced = reducedBlur,
+                seam = { coverRect().let { it[1] + it[3] } },
+                panel = lyricsProgressProvider,
+            )
+        } else if (!alternateStyle && (trackInfo.thumbnailUrl != null || backgroundStyle != PlayerBackgroundStyle.COVER_GRADIENT)) {
             PlayerBackdropCrossfade(
                 trackInfo = trackInfo,
                 backgroundStyle = backgroundStyle,
