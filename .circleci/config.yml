@@ -1,0 +1,75 @@
+version: 2.1
+
+parameters:
+  build_release:
+    type: boolean
+    default: false
+
+jobs:
+  release:
+    machine:
+      image: android:2026.12.1
+    resource_class: large
+    steps:
+      - checkout
+      - run:
+          name: Prepare Java 21 and Android SDK
+          command: |
+            set -euo pipefail
+            if ! java -version 2>&1 | grep -Eq 'version "21([.]|")'; then
+              sudo apt-get update
+              sudo apt-get install -y openjdk-21-jdk-headless
+              export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+              export PATH="$JAVA_HOME/bin:$PATH"
+              printf 'export JAVA_HOME=%q\nexport PATH="$JAVA_HOME/bin:$PATH"\n' "$JAVA_HOME" >> "$BASH_ENV"
+            fi
+            java -version
+            sdk_root="$ANDROID_HOME"
+            sdkmanager_bin="$(command -v sdkmanager || true)"
+            if [[ -z "$sdkmanager_bin" ]]; then
+              sdkmanager_bin="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+            fi
+            test -x "$sdkmanager_bin"
+            (set +o pipefail; yes | "$sdkmanager_bin" --sdk_root="$sdk_root" --licenses >/dev/null)
+            "$sdkmanager_bin" --sdk_root="$sdk_root" --install \
+              "platforms;android-37" "build-tools;36.0.0" \
+              "ndk;27.0.12077973" "cmake;3.22.1"
+      - run:
+          name: Build and verify signed universal FOSS APK
+          no_output_timeout: 30m
+          command: |
+            set -euo pipefail
+            # These variables are configured in CircleCI, never in the repository.
+            export STORE_PASSWORD="${KEYSTORE_PASSWORD:-${STORE_PASSWORD:-}}"
+            RELEASE_STORE="${KEYSTORE_BASE64:-${RELEASE_KEYSTORE_BASE64:-}}"
+            for name in RELEASE_STORE STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+              if [[ -z "${!name:-}" ]]; then
+                echo "Missing signing configuration: $name" >&2
+                exit 1
+              fi
+            done
+            umask 077
+            mkdir -p app/keystore
+            trap 'rm -f app/keystore/release.keystore' EXIT
+            printf '%s' "$RELEASE_STORE" | base64 --decode > app/keystore/release.keystore
+            unset RELEASE_STORE KEYSTORE_BASE64 RELEASE_KEYSTORE_BASE64
+            test -s app/keystore/release.keystore
+            ./gradlew :app:assembleUniversalFossRelease --no-daemon --no-configuration-cache --console=plain
+            apk=(app/build/outputs/apk/universalFoss/release/*.apk)
+            [[ ${#apk[@]} == 1 && -s "${apk[0]}" ]]
+            signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+            "$signer" verify "${apk[0]}"
+            mkdir -p release-artifacts
+            cp "${apk[0]}" release-artifacts/Sonora-universal-release.apk
+      - store_artifacts:
+          path: release-artifacts/Sonora-universal-release.apk
+          destination: Sonora-universal-release.apk
+
+workflows:
+  signed-release:
+    when:
+      and:
+        - << pipeline.parameters.build_release >>
+        - equal: [feat/sonora-mochy, << pipeline.git.branch >>]
+    jobs:
+      - release
