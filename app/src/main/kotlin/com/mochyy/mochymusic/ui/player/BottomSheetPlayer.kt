@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.media3.common.Player
 import com.mochyy.mochymusic.constants.PlayerHorizontalPadding
+import com.mochyy.mochymusic.ui.screens.together.showListenTogetherSheet
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -389,6 +390,9 @@ private fun PlayerSheet(
     }
     // the Turntable is the flagship around a record player, whatever cover the flagship is set to
     val isTurntable = playerStyle == com.mochyy.mochymusic.constants.PlayerStyle.TURNTABLE
+    val popupMenu = com.mochyy.mochymusic.ui.component.LocalMenuState.current
+    val (sonoraStats) = rememberPreference(com.mochyy.mochymusic.constants.SonoraStatsKey, defaultValue = false)
+    val (sonoraTogether) = rememberPreference(com.mochyy.mochymusic.constants.SonoraTogetherKey, defaultValue = true)
     val (sonoraPlayer) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
     val (sonoraLyricsPage) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
     val sonoraLayout = sonoraPlayer && playerStyle == PlayerStyle.FLAGSHIP && !onTv
@@ -411,7 +415,7 @@ private fun PlayerSheet(
     val sidewaysCoverStyle = if (adaptiveCover && shownCoverStyle == PlayerCoverStyle.EDGE_TO_EDGE) PlayerCoverStyle.SQUARED else shownCoverStyle
     val controlsDrawShift = when {
         shownCoverStyle != PlayerCoverStyle.EDGE_TO_EDGE -> 0.dp
-        sonoraLayout -> 18.dp
+        sonoraLayout -> 0.dp
         else -> ControlsDrawShift
     }
     // the flagship: its own buttons and bottom bar, the cover frosting into moving colours
@@ -1085,7 +1089,8 @@ private fun PlayerSheet(
                     } else null,
                     onArtBoundsChanged = { rects.cover = it },
                     onVideoShowingChange = { videoShowing = it },
-                    ambient = if (isFlagship || backgroundStyle == PlayerBackgroundStyle.AMBIENT) ambient else null,
+                    ambient = if (sonoraLayout && sonoraReduceBlur) null else if (isFlagship || backgroundStyle == PlayerBackgroundStyle.AMBIENT) ambient else null,
+                    meltExtension = with(density) { (-artOffset).toDp() },
                     frostedCover = isFlagship && !(sonoraLayout && sonoraReduceBlur),
                     coverStage = coverStage,
                     adaptiveCover = adaptiveCover,
@@ -1518,9 +1523,9 @@ private fun PlayerSheet(
             if ((showVolumeBar || barLiftedState.value) && deckMountedState.value) {
                 val volumeBarModifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .widthIn(max = 600.dp)
+                    .widthIn(max = if (sonoraLayout) SonoraPlayerWidth else 600.dp)
                     .padding(bottom = flagshipBarFootprint() - FlagshipBarHeight)
-                    .padding(horizontal = 26.dp)
+                    .padding(horizontal = if (sonoraLayout) SonoraGutter else 26.dp)
                     .onGloballyPositioned { if (state.isExpanded) rects.bottomBar = it.boundsInRoot() }
                     .studioAnchor(studioAnchors) { it.volumeBar }
                     .studioBarLayer(studioParts) { it.volumeBar }
@@ -1534,14 +1539,19 @@ private fun PlayerSheet(
                 FlagshipBottomBar(
                     progressProvider = progressProvider,
                     isActive = ::menuActionActive,
-                    onAction = onMenuAction,
+                    onAction = { action ->
+                        val selected = when (action) {
+                            com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.LYRICS -> PlayerPage.LYRICS
+                            com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.QUEUE -> PlayerPage.QUEUE
+                            else -> null
+                        }
+                        if (sonoraLayout && selected == transition.page) transition.close() else onMenuAction(action)
+                    },
                     sonora = sonoraLayout,
                     showVolume = sonoraVolume,
                     showDevice = sonoraDevice,
-                    onArtist = {
-                        val artist = playerConnection.mediaMetadata.value?.artists?.firstOrNull()?.id
-                        if (!artist.isNullOrBlank()) styleActions.onOpenArtist(artist) else showSongDetails = true
-                    },
+                    showTogether = sonoraTogether,
+                    onTogether = { popupMenu.showListenTogetherSheet(false, navController) },
                     // the page grows out of the button that was tapped, not out of a card that isn't there
                     onPageFrom = { morph.cardRect = it },
                     pages = transition,
@@ -1552,33 +1562,37 @@ private fun PlayerSheet(
 
             // the transport row sits centred betwen the seek bar and the card, measured against where the bar is drawn and reading the nav bar only when there's no card, or it recomposed the whole player through the bar's hide animation
             val belowControls = when {
-                sonoraLayout -> flagshipBarFootprint() - FlagshipBarHeight + 48.dp +
-                    (if (sonoraVolume) 28.dp else 0.dp) + (if (sonoraDevice) 24.dp else 0.dp)
+                sonoraLayout -> flagshipBarFootprint() - FlagshipBarHeight + SonoraActionHeight +
+                    (if (sonoraVolume) SonoraVolumeHeight + SonoraVolumeGap else 0.dp) +
+                    (if (sonoraDevice) SonoraDeviceHeight else 0.dp)
                 showVolumeBar -> flagshipBarFootprint()
                 showPlayerBottomCard -> PlayerDeckHeight
                 else -> WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 8.dp
             }
-            val transportGap = if (sonoraLayout) (screenHeight * 0.045f).coerceIn(4.dp, 36.dp) else (screenHeight * 0.19f - 37.dp - belowControls + TransportGapAboveRow + controlsDrawShift) / 2f
+            val transportGap = if (sonoraLayout) 0.dp else (screenHeight * 0.19f - 37.dp - belowControls + TransportGapAboveRow + controlsDrawShift) / 2f
             // What's left of the gap above once the bar's own lift and the draw shift are counted.
             val transportSpacer = (transportGap - SeekBarLift - controlsDrawShift).coerceAtLeast(0.dp)
             // the buttons sit halfway between the seek bar and the bottom part: once the spacer above runs out they'd sit low, so they're lifted by half the difference
             val gapAboveButtons = transportSpacer + SeekBarLift + controlsDrawShift
             val gapBelowButtons = transportGap.coerceAtLeast(0.dp)
-            val buttonsLift = (gapAboveButtons - gapBelowButtons) / 2f
+            val buttonsLift = if (sonoraLayout) 0.dp else (gapAboveButtons - gapBelowButtons) / 2f
             // how far the editor's hold may move the controls, and pull the card taller
             androidx.compose.runtime.SideEffect {
                 layoutTweaks.setLimits(
-                    roomAboveBar = (gapAboveButtons + gapBelowButtons) / 2f,
+                    roomAboveBar = if (sonoraLayout) 10.dp else (gapAboveButtons + gapBelowButtons) / 2f,
                     screenHeightPx = with(density) { screenHeight.toPx() },
                     density = density,
                     controlsMovable = !isTurntable,
                     cardGrowable = showDeck && !isTurntable,
                 )
             }
-            Column(
+            PlayerControlStack(
+                sonora = sonoraLayout,
+                volumeVisible = sonoraVolume,
+                mochySpacer = transportSpacer,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .widthIn(max = 600.dp)
+                    .widthIn(max = if (sonoraLayout) SonoraPlayerWidth else 600.dp)
                     .fillMaxWidth()
                     .padding(bottom = belowControls + transportGap.coerceAtLeast(0.dp))
                     // where the editor's hold put them; only placed, so a drag never recomposes
@@ -1602,8 +1616,8 @@ private fun PlayerSheet(
                             right = bounds.right,
                             bottom = bounds.bottom,
                         )
-                    }
-            ) {
+                    },
+                details = {
                 Column(modifier = Modifier.offset(y = -controlsDrawShift)) {
                     Spacer(modifier = Modifier.height(20.dp))
 
@@ -1808,15 +1822,9 @@ private fun PlayerSheet(
                     }
                     }
 
-                    if (sonoraLayout && sonoraPreview && !studioEngaged && sheetShowingState.value) {
-                        SonoraPreview(
-                            visible = { lyricsProgressState.value <= 0f && queuePageProgressState.value <= 0f },
-                            open = { transition.open(PlayerPage.LYRICS) },
-                        )
-                    }
                     Column(
                         modifier = Modifier
-                            .offset(y = -SeekBarLift)
+                            .offset(y = if (sonoraLayout) 0.dp else -SeekBarLift)
                             .onGloballyPositioned { coords ->
                                 if (!state.isExpanded || controlsHiddenState.value > 0.001f) return@onGloballyPositioned
                                 val rootHeight = coords.findRootCoordinates().size.height
@@ -1828,24 +1836,38 @@ private fun PlayerSheet(
                                     lyricsBottomInset = inset
                                 }
                             }
-                            .studioAnchor(studioAnchors) { it.slider }
-                            .studioMiddleLayer(studioParts) { it.slider }
                     ) {
-                        com.mochyy.mochymusic.ui.utils.OwnScope {
-                        PlayerProgressSlider(
-                            remainingOverride = if (sonoraLayout) sonoraRemaining else null,
-                            active = sheetShowingState.value,
-                            onSeekBarPlaced = { if (!studio.editing) studioAnchors.capture(studioAnchors.seekBar, it) },
-                            onEndTimePlaced = { if (!studio.editing) studioAnchors.capture(studioAnchors.endTime, it) },
-                            seekBarModifier = Modifier.studioPiece(studioPieces, com.mochyy.mochymusic.ui.player.studio.StudioPieces.SEEK_BAR),
-                            endTimeModifier = Modifier.studioPiece(studioPieces, com.mochyy.mochymusic.ui.player.studio.StudioPieces.END_TIME),
-                        )
+                        if (sonoraLayout && !studioEngaged && sheetShowingState.value &&
+                            (sonoraPreview || showLyricsState.value)
+                        ) {
+                            SonoraPreview(
+                                lyricsOpen = showLyricsState.value,
+                                open = { transition.open(PlayerPage.LYRICS) },
+                                changeSource = { showLyricsSource = true },
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .studioAnchor(studioAnchors) { it.slider }
+                                .studioMiddleLayer(studioParts) { it.slider }
+                        ) {
+                            com.mochyy.mochymusic.ui.utils.OwnScope {
+                            PlayerProgressSlider(
+                                remainingOverride = if (sonoraLayout) sonoraRemaining else null,
+                                horizontalPadding = if (sonoraLayout) SonoraGutter else PlayerHorizontalPadding,
+                                active = sheetShowingState.value,
+                                onSeekBarPlaced = { if (!studio.editing) studioAnchors.capture(studioAnchors.seekBar, it) },
+                                onEndTimePlaced = { if (!studio.editing) studioAnchors.capture(studioAnchors.endTime, it) },
+                                seekBarModifier = Modifier.studioPiece(studioPieces, com.mochyy.mochymusic.ui.player.studio.StudioPieces.SEEK_BAR),
+                                endTimeModifier = Modifier.studioPiece(studioPieces, com.mochyy.mochymusic.ui.player.studio.StudioPieces.END_TIME),
+                            )
+                            }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(transportSpacer))
-
+                },
+            ) {
                 val transportModifier = Modifier
                     // the editor moves the seek bar; the buttons follow it halfway, and meet a taller card halfway, so they stay in the middle
                     .offset {
@@ -1903,12 +1925,15 @@ private fun PlayerSheet(
             // a module's own sheet, asked for from the other menu, opens over the flagship too
             com.mochyy.mochymusic.ui.player.styles.ModuleSheetHost(styleActions, playerOpen = { state.isExpanded })
 
-            if (sonoraLayout && sonoraOrigin && !studioEngaged && transition.page == PlayerPage.NONE && state.isExpanded) {
-                SonoraOrigin(
+            if (sonoraLayout && !studioEngaged && transition.page == PlayerPage.NONE && state.isExpanded) {
+                Column(
                     modifier = Modifier.align(Alignment.TopCenter)
                         .padding(top = statusBarTopInset + if (sonoraHandle) 18.dp else 4.dp),
-                    open = { transition.open(PlayerPage.QUEUE) },
-                )
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (sonoraOrigin) SonoraOrigin(Modifier) { transition.open(PlayerPage.QUEUE) }
+                    if (sonoraStats) SonoraStreamStats { showStreamInfo = true }
+                }
             }
             // over everything on the player, pages included; a tv closes it with the back button instead
             if (!onTv && (!sonoraLayout || sonoraHandle)) PlayerHandle(

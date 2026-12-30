@@ -70,6 +70,7 @@ import com.mochyy.mochymusic.ui.component.RemoteFocus
 private const val DesignWidth = 1172f
 
 // where each button's centre sits across the row, as in the design
+private val SonoraCentres = floatArrayOf(0.205f, 0.5f, 0.795f)
 private val ThreeCentres = floatArrayOf(0.215f, 0.5f, 0.785f)
 private val TenCentres = floatArrayOf(0.1485f, 0.2981f, 0.5f, 0.7019f, 0.8507f)
 
@@ -131,13 +132,13 @@ fun FlagshipTransportRow(
         if (flight != null && layout != FlagshipTransportLayout.THREE) FlightLanding(flight, shapes, unit, circle)
         when (layout) {
             FlagshipTransportLayout.THREE -> {
-                val playTouch = if (sonora) minOf(if (compact) 60.dp else 72.dp, maxWidth * 0.31f) else threeTouch
+                val playTouch = if (sonora) minOf(if (compact) 76.dp else 92.dp, maxWidth * 0.31f) else threeTouch
                 val playUnit = if (sonora) minOf(playTouch * 0.82f, if (compact) 34.dp else 38.dp) /
                     maxOf(shapes.playSize.height, shapes.playSize.width, 1f) else unit
                 val skipUnit = if (sonora) minOf(threeTouch * 0.8f, if (compact) 40.dp else 45.dp) /
                     shapes.pairWidth else unit
                 if (flight != null) FlightLanding(flight, shapes, playUnit, circle, skipUnit)
-                SlotRow(ThreeCentres) {
+                SlotRow(if (sonora) SonoraCentres else ThreeCentres) {
                     SkipButton(
                         shapes = shapes, unit = skipUnit, backwards = true, flight = flight,
                         enabled = transportState.canSkipPrevious,

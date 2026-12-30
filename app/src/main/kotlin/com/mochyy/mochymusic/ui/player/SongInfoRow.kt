@@ -119,7 +119,7 @@ fun SongInfoRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = PlayerHorizontalPadding)
+            .padding(horizontal = if (sonora) SonoraGutter else PlayerHorizontalPadding)
     ) {
         Column(
             modifier = Modifier

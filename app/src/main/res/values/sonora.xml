@@ -22,4 +22,6 @@
     <string name="sonora_reduceblur">Reduce artwork blur</string>
     <string name="sonora_portrait">Extend artwork vertically</string>
     <string name="sonora_origin">Show playback source</string>
+    <string name="sonora_together">Show Listen Together button</string>
+    <string name="sonora_stats">Show stream statistics</string>
 </resources>

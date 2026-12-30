@@ -1578,6 +1578,8 @@ val FontCustomizerConfigKey = stringPreferencesKey("fontCustomizerConfig")
 // true = redesigned grid settings layout (default), false = classic list layout
 val SettingsGridViewKey = booleanPreferencesKey("settingsGridView")
 
+val SonoraTogetherKey = booleanPreferencesKey("sonoraTogether")
+val SonoraStatsKey = booleanPreferencesKey("sonoraStats")
 val SonoraHistoryKey = booleanPreferencesKey("SonoraQueueHistory")
 val SonoraPlayerKey = booleanPreferencesKey("SonoraPlayer")
 

@@ -538,6 +538,7 @@ fun MorphingCover(
     ambient: AmbientColors? = null,
     // the new flagship's cover frosts into the backdrop by itself, so nothing is mirrored under it
     frostedCover: Boolean = false,
+    meltExtension: Dp = 0.dp,
     // a module player draws its own cover, and the mini player's flies into it once that cover was seen in an open player
     moduleCover: Boolean = false,
     // set when that module's own cover does the flying, this one is then only the closed mini player's
@@ -1509,6 +1510,7 @@ fun MorphingCover(
             CoverMelt(
                 carousel = carousel,
                 playingUrl = trackInfo.thumbnailUrl,
+                bottomExtension = meltExtension,
                 live = ambient,
                 maxHeight = maxHeight,
                 alpha = { reflectionFade(progressProvider(), lyricsProgressProvider()) * edges() },

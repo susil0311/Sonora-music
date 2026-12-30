@@ -11,6 +11,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.util.lerp
 import com.mochyy.mochymusic.ui.player.CarouselPictures
@@ -56,6 +57,7 @@ fun CoverMelt(
     playingUrl: String?,
     live: AmbientColors,
     maxHeight: Dp,
+    bottomExtension: Dp = 0.dp,
     alpha: () -> Float,
     // how far the controls (and with them the cover's bottom) were moved, px down; read while placing only
     offsetProvider: () -> Float = { 0f },
@@ -67,7 +69,7 @@ fun CoverMelt(
         fallbackUrl = playingUrl,
         modifier = modifier
             .fillMaxWidth()
-            .height(maxHeight * (1f - MeltTop))
+            .height(maxHeight * (1f - MeltTop) + bottomExtension)
             .offset { IntOffset(0, (maxHeight.toPx() * MeltTop + offsetProvider()).roundToInt()) },
     ) { url, _ ->
         // a flat colour has nothing to shift for depth, so it keeps the page's own place

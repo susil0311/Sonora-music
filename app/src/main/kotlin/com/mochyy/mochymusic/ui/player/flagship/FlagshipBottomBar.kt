@@ -70,6 +70,10 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import com.mochyy.mochymusic.ui.player.SonoraActionHeight
+import com.mochyy.mochymusic.ui.player.SonoraDeviceHeight
+import com.mochyy.mochymusic.ui.player.SonoraVolumeHeight
+import com.mochyy.mochymusic.ui.player.SonoraVolumeGap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -82,6 +86,7 @@ import com.mochyy.mochymusic.ui.motion.curved
 import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.player.rememberBottomBarRide
 import com.mochyy.mochymusic.ui.player.ridesUp
+import com.mochyy.mochymusic.ui.player.PlayerPage
 import com.mochyy.mochymusic.ui.player.PlayerPageTransition
 import com.mochyy.mochymusic.ui.player.rememberMusicVolume
 import com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction
@@ -152,7 +157,8 @@ internal fun FlagshipBottomBar(
     sonora: Boolean = false,
     showVolume: Boolean = true,
     showDevice: Boolean = true,
-    onArtist: () -> Unit = {},
+    showTogether: Boolean = true,
+    onTogether: () -> Unit = {},
 ) {
     if (LocalPlayerConnection.current == null) return
     val ride = rememberBottomBarRide(progressProvider)
@@ -165,24 +171,33 @@ internal fun FlagshipBottomBar(
             modifier.ridesUp(ride).fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (showVolume) AppleVolume(listening = !preview && ride.awake)
+            if (showVolume) {
+                AppleVolume(listening = !preview && ride.awake, height = SonoraVolumeHeight)
+                Spacer(Modifier.height(SonoraVolumeGap))
+            }
             Row(
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().height(SonoraActionHeight),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                SonoraButton(R.drawable.sonora_lyrics_quote, R.string.ps_action_lyrics) { onAction(PlayerMenuAction.LYRICS) }
+                SonoraButton(
+                    R.drawable.sonora_lyrics_quote, R.string.ps_action_lyrics,
+                    iconSize = 26.dp, selected = pages?.page == PlayerPage.LYRICS,
+                ) { onAction(PlayerMenuAction.LYRICS) }
                 Row(
                     Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SonoraButton(R.drawable.sonora_airplay, R.string.flagship_output_change, 64.dp, 19.5.dp) { onAction(PlayerMenuAction.OUTPUT) }
-                    Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(alpha = 0.24f)))
-                    SonoraButton(R.drawable.sonora_person, R.string.artist, 64.dp, 22.dp, onArtist)
+                    if (showTogether) {
+                        Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(alpha = 0.24f)))
+                        SonoraButton(R.drawable.sonora_person, R.string.social_listen_together, 64.dp, 22.dp, action = onTogether)
+                    }
                 }
                 SonoraButton(
                     if (infinite) R.drawable.sonora_queue_infinite else R.drawable.sonora_queue,
                     R.string.ps_action_queue,
+                    iconSize = 26.dp, selected = pages?.page == PlayerPage.QUEUE,
                 ) { onAction(PlayerMenuAction.QUEUE) }
             }
             if (showDevice) OutputPill(onClick = { onAction(PlayerMenuAction.OUTPUT) }, labelOnly = true)
@@ -219,7 +234,7 @@ internal fun FlagshipBottomBar(
 
 // the volume the way the iphone does it: a thin line that swells under the finger, stretches past its ends and springs back
 @Composable
-private fun AppleVolume(listening: Boolean) {
+private fun AppleVolume(listening: Boolean, height: Dp = VolumeRowHeight) {
     val volume = rememberMusicVolume(listening)
     val scope = rememberCoroutineScope()
     // read while drawing only, so a drag redraws the line at the screen's own rate and recomposes nothing
@@ -242,7 +257,7 @@ private fun AppleVolume(listening: Boolean) {
     Spacer(
         modifier = Modifier
             .fillMaxWidth()
-            .height(VolumeRowHeight)
+            .height(height)
             .pointerInput(volume) {
                 val reach = StretchMax.toPx()
                 awaitEachGesture {
@@ -347,12 +362,16 @@ private fun SonoraButton(
     description: Int,
     width: Dp = 48.dp,
     iconSize: Dp = 24.dp,
+    selected: Boolean = false,
     action: () -> Unit,
 ) {
     Box(
         Modifier.size(width, 48.dp).clip(RoundedCornerShape(50)).clickable(onClick = action),
         contentAlignment = Alignment.Center,
     ) {
+        if (selected) {
+            Spacer(Modifier.size(35.dp).clip(RoundedCornerShape(7.dp)).background(Color.White.copy(alpha = 0.22f)))
+        }
         Icon(painterResource(icon), stringResource(description), tint = Color.White, modifier = Modifier.size(iconSize))
     }
 }
@@ -374,7 +393,7 @@ private fun OutputPill(onClick: () -> Unit, modifier: Modifier = Modifier, label
         else -> stringResource(active.kind.labelRes())
     }
     if (labelOnly) {
-        Box(Modifier.height(24.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Box(Modifier.height(SonoraDeviceHeight).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
             Text(label, fontSize = 12.sp, color = Color.White.copy(alpha = 0.72f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
