@@ -86,18 +86,22 @@ internal fun SonoraStreamStats(open: () -> Unit) {
     key(id) {
         val facts by remember(connection, id) { connection.streamFacts(id) }.collectAsState(initial = null)
         val format by connection.currentFormat.collectAsState()
-        val stream = facts ?: return@key
-        val label = stream.describe(format?.takeIf { it.id == id && !stream.fromModule }) ?: return@key
-        Text(
-            text = label,
-            color = Color.White,
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = androidx.compose.ui.text.TextStyle(
-                shadow = androidx.compose.ui.graphics.Shadow(color = Color.Black, blurRadius = 8f),
-            ),
-            modifier = Modifier.clickable(onClick = open).padding(horizontal = 12.dp, vertical = 6.dp),
-        )
+        val stream = facts
+        if (stream != null) {
+            val label = stream.describe(format?.takeIf { it.id == id && !stream.fromModule })
+            if (label != null) {
+                Text(
+                    text = label,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = androidx.compose.ui.text.TextStyle(
+                        shadow = androidx.compose.ui.graphics.Shadow(color = Color.Black, blurRadius = 8f),
+                    ),
+                    modifier = Modifier.clickable(onClick = open).padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
     }
 }
