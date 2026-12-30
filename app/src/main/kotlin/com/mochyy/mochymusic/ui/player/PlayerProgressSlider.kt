@@ -85,6 +85,7 @@ import kotlin.math.exp
 
 @Composable
 fun PlayerProgressSlider(
+    remainingOverride: Boolean? = null,
     modifier: Modifier = Modifier,
     // whether the bar is on screen, the player stays composed while collapsed and this used to follow the playback position 15 times a second all the same, recomposing the slider and asking for a new frame behind whatever screen was open, while inactive it holds the last position and does nothing
     active: Boolean = true,
@@ -100,10 +101,15 @@ fun PlayerProgressSlider(
     val playerConnection = LocalPlayerConnection.current ?: return
     val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val lastScrubBucket = remember { intArrayOf(Int.MIN_VALUE) }
-    val endTimestamp by com.mochyy.mochymusic.utils.rememberEnumPreference(
+    val savedTimestamp by com.mochyy.mochymusic.utils.rememberEnumPreference(
         com.mochyy.mochymusic.constants.PlayerEndTimestampKey,
         com.mochyy.mochymusic.constants.PlayerEndTimestamp.END_TIME,
     )
+    val endTimestamp = when (remainingOverride) {
+        true -> com.mochyy.mochymusic.constants.PlayerEndTimestamp.TIME_LEFT
+        false -> com.mochyy.mochymusic.constants.PlayerEndTimestamp.END_TIME
+        null -> savedTimestamp
+    }
     val progressFlow = playerConnection.uiState.progressState
     // only the bar and the time texts read the position, so a tick redraws them and not the whole slider
     val progress = remember { mutableStateOf(progressFlow.value) }

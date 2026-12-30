@@ -32,7 +32,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +71,8 @@ import com.mochyy.mochymusic.ui.component.RemoteFocus
 
 @Composable
 fun SongInfoRow(
+    sonora: Boolean = false,
+    sonoraBadge: Boolean = false,
     modifier: Modifier = Modifier,
     // read by the chevron alone, so opening its menu doesn't recompose this row or the player around it
     isExpandMenuOpen: () -> Boolean = { false },
@@ -110,7 +111,8 @@ fun SongInfoRow(
     // the player's row of songs: the title rides it with the cover
     val carousel = LocalSongCarousel.current
 
-    val (showFormatBadge) = rememberPreference(ShowFormatBadgeKey, defaultValue = true)
+    val (savedFormatBadge) = rememberPreference(ShowFormatBadgeKey, defaultValue = true)
+    val showFormatBadge = if (sonora) sonoraBadge else savedFormatBadge
     val (showSampleRate) = rememberPreference(ShowFormatSampleRateKey, defaultValue = true)
 
     Row(
@@ -211,9 +213,11 @@ fun SongInfoRow(
             if (sideAction == com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.LIKE) {
                 val likeHaptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
                 PressScaleActionButton(
-                    icon = if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
+                    icon = if (sonora) {
+                        if (trackInfo.liked) R.drawable.ic_np_star_filled else R.drawable.ic_np_star
+                    } else if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
                     tint = if (trackInfo.liked) Color.White else Color.White.copy(alpha = 0.85f),
-                    containerColor = if (trackInfo.liked) ButtonLit else ButtonFill,
+                    containerColor = if (sonora) Color.Transparent else if (trackInfo.liked) ButtonLit else ButtonFill,
                     onClick = {
                         likeHaptics.play(if (trackInfo.liked) com.mochyy.mochymusic.ui.component.HapticCue.UNLIKE else com.mochyy.mochymusic.ui.component.HapticCue.LIKE)
                         if (likeBurst != null) {
@@ -236,6 +240,7 @@ fun SongInfoRow(
                 )
             }
             RowChevron(
+                sonora = sonora,
                 open = isExpandMenuOpen,
                 hidden = hideChevron,
                 onClick = onToggleExpandMenu,
@@ -306,7 +311,7 @@ internal fun SongInfoStill(
 
 // the chevron on its own, so its menu opening and its colour fade recompose this button and nothing around it
 @Composable
-private fun RowChevron(open: () -> Boolean, hidden: () -> Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun RowChevron(sonora: Boolean, open: () -> Boolean, hidden: () -> Boolean, onClick: () -> Unit, modifier: Modifier) {
     val isOpen = open()
     val arrowRotation by animateFloatAsState(
         targetValue = if (isOpen) 180f else 0f,
@@ -329,9 +334,9 @@ private fun RowChevron(open: () -> Boolean, hidden: () -> Boolean, onClick: () -
         animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
     )
     PressScaleActionButton(
-        icon = R.drawable.expand_less,
+        icon = if (sonora) R.drawable.more_horiz else R.drawable.expand_less,
         tint = chevronTint,
-        containerColor = chevronBgColor,
+        containerColor = if (sonora) Color.Transparent else chevronBgColor,
         onClick = onClick,
         hasShadow = false,
         modifier = modifier.graphicsLayer {

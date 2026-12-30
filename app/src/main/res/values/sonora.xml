@@ -11,4 +11,15 @@
     <string name="signature_configured">Configured</string>
     <string name="signature_clear">Remove server</string>
     <string name="signature_error">Could not securely save this HTTPS URL.</string>
+    <string name="sonora_fullbleed">Full-width artwork</string>
+    <string name="sonora_preview">Synced lyric preview</string>
+    <string name="sonora_volume">Show volume slider</string>
+    <string name="sonora_handle">Show player handle</string>
+    <string name="sonora_status">Hide status bar</string>
+    <string name="sonora_badge">Show audio quality badge</string>
+    <string name="sonora_device">Show output device name</string>
+    <string name="sonora_remaining">Show remaining time</string>
+    <string name="sonora_reduceblur">Reduce artwork blur</string>
+    <string name="sonora_portrait">Extend artwork vertically</string>
+    <string name="sonora_origin">Show playback source</string>
 </resources>

@@ -364,44 +364,45 @@ private fun relatedItems(navController: NavController): List<SettingsItem> {
 }
 
 @Composable
-private fun sonoraItems(): List<SettingsItem> = listOf(
-    rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true).let { (enabled, change) ->
-        switchItem(
-            key = "SonoraPlayer",
-            title = stringResource(R.string.sonora_player),
-            icon = painterResource(R.drawable.graphic_eq),
-            checked = enabled,
-            onCheckedChange = change,
-            description = if (enabled) "Sonora" else "Mochy",
-        )
-    },
-    rememberPreference(com.mochyy.mochymusic.constants.SonoraHistoryKey, defaultValue = false).let { (enabled, change) ->
-        switchItem(
-            key = "SonoraQueueHistory",
-            title = stringResource(R.string.sonora_history),
-            icon = painterResource(R.drawable.graphic_eq),
-            checked = enabled,
-            onCheckedChange = change,
-        )
-    },
-    rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true).let { (enabled, change) ->
-        switchItem(
-            key = "SonoraLyrics",
-            title = stringResource(R.string.sonora_lyrics),
-            icon = painterResource(R.drawable.graphic_eq),
-            checked = enabled,
-            onCheckedChange = change,
-            description = if (enabled) "Sonora" else "Mochy",
-        )
-    },
-    rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true).let { (enabled, change) ->
-        switchItem(
-            key = "SonoraMotion",
-            title = stringResource(R.string.sonora_motion),
-            icon = painterResource(R.drawable.graphic_eq),
-            checked = enabled,
-            onCheckedChange = change,
-            description = if (enabled) "Sonora" else "Mochy",
-        )
-    },
-)
+private fun sonoraToggle(
+    preference: androidx.datastore.preferences.core.Preferences.Key<Boolean>,
+    defaultValue: Boolean,
+    label: Int,
+    searchKey: String,
+    style: Boolean = false,
+    parent: Boolean? = null,
+): SettingsItem {
+    val (checked, change) = rememberPreference(preference, defaultValue = defaultValue)
+    return switchItem(
+        key = searchKey,
+        title = stringResource(label),
+        icon = painterResource(R.drawable.graphic_eq),
+        checked = checked,
+        onCheckedChange = change,
+        subOptionOf = parent,
+        description = if (!style) null else if (checked) "Sonora" else "Mochy",
+    )
+}
+
+@Composable
+private fun sonoraItems(): List<SettingsItem> {
+    val (selected) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
+    val (fullWidth) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = true)
+    return listOf(
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraPlayerKey, true, R.string.sonora_player, "SonoraPlayer", style = true),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraFullBleedKey, true, R.string.sonora_fullbleed, "SonoraFullBleedKey", parent = selected),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraPortraitKey, false, R.string.sonora_portrait, "SonoraPortraitKey", parent = selected && fullWidth),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraOriginKey, true, R.string.sonora_origin, "SonoraOriginKey", parent = selected),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraPreviewKey, true, R.string.sonora_preview, "SonoraPreviewKey", parent = selected),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraVolumeKey, true, R.string.sonora_volume, "SonoraVolumeKey", parent = selected),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraHandleKey, true, R.string.sonora_handle, "SonoraHandleKey", parent = selected),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraStatusKey, true, R.string.sonora_status, "SonoraStatusKey", parent = selected),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraBadgeKey, false, R.string.sonora_badge, "SonoraBadgeKey", parent = selected),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraDeviceKey, true, R.string.sonora_device, "SonoraDeviceKey", parent = selected),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraRemainingKey, true, R.string.sonora_remaining, "SonoraRemainingKey", parent = selected),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraReduceBlurKey, false, R.string.sonora_reduceblur, "SonoraReduceBlurKey", parent = selected),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraHistoryKey, false, R.string.sonora_history, "SonoraQueueHistory", parent = selected),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraLyricsKey, true, R.string.sonora_lyrics, "SonoraLyrics", style = true),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraMotionKey, true, R.string.sonora_motion, "SonoraMotion", style = true),
+    )
+}

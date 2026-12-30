@@ -391,9 +391,19 @@ private fun PlayerSheet(
     val isTurntable = playerStyle == com.mochyy.mochymusic.constants.PlayerStyle.TURNTABLE
     val (sonoraPlayer) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
     val sonoraLayout = sonoraPlayer && playerStyle == PlayerStyle.FLAGSHIP && !onTv
+    val (sonoraFullBleed) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = true)
+    val (sonoraPreview) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPreviewKey, defaultValue = true)
+    val (sonoraVolume) = rememberPreference(com.mochyy.mochymusic.constants.SonoraVolumeKey, defaultValue = true)
+    val (sonoraHandle) = rememberPreference(com.mochyy.mochymusic.constants.SonoraHandleKey, defaultValue = true)
+    val (sonoraBadge) = rememberPreference(com.mochyy.mochymusic.constants.SonoraBadgeKey, defaultValue = false)
+    val (sonoraDevice) = rememberPreference(com.mochyy.mochymusic.constants.SonoraDeviceKey, defaultValue = true)
+    val (sonoraRemaining) = rememberPreference(com.mochyy.mochymusic.constants.SonoraRemainingKey, defaultValue = true)
+    val (sonoraReduceBlur) = rememberPreference(com.mochyy.mochymusic.constants.SonoraReduceBlurKey, defaultValue = false)
+    val (sonoraPortrait) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPortraitKey, defaultValue = false)
+    val (sonoraOrigin) = rememberPreference(com.mochyy.mochymusic.constants.SonoraOriginKey, defaultValue = true)
     val shownCoverStyle = when {
         isTurntable -> PlayerCoverStyle.TURNTABLE
-        sonoraLayout -> PlayerCoverStyle.SQUARED
+        sonoraLayout -> if (sonoraFullBleed) PlayerCoverStyle.EDGE_TO_EDGE else PlayerCoverStyle.SQUARED
         else -> coverStyle
     }
     // nothing animates the cover on the player's sideways layout, so an adaptive one is always the square there
@@ -407,7 +417,7 @@ private fun PlayerSheet(
     var turntableBackground by rememberEnumPreference(PlayerBackgroundStyleKey, PlayerBackgroundStyle.COVER_GRADIENT)
     var flagshipBackground by rememberEnumPreference(FlagshipBackgroundStyleKey, PlayerBackgroundStyle.AMBIENT)
     val backgroundStyle = when {
-        sonoraLayout -> PlayerBackgroundStyle.COVER_GRADIENT
+        sonoraLayout -> if (sonoraReduceBlur) PlayerBackgroundStyle.DARK_GRADIENT else PlayerBackgroundStyle.AMBIENT
         isFlagship -> flagshipBackground
         else -> turntableBackground
     }
@@ -422,7 +432,7 @@ private fun PlayerSheet(
     val barLiftedState = remember { derivedStateOf { studioPieces.liftedPart == LiftedPart.BAR } }
     val showDeck = showPlayerBottomCard && barStyle == PlayerBottomBarStyle.STACK
     val showVolumeBar = barStyle == PlayerBottomBarStyle.VOLUME
-    val pillMorph = showVolumeBar
+    val pillMorph = showVolumeBar && !sonoraLayout
     val pageLook = if (pillMorph) FlagshipPillLook else cardLook
 
     // migrate any legacy stored player style once without subscribing twice to the same preference key
@@ -744,6 +754,12 @@ private fun PlayerSheet(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
         val screenHeight = maxHeight
+        // Keep the square sleeve flush with the sides. Only the artwork and its fade
+        // follow this offset, leaving the slider and controls in their measured slots.
+        val artOffset = if (sonoraLayout && sonoraFullBleed && !sonoraPortrait && !landscapeFlagship) {
+            with(density) { (screenWidth - screenHeight * com.mochyy.mochymusic.ui.player.customize.CoverRegionFraction).toPx().coerceAtMost(0f) }
+        } else 0f
+        val artShift = remember(artOffset, layoutTweaks) { { layoutTweaks.controlsOffset() + artOffset } }
         val studioStatusTop = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
         androidx.compose.runtime.SideEffect {
             studioParts.width = with(density) { screenWidth.toPx() }
@@ -1047,7 +1063,7 @@ private fun PlayerSheet(
                     morph = miniMorph,
                     buttonFlight = buttonFlight,
                     miniVideo = playerStyle == PlayerStyle.VIDEO,
-                    coverOffsetProvider = layoutTweaks::controlsOffset,
+                    coverOffsetProvider = artShift,
                     onLongPressCover = holdToStudio,
                     studioArtModifier = if (playerStyle.flagshipFamily) {
                         Modifier
@@ -1065,7 +1081,7 @@ private fun PlayerSheet(
                     onArtBoundsChanged = { rects.cover = it },
                     onVideoShowingChange = { videoShowing = it },
                     ambient = if (isFlagship || backgroundStyle == PlayerBackgroundStyle.AMBIENT) ambient else null,
-                    frostedCover = isFlagship,
+                    frostedCover = isFlagship && !(sonoraLayout && sonoraReduceBlur),
                     coverStage = coverStage,
                     adaptiveCover = adaptiveCover,
                     coverDrop = coverDrop,
@@ -1311,7 +1327,7 @@ private fun PlayerSheet(
                 if (playerStyle.hasFullEditor) EditTiles(studioParts)
                 com.mochyy.mochymusic.ui.player.styles.ModuleSheetHost(styleActions, playerOpen = landscapeInteractive)
                 // a tv closes its player with the back button, it has no handle to drag
-                if (!onTv) PlayerHandle(
+                if (!onTv && (!sonoraLayout || sonoraHandle)) PlayerHandle(
                     state = handleState,
                     sheet = state,
                     statusBarTop = 0.dp,
@@ -1337,24 +1353,24 @@ private fun PlayerSheet(
                     { (1f - lyricsProgressState.value) * coverStage.foot(coverStage.fullness(songCarousel)) }
                 }
                 val topFrostShown = animateFloatAsState(if (coverDrop.covered) 0f else 1f, tween(450), label = "topFrost")
-                CoverTopFrost(
+                if (!sonoraLayout || !sonoraReduceBlur) CoverTopFrost(
                     glassState = morphingGlassState,
                     progressProvider = progressProvider,
                     dropProvider = coverDrop::now,
                     fadeProvider = { coverEdges() * topFrostShown.value },
                 )
-                CoverFrost(
+                if (!sonoraLayout || !sonoraReduceBlur) CoverFrost(
                     glassState = morphingGlassState,
                     progressProvider = progressProvider,
                     maxHeight = screenHeight,
                     fadeProvider = coverFoot,
-                    offsetProvider = layoutTweaks::controlsOffset,
+                    offsetProvider = artShift,
                 )
                 ControlsShade(
                     progressProvider = progressProvider,
                     maxHeight = screenHeight,
                     fadeProvider = coverEdges,
-                    offsetProvider = layoutTweaks::controlsOffset,
+                    offsetProvider = artShift,
                 )
             }
 
@@ -1481,6 +1497,13 @@ private fun PlayerSheet(
                     progressProvider = progressProvider,
                     isActive = ::menuActionActive,
                     onAction = onMenuAction,
+                    sonora = sonoraLayout,
+                    showVolume = sonoraVolume,
+                    showDevice = sonoraDevice,
+                    onArtist = {
+                        val artist = playerConnection.mediaMetadata.value?.artists?.firstOrNull()?.id
+                        if (!artist.isNullOrBlank()) styleActions.onOpenArtist(artist) else showSongDetails = true
+                    },
                     // the page grows out of the button that was tapped, not out of a card that isn't there
                     onPageFrom = { morph.cardRect = it },
                     pages = transition,
@@ -1491,6 +1514,8 @@ private fun PlayerSheet(
 
             // the transport row sits centred betwen the seek bar and the card, measured against where the bar is drawn and reading the nav bar only when there's no card, or it recomposed the whole player through the bar's hide animation
             val belowControls = when {
+                sonoraLayout -> flagshipBarFootprint() - FlagshipBarHeight + 48.dp +
+                    (if (sonoraVolume) 28.dp else 0.dp) + (if (sonoraDevice) 24.dp else 0.dp)
                 showVolumeBar -> flagshipBarFootprint()
                 showPlayerBottomCard -> PlayerDeckHeight
                 else -> WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 8.dp
@@ -1556,13 +1581,15 @@ private fun PlayerSheet(
                         // isolate side active state so liking or toggling shuffle only recomposes song info row
                         com.mochyy.mochymusic.ui.utils.OwnScope {
                         SongInfoRow(
+                            sonora = sonoraLayout,
+                            sonoraBadge = sonoraBadge,
                             onTitlePositioned = { if (state.isExpanded && !isTurntable) rectSlots.songInfo = it },
                             onChevronPositioned = { if (state.isExpanded && !isTurntable) rectSlots.chevronButton = it },
                             isExpandMenuOpen = { showExpandMenu },
                             hideChevron = { lyricsMountedState.value },
                             onToggleExpandMenu = { showExpandMenu = !showExpandMenu },
                             likeBurst = likeBurst,
-                            sideAction = menuLayout.side,
+                            sideAction = if (sonoraLayout) com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.LIKE else menuLayout.side,
                             sideActive = menuActionActive(menuLayout.side),
                             onSideAction = onMenuAction,
                             onSidePlaced = { if (!studio.editing) studioAnchors.capture(studioAnchors.sideButton, it) },
@@ -1740,6 +1767,12 @@ private fun PlayerSheet(
                     }
                     }
 
+                    if (sonoraLayout && sonoraPreview && !studioEngaged && sheetShowingState.value) {
+                        SonoraPreview(
+                            visible = { lyricsProgressState.value <= 0f && queuePageProgressState.value <= 0f },
+                            open = { transition.open(PlayerPage.LYRICS) },
+                        )
+                    }
                     Column(
                         modifier = Modifier
                             .offset(y = -SeekBarLift)
@@ -1759,6 +1792,7 @@ private fun PlayerSheet(
                     ) {
                         com.mochyy.mochymusic.ui.utils.OwnScope {
                         PlayerProgressSlider(
+                            remainingOverride = if (sonoraLayout) sonoraRemaining else null,
                             active = sheetShowingState.value,
                             onSeekBarPlaced = { if (!studio.editing) studioAnchors.capture(studioAnchors.seekBar, it) },
                             onEndTimePlaced = { if (!studio.editing) studioAnchors.capture(studioAnchors.endTime, it) },
@@ -1828,11 +1862,19 @@ private fun PlayerSheet(
             // a module's own sheet, asked for from the other menu, opens over the flagship too
             com.mochyy.mochymusic.ui.player.styles.ModuleSheetHost(styleActions, playerOpen = { state.isExpanded })
 
+            if (sonoraLayout && sonoraOrigin && !studioEngaged && transition.page == PlayerPage.NONE && state.isExpanded) {
+                SonoraOrigin(
+                    modifier = Modifier.align(Alignment.TopCenter)
+                        .padding(top = statusBarTopInset + if (sonoraHandle) 28.dp else 4.dp),
+                    open = { transition.open(PlayerPage.QUEUE) },
+                )
+            }
             // over everything on the player, pages included; a tv closes it with the back button instead
-            if (!onTv) PlayerHandle(
+            if (!onTv && (!sonoraLayout || sonoraHandle)) PlayerHandle(
                 state = handleState,
                 sheet = state,
                 statusBarTop = statusBarTopInset,
+                compactBar = sonoraLayout,
                 enabled = { !studio.engaged },
                 modifier = Modifier.align(Alignment.TopCenter),
             )

@@ -149,10 +149,40 @@ internal fun FlagshipBottomBar(
     onPageFrom: (Rect) -> Unit = {},
     // the lyrics and queue pages, so the pill can come apart as one grows out of it; the selector's still picture has none
     pages: PlayerPageTransition? = null,
+    sonora: Boolean = false,
+    showVolume: Boolean = true,
+    showDevice: Boolean = true,
+    onArtist: () -> Unit = {},
 ) {
     if (LocalPlayerConnection.current == null) return
     val ride = rememberBottomBarRide(progressProvider)
     if (!ride.built) return
+    if (sonora) {
+        Column(
+            modifier.ridesUp(ride).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (showVolume) AppleVolume(listening = !preview && ride.awake)
+            Row(
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                SonoraButton(R.drawable.lyrics, R.string.ps_action_lyrics) { onAction(PlayerMenuAction.LYRICS) }
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SonoraButton(R.drawable.cast, R.string.flagship_output_change) { onAction(PlayerMenuAction.OUTPUT) }
+                    Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(alpha = 0.24f)))
+                    SonoraButton(R.drawable.person, R.string.artist, onArtist)
+                }
+                SonoraButton(R.drawable.queue_music, R.string.ps_action_queue) { onAction(PlayerMenuAction.QUEUE) }
+            }
+            if (showDevice) OutputPill(onClick = { onAction(PlayerMenuAction.OUTPUT) }, labelOnly = true)
+        }
+        return
+    }
     Column(
         modifier = modifier
             .ridesUp(ride)
@@ -305,9 +335,19 @@ private fun AppleVolume(listening: Boolean) {
 // both speakers side by side, so the line knows how much of the row is its own
 private fun speakersWidth(heightPx: Float): Float = (QuietSpeakerWidth + LoudSpeakerWidth) * heightPx
 
+@Composable
+private fun SonoraButton(icon: Int, description: Int, action: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).clip(RoundedCornerShape(50)).clickable(onClick = action),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), stringResource(description), tint = Color.White, modifier = Modifier.size(24.dp))
+    }
+}
+
 // where the music is coming out right now, as the phone, the headphones, a bluetooth name or a cast receiver
 @Composable
-private fun OutputPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun OutputPill(onClick: () -> Unit, modifier: Modifier = Modifier, labelOnly: Boolean = false) {
     val service = LocalPlayerConnection.current?.service
     val devices by remember(service) { service?.audioOutputs?.devices ?: MutableStateFlow(emptyList()) }.collectAsState()
     val cast = service?.castConnectionHandler
@@ -320,6 +360,13 @@ private fun OutputPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
         active == null -> stringResource(R.string.flagship_output_speaker)
         active.name.isNotBlank() -> active.name
         else -> stringResource(active.kind.labelRes())
+    }
+    if (labelOnly) {
+        Box(Modifier.height(24.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+            Text(label, fontSize = 12.sp, color = Color.White.copy(alpha = 0.72f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        return
     }
     val painter: Painter = when {
         isCasting -> rememberVectorPainter(Icons.Rounded.Cast)

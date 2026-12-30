@@ -143,6 +143,7 @@ fun rememberPlayerHandleState(): PlayerHandleState {
 // the open player's handle at the top of every style, a bar that says the player is a sheet to pull down, bright while touched and faint when left alone, black or white whichever reads over what's behind, a tap closes the player and pressed or while closing it bends into a chevron, every per frame value is read while drawing so nothing recomposes
 @Composable
 fun PlayerHandle(
+    compactBar: Boolean = false,
     state: PlayerHandleState,
     sheet: BottomSheetState,
     statusBarTop: Dp,
@@ -212,7 +213,7 @@ fun PlayerHandle(
                     join = StrokeJoin.Round,
                 )
                 // Half the length between the cap centres, for the bar and for the chevron.
-                val barHalf = (HandleLength - HandleThickness).toPx() / 2f
+                val barHalf = ((if (compactBar) 40.dp else HandleLength) - HandleThickness).toPx() / 2f
                 val chevronHalf = (ChevronLength - HandleThickness).toPx() / 2f
                 val depthPx = ChevronDepth.toPx()
                 onDrawBehind { drawBendingBar(path, bend.value, barHalf, chevronHalf, depthPx, stroke, color) }
