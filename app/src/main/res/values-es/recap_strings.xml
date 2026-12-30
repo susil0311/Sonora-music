@@ -115,7 +115,7 @@
     <string name="rc_stats_this_month_tag">(este mes)</string>
     <!-- Historia del recap -->
     <string name="rc_story_hey">¡Hola, %1$s!</string>
-    <string name="rc_story_journey_started">%1$s comenzaste tu camino en Mochy el</string>
+    <string name="rc_story_journey_started">%1$s comenzaste tu camino en Sonora el</string>
     <string name="rc_story_journey_listening">y has estado escuchando música por un tiempo total de</string>
     <string name="rc_story_journey_bye">¡Hasta pronto!</string>
     <string name="rc_story_month_is">%1$s es</string>
@@ -192,7 +192,7 @@
     <string name="rc_new_export_saved">Guardado en la galería</string>
     <string name="rc_new_export_failed">No se pudo crear. Inténtalo de nuevo en un momento.</string>
     <string name="rc_new_export_cancel">Cancelar</string>
-    <string name="rc_new_share_chooser">Comparte tu Mochy Recap</string>
+    <string name="rc_new_share_chooser">Comparte tu Sonora Recap</string>
     <string name="rw_empty_history">Reproduce algunas canciones primero para desbloquear tu Rewrap.</string>
     <string name="rw_year_stories">Un año puede tener\nmuchas historias</string>
     <string name="rw_small_part_eyebrow">Y esta es</string>

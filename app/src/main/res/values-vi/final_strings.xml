@@ -2,7 +2,7 @@
 <resources>
     <!-- Clipboard labels -->
     <string name="final_clipboard_streaming_link">Liên kết phát trực tuyến</string>
-    <string name="final_clipboard_room">Mã phòng Mochy</string>
+    <string name="final_clipboard_room">Mã phòng Sonora</string>
 
     <!-- Account import -->
     <string name="final_account_getting_ready">Đang chuẩn bị…</string>
@@ -38,8 +38,8 @@
     <string name="final_csv_no_songs_found">Không tìm thấy bài hát nào. Tệp không hợp lệ hoặc không có bài hát nào khớp.</string>
     <string name="final_shared_audio_import_failed">Không thể nhập mục đó</string>
     <plurals name="final_shared_audio_imported">
-        <item quantity="one">Đã nhập %1$d bài hát vào Mochy</item>
-        <item quantity="other">Đã nhập %1$d bài hát vào Mochy</item>
+        <item quantity="one">Đã nhập %1$d bài hát vào Sonora</item>
+        <item quantity="other">Đã nhập %1$d bài hát vào Sonora</item>
     </plurals>
 
     <!-- Bundled module zip checks -->
@@ -78,7 +78,7 @@
     <string name="final_surface_engine_error">Lỗi engine</string>
 
     <!-- Player and home style labels -->
-    <string name="final_home_style_mochyy">Mochyy</string>
+    <string name="final_home_style_mochyy">Sonora</string>
     <string name="final_home_style_listen_now">Nghe ngay</string>
     <string name="final_playlist_style_flow">Dòng chảy</string>
     <string name="final_playlist_style_minimal">Tối giản</string>

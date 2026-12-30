@@ -20,8 +20,8 @@
     <string name="ps_device_up_to_khz">до %1$d кГц</string>
     <string name="ps_device_passthrough_on">сквозная передача вкл.</string>
     <string name="ps_device_playing">воспроизводится</string>
-    <string name="ps_device_link_play_there">Mochy · нажмите, чтобы играть там</string>
-    <string name="ps_device_link_playing_there">Mochy · сейчас играет там</string>
+    <string name="ps_device_link_play_there">Sonora · нажмите, чтобы играть там</string>
+    <string name="ps_device_link_playing_there">Sonora · сейчас играет там</string>
     <string name="ps_offset_title">Смещение текста</string>
     <string name="ps_offset_listening">прослушивание… %1$d%%</string>
     <string name="ps_offset_matching">сопоставление…</string>
@@ -202,7 +202,7 @@
     <string name="ps_action_download">Скачать</string>
     <string name="ps_action_add_to_playlist">Добавить в плейлист</string>
     <string name="ps_extras_screen_can_sleep">Экран снова может засыпать</string>
-    <string name="ps_extras_screen_stays_on">Экран не гаснет, пока открыт Mochy</string>
+    <string name="ps_extras_screen_stays_on">Экран не гаснет, пока открыт Sonora</string>
     <string name="ps_extras_download_removed">Загрузка удалена</string>
     <string name="ps_extras_download_stopped">Загрузка остановлена</string>
     <string name="ps_extras_downloading">Загрузка «%1$s»</string>

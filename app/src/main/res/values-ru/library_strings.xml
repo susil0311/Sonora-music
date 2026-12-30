@@ -52,7 +52,7 @@
     <string name="lib_manage_imports_pill">Управление импортом</string>
     <string name="lib_manage_local_pill">Локальные файлы</string>
     <string name="lib_local_or">Или</string>
-    <string name="lib_local_let_read">Разрешите Mochy доступ к хранилищу, чтобы найти все ваши треки</string>
+    <string name="lib_local_let_read">Разрешите Sonora доступ к хранилищу, чтобы найти все ваши треки</string>
     <string name="lib_local_import_here">Импортируйте локальную музыку сюда</string>
     <string name="lib_local_imported_from_local">Импортировано из локальных файлов</string>
 
@@ -66,7 +66,7 @@
     <string name="lib_import_still_running">Импорт ещё выполняется. Повторите попытку, когда он завершится.</string>
 
     <!-- Local import -->
-    <string name="lib_local_no_access">Mochy не видит вашу музыку без доступа к хранилищу</string>
+    <string name="lib_local_no_access">Sonora не видит вашу музыку без доступа к хранилищу</string>
     <string name="lib_local_no_new_songs">В ваших папках с музыкой нет новых треков</string>
     <plurals name="lib_local_repaired">
         <item quantity="one">Исправлено название, текст или обложка для %1$d трека</item>

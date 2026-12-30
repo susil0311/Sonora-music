@@ -6,7 +6,7 @@
 
     <string name="byos_offline_badge">Локальный офлайн-режим</string>
     <string name="byos_no_pack_title">Пакет источников не установлен</string>
-    <string name="byos_no_pack_body">Mochy работает локально в офлайн-режиме, пока вы не добавите пакет источников .mochypck для стриминга, поиска, обложек или текстов песен.</string>
+    <string name="byos_no_pack_body">Sonora работает локально в офлайн-режиме, пока вы не добавите пакет источников .mochypck для стриминга, поиска, обложек или текстов песен.</string>
     <string name="byos_import_pack">Импортировать .mochypck</string>
     <string name="byos_open_modules">Управление модулями и пакетами</string>
 
@@ -14,7 +14,7 @@
     <string name="modules_pack_community">Пакет сообщества</string>
     <string name="modules_pack_preinstalled">Предустановлено</string>
     <string name="modules_pack_trust_title">Установить пакет сообщества?</string>
-    <string name="modules_pack_trust_body">Этот файл .mochypck не подписан ключом Mochy. Его код выполняется в изолированной песочнице без доступа к вашим файлам, логинам и ключам, но он всё равно видит запросы от Mochy, например, какие треки вы ищете. Добавляйте пакеты только от тех, кому доверяете.</string>
+    <string name="modules_pack_trust_body">Этот файл .mochypck не подписан ключом Sonora. Его код выполняется в изолированной песочнице без доступа к вашим файлам, логинам и ключам, но он всё равно видит запросы от Sonora, например, какие треки вы ищете. Добавляйте пакеты только от тех, кому доверяете.</string>
     <string name="modules_pack_fingerprint">SHA-256: %1$s</string>
     <string name="modules_pack_providers_count">Провайдеров в комплекте: %1$d</string>
     <string name="modules_pack_invalid">Не удалось проверить файл .mochypck: %1$s</string>
@@ -41,7 +41,7 @@
 
     <string name="cipher_byos_status_pack">Управляется пакетом источников</string>
     <string name="cipher_byos_status_none">Пакет потоков не установлен</string>
-    <string name="cipher_byos_desc">Расшифровка потоков и скрипты плеера находятся внутри установленного пакета .mochypck, а не в ядре Mochy.</string>
+    <string name="cipher_byos_desc">Расшифровка потоков и скрипты плеера находятся внутри установленного пакета .mochypck, а не в ядре Sonora.</string>
     <string name="cipher_byos_refresh_done">Запрошен повторный прогрев движка потоков в активном пакете.</string>
     <string name="cipher_byos_cleared">Кэш движка потоков в активном пакете очищен.</string>
 </resources>

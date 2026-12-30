@@ -6,7 +6,7 @@
 
     <string name="byos_offline_badge">Mode local hors ligne</string>
     <string name="byos_no_pack_title">Aucun pack source installé</string>
-    <string name="byos_no_pack_body">Mochy fonctionne localement hors ligne tant que vous n\'ajoutez pas un pack source .mochypck pour le streaming, la recherche, les pochettes ou les paroles.</string>
+    <string name="byos_no_pack_body">Sonora fonctionne localement hors ligne tant que vous n\'ajoutez pas un pack source .mochypck pour le streaming, la recherche, les pochettes ou les paroles.</string>
     <string name="byos_import_pack">Importer un .mochypck</string>
     <string name="byos_open_modules">Gérer les modules &amp; packs</string>
 
@@ -16,7 +16,7 @@
     <string name="modules_pack_community">Pack communautaire</string>
     <string name="modules_pack_preinstalled">Préinstallé</string>
     <string name="modules_pack_trust_title">Installer ce pack communautaire ?</string>
-    <string name="modules_pack_trust_body">Ce fichier .mochypck n\'est pas signé avec la clé de Mochy. Son code s\'exécute dans un bac à sable verrouillé, isolé de vos fichiers, identifiants et clés, mais il voit ce que Mochy lui demande, comme les titres que vous recherchez. N\'ajoutez que des packs de personnes de confiance.</string>
+    <string name="modules_pack_trust_body">Ce fichier .mochypck n\'est pas signé avec la clé de Sonora. Son code s\'exécute dans un bac à sable verrouillé, isolé de vos fichiers, identifiants et clés, mais il voit ce que Sonora lui demande, comme les titres que vous recherchez. N\'ajoutez que des packs de personnes de confiance.</string>
     <string name="modules_pack_fingerprint">SHA-256 : %1$s</string>
     <string name="modules_pack_providers_count">%1$d fournisseurs inclus</string>
     <string name="modules_pack_invalid">Impossible de vérifier ce fichier .mochypck : %1$s</string>
@@ -39,7 +39,7 @@
 
     <string name="cipher_byos_status_pack">Géré par le pack source</string>
     <string name="cipher_byos_status_none">Aucun pack de streaming installé</string>
-    <string name="cipher_byos_desc">Le déchiffrement des flux et les scripts du lecteur se trouvent dans votre pack backend .mochypck installé plutôt que dans le cœur de Mochy.</string>
+    <string name="cipher_byos_desc">Le déchiffrement des flux et les scripts du lecteur se trouvent dans votre pack backend .mochypck installé plutôt que dans le cœur de Sonora.</string>
     <string name="cipher_byos_refresh_done">Réamorçage du moteur de streaming demandé dans le pack actif.</string>
     <string name="cipher_byos_cleared">Caches du moteur de streaming vidés dans le pack actif.</string>
 </resources>

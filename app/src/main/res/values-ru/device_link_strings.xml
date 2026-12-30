@@ -12,7 +12,7 @@
     <string name="devices_status_controlling">Управление с этого устройства</string>
     <string name="devices_status_connected_detail">Можно управлять друг другом</string>
     <string name="devices_stay_reachable">Оставаться доступным в фоне</string>
-    <string name="devices_stay_reachable_detail">Ваши устройства смогут синхронизироваться, воспроизводить и управлять плеером, даже когда Mochy закрыт. Показывает тихое уведомление.</string>
+    <string name="devices_stay_reachable_detail">Ваши устройства смогут синхронизироваться, воспроизводить и управлять плеером, даже когда Sonora закрыт. Показывает тихое уведомление.</string>
     <string name="devices_in_player_menu">Показывать устройства в меню плеера</string>
     <string name="devices_in_player_menu_detail">Запускайте воспроизведение, добавляйте треки в очередь или управляйте ими прямо из меню плеера</string>
     <string name="devices_notification_title">Ваши устройства могут подключаться к этому телефону</string>
@@ -29,7 +29,7 @@
     <string name="devices_remote_control_phone_detail">Включайте, переключайте треки и меняйте настройки друг на друге с любого из телефонов</string>
     <string name="devices_remote_control_computer_detail">Включайте, переключайте треки и меняйте настройки друг на друге с телефона или компьютера</string>
     <string name="devices_auto_control">Перехватывать управление при подключении</string>
-    <string name="devices_auto_control_detail">Как только на нём откроется Mochy, этот телефон станет его пультом</string>
+    <string name="devices_auto_control_detail">Как только на нём откроется Sonora, этот телефон станет его пультом</string>
     <string name="devices_stream_local">Стримить локальные файлы с этого устройства</string>
     <string name="devices_stream_local_detail">Скачанные треки и аудиофайлы воспроизводятся на нём напрямую с этого телефона</string>
     <string name="devices_override_library">Заменять библиотеку устройства</string>
@@ -42,7 +42,7 @@
     <string name="devices_pairing_code">Код сопряжения</string>
     <string name="devices_detected">Обнаруженные</string>
     <string name="devices_looking">Поиск устройств…</string>
-    <string name="devices_looking_detail">Откройте «Добавить устройство» на другом телефоне, «Интеграцию устройств» в Mochy на компьютере или страницу телефона в Mochy на телевизоре</string>
+    <string name="devices_looking_detail">Откройте «Добавить устройство» на другом телефоне, «Интеграцию устройств» в Sonora на компьютере или страницу телефона в Sonora на телевизоре</string>
     <string name="devices_connect">Подключить</string>
     <string name="devices_or">Или</string>
     <string name="devices_enter_code">Ввести код</string>
@@ -52,14 +52,14 @@
     <string name="devices_wrong_code">Код не совпал. Проверьте экран другого устройства и попробуйте снова.</string>
     <string name="devices_pair_full">На одном из устройств уже 10 подключений. Сначала отвяжите одно из них.</string>
     <string name="devices_pair_failed">Не удалось подключиться. Убедитесь, что оба устройства в одной сети Wi-Fi.</string>
-    <string name="devices_pair_outdated">На этом устройстве установлена устаревшая версия Mochy. Обновите её и введите код снова</string>
+    <string name="devices_pair_outdated">На этом устройстве установлена устаревшая версия Sonora. Обновите её и введите код снова</string>
 
     <string name="remote_controlling">Управление: %1$s</string>
     <string name="remote_stop">Прекратить управление</string>
     <string name="remote_playing">Воспроизведение</string>
     <string name="remote_paused">На паузе</string>
     <string name="remote_connecting">Запрашиваем, что играет…</string>
-    <string name="remote_unreachable">Сейчас не удаётся подключиться. На устройстве открыт Mochy?</string>
+    <string name="remote_unreachable">Сейчас не удаётся подключиться. На устройстве открыт Sonora?</string>
     <string name="remote_up_next">Далее</string>
     <string name="remote_hand_over">Воспроизвести очередь этого телефона на %1$s</string>
     <string name="remote_queued_on">Добавлено в очередь на %1$s</string>
@@ -73,7 +73,7 @@
     <string name="remote_remove_from_queue">Удалить из очереди</string>
     <string name="remote_settings_on">Настройки на %1$s</string>
     <string name="remote_settings_loading">Загрузка настроек…</string>
-    <string name="remote_settings_failed">Не удалось получить настройки. Убедитесь, что там открыт Mochy и разрешено управление с этого телефона.</string>
+    <string name="remote_settings_failed">Не удалось получить настройки. Убедитесь, что там открыт Sonora и разрешено управление с этого телефона.</string>
     <string name="remote_settings_retry">Повторить</string>
     <string name="remote_setting_failed">Не удалось изменить параметр на %1$s</string>
     <string name="remote_seconds">%1$d с</string>

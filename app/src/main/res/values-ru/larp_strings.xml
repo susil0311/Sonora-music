@@ -56,7 +56,7 @@
 
     <string name="larp_sixty_seven_title">67-ларпер</string>
     <string name="larp_sixty_seven_dac">Chord Mojo 2</string>
-    <string name="larp_sixty_seven_lead">Портативный ЦАП, напрямую из Mochy</string>
+    <string name="larp_sixty_seven_lead">Портативный ЦАП, напрямую из Sonora</string>
     <string name="larp_sixty_seven_power">600 мВт</string>
     <string name="larp_sixty_seven_channels">Стерео, согласованное по фазе</string>
     <string name="larp_sixty_seven_source">Оригинальный Hi-Res мастер лейбла</string>
@@ -64,7 +64,7 @@
     <string name="larp_sixty_seven_runs">Выделенное аудиоядро</string>
     <string name="larp_sixty_seven_effects">Нет, даже затухания</string>
     <string name="larp_sixty_seven_hires">32-бит float, сквозной поток</string>
-    <string name="larp_sixty_seven_route">Mochy → ЦАП по асинхронному USB</string>
+    <string name="larp_sixty_seven_route">Sonora → ЦАП по асинхронному USB</string>
     <string name="larp_sixty_seven_jitter">12 пс</string>
     <string name="larp_sixty_seven_buffer">10 мс</string>
 
@@ -74,25 +74,25 @@
     <string name="larp_brainrot_power">18 Вт</string>
     <string name="larp_brainrot_channels">Стерео, настроено на слух</string>
     <string name="larp_brainrot_source">Прямо с микшерного пульта</string>
-    <string name="larp_brainrot_decoder">Нет, Mochy читает FLAC с листа</string>
+    <string name="larp_brainrot_decoder">Нет, Sonora читает FLAC с листа</string>
     <string name="larp_brainrot_runs">Брейнрот</string>
     <string name="larp_brainrot_effects">Нет, артист лично подписал каждый бит</string>
     <string name="larp_brainrot_hires">64-бит float, с позолотой</string>
-    <string name="larp_brainrot_route">Mochy → ЦАП по серебряному кабелю</string>
+    <string name="larp_brainrot_route">Sonora → ЦАП по серебряному кабелю</string>
     <string name="larp_brainrot_jitter">1 пс</string>
     <string name="larp_brainrot_buffer">1 мс</string>
 
     <string name="larp_maxxing_title">Максинг-ларпер</string>
     <string name="larp_maxxing_dac">Wadax Atlantis Reference</string>
-    <string name="larp_maxxing_lead">Напрямую из Mochy, без декодера</string>
+    <string name="larp_maxxing_lead">Напрямую из Sonora, без декодера</string>
     <string name="larp_maxxing_power">1 000 000 Вт</string>
     <string name="larp_maxxing_channels">Стерео, ручная настройка</string>
     <string name="larp_maxxing_source">Студийная мастер-лента</string>
-    <string name="larp_maxxing_decoder">Нет, Mochy стримит в сыром виде</string>
+    <string name="larp_maxxing_decoder">Нет, Sonora стримит в сыром виде</string>
     <string name="larp_maxxing_runs">Чистый дофамин</string>
     <string name="larp_maxxing_effects">Нет, каждый бит звучит так, как задумал артист</string>
     <string name="larp_maxxing_hires">64-бит float, сквозной поток</string>
-    <string name="larp_maxxing_route">Mochy → ЦАП, без промежуточного декодера</string>
+    <string name="larp_maxxing_route">Sonora → ЦАП, без промежуточного декодера</string>
     <string name="larp_maxxing_jitter">0 пс</string>
     <string name="larp_maxxing_buffer">0 мс, играет ещё до нажатия Play</string>
 </resources>

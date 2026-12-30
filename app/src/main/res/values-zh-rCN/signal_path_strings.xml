@@ -20,7 +20,7 @@
     <string name="signal_badge_reshaped">已改变</string>
     <string name="signal_badge_rounded">已取整</string>
     <string name="signal_badge_bypassed">已旁路</string>
-    <string name="signal_badge_mochy">Mochy 高保真</string>
+    <string name="signal_badge_mochy">Sonora 高保真</string>
     <string name="signal_badge_android">Android</string>
     <string name="signal_badge_stretch">时间拉伸</string>
     <string name="signal_badge_as_needed">由 Android 决定</string>
@@ -47,7 +47,7 @@
     <string name="signal_value_float_holds">32-bit 浮点，可容纳全部 %1$d 位</string>
     <string name="signal_value_none_bitperfect">无，比特完美</string>
     <string name="signal_value_none">无</string>
-    <string name="signal_value_mochy_rs">%1$s → %2$s，Mochy sinc 滤波器</string>
+    <string name="signal_value_mochy_rs">%1$s → %2$s，Sonora sinc 滤波器</string>
     <string name="signal_value_android_rs">%1$s → %2$s（Android 混音器）</string>
     <string name="signal_value_off">关闭</string>
     <string name="signal_value_untouched">原样</string>
@@ -56,8 +56,8 @@
     <string name="signal_value_buffer">%1$d 帧 · %2$d 毫秒</string>
 
     <string name="signal_path_bitperfect_usb">Android 比特完美 USB 输出</string>
-    <string name="signal_path_direct_usb">Mochy 自带 USB 驱动</string>
-    <string name="signal_path_direct_libusb">Mochy USB 驱动（经 libusb）</string>
+    <string name="signal_path_direct_usb">Sonora 自带 USB 驱动</string>
+    <string name="signal_path_direct_libusb">Sonora USB 驱动（经 libusb）</string>
     <string name="signal_path_aaudio_usb">独占 AAudio 流输出至 USB DAC</string>
     <string name="signal_path_aaudio_dac">独占 AAudio 流输出至内置 DAC</string>
     <string name="signal_path_mixer_bitperfect">Android 混音器，DAC 设为比特完美</string>
@@ -85,9 +85,9 @@
     <string name="signal_value_lossy">有损，%1$s</string>
     <string name="signal_value_exact">精确，每一位与解码时一致</string>
     <string name="signal_value_untouched_after_decode">解码后原样</string>
-    <string name="signal_value_rounded">在 Mochy 收到之前已被取整</string>
+    <string name="signal_value_rounded">在 Sonora 收到之前已被取整</string>
     <string name="signal_value_reshaped">解码器改变了采样率或声道</string>
-    <string name="signal_value_converted">由 Mochy 转换为 DAC 支持的采样率</string>
+    <string name="signal_value_converted">由 Sonora 转换为 DAC 支持的采样率</string>
     <string name="signal_value_decoder_exact">精确，文件自身的位深与采样率</string>
     <string name="signal_value_cut">已截断为 16-bit</string>
     <string name="signal_value_bypassed">已旁路</string>
@@ -99,7 +99,7 @@
     <string name="signal_value_volume_fixed">满音量，DAC 没有自带音量</string>
     <string name="signal_value_volume_full">手机满音量，原样输出</string>
     <string name="signal_value_volume_scaled">Android 可能会缩放，手机音量为 %1$d%%</string>
-    <string name="signal_value_volume_mochy">Mochy 将其调至 %1$d%%</string>
+    <string name="signal_value_volume_mochy">Sonora 将其调至 %1$d%%</string>
     <string name="signal_value_volume_normalized">均衡各歌曲音量会改变它</string>
     <string name="signal_value_volume_mixer">由 Android 混音器设置</string>
     <string name="signal_value_clean">干净</string>

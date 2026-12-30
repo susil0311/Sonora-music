@@ -61,7 +61,7 @@
     <string name="rc_stats_what_month">Tháng nào?</string>
     <string name="rc_stats_this_month_tag">(tháng này)</string>
     <string name="rc_story_hey">chào %1$s!</string>
-    <string name="rc_story_journey_started">%1$s đã bắt đầu hành trình cùng Mochy vào ngày</string>
+    <string name="rc_story_journey_started">%1$s đã bắt đầu hành trình cùng Sonora vào ngày</string>
     <string name="rc_story_journey_listening">và bạn đã nghe nhạc với tổng thời gian là</string>
     <string name="rc_story_journey_bye">hẹn gặp lại nhé!</string>
     <string name="rc_story_month_is">%1$s đã đi được</string>
@@ -166,7 +166,7 @@
     <string name="rc_new_export_saved">Đã lưu vào thư viện ảnh</string>
     <string name="rc_new_export_failed">Không thể tạo cái đó. Hãy thử lại sau giây lát.</string>
     <string name="rc_new_export_cancel">Hủy</string>
-    <string name="rc_new_share_chooser">Chia sẻ Re\'cap Mochy của bạn</string>
+    <string name="rc_new_share_chooser">Chia sẻ Re\'cap Sonora của bạn</string>
     <string name="rw_brand_name">Rewrap</string>
     <string name="rw_empty_history">Hãy phát vài bài hát trước để mở khóa Rewrap của bạn.</string>
     <string name="rw_year_stories">Một năm có thể có\nrất nhiều câu chuyện</string>

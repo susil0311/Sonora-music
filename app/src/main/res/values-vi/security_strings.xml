@@ -4,7 +4,7 @@
     <string name="security_settings">Bảo mật &amp; quyền riêng tư</string>
     <string name="security_section_lock">Khóa</string>
     <string name="security_passcode_lock">Khóa bằng mật mã</string>
-    <string name="security_passcode_lock_desc">Hỏi mật mã hồ sơ của bạn mỗi khi Mochy khởi động. Nhạc vẫn phát từ thông báo.</string>
+    <string name="security_passcode_lock_desc">Hỏi mật mã hồ sơ của bạn mỗi khi Sonora khởi động. Nhạc vẫn phát từ thông báo.</string>
     <string name="security_section_privacy">Quyền riêng tư</string>
     <string name="security_block_audio">Chặn ghi âm</string>
     <string name="security_block_audio_desc">Trình ghi màn hình và ứng dụng khác nhận được sự im lặng thay vì nhạc của bạn. Phụ đề trực tiếp vẫn hoạt động.</string>
@@ -13,11 +13,11 @@
     <string name="security_allow_http_desc">Cho phép mô-đun dùng http thường tới máy chủ trên điện thoại này, như một máy chủ trong Termux, hoặc trên mạng gia đình và Tailscale. Internet luôn là https, và mô-đun trên điện thoại này chỉ tới được đúng cổng mà nó được thêm vào.</string>
     <string name="security_section_modules">Mô-đun</string>
     <string name="security_allow_unverified">Cho phép mô-đun script không tin cậy</string>
-    <string name="security_allow_unverified_off">Mặc định tắt. Chặn các mô-đun ZIP có mã Mochy không thể xác minh.</string>
+    <string name="security_allow_unverified_off">Mặc định tắt. Chặn các mô-đun ZIP có mã Sonora không thể xác minh.</string>
     <string name="security_allow_unverified_on">Bật cho đến khi bạn tắt. Mỗi lần cài đặt vẫn cần phê duyệt.</string>
     <string name="security_allow_unverified_until">Bật đến %1$s. Mỗi lần cài đặt vẫn cần phê duyệt.</string>
     <string name="unverified_sure_title">Bạn có chắc không?</string>
-    <string name="module_isolated_warning">Script không tin cậy có thể chia sẻ tìm kiếm, thông tin bài hát và cài đặt của bạn với các trang web bạn cho phép. Mochy chạy nó trong môi trường biệt lập. Chỉ tiếp tục nếu bạn tin tưởng nhà phát triển.</string>
+    <string name="module_isolated_warning">Script không tin cậy có thể chia sẻ tìm kiếm, thông tin bài hát và cài đặt của bạn với các trang web bạn cho phép. Sonora chạy nó trong môi trường biệt lập. Chỉ tiếp tục nếu bạn tin tưởng nhà phát triển.</string>
     <string name="unverified_for_a_week">Trong một tuần</string>
     <string name="module_until_disabled">Cho đến khi tôi tắt</string>
     <string name="warning_type_this">Loại: %1$s</string>

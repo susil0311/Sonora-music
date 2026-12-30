@@ -48,7 +48,7 @@
     <string name="song_edit_year">年份</string>
     <string name="song_edit_year_hint">发行年份</string>
     <string name="song_edit_video">视频</string>
-    <string name="song_edit_video_auto">由 Mochy 找到</string>
+    <string name="song_edit_video_auto">由 Sonora 找到</string>
     <string name="song_edit_video_picked">由你选择</string>
     <string name="song_edit_video_none">无视频</string>
     <string name="song_edit_saving">正在保存…</string>
@@ -63,7 +63,7 @@
     <string name="video_pick_title">选择视频</string>
     <string name="video_pick_subtitle">视频不对？或者没有？</string>
     <string name="video_pick_search">搜索 YouTube 视频</string>
-    <string name="video_pick_auto">让 Mochy 查找</string>
+    <string name="video_pick_auto">让 Sonora 查找</string>
     <string name="video_pick_auto_desc">有官方视频时就用它</string>
     <string name="video_pick_none">无视频</string>
     <string name="video_pick_none_desc">这首歌只显示封面</string>

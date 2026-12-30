@@ -12,7 +12,7 @@
     <string name="onb_selected">Selected</string>
 
     <!-- welcome -->
-    <string name="onb_welcome_title">Welcome to\nmochy!</string>
+    <string name="onb_welcome_title">Welcome to\nSonora!</string>
     <string name="onb_welcome_subtitle">A way to listen and own your\nmusic, differently.</string>
 
     <!-- photo cropper -->
@@ -28,7 +28,7 @@
     <string name="onb_import">Import</string>
     <string name="onb_import_desc">import music, playlists and albums from supported providers like Apple Music, Spotify, Tidal and YouTube Music</string>
     <string name="onb_import_backup_title">Import from backup</string>
-    <string name="onb_import_backup_desc">if you by any chance have a Mochy backup</string>
+    <string name="onb_import_backup_desc">if you by any chance have a Sonora backup</string>
 
     <!-- restoring previous data -->
     <string name="onb_all_set">All set!</string>
@@ -121,7 +121,7 @@
 
     <!-- hello / done -->
     <string name="onb_hello">Hello!</string>
-    <string name="onb_welcome_to_mochy">welcome to mochy!</string>
+    <string name="onb_welcome_to_mochy">welcome to Sonora!</string>
     <string name="onb_all_good">You\'re good to go</string>
 
     <!-- blur warning -->
@@ -161,10 +161,10 @@
     <string name="onb_welcome_back_subtitle">Get back in by</string>
     <string name="onb_log_in_to">Log in to</string>
     <string name="onb_import_local_title">Import from local</string>
-    <string name="onb_import_local_desc">A Mochy export or backup (.zip), or a playlist .csv</string>
+    <string name="onb_import_local_desc">A Sonora export or backup (.zip), or a playlist .csv</string>
     <string name="onb_cloud_in_browser">Finish signing in to %1$s in your browser, then come back here.</string>
     <string name="onb_cloud_unavailable">This build can\'t sign in to %1$s.</string>
-    <string name="onb_not_a_backup">That file isn\'t a Mochy backup or a playlist .csv.</string>
+    <string name="onb_not_a_backup">That file isn\'t a Sonora backup or a playlist .csv.</string>
 
     <!-- importing music, for someone new -->
     <string name="onb_import_music_subtitle">from other platforms</string>
@@ -173,8 +173,8 @@
 
     <!-- essential modulepack -->
     <string name="onb_pack_title">Let\'s pick an essential modulepack</string>
-    <string name="onb_pack_body">Say you want to stream online. A modulepack can bring its own streaming backend, its search, and a bunch of features. Next, we\'ll only show you modulepacks that are essential for streaming online. You can skip this and install one anytime from the module store. Until an essential modulepack is installed, Mochy still works fully as an offline, local-only player.</string>
-    <string name="onb_pack_note">Modulepacks come from third parties, so removal requests go to their owners. Mochy only gives modulepacks a place to run.</string>
+    <string name="onb_pack_body">Say you want to stream online. A modulepack can bring its own streaming backend, its search, and a bunch of features. Next, we\'ll only show you modulepacks that are essential for streaming online. You can skip this and install one anytime from the module store. Until an essential modulepack is installed, Sonora still works fully as an offline, local-only player.</string>
+    <string name="onb_pack_note">Modulepacks come from third parties, so removal requests go to their owners. Sonora only gives modulepacks a place to run.</string>
     <string name="onb_pack_skip">nah, skip. I\'ll stay offline</string>
     <string name="essentials_title">Essentials</string>
     <string name="essentials_subtitle">For now, you can only pick one</string>

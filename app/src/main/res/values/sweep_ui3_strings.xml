@@ -323,7 +323,7 @@
     <string name="s3_pack_no_code_payload">Pack declares no compiled code payload</string>
     <string name="s3_pack_signer_required">Community provider APKs need one verified signing certificate</string>
     <string name="s3_pack_needs_android8">Community packs need Android 8 or newer</string>
-    <string name="s3_pack_no_native">Community packs can\'t bring native libraries, only packs signed by Mochy can</string>
+    <string name="s3_pack_no_native">Community packs can\'t bring native libraries, only packs signed with the official key can</string>
     <string name="s3_pack_no_code">Pack has no code in it</string>
     <string name="s3_pack_needs_android81">This pack needs Android 8.1 or newer</string>
 

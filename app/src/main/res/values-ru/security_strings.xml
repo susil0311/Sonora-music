@@ -4,7 +4,7 @@
     <string name="security_settings">Безопасность и конфиденциальность</string>
     <string name="security_section_lock">Блокировка</string>
     <string name="security_passcode_lock">Код-пароль</string>
-    <string name="security_passcode_lock_desc">Запрашивает код-пароль вашего профиля при каждом запуске Mochy. Музыка продолжает играть из уведомления.</string>
+    <string name="security_passcode_lock_desc">Запрашивает код-пароль вашего профиля при каждом запуске Sonora. Музыка продолжает играть из уведомления.</string>
     <string name="security_section_privacy">Конфиденциальность</string>
     <string name="security_block_audio">Блокировать запись звука</string>
     <string name="security_block_audio_desc">Приложения для записи экрана и другие программы будут получать тишину вместо вашей музыки. Живые субтитры продолжат работать.</string>

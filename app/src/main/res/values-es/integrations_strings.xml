@@ -28,7 +28,7 @@
     <string name="yt_integration_albums_desc">Refleja los álbumes guardados y subidos de YouTube Music</string>
     <string name="yt_integration_artists_title">Artistas suscritos</string>
     <string name="yt_integration_artists_desc">Mantén sincronizados los artistas y canales a los que estás suscrito</string>
-    <string name="yt_integration_pull_history_desc">Copia tu historial de reproducción de YouTube Music a Mochy</string>
+    <string name="yt_integration_pull_history_desc">Copia tu historial de reproducción de YouTube Music a Sonora</string>
     <string name="yt_integration_report_plays_desc">Envía tus reproducciones al historial y las recomendaciones de YouTube Music</string>
     <string name="yt_integration_browse_login_title">Personalizar Inicio y Explorar</string>
     <string name="yt_integration_browse_login_desc">Usa tu cuenta de YouTube para recomendaciones y mixes</string>
@@ -41,7 +41,7 @@
     <string name="yt_integration_clear_synced_title">Borrar datos de YouTube sincronizados</string>
     <string name="yt_integration_clear_synced_desc">Elimina los me gusta, álbumes y playlists de YouTube sincronizados solo de este teléfono</string>
     <string name="yt_integration_clear_dialog_title">¿Borrar los datos sincronizados de este teléfono?</string>
-    <string name="yt_integration_clear_dialog_body">Esto elimina de Mochy los me gusta, elementos de la biblioteca y playlists de YouTube sincronizados. No se borra nada de tu cuenta de YouTube Music.</string>
+    <string name="yt_integration_clear_dialog_body">Esto elimina de Sonora los me gusta, elementos de la biblioteca y playlists de YouTube sincronizados. No se borra nada de tu cuenta de YouTube Music.</string>
     <string name="yt_integration_clear_confirm">Borrar copia local</string>
     <string name="yt_integration_chip_likes">Me gusta</string>
     <string name="yt_integration_chip_library">Biblioteca</string>
@@ -57,13 +57,13 @@
     <string name="svc_integration_open_integration">Abrir integración</string>
     <string name="svc_integration_open_integration_desc">Explora playlists, álbumes, historial de reproducción y copia enlaces</string>
     <string name="svc_integration_not_connected">No conectado</string>
-    <string name="svc_integration_signed_out_hint">Inicia sesión una vez para explorar tus playlists, álbumes guardados e historial de reproducción, copiar enlaces para compartir e importar directamente a Mochy.</string>
+    <string name="svc_integration_signed_out_hint">Inicia sesión una vez para explorar tus playlists, álbumes guardados e historial de reproducción, copiar enlaces para compartir e importar directamente a Sonora.</string>
     <string name="svc_integration_loading">Cargando desde %1$s…</string>
     <string name="svc_integration_empty_playlists">No se encontraron playlists en esta cuenta.</string>
     <string name="svc_integration_empty_albums">No se encontraron álbumes guardados en esta cuenta.</string>
     <string name="svc_integration_empty_history">No hay historial de reproducción reciente disponible.</string>
     <string name="svc_integration_import_all_history">Importar historial reciente como playlist</string>
-    <string name="svc_integration_import_playlist">Importar a Mochy</string>
+    <string name="svc_integration_import_playlist">Importar a Sonora</string>
     <string name="svc_integration_copy_link">Copiar enlace</string>
     <string name="svc_integration_paste_link_title">Copiar o importar desde un enlace</string>
     <string name="svc_integration_paste_link_hint">Pega el enlace de una playlist, álbum o pista de %1$s</string>
@@ -73,11 +73,11 @@
     <string name="svc_integration_loading_tracks">Cargando pistas…</string>
     <string name="svc_integration_no_tracks">No se encontraron pistas.</string>
     <string name="svc_integration_sign_out_title">¿Cerrar sesión en %1$s?</string>
-    <string name="svc_integration_sign_out_body">Borra de Mochy tu sesión guardada de %1$s. Las playlists que ya importaste se quedan en tu biblioteca.</string>
+    <string name="svc_integration_sign_out_body">Borra de Sonora tu sesión guardada de %1$s. Las playlists que ya importaste se quedan en tu biblioteca.</string>
     <string name="song_share_type_link_service_hint">Copiar enlace de la canción de %1$s</string>
     <string name="song_share_service_link_copied">Enlace de %1$s copiado</string>
     <string name="svc_pack_missing_title">Paquete de %1$s no instalado</string>
-    <string name="svc_pack_missing_body">%1$s funciona como un paquete de módulo .mochypck instalable por separado para mantener Mochy ligero y modular.</string>
+    <string name="svc_pack_missing_body">%1$s funciona como un paquete de módulo .mochypck instalable por separado para mantener Sonora ligero y modular.</string>
     <string name="svc_pack_install_button">Abrir Módulos para instalar el paquete</string>
     <string name="navidrome_connect_title">Conectar con Navidrome</string>
     <string name="navidrome_url_hint">URL del servidor (p. ej. https://music.example.com)</string>
@@ -94,7 +94,7 @@
     <string name="svc_integration_archived_count">%1$d reproducciones archivadas</string>
     <string name="svc_integration_search_empty">Escribe una canción, artista, álbum o playlist para buscar directamente en %1$s.</string>
     <string name="svc_integration_smart_radio">Iniciar radio</string>
-    <string name="svc_integration_local_play_tag">Reproducido en Mochy</string>
+    <string name="svc_integration_local_play_tag">Reproducido en Sonora</string>
     <string name="search_service_placeholder">Buscar en %1$s…</string>
     <string name="svc_sync_history_title">Historial de reproducción de todos los tiempos</string>
     <string name="svc_sync_likes_title">Canciones que te gustan bidireccionales</string>
@@ -123,10 +123,10 @@
     <string name="import_sync_warn_body">Importaste música de otras plataformas. Al iniciar sesión, toda tu biblioteca actual, incluidas esas importaciones, también se sincronizará con %1$s.</string>
     <string name="import_sync_accept">Aceptar el riesgo</string>
     <string name="import_sync_keep_out">Dejar fuera las otras importaciones</string>
-    <string name="import_sync_keep_out_note">Dejarlas fuera hará que tu biblioteca sea más confusa, ya que algunas de tus canciones y Me gusta solo estarán en Mochy.</string>
+    <string name="import_sync_keep_out_note">Dejarlas fuera hará que tu biblioteca sea más confusa, ya que algunas de tus canciones y Me gusta solo estarán en Sonora.</string>
     <string name="import_sync_sure_title">¿Estás seguro?</string>
     <string name="import_sync_accept_body">Las canciones, Me gusta y playlists de tus otras importaciones se sincronizarán con %1$s.</string>
-    <string name="import_sync_keep_out_body">Las canciones, Me gusta y playlists de tus otras importaciones se quedan solo en Mochy, así que tu biblioteca será más confusa.</string>
+    <string name="import_sync_keep_out_body">Las canciones, Me gusta y playlists de tus otras importaciones se quedan solo en Sonora, así que tu biblioteca será más confusa.</string>
     <string name="import_sync_accept_phrase">Estoy de acuerdo y acepto las importaciones</string>
     <string name="import_sync_keep_out_phrase">Estoy de acuerdo y acepto la confusion</string>
 </resources>

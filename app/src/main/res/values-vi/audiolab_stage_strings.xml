@@ -65,9 +65,9 @@
     <string name="stage_output_hdmi">TV hoặc HDMI</string>
     <string name="stage_kind_headphones">Tai nghe</string>
     <string name="stage_kind_speaker">Loa</string>
-    <string name="stage_output_guessed">Mochy đoán từ thiết bị. Sai à? Hãy chọn đúng.</string>
+    <string name="stage_output_guessed">Sonora đoán từ thiết bị. Sai à? Hãy chọn đúng.</string>
     <string name="stage_output_set">Bạn đã chọn cho thiết bị này.</string>
-    <string name="stage_output_reset">Để Mochy tự đoán</string>
+    <string name="stage_output_reset">Để Sonora tự đoán</string>
     <string name="stage_on_speakers">Trên loa</string>
     <string name="stage_speakers_off">Tắt</string>
     <string name="stage_speakers_stereo">Stereo thường</string>

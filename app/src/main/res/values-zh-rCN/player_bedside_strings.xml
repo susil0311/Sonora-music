@@ -29,6 +29,6 @@
     <string name="bedside_lock_screen">在锁屏上显示</string>
     <string name="bedside_lock_screen_caption">打开时锁屏，亮屏后它还在</string>
     <string name="bedside_lock_blocked">手机阻止了此功能</string>
-    <string name="bedside_lock_blocked_caption">点按以为 Mochy 开启“在锁屏上显示”</string>
+    <string name="bedside_lock_blocked_caption">点按以为 Sonora 开启“在锁屏上显示”</string>
     <string name="bedside_lock_blocked_tag">修复</string>
 </resources>

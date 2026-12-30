@@ -219,7 +219,7 @@ private val Licenses =
     listOf(
         LicenseEntry(
             tag = "GPL-3.0 · Offline",
-            title = "Mochy Music · GNU General Public License v3.0",
+            title = "Sonora Music · GNU General Public License v3.0",
             subtitle = "Free and open source software, full license bundled offline",
             url = "$GithubRepoUrl/blob/feat/sonora-mochy/LICENSE",
             assetPath = Gpl3Asset,

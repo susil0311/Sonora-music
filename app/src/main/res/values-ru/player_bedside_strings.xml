@@ -29,6 +29,6 @@
     <string name="bedside_lock_screen">Показывать на экране блокировки</string>
     <string name="bedside_lock_screen_caption">Если заблокировать телефон с этим экраном, он останется на месте после пробуждения</string>
     <string name="bedside_lock_blocked">Ваш телефон блокирует это</string>
-    <string name="bedside_lock_blocked_caption">Нажмите, чтобы включить «Показывать на экране блокировки» для Mochy</string>
+    <string name="bedside_lock_blocked_caption">Нажмите, чтобы включить «Показывать на экране блокировки» для Sonora</string>
     <string name="bedside_lock_blocked_tag">ИСПРАВИТЬ</string>
 </resources>

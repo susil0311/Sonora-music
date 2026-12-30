@@ -198,7 +198,7 @@
     <string name="ps_action_download">Tải xuống</string>
     <string name="ps_action_add_to_playlist">Thêm vào danh sách phát</string>
     <string name="ps_extras_screen_can_sleep">Màn hình có thể tự tắt trở lại</string>
-    <string name="ps_extras_screen_stays_on">Màn hình luôn sáng khi Mochy đang mở</string>
+    <string name="ps_extras_screen_stays_on">Màn hình luôn sáng khi Sonora đang mở</string>
     <string name="ps_extras_download_removed">Đã xóa bản tải xuống</string>
     <string name="ps_extras_download_stopped">Đã dừng tải xuống</string>
     <string name="ps_extras_downloading">Đang tải xuống \"%1$s\"</string>
@@ -333,8 +333,8 @@
         <item quantity="other">%1$d dòng đã chọn</item>
     </plurals>
     <string name="ps_device_cast">Truyền phát</string>
-    <string name="ps_device_link_play_there">Mochy · nhấn để phát ở đó</string>
-    <string name="ps_device_link_playing_there">Mochy · đang phát ở đó</string>
+    <string name="ps_device_link_play_there">Sonora · nhấn để phát ở đó</string>
+    <string name="ps_device_link_playing_there">Sonora · đang phát ở đó</string>
     <string name="ps_remote_stream_from">Đang phát trên %1$s từ %2$s</string>
     <string name="ps_studio_lock_screen">Màn hình khóa</string>
     <string name="ps_lock_off_title">Tắt</string>

@@ -384,7 +384,7 @@ private fun sonoraToggle(
         checked = checked,
         onCheckedChange = change,
         subOptionOf = parent,
-        description = if (!style) null else if (checked) "Sonora" else "Mochy",
+        description = if (!style) null else if (checked) "Sonora" else stringResource(R.string.ps_ipod_classic),
     )
 }
 

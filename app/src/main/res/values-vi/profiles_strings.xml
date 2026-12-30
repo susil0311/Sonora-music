@@ -33,7 +33,7 @@
     <string name="profiles_create_button">Tạo hồ sơ</string>
 
     <string name="profiles_sheet_title">Hồ sơ</string>
-    <string name="profiles_mochy_page">Trang Mochy</string>
+    <string name="profiles_mochy_page">Trang Sonora</string>
     <string name="profiles_edit_home">Sửa trang chính</string>
     <string name="profiles_switch_to">chuyển sang</string>
     <string name="edit_home_subtitle">Kéo để sắp xếp lại, vuốt trái để xóa</string>
@@ -52,7 +52,7 @@
 
     <string name="profiles_delete_title">Xóa %1$s?</string>
     <string name="profiles_delete_body">Thư viện, lịch sử, cài đặt, thông tin đăng nhập và bản tải xuống của người đó sẽ bị xóa khỏi điện thoại này. Không thể hoàn tác.</string>
-    <string name="profiles_delete_last_body">Đây là hồ sơ cuối cùng. Mọi thứ sẽ bị xóa và Mochy bắt đầu lại từ thiết lập ban đầu. Không thể hoàn tác.</string>
+    <string name="profiles_delete_last_body">Đây là hồ sơ cuối cùng. Mọi thứ sẽ bị xóa và Sonora bắt đầu lại từ thiết lập ban đầu. Không thể hoàn tác.</string>
     <string name="profiles_delete_passcode">Nhập mật mã của họ để xóa</string>
     <string name="profiles_delete_confirm">Xóa</string>
 

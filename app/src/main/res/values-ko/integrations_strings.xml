@@ -30,7 +30,7 @@
     <string name="yt_integration_albums_desc">YouTube Music에서 북마크하거나 업로드한 앨범을 가져와요</string>
     <string name="yt_integration_artists_title">구독한 아티스트</string>
     <string name="yt_integration_artists_desc">구독한 아티스트와 채널을 동기화해요</string>
-    <string name="yt_integration_pull_history_desc">YouTube Music 감상 기록을 Mochy로 복사해요</string>
+    <string name="yt_integration_pull_history_desc">YouTube Music 감상 기록을 Sonora로 복사해요</string>
     <string name="yt_integration_report_plays_desc">감상 내역을 YouTube Music 기록 및 추천에 다시 보내요</string>
     <string name="yt_integration_browse_login_title">홈 및 둘러보기 맞춤 설정</string>
     <string name="yt_integration_browse_login_desc">추천과 믹스에 YouTube 계정을 사용해요</string>
@@ -43,7 +43,7 @@
     <string name="yt_integration_clear_synced_title">동기화된 YouTube 데이터 지우기</string>
     <string name="yt_integration_clear_synced_desc">동기화된 YouTube 좋아요, 앨범, 재생목록을 이 휴대폰에서만 삭제해요</string>
     <string name="yt_integration_clear_dialog_title">이 휴대폰의 동기화된 데이터를 지울까요?</string>
-    <string name="yt_integration_clear_dialog_body">동기화된 YouTube 좋아요, 보관함 항목, 재생목록이 Mochy에서 삭제돼요. YouTube Music 계정에서는 아무것도 삭제되지 않아요.</string>
+    <string name="yt_integration_clear_dialog_body">동기화된 YouTube 좋아요, 보관함 항목, 재생목록이 Sonora에서 삭제돼요. YouTube Music 계정에서는 아무것도 삭제되지 않아요.</string>
     <string name="yt_integration_clear_confirm">로컬 사본 지우기</string>
     <string name="yt_integration_chip_likes">좋아요</string>
     <string name="yt_integration_chip_library">보관함</string>
@@ -61,13 +61,13 @@
     <string name="svc_integration_open_integration">연동 열기</string>
     <string name="svc_integration_open_integration_desc">재생목록, 앨범, 감상 기록을 둘러보고 링크를 복사해요</string>
     <string name="svc_integration_not_connected">연결되지 않음</string>
-    <string name="svc_integration_signed_out_hint">한 번만 로그인하면 재생목록, 저장한 앨범, 감상 기록을 둘러보고, 공유 링크를 복사하고, Mochy로 바로 가져올 수 있어요.</string>
+    <string name="svc_integration_signed_out_hint">한 번만 로그인하면 재생목록, 저장한 앨범, 감상 기록을 둘러보고, 공유 링크를 복사하고, Sonora로 바로 가져올 수 있어요.</string>
     <string name="svc_integration_loading">%1$s에서 불러오는 중…</string>
     <string name="svc_integration_empty_playlists">이 계정에 재생목록이 없어요.</string>
     <string name="svc_integration_empty_albums">이 계정에 저장한 앨범이 없어요.</string>
     <string name="svc_integration_empty_history">최근 감상 기록이 없어요.</string>
     <string name="svc_integration_import_all_history">최근 기록을 재생목록으로 가져오기</string>
-    <string name="svc_integration_import_playlist">Mochy로 가져오기</string>
+    <string name="svc_integration_import_playlist">Sonora로 가져오기</string>
     <string name="svc_integration_copy_link">링크 복사</string>
     <string name="svc_integration_paste_link_title">링크로 복사하거나 가져오기</string>
     <string name="svc_integration_paste_link_hint">%1$s 재생목록, 앨범, 곡 링크를 붙여넣으세요</string>
@@ -77,14 +77,14 @@
     <string name="svc_integration_loading_tracks">곡을 불러오는 중…</string>
     <string name="svc_integration_no_tracks">곡이 없어요.</string>
     <string name="svc_integration_sign_out_title">%1$s에서 로그아웃할까요?</string>
-    <string name="svc_integration_sign_out_body">Mochy에 저장된 %1$s 세션을 지워요. 이미 가져온 재생목록은 보관함에 남아 있어요.</string>
+    <string name="svc_integration_sign_out_body">Sonora에 저장된 %1$s 세션을 지워요. 이미 가져온 재생목록은 보관함에 남아 있어요.</string>
     <string name="apple_integration_subtitle">재생목록, 저장한 앨범, 감상 기록 및 무손실 지원 모듈</string>
     <string name="spotify_integration_subtitle">스트리밍, 검색, 맞춤 알고리즘, 링크, 기록 및 Canvas</string>
     <string name="home_service_for_you">나를 위한 추천</string>
     <string name="song_share_type_link_service_hint">%1$s 곡 링크 복사</string>
     <string name="song_share_service_link_copied">%1$s 링크를 복사했어요</string>
     <string name="svc_pack_missing_title">%1$s 팩이 설치되지 않음</string>
-    <string name="svc_pack_missing_body">Mochy를 가볍고 모듈식으로 유지하기 위해 %1$s은(는) 별도로 설치하는 .mochypck 모듈팩으로 작동해요.</string>
+    <string name="svc_pack_missing_body">Sonora를 가볍고 모듈식으로 유지하기 위해 %1$s은(는) 별도로 설치하는 .mochypck 모듈팩으로 작동해요.</string>
     <string name="svc_pack_install_button">모듈을 열어 팩 설치</string>
     <string name="navidrome_integration_subtitle">직접 운영하는 Navidrome / OpenSubsonic 무손실 스트리밍, 보관함, 재생목록 및 장르</string>
     <string name="navidrome_connect_title">Navidrome에 연결</string>
@@ -103,7 +103,7 @@
     <string name="svc_integration_archived_count">보관된 감상 %1$d회</string>
     <string name="svc_integration_search_empty">곡, 아티스트, 앨범, 재생목록을 입력하면 %1$s에서 바로 검색해요.</string>
     <string name="svc_integration_smart_radio">라디오 시작</string>
-    <string name="svc_integration_local_play_tag">Mochy에서 재생함</string>
+    <string name="svc_integration_local_play_tag">Sonora에서 재생함</string>
     <string name="search_service_placeholder">%1$s 검색…</string>
     <string name="svc_sync_history_title">전체 기간 감상 기록</string>
     <string name="svc_sync_likes_title">양방향 좋아요 동기화</string>
@@ -122,10 +122,10 @@
     <string name="import_sync_warn_body">다른 플랫폼에서 음악을 가져온 적이 있어요. 로그인하면 가져온 곡을 포함한 기존 보관함 전체가 %1$s와도 동기화돼요!</string>
     <string name="import_sync_accept">위험을 감수하고 동기화</string>
     <string name="import_sync_keep_out">가져온 항목은 빼기</string>
-    <string name="import_sync_keep_out_note">빼 두면 일부 곡과 좋아요가 Mochy에만 남아서 보관함이 더 헷갈릴 수 있어요.</string>
+    <string name="import_sync_keep_out_note">빼 두면 일부 곡과 좋아요가 Sonora에만 남아서 보관함이 더 헷갈릴 수 있어요.</string>
     <string name="import_sync_sure_title">정말 진행할까요?</string>
     <string name="import_sync_accept_body">다른 곳에서 가져온 곡, 좋아요, 플레이리스트가 %1$s와 동기화돼요.</string>
-    <string name="import_sync_keep_out_body">다른 곳에서 가져온 곡, 좋아요, 플레이리스트는 Mochy에만 남아서 보관함이 더 헷갈려질 거예요.</string>
+    <string name="import_sync_keep_out_body">다른 곳에서 가져온 곡, 좋아요, 플레이리스트는 Sonora에만 남아서 보관함이 더 헷갈려질 거예요.</string>
     <string name="import_sync_accept_phrase">동의하며 가져온 항목을 받아들여요</string>
     <string name="import_sync_keep_out_phrase">동의하며 헷갈려도 받아들여요</string>
 </resources>

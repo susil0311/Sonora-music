@@ -65,7 +65,7 @@
     <string name="stage_output_hdmi">ТВ или HDMI</string>
     <string name="stage_kind_headphones">Наушники</string>
     <string name="stage_kind_speaker">Динамик</string>
-    <string name="stage_output_guessed">Mochy определил устройство автоматически. Неверно? Выберите нужный вариант.</string>
+    <string name="stage_output_guessed">Sonora определил устройство автоматически. Неверно? Выберите нужный вариант.</string>
     <string name="stage_output_set">Вы выбрали это для данного устройства.</string>
     <string name="stage_output_reset">Определить автоматически</string>
     <string name="stage_on_speakers">На динамиках</string>

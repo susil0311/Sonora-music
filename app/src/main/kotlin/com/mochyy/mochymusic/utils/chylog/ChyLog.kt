@@ -186,7 +186,7 @@ object ChyLog {
     }
 
     private fun infoText(settings: ChyLogSettings): String = buildString {
-        appendLine("mochy ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE} ${BuildConfig.ARCHITECTURE}")
+        appendLine("Sonora ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE} ${BuildConfig.ARCHITECTURE}")
         appendLine("built ${stamp(BuildConfig.BUILD_TIME_MILLIS)}")
         appendLine("${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE}), android ${Build.VERSION.RELEASE} sdk ${Build.VERSION.SDK_INT}")
         appendLine("abis ${Build.SUPPORTED_ABIS.joinToString()}")
@@ -206,7 +206,7 @@ object ChyLog {
 // sends timber's lines to logcat with one fixed tag, no stack walk to name them, so a release build's app log has them too
 private object ChyLogTree : Timber.Tree() {
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
-        Log.println(priority, tag ?: "Mochy", if (t == null) message else "$message\n${Log.getStackTraceString(t)}")
+        Log.println(priority, tag ?: "Sonora", if (t == null) message else "$message\n${Log.getStackTraceString(t)}")
     }
 }
 

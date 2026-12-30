@@ -29,7 +29,7 @@
     <string name="cipher_status_not_loaded">Not loaded</string>
     <string name="cipher_status_stale">Stale - refreshes on next playback</string>
     <string name="cipher_status_ready">Ready</string>
-    <string name="cipher_card_description">YouTube signs its stream URLs with a player script that changes periodically. mochy caches that script and re-downloads it automatically.</string>
+    <string name="cipher_card_description">YouTube signs its stream URLs with a player script that changes periodically. Sonora caches that script and re-downloads it automatically.</string>
     <string name="cipher_player_id">Player ID</string>
     <string name="cipher_last_updated">Last updated</string>
     <string name="cipher_script_size">Script size</string>
@@ -180,7 +180,7 @@
     <string name="discord_target_spotify">Spotify</string>
     <string name="discord_target_apple_music">Apple Music</string>
     <string name="discord_target_tidal">Tidal</string>
-    <string name="discord_target_mochy">Mochy on GitHub</string>
+    <string name="discord_target_mochy">Sonora on GitHub</string>
     <string name="discord_ph_name">Song name</string>
     <string name="discord_ph_artist">Artist name</string>
     <string name="discord_ph_album">Album</string>

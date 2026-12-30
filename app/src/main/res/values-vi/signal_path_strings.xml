@@ -20,7 +20,7 @@
     <string name="signal_badge_reshaped">Đã thay đổi</string>
     <string name="signal_badge_rounded">Đã làm tròn</string>
     <string name="signal_badge_bypassed">Bỏ qua</string>
-    <string name="signal_badge_mochy">Mochy hi-fi</string>
+    <string name="signal_badge_mochy">Sonora hi-fi</string>
     <string name="signal_badge_android">Android</string>
     <string name="signal_badge_stretch">Kéo giãn thời gian</string>
     <string name="signal_badge_as_needed">Android quyết định</string>
@@ -47,7 +47,7 @@
     <string name="signal_value_float_holds">32-bit float, chứa trọn %1$d bit</string>
     <string name="signal_value_none_bitperfect">Không, bit-perfect</string>
     <string name="signal_value_none">Không</string>
-    <string name="signal_value_mochy_rs">%1$s → %2$s, bộ lọc sinc của Mochy</string>
+    <string name="signal_value_mochy_rs">%1$s → %2$s, bộ lọc sinc của Sonora</string>
     <string name="signal_value_android_rs">%1$s → %2$s trong bộ trộn của Android</string>
     <string name="signal_value_off">Tắt</string>
     <string name="signal_value_untouched">Nguyên vẹn</string>
@@ -56,8 +56,8 @@
     <string name="signal_value_buffer">%1$d khung · %2$d ms</string>
 
     <string name="signal_path_bitperfect_usb">Đầu ra USB bit-perfect của Android</string>
-    <string name="signal_path_direct_usb">Trình điều khiển USB riêng của Mochy</string>
-    <string name="signal_path_direct_libusb">Trình điều khiển USB của Mochy, qua libusb</string>
+    <string name="signal_path_direct_usb">Trình điều khiển USB riêng của Sonora</string>
+    <string name="signal_path_direct_libusb">Trình điều khiển USB của Sonora, qua libusb</string>
     <string name="signal_path_aaudio_usb">Luồng AAudio độc quyền tới DAC USB</string>
     <string name="signal_path_aaudio_dac">Luồng AAudio độc quyền tới DAC tích hợp</string>
     <string name="signal_path_mixer_bitperfect">Bộ trộn của Android, DAC đặt bit-perfect</string>
@@ -85,9 +85,9 @@
     <string name="signal_value_lossy">Có mất dữ liệu, %1$s</string>
     <string name="signal_value_exact">Chính xác, đúng từng bit như khi giải mã</string>
     <string name="signal_value_untouched_after_decode">Nguyên vẹn sau khi giải mã</string>
-    <string name="signal_value_rounded">Đã làm tròn trước khi tới Mochy</string>
+    <string name="signal_value_rounded">Đã làm tròn trước khi tới Sonora</string>
     <string name="signal_value_reshaped">Bộ giải mã đã đổi tần số lấy mẫu hoặc kênh</string>
-    <string name="signal_value_converted">Mochy chuyển sang tần số DAC nhận được</string>
+    <string name="signal_value_converted">Sonora chuyển sang tần số DAC nhận được</string>
     <string name="signal_value_decoder_exact">Chính xác, đúng độ sâu và tần số của tệp</string>
     <string name="signal_value_cut">Cắt xuống 16-bit</string>
     <string name="signal_value_bypassed">Bỏ qua</string>
@@ -99,7 +99,7 @@
     <string name="signal_value_volume_fixed">Tối đa, DAC không có âm lượng riêng</string>
     <string name="signal_value_volume_full">Điện thoại tối đa, nguyên vẹn</string>
     <string name="signal_value_volume_scaled">Android có thể điều chỉnh, điện thoại ở %1$d%%</string>
-    <string name="signal_value_volume_mochy">Mochy điều chỉnh còn %1$d%%</string>
+    <string name="signal_value_volume_mochy">Sonora điều chỉnh còn %1$d%%</string>
     <string name="signal_value_volume_normalized">Tính năng cân bằng âm lượng giữa các bài hát sẽ thay đổi nó</string>
     <string name="signal_value_volume_mixer">Bộ trộn của Android đặt</string>
     <string name="signal_value_clean">Sạch</string>

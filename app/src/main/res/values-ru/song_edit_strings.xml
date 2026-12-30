@@ -50,7 +50,7 @@
     <string name="song_edit_year">Год</string>
     <string name="song_edit_year_hint">Год выпуска</string>
     <string name="song_edit_video">Видео</string>
-    <string name="song_edit_video_auto">Найдено Mochy</string>
+    <string name="song_edit_video_auto">Найдено Sonora</string>
     <string name="song_edit_video_picked">Выбрано вами</string>
     <string name="song_edit_video_none">Без видео</string>
     <string name="song_edit_saving">Сохранение…</string>
@@ -65,7 +65,7 @@
     <string name="video_pick_title">Выбрать видео</string>
     <string name="video_pick_subtitle">Не то видео? Или его нет?</string>
     <string name="video_pick_search">Поиск видео на YouTube</string>
-    <string name="video_pick_auto">Пусть найдёт Mochy</string>
+    <string name="video_pick_auto">Пусть найдёт Sonora</string>
     <string name="video_pick_auto_desc">Официальный клип, если он есть</string>
     <string name="video_pick_none">Без видео</string>
     <string name="video_pick_none_desc">Для этого трека показывается только обложка</string>

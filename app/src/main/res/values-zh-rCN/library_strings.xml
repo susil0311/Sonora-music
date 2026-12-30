@@ -48,7 +48,7 @@
     <string name="lib_manage_imports_pill">管理导入</string>
     <string name="lib_manage_local_pill">管理本地音乐</string>
     <string name="lib_local_or">或</string>
-    <string name="lib_local_let_read">允许 Mochy 读取你的存储空间，以找到你的所有歌曲</string>
+    <string name="lib_local_let_read">允许 Sonora 读取你的存储空间，以找到你的所有歌曲</string>
     <string name="lib_local_import_here">在此导入本地音乐</string>
     <string name="lib_local_imported_from_local">从本地导入</string>
 
@@ -62,7 +62,7 @@
     <string name="lib_import_still_running">导入仍在进行中，等它完成后再试。</string>
 
     <!-- Local import -->
-    <string name="lib_local_no_access">没有权限，Mochy 看不到你的音乐</string>
+    <string name="lib_local_no_access">没有权限，Sonora 看不到你的音乐</string>
     <string name="lib_local_no_new_songs">你的音乐文件夹中没有新歌曲</string>
     <plurals name="lib_local_repaired">
         <item quantity="one">已修复 %1$d 首歌曲的名称、歌词或封面</item>

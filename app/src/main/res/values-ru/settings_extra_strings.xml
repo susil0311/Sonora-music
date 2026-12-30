@@ -29,7 +29,7 @@
     <string name="cipher_status_not_loaded">Не загружен</string>
     <string name="cipher_status_stale">Устарел - обновится при следующем воспроизведении</string>
     <string name="cipher_status_ready">Готов</string>
-    <string name="cipher_card_description">YouTube подписывает ссылки на потоки скриптом плеера, который периодически меняется. mochy кэширует этот скрипт и автоматически загружает его заново.</string>
+    <string name="cipher_card_description">YouTube подписывает ссылки на потоки скриптом плеера, который периодически меняется. Sonora кэширует этот скрипт и автоматически загружает его заново.</string>
     <string name="cipher_player_id">ID плеера</string>
     <string name="cipher_last_updated">Последнее обновление</string>
     <string name="cipher_script_size">Размер скрипта</string>
@@ -103,10 +103,10 @@
     <string name="discord_no_browser_toast">Нет браузера для открытия страницы входа в Discord.</string>
     <string name="discord_settings_title">Discord</string>
     <string name="discord_subtitle_rich_presence">Статус Rich Presence в вашем профиле</string>
-    <string name="discord_status_not_configured">Не настроено в этой сборке Mochy</string>
+    <string name="discord_status_not_configured">Не настроено в этой сборке Sonora</string>
     <string name="discord_status_signing_in">Выполняется вход…</string>
     <string name="discord_status_login_below">Войдите ниже, чтобы включить</string>
-    <string name="discord_status_off">Выключено, ваш профиль ничего не показывает из Mochy</string>
+    <string name="discord_status_off">Выключено, ваш профиль ничего не показывает из Sonora</string>
     <string name="discord_status_live">Сейчас в вашем профиле</string>
     <string name="discord_status_connecting">Подключение к Discord…</string>
     <string name="discord_status_retrying">Нет связи с Discord. Повторная попытка…</string>
@@ -143,7 +143,7 @@
     <string name="discord_cd_close">Закрыть</string>
     <string name="discord_spin_full_turn">Один полный оборот</string>
     <string name="discord_spin_smoothness">Плавность</string>
-    <string name="discord_spin_note">Вращается бесконечно. Discord может показывать изображения только из сети, поэтому Mochy делает GIF из обложки и загружает его на бесплатный файлообменник (uguu.se, который удаляет файлы через три часа). Более медленное и плавное вращение создаёт GIF большего размера, который дольше загружается; пока он готовится, показывается обычная обложка. 50 к/с - максимальная плавность для GIF.</string>
+    <string name="discord_spin_note">Вращается бесконечно. Discord может показывать изображения только из сети, поэтому Sonora делает GIF из обложки и загружает его на бесплатный файлообменник (uguu.se, который удаляет файлы через три часа). Более медленное и плавное вращение создаёт GIF большего размера, который дольше загружается; пока он готовится, показывается обычная обложка. 50 к/с - максимальная плавность для GIF.</string>
     <string name="discord_placeholder_list_title">Список переменных</string>
     <string name="discord_placeholder_example_title">Например, такое название активности</string>
     <string name="discord_placeholder_shows_up_as">отображается как</string>
@@ -155,7 +155,7 @@
     <string name="discord_image_artwork">Обложка трека</string>
     <string name="discord_image_artist">Фото исполнителя</string>
     <string name="discord_image_playback_status">Статус воспроизведения</string>
-    <string name="discord_image_app_logo">Логотип Mochy</string>
+    <string name="discord_image_app_logo">Логотип Sonora</string>
     <string name="discord_image_spinning_artist">Вращающееся фото исполнителя</string>
     <string name="discord_image_spinning_artwork">Вращающаяся обложка трека</string>
     <string name="discord_image_custom">Своё изображение</string>
@@ -164,7 +164,7 @@
     <string name="discord_image_canvas_or_apple">Spotify Canvas или анимированная обложка Apple Music</string>
     <string name="discord_canvas_smoothness">Плавность</string>
     <string name="discord_canvas_size">Размер изображения</string>
-    <string name="discord_canvas_note">Discord не умеет воспроизводить видео, поэтому Mochy делает из него зацикленный GIF и загружает на бесплатный файлообменник (uguu.se, который удаляет файлы через три часа). Высокий FPS и большой размер создают более тяжёлый GIF, который дольше появляется; пока он готовится, показывается статичная обложка. У GIF тяжелее 4 МБ удаляется каждый второй кадр. Если трек закончится раньше завершения, создание продолжится в фоне, чтобы к следующему разу всё было готово.</string>
+    <string name="discord_canvas_note">Discord не умеет воспроизводить видео, поэтому Sonora делает из него зацикленный GIF и загружает на бесплатный файлообменник (uguu.se, который удаляет файлы через три часа). Высокий FPS и большой размер создают более тяжёлый GIF, который дольше появляется; пока он готовится, показывается статичная обложка. У GIF тяжелее 4 МБ удаляется каждый второй кадр. Если трек закончится раньше завершения, создание продолжится в фоне, чтобы к следующему разу всё было готово.</string>
     <string name="discord_canvas_idle">Здесь отображается прогресс создания GIF</string>
     <string name="discord_canvas_making">Создание GIF для %1$s</string>
     <string name="discord_canvas_ready">GIF готов для %1$s</string>
@@ -182,11 +182,11 @@
     <string name="discord_target_spotify">Spotify</string>
     <string name="discord_target_apple_music">Apple Music</string>
     <string name="discord_target_tidal">Tidal</string>
-    <string name="discord_target_mochy">Mochy на GitHub</string>
+    <string name="discord_target_mochy">Sonora на GitHub</string>
     <string name="discord_ph_name">Название трека</string>
     <string name="discord_ph_artist">Имя исполнителя</string>
     <string name="discord_ph_album">Альбом</string>
-    <string name="discord_ph_app">Mochy</string>
+    <string name="discord_ph_app">Sonora</string>
     <string name="discord_ph_quality">Формат и битрейт, например OPUS · 160 kbps</string>
     <string name="discord_ph_apple">Логотип Apple (отображается только на устройствах Apple)</string>
     <string name="discord_enable_rich_presence">Включить Rich Presence</string>

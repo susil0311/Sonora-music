@@ -60,7 +60,7 @@
     <string name="fx_curve_steep">Крутая</string>
     <string name="fx_curve">Кривая</string>
     <string name="fx_volume_limit">Ограничение громкости</string>
-    <string name="fx_volume_note">Настраивает кривую собственной громкости Mochy (ползунок плеера, затухания и приглушение). Ограничение задаёт максимальный потолок громкости в приложении.</string>
+    <string name="fx_volume_note">Настраивает кривую собственной громкости Sonora (ползунок плеера, затухания и приглушение). Ограничение задаёт максимальный потолок громкости в приложении.</string>
 
     <string name="fx_reverb_title">Реверберация</string>
     <string name="fx_reverb_room">Комната</string>

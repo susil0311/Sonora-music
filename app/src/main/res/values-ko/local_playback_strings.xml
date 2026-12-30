@@ -2,7 +2,7 @@
 <resources>
     <string name="local_already_on_phone">이미 폰에 있는 곡이에요</string>
     <string name="local_error_file_gone">이 곡 파일이 더 이상 폰에 없어요. 옮겨졌거나 지워졌을 수 있어요.</string>
-    <string name="local_error_access_lost">Mochy가 이 파일을 더 이상 열 수 없어요. 보관함에서 폴더를 다시 추가해 주세요.</string>
+    <string name="local_error_access_lost">Sonora가 이 파일을 더 이상 열 수 없어요. 보관함에서 폴더를 다시 추가해 주세요.</string>
     <string name="local_error_permission">이 곡을 재생하려면 음악 파일 읽기 권한이 필요해요</string>
     <string name="local_error_format">아직 재생할 수 없는 파일 형식이에요</string>
     <string name="local_error_damaged">파일이 손상된 것 같아서 재생할 수 없어요</string>

@@ -2,13 +2,13 @@
 <resources>
     <!-- usage at the top of the page -->
     <string name="storage_overall">Всего</string>
-    <string name="storage_legend_mochy">Mochy</string>
+    <string name="storage_legend_mochy">Sonora</string>
     <string name="storage_legend_yours">Ваше хранилище</string>
     <string name="storage_free">Свободно %1$s</string>
-    <string name="storage_measuring">Подсчитываем, сколько места занимает Mochy…</string>
-    <string name="storage_uses">Mochy занимает %1$s вашего хранилища (%2$s), из них:</string>
-    <string name="storage_uses_drives">Mochy занимает %1$s на %2$d накопителях, из них:</string>
-    <string name="storage_breakdown_title">Использование памяти приложением Mochy</string>
+    <string name="storage_measuring">Подсчитываем, сколько места занимает Sonora…</string>
+    <string name="storage_uses">Sonora занимает %1$s вашего хранилища (%2$s), из них:</string>
+    <string name="storage_uses_drives">Sonora занимает %1$s на %2$d накопителях, из них:</string>
+    <string name="storage_breakdown_title">Использование памяти приложением Sonora</string>
     <string name="storage_legend_cache">Кэш</string>
     <string name="storage_legend_downloads">Скачанная музыка и локальные файлы</string>
     <string name="storage_legend_database">База данных</string>
@@ -26,7 +26,7 @@
     <string name="storage_cache_off">Выкл.</string>
     <string name="storage_cache_mb">%1$d МБ</string>
     <string name="storage_cache_gb">%1$d ГБ</string>
-    <string name="storage_cache_applies_later">Новый лимит вступит в силу при следующем запуске Mochy.</string>
+    <string name="storage_cache_applies_later">Новый лимит вступит в силу при следующем запуске Sonora.</string>
     <string name="storage_remove_downloads">Удалить все загрузки</string>
     <string name="storage_remove_downloads_title">Удалить все загрузки?</string>
     <string name="storage_remove_downloads_message">Все скачанные треки будут удалены с этого телефона. Они останутся в вашей библиотеке и снова будут воспроизводиться из сети, поэтому понадобится интернет.</string>
@@ -37,7 +37,7 @@
     <string name="storage_clear_local_covers">Очистить обложки локальных треков</string>
     <string name="storage_local_covers_detail">%1$s изображений, сохранённых из ваших музыкальных файлов</string>
     <string name="storage_clear_local_covers_title">Очистить обложки локальных треков?</string>
-    <string name="storage_clear_local_covers_message">Изображения, которые Mochy сохранил из ваших музыкальных файлов, будут удалены. Сами треки и исходные файлы останутся нетронутыми. Обложка трека вернётся при его воспроизведении, а «Библиотека → Локальные → Пересканировать» вернёт их все сразу.</string>
+    <string name="storage_clear_local_covers_message">Изображения, которые Sonora сохранил из ваших музыкальных файлов, будут удалены. Сами треки и исходные файлы останутся нетронутыми. Обложка трека вернётся при его воспроизведении, а «Библиотека → Локальные → Пересканировать» вернёт их все сразу.</string>
     <string name="storage_clear_local_covers_action">Очистить обложки</string>
     <string name="storage_manage_downloads">Управление загрузками</string>
 
@@ -52,14 +52,14 @@
     <string name="storage_place_card">Карта памяти</string>
     <string name="storage_place_sheet_downloads">Куда сохраняются загрузки</string>
     <string name="storage_place_sheet_cache">Куда сохраняется кэш</string>
-    <string name="storage_place_note_downloads">Все скачанные треки переносятся вместе со своими текстами. Для завершения Mochy один раз перезапустится.</string>
-    <string name="storage_place_note_cache">Кэш начнёт накапливаться заново на новом месте. Для завершения Mochy один раз перезапустится.</string>
-    <string name="storage_place_card_note">На карте памяти Mochy сохраняет файлы в собственную папку, которую Android очистит при удалении Mochy.</string>
+    <string name="storage_place_note_downloads">Все скачанные треки переносятся вместе со своими текстами. Для завершения Sonora один раз перезапустится.</string>
+    <string name="storage_place_note_cache">Кэш начнёт накапливаться заново на новом месте. Для завершения Sonora один раз перезапустится.</string>
+    <string name="storage_place_card_note">На карте памяти Sonora сохраняет файлы в собственную папку, которую Android очистит при удалении Sonora.</string>
     <string name="storage_place_choose_folder">Выбрать папку</string>
-    <string name="storage_place_folder_note">Mochy сохраняет данные в папку Mochy внутри выбранной вами, так что всё остальное в ней останется нетронутым.</string>
-    <string name="storage_place_access_needed">Для сохранения в %1$s приложению Mochy нужен доступ ко всем файлам. Android запросит его в Настройках.</string>
+    <string name="storage_place_folder_note">Sonora сохраняет данные в папку Sonora внутри выбранной вами, так что всё остальное в ней останется нетронутым.</string>
+    <string name="storage_place_access_needed">Для сохранения в %1$s приложению Sonora нужен доступ ко всем файлам. Android запросит его в Настройках.</string>
     <string name="storage_place_allow_access">Разрешить доступ</string>
-    <string name="storage_place_no_access">Mochy не получил доступ и не может туда сохранять. Разрешите доступ или выберите другую папку.</string>
+    <string name="storage_place_no_access">Sonora не получил доступ и не может туда сохранять. Разрешите доступ или выберите другую папку.</string>
     <string name="storage_place_folder_unsupported">Эту папку нельзя использовать. Выберите папку на этом телефоне или на карте памяти.</string>
     <string name="storage_place_free">Свободно %1$s из %2$s</string>
     <string name="storage_place_here_now">Сейчас сохраняется сюда</string>
@@ -67,8 +67,8 @@
     <string name="storage_place_move">Переместить сюда</string>
     <string name="storage_place_move_downloads_title">Переместить загрузки в «%1$s»?</string>
     <string name="storage_place_move_cache_title">Переместить кэш в «%1$s»?</string>
-    <string name="storage_place_move_downloads_message">Загрузки приостановятся на время копирования %1$s. По завершении Mochy перезапустится, а старая копия будет очищена.</string>
-    <string name="storage_place_move_cache_message">Текущий кэш будет очищен, а Mochy перезапустится, после чего прослушиваемые треки будут сохраняться на новом месте.</string>
+    <string name="storage_place_move_downloads_message">Загрузки приостановятся на время копирования %1$s. По завершении Sonora перезапустится, а старая копия будет очищена.</string>
+    <string name="storage_place_move_cache_message">Текущий кэш будет очищен, а Sonora перезапустится, после чего прослушиваемые треки будут сохраняться на новом месте.</string>
     <string name="storage_place_move_action">Переместить и перезапустить</string>
 
     <string name="storage_export_sheet_title">Экспорт скачанных треков</string>
@@ -107,11 +107,11 @@
     <string name="storage_import_user_data">Импортировать данные пользователя</string>
     <string name="storage_transfer_exporting">Экспорт…</string>
     <string name="storage_transfer_exporting_percent">Экспорт… %1$d%%</string>
-    <string name="storage_transfer_exported">Экспортировано! Импортируйте этот .zip в Mochy на другом телефоне</string>
+    <string name="storage_transfer_exported">Экспортировано! Импортируйте этот .zip в Sonora на другом телефоне</string>
     <string name="storage_transfer_importing">Импорт…</string>
-    <string name="storage_transfer_importing_percent">Импорт… %1$d%%, по завершении Mochy перезапустится</string>
+    <string name="storage_transfer_importing_percent">Импорт… %1$d%%, по завершении Sonora перезапустится</string>
     <string name="storage_transfer_restarting">Готово, перезапуск…</string>
     <string name="storage_import_title">Заменить вашу библиотеку?</string>
-    <string name="storage_import_message">Всё, что сейчас есть в Mochy, включая библиотеку, историю, загрузки и настройки, будет заменено данными из архива. Ваши входы в аккаунты останутся без изменений. Для завершения Mochy один раз перезапустится.</string>
+    <string name="storage_import_message">Всё, что сейчас есть в Sonora, включая библиотеку, историю, загрузки и настройки, будет заменено данными из архива. Ваши входы в аккаунты останутся без изменений. Для завершения Sonora один раз перезапустится.</string>
     <string name="storage_import_action">Выбрать .zip</string>
 </resources>

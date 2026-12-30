@@ -35,7 +35,7 @@
     <string name="profiles_cancel">取消</string>
     <string name="profiles_delete_title">删除 %1$s？</string>
     <string name="profiles_delete_body">该个人资料的媒体库、历史记录、设置、登录信息和下载内容将从本机删除，此操作无法撤销。</string>
-    <string name="profiles_delete_last_body">这是最后一个个人资料，所有内容将被删除，Mochy 将重新开始初始设置，此操作无法撤销。</string>
+    <string name="profiles_delete_last_body">这是最后一个个人资料，所有内容将被删除，Sonora 将重新开始初始设置，此操作无法撤销。</string>
     <string name="profiles_delete_passcode">输入其密码以删除</string>
     <string name="profiles_delete_confirm">删除</string>
     <string name="profiles_set_passcode">设置密码</string>

@@ -20,8 +20,8 @@
     <string name="ps_device_up_to_khz">最高 %1$d kHz</string>
     <string name="ps_device_passthrough_on">直通已开启</string>
     <string name="ps_device_playing">正在播放</string>
-    <string name="ps_device_link_play_there">Mochy · 点按以在该处播放</string>
-    <string name="ps_device_link_playing_there">Mochy · 正在该处播放</string>
+    <string name="ps_device_link_play_there">Sonora · 点按以在该处播放</string>
+    <string name="ps_device_link_playing_there">Sonora · 正在该处播放</string>
     <string name="ps_offset_title">歌词偏移</string>
     <string name="ps_offset_listening">正在聆听… %1$d%%</string>
     <string name="ps_offset_matching">正在匹配…</string>
@@ -202,7 +202,7 @@
     <string name="ps_action_download">下载</string>
     <string name="ps_action_add_to_playlist">加入播放列表</string>
     <string name="ps_extras_screen_can_sleep">屏幕可以再次休眠</string>
-    <string name="ps_extras_screen_stays_on">Mochy 打开时屏幕保持常亮</string>
+    <string name="ps_extras_screen_stays_on">Sonora 打开时屏幕保持常亮</string>
     <string name="ps_extras_download_removed">已移除下载</string>
     <string name="ps_extras_download_stopped">下载已停止</string>
     <string name="ps_extras_downloading">正在下载“%1$s”</string>

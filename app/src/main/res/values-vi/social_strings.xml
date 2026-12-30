@@ -4,15 +4,15 @@
     <string name="socials_title">Mạng xã hội</string>
     <string name="socials_privacy">Chính sách quyền riêng tư</string>
     <string name="socials_login_discord">Đăng nhập và kết nối với Discord</string>
-    <string name="socials_connecting">Đang kết nối với Mochy…</string>
+    <string name="socials_connecting">Đang kết nối với Sonora…</string>
     <string name="socials_or_listen">hoặc nghe cùng nhau</string>
     <string name="socials_third_party">bởi máy chủ bên thứ ba</string>
     <string name="socials_local">cục bộ</string>
-    <string name="socials_offline">Không thể kết nối máy chủ của Mochy. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="socials_offline">Không thể kết nối máy chủ của Sonora. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="socials_discord_failed">Discord không cho phép đăng nhập. Hãy thử lại.</string>
-    <string name="socials_server_failed">Máy chủ của Mochy gặp sự cố. Hãy thử lại sau giây lát.</string>
-    <string name="socials_fork_title">Chỉ bản Mochy chính thức</string>
-    <string name="socials_unofficial">Bản dựng này không phải Mochy chính thức, nên máy chủ của Mochy đã chặn kết nối.</string>
+    <string name="socials_server_failed">Máy chủ của Sonora gặp sự cố. Hãy thử lại sau giây lát.</string>
+    <string name="socials_fork_title">Chỉ bản chính thức</string>
+    <string name="socials_unofficial">Máy chủ này chỉ hỗ trợ ứng dụng gốc.</string>
     <string name="socials_open_from_menu">Mạng xã hội</string>
 
     <!-- profile -->
@@ -37,13 +37,13 @@
     <string name="social_shared_albums">album được chia sẻ</string>
     <string name="social_shared_artists">nghệ sĩ được chia sẻ</string>
     <string name="social_edit_profile">Chỉnh sửa hồ sơ</string>
-    <string name="social_follow">theo dõi %1$s trên Mochy</string>
+    <string name="social_follow">theo dõi %1$s trên Sonora</string>
     <string name="social_following">đang theo dõi %1$s</string>
     <string name="social_private">Hồ sơ này là riêng tư</string>
     <string name="social_logout">Đăng xuất</string>
     <string name="social_delete_profile">Xóa hồ sơ</string>
     <string name="social_delete_title">Xóa hồ sơ của bạn?</string>
-    <string name="social_delete_body">Hồ sơ, các danh sách phát được chia sẻ và những người bạn theo dõi sẽ bị xóa khỏi máy chủ của Mochy. Nhạc trên điện thoại này vẫn còn.</string>
+    <string name="social_delete_body">Hồ sơ, các danh sách phát được chia sẻ và những người bạn theo dõi sẽ bị xóa khỏi máy chủ của Sonora. Nhạc trên điện thoại này vẫn còn.</string>
     <string name="social_delete_confirm">Xóa</string>
     <string name="social_delete_failed">Không xóa được hồ sơ của bạn. Hãy thử lại sau giây lát.</string>
     <string name="social_follow_failed">Không thể theo dõi lúc này. Hãy thử lại.</string>
@@ -105,7 +105,7 @@
     <string name="playlist_stop_sharing">Ngừng chia sẻ</string>
     <string name="playlist_leave_shared">Rời danh sách phát được chia sẻ</string>
     <string name="playlist_stop_following">Ngừng theo dõi</string>
-    <string name="playlist_stop_failed">Không kết nối được máy chủ của Mochy. Hãy thử lại sau giây lát.</string>
+    <string name="playlist_stop_failed">Không kết nối được máy chủ của Sonora. Hãy thử lại sau giây lát.</string>
     <string name="playlist_opening">Đang mở danh sách phát được chia sẻ…</string>
     <string name="playlist_join_full">Danh sách phát đó đã có năm người.</string>
     <string name="playlist_join_expired">Lời mời đó đã hết hạn. Hãy xin liên kết mới.</string>
@@ -116,7 +116,7 @@
     <string name="together_title">Listen 2gather</string>
     <string name="together_join">Tham gia phòng\ncó sẵn</string>
     <string name="together_make">Tạo phòng\nmới</string>
-    <string name="together_footer">Listen 2gather cần một máy chủ. Bạn có thể tự lưu trữ máy chủ của mình, và mochy.fun có hướng dẫn cho việc đó. Nhấn vào nút ở trên cùng để dùng máy chủ khác: màu xanh nghĩa là Mochy kết nối được, màu đỏ nghĩa là không. Máy chủ riêng của Mochy cần đăng nhập Discord.</string>
+    <string name="together_footer">Listen 2gather cần một máy chủ. Bạn có thể tự lưu trữ máy chủ của mình. Nhấn vào nút ở trên cùng để dùng máy chủ khác: màu xanh nghĩa là Sonora kết nối được, màu đỏ nghĩa là không. Máy chủ mặc định cần đăng nhập Discord.</string>
     <string name="together_servers">Máy chủ</string>
     <string name="together_add_server">Thêm máy chủ</string>
     <string name="together_server_hint">l2g.example.com</string>
@@ -159,10 +159,10 @@
     <string name="together_reconnecting">Đang kết nối lại…</string>
     <string name="together_suggest">Đề xuất với phòng</string>
     <string name="together_suggested">Đã đề xuất với phòng</string>
-    <string name="together_not_member">Phòng trên máy chủ của Mochy dành cho thành viên máy chủ Discord của Mochy.</string>
-    <string name="together_official_only_short">Chỉ Mochy chính thức</string>
-    <string name="together_unofficial_app">Máy chủ chính thức của Mochy chỉ cho phép bản dựng Mochy chính thức.</string>
-    <string name="together_signed_out">Đăng nhập ở trang Mạng xã hội để dùng máy chủ của Mochy.</string>
+    <string name="together_not_member">Phòng trên máy chủ của Sonora dành cho thành viên máy chủ Discord của Sonora.</string>
+    <string name="together_official_only_short">Chỉ bản chính thức</string>
+    <string name="together_unofficial_app">Máy chủ này chỉ hỗ trợ ứng dụng gốc.</string>
+    <string name="together_signed_out">Đăng nhập ở trang Mạng xã hội để dùng máy chủ của Sonora.</string>
     <string name="together_no_room">Không có phòng nào với mã đó.</string>
     <string name="together_room_full">Phòng đó đã đầy.</string>
     <string name="together_bad_password">Mật khẩu đó không đúng.</string>

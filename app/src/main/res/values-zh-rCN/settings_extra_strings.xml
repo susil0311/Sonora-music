@@ -26,7 +26,7 @@
     <string name="cipher_status_not_loaded">未加载</string>
     <string name="cipher_status_stale">已过期--下次播放时刷新</string>
     <string name="cipher_status_ready">就绪</string>
-    <string name="cipher_card_description">YouTube 会用定期更换的播放器脚本对串流地址进行签名，Mochy 会缓存该脚本并自动重新下载。</string>
+    <string name="cipher_card_description">YouTube 会用定期更换的播放器脚本对串流地址进行签名，Sonora 会缓存该脚本并自动重新下载。</string>
     <string name="cipher_player_id">播放器 ID</string>
     <string name="cipher_last_updated">上次更新</string>
     <string name="cipher_script_size">脚本大小</string>
@@ -90,10 +90,10 @@
     <string name="discord_no_browser_toast">没有可用于打开 Discord 登录页的浏览器。</string>
     <string name="discord_settings_title">Discord</string>
     <string name="discord_subtitle_rich_presence">在个人资料上显示 Rich Presence</string>
-    <string name="discord_status_not_configured">此版本的 Mochy 未设置此功能</string>
+    <string name="discord_status_not_configured">此版本的 Sonora 未设置此功能</string>
     <string name="discord_status_signing_in">正在登录…</string>
     <string name="discord_status_login_below">在下方登录以开启</string>
-    <string name="discord_status_off">已关闭，个人资料不会显示 Mochy 的任何内容</string>
+    <string name="discord_status_off">已关闭，个人资料不会显示 Sonora 的任何内容</string>
     <string name="discord_status_live">已显示在个人资料上</string>
     <string name="discord_status_connecting">正在连接 Discord…</string>
     <string name="discord_status_retrying">无法连接 Discord，正在重试…</string>
@@ -130,7 +130,7 @@
     <string name="discord_cd_close">关闭</string>
     <string name="discord_spin_full_turn">转一整圈</string>
     <string name="discord_spin_smoothness">流畅度</string>
-    <string name="discord_spin_note">会一直转动。Discord 只能显示网络图片，因此 Mochy 会把封面做成 GIF 并上传到免费图床（uguu.se，三小时后删除）。转得越慢越平滑，GIF 就越大，显示出来也越慢，期间会先显示静态封面。50 fps 是 GIF 能达到的最流畅帧率。</string>
+    <string name="discord_spin_note">会一直转动。Discord 只能显示网络图片，因此 Sonora 会把封面做成 GIF 并上传到免费图床（uguu.se，三小时后删除）。转得越慢越平滑，GIF 就越大，显示出来也越慢，期间会先显示静态封面。50 fps 是 GIF 能达到的最流畅帧率。</string>
     <string name="discord_placeholder_list_title">占位符列表</string>
     <string name="discord_placeholder_example_title">例如，这个动态名称</string>
     <string name="discord_placeholder_shows_up_as">会显示为</string>
@@ -142,7 +142,7 @@
     <string name="discord_image_artwork">音乐封面</string>
     <string name="discord_image_artist">音乐人封面</string>
     <string name="discord_image_playback_status">播放状态</string>
-    <string name="discord_image_app_logo">Mochy 标志</string>
+    <string name="discord_image_app_logo">Sonora 标志</string>
     <string name="discord_image_spinning_artist">旋转的音乐人封面</string>
     <string name="discord_image_spinning_artwork">旋转的音乐封面</string>
     <string name="discord_image_custom">自定义图片</string>
@@ -151,7 +151,7 @@
     <string name="discord_image_canvas_or_apple">Spotify Canvas 或 Apple Music 动态封面</string>
     <string name="discord_canvas_smoothness">流畅度</string>
     <string name="discord_canvas_size">图片大小</string>
-    <string name="discord_canvas_note">Discord 无法播放视频，因此 Mochy 会把它做成循环 GIF 并上传到免费图床（uguu.se，三小时后删除）。帧率越高、图片越大，GIF 就越大，显示出来也越慢，期间会先显示静态封面。超过 4 MB 的 GIF 会丢掉隔帧画面。如果歌曲在制作完成前就播完了，GIF 会在后台继续制作，下次就能直接用。</string>
+    <string name="discord_canvas_note">Discord 无法播放视频，因此 Sonora 会把它做成循环 GIF 并上传到免费图床（uguu.se，三小时后删除）。帧率越高、图片越大，GIF 就越大，显示出来也越慢，期间会先显示静态封面。超过 4 MB 的 GIF 会丢掉隔帧画面。如果歌曲在制作完成前就播完了，GIF 会在后台继续制作，下次就能直接用。</string>
     <string name="discord_canvas_idle">制作 GIF 时，进度会显示在这里</string>
     <string name="discord_canvas_making">正在为 %1$s 制作 GIF</string>
     <string name="discord_canvas_ready">%1$s 的 GIF 已就绪</string>
@@ -169,11 +169,11 @@
     <string name="discord_target_spotify">Spotify</string>
     <string name="discord_target_apple_music">Apple Music</string>
     <string name="discord_target_tidal">Tidal</string>
-    <string name="discord_target_mochy">GitHub 上的 Mochy</string>
+    <string name="discord_target_mochy">GitHub 上的 Sonora</string>
     <string name="discord_ph_name">歌曲名</string>
     <string name="discord_ph_artist">音乐人名</string>
     <string name="discord_ph_album">专辑</string>
-    <string name="discord_ph_app">Mochy</string>
+    <string name="discord_ph_app">Sonora</string>
     <string name="discord_ph_quality">格式与码率，例如 OPUS · 160 kbps</string>
     <string name="discord_ph_apple">Apple 标志（仅 Apple 设备可显示）</string>
     <string name="discord_enable_rich_presence">开启 Rich Presence</string>

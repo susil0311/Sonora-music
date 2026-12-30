@@ -77,17 +77,17 @@
     <string name="s3_transfer_export_open_failed">Không thể mở tệp bạn đã chọn. Hãy chọn thư mục khác.</string>
     <string name="s3_transfer_export_empty">Bản xuất tạo ra tệp rỗng. Hãy chọn thư mục khác.</string>
     <string name="s3_transfer_import_running">Một bản nhập đang chạy.</string>
-    <string name="s3_transfer_import_need_space_mb">Không đủ dung lượng trống. Mochy cần khoảng %1$d MB trống để nhập dữ liệu này.</string>
+    <string name="s3_transfer_import_need_space_mb">Không đủ dung lượng trống. Sonora cần khoảng %1$d MB trống để nhập dữ liệu này.</string>
     <string name="s3_transfer_import_no_space_db">Không đủ dung lượng trống trên điện thoại này cho cơ sở dữ liệu thư viện của bạn.</string>
     <string name="s3_transfer_import_no_library">Bản xuất đó không chứa thư viện. Hãy xuất lại từ ứng dụng cũ của bạn.</string>
     <string name="s3_transfer_import_cant_open">Không thể mở tệp đó. Hãy chọn lại.</string>
-    <string name="s3_transfer_import_newer">Bản xuất này đến từ Mochy mới hơn. Hãy cập nhật Mochy trước rồi nhập lại.</string>
-    <string name="s3_transfer_import_too_old">Bản xuất này quá cũ để Mochy đọc được. Hãy cập nhật ứng dụng cũ, xuất lại rồi nhập bản đó.</string>
+    <string name="s3_transfer_import_newer">Bản xuất này đến từ Sonora mới hơn. Hãy cập nhật Sonora trước rồi nhập lại.</string>
+    <string name="s3_transfer_import_too_old">Bản xuất này quá cũ để Sonora đọc được. Hãy cập nhật ứng dụng cũ, xuất lại rồi nhập bản đó.</string>
     <string name="s3_transfer_import_oversized_meta">Bản xuất này chứa mục siêu dữ liệu quá lớn.</string>
     <string name="s3_transfer_import_oversized_settings">Bản xuất này chứa tệp cài đặt quá lớn.</string>
     <string name="s3_transfer_import_expanded_too_big">Bản xuất này giải nén vượt quá kích thước đã khai báo.</string>
     <string name="s3_transfer_import_damaged">Thư viện trong bản xuất đó bị hỏng. Hãy xuất lại từ ứng dụng cũ của bạn.</string>
-    <string name="s3_transfer_import_not_mochy">Đó không phải bản xuất Mochy. Hãy chọn tệp .zip bạn đã xuất từ ứng dụng cũ.</string>
+    <string name="s3_transfer_import_not_mochy">Đó không phải bản xuất Sonora. Hãy chọn tệp .zip bạn đã xuất từ ứng dụng cũ.</string>
     <string name="s3_transfer_import_no_space_finish">Không đủ dung lượng trống để hoàn tất nhập bản sao lưu này.</string>
     <string name="s3_transfer_import_failed">Không thể nhập tệp đó. Hãy xuất lại hoặc chọn lại tệp.</string>
 
@@ -148,7 +148,7 @@
 
     <!-- Discord sign-in -->
     <string name="s3_discord_link_expired">Liên kết đăng nhập đó đã hết hạn. Hãy thử đăng nhập lại.</string>
-    <string name="s3_discord_access_denied">Bạn đã từ chối trên trang Discord, nên Mochy chưa được kết nối.</string>
+    <string name="s3_discord_access_denied">Bạn đã từ chối trên trang Discord, nên Sonora chưa được kết nối.</string>
     <string name="s3_discord_sign_in_blocked">Discord không cho phép đăng nhập. Hãy thử lại.</string>
     <string name="s3_discord_sign_in_failed">Không thể hoàn tất đăng nhập Discord. Hãy kiểm tra kết nối và thử lại.</string>
 
@@ -303,7 +303,7 @@
     <string name="s3_kind_song">bài hát</string>
     <string name="s3_kind_named">%2$s %1$s</string>
     <string name="s3_untitled_playlist">Danh sách phát chưa đặt tên</string>
-    <string name="s3_history_played_in_mochy">Đã phát trong Mochy</string>
+    <string name="s3_history_played_in_mochy">Đã phát trong Sonora</string>
 
     <!-- Web module test and status -->
     <string name="s3_web_account_answers">%1$s · %2$s phản hồi</string>
@@ -322,7 +322,7 @@
     <string name="s3_pack_no_code_payload">Gói không khai báo mã đã biên dịch nào</string>
     <string name="s3_pack_signer_required">APK nhà cung cấp cộng đồng cần một chứng chỉ ký đã xác minh</string>
     <string name="s3_pack_needs_android8">Gói cộng đồng cần Android 8 trở lên</string>
-    <string name="s3_pack_no_native">Gói cộng đồng không thể mang thư viện native, chỉ gói do Mochy ký mới được</string>
+    <string name="s3_pack_no_native">Gói cộng đồng không thể mang thư viện native, chỉ gói do Sonora ký mới được</string>
     <string name="s3_pack_no_code">Gói không chứa mã nào</string>
     <string name="s3_pack_needs_android81">Gói này cần Android 8.1 trở lên</string>
 
@@ -330,7 +330,7 @@
     <string name="s3_scan_file_limit">tệp vượt quá giới hạn 25 MB</string>
     <string name="s3_scan_local_host">trỏ tới localhost, mạng nội bộ hoặc máy chủ bị chặn</string>
     <string name="s3_scan_plain_http">dùng http:// không mã hóa</string>
-    <string name="s3_scan_secret">chứa thông tin bí mật của Mochy</string>
+    <string name="s3_scan_secret">chứa thông tin bí mật của Sonora</string>
     <string name="s3_scan_zip_entries">tệp zip có quá nhiều mục</string>
     <string name="s3_scan_zip_traversal">đường dẫn thoát ra ngoài thư mục trong zip</string>
     <string name="s3_scan_zip_huge_entry">một mục trong zip lớn bất thường</string>
@@ -338,10 +338,10 @@
     <string name="s3_scan_obfuscated">chuỗi bị làm rối mạnh</string>
     <string name="s3_scan_plain_urls">kết nối tới URL http:// thường</string>
     <string name="s3_scan_rule_yt_cookies">tham chiếu cookie đăng nhập YouTube</string>
-    <string name="s3_scan_rule_secret_vault">nhắm tới kho bí mật của Mochy</string>
+    <string name="s3_scan_rule_secret_vault">nhắm tới kho bí mật của Sonora</string>
     <string name="s3_scan_rule_saved_tokens">nhắm tới mật khẩu/token tài khoản đã lưu</string>
     <string name="s3_scan_rule_private_files">dò tệp riêng tư của ứng dụng</string>
-    <string name="s3_scan_rule_protected_api">nhắm tới API cửa hàng module của Mochy</string>
+    <string name="s3_scan_rule_protected_api">nhắm tới API cửa hàng module của Sonora</string>
     <string name="s3_scan_rule_local_uri">dùng URI file:// hoặc content:// cục bộ</string>
     <string name="s3_scan_rule_local_meta">dò localhost hoặc metadata cục bộ</string>
     <string name="s3_scan_rule_jvm">cố chạm vào nội bộ Android/JVM</string>

@@ -26,7 +26,7 @@
     <string name="profiles_passcode_optional">선택 사항, 6자리 숫자. 사용하지 않으려면 비워 두세요.</string>
     <string name="profiles_create_button">프로필 만들기</string>
     <string name="profiles_sheet_title">프로필</string>
-    <string name="profiles_mochy_page">Mochy 페이지</string>
+    <string name="profiles_mochy_page">Sonora 페이지</string>
     <string name="profiles_edit_home">홈 편집</string>
     <string name="profiles_switch_to">전환</string>
     <string name="edit_home_subtitle">끌어서 순서를 바꾸고, 왼쪽으로 밀어서 빼요</string>
@@ -44,7 +44,7 @@
     <string name="profiles_cancel">취소</string>
     <string name="profiles_delete_title">%1$s을(를) 삭제할까요?</string>
     <string name="profiles_delete_body">이 프로필의 보관함, 기록, 설정, 로그인 정보, 다운로드가 이 휴대폰에서 삭제돼요. 되돌릴 수 없어요.</string>
-    <string name="profiles_delete_last_body">마지막 프로필이에요. 모든 데이터가 삭제되고 Mochy가 처음 설정부터 다시 시작해요. 되돌릴 수 없어요.</string>
+    <string name="profiles_delete_last_body">마지막 프로필이에요. 모든 데이터가 삭제되고 Sonora가 처음 설정부터 다시 시작해요. 되돌릴 수 없어요.</string>
     <string name="profiles_delete_passcode">삭제하려면 해당 프로필의 암호를 입력하세요</string>
     <string name="profiles_delete_confirm">삭제</string>
     <string name="profiles_set_passcode">암호 설정</string>

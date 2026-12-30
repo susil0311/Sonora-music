@@ -60,7 +60,7 @@
     <string name="fx_curve_steep">陡峭</string>
     <string name="fx_curve">曲线</string>
     <string name="fx_volume_limit">音量上限</string>
-    <string name="fx_volume_note">调整 Mochy 自身的音量（播放器滑块、淡入淡出与闪避）。上限限制应用播放的最大音量。</string>
+    <string name="fx_volume_note">调整 Sonora 自身的音量（播放器滑块、淡入淡出与闪避）。上限限制应用播放的最大音量。</string>
 
     <string name="fx_reverb_title">混响</string>
     <string name="fx_reverb_room">房间</string>

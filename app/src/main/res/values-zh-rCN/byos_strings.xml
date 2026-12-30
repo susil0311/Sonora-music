@@ -6,7 +6,7 @@
 
     <string name="byos_offline_badge">本地离线模式</string>
     <string name="byos_no_pack_title">未安装源包</string>
-    <string name="byos_no_pack_body">在添加用于串流、搜索、封面或歌词的 .mochypck 源包之前，Mochy 将以本地离线模式运行。</string>
+    <string name="byos_no_pack_body">在添加用于串流、搜索、封面或歌词的 .mochypck 源包之前，Sonora 将以本地离线模式运行。</string>
     <string name="byos_import_pack">导入 .mochypck</string>
     <string name="byos_open_modules">管理模块与源包</string>
 
@@ -14,7 +14,7 @@
     <string name="modules_pack_community">社区源包</string>
     <string name="modules_pack_preinstalled">预装</string>
     <string name="modules_pack_trust_title">安装社区源包？</string>
-    <string name="modules_pack_trust_body">此 .mochypck 未使用 Mochy 的密钥签名。它的代码在与你的文件、登录信息和密钥隔离的沙盒中运行，但仍能看到 Mochy 向它请求的内容，例如你搜索的歌曲。请仅添加来自可信之人的源包。</string>
+    <string name="modules_pack_trust_body">此 .mochypck 未使用 Sonora 的密钥签名。它的代码在与你的文件、登录信息和密钥隔离的沙盒中运行，但仍能看到 Sonora 向它请求的内容，例如你搜索的歌曲。请仅添加来自可信之人的源包。</string>
     <string name="modules_pack_fingerprint">SHA-256：%1$s</string>
     <string name="modules_pack_providers_count">内置 %1$d 个提供商</string>
     <string name="modules_pack_invalid">无法验证该 .mochypck 文件：%1$s</string>
@@ -37,7 +37,7 @@
 
     <string name="cipher_byos_status_pack">由源包管理</string>
     <string name="cipher_byos_status_none">未安装串流源包</string>
-    <string name="cipher_byos_desc">串流解密与播放器脚本位于你已安装的 .mochypck 后端源包中，而非 Mochy 核心内。</string>
+    <string name="cipher_byos_desc">串流解密与播放器脚本位于你已安装的 .mochypck 后端源包中，而非 Sonora 核心内。</string>
     <string name="cipher_byos_refresh_done">已请求在当前源包中重新预热串流引擎。</string>
     <string name="cipher_byos_cleared">已清除当前源包中的串流引擎缓存。</string>
 </resources>
