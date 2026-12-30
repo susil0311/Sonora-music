@@ -266,6 +266,13 @@ internal fun PageArtistBannerBlock(block: PageBlock.ArtistBanner, page: PageCont
                             connection?.playQueue(ListQueue(title = name.ifBlank { null }, items = songs.map { it.toMediaItem() }))
                         }
                     },
+                    onShuffle = {
+                        if (songs.isNotEmpty()) {
+                            connection?.playQueue(
+                                ListQueue(title = name.ifBlank { null }, items = songs.shuffled().map { it.toMediaItem() })
+                            )
+                        }
+                    },
                     onLike = { subjectArtist?.onToggleLike?.invoke() },
                     onSubscribe = { subjectArtist?.onToggleSubscribe?.invoke() },
                 )
