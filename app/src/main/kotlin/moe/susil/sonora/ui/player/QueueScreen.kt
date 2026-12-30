@@ -121,11 +121,13 @@ fun QueueScreen(
     showHeader: Boolean = true,
     // off where the page already shows the song above the list
     showPlaying: Boolean = true,
+    showHistory: Boolean = true,
     // a module's page with controls of its own, like the lyrics take them
     controls: PageControls? = null,
     modifier: Modifier = Modifier,
 ) {
-    if (moe.susil.sonora.ui.theme.LookTheme.treeQueue) {
+    val midnight = LocalMidnight.current
+    if (!midnight && moe.susil.sonora.ui.theme.LookTheme.treeQueue) {
         TreeQueueScreen(
             onClose = onClose,
             contentBottomInset = contentBottomInset,
@@ -142,7 +144,13 @@ fun QueueScreen(
     val trackInfo by playerConnection.uiState.trackInfo.collectAsState()
     val haptic = LocalHapticFeedback.current
 
-    val playerRows = remember(queueItems, currentIndex, showPlaying) { buildQueueRows(queueItems, currentIndex, showPlaying) }
+    val playerRows = remember(queueItems, currentIndex, showPlaying, showHistory) {
+        buildQueueRows(queueItems, currentIndex, showPlaying, showHistory)
+    }
+    val sectionCounts = remember(playerRows, midnight) {
+        if (midnight) playerRows.filterIsInstance<QueueRow.Song>().groupingBy { it.section }.eachCount()
+        else emptyMap()
+    }
 
     // the list's own copy while a drag is reordering it, moves land here straight away and reach the player once when the finger lifts so no player update can yank the rows mid drag
     var localRows by remember { mutableStateOf<List<QueueRow>?>(null) }
@@ -167,7 +175,7 @@ fun QueueScreen(
 
     val listState = rememberLazyListState(
         // open on now playing with history tucked above it, and the list keeps that header wher it is as songs move from one section into the next
-        initialFirstVisibleItemIndex = rows.indexOfFirst { it is QueueRow.Header && it.section != QueueSection.HISTORY }
+        initialFirstVisibleItemIndex = if (midnight) 0 else rows.indexOfFirst { it is QueueRow.Header && it.section != QueueSection.HISTORY }
             .coerceAtLeast(0),
     )
     val reorderState = rememberReorderableLazyListState(
@@ -330,7 +338,7 @@ fun QueueScreen(
 
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(top = 2.dp, bottom = controlsClearance + 8.dp),
+            contentPadding = PaddingValues(top = 2.dp, bottom = controlsClearance + (if (midnight) 28.dp else 8.dp)),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -349,7 +357,7 @@ fun QueueScreen(
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithCache {
                     val top = (ListTopFade.toPx() / size.height).coerceIn(0f, 0.5f)
-                    val bottom = 1f - (ListBottomFade.toPx() / size.height).coerceIn(0f, 0.5f)
+                    val bottom = 1f - ((if (midnight) 28.dp else ListBottomFade).toPx() / size.height).coerceIn(0f, 0.5f)
                     val fade = Brush.verticalGradient(
                         0f to Color.Transparent,
                         top to Color.Black,
@@ -403,6 +411,7 @@ fun QueueScreen(
                 when (row) {
                     is QueueRow.Header -> QueueSectionHeader(
                         section = row.section,
+                        count = sectionCounts[row.section],
                         queueTitle = queueTitle,
                         onClearHistory = {
                             playerConnection.removeQueueItems(
@@ -529,7 +538,7 @@ private sealed interface QueueRow {
 }
 
 // splits the play order around the current sogn which gets a section of its own, rows keep each song's key as it moves so a song change slides the rows up a place, and hand queued songs lead the upcoming ones in their own next in queue section
-private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int, showPlaying: Boolean): List<QueueRow> {
+private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int, showPlaying: Boolean, showHistory: Boolean): List<QueueRow> {
     val rows = ArrayList<QueueRow>(items.size + 4)
     // window uids are hashed down to an int, if two collide keep the lazy keys unique anyway rather than crash the list
     val usedKeys = HashSet<Any>(items.size * 2)
@@ -540,7 +549,7 @@ private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int, showPl
     }
 
     val current = currentIndex.coerceIn(-1, items.lastIndex)
-    if (current > 0) {
+    if (current > 0 && showHistory) {
         rows += QueueRow.Header(QueueSection.HISTORY)
         for (i in 0 until current) addSong(i, QueueSection.HISTORY)
     }
@@ -590,6 +599,7 @@ private fun precedingUid(rows: List<QueueRow>, index: Int, currentUid: Int?): In
 
 @Composable
 private fun QueueSectionHeader(
+    count: Int?,
     section: QueueSection,
     queueTitle: String?,
     onClearHistory: () -> Unit,
@@ -618,10 +628,10 @@ private fun QueueSectionHeader(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = title,
+                text = if (count == null) title else "$title  ·  $count",
                 fontSize = 17.sp,
                 lineHeight = 22.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = if (count == null) FontWeight.Bold else FontWeight.SemiBold,
                 color = Color.White,
             )
             if (subtitle != null) {

@@ -89,9 +89,18 @@ fun NowPlayingSettingsScreen(navController: NavController) {
 
 @Composable
 private fun badgeItems(): List<SettingsItem> {
+    val (midnight, setMidnight) = rememberPreference(moe.susil.sonora.ui.player.MidnightPlayerKey, defaultValue = true)
     val (formatBadge, onFormatBadgeChange) = rememberPreference(ShowFormatBadgeKey, defaultValue = true)
     val (formatSampleRate, onFormatSampleRateChange) = rememberPreference(ShowFormatSampleRateKey, defaultValue = true)
     return listOf(
+        switchItem(
+            key = "Sonora Midnight player lyrics queue Mochy",
+            title = stringResource(R.string.midnight_player),
+            description = stringResource(R.string.midnight_player_summary),
+            icon = painterResource(R.drawable.play),
+            checked = midnight,
+            onCheckedChange = setMidnight,
+        ),
         switchItem(
             key = "Audio format badge",
             title = stringResource(R.string.appearance_format_badge),

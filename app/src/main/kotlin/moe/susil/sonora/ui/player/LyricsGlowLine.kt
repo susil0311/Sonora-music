@@ -225,6 +225,7 @@ fun LyricsGlowLine(
     suppressEffectsProvider: () -> Boolean = { suppressEffects },
     // only the blur steps aside, for as long as someone is reading around the page
     holdSharpProvider: () -> Boolean = { false },
+    midnightSynced: Boolean = true,
 ) {
     val wordMotion = motionStyle.risesWords
     val targetAlpha = restingAlphaOf(state)
@@ -292,9 +293,12 @@ fun LyricsGlowLine(
     // a word-timed line sweeps while it's sung, the only kind whose words still to come stay dim
     val sweepsWords = !words.isNullOrEmpty() && leadText.isNotEmpty()
     val hasRuby = !ruby.isNullOrEmpty()
+    val midnight = LocalMidnight.current
+    val sizeSp = if (midnight) mainLyricFontSize(leadText, midnightSynced, false) else LyricsFontSize.value
+    val heightSp = if (midnight) readableLyricLineHeight(leadText, sizeSp, sizeSp * 1.2f) else LyricsLineHeight.value
     val leadStyle = MaterialTheme.typography.headlineSmall.copy(
-        fontSize = LyricsFontSize,
-        lineHeight = if (hasRuby) (LyricsLineHeight.value + RubyHeadroomSp).sp else LyricsLineHeight,
+        fontSize = sizeSp.sp,
+        lineHeight = (heightSp + if (hasRuby) RubyHeadroomSp else 0f).sp,
         lineHeightStyle = if (hasRuby) rubyLineHeightStyle(rubyPlacement) else null,
         textAlign = textAlign,
     ).withLetterMotionFeatures(wordMotion)
@@ -401,6 +405,9 @@ fun LyricsGlowLine(
 
         if (karaokeActive) {
             KaraokeSweepText(
+                fontSize = sizeSp.sp,
+                lineHeight = heightSp.sp,
+                motionScale = if (midnight) 2f / WordWaitDrop.value else 1f,
                 text = leadText,
                 words = words!!,
                 positionProvider = positionProvider,
@@ -1930,10 +1937,11 @@ private fun rememberKaraokeHead(
     /** Style 1: sweep through spaces smoothly and drive the per-word rise/swell springs. */
     wordMotion: Boolean = false,
 ): KaraokeHead {
+    val midnight = LocalMidnight.current
     val timed = remember(text, words) { karaokeTimedRanges(text, words) }
     val head = remember(text, words) { karaokeHeadFor(text) }
 
-    LaunchedEffect(text, timed, positionProvider, wordMotion) {
+    LaunchedEffect(text, timed, positionProvider, wordMotion, midnight) {
         val firstStart = timed.firstOrNull()?.startTime
         val lastEnd = timed.lastOrNull()?.endTime
         var lastFrameNanos = -1L
@@ -1945,7 +1953,7 @@ private fun rememberKaraokeHead(
                 val dt = if (lastFrameNanos < 0L) 0.016f else ((frameNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.064f)
                 // the provider is a playback clock that already moves on the frame's own time, so no guessing between polls
                 posSec = positionProvider() / 1000.0
-                moved = head.advance(timed, posSec, dt, wordMotion)
+                moved = head.advance(timed, posSec, dt, wordMotion, midnight)
                 lastFrameNanos = frameNanos
             }
             val paused = posSec == lastPosSec
@@ -1997,6 +2005,7 @@ internal fun KaraokeHead.advance(
     positionSec: Double,
     dt: Float,
     wordMotion: Boolean,
+    midnight: Boolean = false,
 ): Boolean {
     var next = 0f
     var nextGlow = 0f
@@ -2090,11 +2099,11 @@ internal fun KaraokeHead.advance(
             } else {
                 smoothstep((next - letterStart + LetterRiseLeadChars) / LetterRiseSpanChars)
             }
-            val riseTarget = wordRise + (letterRise - wordRise) * LetterRiseShare
+            val riseTarget = if (midnight) wordRise else wordRise + (letterRise - wordRise) * LetterRiseShare
 
             // a held note swells the word the sweep is in letter by letter, then the whole word settles together
             val swellTarget = if (next >= wordStart && next <= wordEnd) {
-                nextSwell *
+                if (midnight) nextSwell else nextSwell *
                     smoothstep((next - letterStart + LetterSwellLeadChars) / LetterSwellSpanChars)
             } else {
                 0f

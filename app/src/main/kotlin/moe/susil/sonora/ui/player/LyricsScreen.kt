@@ -222,7 +222,8 @@ fun LyricsScreen(
 
     modifier: Modifier = Modifier,
 ) {
-    if (moe.susil.sonora.ui.theme.LookTheme.terminalLyrics) {
+    val midnight = LocalMidnight.current
+    if (!midnight && moe.susil.sonora.ui.theme.LookTheme.terminalLyrics) {
         TerminalLyricsScreen(
             onClose = onClose,
             contentBottomInset = contentBottomInset,
@@ -354,7 +355,7 @@ fun LyricsScreen(
     }
 
     LaunchedEffect(followPlayback, listState) {
-        if (followPlayback) return@LaunchedEffect
+        if (midnight || followPlayback) return@LaunchedEffect
         snapshotFlow { userScrollingState.value }.collectLatest { scrolling ->
             if (!scrolling) {
                 delay(IdleRecenterDelayMs)
@@ -411,6 +412,7 @@ fun LyricsScreen(
     }
 
     // collected rather than keyed on the line: a key is read in composition and recomposed the whole page on every line change
+    var placed by remember(lines) { mutableStateOf(false) }
     LaunchedEffect(followPlayback, lines, motionStyle) {
         if (!followPlayback) return@LaunchedEffect
         snapshotFlow { anchorIndex }.collectLatest { target ->
@@ -431,7 +433,8 @@ fun LyricsScreen(
         try {
 
         // the sheet itself is on the move, so put the line straight where it rests, animating it stacked a long scroll on top of the sheet's own open
-        if (isDraggingNow()) {
+        if (isDraggingNow() || (midnight && !placed)) {
+            placed = true
             listState.scrollToItem(targetRow, 0)
             return@collectLatest
         }
@@ -454,7 +457,9 @@ fun LyricsScreen(
                 androidx.compose.animation.core.animate(
                     initialValue = 0f,
                     targetValue = distance,
-                    animationSpec = tween(durationMillis = RecenterDurationMs, easing = recenterEasingFor(motionStyle)),
+                    animationSpec = if (midnight) {
+                        tween(durationMillis = 400, easing = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f))
+                    } else tween(durationMillis = RecenterDurationMs, easing = recenterEasingFor(motionStyle)),
                 ) { value, _ ->
                     val consumed = scrollBy(value - previous)
                     previous += consumed
@@ -725,6 +730,7 @@ fun LyricsScreen(
                                 }
                                 val textStart = remember { floatArrayOf(Float.NaN) }
                                 LyricsGlowLine(
+                                    midnightSynced = !unsynced,
                                     onTextStart = if (growsFromCard) {
                                         { x -> textStart[0] = x }
                                     } else {
@@ -829,7 +835,12 @@ fun LyricsScreen(
                 }
             }
 
-            // repeat and like now sit under the playback timestamps in the bottom sheet player, next to the song info row's own pair
+            if (midnight && !followPlayback && !unsynced && lines.isNotEmpty()) {
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = { followPlayback = true },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+                ) { Text(stringResource(R.string.midnight_follow)) }
+            }
         }
 
     }

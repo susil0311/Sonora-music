@@ -59,4 +59,9 @@
     <string name="sonora_support_donate">Pay with UPI</string>
     <string name="sonora_support_dismiss">Back to the music</string>
     <string name="sonora_support_no_upi">No UPI app found. Send a tip from your phone to %1$s.</string>
+    <string name="midnight_player">Sonora Midnight</string>
+    <string name="midnight_player_summary">Use Midnight for Now Playing, lyrics and queue. Turn off to use your Mochy style.</string>
+    <string name="midnight_options">Song options</string>
+    <string name="midnight_collapse">Minimize player</string>
+    <string name="midnight_follow">Back to current line</string>
 </resources>

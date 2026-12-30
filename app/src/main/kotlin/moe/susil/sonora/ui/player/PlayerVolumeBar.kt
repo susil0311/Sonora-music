@@ -118,7 +118,7 @@ internal fun PlayerVolumeBar(
 
 // the volume line, quiet speaker on the left and loud on the right with its ends lined up with the seek bar's above, while held the line thickens and both speakers light up and grow a little and the quiet one turns into a muted speaker at zero
 @Composable
-private fun VolumeRow(listening: Boolean) {
+internal fun VolumeRow(listening: Boolean) {
     val volume = rememberMusicVolume(listening)
     val haptics = moe.susil.sonora.ui.component.LocalMochyHaptics.current
     val lastStep = remember { intArrayOf(Int.MIN_VALUE) }

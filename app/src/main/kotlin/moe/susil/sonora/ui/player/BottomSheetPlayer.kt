@@ -394,9 +394,12 @@ private fun PlayerSheet(
     val sidewaysCoverStyle = if (adaptiveCover && shownCoverStyle == PlayerCoverStyle.EDGE_TO_EDGE) PlayerCoverStyle.SQUARED else shownCoverStyle
     val controlsDrawShift = if (shownCoverStyle == PlayerCoverStyle.EDGE_TO_EDGE) ControlsDrawShift else 0.dp
     // the flagship: its own buttons and bottom bar, the cover frosting into moving colours
-    val isFlagship = playerStyle == PlayerStyle.FLAGSHIP
+    val (preferMidnight) = rememberPreference(MidnightPlayerKey, defaultValue = true)
+    val midnight = preferMidnight && !onTv && !studio.engaged &&
+        playerStyle != PlayerStyle.VIDEO && !playerStyle.isBedside
+    val isFlagship = !midnight && playerStyle == PlayerStyle.FLAGSHIP
     // the flagship family's landscape layout draws the whole open player itself, the way the other styles do
-    val landscapeFlagship = playerStyle.flagshipFamily && landscapeWindow
+    val landscapeFlagship = !midnight && playerStyle.flagshipFamily && landscapeWindow
     // the flagship keeps its moving-colour background while the turntable uses the shared player background
     var turntableBackground by rememberEnumPreference(PlayerBackgroundStyleKey, PlayerBackgroundStyle.COVER_GRADIENT)
     var flagshipBackground by rememberEnumPreference(FlagshipBackgroundStyleKey, PlayerBackgroundStyle.AMBIENT)
@@ -747,7 +750,7 @@ private fun PlayerSheet(
         }
         val progressProvider = remember(state) { { state.progress.coerceIn(0f, 1f) } }
         // a module can ask for the mini player to turn into its player piece by piece
-        val moduleMorphs = playerStyle == PlayerStyle.MODULE && moe.susil.sonora.modules.skin.ActiveSkin.style?.player?.morphs == true
+        val moduleMorphs = !midnight && playerStyle == PlayerStyle.MODULE && moe.susil.sonora.modules.skin.ActiveSkin.style?.player?.morphs == true
         val miniMorph = remember(moduleMorphs, progressProvider) {
             if (moduleMorphs) moe.susil.sonora.ui.player.styles.PlayerMorph(progressProvider) else null
         }
@@ -765,6 +768,7 @@ private fun PlayerSheet(
         val currentCoverStyle by androidx.compose.runtime.rememberUpdatedState(shownCoverStyle)
         val closeStripBottom = with(density) { (statusBarTopInset + PlayerCloseStrip).toPx() }
         val currentCloseStripBottom by androidx.compose.runtime.rememberUpdatedState(closeStripBottom)
+        val currentMidnight by androidx.compose.runtime.rememberUpdatedState(midnight)
         val swipe = remember(transition, deck, morph, screenHeightPx, density) {
             val commitPx = with(density) { PageSwipeCommit.toPx() }
             val flingPx = with(density) { PageSwipeFling.toPx() }
@@ -779,7 +783,7 @@ private fun PlayerSheet(
                 private fun distance() = (morph.cardRect?.top ?: (screenHeightPx * 0.85f)).coerceAtLeast(1f)
 
                 /** The alternate styles and the editor draw and handle their own screen. */
-                private fun owned() = currentPlayerStyle.flagshipFamily && !currentLandscapeFlagship && !studio.engaged
+                private fun owned() = !currentMidnight && currentPlayerStyle.flagshipFamily && !currentLandscapeFlagship && !studio.engaged
 
                 /** [start] (root) is on or below the seek bar, with the controls actually showing. */
                 private fun inControlStrip(start: Offset): Boolean {
@@ -991,7 +995,7 @@ private fun PlayerSheet(
             // holding anywhere on the open flagship opens the studio, only attached while open or its full screen handler took every touch meant for the app under the mini player
             expandedModifier = Modifier.holdAnywhere(
                 enabled = {
-                    state.isExpanded && currentPlayerStyle.flagshipFamily && !studio.engaged &&
+                    !currentMidnight && state.isExpanded && currentPlayerStyle.flagshipFamily && !studio.engaged &&
                         transition.page == PlayerPage.NONE && !showExpandMenu && !showActionMenu
                 },
                 onHold = holdToStudio,
@@ -1031,8 +1035,8 @@ private fun PlayerSheet(
                     backgroundStyle = backgroundStyle,
                     editMode = studioEngaged,
                     glassActiveInEdit = { studio.stage >= StudioStage.EDIT && studio.selector.value < 0.01f },
-                    alternateStyle = !playerStyle.flagshipFamily || landscapeFlagship,
-                    moduleCover = playerStyle == PlayerStyle.MODULE && !landscapeFlagship,
+                    alternateStyle = midnight || !playerStyle.flagshipFamily || landscapeFlagship,
+                    moduleCover = !midnight && playerStyle == PlayerStyle.MODULE && !landscapeFlagship,
                     morph = miniMorph,
                     buttonFlight = buttonFlight,
                     miniVideo = playerStyle == PlayerStyle.VIDEO,
@@ -1048,7 +1052,7 @@ private fun PlayerSheet(
                             likeBurst.likeFromDoubleTap(position, trackInfoState.value.liked, playerConnection::toggleLike)
                         }
                     },
-                    onTapCover = if (playerStyle.flagshipFamily && !isTurntable && !landscapeFlagship) {
+                    onTapCover = if (!midnight && playerStyle.flagshipFamily && !isTurntable && !landscapeFlagship) {
                         { if (!studioEngaged) showSongDetails = true }
                     } else null,
                     onArtBoundsChanged = { rects.cover = it },
@@ -1071,11 +1075,26 @@ private fun PlayerSheet(
             // module players ride up immediately while flagship keeps its exact 0.25 to 0.85 reveal curve
             contentRevealFrom = if (playerStyle == PlayerStyle.MODULE) 0f else 0.25f,
             contentRevealOver = if (miniMorph != null) moe.susil.sonora.ui.player.styles.PlayerMorph.MorphFrom else if (playerStyle == PlayerStyle.MODULE) 0.05f else 0.60f,
-            contentFadesInPieces = playerStyle.flagshipFamily && !landscapeFlagship,
+            contentFadesInPieces = !midnight && playerStyle.flagshipFamily && !landscapeFlagship,
             travellingContent = if (buttonFlight == null) null else {
                 { FlyingTransport(buttonFlight, shown = { 1f - controlsHiddenState.value }) }
             },
         ) {
+
+            if (midnight) {
+                if (sheetShowingState.value) {
+                    MidnightPlayer(
+                        transition = transition,
+                        onCollapse = { state.collapseSoft() },
+                        onMenu = {
+                            menuFromLyrics = transition.page == PlayerPage.LYRICS
+                            showActionMenu = true
+                        },
+                        onSwitchSource = { showLyricsSource = true },
+                    )
+                }
+                return@BottomSheet
+            }
 
             // alternate styles replace the player outright, so none of the default blur, morphing cover or controls runs while one is active
             if (!playerStyle.flagshipFamily) {
