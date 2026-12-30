@@ -173,6 +173,7 @@ fun SongInfoRow(
             Box(modifier = Modifier.fillMaxWidth()) {
                 if (carousel == null) {
                     SongLines(
+                        sonora = sonora,
                         mediaId = trackInfo.mediaId,
                         title = trackInfo.title,
                         artist = trackInfo.artist,
@@ -187,6 +188,7 @@ fun SongInfoRow(
                     for (slot in rememberTextSlots(carousel)) {
                         key(slot.uid) {
                             SongLines(
+                                sonora = sonora,
                                 mediaId = slot.mediaId,
                                 title = slot.title,
                                 artist = slot.artist,
@@ -351,6 +353,7 @@ private fun RowChevron(sonora: Boolean, open: () -> Boolean, hidden: () -> Boole
 /** One song's title, format badge and artist. */
 @Composable
 private fun SongLines(
+    sonora: Boolean,
     mediaId: String,
     title: String,
     artist: String,
@@ -384,7 +387,10 @@ private fun SongLines(
             // a long title gives way to the badge, it ends short of it, fades out where it's cut and scrolls by as it did against the buttons
             FadingOverflowText(
                 text = title,
-                style = androidx.compose.material3.MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = androidx.compose.material3.MaterialTheme.typography.titleLarge.let {
+                    if (sonora) it.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    else it.copy(fontWeight = FontWeight.Bold)
+                },
                 color = Color.White,
                 modifier = Modifier
                     .weight(1f, fill = false)
@@ -424,10 +430,12 @@ private fun SongLines(
         if (artist.isNotBlank()) {
             Text(
                 text = artist,
-                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                style = androidx.compose.material3.MaterialTheme.typography.titleMedium.let {
+                    if (sonora) it.copy(fontSize = 18.sp, fontWeight = FontWeight.Normal) else it
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = Color.White.copy(alpha = 0.7f),
+                color = Color.White.copy(alpha = if (sonora) 0.60f else 0.7f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer { alpha = infoAlpha() }

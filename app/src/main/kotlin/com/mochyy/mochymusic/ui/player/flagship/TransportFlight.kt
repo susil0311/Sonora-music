@@ -61,7 +61,7 @@ internal data class MiniButtons(
 
 /** the open player's row: its shapes, one design unit of them, and the white circle round play, 0 when it has none */
 @Immutable
-internal data class OpenButtons(val shapes: TransportShapes, val unit: Dp, val circle: Dp)
+internal data class OpenButtons(val shapes: TransportShapes, val unit: Dp, val circle: Dp, val skipUnit: Dp)
 
 /** [progress] is how far the sheet is open; while it moves one set of buttons is drawn over it and both ends hide their own */
 @Stable
@@ -95,8 +95,8 @@ internal const val SkipDisabledAlpha = 0.36f
 
 /** tells the flight what the open row looks like, and that it's gone once it leaves */
 @Composable
-internal fun FlightLanding(flight: TransportFlight, shapes: TransportShapes, unit: Dp, circle: Dp) {
-    val row = OpenButtons(shapes, unit, circle)
+internal fun FlightLanding(flight: TransportFlight, shapes: TransportShapes, unit: Dp, circle: Dp, skipUnit: Dp = unit) {
+    val row = OpenButtons(shapes, unit, circle, skipUnit)
     SideEffect { if (flight.lands != row) flight.lands = row }
     DisposableEffect(flight) {
         onDispose {
@@ -127,13 +127,13 @@ internal fun FlyingTransport(flight: TransportFlight, shown: () -> Float) {
             flight, FlightPart.PREVIOUS, shown,
             miniUnit = { it.skipWidth / shapes.pairWidth },
             endAlpha = if (transport.canSkipPrevious) 1f else SkipDisabledAlpha,
-        ) { color -> drawSkipGlyph(shapes, flight.previousCycle.phase(), row.unit.toPx(), color, backwards = true) }
+        ) { color -> drawSkipGlyph(shapes, flight.previousCycle.phase(), row.skipUnit.toPx(), color, backwards = true) }
 
         FlyingPart(
             flight, FlightPart.NEXT, shown,
             miniUnit = { it.skipWidth / shapes.pairWidth },
             endAlpha = if (transport.canSkipNext) 1f else SkipDisabledAlpha,
-        ) { color -> drawSkipGlyph(shapes, flight.nextCycle.phase(), row.unit.toPx(), color, backwards = false) }
+        ) { color -> drawSkipGlyph(shapes, flight.nextCycle.phase(), row.skipUnit.toPx(), color, backwards = false) }
 
         val hole = remember { Path() }
         // a finished song shows replay at both ends, so that's what travels
@@ -207,7 +207,8 @@ private fun GraphicsLayerScope.fly(flight: TransportFlight, part: FlightPart, sh
     // a back button the pill hasn't got comes out from under play
     val from = own ?: leaves.play
     val to = root.localPositionOf(spot, Offset(spot.size.width / 2f, spot.size.height / 2f))
-    val scale = mix(miniUnit(leaves) / lands.unit, 1f, p)
+    val targetUnit = if (part == FlightPart.PLAY) lands.unit else lands.skipUnit
+    val scale = mix(miniUnit(leaves) / targetUnit, 1f, p)
     scaleX = scale
     scaleY = scale
     translationX = mix(from.x, to.x, p) - size.width / 2f

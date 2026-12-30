@@ -128,14 +128,15 @@ fun FlagshipTransportRow(
         val fiveSkipTouch = minOf(if (compact) 42.dp else TenSkipTouch, maxWidth * 0.145f).coerceAtLeast(32.dp)
         val fiveOuterTouch = minOf(if (compact) 40.dp else 56.dp, maxWidth * 0.145f).coerceAtLeast(32.dp)
         val circle = if (layout == FlagshipTransportLayout.THREE) 0.dp else (unit * TenCircle).coerceAtMost(maxWidth * 0.19f)
-        if (flight != null) FlightLanding(flight, shapes, unit, circle)
+        if (flight != null && layout != FlagshipTransportLayout.THREE) FlightLanding(flight, shapes, unit, circle)
         when (layout) {
             FlagshipTransportLayout.THREE -> {
-                val playTouch = if (sonora) minOf(if (compact) 76.dp else 92.dp, maxWidth * 0.31f) else threeTouch
-                val playUnit = if (sonora) minOf(playTouch * 0.82f, if (compact) 58.dp else 74.dp) /
+                val playTouch = if (sonora) minOf(if (compact) 60.dp else 72.dp, maxWidth * 0.31f) else threeTouch
+                val playUnit = if (sonora) minOf(playTouch * 0.82f, if (compact) 34.dp else 38.dp) /
                     maxOf(shapes.playSize.height, shapes.playSize.width, 1f) else unit
                 val skipUnit = if (sonora) minOf(threeTouch * 0.8f, if (compact) 40.dp else 45.dp) /
-                    maxOf(shapes.skipSize.height, shapes.skipSize.width, 1f) else unit
+                    shapes.pairWidth else unit
+                if (flight != null) FlightLanding(flight, shapes, playUnit, circle, skipUnit)
                 SlotRow(ThreeCentres) {
                     SkipButton(
                         shapes = shapes, unit = skipUnit, backwards = true, flight = flight,

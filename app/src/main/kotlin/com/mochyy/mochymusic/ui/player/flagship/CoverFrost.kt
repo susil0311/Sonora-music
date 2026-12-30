@@ -76,6 +76,8 @@ fun CoverFrost(
     fadeProvider: () -> Float = { 1f },
     // how far the controls (and with them the cover's bottom) were moved, px down; read while placing only
     offsetProvider: () -> Float = { 0f },
+    // Keep the frost behind the bottom bar when square artwork shifts up.
+    bottomExtension: Dp = 0.dp,
 ) {
     val drawn by remember { derivedStateOf { progressProvider() > 0.5f && fadeProvider() > 0f } }
     if (!drawn || !rememberGlassBlurAvailable()) return
@@ -97,7 +99,7 @@ fun CoverFrost(
         fallbackMaskParam = 0.08f,
         modifier = Modifier
             .fillMaxWidth()
-            .height(maxHeight * (FrostBottom - top))
+            .height(maxHeight * (FrostBottom - top) + bottomExtension)
             .offset { IntOffset(0, (maxHeight.toPx() * top + offsetProvider()).roundToInt()) }
             // the blur is one draw, so its fade-in is laid on that draw instead of a second offscreen pass
             .graphicsLayer {

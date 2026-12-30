@@ -408,7 +408,11 @@ private fun PlayerSheet(
     }
     // nothing animates the cover on the player's sideways layout, so an adaptive one is always the square there
     val sidewaysCoverStyle = if (adaptiveCover && shownCoverStyle == PlayerCoverStyle.EDGE_TO_EDGE) PlayerCoverStyle.SQUARED else shownCoverStyle
-    val controlsDrawShift = if (shownCoverStyle == PlayerCoverStyle.EDGE_TO_EDGE) ControlsDrawShift else 0.dp
+    val controlsDrawShift = when {
+        shownCoverStyle != PlayerCoverStyle.EDGE_TO_EDGE -> 0.dp
+        sonoraLayout -> 18.dp
+        else -> ControlsDrawShift
+    }
     // the flagship: its own buttons and bottom bar, the cover frosting into moving colours
     val isFlagship = playerStyle == PlayerStyle.FLAGSHIP
     // the flagship family's landscape layout draws the whole open player itself, the way the other styles do
@@ -1364,9 +1368,10 @@ private fun PlayerSheet(
                     progressProvider = progressProvider,
                     maxHeight = screenHeight,
                     fadeProvider = coverFoot,
+                    bottomExtension = with(density) { (-artOffset).toDp() },
                     offsetProvider = artShift,
                 )
-                ControlsShade(
+                if (!sonoraLayout || sonoraReduceBlur) ControlsShade(
                     progressProvider = progressProvider,
                     maxHeight = screenHeight,
                     fadeProvider = coverEdges,
@@ -1520,7 +1525,7 @@ private fun PlayerSheet(
                 showPlayerBottomCard -> PlayerDeckHeight
                 else -> WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 8.dp
             }
-            val transportGap = (screenHeight * 0.19f - 37.dp - belowControls + TransportGapAboveRow + controlsDrawShift) / 2f
+            val transportGap = if (sonoraLayout) (screenHeight * 0.045f).coerceIn(4.dp, 36.dp) else (screenHeight * 0.19f - 37.dp - belowControls + TransportGapAboveRow + controlsDrawShift) / 2f
             // What's left of the gap above once the bar's own lift and the draw shift are counted.
             val transportSpacer = (transportGap - SeekBarLift - controlsDrawShift).coerceAtLeast(0.dp)
             // the buttons sit halfway between the seek bar and the bottom part: once the spacer above runs out they'd sit low, so they're lifted by half the difference
@@ -1865,7 +1870,7 @@ private fun PlayerSheet(
             if (sonoraLayout && sonoraOrigin && !studioEngaged && transition.page == PlayerPage.NONE && state.isExpanded) {
                 SonoraOrigin(
                     modifier = Modifier.align(Alignment.TopCenter)
-                        .padding(top = statusBarTopInset + if (sonoraHandle) 28.dp else 4.dp),
+                        .padding(top = statusBarTopInset + if (sonoraHandle) 18.dp else 4.dp),
                     open = { transition.open(PlayerPage.QUEUE) },
                 )
             }

@@ -158,6 +158,9 @@ internal fun FlagshipBottomBar(
     val ride = rememberBottomBarRide(progressProvider)
     if (!ride.built) return
     if (sonora) {
+        val infinite by com.mochyy.mochymusic.utils.rememberPreference(
+            com.mochyy.mochymusic.constants.InfiniteQueueKey, defaultValue = true,
+        )
         Column(
             modifier.ridesUp(ride).fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -168,16 +171,19 @@ internal fun FlagshipBottomBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                SonoraButton(R.drawable.lyrics, R.string.ps_action_lyrics) { onAction(PlayerMenuAction.LYRICS) }
+                SonoraButton(R.drawable.sonora_lyrics_quote, R.string.ps_action_lyrics) { onAction(PlayerMenuAction.LYRICS) }
                 Row(
                     Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SonoraButton(R.drawable.cast, R.string.flagship_output_change) { onAction(PlayerMenuAction.OUTPUT) }
+                    SonoraButton(R.drawable.sonora_airplay, R.string.flagship_output_change, 64.dp, 19.5.dp) { onAction(PlayerMenuAction.OUTPUT) }
                     Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(alpha = 0.24f)))
-                    SonoraButton(R.drawable.person, R.string.artist, onArtist)
+                    SonoraButton(R.drawable.sonora_person, R.string.artist, 64.dp, 22.dp, onArtist)
                 }
-                SonoraButton(R.drawable.queue_music, R.string.ps_action_queue) { onAction(PlayerMenuAction.QUEUE) }
+                SonoraButton(
+                    if (infinite) R.drawable.sonora_queue_infinite else R.drawable.sonora_queue,
+                    R.string.ps_action_queue,
+                ) { onAction(PlayerMenuAction.QUEUE) }
             }
             if (showDevice) OutputPill(onClick = { onAction(PlayerMenuAction.OUTPUT) }, labelOnly = true)
         }
@@ -336,12 +342,18 @@ private fun AppleVolume(listening: Boolean) {
 private fun speakersWidth(heightPx: Float): Float = (QuietSpeakerWidth + LoudSpeakerWidth) * heightPx
 
 @Composable
-private fun SonoraButton(icon: Int, description: Int, action: () -> Unit) {
+private fun SonoraButton(
+    icon: Int,
+    description: Int,
+    width: Dp = 48.dp,
+    iconSize: Dp = 24.dp,
+    action: () -> Unit,
+) {
     Box(
-        Modifier.size(48.dp).clip(RoundedCornerShape(50)).clickable(onClick = action),
+        Modifier.size(width, 48.dp).clip(RoundedCornerShape(50)).clickable(onClick = action),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), stringResource(description), tint = Color.White, modifier = Modifier.size(24.dp))
+        Icon(painterResource(icon), stringResource(description), tint = Color.White, modifier = Modifier.size(iconSize))
     }
 }
 
