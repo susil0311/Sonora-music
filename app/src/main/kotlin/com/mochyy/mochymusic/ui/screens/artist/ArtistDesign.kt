@@ -118,8 +118,7 @@ import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.ui.utils.stableStatusBarsPadding
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 
-// the round photo sits this far down the banner, and the page's header starts there
-internal const val ArtistAvatarAt = 0.45f
+// Avatar size for module pages.
 internal val ArtistAvatarSize = 96.dp
 
 private val ArtistNameStyleCache = com.mochyy.mochymusic.ui.theme.headingTextStyle(
@@ -147,7 +146,7 @@ private val AboutBodyStyleCache = com.mochyy.mochymusic.ui.theme.globalTextStyle
 )
 internal val AboutBodyStyle: TextStyle get() = AboutBodyStyleCache.current()
 
-private val ArtistCardShape by squarable { RoundedCornerShape(22.dp) }
+private val ArtistCardShape by squarable { RoundedCornerShape(24.dp) }
 
 // the banner pinned behind the list, the youtube photo is there from the first frame with apple's still and loop fading in over it so nothing pops, the media is recorded once and drawn blurred into top and bottom bands like home's hero and rides up, zooms and softens with the scroll
 @Composable
@@ -341,21 +340,49 @@ internal fun ArtistName(
     logoAspect: Float?,
     modifier: Modifier = Modifier,
 ) {
-    val (server) = com.mochyy.mochymusic.utils.rememberPreference(
-        com.mochyy.mochymusic.constants.ArtistSignatureServerKey, defaultValue = "",
-    )
-    val enabled = server.isNotBlank() && com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(
-        com.mochyy.mochymusic.modules.graph.Slot.ArtistBadge,
-    )
-    androidx.compose.runtime.key(name, server, enabled) {
-        val signature by androidx.compose.runtime.produceState<ArtistSignature?>(null) {
-            if (enabled) value = ArtistSignatures.lookup(name, server)
-        }
+    val signature = rememberArtistInk(name)
+    androidx.compose.runtime.key(name, signature) {
         var failed by remember { mutableStateOf(false) }
         val ink = signature?.takeUnless { failed }
         val url = ink?.imageUrl ?: logoUrl
         androidx.compose.runtime.key(url, ink != null) {
             ArtistHeading(name, url, ink?.aspect ?: logoAspect, ink, modifier) { failed = true }
+        }
+    }
+}
+
+@Composable
+internal fun rememberArtistInk(name: String): ArtistSignature? {
+    val (server) = com.mochyy.mochymusic.utils.rememberPreference(
+        com.mochyy.mochymusic.constants.ArtistSignatureServerKey, defaultValue = "",
+    )
+    val enabled = name.isNotBlank() && server.isNotBlank() && com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(
+        com.mochyy.mochymusic.modules.graph.Slot.ArtistBadge,
+    )
+    return androidx.compose.runtime.key(name, server, enabled) {
+        androidx.compose.runtime.produceState<ArtistSignature?>(null) {
+            if (enabled) value = ArtistSignatures.lookup(name, server)
+        }.value
+    }
+}
+
+@Composable
+internal fun ArtistIdentity(
+    name: String,
+    logo: String?,
+    aspect: Float?,
+    signature: ArtistSignature?,
+    footer: Boolean = false,
+    onLogoError: () -> Unit = {},
+) {
+    var inkFailed by remember(signature) { mutableStateOf(false) }
+    val mark = logo?.takeIf { it.isNotBlank() }
+    val ink = signature?.takeIf { mark == null && !inkFailed }
+    val url = mark ?: ink?.imageUrl
+    if (footer && ink == null) return
+    androidx.compose.runtime.key(name, url) {
+        ArtistHeading(name, url, ink?.aspect ?: aspect, ink, Modifier, centered = true, footer = footer) {
+            if (mark != null) onLogoError() else inkFailed = true
         }
     }
 }
@@ -367,6 +394,8 @@ private fun ArtistHeading(
     logoAspect: Float?,
     ink: ArtistSignature?,
     modifier: Modifier,
+    centered: Boolean = false,
+    footer: Boolean = false,
     onSignatureError: () -> Unit,
 ) {
     var logoLoaded by remember(logoUrl) { mutableStateOf(false) }
@@ -376,39 +405,55 @@ private fun ArtistHeading(
         if (LookTheme.flickerMotion) tween(520, easing = FlickerEasing) else tween(350),
         label = "artistLogo",
     )
-    Box(modifier = modifier.animateContentSize(spring(dampingRatio = 0.9f, stiffness = 380f))) {
-        if (logoUrl != null) {
-            val aspect = (logoAspect ?: 3f).coerceIn(0.6f, 12f)
-            val width = min(260.dp, 72.dp * aspect) * (if (ink != null) 0.7f else 1f)
-            val svg = ink?.format == "svg"
-            val context = LocalContext.current
-            val image = remember(context, logoUrl, ink) {
-                if (ink == null) logoUrl else ImageRequest.Builder(context)
-                    .data(logoUrl)
-                    .size(900, 450)
-                    .apply { if (!svg) transformations(SignatureInkTransformation) }
-                    .build()
+    Column(
+        modifier = modifier.animateContentSize(spring(dampingRatio = 0.9f, stiffness = 380f)),
+        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+    ) {
+        Box(contentAlignment = if (centered) Alignment.BottomCenter else Alignment.BottomStart) {
+            if (logoUrl != null) {
+                val aspect = (logoAspect ?: 3f).coerceIn(0.6f, 12f)
+                val maxWidth = if (centered) androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp * 0.82f else 260.dp
+                val width = min(maxWidth, (if (footer) 56.dp else 72.dp) * aspect) * (if (ink != null && !footer) 0.7f else 1f)
+                val svg = ink?.format == "svg"
+                val context = LocalContext.current
+                val image = remember(context, logoUrl, ink) {
+                    if (ink == null) logoUrl else ImageRequest.Builder(context)
+                        .data(logoUrl)
+                        .size(900, 450)
+                        .apply { if (!svg) transformations(SignatureInkTransformation) }
+                        .build()
+                }
+                AsyncImage(
+                    model = image,
+                    colorFilter = if (svg) androidx.compose.ui.graphics.ColorFilter.tint(Color.White) else null,
+                    onError = { if (centered || ink != null) onSignatureError() },
+                    contentDescription = name,
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.BottomStart,
+                    onSuccess = { logoLoaded = true },
+                    modifier = Modifier.lookCover()
+                        .size(width = width, height = width / aspect)
+                        .graphicsLayer { alpha = logoAlpha },
+                )
             }
-            AsyncImage(
-                model = image,
-                colorFilter = if (svg) androidx.compose.ui.graphics.ColorFilter.tint(Color.White) else null,
-                onError = { if (ink != null) onSignatureError() },
-                contentDescription = name,
-                contentScale = ContentScale.Fit,
-                alignment = Alignment.BottomStart,
-                onSuccess = { logoLoaded = true },
-                modifier = Modifier.lookCover()
-                    .size(width = width, height = width / aspect)
-                    .graphicsLayer { alpha = logoAlpha },
-            )
+            if (!logoLoaded && !footer) {
+                Text(
+                    text = name,
+                    textAlign = if (centered) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start,
+                    style = ArtistNameStyle,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        if (!logoLoaded) {
+        if (centered && ink != null && logoLoaded) {
             Text(
-                text = name,
-                style = ArtistNameStyle,
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                text = stringResource(R.string.sonora_signed_by, name),
+                color = Color.White.copy(alpha = 0.8f),
+                style = PlaylistStatsStyle.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                modifier = Modifier.padding(top = 6.dp),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -444,7 +489,7 @@ internal fun ArtistActions(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
         ) {
             CircleAction(
                 icon = R.drawable.shuffle,
@@ -453,7 +498,7 @@ internal fun ArtistActions(
             )
             PlayPill(isPlaying = isPlaying, circular = true, onClick = onPlay)
             CircleAction(
-                icon = if (liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
+                icon = if (liked) R.drawable.ic_np_star_filled else R.drawable.ic_np_star,
                 contentDescription = stringResource(if (liked) R.string.liked else R.string.like),
                 onClick = onLike, buttonSize = 52.dp,
             )
@@ -552,7 +597,7 @@ private fun ArtistCard(onClick: () -> Unit, content: @Composable BoxScope.() -> 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(98.dp)
+            .height(110.dp)
             .clip(ArtistCardShape)
             .background(Color.White.copy(alpha = 0.08f))
             .border(1.dp, Color.White.copy(alpha = 0.13f), ArtistCardShape)

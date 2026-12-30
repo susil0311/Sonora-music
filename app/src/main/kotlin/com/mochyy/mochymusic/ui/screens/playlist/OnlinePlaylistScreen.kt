@@ -213,6 +213,7 @@ fun OnlinePlaylistScreen(
     val featuredArtists = rememberFeaturedArtists(songs, { songs.flatMap { it.artists } }, id = { it.id }, name = { it.name })
 
     PlaylistDetailScaffold(
+        sonoraRelease = true,
         sharedElementKey = "playlist-${viewModel.playlistId}",
         coverUrl = coverUrl,
         lazyListState = lazyListState,
@@ -309,6 +310,10 @@ fun OnlinePlaylistScreen(
                     },
                     onSearchClick = { isSearching = true },
                     title = currentPlaylist.title,
+                    description = dbPlaylist?.playlist?.description,
+                    onCreatorClick = currentPlaylist.author?.id?.takeIf { it.isNotBlank() }?.let { id ->
+                        { _: CreatorUi -> navController.navigate("artist/$id") }
+                    },
                     creators = listOfNotNull(
                         currentPlaylist.author?.let { CreatorUi(name = it.name, artistId = it.id) }
                     ),

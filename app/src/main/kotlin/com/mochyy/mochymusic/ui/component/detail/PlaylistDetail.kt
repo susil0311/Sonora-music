@@ -114,6 +114,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtMost
@@ -275,6 +276,8 @@ fun <A> rememberFeaturedArtists(key: Any?, artists: () -> List<A>, id: (A) -> St
 }
 
 // passes the scaffold's cover composable down to PlaylistHeader when classic or minimal style draws a framed cover
+internal val LocalSonoraDetail = staticCompositionLocalOf { false }
+private val LocalWideSleeve = staticCompositionLocalOf { false }
 internal val LocalPlaylistFramedCover = staticCompositionLocalOf<(@Composable (Modifier) -> Unit)?> { null }
 
 /** the cover band at the top of a playlist, shared by the header item and the backdrop behind it */
@@ -307,6 +310,7 @@ fun PlaylistDetailScaffold(
     coverThemeColor: Color? = null,
     /** px a pull to refresh has the page pulled down by, it eats the pull before the list's own bounce sees it */
     refreshPull: (() -> Float)? = null,
+    sonoraRelease: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     // a bar that replaces the top bar sits over the list and there's no cover band to push the first rows down, so the list starts below the bar's measured height and from the top when it opens
@@ -337,7 +341,12 @@ fun PlaylistDetailScaffold(
     // the tapped card's cover comes first since the screen grows out of that image, and keeping it means the cover never swaps mid way
     val handedCover = remember(sharedElementKey) { containerTransformCover(sharedElementKey) }
     val coverUrl = handedCover ?: coverUrl
-    val playlistStyle by rememberEnumPreference(PlaylistStyleKey, defaultValue = PlaylistStyle.CLASSIC)
+    val savedStyle by rememberEnumPreference(PlaylistStyleKey, defaultValue = PlaylistStyle.CLASSIC)
+    val window = LocalConfiguration.current
+    val release = sonoraRelease && LookTheme.detailLayout == ThemeDetailLayout.Mochy
+    val wideSleeve = release && showCover && savedStyle == PlaylistStyle.FLOW &&
+        window.screenWidthDp <= window.screenHeightDp * 0.62f && (cover != null || !coverUrl.isNullOrBlank())
+    val playlistStyle = if (release && !wideSleeve && savedStyle == PlaylistStyle.FLOW) PlaylistStyle.CLASSIC else savedStyle
     val customDetailLayout = LookTheme.detailLayout != ThemeDetailLayout.Mochy
     val effectiveShowCover = !customDetailLayout && showCover && (roundCapsule || playlistStyle == PlaylistStyle.FLOW)
     val effectiveRoundCapsule = !customDetailLayout && (roundCapsule || (showCover && playlistStyle == PlaylistStyle.MINIMAL))
@@ -370,8 +379,8 @@ fun PlaylistDetailScaffold(
     SideEffect { accent.value = if (effectiveRoundCapsule) Color.Black else themeColor }
     DisposableEffect(Unit) { onDispose { accent.value = null } }
 
-    val coverHeight = playlistCoverHeight()
-    val classicHeaderHeight = playlistClassicHeaderHeight()
+    val coverHeight = if (wideSleeve) window.screenWidthDp.dp else playlistCoverHeight()
+    val classicHeaderHeight = if (release && framedCover == null) playlistCompactHeaderHeight() else playlistClassicHeaderHeight()
     val effectiveHeaderHeight = when {
         headerHeight != null -> headerHeight
         classicBackdrop -> classicHeaderHeight
@@ -430,7 +439,11 @@ fun PlaylistDetailScaffold(
     val edge = rememberOverscrollEffect()
     val pulledDown = remember(edge, refreshPull) { { edge.pulledDown() + (refreshPull?.invoke() ?: 0f) } }
 
-    CompositionLocalProvider(LocalPlaylistFramedCover provides framedCover) {
+    CompositionLocalProvider(
+        LocalPlaylistFramedCover provides framedCover,
+        LocalSonoraDetail provides release,
+        LocalWideSleeve provides wideSleeve,
+    ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -635,7 +648,7 @@ private fun PlaylistCoverBackdrop(
                         endY = size.height * 0.24f,
                     )
                     val bottomMask = Brush.verticalGradient(
-                        0.56f to Color.Transparent,
+                        0.58f to Color.Transparent,
                         0.84f to Color.White.copy(alpha = 0.78f),
                         1f to Color.White,
                     )
@@ -1089,11 +1102,20 @@ fun PlaylistHeader(
     onSearchClick: (() -> Unit)? = null,
     // sits at the far end of the button row, like the library pages' grid and list switch
     actionsEnd: (@Composable () -> Unit)? = null,
+    canPlay: Boolean = true,
 ) {
     val playlistStyle by rememberEnumPreference(PlaylistStyleKey, defaultValue = PlaylistStyle.CLASSIC)
     val framedCover = LocalPlaylistFramedCover.current
     // on its side the cover is already at the left, so the block heads the songs without a band or a framed cover of its own
     val sideBySide = LocalPlaylistSideBySide.current
+    if (LocalSonoraDetail.current && !sideBySide) {
+        SonoraReleaseHeader(
+            title, creators, stats, isPlaying, onPlayClick, onShuffleClick, modifier,
+            isSaved, onSaveClick, sortControl, description, onCreatorClick,
+            compact || playlistStyle == PlaylistStyle.MINIMAL, below, onSearchClick, actionsEnd, canPlay,
+        )
+        return
+    }
     val useTerminal = !sideBySide && LookTheme.detailLayout == ThemeDetailLayout.Terminal
     val useMinimal = compact || LookTheme.detailLayout == ThemeDetailLayout.Compact || (!sideBySide && !useTerminal && playlistStyle == PlaylistStyle.MINIMAL)
     val useClassic = !sideBySide && !compact && !useTerminal && !useMinimal && playlistStyle == PlaylistStyle.CLASSIC
@@ -1204,7 +1226,7 @@ fun PlaylistHeader(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            if (useClassic) {
+            if (useClassic && canPlay) {
                 Row(
                     modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1223,7 +1245,7 @@ fun PlaylistHeader(
                 if (onSearchClick != null || isSaved != null || actionsEnd != null) Spacer(Modifier.height(10.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                if (!useClassic) {
+                if (!useClassic && canPlay) {
                     PlayPill(isPlaying = isPlaying, onClick = onPlayClick)
                     Spacer(Modifier.width(9.dp))
                     CircleAction(
@@ -1713,7 +1735,8 @@ fun PlaylistTrackRow(
         else Modifier.songRow(songId, title, subtitle, thumbnailUrl)
     val trackHaptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     // Keep album rows as compact as the other tracks while giving the heart a 48dp tap target.
-    val verticalPadding = if (trailing == null && liked != null && onLikeClick != null) 5.dp else 9.dp
+    val sonora = LocalSonoraDetail.current
+    val verticalPadding = if (sonora) 4.dp else if (trailing == null && liked != null && onLikeClick != null) 5.dp else 9.dp
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -1732,11 +1755,11 @@ fun PlaylistTrackRow(
                     onLongClick()
                 },
             )
-            .padding(start = PlaylistInset, end = 24.dp, top = verticalPadding, bottom = verticalPadding)
+            .padding(start = if (sonora) 24.dp else PlaylistInset, end = 24.dp, top = verticalPadding, bottom = verticalPadding)
     ) {
         Box(
             modifier = Modifier
-                .size(39.dp)
+                .size(if (sonora) 48.dp else 39.dp)
                 .then(coverModifier)
                 .background(BoneColor, coverShape)
         ) {
@@ -1757,13 +1780,13 @@ fun PlaylistTrackRow(
             com.mochyy.mochymusic.ui.component.TitleWithMarks(
                 text = title,
                 songId = songId,
-                style = TrackTitleStyle,
+                style = if (sonora) TrackTitleStyle.copy(fontSize = 16.sp, lineHeight = 20.sp) else TrackTitleStyle,
                 color = Color.White.copy(alpha = if (isActive) 1f else 0.94f),
             )
             Text(
                 text = subtitle,
-                style = TrackSubtitleStyle,
-                color = Color.White.copy(alpha = 0.55f),
+                style = if (sonora) TrackSubtitleStyle.copy(fontSize = 13.sp, lineHeight = 17.sp) else TrackSubtitleStyle,
+                color = Color.White.copy(alpha = if (sonora) 0.7f else 0.55f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1814,13 +1837,16 @@ fun PlaylistTrackRow(
 /** stand-in rows while the songs are still loading */
 @Composable
 fun PlaylistTrackBones(rows: Int = 7) {
+    val inset = if (LocalSonoraDetail.current) 24.dp else PlaylistInset
+    val coverSize = if (LocalSonoraDetail.current) 48.dp else 39.dp
+    val pad = if (LocalSonoraDetail.current) 4.dp else 9.dp
     BonesHost(modifier = Modifier.fillMaxWidth()) {
         repeat(rows) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = PlaylistInset, top = 9.dp, bottom = 9.dp)
+                modifier = Modifier.padding(start = inset, top = pad, bottom = pad)
             ) {
-                Bone(width = 39.dp, height = 39.dp, shape = TrackShape)
+                Bone(width = coverSize, height = coverSize, shape = TrackShape)
                 Spacer(Modifier.width(11.dp))
                 Column {
                     Bone(width = 78.dp, height = 13.dp)
@@ -2017,4 +2043,108 @@ fun rememberArtistThumbnail(artistId: String?, artistName: String): State<String
         }
     }
     return state
+}
+
+// Sonora's ReleaseHeader geometry, with Mochy's animated controls and creator links.
+@Composable
+private fun SonoraReleaseHeader(
+    title: String,
+    creators: List<CreatorUi>,
+    stats: String,
+    isPlaying: Boolean,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    modifier: Modifier,
+    saved: Boolean?,
+    onSave: () -> Unit,
+    sort: (@Composable () -> Unit)?,
+    description: String?,
+    onCreator: ((CreatorUi) -> Unit)?,
+    compact: Boolean,
+    below: (@Composable () -> Unit)?,
+    onSearch: (() -> Unit)?,
+    actionsEnd: (@Composable () -> Unit)?,
+    canPlay: Boolean,
+) {
+    val wide = LocalWideSleeve.current
+    val cover = LocalPlaylistFramedCover.current
+    val gutter = 24.dp
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (wide) {
+            // The backdrop scrolls independently so the title can ride on its fade.
+            Spacer(Modifier.height((LocalConfiguration.current.screenWidthDp.dp - 44.dp).coerceAtLeast(0.dp)))
+        } else {
+            Spacer(Modifier.height(playlistCompactHeaderTop()))
+            if (!compact && cover != null) {
+                val shape = RoundedCornerShape(16.dp)
+                cover(Modifier.size(playlistClassicCoverSize()).shadow(18.dp, shape).clip(shape).background(BoneColor))
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                textAlign = TextAlign.Center,
+            )
+            if (creators.isNotEmpty()) {
+                Spacer(Modifier.height(2.dp))
+                CreatorRow(creators, onCreator)
+            }
+            if (stats.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stats, style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.72f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (canPlay) {
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (saved != null) {
+                        CircleAction(R.drawable.shuffle, stringResource(R.string.shuffle), onShuffle,
+                            spinOnClick = true, buttonSize = 50.dp)
+                    }
+                    ReleaseAction(
+                        icon = if (isPlaying) R.drawable.ic_untitled_pause else R.drawable.ic_untitled_play,
+                        label = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                        primary = true, onClick = onPlay, modifier = Modifier.weight(1f),
+                    )
+                    if (saved == null) {
+                        ReleaseAction(R.drawable.shuffle, stringResource(R.string.shuffle), false, onShuffle, Modifier.weight(1f))
+                    } else {
+                        CircleAction(
+                            icon = if (saved) R.drawable.library_add_check else R.drawable.library_add,
+                            contentDescription = stringResource(if (saved) R.string.pc_in_library else R.string.add_to_library),
+                            onClick = onSave, animateIcon = true, buttonSize = 50.dp,
+                        )
+                    }
+                }
+            }
+            if (!description.isNullOrBlank()) {
+                Spacer(Modifier.height(12.dp))
+                PlaylistDescription(description)
+            }
+            if (sort != null || actionsEnd != null || (onSearch != null && below == null)) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { sort?.invoke() }
+                    actionsEnd?.invoke()
+                    if (onSearch != null && below == null) {
+                        CircleAction(R.drawable.search_outline, stringResource(R.string.search_this_list), onSearch, buttonSize = 40.dp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+        below?.invoke()
+    }
 }

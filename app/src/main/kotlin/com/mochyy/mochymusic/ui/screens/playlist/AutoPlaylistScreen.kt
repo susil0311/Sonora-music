@@ -360,6 +360,7 @@ fun AutoPlaylistScreen(
     val likedThemeColor = remember(likedCoverColors) { likedCoverColors?.let(LikedCoverColors::theme) }
 
     PlaylistDetailScaffold(
+        sonoraRelease = true,
         sharedElementKey = "playlist-${viewModel.playlist}",
         coverUrl = coverUrl,
         cover = likedCoverSlot,

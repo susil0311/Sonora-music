@@ -221,6 +221,8 @@ fun SectionDetailScreen(
     }
 
     GeneratedPlaylistPage(
+        sectionDetail = true,
+        canPlay = songCount > 0,
         framedRelease = coverUrl != null,
         title = title,
         coverUrl = coverUrl,

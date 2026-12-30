@@ -498,6 +498,17 @@ fun LocalPlaylistScreen(
         database.query { insert(PlaylistEvent(playlistId = current.id, timestamp = LocalDateTime.now())) }
     }
 
+    val inviteCollaborator: (() -> Unit)? = playlist?.playlist?.takeIf {
+        it.browseId == null && it.remoteRole != com.mochyy.mochymusic.social.SharedPlaylists.Follower
+    }?.let {
+        {
+            menuState.showInviteCollaboratorSheet(
+                makeInvite = { viewModel.invite() },
+                openSocials = { navController.navigate(com.mochyy.mochymusic.ui.screens.social.SocialRoutes.Socials) },
+            )
+        }
+    }
+
     val openPlaylistMenu: (() -> Unit)? = playlist?.let { currentPlaylist ->
         {
             menuState.show {
@@ -557,15 +568,12 @@ fun LocalPlaylistScreen(
                     onMixIt = { enterMixItMode() },
                     navController = navController,
                     // only playlists that live here can be shared: not youtube's, and not a copy that follows someone else's
-                    onCollaborate = if (currentPlaylist.playlist.browseId == null && currentPlaylist.playlist.remoteRole != com.mochyy.mochymusic.social.SharedPlaylists.Follower) {
+                    onCollaborate = inviteCollaborator?.let { invite ->
                         {
                             menuState.dismiss()
-                            menuState.showInviteCollaboratorSheet(
-                                makeInvite = { viewModel.invite() },
-                                openSocials = { navController.navigate(com.mochyy.mochymusic.ui.screens.social.SocialRoutes.Socials) },
-                            )
+                            invite()
                         }
-                    } else null,
+                    },
                     stopSharingLabel = when (currentPlaylist.playlist.remoteRole) {
                         com.mochyy.mochymusic.social.SharedPlaylists.Owner -> R.string.playlist_stop_sharing
                         com.mochyy.mochymusic.social.SharedPlaylists.Editor -> R.string.playlist_leave_shared
@@ -583,6 +591,7 @@ fun LocalPlaylistScreen(
     }
 
     PlaylistDetailScaffold(
+        sonoraRelease = true,
         sharedElementKey = "playlist-${viewModel.playlistId}",
         coverUrl = coverUrl,
         lazyListState = lazyListState,
@@ -706,6 +715,7 @@ fun LocalPlaylistScreen(
                     PlaylistHeader(
                         onSearchClick = { isSearching = true },
                         title = currentPlaylist.playlist.name,
+                        description = currentPlaylist.playlist.description,
                         creators = creators,
                         onCreatorClick = onCreatorClick,
                         stats = playlistStats(
@@ -737,6 +747,15 @@ fun LocalPlaylistScreen(
                             )
                         },
                     )
+                    if (!isMixItMode && !inSelectMode && currentPlaylist.playlist.browseId == null) {
+                        CollaborationCard(
+                            members = members.map { it.name to it.handle },
+                            shared = remoteId != null,
+                            invite = inviteCollaborator,
+                            manage = openPlaylistMenu,
+                            openProfile = { navController.navigate(com.mochyy.mochymusic.ui.screens.social.SocialRoutes.profile(it)) },
+                        )
+                    }
                     if (mixItEnabled && !isMixItMode && !inSelectMode && songs.size >= 2) {
                         MixItActiveBanner(
                             customCount = activeCustomCount,
@@ -962,13 +981,13 @@ fun LocalPlaylistScreen(
                                 startInLibrary = songs.isEmpty(),
                             )
                         })
-                        .padding(start = 36.dp, end = 24.dp, top = 9.dp, bottom = 9.dp)
+                        .padding(horizontal = 24.dp, vertical = 4.dp)
                         .animateItem(),
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(39.dp)
+                            .size(48.dp)
                             .clip(RoundedCornerShape(9.dp))
                             .background(BoneColor),
                     ) {
@@ -1159,3 +1178,52 @@ internal fun playlistSortLabel(type: PlaylistSongSortType): Int = when (type) {
 
 // how often an open shared playlist asks for everyone else's edits
 private const val SharedRefreshMs = 30_000L
+
+@Composable
+private fun CollaborationCard(
+    members: List<Pair<String, String>>,
+    shared: Boolean,
+    invite: (() -> Unit)?,
+    manage: (() -> Unit)?,
+    openProfile: (String) -> Unit,
+) {
+    if (invite == null && !shared) return
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.09f))
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.connect_people), null, tint = Color.White, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                stringResource(if (shared) R.string.sonora_collaborators else R.string.playlist_collaborate),
+                modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (invite != null) {
+                TextButton(onClick = invite) {
+                    Text(stringResource(R.string.sonora_invite), color = Color.White)
+                }
+            }
+            if (shared && manage != null) {
+                IconButton(onClick = manage) {
+                    Icon(painterResource(R.drawable.more_horiz), stringResource(R.string.social_more), tint = Color.White)
+                }
+            }
+        }
+        if (members.isNotEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(members.size) { index ->
+                    val (name, handle) = members[index]
+                    Text(
+                        text = name, style = MaterialTheme.typography.labelLarge, color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f))
+                            .clickable { openProfile(handle) }.padding(horizontal = 12.dp, vertical = 9.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+}

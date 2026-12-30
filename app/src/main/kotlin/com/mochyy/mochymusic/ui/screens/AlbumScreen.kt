@@ -217,6 +217,7 @@ fun AlbumScreen(
     }
 
     PlaylistDetailScaffold(
+        sonoraRelease = true,
         sharedElementKey = "album-${viewModel.albumId}",
         coverUrl = album?.album?.thumbnailUrl,
         lazyListState = lazyListState,

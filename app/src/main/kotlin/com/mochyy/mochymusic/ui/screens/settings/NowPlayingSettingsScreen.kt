@@ -58,6 +58,8 @@ import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.utils.hyperIslandProtocol
 import com.mochyy.mochymusic.constants.SonoraTheme
 import com.mochyy.mochymusic.constants.SonoraThemeKey
+import com.mochyy.mochymusic.constants.PlaylistStyle
+import com.mochyy.mochymusic.constants.PlaylistStyleKey
 import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.utils.rememberPreference
 import kotlinx.coroutines.launch
@@ -389,6 +391,7 @@ private fun sonoraToggle(
 @Composable
 private fun sonoraItems(): List<SettingsItem> {
     val (selected) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
+    val (detailStyle, setDetailStyle) = rememberEnumPreference(PlaylistStyleKey, PlaylistStyle.CLASSIC)
     val (theme, selectTheme) = rememberEnumPreference(SonoraThemeKey, SonoraTheme.DEFAULT)
     val sheet = LocalZoomOutOverlayState.current
     val themeTitle = stringResource(R.string.sonora_theme)
@@ -407,6 +410,13 @@ private fun sonoraItems(): List<SettingsItem> {
             onClick = { sheet.showSonoraThemeSheet(theme, selectTheme) },
         ),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraFullBleedKey, true, R.string.sonora_fullbleed, "SonoraFullBleedKey", parent = selected),
+        switchItem(
+            key = "Sonora full screen detail artwork",
+            title = stringResource(R.string.sonora_detail_art),
+            icon = painterResource(R.drawable.graphic_eq),
+            checked = detailStyle == PlaylistStyle.FLOW,
+            onCheckedChange = { setDetailStyle(if (it) PlaylistStyle.FLOW else PlaylistStyle.CLASSIC) },
+        ),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraPortraitKey, false, R.string.sonora_portrait, "SonoraPortraitKey", parent = selected && fullWidth),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraOriginKey, true, R.string.sonora_origin, "SonoraOriginKey", parent = selected),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraPreviewKey, true, R.string.sonora_preview, "SonoraPreviewKey", parent = selected),

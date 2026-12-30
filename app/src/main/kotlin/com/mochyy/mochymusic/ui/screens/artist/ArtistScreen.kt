@@ -9,7 +9,6 @@ import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -18,6 +17,9 @@ import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -63,7 +65,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -270,16 +271,10 @@ fun ArtistScreen(
     val obscured = LocalAppContentObscured.current
     val edgeBlur = rememberCoverBlurAvailable()
 
-    // with no apple still and no video playing over it, the banner is the very photo the circle shows, so the circle would only repeat it
-    val bannerLook by viewModel.bannerLook.collectAsState()
-    val avatarRepeatsBanner = bannerLook?.let { look -> !look.hasStill && (!look.hasMotion || !showBackgroundVideo) } == true
-    // a page opened again already knows, so the circle starts gone instead of fading out
-    val avatarAlpha = animateFloatAsState(
-        targetValue = if (avatarRepeatsBanner) 0f else 1f,
-        animationSpec = tween(300),
-        label = "artistAvatar",
-    )
-    val avatarGone by remember { derivedStateOf { avatarAlpha.value <= 0f } }
+    val signature = rememberArtistInk(name)
+    var logoFailed by remember(header?.logoUrl) { mutableStateOf(false) }
+    val artistLogo = header?.logoUrl?.takeIf { it.isNotBlank() && !logoFailed }
+    val footerInk = signature?.takeIf { artistLogo != null }
 
     val liked = libraryArtist?.artist?.bookmarkedAt != null
 
@@ -352,7 +347,9 @@ fun ArtistScreen(
         ) {
             val edge = rememberOverscrollEffect()
             ArtistBanner(
-                photoUrl = photo?.resize(800, 800),
+                photoUrl = photo?.resize(1000, 1000) ?: header?.bannerUrl ?: header?.avatarUrl,
+                topBlur = false,
+                bottomBlurFraction = 0.42f,
                 stillUrl = appleStill,
                 motionUrl = header?.motionUrl?.takeIf { opened && showBackgroundVideo },
                 playMotion = { opened && atRest && !obscured.value },
@@ -366,7 +363,9 @@ fun ArtistScreen(
             val screenWidth = with(androidx.compose.ui.platform.LocalDensity.current) {
                 androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp()
             }
-            Box(modifier = Modifier.fillMaxSize()) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.mochyy.mochymusic.ui.component.detail.LocalSonoraDetail provides true,
+            ) {
                 LazyColumn(
                     state = lazyListState,
                     contentPadding = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom).asPaddingValues(),
@@ -381,37 +380,42 @@ fun ArtistScreen(
                                 .then(if (landscape) Modifier.height(bannerHeight - headerFoot) else Modifier),
                         ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = if (landscape) 0.dp else bannerHeight * ArtistAvatarAt)
-                                .padding(start = PlaylistInset - 3.dp, end = PlaylistInset)
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                         ) {
-                            // its room stays, so the name and the list don't jump when the circle leaves
-                            if (avatarGone) {
-                                Spacer(Modifier.height(ArtistAvatarSize))
-                            } else {
-                                ArtistAvatar(
-                                    url = header?.avatarUrl ?: photo?.resize(544, 544),
-                                    modifier = Modifier.graphicsLayer { alpha = avatarAlpha.value },
-                                )
+                            Box(
+                                modifier = Modifier.fillMaxWidth()
+                                    .heightIn(min = if (landscape) 0.dp else (bannerHeight - 20.dp).coerceAtLeast(0.dp))
+                                    .padding(top = 14.dp, bottom = 7.dp),
+                                contentAlignment = Alignment.BottomCenter,
+                            ) {
+                                ArtistIdentity(name, artistLogo, header?.logoAspect, signature, onLogoError = { logoFailed = true })
                             }
-                            Spacer(Modifier.height(14.dp))
-                            ArtistName(name = name, logoUrl = header?.logoUrl, logoAspect = header?.logoAspect)
-                            val stats = artistStats(
-                                subscribers = page?.subscriberCountText?.takeIf { showSubscriberCount },
-                                monthly = page?.monthlyListenerCount?.takeIf { showMonthlyListeners },
-                            )
+                            val stats = listOf(
+                                artistStats(page?.subscriberCountText?.takeIf { showSubscriberCount }, null),
+                                artistStats(null, page?.monthlyListenerCount?.takeIf { showMonthlyListeners }),
+                            ).filter { it.isNotBlank() }
                             if (stats.isNotEmpty()) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = stats,
-                                    style = PlaylistStatsStyle,
-                                    color = Color.White.copy(alpha = 0.7f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                androidx.compose.foundation.layout.Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    stats.forEach { label ->
+                                        Text(
+                                            text = label,
+                                            style = PlaylistStatsStyle.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                                            color = Color.White.copy(alpha = 0.85f),
+                                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                                .clip(RoundedCornerShape(50))
+                                                .background(Color.White.copy(alpha = 0.10f))
+                                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                                        )
+                                    }
+                                }
                             }
-                            Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(16.dp))
                             val isThisQueue = name.isNotEmpty() && queueTitleState.value == name
                             ArtistActions(
                                 isPlaying = isThisQueue && isPlayingState.value,
@@ -570,9 +574,17 @@ fun ArtistScreen(
                         )
                     }
 
-                    if (!bio.isNullOrBlank() && showArtistDescription) {
+                    if ((!bio.isNullOrBlank() && showArtistDescription) || footerInk != null) {
                         item(key = "about", contentType = "about") {
-                            ArtistAbout(name = name, bio = bio, modifier = Modifier.padding(top = 30.dp))
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (!bio.isNullOrBlank() && showArtistDescription) {
+                                    ArtistAbout(name = name, bio = bio, modifier = Modifier.padding(top = 30.dp))
+                                }
+                                if (footerInk != null) {
+                                    Spacer(Modifier.height(18.dp))
+                                    ArtistIdentity(name, null, null, footerInk, footer = true)
+                                }
+                            }
                         }
                     }
 

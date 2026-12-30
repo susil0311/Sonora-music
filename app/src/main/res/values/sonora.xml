@@ -31,4 +31,8 @@
     <string name="sonora_theme_legacy_desc">Drift through four colours from the artwork</string>
     <string name="sonora_theme_simple">Simple</string>
     <string name="sonora_theme_simple_desc">Blur the full cover behind the player</string>
+    <string name="sonora_detail_art">Full-screen album and playlist artwork</string>
+    <string name="sonora_signed_by">Signed by %1$s</string>
+    <string name="sonora_collaborators">Collaborators</string>
+    <string name="sonora_invite">Invite</string>
 </resources>

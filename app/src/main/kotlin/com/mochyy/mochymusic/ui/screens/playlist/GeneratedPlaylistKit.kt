@@ -84,6 +84,8 @@ fun GeneratedPlaylistPage(
     sortControl: (@Composable () -> Unit)? = null,
     modeBar: PlaylistModeBar? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
+    sectionDetail: Boolean = false,
+    canPlay: Boolean = true,
     rows: LazyListScope.() -> Unit,
 ) {
     // the round search button beside shuffle jumps to the capsule under the buttons and opens the keyboard
@@ -97,9 +99,10 @@ fun GeneratedPlaylistPage(
         onBackLongClick = onBackLongClick,
         modifier = modifier,
         onMoreClick = onMoreClick,
-        showCover = false,
+        sonoraRelease = sectionDetail,
+        showCover = framedRelease,
         roundCapsule = !framedRelease,
-        headerHeight = playlistCompactHeaderHeight(),
+        headerHeight = if (framedRelease) null else playlistCompactHeaderHeight(),
         contentPadding = contentPadding,
         modeBar = modeBar,
         overlay = overlay,
@@ -114,6 +117,7 @@ fun GeneratedPlaylistPage(
                 onShuffleClick = onShuffleClick,
                 sortControl = sortControl,
                 compact = !framedRelease,
+                canPlay = canPlay,
                 onSearchClick = {
                     scope.launch {
                         lazyListState.animateScrollToItem(0)
