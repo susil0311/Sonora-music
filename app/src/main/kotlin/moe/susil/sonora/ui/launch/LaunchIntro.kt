@@ -146,9 +146,9 @@ private const val SplashViewport = 235f
 private const val SplashMaskRadius = 96f / 288f * SplashViewport
 
 // ic_splash_mark and ic_mochy_mark are the same shapes; the splash one sits 58,48 further in
-private val MarkOffset = Offset(53.5f, 53.5f)
+private val MarkOffset = Offset(58f, 48f)
 private const val MarkViewportWidth = 128f
-private const val MarkViewportHeight = 128f
+private const val MarkViewportHeight = 139f
 
 // the splash viewport's centre: the point the flight scales around
 private val Pivot = Offset(SplashViewport / 2f, SplashViewport / 2f)
