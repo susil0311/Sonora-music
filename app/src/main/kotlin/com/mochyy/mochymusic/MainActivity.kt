@@ -499,11 +499,6 @@ class MainActivity : ComponentActivity() {
             finish()
             return
         }
-        if (savedInstanceState == null) {
-            lifecycleScope.launch(Dispatchers.IO) {
-                com.mochyy.mochymusic.db.SonoraImport.run(applicationContext, database)
-            }
-        }
         introRequested = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN
         if (introRequested) LaunchGate.begin() else LaunchGate.skip()
         if (introRequested) {

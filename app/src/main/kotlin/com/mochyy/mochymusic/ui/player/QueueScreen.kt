@@ -144,7 +144,13 @@ fun QueueScreen(
     val trackInfo by playerConnection.uiState.trackInfo.collectAsState()
     val haptic = LocalHapticFeedback.current
 
-    val playerRows = remember(queueItems, currentIndex, showPlaying) { buildQueueRows(queueItems, currentIndex, showPlaying) }
+    val (sonoraHistory) = com.mochyy.mochymusic.utils.rememberPreference(
+        com.mochyy.mochymusic.constants.SonoraHistoryKey, defaultValue = false,
+    )
+    val showHistory = !sonoraQueue || sonoraHistory
+    val playerRows = remember(queueItems, currentIndex, showPlaying, showHistory) {
+        buildQueueRows(queueItems, currentIndex, showPlaying, showHistory)
+    }
 
     // the list's own copy while a drag is reordering it, moves land here straight away and reach the player once when the finger lifts so no player update can yank the rows mid drag
     var localRows by remember { mutableStateOf<List<QueueRow>?>(null) }
@@ -532,7 +538,7 @@ private sealed interface QueueRow {
 }
 
 // splits the play order around the current sogn which gets a section of its own, rows keep each song's key as it moves so a song change slides the rows up a place, and hand queued songs lead the upcoming ones in their own next in queue section
-private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int, showPlaying: Boolean): List<QueueRow> {
+private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int, showPlaying: Boolean, showHistory: Boolean): List<QueueRow> {
     val rows = ArrayList<QueueRow>(items.size + 4)
     // window uids are hashed down to an int, if two collide keep the lazy keys unique anyway rather than crash the list
     val usedKeys = HashSet<Any>(items.size * 2)
@@ -543,7 +549,7 @@ private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int, showPl
     }
 
     val current = currentIndex.coerceIn(-1, items.lastIndex)
-    if (current > 0) {
+    if (showHistory && current > 0) {
         rows += QueueRow.Header(QueueSection.HISTORY)
         for (i in 0 until current) addSong(i, QueueSection.HISTORY)
     }

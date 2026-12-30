@@ -1242,7 +1242,8 @@ private fun PlayerSheet(
                     transport = { transportModifier ->
                         if (isFlagship) {
                             FlagshipTransportRow(
-                                layout = if (sonoraLayout) FlagshipTransportLayout.QUEUE_REPEAT else transportLayout,
+                                layout = if (sonoraLayout) FlagshipTransportLayout.THREE else transportLayout,
+                                sonora = sonoraLayout,
                                 queueOpen = showQueueState.value,
                                 onQueue = { if (showQueueState.value) transition.close() else transition.open(PlayerPage.QUEUE) },
                                 modifier = transportModifier,
@@ -1254,7 +1255,8 @@ private fun PlayerSheet(
                     compactTransport = { transportModifier ->
                         if (isFlagship) {
                             FlagshipTransportRow(
-                                layout = if (sonoraLayout) FlagshipTransportLayout.QUEUE_REPEAT else transportLayout,
+                                layout = if (sonoraLayout) FlagshipTransportLayout.THREE else transportLayout,
+                                sonora = sonoraLayout,
                                 queueOpen = showQueueState.value,
                                 onQueue = { if (showQueueState.value) transition.close() else transition.open(PlayerPage.QUEUE) },
                                 compact = true,
@@ -1782,7 +1784,8 @@ private fun PlayerSheet(
                     // the queue flag flips as its page opens; read here it recomposes the row alone
                     com.mochyy.mochymusic.ui.utils.OwnScope {
                     FlagshipTransportRow(
-                        layout = if (sonoraLayout) FlagshipTransportLayout.QUEUE_REPEAT else transportLayout,
+                        layout = if (sonoraLayout) FlagshipTransportLayout.THREE else transportLayout,
+                        sonora = sonoraLayout,
                         queueOpen = showQueueState.value,
                         onQueue = { if (showQueueState.value) transition.close() else transition.open(PlayerPage.QUEUE) },
                         modifier = transportModifier,

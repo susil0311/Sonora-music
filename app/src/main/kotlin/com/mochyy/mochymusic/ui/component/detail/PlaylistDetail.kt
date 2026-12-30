@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -1203,15 +1204,35 @@ fun PlaylistHeader(
                 }
             }
             Spacer(Modifier.height(16.dp))
+            if (useClassic) {
+                Row(
+                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ReleaseAction(
+                        icon = if (isPlaying) R.drawable.ic_untitled_pause else R.drawable.ic_untitled_play,
+                        label = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                        primary = true, onClick = onPlayClick, modifier = Modifier.weight(1f),
+                    )
+                    ReleaseAction(
+                        icon = R.drawable.shuffle, label = stringResource(R.string.shuffle),
+                        primary = false, onClick = onShuffleClick, modifier = Modifier.weight(1f),
+                    )
+                }
+                if (onSearchClick != null || isSaved != null || actionsEnd != null) Spacer(Modifier.height(10.dp))
+            }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                PlayPill(isPlaying = isPlaying, circular = useClassic, onClick = onPlayClick)
-                Spacer(Modifier.width(9.dp))
-                CircleAction(
-                    icon = R.drawable.shuffle,
-                    contentDescription = stringResource(R.string.shuffle),
-                    onClick = onShuffleClick,
-                    spinOnClick = true,
-                )
+                if (!useClassic) {
+                    PlayPill(isPlaying = isPlaying, onClick = onPlayClick)
+                    Spacer(Modifier.width(9.dp))
+                    CircleAction(
+                        icon = R.drawable.shuffle,
+                        contentDescription = stringResource(R.string.shuffle),
+                        onClick = onShuffleClick,
+                        spinOnClick = true,
+                    )
+                }
                 if (onSearchClick != null) {
                     Spacer(Modifier.width(4.dp))
                     CircleAction(
@@ -1316,6 +1337,29 @@ internal fun PlaylistDescription(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+@Composable
+private fun ReleaseAction(icon: Int, label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
+    val shape = RoundedCornerShape(50)
+    val ink = LookTheme.ink ?: Color.White
+    val tint = if (primary && !LookTheme.pureOutline) PillContent else ink
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier.pressBounce(interaction).height(50.dp).clip(shape)
+            .lookFill(if (primary) PillFill else ink.copy(alpha = 0.12f), shape)
+            .clickable(interactionSource = interaction, indication = RemoteFocus) {
+                haptics.play(com.mochyy.mochymusic.ui.component.HapticCue.CONFIRM)
+                onClick()
+            }.padding(horizontal = 8.dp),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = tint, style = PillLabelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 // play and pause swap with a pop once toggled, skipping dual animatedcontent trees on the first mount frame
 @Composable
 internal fun PlayPill(isPlaying: Boolean, circular: Boolean = false, onClick: () -> Unit) {
@@ -1326,18 +1370,18 @@ internal fun PlayPill(isPlaying: Boolean, circular: Boolean = false, onClick: ()
     if (circular) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.pressBounce(interaction).size(52.dp)
+            modifier = Modifier.pressBounce(interaction).size(70.dp)
                 .clip(CircleShape).lookFill(PillFill, CircleShape)
                 .clickable(interactionSource = interaction, indication = RemoteFocus) {
                     onClick()
                 },
         ) {
-            AnimatedContent(targetState = isPlaying, transitionSpec = { glyphSwap() }, label = "sonoraPlay") { playing ->
+            AnimatedContent(targetState = isPlaying, transitionSpec = { glyphSwap() }, label = "sonoraArtistPlay") { playing ->
                 Icon(
                     painter = painterResource(if (playing) R.drawable.ic_untitled_pause else R.drawable.ic_untitled_play),
                     contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
                     tint = contentTint,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(39.dp),
                 )
             }
         }
@@ -1410,6 +1454,7 @@ internal fun CircleAction(
     onClick: () -> Unit,
     spinOnClick: Boolean = false,
     animateIcon: Boolean = false,
+    buttonSize: Dp = 33.dp,
 ) {
     val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val interaction = remember { MutableInteractionSource() }
@@ -1420,7 +1465,7 @@ internal fun CircleAction(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .pressBounce(interaction)
-            .size(33.dp)
+            .size(buttonSize)
             .clip(CircleShape)
             .lookFill(PillFill, CircleShape)
             .clickable(interactionSource = interaction, indication = RemoteFocus) {

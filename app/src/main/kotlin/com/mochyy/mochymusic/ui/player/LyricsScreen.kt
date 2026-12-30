@@ -354,14 +354,14 @@ fun LyricsScreen(
     // sharp from the first scroll until the page follows the song again: the blur used to snap back on every lift, and far lines went blank and flickered
     val holdSharpProvider = remember { { !followPlayback } }
 
-    LaunchedEffect(listState) {
-        snapshotFlow { userScrollingState.value }.collect { scrolling ->
+    LaunchedEffect(listState, sonoraLyrics) {
+        snapshotFlow { if (sonoraLyrics) isDraggedState.value else userScrollingState.value }.collect { scrolling ->
             if (scrolling) followPlayback = false
         }
     }
 
-    LaunchedEffect(followPlayback, listState) {
-        if (followPlayback) return@LaunchedEffect
+    LaunchedEffect(followPlayback, listState, sonoraLyrics, unsynced) {
+        if (followPlayback || (sonoraLyrics && !unsynced)) return@LaunchedEffect
         snapshotFlow { userScrollingState.value }.collectLatest { scrolling ->
             if (!scrolling) {
                 delay(IdleRecenterDelayMs)
@@ -372,11 +372,11 @@ fun LyricsScreen(
 
     var immersive by remember { mutableStateOf(false) }
 
-    LaunchedEffect(immersive, listState) {
+    LaunchedEffect(immersive, listState, sonoraLyrics) {
         if (immersive) return@LaunchedEffect
         snapshotFlow { userScrollingState.value }.collectLatest { scrolling ->
             if (!scrolling && controls?.mayHide != false) {
-                delay(ImmersiveDelayMs)
+                delay(if (sonoraLyrics) 5_000L else ImmersiveDelayMs)
                 immersive = true
             }
         }
@@ -420,6 +420,7 @@ fun LyricsScreen(
     // collected rather than keyed on the line: a key is read in composition and recomposed the whole page on every line change
     LaunchedEffect(followPlayback, lines, motionStyle, sonoraMotion, sonoraLyrics, unsynced) {
         if (!followPlayback) return@LaunchedEffect
+        var previousLine = -1
         snapshotFlow { anchorIndex }.collectLatest { target ->
         if (target !in lines.indices) {
             // before the first line the page glides back to the top, unsynced lyrics have no line to follow so they stay where they were read
@@ -427,6 +428,15 @@ fun LyricsScreen(
             return@collectLatest
         }
         val targetRow = rowOfLine[target]
+        val travelMs = when {
+            !sonoraMotion -> RecenterDurationMs
+            previousLine < 0 || target != previousLine + 1 -> 400
+            else -> {
+                val end = lines[previousLine].words?.lastOrNull()?.endTime
+                if (end == null) 350 else (lines[target].time - (end * 1000).toLong()).coerceIn(350L, 500L).toInt()
+            }
+        }
+        previousLine = target
 
         val viewportHeight = snapshotFlow { listState.layoutInfo.viewportSize.height }
             .first { it > 0 }
@@ -462,7 +472,7 @@ fun LyricsScreen(
                 androidx.compose.animation.core.animate(
                     initialValue = 0f,
                     targetValue = distance,
-                    animationSpec = tween(durationMillis = if (sonoraMotion) 400 else RecenterDurationMs, easing = followEasing),
+                    animationSpec = tween(durationMillis = travelMs, easing = followEasing),
                 ) { value, _ ->
                     val consumed = scrollBy(value - previous)
                     previous += consumed
@@ -483,6 +493,13 @@ fun LyricsScreen(
                 listState.scrollToItem(stagingRow, 0)
             }
             listState.animateScrollToItem(targetRow, 0)
+            if (sonoraLyrics && !unsynced) {
+                val measured = listState.layoutInfo
+                measured.visibleItemsInfo.firstOrNull { it.index == targetRow }?.let { line ->
+                    val center = measured.viewportStartOffset + (viewportHeight - line.size).coerceAtLeast(0) / 2
+                    listState.animateScrollBy((line.offset - center).toFloat(), tween(160, easing = followEasing))
+                }
+            }
         }
         } finally {
             autoScrollCount = (autoScrollCount - 1).coerceAtLeast(0)
@@ -840,7 +857,14 @@ fun LyricsScreen(
                 }
             }
 
-            // repeat and like now sit under the playback timestamps in the bottom sheet player, next to the song info row's own pair
+            if (sonoraLyrics && !unsynced && !followPlayback && anchorIndex in lines.indices && !userScrollingState.value) {
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = { followPlayback = true },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                ) {
+                    Text(stringResource(R.string.sonora_follow))
+                }
+            }
         }
 
     }

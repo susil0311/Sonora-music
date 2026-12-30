@@ -283,15 +283,15 @@ fun ArtistScreen(
 
     val liked = libraryArtist?.artist?.bookmarkedAt != null
 
-    fun playTopSongs() {
+    fun playTopSongs(shuffle: Boolean = false) {
         coroutineScope.launch {
             val top = if (page != null) viewModel.topSongs() else emptyList()
             when {
                 top.isNotEmpty() -> playerConnection.playQueue(
-                    ListQueue(title = name, items = top.map { it.toMediaItem() })
+                    ListQueue(title = name, items = (if (shuffle) top.shuffled() else top).map { it.toMediaItem() })
                 )
                 librarySongs.isNotEmpty() -> playerConnection.playQueue(
-                    ListQueue(title = name, items = librarySongs.map { it.toMediaItem() })
+                    ListQueue(title = name, items = (if (shuffle) librarySongs.shuffled() else librarySongs).map { it.toMediaItem() })
                 )
                 else -> page?.artist?.shuffleEndpoint?.let { playerConnection.playQueue(YouTubeQueue(it)) }
             }
@@ -419,6 +419,7 @@ fun ArtistScreen(
                                 subscribed = subscribed,
                                 showSubscribe = signedIn && page?.artist?.channelId != null,
                                 onPlay = { if (isThisQueue) playerConnection.togglePlayPause() else playTopSongs() },
+                                onShuffle = { playTopSongs(shuffle = true) },
                                 onLike = viewModel::toggleLike,
                                 onSubscribe = viewModel::toggleSubscribe,
                             )

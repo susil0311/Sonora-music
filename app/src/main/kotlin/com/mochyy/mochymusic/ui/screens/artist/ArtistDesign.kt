@@ -395,33 +395,35 @@ internal fun ArtistActions(
     subscribed: Boolean?,
     showSubscribe: Boolean,
     onPlay: () -> Unit,
+    onShuffle: () -> Unit,
     onLike: () -> Unit,
     onSubscribe: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
-        if (showSubscribe) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        ) {
             CircleAction(
-                icon = if (isPlaying) R.drawable.ic_untitled_pause else R.drawable.ic_untitled_play,
-                contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
-                onClick = onPlay,
+                icon = R.drawable.shuffle,
+                contentDescription = stringResource(R.string.shuffle),
+                onClick = onShuffle, spinOnClick = true, buttonSize = 52.dp,
             )
-        } else {
             PlayPill(isPlaying = isPlaying, circular = true, onClick = onPlay)
+            CircleAction(
+                icon = if (liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
+                contentDescription = stringResource(if (liked) R.string.liked else R.string.like),
+                onClick = onLike, buttonSize = 52.dp,
+            )
         }
-        Spacer(Modifier.width(if (showSubscribe) 4.dp else 9.dp))
-        CircleAction(
-            icon = if (liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
-            contentDescription = stringResource(if (liked) R.string.liked else R.string.like),
-            onClick = onLike,
-        )
         AnimatedVisibility(
             visible = showSubscribe,
             enter = expandHorizontally(spring(dampingRatio = 0.8f, stiffness = 420f)) + fadeIn(tween(160)),
             exit = shrinkHorizontally(tween(180)) + fadeOut(tween(120)),
         ) {
-            Row {
-                Spacer(Modifier.width(9.dp))
+            Box(Modifier.padding(top = 10.dp)) {
                 SubscribePill(subscribed = subscribed == true, onClick = onSubscribe)
             }
         }

@@ -375,6 +375,15 @@ private fun sonoraItems(): List<SettingsItem> = listOf(
             description = if (enabled) "Sonora" else "Mochy",
         )
     },
+    rememberPreference(com.mochyy.mochymusic.constants.SonoraHistoryKey, defaultValue = false).let { (enabled, change) ->
+        switchItem(
+            key = "SonoraQueueHistory",
+            title = stringResource(R.string.sonora_history),
+            icon = painterResource(R.drawable.graphic_eq),
+            checked = enabled,
+            onCheckedChange = change,
+        )
+    },
     rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true).let { (enabled, change) ->
         switchItem(
             key = "SonoraLyrics",

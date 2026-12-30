@@ -95,6 +95,7 @@ private val TenSkipTouch = 58.dp
 fun FlagshipTransportRow(
     layout: FlagshipTransportLayout,
     modifier: Modifier = Modifier,
+    sonora: Boolean = false,
     queueOpen: Boolean = false,
     onQueue: () -> Unit = {},
     // tighter sizing for compact landscape columns so buttons never collide
@@ -104,7 +105,6 @@ fun FlagshipTransportRow(
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val transportState by playerConnection.uiState.transportState.collectAsState()
-    val (sonoraControls) = com.mochyy.mochymusic.utils.rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
     val shapes = rememberTransportShapes(small = layout != FlagshipTransportLayout.THREE)
 
     val holdSpeed = remember(playerConnection) { HoldSpeed { playerConnection.player } }
@@ -131,9 +131,14 @@ fun FlagshipTransportRow(
         if (flight != null) FlightLanding(flight, shapes, unit, circle)
         when (layout) {
             FlagshipTransportLayout.THREE -> {
+                val playTouch = if (sonora) minOf(if (compact) 76.dp else 92.dp, maxWidth * 0.31f) else threeTouch
+                val playUnit = if (sonora) minOf(playTouch * 0.82f, if (compact) 58.dp else 74.dp) /
+                    maxOf(shapes.playSize.height, shapes.playSize.width, 1f) else unit
+                val skipUnit = if (sonora) minOf(threeTouch * 0.8f, if (compact) 40.dp else 45.dp) /
+                    maxOf(shapes.skipSize.height, shapes.skipSize.width, 1f) else unit
                 SlotRow(ThreeCentres) {
                     SkipButton(
-                        shapes = shapes, unit = unit, backwards = true, flight = flight,
+                        shapes = shapes, unit = skipUnit, backwards = true, flight = flight,
                         enabled = transportState.canSkipPrevious,
                         onClick = playerConnection::seekToPrevious,
                         onHoldStart = { holdSpeed.start(HoldSlowFactor) },
@@ -143,11 +148,11 @@ fun FlagshipTransportRow(
                         touch = threeTouch,
                     )
                     PlayButton(
-                        shapes = shapes, unit = unit, playing = transportState.isPlaying, ended = ended,
-                        circle = false, onClick = onPlayPause, touch = threeTouch, flight = flight,
+                        shapes = shapes, unit = playUnit, playing = transportState.isPlaying, ended = ended,
+                        circle = false, onClick = onPlayPause, touch = playTouch, flight = flight,
                     )
                     SkipButton(
-                        shapes = shapes, unit = unit, backwards = false, flight = flight,
+                        shapes = shapes, unit = skipUnit, backwards = false, flight = flight,
                         enabled = transportState.canSkipNext,
                         onClick = playerConnection::seekToNext,
                         onHoldStart = { holdSpeed.start(HoldFastFactor) },
@@ -194,7 +199,7 @@ fun FlagshipTransportRow(
                     PlayButton(
                         shapes = shapes, unit = unit,
                         playing = transportState.isPlaying, ended = ended,
-                        circle = !sonoraControls, circleSize = circle, onClick = onPlayPause, touch = circle + playPad, flight = flight,
+                        circle = true, circleSize = circle, onClick = onPlayPause, touch = circle + playPad, flight = flight,
                     )
                     SkipButton(
                         shapes = shapes, unit = skipUnit, backwards = false, flight = flight,

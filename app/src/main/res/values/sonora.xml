@@ -4,4 +4,6 @@
     <string name="sonora_lyrics">Lyrics layout</string>
     <string name="sonora_motion">Lyrics animation</string>
     <string name="sonora_credit">Based on Mochy Music by realidkroo\nhttps://github.com/realidkroo/mochy-music</string>
+    <string name="sonora_follow">Back to current line</string>
+    <string name="sonora_history">Show previously played songs in Sonora queue</string>
 </resources>
