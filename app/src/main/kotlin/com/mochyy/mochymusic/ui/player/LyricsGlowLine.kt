@@ -149,15 +149,15 @@ internal class LyricsLineInsets(
 )
 
 // the anchored side lines up with the artwork and the far side keeps room for the 1.06 zoom, both give back the tap highlight inset
-internal fun lyricsLineInsets(alignment: LyricsAlignment): LyricsLineInsets {
-    val anchored = LyricsHeaderArtX - LyricsTapPadH
-    val zoom = LyricsLineHorizontalPadding - LyricsTapPadH
+internal fun lyricsLineInsets(alignment: LyricsAlignment, sonora: Boolean = false): LyricsLineInsets {
+    val anchored = (if (sonora) 28.dp else LyricsHeaderArtX) - LyricsTapPadH
+    val zoom = (if (sonora) 30.dp else LyricsLineHorizontalPadding) - LyricsTapPadH
     val (start, end) = when (alignment) {
         LyricsAlignment.START -> anchored to zoom
         LyricsAlignment.CENTER -> zoom to zoom
         LyricsAlignment.END -> zoom to anchored
     }
-    return LyricsLineInsets(start, end, top = 16.dp - LyricsTapPadV, padH = LyricsTapPadH, padV = LyricsTapPadV)
+    return LyricsLineInsets(start, end, top = (if (sonora) 8.dp else 16.dp) - LyricsTapPadV, padH = LyricsTapPadH, padV = LyricsTapPadV)
 }
 
 private const val ActiveUnsungAlpha = 0.58f
@@ -230,7 +230,7 @@ fun LyricsGlowLine(
     holdSharpProvider: () -> Boolean = { false },
 ) {
     val wordMotion = motionStyle.risesWords
-    val targetAlpha = if (sonoraTypography && syncedLine && state != LyricsLineState.ACTIVE) 0.45f else restingAlphaOf(state)
+    val targetAlpha = if (sonoraTypography && syncedLine && state != LyricsLineState.ACTIVE) 0.60f else restingAlphaOf(state)
     val targetScale = when {
         !sonoraMotion -> restingScaleOf(state)
         state == LyricsLineState.ACTIVE || !syncedLine -> 1f
@@ -290,7 +290,7 @@ fun LyricsGlowLine(
         LyricsAlignment.END -> androidx.compose.ui.Alignment.End
     }
 
-    val insets = lyricsLineInsets(alignment)
+    val insets = lyricsLineInsets(alignment, sonoraTypography)
 
     // the pieces as the source timed them, so this style sweeps syllable by syllable without the gaps other styles add
     val parts = remember(entry.text, entry.words, entry.syllables) {
@@ -304,16 +304,17 @@ fun LyricsGlowLine(
     val tamil = sonoraTypography && remember(leadText) { leadText.any { it.code in 0x0B80..0x0BFF } }
     val lineSize = when {
         !sonoraTypography -> LyricsFontSize
-        tamil -> if (syncedLine) 32.sp else 29.sp
-        else -> if (syncedLine) 34.sp else 30.sp
+        tamil -> if (syncedLine) 24.sp else 22.sp
+        else -> if (syncedLine) 29.sp else 26.sp
     }
     val lineHeightSp = when {
         !sonoraTypography -> LyricsLineHeight.value
-        tamil -> if (syncedLine) 37f else 36f
-        else -> if (syncedLine) 41f else 38f
+        tamil -> if (syncedLine) 32f else 30f
+        else -> if (syncedLine) 36f else 34f
     }
     val leadStyle = MaterialTheme.typography.headlineSmall.copy(
         fontSize = lineSize,
+        letterSpacing = if (tamil) 0.sp else MaterialTheme.typography.headlineSmall.letterSpacing,
         lineHeight = (lineHeightSp + if (hasRuby) RubyHeadroomSp else 0f).sp,
         lineHeightStyle = if (hasRuby) rubyLineHeightStyle(rubyPlacement) else null,
         textAlign = textAlign,

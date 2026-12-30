@@ -223,8 +223,9 @@ fun LyricsScreen(
     controls: PageControls? = null,
 
     modifier: Modifier = Modifier,
+    headerContent: (@Composable () -> Unit)? = null,
 ) {
-    if (com.mochyy.mochymusic.ui.theme.LookTheme.terminalLyrics) {
+    if (headerContent == null && com.mochyy.mochymusic.ui.theme.LookTheme.terminalLyrics) {
         TerminalLyricsScreen(
             onClose = onClose,
             contentBottomInset = contentBottomInset,
@@ -523,8 +524,8 @@ fun LyricsScreen(
     val (lyricsHighBloom) = rememberPreference(LyricsHighBloomKey, defaultValue = true)
     val (softLightLyrics) = rememberPreference(LyricsSoftLightKey, defaultValue = true)
     val currentEnterProgress by rememberUpdatedState(enterProgressProvider)
-    val blend = remember(onCoverBackdrop, softLightLyrics, listState, stagger) {
-        if (onCoverBackdrop && softLightLyrics && SoftLightSupported) {
+    val blend = remember(onCoverBackdrop, softLightLyrics, listState, stagger, sonoraLyrics) {
+        if (!sonoraLyrics && onCoverBackdrop && softLightLyrics && SoftLightSupported) {
             LyricsBackdropBlend(TopFadeFraction, BottomFadeStart) {
                 listState.layoutInfo
                 stagger.observe()
@@ -563,7 +564,7 @@ fun LyricsScreen(
                     text = shareable[held].second,
                     style = restingLineStyle(lineBaseStyle, active = state == LyricsLineState.ACTIVE, letterMotion = cascade),
                     alignment = alignment,
-                    insets = lyricsLineInsets(alignment),
+                    insets = lyricsLineInsets(alignment, sonoraLyrics),
                     scale = restingScaleOf(state),
                     alpha = restingAlphaOf(state),
                     bounds = bounds,
@@ -592,9 +593,16 @@ fun LyricsScreen(
                     .clickable { if (immersive) immersive = false else onClose() }
             )
 
-            Spacer(modifier = Modifier.width(18.dp))
+            if (headerContent != null) headerContent() else Spacer(modifier = Modifier.width(18.dp))
+        }
 
-            // no menu button up here, on the lyrics page the options button takes the chevron's slot next to the seek bar within reach of the thumb
+        if (sonoraLyrics && !unsynced && !followPlayback && anchorIndex in lines.indices) {
+            androidx.compose.material3.FilledTonalButton(
+                onClick = { followPlayback = true },
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            ) {
+                Text(stringResource(R.string.sonora_follow))
+            }
         }
 
         val listPadding = remember(sonoraLyrics, unsynced) { LyricsListPadding(sonoraLyrics && !unsynced) }
@@ -608,7 +616,7 @@ fun LyricsScreen(
                     val inset = ((controls?.height() ?: contentBottomInset) * (1f - immersion.value)).coerceAtLeast(0.dp).roundToPx()
                     val inner = constraints.offset(vertical = -inset)
                     // keep the list padding derived from the stable container height instead of changing contentpadding every frame of the immersion animation
-                    listPadding.heightPx = constraints.maxHeight
+                    listPadding.heightPx = if (sonoraLyrics) inner.maxHeight else constraints.maxHeight
                     listPadding.density = this.density
                     val placeable = measurable.measure(inner)
                     layout(
@@ -653,7 +661,7 @@ fun LyricsScreen(
                                             0f to Color.Transparent,
                                             0.004f to Color.Transparent,
                                             TopFadeFraction to Color.Black,
-                                            BottomFadeStart to Color.Black,
+                                            (if (sonoraLyrics) 0.88f else BottomFadeStart) to Color.Black,
                                             0.996f to Color.Transparent,
                                             1f to Color.Transparent,
                                         )
@@ -854,15 +862,6 @@ fun LyricsScreen(
                             )
                         }
                     }
-                }
-            }
-
-            if (sonoraLyrics && !unsynced && !followPlayback && anchorIndex in lines.indices && !userScrollingState.value) {
-                androidx.compose.material3.FilledTonalButton(
-                    onClick = { followPlayback = true },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-                ) {
-                    Text(stringResource(R.string.sonora_follow))
                 }
             }
         }

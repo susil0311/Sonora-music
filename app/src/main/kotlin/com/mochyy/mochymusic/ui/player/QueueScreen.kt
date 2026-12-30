@@ -125,6 +125,8 @@ fun QueueScreen(
     // a module's page with controls of its own, like the lyrics take them
     controls: PageControls? = null,
     modifier: Modifier = Modifier,
+    headerContent: (@Composable () -> Unit)? = null,
+    queueActions: (@Composable () -> Unit)? = null,
 ) {
     val (sonoraQueue) = com.mochyy.mochymusic.utils.rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
     if (!sonoraQueue && com.mochyy.mochymusic.ui.theme.LookTheme.treeQueue) {
@@ -272,21 +274,25 @@ fun QueueScreen(
                     // With the controls hidden, the first tap brings them back; the next closes.
                     .clickable { if (immersive) immersive = false else onClose() },
             )
-            Spacer(modifier = Modifier.weight(1f))
-            PressScaleActionButton(
-                icon = if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
-                tint = if (trackInfo.liked) Color.White else Color.White.copy(alpha = 0.85f),
-                containerColor = if (trackInfo.liked) ButtonLit else ButtonFill,
-                onClick = {
-                    if (likeBurst != null) {
-                        likeBurst.likeFromButton(LikeSlot.QUEUE, trackInfo.liked, playerConnection::toggleLike)
-                    } else {
-                        playerConnection.toggleLike()
-                    }
-                },
-                hasShadow = false,
-                modifier = Modifier.likeButtonTarget(likeBurst, LikeSlot.QUEUE),
-            )
+            if (headerContent != null) {
+                headerContent()
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+                PressScaleActionButton(
+                    icon = if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
+                    tint = if (trackInfo.liked) Color.White else Color.White.copy(alpha = 0.85f),
+                    containerColor = if (trackInfo.liked) ButtonLit else ButtonFill,
+                    onClick = {
+                        if (likeBurst != null) {
+                            likeBurst.likeFromButton(LikeSlot.QUEUE, trackInfo.liked, playerConnection::toggleLike)
+                        } else {
+                            playerConnection.toggleLike()
+                        }
+                    },
+                    hasShadow = false,
+                    modifier = Modifier.likeButtonTarget(likeBurst, LikeSlot.QUEUE),
+                )
+            }
         }
 
         // Pack-driven YouTube Music Up Next mood filters (disabled by default in mochy-essentials; hidden when disabled or unsupported)
@@ -357,7 +363,7 @@ fun QueueScreen(
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithCache {
                     val top = (ListTopFade.toPx() / size.height).coerceIn(0f, 0.5f)
-                    val bottom = 1f - (ListBottomFade.toPx() / size.height).coerceIn(0f, 0.5f)
+                    val bottom = 1f - ((if (sonoraQueue) 28.dp else ListBottomFade).toPx() / size.height).coerceIn(0f, 0.5f)
                     val fade = Brush.verticalGradient(
                         0f to Color.Transparent,
                         top to Color.Black,
@@ -411,6 +417,8 @@ fun QueueScreen(
                 when (row) {
                     is QueueRow.Header -> QueueSectionHeader(
                         section = row.section,
+                        actions = if (row.section == QueueSection.NOW_PLAYING) queueActions else null,
+                        compact = sonoraQueue,
                         queueTitle = queueTitle,
                         onClearHistory = {
                             playerConnection.removeQueueItems(
@@ -599,6 +607,8 @@ private fun precedingUid(rows: List<QueueRow>, index: Int, currentUid: Int?): In
 
 @Composable
 private fun QueueSectionHeader(
+    actions: (@Composable () -> Unit)?,
+    compact: Boolean,
     section: QueueSection,
     queueTitle: String?,
     onClearHistory: () -> Unit,
@@ -620,10 +630,10 @@ private fun QueueSectionHeader(
     }
 
     Row(
-        verticalAlignment = Alignment.Bottom,
+        verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Bottom,
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = LyricsHeaderArtX, end = PlayerHorizontalPadding, top = 16.dp, bottom = 8.dp),
+            .padding(start = LyricsHeaderArtX, end = PlayerHorizontalPadding, top = if (compact) 6.dp else 16.dp, bottom = if (compact) 4.dp else 8.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -644,6 +654,7 @@ private fun QueueSectionHeader(
                 )
             }
         }
+        actions?.invoke()
         if (section == QueueSection.HISTORY) {
             Text(
                 text = stringResource(R.string.clear),
@@ -688,7 +699,7 @@ private fun QueueSongRow(
         horizontalArrangement = Arrangement.Start,
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (sonora && nowPlaying) 76.dp else 60.dp)
+            .height(if (sonora && !nowPlaying) 52.dp else 60.dp)
             .queuePick(item)
             .graphicsLayer {
                 val s = if (isDragging) 1.02f else 1f
@@ -699,7 +710,7 @@ private fun QueueSongRow(
             .padding(start = RowHighlightInset, end = highlightEnd)
             .then(
                 if (sonora && nowPlaying) {
-                    val card = RoundedCornerShape(22.dp)
+                    val card = RoundedCornerShape(16.dp)
                     Modifier.clip(card).border(1.dp, Color.White.copy(alpha = 0.15f), card)
                 } else Modifier.clip(RowHighlightShape)
             )
@@ -718,7 +729,7 @@ private fun QueueSongRow(
             )
             .padding(start = LyricsHeaderArtX - RowHighlightInset, end = RowEndPadding - highlightEnd),
     ) {
-        Box(modifier = Modifier.size(if (!sonora) RowArtSize else if (nowPlaying) 52.dp else 48.dp)) {
+        Box(modifier = Modifier.size(if (!sonora) RowArtSize else if (nowPlaying) 48.dp else 40.dp)) {
             AsyncImage(
                 model = artwork,
                 contentDescription = null,

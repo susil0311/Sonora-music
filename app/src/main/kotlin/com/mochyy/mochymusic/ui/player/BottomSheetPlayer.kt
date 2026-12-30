@@ -390,6 +390,7 @@ private fun PlayerSheet(
     // the Turntable is the flagship around a record player, whatever cover the flagship is set to
     val isTurntable = playerStyle == com.mochyy.mochymusic.constants.PlayerStyle.TURNTABLE
     val (sonoraPlayer) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
+    val (sonoraLyricsPage) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
     val sonoraLayout = sonoraPlayer && playerStyle == PlayerStyle.FLAGSHIP && !onTv
     val (sonoraFullBleed) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = true)
     val (sonoraPreview) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPreviewKey, defaultValue = true)
@@ -1382,12 +1383,25 @@ private fun PlayerSheet(
             if (pillMorph) FlagshipPillMorphSurface(transition = transition, morph = morph)
             else ExpandingCardSurface(transition = transition, morph = morph, look = cardLook)
 
+            val pageHeader: @Composable (LikeSlot) -> Unit = { slot ->
+                val info = trackInfoState.value
+                SonoraPageHeader(
+                    info = info,
+                    onLike = { likeBurst.likeFromButton(slot, info.liked, playerConnection::toggleLike) },
+                    likeModifier = Modifier.likeButtonTarget(likeBurst, slot),
+                    onMenu = { showExpandMenu = !showExpandMenu },
+                    menuModifier = Modifier.onGloballyPositioned { coords ->
+                        if (state.isExpanded) rectSlots.lyricsChevron = coords.boundsInRoot()
+                    },
+                )
+            }
             com.mochyy.mochymusic.ui.utils.OwnScope {
             if (lyricsPageMountedState.value && sheetShowingState.value) {
                 LyricsScreen(
                     onClose = { transition.close() },
                     screenHeight = screenHeight,
 
+                    headerContent = if (sonoraLyricsPage) ({ pageHeader(LikeSlot.LYRICS) }) else null,
                     contentBottomInset = lyricsBottomInset,
                     onImmersiveChange = { lyricsImmersive = it },
                     isSheetDraggingProvider = remember(state) { { !state.isExpanded && !state.isCollapsed && !state.isDismissed } },
@@ -1408,7 +1422,21 @@ private fun PlayerSheet(
                 QueueScreen(
                     onClose = { transition.close() },
                     contentBottomInset = lyricsBottomInset,
-                    controlsClearance = QueueButtonColumnHeight + 12.dp - SeekBarLift,
+                    controlsClearance = if (sonoraLayout) 0.dp else QueueButtonColumnHeight + 12.dp - SeekBarLift,
+                    headerContent = if (sonoraLayout) ({ pageHeader(LikeSlot.QUEUE) }) else null,
+                    queueActions = if (sonoraLayout) ({
+                        val shuffled = transportStateHolder.value.shuffleModeEnabled
+                        PressScaleActionButton(
+                            icon = R.drawable.shuffle, tint = Color.White,
+                            containerColor = if (shuffled) ButtonLit else Color.Transparent,
+                            onClick = { playerConnection.toggleShuffle() },
+                        )
+                        PressScaleActionButton(
+                            icon = R.drawable.all_inclusive, tint = Color.White,
+                            containerColor = if (infiniteQueue) ButtonLit else Color.Transparent,
+                            onClick = { playerConnection.setInfiniteQueueEnabled(!infiniteQueue) },
+                        )
+                    }) else null,
                     likeBurst = likeBurst,
                     onImmersiveChange = { queueImmersive = it },
                     enterProgressProvider = { transition.cardMorphProgress(PlayerPage.QUEUE) },
@@ -1432,6 +1460,11 @@ private fun PlayerSheet(
                     screenWidth = screenWidth,
                     handOff = !isTurntable,
                     endRoom = { queuePageProgressState.value },
+                    modifier = Modifier.graphicsLayer {
+                        val custom = (if (sonoraLyricsPage) lyricsPageProgressState.value else 0f) +
+                            (if (sonoraLayout) queuePageProgressState.value else 0f)
+                        alpha = (1f - custom).coerceIn(0f, 1f)
+                    },
                 )
             }
             com.mochyy.mochymusic.ui.utils.OwnScope {
@@ -1640,7 +1673,10 @@ private fun PlayerSheet(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     com.mochyy.mochymusic.ui.utils.OwnScope {
-                    if (lyricsMountedState.value) {
+                    if (lyricsMountedState.value &&
+                        ((!sonoraLyricsPage && lyricsPageMountedState.value) ||
+                            (!sonoraLayout && queuePageMountedState.value))
+                    ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
