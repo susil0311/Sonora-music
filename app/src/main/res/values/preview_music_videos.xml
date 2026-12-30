@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="preview_music_video_folder">Preview music video folder</string>
-    <string name="preview_music_video_folder_subtitle">Select a video library you have permission to use. Match using Artist - Track.mp4 or the exact catalogue video ID as the filename.</string>
-    <string name="preview_music_video_folder_permission">Could not access the video folder. Choose another folder.</string>
-    <string name="preview_music_video_folder_remove">Remove Preview video folder</string>
-    <string name="preview_music_video_folder_remove_subtitle">Stop using this folder in Preview without deleting its files.</string>
-</resources>

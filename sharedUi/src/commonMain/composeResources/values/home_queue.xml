@@ -1,5 +1,0 @@
-<resources>
-    <string name="hq_continue">Continue listening</string>
-    <string name="hq_failed">Could not load more music</string>
-    <string name="hq_empty">No recommendations yet</string>
-</resources>

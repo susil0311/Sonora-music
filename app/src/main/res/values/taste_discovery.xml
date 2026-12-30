@@ -1,8 +1,0 @@
-<resources>
-    <string name="taste_related_to">More like %1$s</string>
-    <string name="about_policy_group">Terms and privacy</string>
-    <string name="about_policy_terms">Terms of use</string>
-    <string name="about_policy_terms_hint">Review the terms you accepted during setup</string>
-    <string name="about_policy_privacy">Privacy policy</string>
-    <string name="about_policy_privacy_hint">Learn how Sonora handles your data</string>
-</resources>

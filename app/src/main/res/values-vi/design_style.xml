@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="appearance_design_style">Phong cách thiết kế</string>
-    <string name="appearance_design_midnight">Midnight</string>
-    <string name="appearance_design_brutalist">Brutalist</string>
-    <string name="appearance_design_midnight_description">Kính bo tròn và màu nhấn lấy cảm hứng từ ảnh bìa</string>
-    <string name="appearance_design_brutalist_description">Viền đậm, khối màu và bóng đổ lệch</string>
-</resources>

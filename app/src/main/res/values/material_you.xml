@@ -1,7 +1,0 @@
-<resources>
-    <string name="appearance_design_material_you">Material 3</string>
-    <string name="appearance_design_material_you_description">Dynamic colors, tonal surfaces and Material 3 navigation and controls.</string>
-    <string name="appearance_material_you_blur">Material 3 uses solid tonal surfaces without dynamic blur.</string>
-    <string name="appearance_material_you_glass">Liquid Glass is unavailable with Material 3. Your saved preference is kept for other designs.</string>
-    <string name="appearance_material_you_font">System typography for Material 3</string>
-</resources>

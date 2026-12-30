@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="appearance_design_style">設計風格</string>
-    <string name="appearance_design_midnight">Midnight</string>
-    <string name="appearance_design_brutalist">Brutalist</string>
-    <string name="appearance_design_midnight_description">圓潤的玻璃效果與專輯封面配色</string>
-    <string name="appearance_design_brutalist_description">粗邊框、彩色區塊與扁平偏移陰影</string>
-</resources>

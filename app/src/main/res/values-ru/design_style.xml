@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="appearance_design_style">Стиль оформления</string>
-    <string name="appearance_design_midnight">Midnight</string>
-    <string name="appearance_design_brutalist">Brutalist</string>
-    <string name="appearance_design_midnight_description">Скруглённое стекло и акценты в цветах обложек</string>
-    <string name="appearance_design_brutalist_description">Жирные контуры, цветные блоки и смещённые тени</string>
-</resources>
