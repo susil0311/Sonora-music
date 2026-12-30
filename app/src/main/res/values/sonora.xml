@@ -6,4 +6,9 @@
     <string name="sonora_credit">Based on Mochy Music by realidkroo\nhttps://github.com/realidkroo/mochy-music</string>
     <string name="sonora_follow">Back to current line</string>
     <string name="sonora_history">Show previously played songs in Sonora queue</string>
+    <string name="signature_title">Artist signatures</string>
+    <string name="signature_hint">Paste your private HTTPS base URL. Opening an artist sends their name to this server.</string>
+    <string name="signature_configured">Configured</string>
+    <string name="signature_clear">Remove server</string>
+    <string name="signature_error">Could not securely save this HTTPS URL.</string>
 </resources>

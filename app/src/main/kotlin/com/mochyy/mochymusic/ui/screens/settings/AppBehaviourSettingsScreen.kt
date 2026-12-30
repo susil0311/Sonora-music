@@ -93,6 +93,7 @@ fun AppBehaviourSettingsScreen(navController: NavController) {
     ) {
         // larpaspriority
         SettingsSection(title = null, items = larpItems().matching(query))
+        SettingsSection(title = null, items = listOf(signatureServerItem()).matching(query))
         SettingsSection(stringResource(R.string.general_app_settings), generalItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_network), networkItems(navController).matching(query))
         SettingsSection(stringResource(R.string.settings_section_library_privacy), libraryItems().matching(query))
@@ -501,3 +502,67 @@ private fun relatedItems(navController: NavController): List<SettingsItem> = lis
         onClick = { navController.navigate(NowPlayingSettingsRoute) },
     ),
 )
+
+@Composable
+private fun signatureServerItem(): SettingsItem {
+    val (server, save) = rememberPreference(com.mochyy.mochymusic.constants.ArtistSignatureServerKey, defaultValue = "")
+    var editing by remember { mutableStateOf(false) }
+    if (editing) {
+        var draft by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf(false) }
+        var busy by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text(stringResource(R.string.signature_title)) },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    Text(stringResource(R.string.signature_hint))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it; error = false },
+                        singleLine = true,
+                        enabled = !busy,
+                        isError = error,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+                        ),
+                    )
+                    if (error) Text(stringResource(R.string.signature_error))
+                    if (server.isNotEmpty()) {
+                        androidx.compose.material3.TextButton(enabled = !busy, onClick = {
+                            save("")
+                            editing = false
+                        }) { Text(stringResource(R.string.signature_clear)) }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(enabled = !busy && draft.isNotBlank(), onClick = {
+                    busy = true
+                    scope.launch {
+                        val encrypted = com.mochyy.mochymusic.ui.screens.artist.ArtistSignatures.encrypt(draft)
+                        busy = false
+                        if (encrypted == null) error = true else {
+                            save(encrypted)
+                            editing = false
+                        }
+                    }
+                }) { Text(stringResource(android.R.string.ok)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { editing = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
+    return linkItem(
+        key = "ArtistSignatures",
+        title = stringResource(R.string.signature_title),
+        icon = painterResource(R.drawable.album),
+        value = if (server.isBlank()) null else stringResource(R.string.signature_configured),
+        onClick = { editing = true },
+    )
+}

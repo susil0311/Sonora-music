@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import coil3.request.crossfade
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.BlurDirection
@@ -340,6 +341,34 @@ internal fun ArtistName(
     logoAspect: Float?,
     modifier: Modifier = Modifier,
 ) {
+    val (server) = com.mochyy.mochymusic.utils.rememberPreference(
+        com.mochyy.mochymusic.constants.ArtistSignatureServerKey, defaultValue = "",
+    )
+    val enabled = server.isNotBlank() && com.mochyy.mochymusic.modules.graph.AppRoutes.isLive(
+        com.mochyy.mochymusic.modules.graph.Slot.ArtistBadge,
+    )
+    androidx.compose.runtime.key(name, server, enabled) {
+        val signature by androidx.compose.runtime.produceState<ArtistSignature?>(null) {
+            if (enabled) value = ArtistSignatures.lookup(name, server)
+        }
+        var failed by remember { mutableStateOf(false) }
+        val ink = signature?.takeUnless { failed }
+        val url = ink?.imageUrl ?: logoUrl
+        androidx.compose.runtime.key(url, ink != null) {
+            ArtistHeading(name, url, ink?.aspect ?: logoAspect, ink, modifier) { failed = true }
+        }
+    }
+}
+
+@Composable
+private fun ArtistHeading(
+    name: String,
+    logoUrl: String?,
+    logoAspect: Float?,
+    ink: ArtistSignature?,
+    modifier: Modifier,
+    onSignatureError: () -> Unit,
+) {
     var logoLoaded by remember(logoUrl) { mutableStateOf(false) }
     // under a theme that flickers, the drawing comes on like an old screen catching instead of a plain fade
     val logoAlpha by animateFloatAsState(
@@ -350,9 +379,20 @@ internal fun ArtistName(
     Box(modifier = modifier.animateContentSize(spring(dampingRatio = 0.9f, stiffness = 380f))) {
         if (logoUrl != null) {
             val aspect = (logoAspect ?: 3f).coerceIn(0.6f, 12f)
-            val width = min(260.dp, 72.dp * aspect)
+            val width = min(260.dp, 72.dp * aspect) * (if (ink != null) 0.7f else 1f)
+            val svg = ink?.format == "svg"
+            val context = LocalContext.current
+            val image = remember(context, logoUrl, ink) {
+                if (ink == null) logoUrl else ImageRequest.Builder(context)
+                    .data(logoUrl)
+                    .size(900, 450)
+                    .apply { if (!svg) transformations(SignatureInkTransformation) }
+                    .build()
+            }
             AsyncImage(
-                model = logoUrl,
+                model = image,
+                colorFilter = if (svg) androidx.compose.ui.graphics.ColorFilter.tint(Color.White) else null,
+                onError = { if (ink != null) onSignatureError() },
                 contentDescription = name,
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.BottomStart,

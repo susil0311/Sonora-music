@@ -1584,3 +1584,4 @@ val SonoraPlayerKey = booleanPreferencesKey("SonoraPlayer")
 val SonoraLyricsKey = booleanPreferencesKey("SonoraLyrics")
 
 val SonoraMotionKey = booleanPreferencesKey("SonoraMotion")
+val ArtistSignatureServerKey = stringPreferencesKey("artistSignatureServerEncrypted")
