@@ -27,7 +27,6 @@
         <item quantity="other">Также добавит %d модулей</item>
     </plurals>
     <string name="modules_pack_module_in_pack">Входит в пакет</string>
-    <string name="modules_pack_module_from_store">Из магазина модулей</string>
     <plurals name="modules_pack_remove_modules">
         <item quantity="one">Также удалить %d добавленный модуль</item>
         <item quantity="few">Также удалить %d добавленных модуля</item>
@@ -37,8 +36,6 @@
     <string name="modules_pack_skipped">%1$s не удалось добавить: %2$s</string>
 
     <string name="pack_module_broken">Что-то пошло не так при добавлении</string>
-    <string name="pack_module_store_failed">Не удалось получить из магазина модулей</string>
-    <string name="pack_module_store_signed_out">Войдите в магазин модулей, чтобы добавить</string>
     <string name="pack_module_not_a_module">Этот элемент нельзя добавить через пакет</string>
     <string name="pack_module_have_it">У вас уже есть этот модуль</string>
 

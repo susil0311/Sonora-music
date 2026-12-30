@@ -25,7 +25,6 @@
         <item quantity="other">Also adds %d modules</item>
     </plurals>
     <string name="modules_pack_module_in_pack">Comes in the pack</string>
-    <string name="modules_pack_module_from_store">From the module store</string>
     <plurals name="modules_pack_remove_modules">
         <item quantity="one">Also remove the module it added</item>
         <item quantity="other">Also remove the %d modules it added</item>
@@ -33,8 +32,6 @@
     <string name="modules_pack_skipped">%1$s wasn\'t added: %2$s</string>
 
     <string name="pack_module_broken">Something went wrong adding it</string>
-    <string name="pack_module_store_failed">Couldn\'t get it from the module store</string>
-    <string name="pack_module_store_signed_out">Sign in to the module store to add it</string>
     <string name="pack_module_not_a_module">It isn\'t something a pack can add</string>
     <string name="pack_module_have_it">You already have it</string>
 

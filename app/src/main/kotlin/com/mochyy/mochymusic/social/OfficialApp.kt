@@ -1,4 +1,4 @@
-// proves to mochy's official server that this is an official build using the same native pass as the module store
+// proves to mochy's official server that this is an official build
 
 package com.mochyy.mochymusic.social
 

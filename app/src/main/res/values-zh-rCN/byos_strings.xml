@@ -25,7 +25,6 @@
         <item quantity="other">还会添加 %d 个模块</item>
     </plurals>
     <string name="modules_pack_module_in_pack">源包自带</string>
-    <string name="modules_pack_module_from_store">来自模块商店</string>
     <plurals name="modules_pack_remove_modules">
         <item quantity="one">同时移除它添加的模块</item>
         <item quantity="other">同时移除它添加的 %d 个模块</item>
@@ -33,8 +32,6 @@
     <string name="modules_pack_skipped">%1$s 未添加：%2$s</string>
 
     <string name="pack_module_broken">添加时出现问题</string>
-    <string name="pack_module_store_failed">无法从模块商店获取</string>
-    <string name="pack_module_store_signed_out">请登录模块商店后再添加</string>
     <string name="pack_module_not_a_module">这不是源包可以添加的内容</string>
     <string name="pack_module_have_it">你已经拥有它</string>
 

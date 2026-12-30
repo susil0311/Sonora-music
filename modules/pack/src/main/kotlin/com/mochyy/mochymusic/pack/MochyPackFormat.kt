@@ -26,7 +26,7 @@ object MochyPackConstants {
     const val MAX_ENTRY_BYTES: Long = 96L * 1024L * 1024L
     const val MAX_ENTRIES: Int = 2048
 
-    // modules a pack brings along: zips live in this folder of the payload, store ones are only an id
+    // modules a pack brings along: zips live in this folder of the payload
     const val BUNDLED_MODULES_DIR: String = "modules/"
     const val MAX_BUNDLED_MODULES: Int = 32
     const val MAX_BUNDLED_ZIP_BYTES: Long = 40L * 1024L * 1024L
@@ -119,19 +119,15 @@ data class PackProviderEntry(
     val fields: List<PackFieldSpec> = emptyList(),
 )
 
-/** one module a pack adds next to its providers: a zip inside the pack, or a module from mochy's store by its post id */
+/** one module a pack adds next to its providers: a zip inside the pack */
 @Serializable
 data class PackModuleEntry(
     val name: String,
     val zipPath: String? = null,
-    val storePost: String? = null,
-    val storeItem: String? = null,
     /** the id in the zip's manifest, so mochy can tell it's already added before unpacking anything */
     val moduleId: String? = null,
     val selectedByDefault: Boolean = true,
-) {
-    val isStore: Boolean get() = storePost != null
-}
+)
 
 /** checksum entry for one file stored inside the .mochypck zip payload */
 @Serializable

@@ -24,7 +24,6 @@ object SecretVault {
     const val DefaultDomain = "default"
     const val SettingsDomain = "settings"
     const val CloudBackupDomain = "cloud_backup"
-    const val ModuleFeedDomain = "module_feed"
     const val LinkDomain = "link"
     const val SocialDomain = "social"
 

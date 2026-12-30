@@ -180,14 +180,14 @@ internal object SafeModuleRoutes {
         "mochy_settings", "audio_lab", "equalizer", "audio_fx", "audio_stage", "audio_quality",
         "audio_pass", "crossmix_settings", "playback_settings", "now_playing_settings",
         "general_settings", "customisation_settings", "gesture_settings", "storage_settings",
-        "integrations", "modules", "module_browser",
+        "integrations", "modules",
     )
 
     val SafeSettingsRoutes = setOf(
         "mochy_settings", "audio_lab", "equalizer", "audio_fx", "audio_stage", "audio_quality",
         "audio_pass", "crossmix_settings", "playback_settings", "now_playing_settings",
         "general_settings", "customisation_settings", "gesture_settings", "storage_settings",
-        "integrations", "modules", "module_browser",
+        "integrations", "modules",
     )
 
     private val Aliases = mapOf(
@@ -215,8 +215,6 @@ internal object SafeModuleRoutes {
         "downloaded" to "auto_playlist/downloaded",
         "top" to "top_playlist/50",
         "cached" to "cache_playlist/cached",
-        "store" to "module_browser",
-        "module_store" to "module_browser",
     )
 
     private val AutoKinds = setOf("liked", "downloaded", "uploaded")
@@ -227,7 +225,7 @@ internal object SafeModuleRoutes {
         "login", "youtube_sync", "backup", "proxy_settings", "cipher_settings",
         "account_import", "import_sync", "import_providers", "import_tunemymusic", "import_progress",
         "integrations_settings", "discord", "scrobble_service", "setup", "dev_playground", "experimental_settings",
-        "playback_diagnostics", "modules", "module", "module_browser",
+        "playback_diagnostics", "modules", "module",
     )
 
     /** validates and normalises a route a module asks to open; null when forbidden or malformed */

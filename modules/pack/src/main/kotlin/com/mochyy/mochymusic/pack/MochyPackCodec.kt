@@ -135,8 +135,8 @@ object MochyPackCodec {
                 for (m in index.modules) {
                     d.writeStr(m.name)
                     d.writeOptStr(m.zipPath)
-                    d.writeOptStr(m.storePost)
-                    d.writeOptStr(m.storeItem)
+                    // Preserve both reserved v2 fields.
+                    repeat(2) { d.writeOptStr(null) }
                     d.writeOptStr(m.moduleId)
                     d.writeByte(if (m.selectedByDefault) 1 else 0)
                 }
@@ -234,9 +234,9 @@ object MochyPackCodec {
         val modules = if (version < 2) emptyList() else List(d.readBoundedCount(MochyPackConstants.MAX_BUNDLED_MODULES)) {
             PackModuleEntry(
                 name = d.readStr(),
-                zipPath = d.readOptStr(),
-                storePost = d.readOptStr(),
-                storeItem = d.readOptStr(),
+                zipPath = d.readOptStr().also {
+                    repeat(2) { require(d.readOptStr() == null) { "Unsupported external module" } }
+                },
                 moduleId = d.readOptStr(),
                 selectedByDefault = (d.readUnsignedByte() and 1) != 0,
             )

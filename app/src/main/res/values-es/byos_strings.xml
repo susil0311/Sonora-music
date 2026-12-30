@@ -20,7 +20,6 @@
         <item quantity="other">También añade %d módulos</item>
     </plurals>
     <string name="modules_pack_module_in_pack">Viene en el paquete</string>
-    <string name="modules_pack_module_from_store">De la tienda de módulos</string>
     <plurals name="modules_pack_remove_modules">
         <item quantity="one">Quitar también el módulo que añadió</item>
         <item quantity="many">Quitar también los %d módulos que añadió</item>
@@ -28,8 +27,6 @@
     </plurals>
     <string name="modules_pack_skipped">%1$s no se añadió: %2$s</string>
     <string name="pack_module_broken">Algo salió mal al añadirlo</string>
-    <string name="pack_module_store_failed">No se pudo obtener de la tienda de módulos</string>
-    <string name="pack_module_store_signed_out">Inicia sesión en la tienda de módulos para añadirlo</string>
     <string name="pack_module_not_a_module">Un paquete no puede añadir esto</string>
     <string name="pack_module_have_it">Ya lo tienes</string>
     <string name="cipher_byos_status_pack">Administrado por el paquete de fuentes</string>

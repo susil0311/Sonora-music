@@ -341,7 +341,7 @@
     <string name="s3_scan_rule_secret_vault">nhắm tới kho bí mật của Mochy</string>
     <string name="s3_scan_rule_saved_tokens">nhắm tới mật khẩu/token tài khoản đã lưu</string>
     <string name="s3_scan_rule_private_files">dò tệp riêng tư của ứng dụng</string>
-    <string name="s3_scan_rule_store_api">nhắm tới API cửa hàng module của Mochy</string>
+    <string name="s3_scan_rule_protected_api">nhắm tới API cửa hàng module của Mochy</string>
     <string name="s3_scan_rule_local_uri">dùng URI file:// hoặc content:// cục bộ</string>
     <string name="s3_scan_rule_local_meta">dò localhost hoặc metadata cục bộ</string>
     <string name="s3_scan_rule_jvm">cố chạm vào nội bộ Android/JVM</string>

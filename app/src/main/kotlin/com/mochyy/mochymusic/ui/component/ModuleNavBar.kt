@@ -1190,7 +1190,7 @@ private fun routeFallbackIcon(target: BarTarget): Int = when (target) {
         target.route == "library/songs" -> R.drawable.music_note
         target.route == "library/albums" -> R.drawable.album
         target.route == "library/artists" -> R.drawable.artist
-        target.route == "modules" || target.route == "module_browser" -> R.drawable.library_add
+        target.route == "modules" -> R.drawable.library_add
         else -> R.drawable.library_music
     }
     is BarTarget.Action -> iconForButton(target.kind)

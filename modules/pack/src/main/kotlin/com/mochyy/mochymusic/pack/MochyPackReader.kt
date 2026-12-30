@@ -257,18 +257,13 @@ object MochyPackReader {
         val indexed = index.files.mapTo(HashSet()) { it.path }
         for (m in index.modules) {
             if (m.name.isBlank() || m.name.length > 200) return "A bundled module has no usable name"
-            // exactly one place to get it from, so a pack can't name a store module and slip in a different zip
-            if ((m.zipPath == null) == (m.storePost == null)) return "Bundled module '${m.name}' needs either a zip or a store id"
-            m.zipPath?.let { path ->
+            if (m.zipPath == null) return "Bundled module '${m.name}' needs a bundled zip"
+            m.zipPath.let { path ->
                 val clean = sanitizeRelativePath(path)
                 if (clean != path || !path.startsWith(MochyPackConstants.BUNDLED_MODULES_DIR) || !path.endsWith(".zip")) {
                     return "Bundled module '${m.name}' has an unsafe path"
                 }
                 if (path !in indexed) return "Bundled module '${m.name}' is missing from the pack"
-            }
-            m.storePost?.let { post ->
-                if (!StorePostRegex.matches(post)) return "Bundled module '${m.name}' has a bad store id"
-                if (m.storeItem != null && !StoreItemRegex.matches(m.storeItem)) return "Bundled module '${m.name}' has a bad store item"
             }
             if (m.moduleId != null && m.moduleId.length > 200) return "Bundled module '${m.name}' has a bad id"
         }
@@ -284,7 +279,4 @@ object MochyPackReader {
     }
 
     private val SafeIdRegex = Regex("^[a-z0-9][a-z0-9._-]{0,63}$")
-    // the same shapes mochy's store accepts, so a store id can never smuggle a path or a link
-    private val StorePostRegex = Regex("^\\d{1,24}$")
-    private val StoreItemRegex = Regex("^[A-Za-z0-9_-]{1,128}$")
 }

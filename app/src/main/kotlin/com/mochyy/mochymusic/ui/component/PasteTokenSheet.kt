@@ -1,4 +1,4 @@
-// the token from the page discord's sign-in ends on, typed or pasted in for a phone that didn't open mochy from that page; the store and socials both use it
+// the token from the page discord's sign-in ends on, typed or pasted in for a phone that didn't open mochy from that page
 
 package com.mochyy.mochymusic.ui.component
 

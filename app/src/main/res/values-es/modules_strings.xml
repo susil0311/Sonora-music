@@ -151,85 +151,9 @@
     <string name="module_updated">%1$s está actualizado ahora.</string>
     <string name="module_update_failed">No se pudo actualizar %1$s. %2$s</string>
     <string name="module_page_shader_problem">El sombreador de esta página no se cargó: %1$s</string>
-    <string name="module_browser_search">Buscar</string>
-    <string name="module_browser_all">Todo</string>
-    <string name="module_browser_add">AÑADIR</string>
-    <string name="module_browser_update">ACTUALIZAR</string>
-    <string name="module_browser_added">AÑADIDO</string>
-    <string name="module_browser_locked">BLOQUEADO</string>
-    <string name="module_browser_open">ABRIR</string>
-    <string name="module_browser_view">VER</string>
-    <string name="module_browser_by">Por %1$s</string>
-    <string name="module_browser_by_version">Por %1$s · %2$s</string>
-    <string name="module_browser_account">Sesión iniciada como %1$s</string>
-    <string name="module_browser_sign_in_title">Iniciar sesión con Discord</string>
-    <string name="module_browser_sign_in_body">Estos módulos provienen de Mochy\'s Bar en Discord. Inicia sesión para verlos.</string>
-    <string name="module_browser_sign_in">Iniciar sesión con Discord</string>
-    <string name="module_browser_no_browser">No se encontró un navegador para iniciar sesión.</string>
-    <string name="module_browser_join_title">Únete primero a Mochy\'s Bar</string>
-    <string name="module_browser_join_body">Aún no estás en el servidor Mochy\'s Bar.</string>
-    <string name="module_browser_join_body_named">Sesión iniciada como %1$s, pero no estás en el servidor Mochy\'s Bar.</string>
-    <string name="module_browser_join">Unirse a Mochy\'s Bar</string>
-    <string name="module_browser_check_again">Ya me uní, comprobar de nuevo</string>
-    <string name="module_browser_warming">Cargando la tienda de módulos por primera vez…</string>
-    <string name="module_browser_offline">No se pudo conectar a la tienda de módulos.</string>
-    <string name="module_browser_try_again">Reintentar</string>
-    <string name="module_browser_not_set_up">La tienda de módulos no está disponible en esta versión.</string>
-    <string name="module_browser_nothing">Nada por aquí coincide aún.</string>
-    <string name="module_browser_fetch_failed">No se pudo descargar %1$s.</string>
-    <string name="module_browser_locked_note">%1$s es un módulo especial. Consíguelo en Mochy\'s Bar.</string>
-    <string name="module_browser_sign_out">Cerrar sesión en la tienda</string>
-    <string name="module_store_best">Lo mejor de la comunidad</string>
-    <string name="module_store_categories">Categorías</string>
-    <string name="module_store_close_search">Cerrar búsqueda</string>
-    <string name="module_browser_get">Obtener</string>
-    <string name="settings_module_store">Tienda de Módulos</string>
-    <string name="module_store_welcome_title">¡Te damos la bienvenida a la Tienda de Módulos!</string>
-    <string name="module_store_welcome_body">¡Hola %1$s, te damos la bienvenida! Creamos este lugar para encontrar módulos hechos por la comunidad. Necesitas estar en nuestro servidor de Discord para usarlo.</string>
-    <string name="module_store_welcome_there">ahí</string>
-    <string name="module_store_terms_intro">Al usar la Tienda de Módulos, aceptas lo siguiente.</string>
-    <string-array name="module_store_terms">
-        <item>Lo que solicitamos de tu cuenta de Discord</item>
-        <item>Al iniciar sesión, solicitamos tu ID de usuario, nombre, avatar y tu presencia en Mochy\'s Bar. Nunca accedemos a tus mensajes ni contraseñas.</item>
-        <item>Lo que almacenamos</item>
-        <item>El servidor verifica tu sesión periódicamente. Puedes cerrar sesión cuando quieras.</item>
-        <item>Permanecer en Mochy\'s Bar</item>
-        <item>Si abandonas el servidor, perderás el acceso a la tienda. Los módulos ya añadidos seguirán funcionando.</item>
-        <item>Módulos de la comunidad</item>
-        <item>Los módulos son creados por usuarios de la comunidad. Instala únicamente módulos de confianza.</item>
-        <item>Módulos de pago</item>
-        <item>Los módulos de pago se adquieren a través de sus creadores en Discord.</item>
-        <item>Versiones oficiales</item>
-        <item>La tienda solo está disponible en compilaciones oficiales de Mochy.</item>
-        <item>Cambios</item>
-        <item>Estos términos pueden actualizarse en el futuro.</item>
-    </string-array>
-    <string name="module_store_next">Siguiente</string>
-    <string name="module_store_read_first">Lee hasta el final para continuar</string>
-    <string name="module_store_fork_title">Estás usando un fork</string>
-    <string name="module_store_fork_body">Esta versión de Mochy no es una compilación oficial.</string>
-    <string name="module_store_fork_users_title">Lo que esto significa para ti</string>
-    <string name="module_store_fork_users">No puedes abrir la Tienda de Módulos en esta versión. Todo lo demás funciona normalmente.</string>
-    <string name="module_store_fork_devs_title">¿Creando tu propia versión de Mochy?</string>
-    <string name="module_store_fork_devs">La tienda solo responde a compilaciones oficiales con firmas autorizadas.</string>
-    <string name="module_store_fork_get">Obtener Mochy oficial</string>
+    <string name="playlist_owner_by">Por %1$s</string>
+    <string name="socials_get_official">Obtener Mochy oficial</string>
     <string name="experimental_simulate_fork_title">Simular ser un fork</string>
-    <string name="module_store_update_title">Hay una actualización</string>
-    <string name="module_store_update_versions">%1$s → %2$s</string>
-    <string name="module_store_update_newer">Se publicó una versión más reciente.</string>
-    <string name="module_store_about">Acerca de este módulo</string>
-    <string name="module_store_no_about">El autor aún no ha añadido una descripción.</string>
-    <string name="module_store_updated">Fecha de actualización</string>
-    <string name="module_store_install_zip">.Zip</string>
-    <string name="module_store_install_link">Enlace</string>
-    <string name="module_store_install_web">Web</string>
-    <string name="module_store_install_pack">Paquete</string>
-    <string name="module_store_pack_title">En este paquete</string>
-    <string name="module_store_pack_link">Añadido desde su enlace</string>
-    <string name="module_store_previews">Vista previa</string>
-    <string name="module_store_preview">Vista previa de %1$s</string>
-    <string name="module_store_open_post">Ver publicación en Discord</string>
-    <string name="module_store_gone">Este módulo ya no está disponible en la tienda.</string>
     <string name="module_page_play">Reproducir</string>
     <string name="module_page_shuffle">Aleatorio</string>
     <string name="module_page_original">Abrir página de Mochy</string>
@@ -252,17 +176,6 @@
     <string name="modules_link_needs_http">Ese servidor está en este teléfono o usa http simple en tu red. Activa Permitir HTTP en Ajustes → Seguridad y privacidad e inténtalo de nuevo.</string>
     <string name="module_http_off">Permitir HTTP está desactivado. Actívalo en Ajustes → Seguridad y privacidad para usar este módulo.</string>
     <string name="module_server_needs_local">Este servidor está en tu red local o en Tailscale. Activa Red local y Tailscale en la página de este módulo y luego agrégalo de nuevo.</string>
-    <plurals name="module_updates_available">
-        <item quantity="one">%d actualización de módulo disponible</item>
-        <item quantity="many">%d actualizaciones de módulos disponibles</item>
-        <item quantity="other">%d actualizaciones de módulos disponibles</item>
-    </plurals>
-    <string name="module_updates_body">Actualízalos uno por uno o todos a la vez.</string>
-    <string name="module_updates_all">Actualizar todo</string>
-    <string name="module_updates_row_done">Actualizado</string>
-    <string name="module_updates_newer">Hay una versión más reciente</string>
-    <string name="module_updates_done">Tus módulos están actualizados.</string>
-    <string name="module_updates_some_failed">Algunas actualizaciones no se completaron. Inténtalas una por una.</string>
     <string name="module_settings_styled_by">Estilo de %1$s</string>
     <string name="module_settings_open_modules">Módulos</string>
     <string name="module_page_empty_songs">Aún no hay canciones</string>
@@ -307,11 +220,6 @@
     <string name="skin_surface_error">No se pudo iniciar la superficie: %1$s</string>
     <string name="skin_surface_fullscreen">Pantalla completa</string>
     <string name="skin_surface_fullscreen_exit">Salir de pantalla completa</string>
-    <string name="module_store_search_by">Buscar por</string>
-    <string name="module_store_must_have">Imprescindibles</string>
-    <string name="module_store_popular">Populares</string>
-    <string name="module_store_hi_res">Fuente Hi-res</string>
-    <string name="module_store_minigame">Minijuego</string>
     <string name="module_settings_original">Original</string>
     <string name="module_page_stats_playlists">Playlists</string>
     <string name="skin_surface_preview_title">PLAY</string>
@@ -497,7 +405,6 @@
     <string name="graph_add_all_there">Todos los nodos ya están en el lienzo.</string>
     <string name="graph_add_recommended">Recomendados</string>
     <string name="graph_add_other">Otras ranuras</string>
-    <string name="graph_get_modules">Obtener módulos</string>
     <string name="graph_add_plug_back">Volver a conectarlo</string>
     <string name="graph_add_can_fill">%1$s puede ocupar esto</string>
     <string name="graph_add_nothing_yet">Nada de lo instalado puede ocupar esto todavía</string>
@@ -555,17 +462,6 @@
     <string name="modules_pack_needs_8">Los paquetes de la comunidad requieren Android 8 o superior.</string>
     <string name="modules_pack_id_taken">Tiene el mismo nombre interno que un módulo que ya tienes (%1$s). Elimina ese primero o pide a su creador que cambie el nombre del suyo.</string>
     <string name="modules_pack_unknown_problem">Mochy no pudo comprobar ese paquete, así que no se añadió. Intenta descargarlo de nuevo.</string>
-    <plurals name="module_browser_downloads">
-        <item quantity="one">%s descarga</item>
-        <item quantity="many">%s descargas</item>
-        <item quantity="other">%s descargas</item>
-    </plurals>
-    <string name="module_chart_empty">Aún no hay nada aquí. Los mods llenan esto desde Discord.</string>
-    <string name="module_chart_top_picks_blurb">Los cinco que más aman los mods en este momento.</string>
-    <string name="module_chart_popular_blurb">Lo que más añade la gente. Cada persona cuenta una vez.</string>
-    <string name="module_chart_must_have_blurb">Los que los mods creen que todos deberían probar.</string>
-    <string name="module_chart_hi_res_blurb">Fuentes que reproducen sonido sin pérdida y de alta resolución.</string>
-    <string name="module_chart_minigames_blurb">Pequeños juegos que se ejecutan dentro de Mochy.</string>
     <string name="modules_add_new_title">Agregar módulo nuevo</string>
     <string name="modules_add_zip_tile">Agregar módulo\nzip</string>
     <string name="modules_add_link_tile">Agregar por enlace</string>

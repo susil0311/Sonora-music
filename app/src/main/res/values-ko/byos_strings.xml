@@ -21,14 +21,11 @@
         <item quantity="other">모듈 %d개도 함께 추가돼요</item>
     </plurals>
     <string name="modules_pack_module_in_pack">팩에 포함됨</string>
-    <string name="modules_pack_module_from_store">모듈 스토어에서 받음</string>
     <plurals name="modules_pack_remove_modules">
         <item quantity="other">이 팩이 추가한 모듈 %d개도 제거</item>
     </plurals>
     <string name="modules_pack_skipped">%1$s을(를) 추가하지 않았어요: %2$s</string>
     <string name="pack_module_broken">추가하는 중에 문제가 생겼어요</string>
-    <string name="pack_module_store_failed">모듈 스토어에서 가져오지 못했어요</string>
-    <string name="pack_module_store_signed_out">추가하려면 모듈 스토어에 로그인하세요</string>
     <string name="pack_module_not_a_module">팩이 추가할 수 있는 항목이 아니에요</string>
     <string name="pack_module_have_it">이미 가지고 있어요</string>
     <string name="cipher_byos_status_pack">소스 팩에서 관리</string>

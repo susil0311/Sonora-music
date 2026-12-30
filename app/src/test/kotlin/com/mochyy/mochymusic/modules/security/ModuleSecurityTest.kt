@@ -271,7 +271,7 @@ class ModuleSecurityTest {
         val allowed = listOf(
             "home", "search_input", "library", "library/songs", "library/playlists",
             "history", "stats", "mochy_settings", "settings", "audio_lab", "equalizer",
-            "customisation_settings", "modules", "module_browser",
+            "customisation_settings", "modules",
             "album/MPREb_123", "artist/UCabc-9", "local_playlist/pl_1", "online_playlist/PL99",
             "auto_playlist/liked", "auto_playlist/downloaded", "cache_playlist/cached", "top_playlist/50",
         )
@@ -352,7 +352,7 @@ class ModuleSecurityTest {
         assertTrue("artist" in allowed)
         assertTrue("library" in allowed)
         listOf(
-            "modules", "module", "module_browser", "youtube_login", "youtube_sync",
+            "modules", "module", "youtube_login", "youtube_sync",
             "backup", "proxy_settings", "cipher_settings", "discord", "scrobble_service",
             "experimental_settings", "playback_diagnostics", "account_import",
         ).forEach { sensitive ->

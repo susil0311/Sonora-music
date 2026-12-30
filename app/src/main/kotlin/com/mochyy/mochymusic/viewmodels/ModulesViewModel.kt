@@ -423,8 +423,6 @@ class ModulesViewModel @Inject constructor(
         return PackAdded(ids, skipped)
     }
 
-    /** store modules a pack lists can only be fetched while signed in to the store */
-    val storeReady: Boolean get() = packModules.storeReady
 
     /** a bundled module that would replace one someone added themselves, so the sheet won't offer it */
     fun isTaken(packId: String, moduleId: String?): Boolean = packModules.isTaken(packId, moduleId)

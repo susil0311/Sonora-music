@@ -169,95 +169,9 @@
     <string name="module_updated">%1$s est maintenant à jour.</string>
     <string name="module_update_failed">Impossible de mettre à jour %1$s. %2$s</string>
     <string name="module_page_shader_problem">Le shader de cette page n\'a pas pu se charger ; l\'affichage de secours est utilisé : %1$s</string>
-    <string name="module_browser_search">Rechercher</string>
-    <string name="module_browser_all">Tout</string>
-    <string name="module_browser_add">AJOUTER</string>
-    <string name="module_browser_update">METTRE À JOUR</string>
-    <string name="module_browser_added">AJOUTÉ</string>
-    <string name="module_browser_locked">VERROUILLÉ</string>
-    <string name="module_browser_open">OUVRIR</string>
-    <string name="module_browser_view">VOIR</string>
-    <string name="module_browser_by">par %1$s</string>
-    <string name="module_browser_by_version">par %1$s · %2$s</string>
-    <string name="module_browser_account">Connecté en tant que %1$s</string>
-    <string name="module_browser_sign_in_title">Se connecter avec Discord</string>
-    <string name="module_browser_sign_in_body">Ces modules proviennent de Mochy\'s Bar sur Discord ; vous devez donc vous connecter et être membre du serveur pour les voir.</string>
-    <string name="module_browser_sign_in">Se connecter avec Discord</string>
-    <string name="module_browser_no_browser">Impossible d\'ouvrir un navigateur pour la connexion.</string>
-    <string name="module_browser_join_title">Rejoignez d\'abord Mochy\'s Bar</string>
-    <string name="module_browser_join_body">Vous n\'êtes pas encore dans Mochy\'s Bar. Rejoignez le serveur, puis revenez ici et vérifiez à nouveau.</string>
-    <string name="module_browser_join_body_named">Vous êtes connecté en tant que %1$s, mais vous n\'êtes pas encore dans Mochy\'s Bar. Rejoignez le serveur, puis revenez ici et vérifiez à nouveau.</string>
-    <string name="module_browser_join">Rejoindre Mochy\'s Bar</string>
-    <string name="module_browser_check_again">J\'ai rejoint, vérifier à nouveau</string>
-    <string name="module_browser_warming">Le navigateur parcourt Mochy\'s Bar pour la première fois. Patientez un instant.</string>
-    <string name="module_browser_offline">Impossible d\'accéder au navigateur de modules. Vérifiez votre connexion et réessayez.</string>
-    <string name="module_browser_try_again">Réessayer</string>
-    <string name="module_browser_not_set_up">Le navigateur de modules n\'est pas encore configuré dans cette version.</string>
-    <string name="module_browser_nothing">Aucun résultat ne correspond à cette recherche.</string>
-    <string name="module_browser_fetch_failed">Impossible de télécharger %1$s. Réessayez dans un moment.</string>
-    <string name="module_browser_locked_note">%1$s est un module payant. Obtenez-le sur Mochy\'s Bar, puis revenez l\'ajouter.</string>
-    <string name="module_browser_sign_out">Se déconnecter du navigateur</string>
-    <string name="module_store_best">Meilleurs choix</string>
-    <plurals name="module_updates_available">
-        <item quantity="one">%d module à mettre à jour</item>
-        <item quantity="other">%d modules à mettre à jour</item>
-    </plurals>
-    <string name="module_updates_body">Mettez-les à jour un par un ou tous en même temps.</string>
-    <string name="module_updates_all">Tout mettre à jour</string>
-    <string name="module_updates_row_done">Mis à jour</string>
-    <string name="module_updates_newer">Une nouvelle version est disponible</string>
-    <string name="module_updates_done">Vos modules sont à jour.</string>
-    <string name="module_updates_some_failed">Certaines mises à jour ont échoué. Essayez-les une par une.</string>
-    <string name="module_store_categories">Catégories</string>
-    <string name="module_store_close_search">Fermer la recherche</string>
-    <string name="module_browser_get">Obtenir</string>
-    <string name="settings_module_store">Boutique de modules</string>
-    <string name="module_store_welcome_title">Bienvenue dans la Boutique de modules !</string>
-    <string name="module_store_welcome_body">Bonjour %1$s, bienvenue ! Nous voulons rendre Mochy meilleur et plus simple à utiliser ; nous avons donc créé un espace pour trouver les modules de la communauté. Une seule condition : vous devez être membre de notre serveur Discord pour l\'utiliser. Avant de continuer, veuillez lire les conditions ci-dessous, notamment ce que nous récupérons depuis votre compte Discord.</string>
-    <string name="module_store_welcome_there">à vous</string>
-    <string name="module_store_terms_intro">En utilisant la Boutique de modules, vous acceptez ce qui suit.</string>
-    <string-array name="module_store_terms">
-        <item>Ce que nous récupérons de votre compte Discord</item>
-        <item>Lorsque vous vous connectez, la boutique demande à Discord votre identifiant utilisateur, votre nom et votre avatar, si vous êtes membre de Mochy\'s Bar, ainsi que vos rôles sur le serveur. C\'est tout. Nous n\'avons jamais accès à vos messages, messages privés, amis, adresse e-mail ou mot de passe.</item>
-        <item>Ce que nous conservons</item>
-        <item>Le serveur de la boutique conserve votre connexion Discord afin de vérifier toutes les quelques minutes que vous êtes toujours sur le serveur. Votre téléphone ne conserve qu\'un code de session aléatoire. Se déconnecter en bas de la boutique supprime cette session.</item>
-        <item>Rester dans Mochy\'s Bar</item>
-        <item>La boutique est réservée aux membres de Mochy\'s Bar. Si vous quittez le serveur ou en êtes exclu, vous perdez l\'accès à la boutique. Les modules déjà ajoutés continuent de fonctionner.</item>
-        <item>Modules de la communauté</item>
-        <item>Les modules sont créés par la communauté, pas par Mochy. N\'ajoutez que des modules auxquels vous faites confiance ; Mochy n\'est pas responsable de ce que fait un module.</item>
-        <item>Modules payants</item>
-        <item>Les modules payants sont vendus par leurs créateurs sur Discord. Vous pouvez en télécharger un dès que Discord confirme que vous y avez accès.</item>
-        <item>Versions officielles uniquement</item>
-        <item>La boutique ne fonctionne que dans les versions officielles de Mochy. Les forks et copies modifiées ne peuvent pas l\'utiliser.</item>
-        <item>Modifications</item>
-        <item>Ces conditions peuvent changer. Si c\'est le cas, nous vous demanderons à nouveau votre accord avant votre prochaine visite.</item>
-    </string-array>
-    <string name="module_store_next">Suivant</string>
-    <string name="module_store_read_first">Lisez jusqu\'à la fin pour continuer</string>
-    <string name="module_store_fork_title">Vous utilisez un fork</string>
-    <string name="module_store_fork_body">Cette copie de Mochy n\'est pas une version officielle ; la Boutique de modules l\'a donc refusée.</string>
-    <string name="module_store_fork_users_title">Ce que cela implique pour vous</string>
-    <string name="module_store_fork_users">Vous ne pouvez pas ouvrir la Boutique de modules dans cette copie. Tout le reste fonctionne, y compris les modules que vous ajoutez vous-même. Pour utiliser la boutique, téléchargez Mochy depuis ses versions officielles.</string>
-    <string name="module_store_fork_devs_title">Vous compilez votre propre Mochy ?</string>
-    <string name="module_store_fork_devs">La boutique ne répond qu\'aux versions officielles, qui contiennent une clé absente du code public. Pour la retirer de votre fork, définissez FeedUrl sur une chaîne vide dans modules/browser/ModuleFeed.kt : la carte Boutique de modules disparaîtra des Paramètres et la boutique se désactivera.</string>
-    <string name="module_store_fork_get">Obtenir Mochy officiel</string>
+    <string name="playlist_owner_by">par %1$s</string>
+    <string name="socials_get_official">Obtenir Mochy officiel</string>
     <string name="experimental_simulate_fork_title">Simuler un fork</string>
-    <string name="module_store_update_title">Mise à jour disponible</string>
-    <string name="module_store_update_versions">%1$s → %2$s</string>
-    <string name="module_store_update_newer">Une version plus récente a été publiée depuis votre ajout.</string>
-    <string name="module_store_about">À propos de ce module</string>
-    <string name="module_store_no_about">Son créateur n\'a encore rien écrit à son sujet.</string>
-    <string name="module_store_updated">Date de mise à jour</string>
-    <string name="module_store_install_zip">.Zip</string>
-    <string name="module_store_install_link">Lien</string>
-    <string name="module_store_install_web">Web</string>
-    <string name="module_store_install_pack">Pack</string>
-    <string name="module_store_pack_title">Dans ce pack</string>
-    <string name="module_store_pack_link">Ajouté depuis son lien</string>
-    <string name="module_store_previews">Aperçu</string>
-    <string name="module_store_preview">Aperçu de %1$s</string>
-    <string name="module_store_open_post">Ouvrir la publication sur Discord</string>
-    <string name="module_store_gone">Ce module n\'est plus dans la boutique.</string>
     <!-- boutons et notes sur les pages propres à un module, et sur les pages affichées à la place de celles de Mochy -->
     <string name="module_page_play">Lecture</string>
     <string name="module_page_shuffle">Aléatoire</string>

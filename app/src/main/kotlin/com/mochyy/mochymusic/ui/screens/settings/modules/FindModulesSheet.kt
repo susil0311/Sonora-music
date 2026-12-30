@@ -89,7 +89,6 @@ internal val ZipTypes = arrayOf("*/*")
 /** opens the sheet; [onAdded] gets the new module's id once it's in, to open its page */
 fun PopupSheetState.showFindModulesSheet(
     viewModel: ModulesViewModel,
-    onOpenStore: (() -> Unit)? = null,
     onOpenSecurity: () -> Unit,
     onAdded: (String) -> Unit,
 ) {
@@ -101,12 +100,6 @@ fun PopupSheetState.showFindModulesSheet(
                 sheet?.dismiss()
                 onOpenSecurity()
             },
-            onOpenStore = onOpenStore?.let { open ->
-                {
-                    sheet?.dismiss()
-                    open()
-                }
-            },
             onAdded = { id ->
                 sheet?.dismiss()
                 onAdded(id)
@@ -116,7 +109,7 @@ fun PopupSheetState.showFindModulesSheet(
     }
 }
 
-/** a module that's already been fetched and checked, from the module browser: the same last yes a pasted link gets */
+/** a module that's already been fetched and checked: the same last yes a pasted link gets */
 fun PopupSheetState.showAddCheckedSheet(ready: LinkCheck.Ready, viewModel: ModulesViewModel, onAdded: (String) -> Unit) {
     var sheet: PopupSheetHandle? = null
     sheet = showWithHandle(onClosed = { ready.code?.delete() }) {
@@ -129,52 +122,6 @@ fun PopupSheetState.showAddCheckedSheet(ready: LinkCheck.Ready, viewModel: Modul
             },
             onCancel = { sheet?.dismiss() },
         )
-    }
-}
-
-/** a .mochypck from the store, already fetched and checked: the same pack sheet one picked from the phone gets */
-fun PopupSheetState.showAddCheckedPackSheet(prepared: PreparedPack, viewModel: ModulesViewModel, onAdded: (String) -> Unit) {
-    var sheet: PopupSheetHandle? = null
-    sheet = showWithHandle {
-        AddCheckedPackContent(
-            prepared = prepared,
-            viewModel = viewModel,
-            onAdded = { id ->
-                sheet?.dismiss()
-                onAdded(id)
-            },
-            onCancel = {
-                prepared.stagedFile.delete()
-                sheet?.dismiss()
-            },
-        )
-    }
-}
-
-@Composable
-private fun AddCheckedPackContent(prepared: PreparedPack, viewModel: ModulesViewModel, onAdded: (String) -> Unit, onCancel: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var adding by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    ModuleSheetBody(onGoBack = { if (!adding) onCancel() }) {
-        ConfirmAddPack(
-            prepared = prepared,
-            adding = adding,
-            storeReady = viewModel.storeReady,
-            isTaken = { viewModel.isTaken(prepared.index.packId, it) },
-            onInstall = { chosen ->
-                adding = true
-                scope.launch {
-                    val added = viewModel.installPack(prepared, chosen, reviewed = true)
-                    val first = added?.providerIds?.firstOrNull()
-                    if (first != null) return@launch onAdded(first)
-                    adding = false
-                    problem = context.getString(R.string.modules_code_broken)
-                }
-            },
-        )
-        problem?.let { ProblemText(it) }
     }
 }
 
@@ -239,7 +186,6 @@ private sealed interface AddStep {
 @Composable
 private fun FindModulesContent(
     viewModel: ModulesViewModel,
-    onOpenStore: (() -> Unit)?,
     onOpenSecurity: () -> Unit,
     onAdded: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -375,7 +321,6 @@ private fun FindModulesContent(
                 ConfirmAddPack(
                     prepared = confirmingPack,
                     adding = checking,
-                    storeReady = viewModel.storeReady,
                     isTaken = { viewModel.isTaken(confirmingPack.index.packId, it) },
                     onInstall = { chosen ->
                         checking = true
@@ -450,7 +395,6 @@ private fun FindModulesContent(
                     problem = null
                     step = AddStep.ByLink
                 },
-                onOpenStore = onOpenStore,
                 onGoBack = onDismiss,
             )
 
@@ -490,7 +434,6 @@ private fun AddModuleHomeStep(
     problem: String?,
     onPickZip: () -> Unit,
     onAddByLink: () -> Unit,
-    onOpenStore: (() -> Unit)?,
     onGoBack: () -> Unit,
 ) {
     ModuleSheetBody(onGoBack) {
@@ -541,43 +484,6 @@ private fun AddModuleHomeStep(
             }
         }
         problem?.let { ProblemText(it) }
-
-        if (onOpenStore != null) {
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = stringResource(R.string.modules_add_or),
-                color = Color.White.copy(alpha = 0.65f),
-                fontFamily = InterFontFamily,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(start = 2.dp),
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xFF2B2B2F))
-                    .clickable(enabled = !checking, onClick = onOpenStore)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-            ) {
-                Image(
-                    painter = rememberResourcePainter(R.drawable.mochy_box),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(50.dp),
-                )
-                Spacer(Modifier.width(14.dp))
-                Text(
-                    text = stringResource(R.string.settings_module_store),
-                    color = Color.White,
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp,
-                    letterSpacing = (-0.02).em,
-                )
-            }
-        }
 
     }
 }
@@ -852,14 +758,13 @@ private fun ConfirmAdd(ready: LinkCheck.Ready, adding: Boolean, onAdd: () -> Uni
 private fun ConfirmAddPack(
     prepared: PreparedPack,
     adding: Boolean,
-    storeReady: Boolean,
     isTaken: (String?) -> Boolean,
     onInstall: (List<PackModuleEntry>) -> Unit,
 ) {
     ReviewTitle(stringResource(R.string.module_review_add))
     val index = prepared.index
     val context = LocalContext.current
-    val problems = remember(prepared) { prepared.bundled.associate { it.entry to bundledProblem(context, it, storeReady, isTaken) } }
+    val problems = remember(prepared) { prepared.bundled.associate { it.entry to bundledProblem(context, it, isTaken) } }
     // the pack's author picks which start on; the person can switch any of them off before adding
     var chosen by remember(prepared) {
         mutableStateOf(prepared.bundled.map { it.entry }.filter { it.selectedByDefault && problems[it] == null }.toSet())

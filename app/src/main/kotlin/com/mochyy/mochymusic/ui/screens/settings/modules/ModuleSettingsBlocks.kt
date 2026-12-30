@@ -47,7 +47,6 @@ import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.FloatingLyricsKey
 import com.mochyy.mochymusic.floating.rememberFloatingLyricsSwitch
-import com.mochyy.mochymusic.modules.browser.ModuleFeed
 import com.mochyy.mochymusic.modules.security.SafeAppSettings
 import com.mochyy.mochymusic.modules.security.SafeModuleRoutes
 import com.mochyy.mochymusic.modules.skin.MediaListLayout
@@ -223,10 +222,9 @@ internal fun PageSettingsCategoriesBlock(block: PageBlock.SettingsCategories, pa
     val devices = rememberDevicesLink()
     val defs = remember(block.categories) {
         val base = if (block.categories.isEmpty()) {
-            SettingsCategoriesCatalog.filter { it.id != "module_store" || ModuleFeed.FeedUrl.isNotBlank() }
+            SettingsCategoriesCatalog
         } else {
             block.categories.mapNotNull(::findSettingsCategory).distinctBy { it.id }
-                .filter { it.id != "module_store" || ModuleFeed.FeedUrl.isNotBlank() }
         }
         // modules MUST always remain reachable so a broken look module can always be disabled
         val modules = SettingsCategoriesCatalog.first { it.id == "modules" }

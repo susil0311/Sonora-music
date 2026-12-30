@@ -25,7 +25,6 @@
         <item quantity="other">Também adiciona %d módulos</item>
     </plurals>
     <string name="modules_pack_module_in_pack">Incluído no pacote</string>
-    <string name="modules_pack_module_from_store">Da loja de módulos</string>
     <plurals name="modules_pack_remove_modules">
         <item quantity="one">Também remove o módulo que ele adicionou</item>
         <item quantity="other">Também remove os %d módulos que ele adicionou</item>
@@ -33,8 +32,6 @@
     <string name="modules_pack_skipped">%1$s não foi adicionado: %2$s</string>
 
     <string name="pack_module_broken">Algo deu errado ao adicionar o módulo</string>
-    <string name="pack_module_store_failed">Não foi possível obtê-lo na loja de módulos</string>
-    <string name="pack_module_store_signed_out">Entre na loja de módulos para adicioná-lo</string>
     <string name="pack_module_not_a_module">Este item não pode ser adicionado por um pacote</string>
     <string name="pack_module_have_it">Você já tem este item</string>
 

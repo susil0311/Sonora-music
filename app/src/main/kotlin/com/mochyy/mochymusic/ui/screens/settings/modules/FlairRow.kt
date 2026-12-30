@@ -1,4 +1,4 @@
-// a module's flairs as small tinted pills, the same in the hub, the lists, the module page, the app graph and the store
+// a module's flairs as small tinted pills, the same in the hub, the lists, the module page, and the app graph
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 

@@ -35,7 +35,7 @@ object ModuleFlairs {
         trustOf(entry.origin)?.let(::add)
     }.distinctBy { (it as? ModuleFlair.Known)?.kind ?: (it as ModuleFlair.Own).text.lowercase() }.take(MaxShown)
 
-    /** a feed post's tags read the same way, so the store and the hub agree on colours */
+    /** Keep tag colours consistent across module lists. */
     fun ofTags(tags: List<String>): List<ModuleFlair> = tags.map(::own).take(MaxShown)
 
     fun own(text: String): ModuleFlair.Own = ModuleFlair.Own(text.trim(), toneOf(text))

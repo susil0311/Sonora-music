@@ -25,7 +25,6 @@
         <item quantity="other">Cũng thêm %d mô-đun</item>
     </plurals>
     <string name="modules_pack_module_in_pack">Có trong gói</string>
-    <string name="modules_pack_module_from_store">Từ cửa hàng mô-đun</string>
     <plurals name="modules_pack_remove_modules">
         <item quantity="one">Cũng xóa mô-đun mà nó đã thêm</item>
         <item quantity="other">Cũng xóa %d mô-đun mà nó đã thêm</item>
@@ -33,8 +32,6 @@
     <string name="modules_pack_skipped">Không thêm %1$s: %2$s</string>
 
     <string name="pack_module_broken">Đã xảy ra lỗi khi thêm</string>
-    <string name="pack_module_store_failed">Không lấy được từ cửa hàng mô-đun</string>
-    <string name="pack_module_store_signed_out">Đăng nhập vào cửa hàng mô-đun để thêm</string>
     <string name="pack_module_not_a_module">Đây không phải thứ gói có thể thêm</string>
     <string name="pack_module_have_it">Bạn đã có nó rồi</string>
 

@@ -164,100 +164,9 @@
     <string name="module_updated">%1$s 已是最新版本。</string>
     <string name="module_update_failed">无法更新 %1$s。%2$s</string>
     <string name="module_page_shader_problem">此页面的着色器未加载，因此会显示备用样式：%1$s</string>
-    <string name="module_browser_search">搜索</string>
-    <string name="module_browser_all">全部</string>
-    <string name="module_browser_add">添加</string>
-    <string name="module_browser_update">更新</string>
-    <string name="module_browser_added">已添加</string>
-    <string name="module_browser_locked">已锁定</string>
-    <string name="module_browser_open">打开</string>
-    <string name="module_browser_view">查看</string>
-    <string name="module_browser_by">作者 %1$s</string>
-    <string name="module_browser_by_version">作者 %1$s · %2$s</string>
-    <string name="module_browser_account">已登录为 %1$s</string>
-    <string name="module_browser_sign_in_title">使用 Discord 登录</string>
-    <string name="module_browser_sign_in_body">这些模块来自 Discord 上的 Mochy\'s Bar，因此需要登录并加入该服务器才能查看。</string>
-    <string name="module_browser_sign_in">使用 Discord 登录</string>
-    <string name="module_browser_no_browser">无法打开浏览器进行登录。</string>
-    <string name="module_browser_join_title">请先加入 Mochy\'s Bar</string>
-    <string name="module_browser_join_body">你尚未加入 Mochy\'s Bar。请加入后回到这里再次检查。</string>
-    <string name="module_browser_join_body_named">你已登录为 %1$s，但尚未加入 Mochy\'s Bar。请加入后回到这里再次检查。</string>
-    <string name="module_browser_join">加入 Mochy\'s Bar</string>
-    <string name="module_browser_check_again">我已加入，再次检查</string>
-    <string name="module_browser_warming">浏览器正在首次读取 Mochy\'s Bar，请稍等一分钟。</string>
-    <string name="module_browser_offline">无法访问模块浏览器。请检查网络连接，然后重试。</string>
-    <string name="module_browser_try_again">重试</string>
-    <string name="module_browser_not_set_up">此版本尚未设置模块浏览器。</string>
-    <string name="module_browser_nothing">这里还没有与之匹配的内容。</string>
-    <string name="module_browser_fetch_failed">无法下载 %1$s。请稍后再试。</string>
-    <string name="module_browser_locked_note">%1$s 是付费模块。请先在 Mochy\'s Bar 获取它，然后回来添加。</string>
-    <string name="module_browser_sign_out">退出浏览器登录</string>
-    <string name="module_store_best">精选推荐</string>
-    <plurals name="module_updates_available">
-        <item quantity="one">%d 个模块有更新</item>
-        <item quantity="other">%d 个模块有更新</item>
-    </plurals>
-    <string name="module_updates_body">可逐个更新，也可一次性全部更新。</string>
-    <string name="module_updates_all">全部更新</string>
-    <string name="module_updates_row_done">已更新</string>
-    <string name="module_updates_newer">有新版本发布</string>
-    <string name="module_updates_done">你的模块已是最新版本。</string>
-    <string name="module_updates_some_failed">部分更新未成功。请逐个重试。</string>
-    <string name="module_store_categories">分类</string>
-    <string name="module_store_search_by">搜索方式</string>
-    <string name="module_store_must_have">必备</string>
-    <string name="module_store_popular">热门</string>
-    <string name="module_store_hi_res">高解析音源</string>
-    <string name="module_store_minigame">小游戏</string>
-    <string name="module_store_close_search">关闭搜索</string>
-    <string name="module_browser_get">获取</string>
-    <string name="settings_module_store">模块商店</string>
-    <string name="module_store_welcome_title">欢迎来到模块商店！</string>
-    <string name="module_store_welcome_body">你好，%1$s，欢迎！我们希望让 Mochy 更好用、更容易上手，因此开设了一个可以发现社区模块的地方。但有一个条件：你需要加入我们的 Discord 才能使用。继续之前，请先阅读以下条款，包括我们会从你的 Discord 账号获取哪些信息。</string>
-    <string name="module_store_welcome_there">朋友</string>
-    <string name="module_store_terms_intro">使用模块商店即表示你同意以下条款。</string>
-    <string-array name="module_store_terms">
-        <item>我们从你的 Discord 账号获取的信息</item>
-        <item>登录时，商店会向 Discord 请求你的用户 ID、用户名和头像、你是否在 Mochy\'s Bar 中，以及你在其中的角色。仅此而已。我们看不到你的消息、私信、好友、邮箱或密码。</item>
-        <item>我们保留的信息</item>
-        <item>商店的服务器会保留你的 Discord 登录信息，以便每隔几分钟确认你是否仍在服务器中。你的手机只保留一个随机会话代码。在商店底部退出登录即可丢弃该会话。</item>
-        <item>留在 Mochy\'s Bar</item>
-        <item>模块商店仅面向 Mochy\'s Bar 的成员。如果你离开服务器或被移出，将无法再访问商店。已添加的模块会继续正常工作。</item>
-        <item>社区模块</item>
-        <item>模块由社区制作，而非 Mochy。只添加你信任的模块；Mochy 不对模块的行为负责。</item>
-        <item>付费模块</item>
-        <item>付费模块由制作者在 Discord 上出售。Discord 确认你拥有访问权限后，即可下载。</item>
-        <item>仅限官方版本</item>
-        <item>商店仅在 Mochy 官方版本中可用。分叉版本和修改过的副本无法使用。</item>
-        <item>变更</item>
-        <item>条款可能会变更。如有变更，我们会在你下次访问前再次征求你的同意。</item>
-    </string-array>
-    <string name="module_store_next">下一步</string>
-    <string name="module_store_read_first">请阅读到最后再继续</string>
-    <string name="module_store_fork_title">你正在使用分叉版本</string>
-    <string name="module_store_fork_body">此 Mochy 副本不是官方版本，因此模块商店拒绝了访问。</string>
-    <string name="module_store_fork_users_title">这对你意味着什么</string>
-    <string name="module_store_fork_users">在此副本中无法打开模块商店。其他功能均可正常使用，包括自行添加的模块。要使用商店，请从 Mochy 的官方发布渠道获取。</string>
-    <string name="module_store_fork_devs_title">正在自行构建 Mochy？</string>
-    <string name="module_store_fork_devs">商店只响应官方版本，官方版本带有未公开在代码中的密钥。要在你的分叉版本中移除商店，请在 modules/browser/ModuleFeed.kt 中将 FeedUrl 设为空字符串：模块商店卡片会从“设置”中消失，商店也会自行关闭。</string>
-    <string name="module_store_fork_get">获取官方 Mochy</string>
+    <string name="playlist_owner_by">作者 %1$s</string>
+    <string name="socials_get_official">获取官方 Mochy</string>
     <string name="experimental_simulate_fork_title">模拟分叉版本</string>
-    <string name="module_store_update_title">有更新</string>
-    <string name="module_store_update_versions">%1$s → %2$s</string>
-    <string name="module_store_update_newer">自你添加以来，已发布了新版本。</string>
-    <string name="module_store_about">关于此模块</string>
-    <string name="module_store_no_about">制作者尚未为其撰写介绍。</string>
-    <string name="module_store_updated">更新日期</string>
-    <string name="module_store_install_zip">.Zip</string>
-    <string name="module_store_install_link">链接</string>
-    <string name="module_store_install_web">网页</string>
-    <string name="module_store_install_pack">模块包</string>
-    <string name="module_store_pack_title">包含内容</string>
-    <string name="module_store_pack_link">通过链接添加</string>
-    <string name="module_store_previews">预览</string>
-    <string name="module_store_preview">%1$s 的预览</string>
-    <string name="module_store_open_post">在 Discord 上打开相关帖子</string>
-    <string name="module_store_gone">此模块已不在商店中。</string>
     <string name="module_page_play">播放</string>
     <string name="module_page_shuffle">随机播放</string>
     <string name="module_page_original">打开 Mochy 的页面</string>
@@ -491,7 +400,6 @@
     <string name="graph_add_all_there">所有节点均已在画布上。</string>
     <string name="graph_add_recommended">推荐</string>
     <string name="graph_add_other">其他插槽</string>
-    <string name="graph_get_modules">获取模块</string>
     <string name="graph_add_plug_back">重新接上</string>
     <string name="graph_add_can_fill">%1$s 可以填充此处</string>
     <string name="graph_add_nothing_yet">尚无已安装内容可以填充此处</string>
@@ -544,14 +452,4 @@
     <string name="modules_pack_needs_8">社区模块包需要 Android 8 或更高版本。</string>
     <string name="modules_pack_id_taken">它的内部名称与你已有的某个模块相同（%1$s）。请先移除那个模块，或请制作者为其改名。</string>
     <string name="modules_pack_unknown_problem">Mochy 无法检查该模块包，因此未添加。请重新下载后再试。</string>
-    <plurals name="module_browser_downloads">
-        <item quantity="one">%s 次下载</item>
-        <item quantity="other">%s 次下载</item>
-    </plurals>
-    <string name="module_chart_empty">这里还没有内容。版主会通过 Discord 填充此处。</string>
-    <string name="module_chart_top_picks_blurb">版主目前最喜欢的五个模块。</string>
-    <string name="module_chart_popular_blurb">大家添加最多的模块，每人只计一次。</string>
-    <string name="module_chart_must_have_blurb">版主认为人人都该试试的模块。</string>
-    <string name="module_chart_hi_res_blurb">提供无损与高解析音质的音源。</string>
-    <string name="module_chart_minigames_blurb">直接在 Mochy 内运行的小游戏。</string>
 </resources>

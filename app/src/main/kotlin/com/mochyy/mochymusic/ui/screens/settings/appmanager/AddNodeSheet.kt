@@ -73,7 +73,7 @@ private fun AddNodeContent(viewModel: AppManagerViewModel, only: Slot?, onPick: 
         if (rest.isNotEmpty()) GroupLabel(stringResource(R.string.graph_add_other))
         rest.forEach { view -> SlotPickRow(view, onPick) }
         SheetOptionRow(
-            title = stringResource(R.string.graph_get_modules),
+            title = stringResource(R.string.module_manager_title),
             onClick = onGetModules,
             leading = { Box(Modifier.size(12.dp).clip(CircleShape).background(GraphColors.Soft)) },
         )

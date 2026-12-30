@@ -51,24 +51,21 @@ class BundledModulesTest {
     }
 
     @Test
-    fun zipAndStoreModulesRoundTrip() {
+    fun bundledZipRoundTrip() {
         val look = zipOf("manifest.json" to """{"id":"neon","name":"Neon"}""".toByteArray())
         val out = write(
             listOf(
                 PackModuleEntry(name = "Neon", zipPath = "modules/neon.zip", moduleId = "neon"),
-                PackModuleEntry(name = "Liquid Glass", storePost = "1311234567890123456", storeItem = "glass", selectedByDefault = false),
             ),
             mapOf("modules/neon.zip" to look),
         )
         val verified = MochyPackReader.verify(out, expectedApiVersion = 4)
         assertTrue("Expected verified, got $verified", verified is PackVerifyResult.Verified)
         val modules = (verified as PackVerifyResult.Verified).index.modules
-        assertEquals(2, modules.size)
+        assertEquals(1, modules.size)
         assertEquals("modules/neon.zip", modules[0].zipPath)
         assertEquals("neon", modules[0].moduleId)
         assertTrue(modules[0].selectedByDefault)
-        assertEquals("glass", modules[1].storeItem)
-        assertEquals(false, modules[1].selectedByDefault)
     }
 
     @Test
@@ -78,17 +75,8 @@ class BundledModulesTest {
     }
 
     @Test
-    fun readerRefusesAModuleWithBothAZipAndAStoreId() {
-        val out = write(
-            listOf(PackModuleEntry(name = "Both", zipPath = "modules/a.zip", storePost = "123")),
-            mapOf("modules/a.zip" to zipOf("manifest.json" to "{}".toByteArray())),
-        )
-        assertTrue(MochyPackReader.verify(out) is PackVerifyResult.Invalid)
-    }
-
-    @Test
-    fun readerRefusesAStoreIdThatIsntANumber() {
-        val out = write(listOf(PackModuleEntry(name = "Link", storePost = "https://evil.example/x")))
+    fun readerRefusesMissingZipPath() {
+        val out = write(listOf(PackModuleEntry(name = "Link")))
         assertTrue(MochyPackReader.verify(out) is PackVerifyResult.Invalid)
     }
 

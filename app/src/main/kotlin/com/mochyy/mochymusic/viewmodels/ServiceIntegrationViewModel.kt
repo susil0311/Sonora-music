@@ -473,7 +473,7 @@ class ServiceIntegrationViewModel @Inject constructor(
                 preview = CollectionPreview(
                     title = playlist.name,
                     subtitle = listOfNotNull(
-                        playlist.ownerName?.let { o -> context.getString(R.string.module_browser_by, o) },
+                        playlist.ownerName?.let { o -> context.getString(R.string.playlist_owner_by, o) },
                         playlist.trackCount?.let { c -> context.resources.getQuantityString(R.plurals.lib_song_count, c, c) },
                     ).joinToString(" · ").ifBlank { playlist.description },
                     artworkUrl = playlist.artworkUrl,

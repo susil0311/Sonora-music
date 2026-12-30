@@ -165,102 +165,9 @@
     <string name="module_updated">%1$s теперь обновлён до последней версии.</string>
     <string name="module_update_failed">Не удалось обновить %1$s. %2$s</string>
     <string name="module_page_shader_problem">Шейдер этой страницы не загрузился, поэтому показан запасной вариант: %1$s</string>
-    <string name="module_browser_search">Поиск</string>
-    <string name="module_browser_all">Все</string>
-    <string name="module_browser_add">ДОБАВИТЬ</string>
-    <string name="module_browser_update">ОБНОВИТЬ</string>
-    <string name="module_browser_added">ДОБАВЛЕНО</string>
-    <string name="module_browser_locked">ЗАКРЫТО</string>
-    <string name="module_browser_open">ОТКРЫТЬ</string>
-    <string name="module_browser_view">СМОТРЕТЬ</string>
-    <string name="module_browser_by">от %1$s</string>
-    <string name="module_browser_by_version">от %1$s · %2$s</string>
-    <string name="module_browser_account">Вход выполнен как %1$s</string>
-    <string name="module_browser_sign_in_title">Войти через Discord</string>
-    <string name="module_browser_sign_in_body">Эти модули размещены в Mochy\'s Bar в Discord, поэтому для их просмотра нужно войти в аккаунт и состоять на сервере.</string>
-    <string name="module_browser_sign_in">Войти через Discord</string>
-    <string name="module_browser_no_browser">Не удалось открыть браузер для входа.</string>
-    <string name="module_browser_join_title">Сначала вступите в Mochy\'s Bar</string>
-    <string name="module_browser_join_body">Вы ещё не состоите в Mochy\'s Bar. Вступите на сервер, а затем вернитесь сюда и проверьте снова.</string>
-    <string name="module_browser_join_body_named">Вы вошли как %1$s, но ещё не состоите в Mochy\'s Bar. Вступите на сервер, а затем вернитесь сюда и проверьте снова.</string>
-    <string name="module_browser_join">Вступить в Mochy\'s Bar</string>
-    <string name="module_browser_check_again">Я вступил(а), проверить снова</string>
-    <string name="module_browser_warming">Обозреватель впервые считывает данные Mochy\'s Bar. Подождите минуту.</string>
-    <string name="module_browser_offline">Не удалось подключиться к каталогу модулей. Проверьте подключение к сети и попробуйте снова.</string>
-    <string name="module_browser_try_again">Повторить</string>
-    <string name="module_browser_not_set_up">Каталог модулей ещё не настроен в этой сборке.</string>
-    <string name="module_browser_nothing">По этому запросу пока ничего не найдено.</string>
-    <string name="module_browser_fetch_failed">Не удалось скачать %1$s. Попробуйте чуть позже.</string>
-    <string name="module_browser_locked_note">%1$s - платный модуль. Получите его в Mochy\'s Bar, а затем вернитесь и добавьте сюда.</string>
-    <string name="module_browser_sign_out">Выйти из каталога</string>
-    <string name="module_store_best">Лучший выбор</string>
-    <plurals name="module_updates_available">
-        <item quantity="one">Доступно %d обновление модуля</item>
-        <item quantity="few">Доступны %d обновления модулей</item>
-        <item quantity="many">Доступно %d обновлений модулей</item>
-        <item quantity="other">Доступно %d обновлений модулей</item>
-    </plurals>
-    <string name="module_updates_body">Обновляйте их по одному или все сразу.</string>
-    <string name="module_updates_all">Обновить все</string>
-    <string name="module_updates_row_done">Обновлено</string>
-    <string name="module_updates_newer">Вышла новая версия</string>
-    <string name="module_updates_done">Все модули обновлены.</string>
-    <string name="module_updates_some_failed">Некоторые обновления не удалось установить. Попробуйте обновить их по одному.</string>
-    <string name="module_store_categories">Категории</string>
-    <string name="module_store_search_by">Искать по</string>
-    <string name="module_store_must_have">Маст-хэв</string>
-    <string name="module_store_popular">Популярное</string>
-    <string name="module_store_hi_res">Hi-Res источник</string>
-    <string name="module_store_minigame">Мини-игра</string>
-    <string name="module_store_close_search">Закрыть поиск</string>
-    <string name="module_browser_get">Получить</string>
-    <string name="settings_module_store">Хранилище модулей</string>
-    <string name="module_store_welcome_title">Добро пожаловать в Хранилище модулей!</string>
-    <string name="module_store_welcome_body">Привет, %1$s! Добро пожаловать! Мы хотим сделать Mochy лучше и удобнее, поэтому создали место, где можно находить модули от сообщества. Есть одно условие: для доступа нужно состоять на нашем сервере Discord. Перед началом ознакомьтесь с условиями ниже, в том числе с тем, какие данные мы получаем из вашего аккаунта Discord.</string>
-    <string name="module_store_welcome_there">друг</string>
-    <string name="module_store_terms_intro">Используя Хранилище модулей, вы соглашаетесь со следующим.</string>
-    <string-array name="module_store_terms">
-        <item>Что мы получаем из вашего аккаунта Discord</item>
-        <item>При входе хранилище запрашивает у Discord ваш ID пользователя, имя и аватар, а также информацию о том, состоите ли вы в Mochy\'s Bar и какие роли там имеете. На этом всё. Мы никогда не видим ваши сообщения, личные переписки, друзей, электронную почту или пароль.</item>
-        <item>Что мы храним</item>
-        <item>Сервер хранилища сохраняет ваш вход через Discord, чтобы каждые несколько минут проверять, что вы всё ещё состоите на сервере. На вашем телефоне хранится только случайный код сессии. Выход в нижней части хранилища удаляет эту сессию.</item>
-        <item>Участие в Mochy\'s Bar</item>
-        <item>Хранилище предназначено для участников Mochy\'s Bar. Если вы покинете сервер или вас исключат, доступ к хранилищу пропадёт. Уже добавленные модули продолжат работать.</item>
-        <item>Модули сообщества</item>
-        <item>Модули создаются сообществом, а не разработчиками Mochy. Добавляйте только те модули, которым доверяете; Mochy не несёт ответственности за действия модулей.</item>
-        <item>Платные модули</item>
-        <item>Платные модули продаются их авторами в Discord. Вы сможете скачать такой модуль, как только Discord подтвердит, что у вас есть к нему доступ.</item>
-        <item>Только официальные сборки</item>
-        <item>Хранилище работает только в официальных сборках Mochy. Форки и изменённые копии не могут им пользоваться.</item>
-        <item>Изменения</item>
-        <item>Эти условия могут меняться. Если это произойдёт, мы снова попросим вас принять их перед следующим посещением.</item>
-    </string-array>
-    <string name="module_store_next">Далее</string>
-    <string name="module_store_read_first">Прочитайте до конца, чтобы продолжить</string>
-    <string name="module_store_fork_title">Вы используете форк</string>
-    <string name="module_store_fork_body">Эта копия Mochy не является официальной сборкой, поэтому Хранилище модулей отклонило доступ.</string>
-    <string name="module_store_fork_users_title">Что это значит для вас</string>
-    <string name="module_store_fork_users">Вы не сможете открыть Хранилище модулей в этой копии. Всё остальное работает, включая модули, добавленные вами самостоятельно. Чтобы пользоваться хранилищем, установите Mochy из официальных релизов.</string>
-    <string name="module_store_fork_devs_title">Собираете собственный Mochy?</string>
-    <string name="module_store_fork_devs">Хранилище отвечает только официальным сборкам, содержащим ключ, которого нет в открытом коде. Чтобы убрать его из вашего форка, задайте для FeedUrl пустую строку в modules/browser/ModuleFeed.kt: карточка Хранилища модулей исчезнет из Настроек, а само хранилище отключится.</string>
-    <string name="module_store_fork_get">Скачать официальный Mochy</string>
+    <string name="playlist_owner_by">от %1$s</string>
+    <string name="socials_get_official">Скачать официальный Mochy</string>
     <string name="experimental_simulate_fork_title">Имитировать форк</string>
-    <string name="module_store_update_title">Доступно обновление</string>
-    <string name="module_store_update_versions">%1$s → %2$s</string>
-    <string name="module_store_update_newer">С момента добавления вышла более новая версия.</string>
-    <string name="module_store_about">Об этом модуле</string>
-    <string name="module_store_no_about">Автор пока ничего не написал о нём.</string>
-    <string name="module_store_updated">Дата обновления</string>
-    <string name="module_store_install_zip">.Zip</string>
-    <string name="module_store_install_link">Ссылка</string>
-    <string name="module_store_install_web">Веб</string>
-    <string name="module_store_install_pack">Пакет</string>
-    <string name="module_store_pack_title">В этом пакете</string>
-    <string name="module_store_pack_link">Добавлен по ссылке</string>
-    <string name="module_store_previews">Предпросмотр</string>
-    <string name="module_store_preview">Предпросмотр %1$s</string>
-    <string name="module_store_open_post">Открыть пост в Discord</string>
-    <string name="module_store_gone">Этого модуля больше нет в хранилище.</string>
     <!-- buttons and notes on a module's own pages, and on pages a module shows in place of Mochy's -->
     <string name="module_page_play">Воспроизвести</string>
     <string name="module_page_shuffle">Перемешать</string>
@@ -538,7 +445,6 @@
     <string name="graph_add_all_there">Все узлы уже на схеме.</string>
     <string name="graph_add_recommended">Рекомендуемые</string>
     <string name="graph_add_other">Другие слоты</string>
-    <string name="graph_get_modules">Найти модули</string>
     <string name="graph_add_plug_back">Подключить обратно</string>
     <string name="graph_add_can_fill">%1$s может заполнить этот слот</string>
     <string name="graph_add_nothing_yet">Среди установленного пока нет подходящих модулей</string>
@@ -604,17 +510,4 @@
     <string name="modules_pack_id_taken">У него такое же внутреннее имя, как у уже установленного модуля (%1$s). Сначала удалите старый модуль или попросите автора переименовать свой.</string>
     <string name="modules_pack_unknown_problem">Mochy не удалось проверить этот пакет, поэтому он не был добавлен. Попробуйте скачать его снова.</string>
 
-    <!-- the store's chart pages -->
-    <plurals name="module_browser_downloads">
-        <item quantity="one">%s скачивание</item>
-        <item quantity="few">%s скачивания</item>
-        <item quantity="many">%s скачиваний</item>
-        <item quantity="other">%s скачиваний</item>
-    </plurals>
-    <string name="module_chart_empty">Здесь пока пусто. Модераторы наполняют этот раздел из Discord.</string>
-    <string name="module_chart_top_picks_blurb">Пять модулей, которые сейчас больше всего нравятся модераторам.</string>
-    <string name="module_chart_popular_blurb">То, что добавляют чаще всего. Каждый пользователь учитывается один раз.</string>
-    <string name="module_chart_must_have_blurb">Модули, которые, по мнению модераторов, стоит попробовать каждому.</string>
-    <string name="module_chart_hi_res_blurb">Источники с Lossless- и Hi-Res-звучанием.</string>
-    <string name="module_chart_minigames_blurb">Небольшие игры, работающие прямо внутри Mochy.</string>
 </resources>

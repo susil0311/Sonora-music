@@ -342,7 +342,7 @@
     <string name="s3_scan_rule_secret_vault">targets Sonora secret storage</string>
     <string name="s3_scan_rule_saved_tokens">targets saved account passwords/tokens</string>
     <string name="s3_scan_rule_private_files">probes private app files</string>
-    <string name="s3_scan_rule_store_api">targets Sonora\'s own module store API</string>
+    <string name="s3_scan_rule_protected_api">targets a protected service</string>
     <string name="s3_scan_rule_local_uri">uses local file:// or content:// URIs</string>
     <string name="s3_scan_rule_local_meta">probes localhost or local metadata</string>
     <string name="s3_scan_rule_jvm">tries to touch Android/JVM internals</string>

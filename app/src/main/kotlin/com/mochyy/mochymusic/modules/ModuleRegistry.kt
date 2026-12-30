@@ -137,7 +137,7 @@ data class ModuleEntry(
     val values: Map<String, String> = emptyMap(),
     /** when it was added, null for built-in ones and ones added before mochy kept the date */
     val addedAt: Long? = null,
-    /** when this copy went in: every update moves it, unlike [addedAt], so the store can tell a newer zip from this one */
+    /** when this copy went in: every update moves it, unlike [addedAt] */
     val installedAt: Long? = null,
     /** the github project or link it can update from, null for one added from a file */
     val source: ModuleSource? = null,

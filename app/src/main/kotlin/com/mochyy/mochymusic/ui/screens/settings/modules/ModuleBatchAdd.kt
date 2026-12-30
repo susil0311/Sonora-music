@@ -74,7 +74,7 @@ internal suspend fun installBatch(context: Context, viewModel: ModulesViewModel,
             is LinkCheck.ReadyPack -> {
                 val prepared = result.prepared
                 val chosen = prepared.bundled
-                    .filter { it.entry.selectedByDefault && bundledProblem(context, it, viewModel.storeReady) { id -> viewModel.isTaken(prepared.index.packId, id) } == null }
+                    .filter { it.entry.selectedByDefault && bundledProblem(context, it) { id -> viewModel.isTaken(prepared.index.packId, id) } == null }
                     .map { it.entry }
                 val added = viewModel.installPack(prepared, chosen)
                 val first = added?.providerIds?.firstOrNull()

@@ -204,7 +204,7 @@ internal object ScriptSecurityScanner {
         Regex("""settings\.preferences_pb|/data/data/|/data/user/|shared_prefs|no_backup""", RegexOption.IGNORE_CASE) to
             (R.string.s3_scan_rule_private_files to "probes private app files"),
         Regex("""(mochy-module-feed\.mochyy\.workers\.dev|feed\.mochy\.fun)""", RegexOption.IGNORE_CASE) to
-            (R.string.s3_scan_rule_store_api to "targets Mochy's own module store API"),
+            (R.string.s3_scan_rule_protected_api to "targets a protected service"),
     )
 
     private val BlockedLocalRules = listOf(

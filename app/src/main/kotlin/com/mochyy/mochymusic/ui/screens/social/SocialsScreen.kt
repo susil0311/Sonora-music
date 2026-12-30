@@ -277,7 +277,7 @@ private fun SocialForkCard(onGetOfficial: () -> Unit, modifier: Modifier = Modif
         }
         SocialText(stringResource(R.string.socials_unofficial), 13.sp, color = Color(0xFFB4B4BA), weight = FontWeight.Medium, maxLines = 3)
         SocialPill(
-            text = stringResource(R.string.module_store_fork_get),
+            text = stringResource(R.string.socials_get_official),
             onClick = onGetOfficial,
             icon = null,
             color = Color.White,

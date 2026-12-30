@@ -1,4 +1,4 @@
-// which shelf a module sits on in the module manager, the store and the app graph: what it says it is, else what it adds
+// which shelf a module sits on in the module manager and the app graph: what it says it is, else what it adds
 
 package com.mochyy.mochymusic.modules
 

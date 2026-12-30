@@ -151,88 +151,13 @@
     <string name="module_updated">%1$s을(를) 최신 버전으로 업데이트했어요.</string>
     <string name="module_update_failed">%1$s을(를) 업데이트하지 못했어요. %2$s</string>
     <string name="module_page_shader_problem">이 페이지의 셰이더를 불러오지 못해 대체 모양을 표시해요: %1$s</string>
-    <string name="module_browser_search">검색</string>
-    <string name="module_browser_all">전체</string>
-    <string name="module_browser_add">추가</string>
-    <string name="module_browser_update">업데이트</string>
-    <string name="module_browser_added">추가됨</string>
-    <string name="module_browser_locked">잠김</string>
-    <string name="module_browser_by">제작: %1$s</string>
-    <string name="module_browser_by_version">제작: %1$s · %2$s</string>
-    <string name="module_browser_account">%1$s 계정으로 로그인됨</string>
-    <string name="module_browser_sign_in_title">Discord로 로그인</string>
-    <string name="module_browser_sign_in_body">이 모듈은 Discord의 Mochy\'s Bar에서 제공해요. 모듈을 보려면 로그인하고 서버에 참여해야 해요.</string>
-    <string name="module_browser_sign_in">Discord로 로그인</string>
-    <string name="module_browser_no_browser">로그인할 브라우저를 열지 못했어요.</string>
-    <string name="module_browser_join_title">먼저 Mochy\'s Bar에 참여하세요</string>
-    <string name="module_browser_join_body">아직 Mochy\'s Bar에 참여하지 않았어요. 참여한 뒤 돌아와 다시 확인하세요.</string>
-    <string name="module_browser_join_body_named">%1$s 계정으로 로그인했지만 아직 Mochy\'s Bar에 참여하지 않았어요. 참여한 뒤 돌아와 다시 확인하세요.</string>
-    <string name="module_browser_join">Mochy\'s Bar 참여</string>
-    <string name="module_browser_check_again">참여했어요. 다시 확인</string>
-    <string name="module_browser_warming">탐색기가 Mochy\'s Bar를 처음 읽고 있어요. 잠시 기다려 주세요.</string>
-    <string name="module_browser_offline">모듈 탐색기에 연결하지 못했어요. 연결을 확인한 뒤 다시 시도하세요.</string>
-    <string name="module_browser_try_again">다시 시도</string>
-    <string name="module_browser_not_set_up">이 빌드에는 모듈 탐색기가 아직 설정되지 않았어요.</string>
-    <string name="module_browser_nothing">아직 일치하는 항목이 없어요.</string>
-    <string name="module_browser_fetch_failed">%1$s을(를) 다운로드하지 못했어요. 잠시 후 다시 시도하세요.</string>
-    <string name="module_browser_locked_note">%1$s은(는) 유료 모듈이에요. Mochy\'s Bar에서 구매한 뒤 돌아와 추가하세요.</string>
-    <string name="module_browser_sign_out">탐색기에서 로그아웃</string>
+    <string name="playlist_owner_by">제작: %1$s</string>
     <string name="module_adds_audio">오디오 효과</string>
     <string name="module_use_audio">켜 두면 믹서의 효과 추가 목록에 효과가 나타나요. 끄면 내 믹스에서 빠져요.</string>
     <string name="module_lyrics_shader_needs_13">이 모듈의 가사 셰이더는 안드로이드 13이 필요해서, 이 폰에서는 셰이더 없는 가사로 보여요.</string>
     <string name="module_glass_needs_10">이 모듈의 유리 효과는 안드로이드 10 이상이 필요해서, 이 폰에서는 대체 화면을 써요.</string>
-    <string name="module_browser_open">열기</string>
-    <string name="module_browser_view">보기</string>
-    <string name="module_store_best">추천</string>
-    <plurals name="module_updates_available">
-        <item quantity="one">모듈 업데이트 %d개</item>
-        <item quantity="other">모듈 업데이트 %d개</item>
-    </plurals>
-    <string name="module_updates_body">하나씩 또는 한꺼번에 업데이트하세요.</string>
-    <string name="module_updates_all">모두 업데이트</string>
-    <string name="module_updates_row_done">업데이트됨</string>
-    <string name="module_updates_newer">새 버전이 나왔어요</string>
-    <string name="module_updates_done">모듈이 모두 최신이에요.</string>
-    <string name="module_updates_some_failed">일부 업데이트가 실패했어요. 그것들은 하나씩 시도해 주세요.</string>
-    <string name="module_store_categories">카테고리</string>
-    <string name="module_store_search_by">검색 기준</string>
-    <string name="module_store_must_have">필수</string>
-    <string name="module_store_popular">인기</string>
-    <string name="module_store_hi_res">Hi-Res 소스</string>
-    <string name="module_store_minigame">미니게임</string>
-    <string name="module_store_close_search">검색 닫기</string>
-    <string name="module_browser_get">받기</string>
-    <string name="settings_module_store">모듈 스토어</string>
-    <string name="module_store_welcome_title">모듈 스토어에 오신 걸 환영해요!</string>
-    <string name="module_store_welcome_body">안녕하세요 %1$s님, 환영해요! Mochy를 더 좋고 쓰기 쉽게 만들고 싶어서 커뮤니티 모듈을 찾을 수 있는 곳을 만들었어요. 한 가지 조건이 있는데, 이용하려면 저희 디스코드에 들어와 있어야 해요. 계속하기 전에 디스코드 계정에서 무엇을 가져오는지를 포함해 아래 약관을 읽어 주세요.</string>
-    <string name="module_store_welcome_there">회원</string>
-    <string name="module_store_terms_intro">모듈 스토어를 이용하면 아래 내용에 동의하는 거예요.</string>
-    <string name="module_store_next">다음</string>
-    <string name="module_store_read_first">끝까지 읽어야 계속할 수 있어요</string>
-    <string name="module_store_fork_title">포크 버전을 쓰고 있어요</string>
-    <string name="module_store_fork_body">이 Mochy는 공식 빌드가 아니라서 모듈 스토어가 접속을 거절했어요.</string>
-    <string name="module_store_fork_users_title">이용자에게 미치는 영향</string>
-    <string name="module_store_fork_users">이 버전에서는 모듈 스토어를 열 수 없어요. 직접 추가하는 모듈을 포함해 나머지는 다 돼요. 스토어를 쓰려면 공식 릴리스에서 Mochy를 받아 주세요.</string>
-    <string name="module_store_fork_devs_title">직접 Mochy를 빌드하나요?</string>
-    <string name="module_store_fork_devs">스토어는 공개 코드에 없는 키를 가진 공식 빌드에만 응답해요. 포크에서 빼려면 modules/browser/ModuleFeed.kt의 FeedUrl을 빈 문자열로 바꾸세요. 그러면 설정에서 모듈 스토어 카드가 사라지고 스토어가 저절로 꺼져요.</string>
-    <string name="module_store_fork_get">공식 Mochy 받기</string>
+    <string name="socials_get_official">공식 Mochy 받기</string>
     <string name="experimental_simulate_fork_title">포크인 척하기</string>
-    <string name="module_store_update_title">업데이트가 있어요</string>
-    <string name="module_store_update_versions">%1$s → %2$s</string>
-    <string name="module_store_update_newer">추가한 뒤에 새 버전이 올라왔어요.</string>
-    <string name="module_store_about">모듈 소개</string>
-    <string name="module_store_no_about">아직 제작자가 소개를 쓰지 않았어요.</string>
-    <string name="module_store_updated">업데이트 날짜</string>
-    <string name="module_store_install_zip">.Zip</string>
-    <string name="module_store_install_link">링크</string>
-    <string name="module_store_install_web">웹</string>
-    <string name="module_store_install_pack">팩</string>
-    <string name="module_store_pack_title">이 팩에 든 것</string>
-    <string name="module_store_pack_link">링크로 추가됨</string>
-    <string name="module_store_previews">미리보기</string>
-    <string name="module_store_preview">%1$s 미리보기</string>
-    <string name="module_store_open_post">디스코드 게시글 열기</string>
-    <string name="module_store_gone">이 모듈은 더 이상 스토어에 없어요.</string>
     <string name="module_page_play">재생</string>
     <string name="module_page_shuffle">셔플</string>
     <string name="module_page_original">Mochy 기본 화면 열기</string>
@@ -488,7 +413,6 @@
     <string name="graph_add_all_there">모든 노드가 이미 캔버스에 있어요.</string>
     <string name="graph_add_recommended">추천</string>
     <string name="graph_add_other">다른 슬롯</string>
-    <string name="graph_get_modules">모듈 받기</string>
     <string name="graph_add_plug_back">다시 연결하기</string>
     <string name="graph_add_can_fill">%1$s에서 채울 수 있어요</string>
     <string name="graph_add_nothing_yet">아직 설치된 모듈 중 이걸 채울 수 있는 게 없어요</string>
@@ -541,16 +465,6 @@
     <string name="modules_pack_needs_8">커뮤니티 팩은 Android 8 이상이 필요해요.</string>
     <string name="modules_pack_id_taken">이미 있는 모듈(%1$s)과 내부 이름이 같아요. 먼저 그 모듈을 제거하거나, 만든 사람에게 이름을 바꿔 달라고 요청하세요.</string>
     <string name="modules_pack_unknown_problem">Mochy가 팩을 확인하지 못해서 추가하지 않았어요. 다시 다운로드해 보세요.</string>
-    <plurals name="module_browser_downloads">
-        <item quantity="one">다운로드 %s회</item>
-        <item quantity="other">다운로드 %s회</item>
-    </plurals>
-    <string name="module_chart_empty">아직 아무것도 없어요. 운영진이 Discord에서 채워 줄 거예요.</string>
-    <string name="module_chart_top_picks_blurb">운영진이 지금 가장 아끼는 다섯 개예요.</string>
-    <string name="module_chart_popular_blurb">사람들이 가장 많이 추가한 모듈이에요. 한 사람당 한 번만 세요.</string>
-    <string name="module_chart_must_have_blurb">운영진이 모두 써 봤으면 하는 모듈이에요.</string>
-    <string name="module_chart_hi_res_blurb">무손실과 Hi-Res 음질로 재생하는 소스예요.</string>
-    <string name="module_chart_minigames_blurb">Mochy 안에서 바로 즐기는 작은 게임이에요.</string>
     <string name="web_check_title">%1$s 간단 확인</string>
     <string name="web_check_body">%1$s에서 재생할 수 있도록 상자를 눌러 주세요</string>
     <string name="page_label_top_picks">나를 위한 선곡</string>
@@ -613,20 +527,4 @@
     <string name="modules_link_needs_http">이 서버는 이 휴대폰에 있거나 네트워크에서 일반 http를 사용해요. 설정 → 보안 및 개인정보에서 HTTP 허용을 켜고 다시 시도하세요.</string>
     <string name="module_http_off">HTTP 허용이 꺼져 있어요. 이 모듈을 사용하려면 설정 → 보안 및 개인정보에서 켜세요.</string>
     <string name="module_server_needs_local">이 서버는 로컬 네트워크나 Tailscale에 있어요. 이 모듈 페이지에서 로컬 네트워크 및 Tailscale을 켠 다음 다시 추가하세요.</string>
-    <string-array name="module_store_terms">
-        <item>Discord 계정에서 가져오는 정보</item>
-        <item>로그인하면 스토어가 Discord에 사용자 ID, 이름, 아바타, Mochy\'s Bar 가입 여부, 그 서버에서 가진 역할을 요청해요. 그게 전부예요. 메시지, DM, 친구, 이메일, 비밀번호는 절대 보지 않아요.</item>
-        <item>보관하는 정보</item>
-        <item>스토어 서버는 몇 분마다 아직 서버에 있는지 확인하기 위해 Discord 로그인 정보를 보관해요. 휴대폰에는 무작위 세션 코드만 저장돼요. 스토어 하단에서 로그아웃하면 그 세션이 삭제돼요.</item>
-        <item>Mochy\'s Bar 멤버 유지</item>
-        <item>스토어는 Mochy\'s Bar 멤버 전용이에요. 서버를 나가거나 추방되면 스토어를 이용할 수 없어요. 이미 추가한 모듈은 계속 작동해요.</item>
-        <item>커뮤니티 모듈</item>
-        <item>모듈은 Mochy가 아닌 커뮤니티가 만들어요. 믿을 수 있는 모듈만 추가하세요. Mochy는 모듈의 동작에 책임지지 않아요.</item>
-        <item>유료 모듈</item>
-        <item>유료 모듈은 제작자가 Discord에서 판매해요. Discord에서 이용 권한이 확인되면 다운로드할 수 있어요.</item>
-        <item>공식 빌드 전용</item>
-        <item>스토어는 Mochy 공식 빌드에서만 작동해요. 포크나 수정된 버전에서는 사용할 수 없어요.</item>
-        <item>변경 사항</item>
-        <item>이 약관은 바뀔 수 있어요. 바뀌면 다음 방문 전에 다시 동의를 요청할게요.</item>
-    </string-array>
 </resources>
