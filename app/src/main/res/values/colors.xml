@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
-    <!-- Sonora's red, from the launcher icon's gradient: Android Auto's accent. -->
-    <color name="sonora_accent">#FFFA233B</color>
-    <color name="sonora_accent_light">#FFFB5C74</color>
+    <color name="teal_200">#FF03DAC5</color>
+    <color name="teal_700">#FF018786</color>
+    
+    <!-- Widget colors for light mode -->
+    <color name="widget_text_primary">#1C1B1F</color>
+    <color name="widget_text_secondary">#49454F</color>
+    <color name="window_background">#000000</color>
 </resources>

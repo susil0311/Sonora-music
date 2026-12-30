@@ -1,5 +1,0 @@
-{
-    global:
-        Java_moe_susil_sonora_playback_audio_bitperfect_*;
-    local: *;
-};

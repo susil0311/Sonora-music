@@ -1,0 +1,7 @@
+<resources>
+    <string name="sonora_styles">Sonora styles</string>
+    <string name="sonora_player">Player and queue</string>
+    <string name="sonora_lyrics">Lyrics layout</string>
+    <string name="sonora_motion">Lyrics animation</string>
+    <string name="sonora_credit">Based on Mochy Music by realidkroo\nhttps://github.com/realidkroo/mochy-music</string>
+</resources>

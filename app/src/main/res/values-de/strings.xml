@@ -1,2136 +1,283 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Sonora</string>
-    <string name="playback_channel_name">Wird wiedergegeben</string>
-    <string name="download_channel_name">Downloads</string>
-    <string name="download_channel_description">Songs, die in deinem Musikordner gespeichert werden</string>
-    <string name="download_notification_title">Wird heruntergeladen</string>
-    <string name="download_notification_starting">Wird gestartet</string>
-    <string name="download_notification_queued">%1$s · %2$d weitere in Warteschlange</string>
-    <string name="upload_channel_name">Uploads</string>
-    <string name="upload_channel_description">Songs, die an deinen WebDAV-Server gesendet werden</string>
-    <string name="upload_notification_title">Wird hochgeladen</string>
-    <string name="upload_notification_queued">%1$s · %2$d weitere in der Warteschlange</string>
-    <plurals name="uploading_song_count">
-        <item quantity="one">%1$d Song wird hochgeladen</item>
-        <item quantity="other">%1$d Songs werden hochgeladen</item>
-    </plurals>
-    <string name="cancel">Abbrechen</string>
-    <string name="save">Speichern</string>
-    <string name="close">Schließen</string>
-    <string name="back">Zurück</string>
-    <string name="settings">Einstellungen</string>
-    <string name="search">Suchen</string>
-    <string name="clear_search">Suche löschen</string>
-    <string name="library">Bibliothek</string>
-    <string name="radio">Radio</string>
-    <string name="home">Start</string>
-    <string name="play">Wiedergabe</string>
-    <string name="explore">Entdecken</string>
-    <string name="listen_now">Jetzt hören</string>
-    <string name="downloads">Downloads</string>
-    <string name="downloaded_songs">Heruntergeladene Songs</string>
-    <string name="local_music">Lokale Musik</string>
-    <string name="audio_files_on_device">Audiodateien auf dem Gerät</string>
-    <string name="on_device">Auf dem Gerät</string>
-    <string name="playlists">Playlists</string>
-    <string name="new_playlist">Neue Playlist</string>
-    <string name="saved_to_youtube_music">In YouTube Music gespeichert</string>
-    <string name="sign_in">Anmelden</string>
-    <string name="sign_out">Abmelden</string>
-    <string name="signed_in">Angemeldet</string>
-    <string name="not_signed_in">Nicht angemeldet</string>
-    <string name="retry">Erneut versuchen</string>
-    <string name="shuffle">Zufallswiedergabe</string>
-    <string name="more">Mehr</string>
-    <string name="add_to_playlist">Zur Playlist hinzufügen</string>
-    <string name="add_to_library">Zur Bibliothek hinzufügen</string>
-    <string name="remove_from_library">Aus Bibliothek entfernen</string>
-    <string name="download_all">Alle herunterladen</string>
-    <string name="top_songs">Meistgehörte Songs</string>
-    <string name="suggested">Vorschläge</string>
-    <string name="song_count">%1$d Song</string>
-    <plurals name="song_count_plural">
-        <item quantity="one">%1$d Song</item>
-        <item quantity="other">%1$d Songs</item>
-    </plurals>
-    <plurals name="artist_count">
-        <item quantity="one">%1$d Künstler</item>
-        <item quantity="other">%1$d Künstler</item>
-    </plurals>
-    <plurals name="album_count">
-        <item quantity="one">%1$d Album</item>
-        <item quantity="other">%1$d Alben</item>
-    </plurals>
+    <string name="home">Startseite</string>
     <string name="songs">Songs</string>
-    <string name="episodes">Folgen</string>
     <string name="artists">Künstler</string>
     <string name="albums">Alben</string>
-    <string name="no_album_metadata">Keiner dieser Titel gibt an, zu welchem Album er gehört.</string>
-    <string name="search_empty">Durchsuche Millionen Songs auf YouTube Music.</string>
-    <string name="recent_searches">Letzte Suchanfragen</string>
-    <string name="clear">Löschen</string>
-    <string name="search_hint">Künstler, Songs, Songtexte und mehr</string>
-    <string name="recent_search_edit">„%1$s“ bearbeiten</string>
-    <string name="recent_search_remove">„%1$s“ aus letzten Suchanfragen entfernen</string>
-    <string name="storage_required_save">Speicherzugriff ist erforderlich, um Songs zu speichern</string>
-    <string name="storage_required_read">Speicherberechtigung ist erforderlich, um lokale Audiodateien zu lesen</string>
-    <string name="sharing_coming_soon">Teilen ist bald verfügbar</string>
-    <string name="already_downloaded">Bereits heruntergeladen</string>
-    <plurals name="downloading_song_count">
-        <item quantity="one">%1$d Song wird heruntergeladen</item>
-        <item quantity="other">%1$d Songs werden heruntergeladen</item>
+    <string name="playlists">Playlists</string>
+    <plurals name="n_selected">
+        <item quantity="one">%d ausgewählt</item>
+        <item quantity="other">%d ausgewählt</item>
     </plurals>
-    <string name="source">Quellen</string>
-    <string name="lossless_audio">Verlustfreies Audio</string>
-    <string name="prefer_lossless">Verlustfrei bevorzugen</string>
-    <string name="lossless_source_subtitle">FLAC und ALAC direkt von der Quelle</string>
-    <string name="overridden">Überschrieben</string>
-    <string name="add_module_source">Modulquelle hinzufügen</string>
-    <string name="remove_source">Diese Quelle entfernen</string>
-    <string name="test">Testen</string>
-    <string name="testing">Wird getestet…</string>
-    <string name="connected">Verbunden</string>
-    <string name="account_integrations">Konto &amp; Integrationen</string>
-    <string name="youtube_premium_audio">YouTube Premium-Audio</string>
-    <string name="youtube_premium_audio_subtitle">Ich habe Premium: das hochwertigere Opus mit ~256 kbps statt der üblichen 160 kbps streamen</string>
-    <string name="account_scrobbling">Konto &amp; Scrobbling</string>
-    <string name="rich_presence">Rich Presence</string>
-    <string name="scrobbling">Scrobbling</string>
-    <string name="now_playing">Wird wiedergegeben</string>
-    <string name="selected">Ausgewählt</string>
-    <string name="password">Passwort</string>
-    <string name="username">Benutzername</string>
-    <string name="login_failed">Anmeldung fehlgeschlagen</string>
-    <string name="song_cache_cleared">Song-Cache geleert</string>
-    <string name="image_cache_cleared">Bild-Cache geleert</string>
-    <string name="no_equalizer">Kein System-Equalizer auf diesem Gerät</string>
-    <string name="no_dolby_atmos">Kein Dolby-Atmos-Panel auf diesem Gerät</string>
-    <string name="dolby_atmos_open_failed">Dolby-Atmos-Einstellungen konnten nicht geöffnet werden</string>
-    <string name="update_available">Update verfügbar: v%1$s</string>
-    <string name="software_update">Softwareupdate</string>
-    <string name="update_available_body">Sonora %1$s steht zum Download bereit.</string>
-    <string name="update_downloading_body">Sonora %1$s wird heruntergeladen…</string>
-    <string name="update_ready_body">Sonora %1$s ist bereit zur Installation.</string>
-    <string name="update_failed_body">Sonora %1$s konnte nicht heruntergeladen werden.</string>
-    <string name="download_now">Jetzt herunterladen</string>
-    <string name="install_now">Jetzt installieren</string>
-    <string name="later">Später</string>
-    <string name="remind_me_later">Später erinnern</string>
-    <string name="try_again">Erneut versuchen</string>
-    <string name="open_releases_page">Release-Seite öffnen</string>
-    <string name="whats_new">Neuerungen</string>
-    <string name="log_copied">Protokoll kopiert · %1$d Zeilen</string>
-    <string name="sign_in_youtube_music">Bei YouTube Music anmelden</string>
-    <string name="sign_in_discord">Bei Discord anmelden</string>
-    <string name="personalized_recommendations">Erhalte personalisierte Empfehlungen</string>
-    <string name="play_next">Als Nächstes wiedergeben</string>
-    <string name="queue">Warteschlange</string>
-    <string name="source_setup_required">Tippen, um die Einrichtung abzuschließen</string>
-    <string name="source_unreachable">Momentan nicht erreichbar · %1$s</string>
-    <string name="checking">Wird geprüft…</string>
-    <string name="failed">Fehlgeschlagen</string>
-    <string name="widget_square_label">Wird wiedergegeben 2×2</string>
-    <string name="widget_wide_label">Wird wiedergegeben 4×2</string>
-    <string name="widget_square_description">Albumcover mit Wiedergabesteuerung, quadratisch.</string>
-    <string name="widget_wide_description">Albumcover mit Titel und Wiedergabesteuerung in voller Breite.</string>
-    <string name="widget_play">Wiedergabe</string>
-    <string name="widget_pause">Pause</string>
-    <string name="widget_next">Weiter</string>
-    <string name="widget_previous">Zurück</string>
-    <string name="widget_artwork">Albumcover</string>
-    <string name="widget_nothing_played">Noch nichts wiedergegeben</string>
-    <string name="widget_open_sonora">Sonora öffnen</string>
-    <string name="widget_preview_title">Songtitel</string>
-    <string name="widget_preview_artist">Künstler</string>
-    <string name="widget_pill_label">Wird wiedergegeben 4×1</string>
-    <string name="widget_pill_description">Titel mit „Gefällt mir“, Zufallswiedergabe und Wiedergabesteuerung in einer Zeile.</string>
-    <string name="widget_preview_pill">Songtitel - Künstler</string>
-    <string name="download_quality">Download-Qualität</string>
-    <string name="download_wifi_only">Nur über WLAN herunterladen</string>
-    <string name="spatial_audio">Räumliches Audio</string>
-    <string name="spatial_audio_subtitle">Verbreitert Stereo-Tracks für ein intensiveres Klangerlebnis</string>
-    <string name="spatial_audio_atmos_subtitle">Für diesen Titel pausiert – Dolby Atmos ist bereits räumlich</string>
-    <string name="animated_cover_cellular">Animiertes Cover bei mobilen Daten abspielen</string>
-    <string name="replay">Replay</string>
-    <string name="replay_subtitle">Deine meistgehörten Songs, Künstler, Alben und Genres</string>
-    <string name="work_out_genres">Genres ermitteln</string>
-    <string name="export_data">Daten exportieren</string>
-    <string name="export_data_subtitle">Einstellungen und Hörverlauf als eine JSON-Datei</string>
-    <string name="import_data">Daten importieren</string>
-    <string name="import_data_subtitle">Ersetzt die Einstellungen und den Verlauf auf diesem Gerät</string>
-    <string name="import_backup_title">Backup importieren?</string>
-    <string name="choose_file">Datei auswählen</string>
-    <string name="top_artists">Meistgehörte Künstler</string>
-    <string name="top_albums">Meistgehörte Alben</string>
-    <string name="top_genres">Meistgehörte Genres</string>
-    <string name="cancel_all">Alle abbrechen</string>
-    <string name="language">Sprache</string>
-    <string name="app_language">App-Sprache</string>
-    <string name="app_language_description">Wähle die von Sonora verwendete Sprache.</string>
-    <string name="english">Englisch</string>
-    <string name="spanish">Spanisch</string>
-    <string name="french">Französisch</string>
-    <string name="german">Deutsch</string>
-    <string name="polish">Polnisch</string>
-    <string name="portuguese">Portugiesisch</string>
-    <string name="indonesian">Indonesisch</string>
-    <string name="hindi">Hindi</string>
-    <string name="japanese">Japanisch</string>
-    <string name="russian">Russisch</string>
-    <string name="chinese">Chinesisch (vereinfacht)</string>
-    <string name="chinese_simplified">Chinesisch (vereinfacht)</string>
-    <string name="chinese_traditional">Chinesisch (traditionell)</string>
-    <string name="hebrew">Hebräisch</string>
-    <string name="italian">Italienisch</string>
-    <string name="turkish">Türkisch</string>
-    <string name="thai">Thailändisch</string>
-    <string name="korean">Koreanisch</string>
-    <string name="show_all">Alle anzeigen</string>
-    <string name="grid_view">Raster</string>
-    <string name="list_view">Liste</string>
-    <string name="switch_to_grid_view">Zur Rasteransicht wechseln</string>
-    <string name="switch_to_list_view">Zur Listenansicht wechseln</string>
-    <string name="audio_quality">Audioqualität</string>
-    <string name="playback">Wiedergabe</string>
-    <string name="appearance">Erscheinungsbild</string>
-    <string name="storage">Speicher</string>
-    <string name="your_data">Sichern und Wiederherstellen</string>
-    <string name="miscellaneous">Sonstiges</string>
-    <string name="lossless_hq_audio">Verlustfrei / HQ-Audio</string>
-    <string name="on_wifi">Bei WLAN</string>
-    <string name="on_mobile_data">Bei mobilen Daten</string>
-    <string name="in_use">In Verwendung</string>
-    <string name="blocking">Blockierend</string>
-    <string name="crossfade">Überblendung</string>
-    <string name="crossfade_subtitle">Blendet einen Track in den nächsten über</string>
-    <string name="automix">Automix</string>
-    <string name="automix_overview">Automix-Übersicht</string>
-    <string name="skip_silence">Stille überspringen</string>
-    <string name="skip_silence_subtitle">Kürzt Pausen länger als eine Sekunde</string>
-    <string name="skip_silence_float_subtitle">Bei 32-Bit-Float-Ausgabe nicht verfügbar</string>
-    <string name="equalizer">Equalizer</string>
-    <string name="equalizer_subtitle">Das Systempanel deines Geräts</string>
-    <string name="show_nerd_stats">Technische Details anzeigen</string>
-    <string name="show_nerd_stats_subtitle">Codec, Bitrate und Abtastrate im Player</string>
-    <string name="theme">Design</string>
-    <string name="reduce_animation">Animationen reduzieren</string>
-    <string name="reduce_animation_subtitle">Friert den Farbverlauf des Hauptplayers ein, statt ihn treiben zu lassen</string>
-    <string name="reduce_dynamic_blur">Dynamische Unschärfe reduzieren</string>
-    <string name="reduce_dynamic_blur_subtitle">Ersetzt Milchglas-Effekte durch einfarbige Flächen in der ganzen App</string>
-    <string name="disable_blend_effects">Mischeffekte deaktivieren</string>
-    <string name="disable_blend_effects_subtitle">Zeigt Player-Symbole, Text und dunkle Menüs in reinem Weiß, statt sie mit dem Cover einzufärben</string>
-    <string name="full_screen_cover_art">Vollbild-Cover</string>
-    <string name="animated_cover_art">Animiertes Cover</string>
-    <string name="synced_lyrics">Synchronisierte Songtexte</string>
-    <string name="synced_lyrics_subtitle">Hebt die Wörter im Player passend zum Gesang hervor</string>
-    <string name="lyrics_sources">Songtext-Quellen</string>
-    <string name="song_cache_limit">Song-Cache-Limit</string>
-    <string name="clear_song_cache">Song-Cache leeren</string>
-    <string name="clear_song_cache_subtitle">Gibt den von heruntergeladenem Audio belegten Speicher frei</string>
-    <string name="clear_image_cache">Bild-Cache leeren</string>
-    <string name="clear_image_cache_subtitle">Gibt den von Albumcovern belegten Speicher frei</string>
-    <string name="play_next_on_swipe">Beim Wischen als Nächstes wiedergeben</string>
-    <string name="dont_repeat_songs">Songs in aktueller Sitzung nicht wiederholen</string>
-    <string name="stop_music_on_close">Musik beim Schließen aus den letzten Apps stoppen</string>
-    <string name="stop_music_on_close_subtitle">Stoppt die Wiedergabe, wenn die App aus den letzten Apps entfernt wird</string>
-    <string name="hide_volume_bar">Lautstärkeleiste ausblenden</string>
-    <string name="hide_volume_bar_subtitle">Entfernt den Lautstärkeregler aus dem Hauptplayer</string>
-    <string name="hide_status_bar_in_player">Statusleiste im Player ausblenden</string>
-    <string name="hide_status_bar_in_player_subtitle">Blendet Uhr, Akku und Benachrichtigungssymbole aus, solange der Hauptplayer geöffnet ist</string>
-    <string name="hide_song_status">Songstatus ausblenden</string>
-    <string name="hide_song_status_subtitle">Blendet den Text „Wiedergabe aus“ bzw. „Abgespielt von“ im Player aus</string>
-    <string name="off">Aus</string>
-    <string name="low">Niedrig</string>
-    <string name="medium">Mittel</string>
-    <string name="high">Hoch</string>
-    <string name="standard">Standard</string>
-    <string name="lossless">Verlustfrei</string>
-    <string name="system">System</string>
-    <string name="light">Hell</string>
-    <string name="dark">Dunkel</string>
-    <string name="full_screen_cover_art_subtitle">Zieht das Cover bis an die Ränder des Players statt es quadratisch darzustellen</string>
-    <string name="full_screen_detail_cover">Vollbild-Album-/Playlist-Cover</string>
-    <string name="full_screen_detail_cover_subtitle">Zieht Album- und Playlist-Cover bis an die Ränder der Seite statt sie gerahmt darzustellen</string>
-    <string name="animated_cover_art_subtitle">Spielt das Endlosvideo ab, das manche Veröffentlichungen anstelle eines Standbilds mitbringen</string>
-    <string name="dont_repeat_songs_subtitle">Die automatische Wiedergabe schlägt in dieser Sitzung keinen bereits gespielten oder vorgeschlagenen Song erneut vor</string>
-    <string name="download_quality_subtitle">%1$s pro Track, unabhängig von der Verbindung</string>
-    <string name="filter_non_music_audio">Nicht-Musik-Audio filtern</string>
-    <string name="filter_non_music_audio_subtitle">Blendet Clips unter 30 Sekunden, WAV-Dateien, Sprachnotizen, Aufnahmen und Systemtöne aus</string>
-    <string name="performance">Leistung</string>
-    <string name="high_performance_mode">Hochleistungsmodus</string>
-    <string name="high_performance_subtitle">Verwendet vollständige Animationen und Unschärfe und fordert eine höhere Bildwiederholrate an</string>
-    <string name="high_performance_active">%1$d Hz angefordert. Android kann die Rate bei Bedarf verringern.</string>
-    <string name="beta">Beta</string>
-    <string name="refresh_rate">Bildwiederholrate</string>
-    <string name="high_performance_before_enabling">Vor der Aktivierung</string>
-    <string name="high_performance_battery_warning">Stelle zuerst den Akkuverbrauch von Sonora auf Uneingeschränkt. Höhere Bildwiederholraten verbrauchen mehr Akku, CPU und GPU und können dein Gerät erwärmen.</string>
-    <string name="open_battery_settings">Akku-Einstellungen öffnen</string>
-    <string name="enable_high_performance_title">Hochleistungsmodus aktivieren?</string>
-    <string name="enable_high_performance_confirmation">Aktiviere dies nur, wenn der Akkuverbrauch von Sonora auf Uneingeschränkt gesetzt ist. Android kann die Bildwiederholrate weiterhin einschränken, wenn das Gerät heiß ist oder der Akku schwach ist.</string>
-    <string name="enable">Aktivieren</string>
-    <string name="not_yet">Noch nicht</string>
-    <string name="activity">Aktivität</string>
-    <string name="activity_competing">Tritt an</string>
-    <string name="activity_dialog_message">Das Verb, das über der Karte angezeigt wird.</string>
-    <string name="activity_listening">Hört</string>
-    <string name="activity_name_message">Was nach dem Verb im Profil folgt. Leer lassen, um %1$s zu verwenden.</string>
-    <string name="activity_playing">Spielt</string>
-    <string name="activity_watching">Sieht zu</string>
-    <string name="add_to_queue">Zur Warteschlange hinzufügen</string>
-    <string name="after_this_song">Nach diesem Song</string>
-    <string name="always_on">Immer an</string>
-    <string name="api_token">API-Token</string>
-    <string name="audio_quality_connection">Bei %1$s</string>
-    <string name="back_in_future_version">Kommt in einer zukünftigen Version zurück</string>
-    <string name="buttons">Schaltflächen</string>
-    <string name="clear_name">Namen löschen</string>
-    <string name="connect_account_first">Verbinde zuerst ein Konto</string>
-    <string name="connected_presence_off">Verbunden, Presence aus</string>
-    <string name="copy_log">Protokoll kopieren</string>
-    <string name="couldnt_find">%1$s konnte nicht gefunden werden</string>
-    <string name="couldnt_open_link">Dieser Link konnte nicht geöffnet werden</string>
-    <string name="create_playlist">Playlist erstellen</string>
-    <string name="customize_card">Karte anpassen</string>
-    <string name="customize_card_subtitle">Status, Text und beide Schaltflächen</string>
-    <string name="delete">Löschen</string>
-    <string name="disconnect">Trennen</string>
-    <string name="discord">Discord</string>
-    <string name="discord_account">Discord-Konto</string>
-    <string name="discord_button_variables">{song_name}, {artist_name} und {album_name} werden durch den aktuellen Titel ersetzt.</string>
-    <string name="discord_buttons_footer">{song_name}, {artist_name} und {album_name} werden durch den Titel ersetzt. Die erste Schaltfläche öffnet den Song in YouTube Music, die zweite öffnet dieses Projekt.</string>
-    <string name="discord_presence_footer">Die Karte wird aktualisiert, wenn sich Titel, Position oder Wiedergabestatus ändern. Sie wird geleert, sobald die Wiedergabe stoppt.</string>
-    <string name="discord_show_audio_quality">Audioqualität anzeigen</string>
-    <string name="discord_show_audio_quality_subtitle">Hi-Res-, Lossless- und Dolby-Angaben auf der Statuskarte</string>
-    <string name="discord_sign_in_footer">Die Anmeldung öffnet Discords Login-Seite. Es wird nichts in Sonora eingegeben.</string>
-    <string name="discord_token">Discord-Token</string>
-    <string name="discord_token_description">Füge deinen Discord-Konto-Token ein. Er bleibt verschlüsselt auf diesem Gerät gespeichert und wird nur an Discord gesendet.</string>
-    <string name="discord_token_rejected">Discord hat diesen Token abgelehnt.</string>
-    <string name="discord_token_warning">Discord bietet keine API, mit der Apps deine Presence festlegen können. Diese Funktion meldet sich daher als dein Konto an und nutzt Discords Protokoll. Dein Token bleibt verschlüsselt auf diesem Gerät gespeichert und wird nur an Discord gesendet. Er gewährt Zugriff auf dein gesamtes Konto, und Kontoautomatisierung verstößt gegen Discords Nutzungsbedingungen. Verwende ihn nur, wenn du dieses Risiko akzeptierst.</string>
-    <string name="dislike">Nicht gefällt mir</string>
-    <string name="done">Fertig</string>
-    <string name="download">Herunterladen</string>
-    <string name="download_quality_dialog_subtitle">Für Dateien, die auf diesem Gerät gespeichert werden</string>
-    <string name="downloaded">Heruntergeladen</string>
-    <string name="drag_to_reorder">Ziehen, um die Reihenfolge zu ändern</string>
-    <string name="enabled">Aktiviert</string>
-    <string name="enter_token_instead">Stattdessen einen Token eingeben</string>
-    <string name="enter_token_instead_subtitle">Nutze dies, wenn die Anmeldeseite nicht lädt</string>
-    <string name="enter_token_to_enable">Token eingeben, um zu aktivieren</string>
-    <string name="first_button">Erste Schaltfläche</string>
-    <string name="got_it">Verstanden</string>
-    <string name="pause">Pause</string>
-    <string name="shuffle_on">Zufallswiedergabe an</string>
-    <string name="shuffle_off">Zufallswiedergabe aus</string>
-    <string name="mono">Mono</string>
-    <string name="stereo">Stereo</string>
-    <string name="history">Verlauf</string>
-    <string name="sources">Quellen</string>
-    <string name="wifi">WLAN</string>
-    <string name="mobile_data">Mobile Daten</string>
-    <string name="couldnt_load_tracks">Diese Titel konnten nicht geladen werden</string>
-    <string name="wifi_only_download_refusal">Downloads sind auf WLAN beschränkt. Schalte das in den Einstellungen aus, um mobile Daten zu nutzen.</string>
-    <string name="pinned_playlist_limit">Es können nur %1$d Playlists angeheftet werden</string>
-    <string name="downloaded_playlist">Heruntergeladene Playlist</string>
-    <string name="library_sign_in_description">Melde dich mit deinem Google-Konto an, um deine gelikten Songs, Playlists und den YouTube-Music-Verlauf zu sehen.</string>
-    <string name="downloads_progress">Downloads · %1$d%%</string>
-    <string name="downloads_finished">Downloads · fertig</string>
-    <string name="downloading_progress">Wird heruntergeladen · %1$d%%</string>
-    <string name="starting">Wird gestartet</string>
-    <string name="saved_to_sonora_folder">In Music/Sonora gespeichert</string>
-    <string name="nothing_downloading">Nichts wird heruntergeladen</string>
-    <string name="nothing_to_explore">Gerade nichts zu entdecken</string>
-    <string name="no_youtube_music_results">Keine Ergebnisse von YouTube Music</string>
-    <string name="library_empty">Noch nichts in deiner Bibliothek</string>
-    <string name="history_sign_in_required">Melde dich an, um zu sehen, was du gehört hast</string>
-    <string name="history_empty">Noch nichts gespielt</string>
-    <string name="no_results">Keine Ergebnisse</string>
-    <string name="downloaded_playlist_empty">Von dieser Playlist ist nichts mehr auf diesem Gerät vorhanden</string>
-    <string name="no_local_audio_found">Keine Audiodateien auf diesem Gerät gefunden</string>
-    <string name="no_internet_connection">Keine Internetverbindung</string>
-    <string name="youtube_request_rejected">YouTube Music hat die Anfrage abgelehnt. Versuche, dich erneut anzumelden.</string>
-    <string name="something_went_wrong">Etwas ist schiefgelaufen</string>
-    <string name="unknown_artist">Unbekannter Künstler</string>
-    <plurals name="downloads_failed_count">
-        <item quantity="one">Downloads · %1$d fehlgeschlagen</item>
-        <item quantity="other">Downloads · %1$d fehlgeschlagen</item>
-    </plurals>
-    <plurals name="download_waiting_count">
-        <item quantity="one">%1$d wartend</item>
-        <item quantity="other">%1$d wartend</item>
-    </plurals>
-    <plurals name="download_done_count">
-        <item quantity="one">%1$d fertig</item>
-        <item quantity="other">%1$d fertig</item>
-    </plurals>
-    <plurals name="download_failed_count">
-        <item quantity="one">%1$d fehlgeschlagen</item>
-        <item quantity="other">%1$d fehlgeschlagen</item>
-    </plurals>
-    <plurals name="all_songs_downloaded">
-        <item quantity="one">Alle %1$d Song heruntergeladen</item>
-        <item quantity="other">Alle %1$d Songs heruntergeladen</item>
-    </plurals>
-    <string name="your_playlists">Deine Playlists</string>
-    <string name="who_can_see_it">Wer es sehen kann</string>
-    <string name="about_artist">Über den Künstler</string>
-    <string name="about_album">Über das Album</string>
-    <string name="nothing_matches">Hier passt nichts zu „%1$s“</string>
-    <string name="close_search">Suche schließen</string>
-    <string name="less">Weniger</string>
-    <string name="song_count_with_minutes">%1$s, %2$d Minuten</string>
-    <string name="song_count_with_duration">%1$s, %2$s</string>
-    <string name="song_count_with_hours_minutes">%1$s, %2$s %3$d Minuten</string>
-    <plurals name="hour_count">
-        <item quantity="one">%1$d Stunde</item>
-        <item quantity="other">%1$d Stunden</item>
-    </plurals>
-    <plurals name="songs_will_play_next">
-        <item quantity="one">%1$d Song wird als Nächstes gespielt</item>
-        <item quantity="other">%1$d Songs werden als Nächstes gespielt</item>
-    </plurals>
-    <plurals name="songs_added_to_queue">
-        <item quantity="one">%1$d Song zur Warteschlange hinzugefügt</item>
-        <item quantity="other">%1$d Songs zur Warteschlange hinzugefügt</item>
-    </plurals>
-    <plurals name="log_copied_line_count">
-        <item quantity="one">Protokoll kopiert · %1$d Zeile</item>
-        <item quantity="other">Protokoll kopiert · %1$d Zeilen</item>
-    </plurals>
-    <string name="integrate_spotify_canvas">Spotify Canvas einrichten</string>
-    <string name="lastfm_login">Last.fm-Anmeldung</string>
-    <string name="lastfm_login_description">Melde dich mit deinem Last.fm-Konto an, um Scrobbling zu aktivieren.</string>
-    <string name="lastfm_now_playing_subtitle">Aktualisiert Last.fm mit dem, was du gerade hörst</string>
-    <string name="lead_with_song">Mit dem Song beginnen</string>
-    <string name="lead_with_song_subtitle">Setzt den Titel statt des Künstlers in die fett gedruckte Zeile</string>
-    <string name="like">Gefällt mir</string>
-    <string name="listenbrainz_token">ListenBrainz-Token</string>
-    <string name="listenbrainz_token_description">Füge deinen ListenBrainz-Benutzer-Token ein, um Scrobbling zu aktivieren.</string>
-    <string name="listening_history">Hörverlauf</string>
-    <string name="lyrics_sources_order">Die Quellen werden in dieser Reihenfolge ausprobiert. Ziehe, um sie neu anzuordnen. Die erste Quelle mit Songtexten gewinnt, sofern nicht Silben-Songtexte priorisiert werden.</string>
-    <string name="max_delay">Maximale Verzögerung</string>
-    <string name="max_delay_subtitle">Maximale Scrobble-Verzögerung in Sekunden</string>
-    <string name="min_song_duration">Mindestdauer des Songs</string>
-    <string name="min_song_duration_subtitle">Kürzere Songs werden nicht gescrobbelt</string>
-    <string name="monthly_listeners">%1$s monatliche Hörer</string>
-    <string name="name">Name</string>
-    <string name="no_playlists_yet">Noch keine Playlists. Nutze die Zeile oben, um eine zu erstellen.</string>
-    <string name="no_tracks_here">Keine Titel hier</string>
-    <string name="not_connected">Nicht verbunden</string>
-    <string name="one_hour">1 Stunde</string>
-    <string name="open_album">Album öffnen</string>
-    <string name="open_artist">Künstler öffnen</string>
-    <string name="pause_after_a_while">Wiedergabe nach einer Weile pausieren</string>
-    <string name="pause_after_song">Pausiert, wenn dieser Song endet</string>
-    <string name="pause_countdown">%1$s bis die Wiedergabe pausiert</string>
-    <string name="play_to_preview">Spiele etwas ab, um die Vorschau zu füllen.</string>
-    <string name="playlist_name">Playlist-Name</string>
-    <string name="presence">Presence</string>
-    <string name="preview">Vorschau</string>
-    <string name="prioritize_syllable_lyrics">Silben-Songtexte priorisieren</string>
-    <string name="prioritize_syllable_lyrics_subtitle">Sucht über einen zeilensynchronen Treffer hinaus nach wortgenauen Songtexten weiter</string>
-    <string name="quality_hourly">%1$s · %2$s</string>
-    <string name="quality_per_track">%1$s · %2$s pro Track</string>
-    <string name="queued">In Warteschlange</string>
-    <string name="remove">Entfernen</string>
-    <string name="remove_from_liked">Aus „Gefällt mir“-Musik entfernen</string>
-    <string name="remove_from_playlist">Aus dieser Playlist entfernen</string>
-    <string name="rename_playlist">Playlist umbenennen</string>
-    <string name="reorder_songs">Titel neu anordnen</string>
-    <string name="reorder_failed">Neue Reihenfolge konnte nicht gespeichert werden</string>
-    <string name="playlist_reordered">Reihenfolge der Playlist gespeichert</string>
-    <string name="save_order">Speichern</string>
-    <string name="reset_to_default">Auf Standard zurücksetzen</string>
-    <string name="resonance">Resonance</string>
-    <string name="resonance_login">Resonance</string>
-    <string name="resonance_login_description">Gib deinen Resonance-Server, deinen Benutzernamen und deinen API-Schlüssel ein, um Scrobbling zu aktivieren. Nichts ist vorausgefüllt — erstelle den API-Schlüssel zuerst auf deinem Server und tippe dann alles ein.</string>
-    <string name="resonance_server">Server</string>
-    <string name="resonance_server_hint">https://resonance.env.pm</string>
-    <string name="resonance_api_key">API-Schlüssel</string>
-    <string name="resonance_enter_details">Gib Server und API-Schlüssel ein</string>
-    <string name="resonance_invalid">Dieser Server, Benutzername oder API-Schlüssel wurde abgelehnt. Prüfe alle Angaben und versuche es erneut.</string>
-    <string name="resonance_https_required">Verwende eine https://-Adresse. Android blockiert unverschlüsselte http://-Verbindungen.</string>
-    <string name="resonance_threshold">Scrobble-Schwelle</string>
-    <string name="resonance_threshold_subtitle">Scrobbeln, sobald so viel des Titels gespielt wurde</string>
-    <string name="rich_presence_footer">Zeige, was du gerade hörst, auf deinem Discord-Profil.</string>
-    <string name="save_name">Namen speichern</string>
-    <string name="saved_to_downloads">In Downloads gespeichert</string>
-    <string name="saved_to_youtube_music_account">In deinem YouTube-Music-Konto gespeichert</string>
-    <string name="scrobble_delay">Scrobble-Verzögerung</string>
-    <string name="scrobble_delay_subtitle">Wie weit in einen Song hinein gescrobbelt wird</string>
-    <string name="scrobble_timing">Scrobble-Zeitpunkt</string>
-    <string name="scrobble_tracks">Titel scrobbeln</string>
-    <string name="scrobble_tracks_subtitle">Zeichnet Wiedergaben in deiner Last.fm-Timeline auf</string>
-    <string name="scrobbling_footer">Scrobble deine Wiedergaben zu Last.fm, ListenBrainz und Resonance.</string>
-    <string name="scrobbling_paused_footer">Last.fm und ListenBrainz sind für diese Version pausiert und kehren später zurück. Bestehende Verbindungen bleiben gespeichert.</string>
-    <string name="search_this_folder">Diesen Ordner durchsuchen</string>
-    <string name="search_this_list">Diese Liste durchsuchen</string>
-    <string name="second_button">Zweite Schaltfläche</string>
-    <string name="share">Teilen</string>
-    <string name="sharing_as">Teilen als @%1$s</string>
-    <string name="sharing_listens">Deine Wiedergaben werden geteilt</string>
-    <string name="show_what_playing">Zeigen, was ich gerade höre</string>
-    <string name="signed_in_as">Angemeldet als %1$s</string>
-    <string name="signing_in">Wird angemeldet…</string>
-    <string name="sleep_timer">Sleep-Timer</string>
-    <string name="sleep_timer_custom">Benutzerdefiniert</string>
-    <string name="start_sleep_timer">Timer starten</string>
-    <string name="sources_no_lossless">Keine aktivierte Quelle kann verlustfreies Audio liefern. Füge ein eigenes Modul hinzu, um verfügbare verlustfreie Dateien ohne Transkodierung abzuspielen.</string>
-    <string name="sources_order_footer">Wenn eine Quelle einen Titel nicht hat oder nicht erreichbar ist, versucht Sonora die nächste. Quellen über YouTube können dessen Aufnahme ersetzen, wenn sie eine bessere Version liefern.</string>
-    <string name="sources_order_header">Quellen, in dieser Reihenfolge versucht</string>
-    <string name="sources_quality_capped">Diese Verbindung ist unter Hohe Qualität eingestellt, daher werden Streams transkodiert, um dieses Limit einzuhalten. Downloads sind davon nicht betroffen.</string>
-    <string name="jiosaavn_mismatch_warning">Kann die falsche Version eines Songs erwischen. Aktivieren auf eigene Gefahr.</string>
-    <string name="enable_jiosaavn">JioSaavn aktivieren?</string>
-    <string name="enable_anyway">Trotzdem aktivieren</string>
-    <string name="sources_subtitle">Woher Audio stammt und in welcher Reihenfolge</string>
-    <string name="source_matching">Quellenabgleich</string>
-    <string name="upgrade_length_slack">Toleranz der Titellänge</string>
-    <string name="upgrade_length_slack_subtitle">Maximal erlaubte Längenabweichung für einen Ersatz-Stream</string>
-    <string name="upgrade_length_slack_footer">Eine größere Toleranz akzeptiert mehr Treffer aus Quellen, eine kleinere ist strenger. Standard sind %1$d Sekunden.</string>
-    <string name="seconds_short">%1$d s</string>
-    <string name="spdc_token">sp_dc-Token</string>
-    <string name="spotify_canvas_setup">Spotify einrichten</string>
-    <string name="spotify_canvas_setup_description">Um Spotify Canvas zu nutzen, gib dein Spotify-sp_dc-Cookie an.</string>
-    <string name="spotify_canvas_setup_steps">1. Melde dich in einem Browser bei open.spotify.com an.\n2. Öffne die Entwicklertools, dann Anwendung und Cookies.\n3. Kopiere den Wert des sp_dc-Cookies.\n4. Füge ihn unten ein.</string>
-    <string name="spotify_canvas_auto_hide">Player-Steuerung automatisch ausblenden</string>
-    <string name="spotify_canvas_auto_hide_subtitle">Klappt den halben Player nach 5 Sekunden ein, während Spotify Canvas läuft</string>
-    <string name="prioritize_spotify_canvas">Spotify Canvas bevorzugen</string>
-    <string name="prioritize_spotify_canvas_subtitle">Spotify vor Apple Music und anderen Anbietern animierter Cover versuchen</string>
-    <string name="status">Status</string>
-    <string name="status_dialog_message">Was dein Konto anzeigt, während Presence aktiv ist.</string>
-    <string name="status_dnd">Nicht stören</string>
-    <string name="status_dnd_detail">Roter Strich. Unterdrückt außerdem Benachrichtigungen.</string>
-    <string name="status_idle">Abwesend</string>
-    <string name="status_idle_detail">Bernsteinfarbener Halbmond, angezeigt als abwesend</string>
-    <string name="status_online">Online</string>
-    <string name="status_online_detail">Grüner Punkt</string>
-    <string name="subscribers">%1$s Abonnenten</string>
-    <string name="tap_to_connect">Tippen, um zu verbinden</string>
-    <string name="tap_to_sign_in">Tippen, um sich anzumelden</string>
-    <string name="tap_to_sign_in_discord">Tippen, um sich mit Discord anzumelden</string>
-    <string name="token">Token</string>
-    <string name="turn_off_timer">Timer ausschalten</string>
-    <string name="undo_dislike">„Nicht gefällt mir“ rückgängig machen</string>
-    <string name="verb_competing">Tritt an in</string>
-    <string name="verb_listening">Hört</string>
-    <string name="verb_playing">Spielt</string>
-    <string name="verb_watching">Sieht zu</string>
-    <plurals name="minute_count">
-        <item quantity="one">%1$d Minute</item>
-        <item quantity="other">%1$d Minuten</item>
-    </plurals>
-    <string name="biggest_day_note">Dein größter Tag war %1$s mit %2$s Hörzeit.</string>
-    <string name="close_replay">Replay schließen</string>
-    <string name="couldnt_draw_picture">Das Bild konnte nicht erstellt werden</string>
-    <string name="default_replay_holder">Sonora-Hörer</string>
-    <string name="different_albums">Verschiedene Alben</string>
-    <string name="genres_pending">Genres erscheinen, sobald dein Hörverlauf wächst</string>
-    <string name="hour_am">%1$d Uhr vorm.</string>
-    <string name="hour_pm">%1$d Uhr nachm.</string>
-    <string name="hours_minutes_short">%1$dh %2$dm</string>
-    <string name="listen_most_around">Du hörst am meisten gegen %1$s.</string>
-    <string name="lyrics_share_title">Songtext teilen</string>
-    <string name="lyrics_share_description">Die Zeilen, die du ausgewählt hast, auf einer Karte mit dem Cover.</string>
-    <string name="lyrics_share_story">In Story umwandeln</string>
-    <string name="lyrics_share_story_revert">In Karte umwandeln</string>
-    <string name="lyrics_share_canvas">Canvas</string>
-    <string name="lyrics_share_video">Video</string>
-    <string name="lyrics_share_image">Bild</string>
-    <string name="lyrics_share_saving">Wird gespeichert…</string>
-    <string name="lyrics_share_gradient">Verlauf</string>
-    <string name="lyrics_share_show_logo">Sonora-Logo anzeigen</string>
-    <string name="listening_shape">Dein Hörmuster</string>
-    <string name="member_since">Mitglied seit</string>
-    <string name="member_since_value">Mitglied seit %1$s</string>
-    <string name="midday">mittags</string>
-    <string name="midnight">Mitternacht</string>
-    <string name="minutes">Minuten</string>
-    <string name="minutes_grouped_short">%1$s Min.</string>
-    <string name="minutes_listened">Gehörte Minuten</string>
-    <string name="minutes_short">%1$d Min.</string>
-    <string name="not_enough_listening">Noch nicht genug gehört</string>
-    <string name="not_enough_this_month">Höre diesen Monat noch ein paar Songs mehr, um dein Replay freizuschalten.</string>
-    <string name="pinned">Angeheftet</string>
-    <string name="replay_across"> über </string>
-    <string name="replay_album_end"> deine Aufmerksamkeit gefesselt.</string>
-    <string name="replay_album_focus">Ein Album</string>
-    <string name="replay_album_start">Diesmal hat </string>
-    <string name="replay_artist_end"> zurück.</string>
-    <string name="replay_artist_focus">Ein Künstler</string>
-    <string name="replay_artist_start">Den ganzen Monat kehrtest du immer wieder zu </string>
-    <string name="replay_empty_description">Höre etwas mehr, und Sonora verwandelt deinen Verlauf in ein Replay.</string>
-    <string name="replay_genre_end"> deinen Sound.</string>
-    <string name="replay_genre_focus">Deine Genres</string>
-    <string name="replay_genre_start">Zusammen prägten </string>
-    <string name="replay_habits_middle"> aus </string>
-    <string name="replay_habits_start">Du hast </string>
-    <string name="replay_hours_across">%1$s Stunden</string>
-    <string name="replay_intro_end"> ist bereit.</string>
-    <string name="replay_intro_start">Dein </string>
-    <string name="replay_minutes_end"> mit Musik verbracht.</string>
-    <string name="replay_minutes_start">Du hast </string>
-    <string name="replay_minutes_value">%1$s</string>
-    <plurals name="replay_minutes_unit">
-        <item quantity="one">%1$s Minute</item>
-        <item quantity="other">%1$s Minuten</item>
-    </plurals>
-    <string name="replay_mostly_around">, meist gegen %1$s.</string>
-    <string name="replay_private_counting">Privat aus deinem Hörverlauf auf diesem Gerät erstellt</string>
-    <string name="replay_share_card_description">Eine übersichtliche Karte mit deinen wichtigsten Höhepunkten.</string>
-    <string name="replay_share_summary_description">Ein vollständiges Bild mit Songs, Künstlern, Alben, Genres und Gewohnheiten.</string>
-    <string name="replay_songs_end"> deinen Monat.</string>
-    <string name="replay_songs_start">Insgesamt füllten </string>
-    <string name="replay_summary_start">Dein Hörverhalten hatte </string>
-    <string name="saved">Gespeichert</string>
-    <string name="saved_bang">Gespeichert!</string>
-    <string name="share_my_replay">Mein Replay teilen</string>
-    <string name="share_your_lyrics">Textkarte senden</string>
-    <string name="share_your_replay">Dein Replay teilen</string>
-    <string name="tap_share_for_picture">Tippe auf Teilen, um ein Bild zu erstellen</string>
-    <string name="top_album">Top-Album</string>
-    <string name="top_artist">Top-Künstler</string>
-    <string name="top_genre">Top-Genre</string>
-    <string name="top_song">Top-Song</string>
-    <string name="when_you_listen_the_most">Wann du am meisten hörst</string>
-    <string name="your_biggest_day">Dein größter Tag: %1$s</string>
-    <string name="your_listening_experience">Dein Hörerlebnis</string>
-    <string name="your_lyrics_card">Deine Textkarte</string>
-    <string name="your_replay">Dein Replay</string>
-    <plurals name="replay_artist_count">
-        <item quantity="one">%1$s Künstler</item>
-        <item quantity="other">%1$s Künstler</item>
-    </plurals>
-    <plurals name="replay_play_count">
-        <item quantity="one">%1$s Wiedergabe</item>
-        <item quantity="other">%1$s Wiedergaben</item>
-    </plurals>
-    <plurals name="replay_song_count">
-        <item quantity="one">%1$s Song</item>
-        <item quantity="other">%1$s Songs</item>
-    </plurals>
-    <string name="all_audio_folders">Alle Audioordner</string>
-    <string name="local_music_folder">Lokaler Musikordner</string>
-    <string name="sort_music">Musik sortieren</string>
-    <string name="sort_title_ascending">Alphabetisch (A bis Z)</string>
-    <string name="sort_title_descending">Alphabetisch (Z bis A)</string>
-    <string name="sort_date_added">Hinzugefügt (neueste zuerst)</string>
-    <string name="sort_date_modified">Geändert (neueste zuerst)</string>
-    <string name="use_all_audio_folders">Alle Audioordner verwenden</string>
-    <string name="use_all_audio_folders_subtitle">Entfernt die Ordnerbegrenzung und durchsucht Musik auf dem gesamten Gerät</string>
-    <string name="album">Album</string>
-    <string name="artist">Künstler</string>
-    <string name="webdav">WebDAV</string>
-    <string name="webdav_subtitle">Musik auf deinem Server</string>
-    <string name="webdav_not_configured">Verbinde unter „Quellen“ einen Server</string>
-    <string name="webdav_empty">Keine Audiodateien auf dem WebDAV-Server gefunden. Prüfe die URL in den Einstellungen.</string>
-    <string name="webdav_description">Verbinde Sonora mit einem WebDAV-Musikordner – deinem Nextcloud-Musikverzeichnis oder einem beliebigen WebDAV-Server.</string>
-    <string name="webdav_server_url">Server-URL</string>
-    <string name="webdav_server_url_hint">https://cloud.example.com/remote.php/dav/files/user/Music</string>
-    <string name="webdav_disconnect">Trennen</string>
-    <string name="webdav_test_failed">Nicht erreichbar: %1$s</string>
-    <string name="upload_to_webdav">Auf WebDAV hochladen</string>
-    <string name="webdav_conflict_title">„%1$s“ ist bereits auf dem Server</string>
-    <string name="webdav_conflict_message">Überschreiben oder beide Kopien behalten?</string>
-    <string name="webdav_overwrite">Überschreiben</string>
-    <string name="webdav_keep_both">Beide behalten</string>
-    <string name="webdav_skip">Überspringen</string>
-    <string name="webdav_apply_to_all">Auf alle anwenden</string>
-    <string name="webdav_upload_summary">%1$d hochgeladen · %2$d übersprungen · %3$d fehlgeschlagen</string>
-    <string name="smb">SMB</string>
-    <string name="smb_subtitle">Musik auf einer Dateifreigabe</string>
-    <string name="smb_not_configured">Verbinde unter „Quellen“ eine Freigabe</string>
-    <string name="smb_empty">Keine Audiodateien auf der SMB-Freigabe gefunden. Prüfe den Server unter „Quellen“.</string>
-    <string name="smb_description">Verbinde Sonora mit einem freigegebenen Musikordner – einem NAS oder einer Windows-Freigabe per SMB.</string>
-    <string name="smb_server_hint">nas.local or 192.168.1.10:4445</string>
-    <string name="smb_share_hint">Freigabename, z. B. Music</string>
-    <string name="smb_folder_hint">Ordner (optional)</string>
-    <string name="smb_disconnect">Trennen</string>
-    <string name="smb_test_failed">Nicht erreichbar: %1$s</string>
-    <string name="playlist">Playlist</string>
-    <string name="open">Öffnen</string>
-    <string name="open_playlist">Playlist öffnen</string>
-    <string name="pin">Anheften</string>
-    <string name="unpin">Lösen</string>
-    <string name="rename">Umbenennen</string>
-    <string name="downloading">Wird heruntergeladen</string>
-    <string name="delete_playlist">Playlist löschen</string>
-    <string name="delete_download">Download löschen</string>
-    <string name="delete_playlist_confirmation">„%1$s“ löschen? Erneut tippen, um zu bestätigen.</string>
-    <string name="delete_download_confirmation">„%1$s“ von diesem Gerät entfernen? Erneut tippen, um zu bestätigen.</string>
-    <string name="running">Läuft</string>
-    <string name="version_alignment_status">%1$s · %2$s</string>
-    <string name="version_cut_not_fetched">nicht geladen</string>
-    <string name="version_cut_fetching">wird geladen</string>
-    <string name="version_cut_measuring">wird analysiert</string>
-    <string name="version_cut_aligned">ausgerichtet</string>
-    <string name="automix_enabled_subtitle">Timing und Überblendung jedes Übergangs werden direkt aus den Titeln bestimmt. Schalte dies aus, wenn das Telefon heiß wird oder die Wiedergabe stockt.</string>
-    <string name="automix_disabled_subtitle">Timing und Überblendung von Übergängen erfolgen automatisch, ohne Regler. Die Leistung kann auf langsameren Geräten variieren.</string>
-    <string name="automix_models_downloading">Modelle werden geladen (%1$d MB) … %2$d %%. Bis dahin werden Songs normal überblendet.</string>
-    <string name="automix_model">Automix- und Karaoke-Modelle</string>
-    <string name="automix_model_missing">Nicht alles heruntergeladen. Automix und Karaoke laden, was sie brauchen, wenn du sie einschaltest – oder lade jetzt alles herunter.</string>
-    <string name="automix_model_download">Herunterladen (%1$d MB)</string>
-    <string name="automix_model_ready">Heruntergeladen, belegt %1$d MB auf diesem Gerät.</string>
-    <string name="automix_models_failed">Die Modelle konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.</string>
-    <string name="automix_model_delete_title">Automix- und Karaoke-Modelle löschen?</string>
-    <string name="automix_model_delete_warning">Dadurch werden %1$d MB frei und Automix und Karaoke ausgeschaltet. Beim erneuten Einschalten wird das Benötigte wieder geladen.</string>
-    <string name="advanced_automix">Erweiterter Automix</string>
-    <string name="advanced_automix_subtitle">Mischt wie ein DJ: hält die Beats synchron, setzt jeden Übergang auf den Beat und schneidet zwischen Songs, die nicht zusammenpassen. Keine zusätzliche Verarbeitung.</string>
-    <string name="no_lyrics_sources_enabled">Keine. Songtexte werden nicht abgerufen.</string>
-    <string name="song_cache_large_subtitle">Behält bis zu %1$s heruntergeladenes Audio auf dem Speicher. Das kann einen spürbaren Teil deines freien Speicherplatzes beanspruchen.</string>
-    <string name="song_cache_limit_subtitle">Behält heruntergeladenes Audio auf dem Speicher für sofortiges Springen und Wiederholen</string>
-    <string name="replay_genres_enabled_subtitle">Fragt Last.fm nach den Genres eines Künstlers. Nur der Künstlername wird gesendet.</string>
-    <string name="replay_genres_disabled_subtitle">Das Replay-Genre-Diagramm bleibt ausgeblendet, solange dies deaktiviert ist</string>
-    <string name="swipe_plays_next">Ein gewischter Song wird als Nächstes gespielt</string>
-    <string name="swipe_adds_to_queue">Wenn deaktiviert, fügt Wischen den Song ans Ende der Warteschlange hinzu</string>
-    <string name="import_backup_warning">Dies ersetzt die Einstellungen und den Hörverlauf dieses Geräts durch den Inhalt der Datei. Exportiere zuerst die aktuellen Daten, wenn du sie behalten möchtest.</string>
-    <string name="youtube_music_account">YouTube-Music-Konto</string>
-    <string name="tap_to_sign_in_google">Tippen, um sich mit Google anzumelden</string>
-    <string name="export_succeeded">Einstellungen und %1$s exportiert</string>
-    <string name="export_failed">Export fehlgeschlagen: %1$s</string>
-    <string name="import_succeeded">%1$s von v%2$s importiert</string>
-    <string name="import_failed">Import fehlgeschlagen: %1$s</string>
-    <string name="unknown_error">unbekannter Fehler</string>
-    <string name="no_listening_history">kein Hörverlauf</string>
-    <plurals name="listening_month_count">
-        <item quantity="one">%1$d Monat Hörverlauf</item>
-        <item quantity="other">%1$d Monate Hörverlauf</item>
-    </plurals>
-    <string name="no_local_albums">Hier gehört noch nichts zu einem Album oder einer Playlist. Lade ein vollständiges Album oder eine Playlist herunter, dann erscheint es hier.</string>
-    <string name="play_your_replay">Dein Replay abspielen</string>
-    <string name="counted_on_device_with_sonora">Auf diesem Gerät mit Sonora gezählt</string>
-    <string name="this_month">Dieser Monat</string>
-    <string name="this_year">Dieses Jahr</string>
-    <string name="all_time">Gesamt</string>
-
-    <!-- Listen together -->
-    <string name="listen_together">Gemeinsam hören</string>
-    <string name="listen_together_subtitle">Teile einen Code und hört dieselbe Musik, synchron</string>
-    <string name="listen_together_in_party">In einer Party · %1$s</string>
-    <string name="listen_together_sign_in_footer">Gemeinsames Hören braucht ein Konto, damit jeder in der Party sieht, wer sonst dabei ist.</string>
-    <string name="listen_together_server">Party-Server</string>
-    <string name="listen_together_server_online">Online · %1$d ms</string>
-    <string name="listen_together_server_online_fallback">Online (Standard-Fallback) · %1$d ms</string>
-    <string name="listen_together_server_offline">Momentan nicht erreichbar</string>
-    <string name="listen_together_server_checking">Wird geprüft…</string>
-    <string name="listen_together_server_unknown">Zum Prüfen tippen</string>
-    <string name="listen_together_custom_server">Eigenen Server nutzen</string>
-    <string name="listen_together_custom_server_footer">Leer lassen, um den eingebauten Server zu nutzen. Wenn du eine eigene Kopie betreibst, müssen alle in der Party auf denselben Server zeigen.</string>
-    <string name="listen_together_using_default">Eingebauter Server wird genutzt</string>
-    <string name="listen_together_remove_server">Server entfernen</string>
-    <string name="listen_together_switched_to_default">Zum Standardserver gewechselt</string>
-    <string name="listen_together_custom_server_saved">Eigener Server gespeichert</string>
-    <string name="listen_together_create">Party erstellen</string>
-    <string name="listen_together_create_subtitle">Code holen und mit Freunden teilen</string>
-    <string name="listen_together_create_footer">Du bekommst einen sechsstelligen Code. Jeder, der ihn hat, kann beitreten – bis zu %1$d Geräte, dein eigenes eingeschlossen.</string>
-    <string name="listen_together_profile">Dein Party-Profil</string>
-    <string name="listen_together_nickname_hint">Spitzname für diese Party</string>
-    <string name="listen_together_party_size">Partygröße</string>
-    <string name="listen_together_party_size_subtitle">2–10 Zuhörer auswählen</string>
-    <string name="listen_together_host_controls">Nur du kannst die Größe ändern oder Zuhörer entfernen</string>
-    <string name="listen_together_remove">Entfernen</string>
-    <string name="listen_together_activity">Letzte Aktivitäten</string>
-    <string name="listen_together_activity_footer">Nur diese Sitzung · neueste zuerst · bis zu 100 Aktionen</string>
-    <string name="listen_together_activity_played">Wiedergabe gestartet</string>
-    <string name="listen_together_activity_paused">Wiedergabe pausiert</string>
-    <string name="listen_together_activity_seeked">Im Titel gespult</string>
-    <string name="listen_together_activity_skipped">Weitergesprungen</string>
-    <string name="listen_together_activity_went_back">Zurückgesprungen</string>
-    <string name="listen_together_activity_added">Zur Warteschlange hinzugefügt</string>
-    <string name="listen_together_activity_removed_track">Einen Titel aus der Warteschlange entfernt</string>
-    <string name="listen_together_activity_cleared">Kommende Titel geleert</string>
-    <string name="listen_together_activity_reordered">Warteschlange neu sortiert</string>
-    <string name="listen_together_activity_removed_member">Einen Zuhörer entfernt</string>
-    <string name="listen_together_activity_changed_size">Partygröße geändert</string>
-    <string name="listen_together_activity_updated">Party aktualisiert</string>
-    <string name="listen_together_join">Party beitreten</string>
-    <string name="listen_together_join_action">Beitreten</string>
-    <string name="listen_together_code_hint">Sechs Buchstaben oder Zahlen</string>
-    <string name="listen_together_code">Party-Code</string>
-    <string name="listen_together_code_footer">Lies ihn vor oder schick ihn. O und I kommen nicht vor, ein „O“ ist also immer eine Null.</string>
-    <string name="copy_code">Code kopieren</string>
-    <string name="listen_together_share_text">Hör mit mir auf Sonora – Party-Code %1$s</string>
-    <string name="listen_together_now_playing">Wird wiedergegeben</string>
-    <string name="listen_together_nothing_playing">Noch nichts in Wiedergabe</string>
-    <string name="listen_together_listening">Hören · %1$d von %2$d</string>
-    <string name="listen_together_members_footer">Eine Party hat Platz für %1$d Geräte. Jeder darin kann die Musik steuern.</string>
-    <string name="listen_together_you">Du</string>
-    <string name="listen_together_host">Host</string>
-    <string name="listen_together_away">Abwesend – ihr Platz bleibt frei</string>
-    <string name="listen_together_landing_title">Party starten</string>
-    <string name="listen_together_landing_subtitle">Weil Musik zusammen besser klingt. Lade Freunde ein, gemeinsam zu hören und in Echtzeit Songs hinzuzufügen – egal, wo sie sind.</string>
-    <string name="listen_together_create_action">Party erstellen</string>
-    <string name="listen_together_join_existing">Bestehender beitreten</string>
-    <string name="listen_together_create_sheet_subtitle">Wähle, wie du auftrittst und wie viele beitreten können.</string>
-    <string name="listen_together_creating">Wird erstellt…</string>
-    <string name="listen_together_joining">Wird beigetreten…</string>
-    <string name="listen_together_full">Diese Party ist voll</string>
-    <string name="listen_together_join_question">Der Party von %1$s beitreten?</string>
-    <string name="listen_together_join_question_unnamed">Dieser Party beitreten?</string>
-    <string name="listen_together_not_now">Nicht jetzt</string>
-    <string name="listen_together_preview_footer">Die Leute in der Party sehen deinen Namen und dein Profilbild.</string>
-    <string name="listen_together_invite_title">Freunde zu deiner Party einladen</string>
-    <string name="listen_together_share_link">Link teilen</string>
-    <string name="listen_together_scan_qr">QR-Code scannen</string>
-    <string name="listen_together_scan_qr_subtitle">Freunde können diesen Code scannen, um beizutreten.</string>
-    <string name="listen_together_invite">Einladen</string>
-    <string name="listen_together_host_only">Nur ich steuere die Musik</string>
-    <string name="listen_together_host_only_subtitle">Alle anderen hören mit und können auf ihrem eigenen Gerät pausieren</string>
-    <string name="listen_together_host_only_notice">Nur der Host kann die Musik steuern</string>
-    <string name="listen_together_leave">Party verlassen</string>
-    <string name="auto_party_leave_confirm">Zum Verlassen erneut tippen</string>
-    <string name="auto_local_permission_title">Zugriff auf Musik auf deinem Handy erlauben</string>
-    <string name="auto_local_permission_subtitle">Öffne Sonora auf deinem Handy, um ihn zu erlauben</string>
-    <string name="auto_party_ended">Die Party ist vorbei</string>
-    <string name="listen_together_leave_subtitle">Die anderen hören weiter</string>
-    <string name="listen_together_reconnecting">Neu verbinden…</string>
-    <string name="listen_together_syncing_clock">Uhr wird abgeglichen…</string>
-    <string name="listen_together_in_sync">Synchron · %1$d ms Umlaufzeit</string>
-    <string name="listen_together_custom_server_dialog_title">Party auf eigenem Server beitreten?</string>
-    <string name="listen_together_custom_server_dialog_message">Diese Party läuft auf einem externen Server:\n\n%1$s\n\nMöchtest du deinen Party-Server wechseln und der Party %2$s beitreten?</string>
-    <string name="listen_together_custom_server_switch_and_join">Wechseln &amp; beitreten</string>
-    <string name="listen_together_official_server_dialog_title">Zum offiziellen Server wechseln?</string>
-    <string name="listen_together_official_server_dialog_message">Diese Party läuft auf dem offiziellen Sonora-Server.\n\nMöchtest du zurück zum offiziellen Server wechseln und der Party %1$s beitreten?</string>
-    <string name="listen_together_switch_failed_stayed_in_party">Party-Beitritt fehlgeschlagen: %1$s. Du bleibst in der Party %2$s.</string>
-    <string name="listen_together_switch_failed">Party-Beitritt fehlgeschlagen: %1$s.</string>
-    <string name="listen_together_ping">%1$d ms</string>
-    <string name="listen_together_server_offline_dash">—</string>
-    <string name="listen_together_invalid_server_url">Ungültige Server-URL. Bitte gib eine gültige Adresse ein (z. B. https://your-server.com)</string>
-    <string name="listen_together_err_whitespace">Server-URLs dürfen keine Leerzeichen enthalten</string>
-    <string name="listen_together_err_invalid_path">Die Server-URL enthält einen ungültigen Pfad</string>
-    <string name="listen_together_err_no_path">Die Server-URL darf keinen Pfad enthalten</string>
-    <string name="listen_together_err_no_query">Die Server-URL darf keine Abfrageparameter enthalten</string>
-    <string name="listen_together_err_no_fragment">Die Server-URL darf keine Fragmente enthalten</string>
-    <string name="listen_together_err_invalid_port">Der Server-Port muss zwischen 1 und 65535 liegen</string>
-    <string name="listen_together_custom_server_connected">Mit eigenem Server verbunden</string>
-    <string name="listen_together_custom_server_unreachable_fallback">Eigener Server nicht erreichbar. Standardserver wird verwendet.</string>
-    <string name="listen_together_status_custom_online">Mit eigenem Server verbunden · %1$d ms</string>
-    <string name="listen_together_status_custom_fallback">Eigener Server nicht erreichbar · Standard-Fallback aktiv (%1$d ms)</string>
-    <string name="listen_together_status_all_offline">Eigener Server und Standardserver sind beide offline</string>
-    <string name="listen_together_top_bar_fallback">Fallback · %1$s</string>
-
-    <string name="vietnamese">Vietnamesisch</string>
-
-    <string name="miscellaneous_footer">Wenn aktiviert, stoppt das Schließen der App aus den letzten Apps auch die Musikwiedergabe.</string>
-
-
-    <plurals name="track_count_plural">
-        <item quantity="one">%1$d Titel</item>
-        <item quantity="other">%1$d Titel</item>
-    </plurals>
-
-    <string name="account_profiles_help">Ein Google-Konto kann persönliche und Markenprofile haben, jeweils mit eigener Mediathek.</string>
-
-    <string name="accounts">Konten</string>
-
-    <string name="add_account">Konto hinzufügen</string>
-
-    <string name="add_addon">Add-on hinzufügen</string>
-
-    <string name="add_addon_detail">Verbinde Sonora mit einem Add-on-Server</string>
-
-    <string name="addon_url_description">Füge die URL des Add-ons ein — Stammverzeichnis oder manifest.json.</string>
-
-
-    <string name="automix_mode_balanced">Ausgewogen</string>
-
-    <string name="automix_mode_balanced_subtitle">2 Threads · empfohlene Balance aus Tempo und Akkuverbrauch</string>
-
-    <string name="automix_mode_efficient">Sparsam</string>
-
-    <string name="automix_mode_efficient_subtitle">1 Thread · geringste Wärme und Akkunutzung</string>
-
-    <string name="automix_mode_performance">Leistung</string>
-
-    <string name="automix_mode_performance_subtitle">4 Threads · schnellste Analyse · höherer Akkuverbrauch</string>
-
-
-    <string name="automix_performance">Automix-Leistung</string>
-
-    <string name="automix_performance_subtitle">Legt fest, wie viel CPU die Hintergrundanalyse nutzen darf</string>
-
-    <string name="automix_performance_warning">Höhere Leistung analysiert schneller, verbraucht aber mehr Akku.</string>
-
-    <string name="blur_unfocused_lyrics">Nicht aktive Songtexte weichzeichnen</string>
-
-    <string name="blur_unfocused_lyrics_subtitle">Hält den Fokus auf der aktuellen Zeile</string>
-
-    <string name="brand_account">Markenkonto</string>
-
-    <string name="card_plays_format">%1$s Wiedergaben</string>
-
-    <string name="card_songs_format">%1$s Titel</string>
-
-    <string name="card_views_format">%1$s Aufrufe</string>
-
-    <string name="channel_session_unavailable">Noch keine Sitzung — bitte zuerst YouTube Music öffnen</string>
-
-    <string name="channel_switch_instructions">Mit Avatar wechseln, dann \'Diesen Kanal nutzen\' tippen</string>
-
-    <string name="choose_a_channel">Kanal wählen</string>
-
-    <string name="choose_profile">Profil wählen</string>
-
-    <string name="convert_to_audio">In Audio umwandeln</string>
-    <string name="convert_to_video">In Video umwandeln</string>
-
-    <string name="converting_to_audio">Wandle in Audio um…</string>
-
-    <string name="current_account">Aktuelles Konto</string>
-
-    <string name="current_profile">Aktuelles Profil</string>
-
-    <string name="default_youtube_profile">Standard-YouTube Music-Profil</string>
-
-    <string name="dolby_atmos">Dolby Atmos</string>
-
-    <string name="dolby_atmos_subtitle">Spielt immersiven Surround-Sound, falls verfügbar.</string>
-
-    <string name="dolby_atmos_unavailable">Dieses Gerät unterstützt kein Atmos, Wiedergabe in normaler Version</string>
-
-    <string name="export_compatible_downloads">Kompatible Downloads exportieren</string>
-    <string name="sync_downloaded_playlists">Playlists aktuell halten</string>
-    <string name="sync_downloaded_playlists_subtitle">Prüft zweimal täglich und lädt neu hinzugefügte Songs deiner heruntergeladenen Playlists herunter</string>
-    <string name="download_liked_songs">Lieblingssongs herunterladen</string>
-    <string name="download_liked_songs_subtitle">Lädt deine „Mag ich“-Musik und jeden Song herunter, den du ab jetzt likest</string>
-    <string name="playlist_sync_ask_title">Neue Songs in %1$s: %2$d</string>
-    <string name="playlist_sync_ask_text">Zum Herunterladen tippen</string>
-    <string name="playlist_sync_done_title">Zu %1$s hinzugefügt: %2$d</string>
-    <string name="playlist_updates_channel">Playlist-Updates</string>
-
-    <string name="player_theme">Player-Design</string>
-    <string name="player_theme_default">Standard</string>
-    <string name="player_theme_legacy">Klassisch</string>
-    <string name="player_theme_simple">Einfach</string>
-    <string name="player_theme_default_subtitle">Die Farben des Covers setzen sich darunter fort</string>
-    <string name="player_theme_simple_subtitle">Ein weich gezeichnetes Cover hinter dem gesamten Player</string>
-
-    <string name="player_theme_legacy_subtitle">Bringt die sanft fließenden Farbflecken aus v1.5 zurück</string>
-
-    <string name="liquid_glass">Flüssiges Glas</string>
-
-    <string name="liquid_glass_subtitle">Echtes brechendes Glas auf der Navigationsleiste. Nur Android 12+.</string>
-
-    <string name="liquid_glass_unavailable">Erfordert Android 12 oder neuer</string>
-
-    <string name="listen_as">Hören als</string>
-
-    <string name="lyrics_debug_logs">Songtext-Debug-Protokolle</string>
-
-    <string name="lyrics_debug_logs_subtitle">Live-API-Anfragen im Songtext-Bereich anzeigen</string>
-
-    <string name="manage_accounts">Konten verwalten</string>
-
-    <string name="output_precision">Ausgabegenauigkeit</string>
-
-    <string name="personal">Persönlich</string>
-
-
-    <string name="playlist_action">Playlist</string>
-
-    <string name="prefer_usb_dac">USB-DAC bevorzugen</string>
-    <string name="loudness_normalization">Lautstärkenormalisierung</string>
-    <string name="loudness_normalization_subtitle">Bringt jeden Titel auf dieselbe Lautheit</string>
-    <string name="loudness_off_on_speaker">Auf dem Handylautsprecher deaktivieren</string>
-    <string name="loudness_target">Ziel-Lautheit</string>
-    <string name="loudness_target_subtitle">Leiser passt zu Kopfhörern, lauter zum Auto oder Handylautsprecher</string>
-    <string name="loudness_target_value">%1$s LUFS</string>
-    <string name="pipeline_loudness">Lautheit</string>
-    <string name="pipeline_loudness_gain">Verstärkung</string>
-    <string name="pipeline_loudness_measured">Gemessen</string>
-    <string name="pipeline_bit_exact">Bit-genau</string>
-    <string name="loudness_measuring">Wird gemessen…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
-    <string name="loudness_lufs">%1$s LUFS</string>
-
-    <string name="profile_unavailable">Auf dieser Seite ist noch kein angemeldetes Profil verfügbar.</string>
-
-    <string name="profiles">Profile</string>
-
-    <string name="radio_started">%1$s Radio gestartet</string>
-
-    <string name="revert_to_original">Auf Original zurücksetzen</string>
-
-    <string name="scrobble_primary_artist_only">Nur Hauptkünstler scrobbeln</string>
-
-    <string name="scrobble_primary_artist_only_subtitle">Nur den ersten Künstler erfassen, wenn mehrere angegeben sind</string>
-
-    <string name="select_all">Alle auswählen</string>
-
-    <string name="selected_account">Ausgewähltes Konto</string>
-
-    <string name="shelf_100_on_repeat">In Dauerschleife</string>
-
-    <string name="shelf_artists_on_the_rise">Aufstrebende Künstler</string>
-
-    <string name="shelf_chart">Charts</string>
-
-    <string name="shelf_charts">Charts</string>
-
-    <string name="shelf_commute">Unterwegs</string>
-
-    <string name="shelf_concerts">Konzerte</string>
-
-    <string name="shelf_energy_boosters">Energiebündel</string>
-
-    <string name="shelf_featured_playlists_for_you">Empfohlene Playlists für dich</string>
-
-    <string name="shelf_feel_good">Gute Laune</string>
-
-    <string name="shelf_focus">Fokus</string>
-
-    <string name="shelf_for_you">Für dich</string>
-
-    <string name="shelf_forgotten_favorites">Vergessene Favoriten</string>
-
-    <string name="shelf_from_the_community">Aus der Community</string>
-
-    <string name="shelf_from_your_library">Aus deiner Mediathek</string>
-
-    <string name="shelf_hits_today">Heutige Hits</string>
-
-    <string name="shelf_listen_again">Erneut anhören</string>
-
-    <string name="shelf_mixed_for_you">Für dich gemixt</string>
-
-    <string name="shelf_new_albums_singles">Neue Alben &amp; Singles</string>
-
-    <string name="shelf_new_releases">Neuerscheinungen</string>
-
-    <string name="shelf_party">Party</string>
-
-    <string name="shelf_quick_picks">Schnellauswahl</string>
-
-    <string name="shelf_recents">Zuletzt gehört</string>
-
-    <string name="shelf_recommended_music_videos">Empfohlene Musikvideos</string>
-
-    <string name="shelf_relax">Entspannung</string>
-
-    <string name="shelf_romance">Romantik</string>
-
-    <string name="shelf_sad">Melancholisch</string>
-
-    <string name="shelf_shorts">Shorts</string>
-
-    <string name="shelf_similar_to">Ähnlich wie %1$s</string>
-
-    <string name="shelf_single">Single</string>
-
-    <string name="shelf_sleep">Schlafen</string>
-
-    <string name="shelf_song_item">Titel</string>
-
-    <string name="shelf_top_music_videos">Top-Musikvideos</string>
-
-    <string name="shelf_top_tunes_right_now">Angesagte Titel</string>
-
-    <string name="shelf_trending">Trends</string>
-
-    <string name="shelf_trending_community_playlists">Beliebte Community-Playlists</string>
-
-    <string name="shelf_workout">Training</string>
-
-    <string name="shelf_youtube_charts">YouTube-Charts</string>
-
-    <string name="sort_date_added_oldest">Hinzugefügt am (älteste zuerst)</string>
-
-    <string name="sort_date_added_toggle">Hinzugefügt am</string>
-
-    <string name="sort_default">Standardreihenfolge</string>
-    <string name="sort_track_number">Titelnummer</string>
-
-    <string name="sort_library">Sortieren</string>
-
-    <string name="sort_songs">Titel sortieren</string>
-
-    <string name="source_already_added">Bereits als %1$s hinzugefügt</string>
-
-    <string name="source_skipped_by_quality">Nicht auf %1$s verwendet · Qualität ist auf %2$s gesetzt</string>
-
-    <string name="source_unrecognised">Sonora konnte diesen Link nicht erkennen</string>
-
+    <string name="history">Hörverlauf</string>
+    <string name="stats">Statistiken</string>
+    <string name="mood_and_genres">Stimmungen und Genres</string>
+    <string name="account">Konto</string>
+    <string name="quick_picks">Schnellauswahl</string>
+    <string name="quick_picks_empty">Höre dir Songs an, um deine Schnellauswahl zu erstellen</string>
+    <string name="forgotten_favorites">Vergessene Favoriten</string>
+    <string name="keep_listening">Weiterhören</string>
+    <string name="your_youtube_playlists">Deine Youtube-Playlists</string>
+    <string name="similar_to">Ähnlich wie</string>
+    <string name="new_release_albums">Neu veröffentlichte Alben</string>
+    <string name="today">Heute</string>
+    <string name="yesterday">Gestern</string>
+    <string name="this_week">Diese Woche</string>
+    <string name="last_week">Letzte Woche</string>
+    <string name="most_played_songs">Meist gespielte Songs</string>
+    <string name="most_played_artists">Meist gespielte Künstler</string>
+    <string name="most_played_albums">Meist gespielte Alben</string>
+    <string name="search">Suche</string>
+    <string name="search_yt_music">YouTube Music durchsuchen…</string>
+    <string name="search_library">Bibliothek durchsuchen…</string>
+    <string name="filter_library">Bibliothek</string>
+    <string name="filter_liked">Mag ich</string>
+    <string name="filter_downloaded">Heruntergeladen</string>
+    <string name="filter_all">Alles</string>
+    <string name="filter_songs">Songs</string>
+    <string name="filter_videos">Videos</string>
+    <string name="filter_albums">Alben</string>
+    <string name="filter_artists">Künstler</string>
+    <string name="filter_playlists">Playlists</string>
+    <string name="filter_community_playlists">Community-Playlists</string>
+    <string name="filter_featured_playlists">Ausgewählte Playlists</string>
+    <string name="filter_bookmarked">Lesezeichen</string>
+    <string name="no_results_found">Keine Ergebnisse gefunden</string>
+    <string name="library_song_empty">Songs aus der Bibliothek werden hier angezeigt</string>
+    <string name="library_artist_empty">Künstler aus der Bibliothek werden hier angezeigt</string>
+    <string name="library_album_empty">Alben aus der Bibliothek werden hier angezeigt</string>
+    <string name="library_playlist_empty">Deine Playlists werden hier angezeigt</string>
+    <string name="from_your_library">Aus der Bibliothek</string>
+    <string name="other_versions">Andere Versionen</string>
+    <string name="liked_songs">Songs, die ich mag</string>
+    <string name="downloaded_songs">Heruntergeladene Songs</string>
+    <string name="playlist_is_empty">Die Playlist ist leer</string>
+    <string name="remove_download_playlist_confirm">Möchtest du wirklich alle Songs der Playlist „%s“ aus dem Speicher für heruntergeladene Songs entfernen?</string>
+    <string name="delete_playlist_confirm">Möchtest du die Playlist „%s“ wirklich löschen?</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="radio">Radio</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="reset">Zurücksetzen</string>
+    <string name="details">Details</string>
+    <string name="edit">Bearbeiten</string>
     <string name="start_radio">Radio starten</string>
-
-    <string name="subscribe">Abonnieren</string>
-
-    <string name="subscriptions">Abos</string>
-
-    <string name="switch_account">Konto wechseln</string>
-
-    <string name="switch_profile_hint">Über den Avatar wechseln und dieses Profil nutzen.</string>
-
-    <string name="unsubscribe">Abo beenden</string>
-
-    <string name="upgrade_quality">Qualität verbessern</string>
-
-    <string name="use_this_channel">Diesen Kanal nutzen</string>
-
-    <string name="use_this_profile">Dieses Profil nutzen</string>
-
-
-    <string name="lyrics_offset">Lyrics offset</string>
-
-
-
-
-
-
-
-    <string name="auto_liked">Lieblingssongs</string>
-
-    <string name="auto_login_title">Auf dem Smartphone bei YouTube anmelden</string>
-
-    <string name="auto_login_subtitle">Öffne Sonora auf deinem Smartphone, um dich anzumelden</string>
-
-    <string name="auto_empty_recents_title">Keine kürzlich gespielten Songs</string>
-
-    <string name="auto_empty_recents_subtitle">Songs, die du hörst, erscheinen hier</string>
-
-
-
-    <string name="auto_empty_playlists_title">Keine Playlists verfügbar</string>
-
-    <string name="auto_empty_playlists_subtitle">Prüfe deine Verbindung und versuche es erneut</string>
-
-    <string name="auto_empty_liked_title">Keine Lieblingssongs</string>
-
-    <string name="auto_empty_liked_subtitle">Songs, die dir gefallen, erscheinen hier</string>
-
-    <string name="auto_empty_offline_title">Keine Offline-Songs</string>
-
-    <string name="auto_empty_offline_subtitle">Lade Songs auf deinem Smartphone herunter, um sie hier zu hören</string>
-
-    <string name="auto_unavailable_title">Inhalt nicht verfügbar</string>
-
-    <string name="auto_unavailable_subtitle">Öffne den Ordner erneut und versuche es noch einmal</string>
-
-    <string name="settings_search_hint">Search settings</string>
-
-    <string name="settings_search_empty">No settings match “%1$s”</string>
-
-
-    <string name="content_preferences">Content Preferences</string>
-    <string name="hide_recents">Hide Recents</string>
-    <string name="hide_home_videos">Hide videos from Home</string>
-    <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
-    <string name="hide_top_picks">Hide Top Picks for You</string>
-    <string name="hide_home_chips">Hide Category Chips</string>
-    <string name="hide_home_moods">Hide Find Your Mood</string>
-    <string name="customize_home">Startseite anpassen</string>
-    <string name="customize_home_subtitle">Bereiche einblenden, ausblenden und sortieren</string>
-    <string name="home_section_top_picks">Top-Titel für dich</string>
-    <string name="square_video_thumbnails">Square video thumbnails</string>
-    <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Replace music videos with tracks</string>
-    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed addons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
-    <string name="smart_version_alignment">Intelligente Audio-Ausrichtung</string>
-    <string name="smart_version_alignment_subtitle">Analysiert Wellenformen, um genau die passende Wiedergabestelle zu finden</string>
-
-    <string name="equalizer_footer">Shapes the sound inside Sonora, before it reaches the system.</string>
-
-    <string name="equalizer_dynamic">Dynamic</string>
-
-    <string name="equalizer_manual">Manual</string>
-
-    <string name="equalizer_tone">Tone</string>
-
-    <string name="equalizer_tilt">Tilt</string>
-
-    <string name="equalizer_contour">Contour</string>
-
-    <string name="equalizer_broad">Broad</string>
-
-    <string name="equalizer_focused">Focused</string>
-
-    <string name="equalizer_broad_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Broad moves wide stretches of the spectrum at once.</string>
-
-    <string name="equalizer_focused_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Focused works on narrower stretches, so it changes less around what it moves.</string>
-
-    <string name="equalizer_preset">Preset</string>
-
-    <string name="equalizer_bands">Bands</string>
-
-    <string name="equalizer_bands_footer">Moving a band leaves the preset behind and the curve becomes your own.</string>
-
-    <string name="equalizer_reset">Reset all bands</string>
-
-    <string name="equalizer_balance">Balance</string>
-
-    <string name="equalizer_balance_left">L</string>
-
-    <string name="equalizer_balance_right">R</string>
-
-    <string name="equalizer_balance_footer">Shifts the sound towards one ear by quietening the other.</string>
-    <string name="equalizer_bitstream_title">Gerade nicht aktiv</string>
-    <string name="equalizer_bitstream_subtitle">Dieser Titel wird undekodiert an die Ausgabe gesendet</string>
-    <string name="equalizer_bitstream_footer">Der Equalizer arbeitet mit dekodiertem Audio. Dieser Titel wird als Bitstream durchgereicht, den dein Gerät selbst dekodiert – hier gibt es also keine Samples zum Filtern.</string>
-
-    <string name="system_equalizer">System equalizer</string>
-
-    <string name="system_equalizer_subtitle">Your device\'s own panel</string>
-
-    <string name="system_equalizer_footer">Runs after Sonora\'s, on the whole audio session. Using both applies both.</string>
-
-    <string name="eq_preset_flat">Flat</string>
-
-    <string name="eq_preset_acoustic">Acoustic</string>
-
-    <string name="eq_preset_bass_boost">Bass boost</string>
-
-    <string name="eq_preset_bass_cut">Bass cut</string>
-
-    <string name="eq_preset_vocal">Vocal</string>
-
-    <string name="eq_preset_treble_boost">Treble boost</string>
-
-    <string name="eq_preset_treble_cut">Treble cut</string>
-
-    <string name="eq_preset_loudness">Loudness</string>
-
-    <string name="eq_preset_spoken_word">Spoken word</string>
-
-    <string name="eq_preset_electronic">Electronic</string>
-
-    <string name="eq_preset_rock">Rock</string>
-
-    <string name="eq_preset_hip_hop">Hip-hop</string>
-
-    <string name="eq_preset_jazz">Jazz</string>
-
-    <string name="eq_preset_classical">Classical</string>
-
-    <string name="eq_preset_small_speakers">Small speakers</string>
-
-    <string name="eq_preset_late_night">Late night</string>
-
-    <string name="eq_preset_custom">Custom</string>
-
-    <string name="translation_language">Translation language</string>
-
-    <string name="translation_language_description">The language the translate button turns lyrics into.</string>
-
-    <string name="translation_language_app_default">App language</string>
-
-    <string name="translation_language_subtitle">Follows the app language</string>
-
-    <string name="search_languages">Search languages</string>
-
-    <string name="no_languages_match">No languages match</string>
-
-
-
-    <string name="audio_pipeline">Audio Pipeline</string>
-    <string name="cast_dialog_title">Cast</string>
-    <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
-    <string name="cast_searching">Looking for devices…</string>
-    <string name="cast_searching_hint">Your phone and the receiver need to be on the same Wi-Fi network.</string>
-    <string name="cast_device_connecting">Connecting…</string>
-    <string name="cast_device_connected">Casting</string>
-    <string name="cast_stop">Stop casting</string>
-    <string name="cast_track_unsupported">This track can\'t be cast</string>
-    <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
-    <string name="audio_pipeline_subtitle">Live-Signalweg vom Decoder bis zur Ausgabe</string>
-
-    <string name="pipeline_track_info">Track Info</string>
-
-    <string name="pipeline_decoder">Decoder</string>
-
-    <string name="pipeline_resampler">Resampler</string>
-
-    <string name="pipeline_dsp">DSP</string>
-
-    <string name="pipeline_output_device">Output Device</string>
-
-    <string name="pipeline_source">Source</string>
-
-    <string name="pipeline_format">Format</string>
-
-    <string name="pipeline_bit_depth">Bit Depth</string>
-
-    <string name="pipeline_sample_rate">Sample Rate</string>
-
-    <string name="pipeline_bitrate">Bitrate</string>
-
-    <string name="pipeline_channels">Channels</string>
-
-    <string name="pipeline_decoder_name">Decoder Name</string>
-
-    <string name="pipeline_io_rate">I/O Rate</string>
-
-    <string name="pipeline_type">Type</string>
-
-    <string name="pipeline_cutoff">Cutoff</string>
-
-    <string name="pipeline_quality">Quality</string>
-
-    <string name="pipeline_pcm_format">PCM Format</string>
-
-    <string name="pipeline_eq_preset">EQ Preset</string>
-
-    <string name="pipeline_stereo_expand">Stereo Expand</string>
-
-    <string name="pipeline_buffers">Buffers</string>
-
-    <string name="pipeline_output_api">Output API</string>
-
-    <string name="pipeline_device_name">Device Name</string>
-
-
-
-    <string name="shared_link">Shared link</string>
-
-    <string name="song_will_play_next">Song will play next</string>
-
-    <string name="song_added_to_queue">Song added to queue</string>
-    <string name="song_added_to_playlist">Zur Playlist hinzugefügt</string>
-    <string name="song_already_in_playlist">Bereits in der Playlist</string>
-    <plurals name="add_to_playlists_count">
-        <item quantity="one">Zu %1$d Playlist hinzufügen</item>
-        <item quantity="other">Zu %1$d Playlists hinzufügen</item>
-    </plurals>
-    <plurals name="added_to_playlists_notice">
-        <item quantity="one">Zu %1$d Playlist hinzugefügt</item>
-        <item quantity="other">Zu %1$d Playlists hinzugefügt</item>
-    </plurals>
-    <string name="party_queue_full">Warteschlange ist voll (maximal %d Songs in der Party)</string>
-
-
-
-
-
-
-
-
-
-
-
-    <string name="source_needs_lossless_output">Braucht eine verlustfreie Ausgabe · nutze ein Gerät, das Lossless unterstützt</string>
-    <string name="source_needs_lossless_bt_codec">Braucht eine verlustfreie Ausgabe · Bluetooth nutzt %1$s; nutze ein Gerät, das Lossless unterstützt</string>
-    <string name="bt_codec_upgrade_title">Zu %1$s wechseln</string>
-    <string name="bt_codec_upgrade_detail">Deine Kopfhörer unterstützen %1$s, aber das Telefon nutzt %2$s. Tippe, um die Entwickleroptionen zu öffnen, und stelle dort Bluetooth-Audiocodec auf %1$s.</string>
-    <string name="bt_codec_upgrade_detail_enable">Deine Kopfhörer unterstützen %1$s, aber das Telefon nutzt %2$s. Tippe, um „Telefoninfo“ zu öffnen, tippe 7-mal auf Build-Nummer, um die Entwickleroptionen einzuschalten, und stelle dort Bluetooth-Audiocodec auf %1$s.</string>
-    <string name="source_needs_lossless_bt_upgrade">Braucht eine verlustfreie Ausgabe · Bluetooth nutzt %1$s, aber deine Kopfhörer unterstützen %2$s</string>
-    <string name="source_needs_lossless_bt_unknown">Braucht eine verlustfreie Ausgabe · der Bluetooth-Codec ist nicht erkennbar</string>
-    <string name="source_downloads_on">Downloads erlaubt</string>
-    <string name="source_downloads_off">Nur Streaming</string>
-    <string name="lossless_output_permission">Bluetooth-Codec prüfen</string>
-    <string name="lossless_output_permission_detail">Geräte in der Nähe erlauben, damit LDAC- oder LHDC-Kopfhörer Lossless-Addons freischalten</string>
-    <string name="cached_songs">Zwischengespeicherte Songs</string>
-    <string name="cached_songs_subtitle">Songs von YouTube und JioSaavn im Song-Cache</string>
-    <string name="cached_songs_empty">Noch keine zwischengespeicherten Songs. Songs, die du von YouTube oder JioSaavn abspielst, erscheinen hier.</string>
-    <string name="cached_song_partial">Teilweise</string>
-    <string name="remove_from_cache">Aus dem Cache entfernen</string>
-    <string name="cached_song_remove">Entfernen</string>
-    <string name="removed_from_cache">Aus dem Song-Cache entfernt</string>
-    <string name="show_cache_folder">Ordner für zwischengespeicherte Songs anzeigen</string>
-    <string name="show_cache_folder_subtitle">Fügt der Mediathek einen Ordner mit den YouTube- und JioSaavn-Songs im Song-Cache hinzu</string>
-    <string name="song_cache_unlimited">Unbegrenzt</string>
-    <string name="song_cache_unlimited_subtitle">Kein Limit. Zwischengespeicherte Audiodaten können wachsen, bis dein Speicher voll ist.</string>
-    <string name="clear_song_cache_title">Song-Cache leeren?</string>
-    <string name="clear_song_cache_warning">Alle zwischengespeicherten Songs werden gelöscht und der Ordner für zwischengespeicherte Songs wird geleert. Beim nächsten Abspielen werden sie erneut gestreamt.</string>
-    <string name="import_spotify">Aus Spotify importieren</string>
-    <string name="import_spotify_subtitle">Über einen Playlist-Link</string>
-    <string name="local_playlist_subtitle">%1$d Titel · Auf diesem Gerät</string>
-    <string name="lossless_output_permission_denied">Berechtigung für Geräte in der Nähe ist aus</string>
-    <string name="lossless_output_permission_denied_detail">Tippe, um die Einstellungen zu öffnen und Geräte in der Nähe zuzulassen — sonst kann dein Bluetooth-Codec nicht gelesen werden</string>
-    <string name="recent_album">Neues Album</string>
-    <string name="recent_ep">Neue EP</string>
-    <string name="recent_single">Neue Single</string>
-    <string name="spotify">Spotify</string>
-    <string name="spotify_connect_subtitle">Melde dich an, um deine Playlists zu laden. Die Wiedergabe nutzt YouTube Music.</string>
-    <string name="spotify_disconnect">Trennen</string>
-    <string name="spotify_empty_playlists">Keine Playlists auf diesem Konto</string>
-    <string name="spotify_empty_tracks">Diese Playlist enthält keine Titel</string>
-    <string name="spotify_import_button">Importieren</string>
-    <string name="spotify_import_description">Füge einen öffentlichen Playlist-Link ein. Titel werden auf YouTube Music abgeglichen.</string>
-    <string name="spotify_import_description_local">Füge einen öffentlichen Playlist-Link ein. Titel werden auf YouTube Music abgeglichen und auf diesem Gerät gespeichert.</string>
-    <string name="spotify_import_done">„%1$s“ importiert</string>
-    <string name="spotify_import_empty_playlist">Keine Titel in dieser Playlist</string>
-    <string name="spotify_import_failed">Playlist konnte nicht importiert werden: %1$s</string>
-    <string name="spotify_import_fetching">Spotify-Playlist wird gelesen…</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
-    <string name="spotify_import_invalid">Das ist kein Spotify-Playlist-Link.</string>
-    <string name="spotify_import_local_fallback">Konnte sie nicht auf YouTube Music anlegen, darum wurde „%1$s“ auf diesem Gerät gespeichert.</string>
-    <string name="spotify_import_matching">Titel werden abgeglichen %1$d von %2$d</string>
-    <string name="spotify_import_none">Keiner dieser Titel wurde auf YouTube Music gefunden.</string>
-    <string name="spotify_import_title">Spotify-Playlist importieren</string>
-    <string name="spotify_import_unmatched">%1$d Titel wurden auf YouTube Music nicht gefunden</string>
-    <string name="spotify_library_subtitle">Deine Spotify-Playlists</string>
-    <string name="spotify_sign_in">Bei Spotify anmelden</string>
-    <string name="spotify_use_spdc_token">sp_dc-Token verwenden</string>
-    <string name="spotify_track_unavailable">Diesen Titel gab es nicht auf YouTube Music</string>
-    <string name="artist_signatures">Künstlersignaturen</string>
-    <string name="artist_signatures_subtitle">Zeigt eine handschriftliche Signatur, wenn Apple Music kein Titellogo hat</string>
-    <string name="artist_signatures_url">Signatur-API-URL</string>
-    <string name="artist_signatures_url_hint">https://signatures.example.com</string>
-    <string name="artist_signatures_unconfigured">Nicht konfiguriert — tippen, um die API-URL festzulegen</string>
-    <string name="artist_signatures_test_failed">Die API war unter dieser URL nicht erreichbar</string>
-    <string name="search_source_addons">Addons</string>
-    <string name="search_addons_none">Es sind keine Addons aktiviert. Füge eines unter Einstellungen → Quellen hinzu.</string>
-    <string name="app_icon">App-Symbol</string>
-    <string name="app_icon_default">Standard</string>
-    <string name="show_queue_history">Wiedergabeverlauf anzeigen</string>
-    <string name="show_queue_history_subtitle">Bis zu 25 zuletzt gespielte Songs über „Aktuelle Wiedergabe“ in der Warteschlange anzeigen</string>
-    <string name="not_enough_this_week">Höre diese Woche noch ein paar Songs mehr, um dein Replay freizuschalten.</string>
-    <string name="replay_artist_start_week">Diese Woche kehrtest du immer wieder zu </string>
-    <string name="replay_songs_end_week"> deine Woche.</string>
-    <string name="replay_summary_end_week">Woche</string>
-    <string name="replay_this_week">Diese Woche</string>
-    <string name="replay_period_weekly">Wöchentlich</string>
-    <string name="replay_period_monthly">Monatlich</string>
-    <string name="replay_period_yearly">Jährlich</string>
-    <string name="replay_period_lifetime">Gesamt</string>
-    <string name="onboarding_title">Millionen Songs, gestreamt auf Sonora</string>
-    <string name="onboarding_name_prompt">Wie sollen wir dich nennen?</string>
-    <string name="onboarding_name_hint">Dein Name</string>
-    <string name="onboarding_name_footer">Freunde sehen das bei Gemeinsam hören. Du kannst es später in den Einstellungen ändern.</string>
-    <string name="onboarding_next">Weiter</string>
-    <string name="onboarding_connect_title">Verbinde dein YouTube-Konto</string>
-    <string name="onboarding_connect_body">Bring deine Mediathek, Playlists und Mixe mit und starte eine Gemeinsam-hören-Party mit Freunden.</string>
-    <string name="onboarding_sign_in_google">Mit Google anmelden</string>
-    <string name="onboarding_skip_sign_in">Anmeldung überspringen</string>
-    <string name="onboarding_back">Zurück</string>
-    <string name="wear_os_section">Sonora für Wear OS</string>
-    <string name="wear_os_page_title">Wear OS</string>
-    <string name="wear_os_your_watches">Deine Uhren</string>
-    <string name="wear_os_value_none">Keine Uhr</string>
-    <string name="wear_os_value_not_installed">Nicht installiert</string>
-    <string name="wear_os_value_up_to_date">Aktuell</string>
-    <string name="wear_os_looking">Suche nach Uhren…</string>
-    <string name="wear_os_no_watch">Keine Uhr verbunden</string>
-    <string name="wear_os_no_watch_subtitle">Koppel zuerst eine Wear-OS-Uhr in deren Begleit-App mit diesem Smartphone.</string>
-    <string name="wear_os_checking">Wird geprüft…</string>
-    <string name="wear_os_not_installed">Sonora ist nicht auf dieser Uhr</string>
-    <string name="wear_os_up_to_date">Aktuell · %1$s</string>
-    <string name="wear_os_update_available">Update verfügbar</string>
-    <string name="wear_os_unknown">Installiert · Version konnte nicht geprüft werden</string>
-    <string name="wear_os_sending">Wird an deine Uhr gesendet…</string>
-    <string name="wear_os_sent">Gesendet – schließe den Vorgang auf deiner Uhr ab, falls nötig</string>
-    <string name="wear_os_send_failed">Das Update konnte nicht gesendet werden (%1$s)</string>
-    <string name="wear_os_install">Installieren</string>
-    <string name="wear_os_update">Aktualisieren</string>
-    <string name="wear_os_install_title">Auf deiner Uhr installieren</string>
-    <string name="wear_os_step_wifi">Verbinde deine Uhr mit demselben WLAN wie dieses Smartphone.</string>
-    <string name="wear_os_step_developer">Aktiviere die Entwickleroptionen auf der Uhr. Galaxy Watch: Einstellungen → Über die Uhr → Softwareinformationen → fünfmal auf Softwareversion tippen. Pixel Watch: Einstellungen → System → Über → siebenmal auf Build-Nummer tippen.</string>
-    <string name="wear_os_step_debugging">Aktiviere in den Entwickleroptionen ADB-Debugging und Debugging über WLAN.</string>
-    <string name="wear_os_step_pair">Tippe auf „Neues Gerät koppeln“ und gib den sechsstelligen Code ein, den die Uhr anzeigt.</string>
-    <string name="wear_os_searching">Suche nach deiner Uhr im WLAN…</string>
-    <string name="wear_os_found">Uhr gefunden</string>
-    <string name="wear_os_pairing">Kopplung läuft…</string>
-    <string name="wear_os_installing">Sonora wird auf deiner Uhr installiert…</string>
-    <string name="wear_os_installed">Installiert. Du kannst das Debugging über WLAN wieder ausschalten.</string>
-    <string name="wear_os_failed">Das hat nicht geklappt (%1$s). Prüfe den Code und versuche es erneut.</string>
-    <string name="wear_os_unsupported">Die Installation auf einer Uhr erfordert Android 11 oder neuer auf diesem Smartphone.</string>
-    <string name="wear_os_code_hint">Kopplungscode</string>
-    <string name="wear_os_done">Fertig</string>
-    <string name="signed_by">Signiert von %1$s</string>
-    <string name="song_info">Titelinformationen</string>
-    <string name="song_info_album">Album</string>
-    <string name="song_info_release_date">Veröffentlichungsdatum</string>
-    <string name="song_info_views">Wiedergaben / Aufrufe</string>
-    <string name="song_info_likes">Gefällt mir</string>
-    <string name="song_info_comments">Kommentare</string>
-    <string name="song_info_unavailable">Nicht verfügbar</string>
-    <string name="song_info_error">Einige Informationen konnten nicht geladen werden.</string>
-    <string name="song_info_retry">Erneut versuchen</string>
-    <string name="no_audio_version">No audio version found for this video</string>
-    <string name="no_video_version">No video version found for this song</string>
-    <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
-    <string name="opened_file">Geöffnete Datei</string>
-    <string name="folders">Ordner</string>
-    <string name="folder">Ordner</string>
-    <string name="no_local_folders">Keine Ordner mit Musik</string>
-    <string name="offline_playlist_empty">Diese Playlist ist noch leer. Füge Songs über ihr Menü hinzu.</string>
-    <string name="offline_liked_empty">Songs, die dir auf diesem Gerät gefallen, erscheinen hier</string>
-    <string name="saved_on_this_device">Auf diesem Gerät gespeichert</string>
-    <string name="direct_source_stream_in_party">Während einer Listen Together-Party deaktiviert</string>
-    <string name="direct_source_stream">Direkter Quell-Stream</string>
-    <string name="find_your_mood">Finde deine Stimmung</string>
-    <string name="progressive_blur">Progressive Unschärfe</string>
-    <string name="glass_performance">Bessere Leistung für Glas</string>
-    <string name="remove_from_history">Aus dem Verlauf entfernen</string>
-    <string name="remove_from_history_failed">Konnte nicht aus dem Verlauf entfernt werden</string>
-    <string name="addon_blocked_title">Dieser Song kann nicht abgespielt werden</string>
-    <string name="addon_blocked_quality">Die Audioqualität über %1$s ist auf %2$s eingestellt. Songs von %3$s werden nur in Verlustfrei abgespielt – ändere das unter Einstellungen → Audioqualität, um diesen abzuspielen.</string>
-    <string name="addon_blocked_watch">Die Musik läuft über deine Uhr, die den Ton unter Verlustfrei begrenzt. Songs von %1$s spielen wieder, sobald dein Telefon die Musik zurückholt.</string>
-    <string name="download_addon_left_out_title">Download ohne %1$s</string>
-    <string name="download_addon_not_allowed">%1$s erlaubt keine Downloads, deshalb werden deine Songs aus deinen anderen Quellen gespeichert.</string>
-    <string name="download_addon_needs_lossless_output">%1$s liefert Musik nur, solange kabelgebundene, USB- oder LDAC-Kopfhörer verbunden sind. Downloads überspringen es, bis welche verbunden sind, deshalb werden deine Songs aus deinen anderen Quellen gespeichert.</string>
-    <string name="show_listen_together_button">Schaltfläche „Gemeinsam hören“ anzeigen</string>
-    <string name="show_listen_together_button_subtitle">Wenn aus, zeigt der Player zwischen Liedtexten und Warteschlange nur die Schaltfläche für die Audioausgabe</string>
-    <string name="font">Schriftart</string>
-    <string name="font_default">Standard</string>
-    <string name="font_legacy">Klassisch</string>
-    <string name="font_default_subtitle">SF Pro Display · Schriftschnitte wie bei Apple Music</string>
-    <string name="font_legacy_subtitle">SF Pro Display · Ursprüngliche kräftige Schriftschnitte</string>
-    <string name="font_footer">„Klassisch“ bringt die kräftigere, engere Schrift zurück, die die App verwendete, bevor sie an Apple Music angepasst wurde.</string>
-    <string name="bit_perfect_output">Bit-perfekte Ausgabe</string>
-    <string name="bit_perfect_bypassed_footer">Die bit-perfekte Ausgabe ist bereit, daher werden die ausgegrauten Einstellungen umgangen und keine Dolby-Atmos-Versionen angefordert. Sie funktionieren wieder, wenn der DAC getrennt oder der Modus ausgeschaltet wird.</string>
-    <string name="bit_perfect_sheet_warning">Sendet den Titel unverändert an den DAC. Equalizer, Lautstärkenormalisierung, Überblendung, Automix, Wiedergabegeschwindigkeit und die Lautstärke von Sonora werden umgangen.</string>
-    <string name="bit_perfect_mode_off_subtitle">Der Ton läuft über den Android-Mixer und die Effekte von Sonora.</string>
-    <string name="bit_perfect_mode_usb_android">USB-DAC</string>
-    <string name="bit_perfect_mode_usb_android_subtitle">Android 14 öffnet den DAC mit der Abtastrate und Bittiefe des jeweiligen Titels, ohne Mischen oder Resampling.</string>
-    <string name="bit_perfect_requires_android_14">Erfordert Android 14 oder neuer</string>
-    <string name="bit_perfect_mode_dap_exclusive">Integrierter DAC (AAudio exklusiv)</string>
-    <string name="bit_perfect_mode_dap_exclusive_subtitle">Für Musikplayer mit eigenem DAC. Öffnet den Kopfhörer- oder Line-Ausgang exklusiv mit der Abtastrate des jeweiligen Titels. Nicht jedes Gerät gewährt den Exklusivmodus.</string>
-    <string name="bit_perfect_requires_android_8_1">Erfordert Android 8.1 oder neuer</string>
-    <string name="bit_perfect_mode_usb_direct">USB-DAC (direkter Treiber)</string>
-    <string name="bit_perfect_mode_usb_direct_subtitle">Sonora steuert den DAC selbst, unter jeder Android-Version, und stellt die Lautstärke am DAC ein. Fragt nach der USB-Berechtigung. Kann deutlich lauter sein als die normale Ausgabe.</string>
-    <string name="dac_volume">DAC-Lautstärke</string>
-    <string name="dac_volume_subtitle">Wird am DAC selbst eingestellt; die Musik wird nicht skaliert</string>
-    <string name="usb_allow_fixed_volume">DACs ohne Lautstärkeregelung zulassen</string>
-    <string name="usb_allow_fixed_volume_subtitle">Sonst spielt ein solcher DAC über die normale Ausgabe</string>
-    <string name="usb_allow_fixed_volume_confirm_title">Mit voller Aussteuerung abspielen?</string>
-    <string name="usb_allow_fixed_volume_confirm_message">Sonora kann die Lautstärke dieser Art von DAC nicht einstellen. Er spielt daher mit voller Aussteuerung, und nur sein eigener Regler, falls vorhanden, ändert die Lautstärke. Mit empfindlichen Kopfhörern kann das gefährlich laut sein.</string>
-    <string name="convert_for_limited_dac">Für einfachere DACs umwandeln</string>
-    <string name="convert_for_limited_dac_subtitle">Wandelt Titel, die über dem Limit deines DACs liegen, in sein höchstes Format um. Titel starten eventuell langsamer und sind nicht bit-perfekt zum Original.</string>
-    <string name="bit_perfect_confirm_title">Bit-perfekte Ausgabe einschalten?</string>
-    <string name="bit_perfect_confirm_message">Der DAC erhält die Musik mit voller Aussteuerung, und die Lautstärketasten des Telefons funktionieren möglicherweise nicht mehr. Dreh den DAC oder Verstärker vor der Wiedergabe herunter.</string>
-    <string name="bit_perfect_status_active">%1$s · %2$s kHz · %3$d Bit</string>
-    <string name="bit_perfect_status_dac_limited">%1$s · %2$s kHz · %3$d Bit · DAC-Maximum, aus dem Format dieses Titels umgewandelt</string>
-    <string name="bit_perfect_status_inexact">%1$s · nicht exakt: Diese Quelle ist kein verlustfreies PCM</string>
-    <string name="bit_perfect_status_waiting">Warte auf einen verlustfreien Titel an einem unterstützten Ausgang</string>
-    <string name="bit_perfect_status_unavailable">Für diesen Titel nicht verfügbar (%1$s)</string>
-    <string name="find_a_playlist">Playlist finden</string>
-    <string name="no_playlists_match">Keine Playlists für „%1$s“</string>
-    <string name="hide_lyrics_preview">Songtext ausblenden</string>
-    <string name="hide_lyrics_preview_subtitle">Blendet die Songtextzeile im Player aus</string>
-    <string name="show_total_duration">Gesamtdauer anzeigen</string>
-    <string name="show_total_duration_subtitle">Zeigt die volle Länge des Songs statt der Restzeit</string>
-    <string name="sleep_timer_fade_out">Vor dem Pausieren ausblenden</string>
-    <string name="sleep_timer_fade_out_subtitle">Senkt die Lautstärke in den letzten 30 Sekunden langsam ab</string>
-    <string name="disable_spotify_canvas">Spotify Canvas deaktivieren</string>
-    <string name="disable_spotify_canvas_subtitle">Spotify Canvas nie verwenden. Animierte Cover kommen dann aus den anderen Quellen</string>
-    <plurals name="queue_removed_count">
-        <item quantity="one">%1$d Song entfernt</item>
-        <item quantity="other">%1$d Songs entfernt</item>
-    </plurals>
-    <string name="queue_removed_song">%1$s entfernt</string>
-    <string name="queue_undo_action">Rückgängig</string>
-    <string name="queue_cleared">Warteschlange geleert</string>
-    <string name="queue_selected_count">%1$d ausgewählt</string>
-    <string name="queue_playlist_added">%1$d von %2$d Songs hinzugefügt</string>
-    <string name="queue_playlist_partial">%1$s (%2$d nicht kompatibel, %3$d bereits vorhanden, %4$d fehlgeschlagen)</string>
-    <!-- Google Drive backup (DriveBackupScreen) -->
-    <string name="drive_backup_title">Google Drive-Sicherung</string>
-    <string name="drive_backup_unavailable">Die Google Drive-Sicherung benötigt Google Play-Dienste, die auf diesem Gerät fehlen.</string>
-    <string name="drive_backup_never">Nie</string>
-    <string name="drive_restore_failed">Wiederherstellung fehlgeschlagen: %1$s</string>
-    <string name="drive_account_header">Google-Konto</string>
-    <string name="drive_connect_failed">Verbindung fehlgeschlagen: %1$s</string>
-    <string name="drive_connect">Google Drive verbinden</string>
-    <string name="drive_connect_subtitle">Wähle ein Konto auf diesem Telefon für die Sicherung</string>
-    <string name="drive_sign_in_again_subtitle">Der Zugriff auf Google Drive wurde entfernt. Melde dich erneut an, um weiter zu sichern.</string>
-    <string name="drive_sign_in_again">Anmelden</string>
-    <string name="drive_restore_header">Wiederherstellen</string>
-    <string name="drive_backup_footer">Sicherungen liegen in einem versteckten App-Ordner in deinem Google Drive und zählen zu deinem Drive-Speicher. Passwörter und Anmeldungen sind nie enthalten. Zum Löschen öffne Drive → Einstellungen → Apps verwalten.</string>
-    <string name="drive_restore_connect_first">Verbinde zuerst ein Google-Konto</string>
-    <string name="drive_restore_action">Wiederherstellen</string>
-    <string name="drive_disconnect_confirm_title">Google Drive trennen?</string>
-    <string name="drive_backup_restoring">Wird wiederhergestellt…</string>
-    <string name="drive_frequency_daily">Täglich</string>
-    <string name="drive_frequency_weekly">Wöchentlich</string>
-    <string name="drive_frequency_monthly">Monatlich</string>
-    <!-- Google Drive sync across devices (DriveBackupScreen, DriveDevicesScreen) -->
-    <string name="drive_auto_sync_header">Automatische Synchronisierung</string>
-    <string name="drive_auto_sync_footer">Dieses Telefon lädt seinen Hörverlauf hoch und den deiner anderen Geräte herunter – im Hintergrund, solange der Akku nicht schwach ist. Eine manuelle Synchronisierung zählt für den Zeitplan mit.</string>
-    <string name="drive_choose_device">Gerät für dieses Telefon wählen</string>
-    <string name="drive_choose_device_subtitle">Als neues Gerät sichern oder als ein Gerät aus Drive wiederherstellen</string>
-    <string name="drive_device_not_set">Gerät wählen</string>
-    <string name="drive_device_synced">Synchronisiert: %1$s</string>
-    <string name="drive_devices_checking">Suche nach Geräten…</string>
-    <string name="drive_devices_failed">Geräte konnten nicht geladen werden: %1$s</string>
-    <string name="drive_devices_footer">Der Hörverlauf aller Geräte wird in Replay zusammengezählt. Tippe auf ein Gerät, um seine Sicherung zu löschen.</string>
-    <string name="drive_devices_header">Geräte</string>
-    <string name="drive_devices_none">Noch keine Geräte in diesem Konto</string>
-    <string name="drive_devices_none_other">Noch keine anderen Geräte in diesem Konto</string>
-    <string name="drive_devices_title">Sichern oder wiederherstellen als</string>
-    <string name="drive_forked_notice">Ein anderes Telefon wurde als dieses Gerät wiederhergestellt, daher synchronisiert dieses Telefon jetzt als %1$s.</string>
-    <string name="drive_new_device">Als neues Gerät sichern</string>
-    <string name="drive_new_device_footer">Der Hörverlauf dieses Telefons bleibt ein eigenes Gerät. Der Hörverlauf deiner anderen Geräte wird in Replay dazugezählt.</string>
-    <string name="drive_remove_confirm_title">Sicherung von %1$s löschen?</string>
-    <string name="drive_remove_confirm_body">Die Sicherung wird aus Google Drive gelöscht und der Hörverlauf verschwindet auf all deinen Geräten aus Replay. Das kann nicht rückgängig gemacht werden.</string>
-    <string name="drive_delete_mine_body">Die Sicherung dieses Telefons wird aus Google Drive gelöscht und die automatische Synchronisierung ausgeschaltet. Replay auf diesem Telefon behält alles, und „Jetzt synchronisieren“ startet eine neue Sicherung.</string>
-    <string name="drive_rename">Umbenennen</string>
-    <string name="drive_rename_title">Dieses Telefon umbenennen</string>
-    <string name="drive_rename_message">Deine anderen Geräte zeigen dieses Telefon unter diesem Namen.</string>
-    <string name="drive_restore_as_done">Synchronisiert jetzt als %1$s · %2$s</string>
-    <string name="drive_restore_as_footer">Dieses Telefon wird zum gewählten Gerät: Dessen Hörverlauf und Einstellungen ersetzen die dieses Telefons.</string>
-    <string name="drive_restore_as_header">Wiederherstellen als</string>
-    <string name="drive_restore_as_subtitle">Wähle ein Gerät aus deinem Drive, als das du weitermachst</string>
-    <string name="drive_restore_as_title">Als anderes Gerät wiederherstellen</string>
-    <string name="drive_sync_done">Gerade synchronisiert</string>
-    <string name="drive_sync_downloading">Wird von %1$s heruntergeladen · %2$d von %3$d</string>
-    <string name="drive_sync_failed">Synchronisierung fehlgeschlagen: %1$s</string>
-    <string name="drive_sync_last">Letzte Synchronisierung</string>
-    <string name="drive_sync_now">Jetzt synchronisieren</string>
-    <string name="drive_sync_preparing">Synchronisierung wird vorbereitet…</string>
-    <string name="drive_sync_uploading">Monat %1$d von %2$d wird hochgeladen</string>
-    <string name="drive_this_phone">Dieses Telefon</string>
-    <string name="drive_this_phone_header">Dieses Telefon</string>
-    <string name="drive_this_phone_subtitle">Das Gerät, als das dieses Telefon sichert</string>
-    <string name="drive_restore_confirm_title">Als %1$s wiederherstellen?</string>
-    <string name="drive_restore_confirm_body">Dieses Telefon wird zu %1$s. Dessen Hörverlauf und Einstellungen ersetzen die dieses Telefons, und ab jetzt synchronisiert es als %1$s. Anmeldungen sind nicht enthalten.</string>
-    <string name="drive_disconnect_confirm_body">Die Synchronisierung stoppt. Alles in deinem Drive bleibt erhalten, und der Hörverlauf deiner anderen Geräte wird auf diesem Telefon aus Replay entfernt, bis du dich erneut verbindest.</string>
-    <string name="drive_backup_row_subtitle">Replay auf all deinen Geräten sichern und synchronisieren</string>
-    <string name="drive_over_cellular">Über mobile Daten synchronisieren</string>
-    <string name="drive_over_cellular_subtitle">Wenn aus, warten automatische Synchronisierungen auf WLAN</string>
-    <string name="automix_art_transition">Cover-Übergang</string>
-    <string name="automix_art_transition_subtitle">Blendet Cover während AutoMix sanft zwischen Titeln über.</string>
-    <string name="automix_mini_art_transition">Cover-Übergang im Mini-Player</string>
-    <string name="automix_mini_art_transition_subtitle">Zeigt Cover-Übergänge im Mini-Player während AutoMix.</string>
-    <string name="show_best_part">Schaltfläche „Bester Teil“</string>
-    <string name="show_best_part_subtitle">Eine Schaltfläche auf dem Cover, die zur meistwiederholten Stelle des Songs springt</string>
-    <string name="replay_year_open">Dein Replay %1$s öffnen</string>
-    <string name="replay_year_building">Dein Jahr wird erstellt…</string>
-    <string name="replay_year_opener_start">Dein</string>
-    <string name="replay_year_opener_end">in Sonora</string>
-    <string name="replay_year_opener_detail">Schauen wir zurück auf das, was du gehört hast.</string>
-    <string name="replay_year_minutes_start">Dieses Jahr hast du Musik gehört für</string>
-    <plurals name="replay_year_minutes_word">
-        <item quantity="one">Minute</item>
-        <item quantity="other">Minuten</item>
-    </plurals>
-    <string name="replay_year_minutes_days_start">Das sind</string>
-    <string name="replay_year_minutes_days_value">%1$s Tage</string>
-    <string name="replay_year_minutes_hours_value">%1$s Stunden</string>
-    <string name="replay_year_minutes_days_end">Musik.</string>
-    <string name="replay_year_busiest_start">Dein größter Tag war</string>
-    <string name="replay_year_busiest_minutes">%1$s Minuten Musik an einem Tag</string>
-    <string name="replay_year_busiest_song">Vor allem %1$s</string>
-    <string name="replay_year_clock_start">Am aktivsten warst du gegen</string>
-    <string name="replay_year_night_owl">Nachteule</string>
-    <string name="replay_year_night_owl_detail">Ein Großteil deines Hörens fand nach 22 Uhr statt.</string>
-    <string name="replay_year_early_bird">Frühaufsteher</string>
-    <string name="replay_year_early_bird_detail">Deine Tage begannen vor 10 Uhr mit Musik.</string>
-    <string name="replay_year_golden_hour">Goldene Stunde</string>
-    <string name="replay_year_golden_hour_detail">Abends kam die Musik zum Vorschein.</string>
-    <string name="replay_year_daytime">Tagträumer</string>
-    <string name="replay_year_daytime_detail">Du hast die Musik den ganzen Tag laufen lassen.</string>
-    <string name="replay_year_all_day">Rund um die Uhr</string>
-    <string name="replay_year_all_day_detail">Morgens, mittags oder nachts – irgendetwas lief immer.</string>
-    <string name="replay_year_genres_start">Dein Sound in diesem Jahr</string>
-    <string name="replay_year_artist_start">Dein Top-Künstler in diesem Jahr war…</string>
-    <string name="replay_year_minutes_together">%1$s Minuten zusammen</string>
-    <string name="replay_year_top_artists">Deine Top-Künstler</string>
-    <string name="replay_year_song_start">Und dein Song des Jahres…</string>
-    <plurals name="replay_year_played_times">
-        <item quantity="one">%1$s-mal gespielt</item>
-        <item quantity="other">%1$s-mal gespielt</item>
-    </plurals>
-    <string name="replay_year_top_songs">Deine weiteren Top-Songs</string>
-    <string name="replay_year_albums">Alben, in denen du gelebt hast</string>
-    <string name="replay_year_months">Dein Jahr, Monat für Monat</string>
-    <string name="replay_year_discovery_start">Dieses Jahr hast du entdeckt</string>
-    <plurals name="replay_year_songs_word">
-        <item quantity="one">Song</item>
-        <item quantity="other">Songs</item>
-    </plurals>
-    <plurals name="replay_year_artists_word">
-        <item quantity="one">Künstler</item>
-        <item quantity="other">Künstler</item>
-    </plurals>
-    <plurals name="replay_year_albums_word">
-        <item quantity="one">Album</item>
-        <item quantity="other">Alben</item>
-    </plurals>
-    <string name="replay_year_summary_title">Dein %1$s</string>
-    <string name="replay_year_summary_artists">Top-Künstler</string>
-    <string name="replay_year_summary_songs">Top-Songs</string>
-    <string name="replay_year_summary_minutes">Gehörte Minuten</string>
-    <string name="replay_year_mute">Story stummschalten</string>
-    <string name="replay_year_unmute">Story-Ton einschalten</string>
-    <string name="onboarding_welcome_title">Willkommen bei Sonora</string>
-    <string name="onboarding_welcome_body_named">Schön, dass du da bist, %s. Deine Musik ist bereit.</string>
-    <string name="onboarding_welcome_body">Deine Musik ist bereit.</string>
-    <string name="onboarding_continue_home">Weiter zur Startseite</string>
-    <string name="onboarding_connect_youtube">YouTube-Konto verbinden</string>
-    <string name="settings_about">Über Sonora</string>
-    <string name="about_version">Version %1$s</string>
-    <string name="about_tagline">Musik-Streaming, verlustfreie Wiedergabe und Listen Together.</string>
-    <string name="about_developer_header">Entwickler</string>
-    <string name="about_developer_role">Entwickler</string>
-    <string name="about_developer_avatar_cd">Foto von Susil Kumar</string>
-    <string name="about_links_header">Projekt</string>
-    <string name="about_source_code">Quellcode</string>
-    <string name="about_credits_header">Danksagungen &amp; Lizenz</string>
-    <string name="about_license_title">Open-Source-Lizenz</string>
-    <string name="about_libraries_title">Open Source &amp; Dienste</string>
-    <string name="about_libraries_subtitle">Unterstützt von Media3, FFmpeg, Oboe, libusb, NewPipeExtractor, Beat This!, Signalsmith Stretch, LRCLIB, Musixmatch, Last.fm und ListenBrainz.</string>
-    <string name="haptic_feedback">Haptisches Feedback</string>
-    <string name="haptic_feedback_subtitle">Vibriert bei Bedienelementen und wenn die Wiedergabe pausiert, fortgesetzt wird oder der Titel wechselt, auf diesem Telefon und einer verbundenen Uhr.</string>
-    <string name="network">Netzwerk</string>
-    <string name="proxy">Proxy</string>
-    <string name="proxy_auth_failed">Der Proxy hat den Benutzernamen oder das Passwort abgelehnt.</string>
-    <string name="proxy_credentials_hint">Nur wenn der Proxy sie verlangt. Das Passwort wird verschlüsselt auf diesem Gerät gespeichert.</string>
-    <string name="proxy_enable">Proxy verwenden</string>
-    <string name="proxy_enable_subtitle">Netzwerkanfragen von Sonora über den untenstehenden Proxy senden.</string>
-    <string name="proxy_host">Host</string>
-    <string name="proxy_host_hint">proxy.example.com oder 192.0.2.10</string>
-    <string name="proxy_host_required">Proxy-Host eingeben.</string>
-    <string name="proxy_https_note">Android kann keine TLS-Verbindung zum Proxy selbst aufbauen. Verwende HTTP für HTTPS-Ziele; sie werden per CONNECT getunnelt.</string>
-    <string name="proxy_invalid_host">Gültigen Hostnamen oder gültige IP-Adresse eingeben.</string>
-    <string name="proxy_invalid_port">Port zwischen 1 und 65535 eingeben.</string>
-    <string name="proxy_mode">Modus</string>
-    <string name="proxy_not_configured">Aktiviert, aber kein Endpunkt festgelegt</string>
-    <string name="proxy_off">Aus - direkte Verbindung</string>
-    <string name="proxy_on">An</string>
-    <string name="proxy_password">Passwort (optional)</string>
-    <string name="proxy_port">Port</string>
-    <string name="proxy_port_hint">8080</string>
-    <string name="proxy_port_required">Proxy-Port eingeben.</string>
-    <string name="proxy_protocol">Protokoll</string>
-    <string name="proxy_protocol_http">HTTP</string>
-    <string name="proxy_protocol_https">HTTPS</string>
-    <string name="proxy_protocol_socks5">SOCKS5</string>
-    <string name="proxy_reset">Zurücksetzen</string>
-    <string name="proxy_save">Speichern</string>
-    <string name="proxy_subtitle">Sonora über einen HTTP-, HTTPS- oder SOCKS5-Proxy leiten.</string>
-    <string name="proxy_test">Verbindung testen</string>
-    <string name="proxy_test_failed">Verbindung fehlgeschlagen: %1$s</string>
-    <string name="proxy_test_ok">Verbunden.</string>
-    <string name="proxy_testing">Wird getestet...</string>
-    <string name="proxy_unavailable">Der Proxy ist nicht erreichbar.</string>
-    <string name="proxy_username">Benutzername (optional)</string>
-    <string name="source_proxy">Proxy</string>
-    <string name="source_proxy_custom">Benutzerdefinierter Proxy</string>
-    <string name="source_proxy_custom_detail">Nur für diese Quelle einen anderen Proxy verwenden.</string>
-    <string name="source_proxy_direct">Direkte Verbindung</string>
-    <string name="source_proxy_direct_detail">Immer ohne Proxy verbinden, auch wenn einer aktiviert ist.</string>
-    <string name="source_proxy_edit">Proxy-Einstellungen</string>
-    <string name="source_proxy_inherit">App-Proxy verwenden</string>
-    <string name="source_proxy_inherit_detail">Der appweiten Netzwerk-Einstellung folgen.</string>
-    <string name="source_proxy_summary_custom">%1$s - %2$s:%3$s</string>
-    <string name="source_proxy_summary_direct">Direkte Verbindung</string>
-    <string name="source_proxy_summary_inherit">App-Proxy wird verwendet</string>
-    <string name="source_proxy_test">Proxy dieser Quelle testen</string>
-    <string name="auto_play_on_bluetooth_connection">Automatisch abspielen bei Bluetooth-Verbindung</string>
-    <string name="auto_play_on_bluetooth_connection_subtitle">Setzt die Wiedergabe fort, wenn sich Bluetooth-Kopfhörer oder ein Lautsprecher verbinden – außer du hast selbst pausiert</string>
-    <string name="persian">Persisch</string>
-    <string name="hide_player_handle">Player-Griff ausblenden</string>
-    <string name="hide_player_handle_subtitle">Entfernt den Strich oben im Hauptplayer</string>
-    <string name="portrait_cover_art">4:3-Cover</string>
-    <string name="lastfm_waiting_for_approval">Erlaube Sonora auf der Last.fm-Seite und kehre dann hierher zurück. Der Rest geschieht automatisch.</string>
-    <string name="lastfm_continue_in_browser">Weiter zu Last.fm</string>
-    <string name="lastfm_open_again">Last.fm erneut öffnen</string>
-    <string name="lastfm_sign_in_expired">Diese Anmeldung ist abgelaufen. Tippe auf „Weiter zu Last.fm“, um es erneut zu versuchen.</string>
-    <string name="karaoke_setting">Karaoke</string>
-    <string name="karaoke_setting_subtitle">Ein Mikrofon im Songtext regelt Gesang, Schlagzeug, Bass und Instrumente lauter oder leiser</string>
-    <string name="karaoke_setting_unsupported">Dieses Handy ist nicht schnell genug für Karaoke</string>
-    <string name="karaoke_enable_title">Karaoke einschalten?</string>
-    <string name="karaoke_enable_warning">Automix pausiert, solange Karaoke an ist. Karaoke zerlegt jeden Song beim Abspielen auf deinem Handy, daher kann es heiß werden, und auf Mittelklasse- oder Einsteigerhandys funktioniert es eventuell nicht.</string>
-    <string name="karaoke_enable">Einschalten</string>
-    <string name="swedish">Schwedisch</string>
-    <string name="speed_dial">Kurzwahl</string>
-    <string name="speed_dial_subtitle">YouTubes „Nochmal anhören“ als Raster oben auf der Startseite zeigen</string>
-    <string name="disable_artist_video">Loop-Video des Künstlers deaktivieren</string>
-    <string name="disable_artist_video_subtitle">Zeigt auf Künstlerseiten und in den Top-Empfehlungen auf der Startseite ein Standbild statt des Loop-Videos</string>
-    <string name="keep_screen_on">Bildschirm anlassen</string>
-    <string name="keep_screen_on_subtitle">Hält den Bildschirm wach, solange „Wird gespielt“ geöffnet ist; die Bildschirm-Zeitüberschreitung deines Geräts bleibt unverändert</string>
-    <string name="connect_track_not_portable">Dieser Titel kann auf %1$s nicht abgespielt werden</string>
-    <string name="connect_now_playing_here">Wiedergabe hier, von %1$s</string>
-    <string name="connect_pair_title">Mit %1$s koppeln?</string>
-    <string name="connect_pair_body">Prüfe, ob %1$s diesen Code ebenfalls anzeigt. Gekoppelte Geräte in deinem Netzwerk können die Wiedergabe steuern und Add-ons kopieren.</string>
-    <string name="connect_pair_accept">Koppeln</string>
-    <string name="connect_pair_decline">Nicht jetzt</string>
-    <string name="connect_playing_on">Wiedergabe auf %1$s</string>
-    <string name="connect_to_pc">Mit PC verbinden</string>
-    <string name="connect_subtitle">Über WLAN, Hotspot oder USB auf Sonora für den Desktop abspielen</string>
-    <string name="connect_off">Aus</string>
-    <string name="connect_connected_to">Verbunden mit %1$s</string>
-    <string name="connect_paired_count">%1$d gekoppelt</string>
-    <string name="connect_visible">Für deinen PC sichtbar</string>
-    <string name="connect_visible_subtitle">Sonora auf einem PC in diesem Netzwerk kann dieses Telefon finden. Nur gekoppelte PCs können es steuern.</string>
-    <string name="connect_this_phone">Name</string>
-    <string name="connect_your_pcs">Deine PCs</string>
-    <string name="connect_no_pcs">Noch keine PCs gekoppelt</string>
-    <string name="connect_how_to_pair">Öffne auf deinem PC Sonora → Devices → Pair a phone und bestätige dann hier den Code.</string>
-    <string name="connect_peer_connected">Verbunden</string>
-    <string name="connect_peer_playing">Spielt %1$s</string>
-    <string name="connect_peer_away">Nicht in diesem Netzwerk</string>
-    <string name="connect_forget">Entfernen</string>
-    <string name="connect_addons_on">Add-ons auf %1$s</string>
-    <string name="connect_addon_add">Hinzufügen</string>
-    <string name="connect_addon_added_short">Hinzugefügt</string>
-    <string name="connect_addon_added">%1$s hinzugefügt</string>
-    <string name="connect_addon_already">%1$s ist bereits vorhanden</string>
-    <string name="connect_addon_failed">%1$s konnte nicht hinzugefügt werden</string>
-    <string name="connect_footer">Funktioniert im selben WLAN- oder Ethernet-Netzwerk, über den Hotspot dieses Telefons und per USB-Tethering. Ein gekoppelter PC verbindet sich von selbst wieder, auch nach einem Neustart oder einem Wechsel der IP-Adresse.</string>
-    <string name="about_avatar_action">Avatar antippen</string>
-    <string name="about_avatar_hint_first">Neugierig? Süß. Tipp mich nochmal an. 😉</string>
-    <string name="about_avatar_hint_second">Noch ein Tipp. Ich habe ein Geheimnis für dich. ❤️</string>
-    <string name="about_avatar_hint_third">Freigeschaltet. Verrat es niemandem. 💌</string>
-    <string name="about_avatar_mixtape_hint">Tipp auf das Porträt für einen Hinweis.</string>
-    <string name="about_avatar_reveal_mixtape">Geheimes Mixtape enthüllen</string>
-    <string name="about_avatar_subtitle">Hinter der Musik steckt ein Entwickler. ❤️</string>
-    <string name="about_avatar_tap_card">Tipp auf die Karte, um sie zu öffnen.</string>
-    <string name="about_chip_automix">AutoMix</string>
-    <string name="about_chip_lossless">Lossless</string>
-    <string name="about_chip_lyrics">Synchrone Songtexte</string>
-    <string name="about_chip_together">Gemeinsam hören</string>
-    <string name="about_credits_audio_label">Audio-Engine</string>
-    <string name="about_credits_audio_list">Media3, FFmpeg, Oboe, libusb, Beat This!, Signalsmith Stretch</string>
-    <string name="about_credits_metadata_label">Songtexte &amp; Metadaten</string>
-    <string name="about_credits_metadata_list">NewPipeExtractor, LRCLIB, Musixmatch, Last.fm, ListenBrainz</string>
-    <string name="about_description">Entdecke Musik, mach sie zu deiner.\n\nSonora vereint Musikentdeckung, nahtlose Wiedergabe, personalisierte Playlists, wunderbar synchronisierte Songtexte und leistungsstarke Audio-Anpassungen — alles, was du für ein besseres Hörerlebnis brauchst.</string>
-    <string name="about_developer_bio">Ich habe Sonora für späte Nächte, Mitsingen und diesen einen Song gebaut, den du so oft hörst, bis deine Freunde dich anflehen, weiterzuschalten.</string>
-    <string name="about_developer_curious_notice">Du wirst ein bisschen zu neugierig auf den Entwickler. 👀</string>
-    <string name="about_developer_footer_copyright">© 2026 Sonora</string>
-    <string name="about_developer_footer_tagline">Mit Leidenschaft gebaut. Für Musik gemacht.</string>
-    <string name="about_developer_profile">Entwicklerprofil</string>
-    <string name="about_developer_profile_back">Zurück zum Entwicklerprofil</string>
-    <string name="about_developer_telegram">Telegram</string>
-    <string name="about_feed_developer">Füttere unseren Entwickler (Pizzaa 🍕)</string>
-    <string name="about_feed_developer_subtitle">Füttere mich, sonst weine ich 😭</string>
-    <string name="about_in_app_update">In-App-Update</string>
-    <string name="about_in_app_update_available">Version %1$s ist verfügbar — tippe zum Anzeigen.</string>
-    <string name="about_in_app_update_checking">Suche nach Updates…</string>
-    <string name="about_in_app_update_downloading">Update wird heruntergeladen…</string>
-    <string name="about_in_app_update_downloading_progress">Update wird heruntergeladen… %1$d%%</string>
-    <string name="about_in_app_update_error">Updates konnten nicht geprüft werden — tippe zum Wiederholen.</string>
-    <string name="about_in_app_update_latest">Du nutzt die neueste Version (v%1$s).</string>
-    <string name="about_in_app_update_ready">Version %1$s ist bereit — tippe zum Installieren.</string>
-    <string name="about_in_app_update_subtitle">Prüfe auf die neueste Version und aktualisiere die App.</string>
-    <string name="about_instagram">Instagram</string>
-    <string name="about_instagram_subtitle">Folge @susil.archive_</string>
-    <string name="about_libraries_collapsed">Eingeklappt</string>
-    <string name="about_libraries_collapsed_subtitle">Bibliotheken und Musikdienste von Drittanbietern</string>
-    <string name="about_libraries_expanded">Ausgeklappt</string>
-    <string name="about_listening_heading">Deine Musik, auf deine Art.</string>
-    <string name="about_made_with_love">Mit ❤️ für Musikliebhaber gemacht</string>
-    <string name="about_open_secret_mixtape">Geheimes Mixtape öffnen</string>
-    <string name="about_person_behind_sonora">Die Person hinter Sonora</string>
-    <string name="about_report_issue">Problem melden</string>
-    <string name="about_report_issue_subtitle">Einen Fehlerbericht auf GitHub öffnen</string>
-    <string name="about_section_app">App</string>
-    <string name="about_section_community">Unsere Community</string>
-    <string name="about_section_legal">Datenschutz &amp; Rechtliches</string>
-    <string name="about_section_title">Über Sonora</string>
-    <string name="about_support_and_credits">Support &amp; Danksagungen</string>
-    <string name="about_telegram">Telegram-Kanal</string>
-    <string name="about_telegram_subtitle">Ankündigungen, Updates und Neuigkeiten.</string>
-    <string name="about_version_copied">Versions- &amp; Geräteinformationen kopiert</string>
-    <string name="about_version_copy_action">Versionsinfo kopieren</string>
-    <string name="about_website">Offizielles Repository</string>
-    <string name="about_website_subtitle">Besuche unser GitHub-Projekt.</string>
-    <string name="add_description">Beschreibung hinzufügen</string>
-    <string name="appearance_artwork_video">Cover &amp; Video</string>
-    <string name="appearance_lyrics">Songtexte</string>
-    <string name="appearance_motion_effects">Bewegung &amp; Effekte</string>
-    <string name="appearance_player_layout">Player-Layout</string>
-    <string name="block_recommendation_artist">%1$s aus Empfehlungen blockieren</string>
-    <string name="canvas_action">Canvas</string>
-    <string name="dont_recommend_song">Diesen Song nicht empfehlen</string>
-    <string name="edit_description">Beschreibung bearbeiten</string>
-    <string name="edit_library_playlist_order">Playlists neu anordnen</string>
+    <string name="play">Wiedergabe</string>
+    <string name="play_next">Als nächstes abspielen</string>
+    <string name="add_to_queue">Zur Warteschlange hinzufügen</string>
+    <string name="add_to_library">Zur Bibliothek hinzufügen</string>
+    <string name="add_all_to_library">Alle zur Bibliothek hinzufügen</string>
+    <string name="remove_from_library">Aus Bibliothek entfernen</string>
+    <string name="remove_all_from_library">Alle aus Bibliothek entfernen</string>
+    <string name="action_download">Herunterladen</string>
+    <string name="downloading">Wird heruntergeladen</string>
+    <string name="remove_download">Download entfernen</string>
+    <string name="import_playlist">Playlist importieren</string>
+    <string name="add_to_playlist">Zur Playlist hinzufügen</string>
+    <string name="view_artist">Künstler ansehen</string>
+    <string name="view_album">Album ansehen</string>
+    <string name="refetch">Neu laden</string>
+    <string name="share">Teilen</string>
+    <string name="more_options">Mehr Optionen</string>
+    <string name="delete">Löschen</string>
+    <string name="remove_from_history">Aus Verlauf entfernen</string>
+    <string name="remove_from_playlist">Aus Playlist entfernen</string>
+    <string name="remove_from_queue">Aus Warteschlange entfernen</string>
+    <string name="search_online">Online-Suche</string>
+    <string name="action_sync">Synchronisieren</string>
+    <string name="advanced">Erweitert</string>
+    <string name="tempo_and_pitch">Tempo und Tonhöhe</string>
+    <string name="sort_by_create_date">Hinzufügedatum</string>
+    <string name="sort_by_name">Name</string>
+    <string name="sort_by_artist">Künstler</string>
+    <string name="sort_by_year">Jahr</string>
+    <string name="sort_by_song_count">Song anzahl</string>
+    <string name="sort_by_length">Länge</string>
+    <string name="sort_by_play_time">Wiedergabedauer</string>
+    <string name="sort_by_custom">Individuelle Reinfolge</string>
+    <string name="media_id">Medien-ID</string>
+    <string name="mime_type">MIME-Typ</string>
+    <string name="codecs">Codecs</string>
+    <string name="bitrate">Bitrate</string>
+    <string name="sample_rate">Abtastrate</string>
+    <string name="loudness">Lautstärke</string>
+    <string name="volume">Lautstärke</string>
+    <string name="file_size">Dateigröße</string>
+    <string name="unknown">Unbekannt</string>
+    <string name="copied">In die Zwischenablage kopiert</string>
+    <string name="edit_lyrics">Songtext bearbeiten</string>
+    <string name="search_lyrics">Songtext suchen</string>
+    <string name="edit_song">Song bearbeiten</string>
+    <string name="song_title">Songtitel</string>
+    <string name="song_artists">Song-Künstler</string>
+    <string name="error_song_title_empty">Der Songtitel darf nicht leer sein.</string>
+    <string name="error_song_artist_empty">Song-Künstler darf nicht leer sein.</string>
+    <string name="save">Speichern</string>
+    <string name="choose_playlist">Playlist auswählen</string>
     <string name="edit_playlist">Playlist bearbeiten</string>
-    <string name="hide_suggested">Ausblenden</string>
-    <string name="jump_to_playing_song">Zum aktuellen Song springen</string>
-    <string name="library_no_artists">Noch keine Künstler in deiner Bibliothek</string>
-    <string name="library_playlist_custom_order">Eigene Reihenfolge</string>
-    <string name="listen_together_default_preview_message">Raum %1$s wird auf dem Sonora-Standardserver gehostet.</string>
-    <string name="listen_together_display_name_help">Andere im Raum sehen diesen Namen. Lässt du ihn leer, verwendet Sonora deinen Kontonamen.</string>
-    <string name="listen_together_display_name_optional">Anzeigename (optional)</string>
-    <string name="listen_together_external_preview_message">Raum %2$s wird auf %1$s gehostet.</string>
-    <string name="listen_together_invite_friends">Freunde einladen</string>
-    <string name="listen_together_preview_room">Raum-Vorschau</string>
-    <string name="listen_together_server_editor_hint">Gib die Basisadresse deines Servers für „Gemeinsam hören“ ein. Teste sie vor dem Speichern. Nutze den Standardserver, um deine eigene Adresse zu löschen.</string>
-    <string name="listen_together_server_settings_hint">Tipp auf Server, um die Verbindung zu prüfen. Lege eine eigene Adresse fest, wenn du einen eigenen Server hostest.</string>
-    <string name="listen_together_using_default_action">Standardserver nutzen</string>
-    <string name="loading_more_tracks">Weitere Titel werden geladen…</string>
-    <string name="lossless_preloading">Lossless-Vorladen</string>
-    <string name="lossless_preloading_description">Bereitet den nächsten Lossless-Titel vor, sobald genug gepuffert wurde. Pausiert bei niedrigem Akkustand, Energiesparmodus und Datensparmodus.</string>
-    <string name="lyrics_appearance_center">Solo-Songtexte zentrieren</string>
-    <string name="lyrics_appearance_centered_summary">%1$s · Zentriert</string>
-    <string name="lyrics_appearance_default">Standard</string>
-    <string name="lyrics_appearance_default_summary">Standard-Textgröße</string>
-    <string name="lyrics_appearance_duet_hint">Duett-Songtexte behalten ihr ursprüngliches Layout.</string>
-    <string name="lyrics_appearance_large">Groß</string>
-    <string name="lyrics_appearance_large_summary">Großer Text</string>
-    <string name="lyrics_appearance_size">Textgröße</string>
-    <string name="lyrics_appearance_small">Klein</string>
-    <string name="lyrics_appearance_small_summary">Kleiner Text</string>
-    <string name="lyrics_appearance_title">Darstellung der Songtexte</string>
-    <string name="lyrics_canvas_align_centered">Zentriert</string>
-    <string name="lyrics_canvas_align_left">Links</string>
-    <string name="lyrics_canvas_alignment_title">Textausrichtung</string>
-    <string name="lyrics_canvas_export_progress">Exportiere… %1$d%%</string>
-    <string name="lyrics_canvas_qr_unavailable">QR-Code für lokale oder nicht im Katalog enthaltene Titel nicht verfügbar</string>
-    <string name="lyrics_canvas_ratio_fit">Anpassen</string>
-    <string name="lyrics_canvas_ratio_fit_desc">Kompakt</string>
-    <string name="lyrics_canvas_style_ambient">Ambient</string>
-    <string name="lyrics_canvas_style_ambient_desc">Cover-Leuchten &amp; markanter Vers</string>
-    <string name="lyrics_canvas_style_editorial">Editorial</string>
-    <string name="lyrics_canvas_style_editorial_desc">Klares Druckraster &amp; Typografie</string>
-    <string name="lyrics_canvas_style_liner_notes">Liner Notes</string>
-    <string name="lyrics_canvas_style_liner_notes_desc">Schallplatte &amp; Körnungstextur</string>
-    <string name="lyrics_canvas_style_liquid_glass">Liquid Glass</string>
-    <string name="lyrics_canvas_style_liquid_glass_desc">Weichgezeichnetes Cover &amp; Glaskarte</string>
-    <string name="lyrics_canvas_tab_format">Format</string>
-    <string name="lyrics_canvas_toggle_album">Albumname</string>
-    <string name="lyrics_canvas_toggle_artist">Künstlername</string>
-    <string name="lyrics_canvas_toggle_artwork">Song-Cover</string>
-    <string name="lyrics_canvas_toggle_qr">Song-QR-Code</string>
-    <string name="lyrics_canvas_toggle_quote">Editorial-Anführungszeichen</string>
-    <string name="lyrics_canvas_toggle_translation">Übersetzung / Romanisierung</string>
-    <string name="lyrics_canvas_video_color_note">Motion Canvas überschreibt die Hintergrundfarben im Videomodus.</string>
-    <string name="manage_recommendation_exclusions">Ausgeschlossene Empfehlungen</string>
-    <string name="matching_suggested">Vorgeschlagene Treffer</string>
-    <string name="no_recommendation_exclusions">Keine ausgeblendeten Songs oder blockierten Künstler.</string>
-    <string name="onboarding_boarding_next">Weiter</string>
-    <string name="onboarding_boarding_pass">Sonora-Bordkarte</string>
-    <string name="onboarding_clear_name">Namen löschen</string>
-    <string name="onboarding_connect_footer">Du kannst Konten jederzeit später in den Einstellungen verbinden oder wechseln.</string>
-    <string name="onboarding_connect_music">YouTube Music verbinden</string>
-    <string name="onboarding_connect_perk_library">Bibliothek, Likes &amp; Playlists synchronisieren</string>
-    <string name="onboarding_connect_perk_mixes">Personalisierte Mixes &amp; Empfehlungen</string>
-    <string name="onboarding_connect_perk_party">Partys für „Gemeinsam hören“ starten &amp; beitreten</string>
-    <string name="onboarding_follow_instagram">Instagram</string>
-    <string name="onboarding_passenger_name">Name des Passagiers</string>
-    <string name="onboarding_replay_vinyl">Schallplatten-Animation wiederholen</string>
-    <string name="onboarding_stamp_name">DEINE WELT.</string>
-    <string name="onboarding_stamp_welcome_to">DEINE MUSIK.</string>
-    <string name="onboarding_start_listening">Loslegen</string>
-    <string name="onboarding_step_progress">Schritt %1$d von %2$d</string>
-    <string name="onboarding_support_developer">Spendier mir eine Pizza 🍕</string>
-    <string name="onboarding_upi_copied">UPI-ID kopiert: %1$s</string>
-    <string name="onboarding_welcome_back_greeting">Willkommen zurück bei Sonora, %1$s! ❤️</string>
-    <string name="onboarding_welcome_back_greeting_fallback">Willkommen zurück bei Sonora! ❤️</string>
-    <string name="onboarding_welcome_developer_role">Ersteller &amp; Leitender Entwickler</string>
-    <string name="onboarding_welcome_greeting">Willkommen bei Sonora, %1$s! 🎧</string>
-    <string name="onboarding_welcome_greeting_fallback">Willkommen bei Sonora! 🎧</string>
-    <string name="onboarding_welcome_intro">Ich habe Sonora für die Songs gebaut, zu denen du immer wieder zurückkehrst. Schön, dass du da bist. ❤️</string>
-    <string name="onboarding_youtube_optional">Verbinde YouTube Music, um deine Bibliothek zu synchronisieren, personalisierte Mixes zu erhalten und Hörräumen beizutreten. Du kannst dich auch später in den Einstellungen verbinden.</string>
-    <string name="open_now_playing">„Wird wiedergegeben“ öffnen</string>
-    <string name="pipeline_encoded_bitrate">Kodierte Bitrate</string>
-    <string name="pipeline_playback_quality">Wiedergabequalität</string>
-    <string name="pipeline_reduced_quality">Durch Decoder oder Ausgabe reduziert</string>
-    <string name="pipeline_reported_format">Vom Add-on gemeldetes Format</string>
-    <string name="playback_check_connection">Prüfe deine Verbindung und tippe zum Wiederholen auf Wiedergabe.</string>
-    <string name="playback_check_source">Prüfe die Quelle des Titels in den Einstellungen und tippe zum Wiederholen auf Wiedergabe.</string>
-    <string name="playback_track_unavailable">Dieser Titel ist nicht verfügbar. Du kannst einen anderen Titel abspielen.</string>
-    <string name="playback_try_again">Wiedergabe gestoppt. Tippe zum Wiederholen auf Wiedergabe.</string>
-    <string name="playlist_description_hint">Füge eine Beschreibung für diese Playlist hinzu…</string>
-    <string name="playlist_edit_failed">Änderungen an der Playlist konnten nicht gespeichert werden</string>
-    <string name="playlist_edit_pending_removal">%1$d zum Entfernen markiert</string>
-    <string name="playlist_edit_remote_unconfirmed">Änderungen konnten in YouTube Music nicht bestätigt werden. Versuche es erneut.</string>
-    <string name="playlist_edit_saved">Playlist aktualisiert</string>
-    <string name="playlist_edit_saved_remote">Playlist in YouTube Music aktualisiert</string>
-    <string name="playlist_edit_selected">%1$d ausgewählt</string>
-    <string name="playlist_edit_undo">Rückgängig</string>
-    <string name="playlist_export_failed">Playlist-Bild konnte nicht exportiert werden</string>
-    <string name="playlist_save_to_youtube_music">In YouTube Music speichern</string>
-    <string name="playlist_scroll_position">Scroll-Position der Playlist</string>
-    <string name="playlist_share_byline">Playlist von %1$s</string>
-    <string name="playlist_share_image">Als Bild teilen</string>
-    <string name="playlist_share_preview">Playlist-Bild von %1$s, %2$s</string>
-    <string name="playlist_share_unknown_author">Playlist-Autor unbekannt</string>
-    <string name="playlist_tracks">Titel</string>
-    <string name="preload_diagnostics">Nächsten Song vorladen</string>
-    <string name="preload_mobile">Vorladen über mobile Daten</string>
-    <string name="preload_off">Aus</string>
-    <string name="preload_whole_wifi">Ganzen Song im WLAN vorladen</string>
-    <string name="preload_whole_wifi_description">Wenn die Dateigröße bekannt und die Wiedergabe stabil ist, werden bis zu 64 MiB zwischengespeichert.</string>
-    <string name="preload_wifi">WLAN-Vorladen</string>
-    <string name="recognition_audd_token">AudD-API-Token</string>
-    <string name="recognition_backup_disclosure">Das optionale AudD-Backup erfordert deinen eigenen API-Token und nutzt ggf. dein bezahltes Kontingent. Wenn Shazam keinen Treffer findet, sendet Sonora bis zu 12 Sekunden Audio an AudD. Es wird kein Audio gespeichert. Offline-Wiederholungen nutzen nur Shazam-Fingerabdrücke.</string>
-    <string name="recognition_backup_enabled">AudD-Backup aktiviert</string>
-    <string name="recognition_backup_setup">Backup-Anbieter einrichten</string>
-    <string name="recognition_cancel">Abbrechen</string>
-    <string name="recognition_cancel_pending">Ausstehende löschen</string>
-    <string name="recognition_clear">Verlauf löschen</string>
-    <string name="recognition_close">Schließen</string>
-    <string name="recognition_deferred">Der Erkennungsdienst konnte nicht erreicht werden. Speichere diesen Fingerabdruck, um es erneut zu versuchen, sobald wieder Internet verfügbar ist.</string>
-    <string name="recognition_disable_backup">Backup deaktivieren</string>
-    <string name="recognition_enable_backup">AudD-Backup aktivieren</string>
-    <string name="recognition_failed">Erkennung ist derzeit nicht verfügbar. Prüfe deine Verbindung und versuche es erneut.</string>
-    <string name="recognition_find">In Sonora suchen</string>
-    <string name="recognition_finding_versions">Suche Versionen in Sonora…</string>
-    <string name="recognition_found">Wir haben deinen Song gefunden.</string>
-    <string name="recognition_history">Letzte Treffer</string>
-    <string name="recognition_identifying">Suche nach einem Treffer…</string>
-    <string name="recognition_intro">Erkenne den Song, der um dich herum läuft. Halte dein Handy näher an die Musik.</string>
-    <string name="recognition_listening">Höre bis zu 12 Sekunden zu…</string>
-    <string name="recognition_matched_provider">Erkannt von %1$s</string>
-    <string name="recognition_no_match">Diesmal kein Treffer. Versuche es näher an der Musik erneut.</string>
-    <string name="recognition_open_settings">App-Einstellungen öffnen</string>
-    <string name="recognition_pending_count">Ausstehende Fingerabdrücke: %1$d</string>
-    <string name="recognition_pending_limit">Limit für ausstehende Erkennungen erreicht. Lösche eine ausstehende Anfrage oder versuche es später erneut.</string>
-    <string name="recognition_permission_denied">Mikrofonzugriff wird benötigt, um Musik in der Nähe zu erkennen. Du kannst ihn in den App-Einstellungen erlauben.</string>
-    <string name="recognition_play">In Sonora abspielen</string>
-    <string name="recognition_player_unavailable">Der Player ist noch nicht bereit. Versuche es gleich noch einmal.</string>
-    <string name="recognition_privacy">Nur ein Fingerabdruck wird an Shazam gesendet. Aufnahmen werden nicht gespeichert. Der Trefferverlauf bleibt auf diesem Gerät.</string>
-    <string name="recognition_privacy_backup">Shazam erhält einen Fingerabdruck. Bei aktiviertem AudD-Backup wird ggf. ein kurzer Audioclip an AudD gesendet. Aufnahmen werden nicht gespeichert.</string>
-    <string name="recognition_provider_error">Der sichere Speicher ist nicht verfügbar oder der Token konnte nicht gespeichert werden.</string>
-    <string name="recognition_queue_retry">Wiederholen, wenn online</string>
-    <string name="recognition_queued">Fingerabdruck für die Erkennung gespeichert, sobald du online bist.</string>
-    <string name="recognition_rate_limited">Der Erkennungsdienst ist ausgelastet. Bitte versuche es gleich noch einmal.</string>
-    <string name="recognition_retry">Nochmal anhören</string>
-    <string name="recognition_search_history">Letzte Treffer durchsuchen</string>
-    <string name="recognition_shortcut">Musik erkennen</string>
-    <string name="recognition_start">Jetzt zuhören</string>
-    <string name="recognition_title">Sonora-Erkennung</string>
-    <string name="recognition_versions">Verfügbare Versionen</string>
-    <string name="recognition_widget_description">Musik in der Nähe mit Sonora erkennen.</string>
-    <string name="recognition_widget_label">Sonora-Erkennung</string>
-    <string name="recommend_song_again">Diesen Song wieder empfehlen</string>
-    <string name="recommend_track_again">%1$s wieder anzeigen</string>
-    <string name="recommendation_exclusion_count">%1$d ausgeblendete Songs und Künstler</string>
-    <string name="reorder_move_bottom">Nach ganz unten</string>
-    <string name="reorder_move_top">Nach ganz oben</string>
-    <string name="reorder_reset">Zurücksetzen</string>
-    <string name="reset_sort">Zurücksetzen</string>
-    <string name="ringtone_applied">Dein neuer Klingelton ist eingestellt</string>
-    <string name="ringtone_apply_failed">Der Klingelton wurde gespeichert, konnte aber nicht angewendet werden. Versuche es erneut oder wähle ihn in den Toneinstellungen des Systems aus.</string>
-    <string name="ringtone_applying">Klingelton wird angewendet…</string>
-    <string name="ringtone_best">Beste verfügbare Quelle</string>
-    <string name="ringtone_bitrate">Ziel: %1$d kbps AAC</string>
-    <string name="ringtone_end">Ende %1$s</string>
-    <string name="ringtone_export_failed">Der Klingelton konnte nicht erstellt werden. Versuche es erneut oder wähle eine andere Qualität.</string>
-    <string name="ringtone_exporting">Klingelton wird erstellt…</string>
-    <string name="ringtone_high">Hoch</string>
-    <string name="ringtone_length">Länge %1$s</string>
-    <string name="ringtone_permission_hint">Erlaube Sonora, Systemeinstellungen zu ändern, um diesen Clip als Klingelton festzulegen. Er ist bereits unter Klingeltöne gespeichert.</string>
-    <string name="ringtone_permission_required">Berechtigung erforderlich, um den Standard-Klingelton festzulegen. Dein Clip ist gespeichert.</string>
-    <string name="ringtone_prepare">Audio vorbereiten</string>
-    <string name="ringtone_prepare_failed">Audio konnte nicht vorbereitet werden. Versuche eine andere Qualität oder prüfe deine Quelle.</string>
-    <string name="ringtone_preparing">Audio wird vorbereitet…</string>
-    <string name="ringtone_preview">Auswahl probehören</string>
-    <string name="ringtone_preview_failed">Diese Auswahl konnte nicht vorgehört werden.</string>
-    <string name="ringtone_quality">Klingelton-Qualität</string>
-    <string name="ringtone_quality_hint">„Beste“ und „Ultra“ bevorzugen die beste verfügbare Quelle, einschließlich Lossless. Die AAC-Bitrate ist ein Zielwert, kein Upgrade des Original-Audios. Deine Wiedergabe- und Download-Qualität bleiben unverändert.</string>
-    <string name="ringtone_saved">Klingelton gespeichert</string>
-    <string name="ringtone_seconds">%1$d Sek.</string>
-    <string name="ringtone_set">Als Klingelton festlegen</string>
-    <string name="ringtone_standard">Standard</string>
-    <string name="ringtone_start">Start %1$s</string>
-    <string name="ringtone_stop_preview">Vorschau stoppen</string>
-    <string name="ringtone_storage_required">Auf dieser Android-Version ist die Speicherberechtigung nötig, um einen Klingelton zu speichern.</string>
-    <string name="ringtone_trim">Abschnitt wählen</string>
-    <string name="room_host_play_prompt">Spiele einen Song in Sonora ab, um zu beginnen.</string>
-    <string name="room_playback_paused">Raum pausiert</string>
-    <string name="room_playing_together">Spielen gemeinsam</string>
-    <string name="room_queue">Party-Warteschlange</string>
-    <string name="room_ready_to_listen">Bereit zum Zuhören</string>
-    <string name="room_waiting_for_music">Warten auf Musik…</string>
-    <string name="search_matches_count">%1$d / %2$d</string>
-    <string name="secret_mixtape_caption">Er hat eine Schwäche. Ich habe die Beweise. 🤭</string>
-    <string name="secret_mixtape_eyebrow">Seite A · Opener</string>
-    <string name="secret_mixtape_finding_track">Sein Favorit wird vorbereitet.</string>
-    <string name="secret_mixtape_host_locked">Nur der Host des Raums kann die Wiedergabe ändern.</string>
-    <string name="secret_mixtape_intro">Mein Entwickler hat mir das Versprechen abgenommen, seine Lieblingssongs geheim zu halten. Da ist er ziemlich streng. Aber ein Song für dich? Ich denke, das kann ich riskieren. 😉</string>
-    <string name="secret_mixtape_keep">Unser Geheimnis bewahren</string>
-    <string name="secret_mixtape_kept">Abgemacht. Du bist mein liebster Komplize. 🤫</string>
-    <string name="secret_mixtape_next_track">Nächster Titel</string>
-    <string name="secret_mixtape_play">Seinen Favoriten spielen 🎵</string>
-    <string name="secret_mixtape_play_song">Diesen Song spielen 🎵</string>
-    <string name="secret_mixtape_previous_track">Vorheriger Titel</string>
-    <string name="secret_mixtape_retry">Erneut versuchen</string>
-    <string name="secret_mixtape_subtitle">Psst... suchst du den Ersteller von Sonora? 👀</string>
-    <string name="secret_mixtape_title">Geheimes Mixtape 💌</string>
-    <string name="secret_mixtape_track_of">Titel %1$02d von %2$02d</string>
-    <string name="secret_mixtape_track_tag">Titel 01</string>
-    <string name="secret_mixtape_unavailable">Mixtape konnte nicht gestartet werden. Versuche es gleich noch einmal.</string>
-    <string name="show_suggested">Anzeigen</string>
-    <string name="song_info_id">Song-ID</string>
-    <string name="song_info_id_copied">Song-ID kopiert</string>
-    <string name="sonora_canvas_action">Poster gestalten</string>
-    <string name="sonora_canvas_clear_selection">Leeren</string>
-    <string name="sonora_canvas_close_fullscreen">Vollbildvorschau schließen</string>
-    <string name="sonora_canvas_color_artwork">Cover</string>
-    <string name="sonora_canvas_color_custom">Benutzerdefiniert</string>
-    <string name="sonora_canvas_color_dark">Dunkel</string>
-    <string name="sonora_canvas_color_light">Hell</string>
-    <string name="sonora_canvas_color_mode_title">Farbpalette</string>
-    <string name="sonora_canvas_color_monochrome">Monochrom</string>
-    <string name="sonora_canvas_color_theme">Sonora-Theme</string>
-    <string name="sonora_canvas_custom_color_label">Eigener Farbton</string>
-    <string name="sonora_canvas_derived_swatches">Extrahierte Farbtöne</string>
-    <string name="sonora_canvas_done">Fertig</string>
-    <string name="sonora_canvas_exporting">Wird gerendert…</string>
-    <string name="sonora_canvas_format_title">Exportformat</string>
-    <string name="sonora_canvas_fullscreen_preview">Vorschau erweitern</string>
-    <string name="sonora_canvas_more_track">+1 weiterer Titel</string>
-    <string name="sonora_canvas_more_tracks">+%1$d weitere Titel</string>
-    <string name="sonora_canvas_pick_tracks">Titel auswählen</string>
-    <string name="sonora_canvas_qr_unavailable_generic">Kein teilbarer Link für diese Playlist verfügbar</string>
-    <string name="sonora_canvas_qr_unavailable_local">QR-Code für lokale Playlists nicht verfügbar</string>
-    <string name="sonora_canvas_qr_unavailable_personal">QR-Code für persönliche Bibliotheken nicht verfügbar</string>
-    <string name="sonora_canvas_qr_unavailable_private">QR-Code für private Playlists nicht verfügbar</string>
-    <string name="sonora_canvas_ratio_landscape">16:9</string>
-    <string name="sonora_canvas_ratio_landscape_desc">Querformat</string>
-    <string name="sonora_canvas_ratio_portrait">4:5</string>
-    <string name="sonora_canvas_ratio_portrait_desc">Hochformat</string>
-    <string name="sonora_canvas_ratio_square">1:1</string>
-    <string name="sonora_canvas_ratio_square_desc">Quadratisch</string>
-    <string name="sonora_canvas_ratio_story">9:16</string>
-    <string name="sonora_canvas_ratio_story_desc">Story</string>
-    <string name="sonora_canvas_ratio_title">Seitenverhältnis</string>
-    <string name="sonora_canvas_reset">Zurücksetzen</string>
-    <string name="sonora_canvas_reset_done">Auf Standard zurückgesetzt</string>
-    <string name="sonora_canvas_restore_order">Ursprüngliche Reihenfolge</string>
-    <string name="sonora_canvas_saved_gallery">In Pictures/Sonora gespeichert</string>
-    <string name="sonora_canvas_scan_to_listen">Scannen zum Anhören</string>
-    <string name="sonora_canvas_search_tracks">Songs oder Künstler suchen</string>
-    <string name="sonora_canvas_select_first">Erste %1$d</string>
-    <string name="sonora_canvas_style_cinematic">Cinematic</string>
-    <string name="sonora_canvas_style_cinematic_desc">Sattes Cover-Leuchten &amp; markante Schrift</string>
-    <string name="sonora_canvas_style_liquid_glass">Liquid Glass</string>
-    <string name="sonora_canvas_style_liquid_glass_desc">Weichgezeichneter Hintergrund &amp; Frost-Tiefe</string>
-    <string name="sonora_canvas_style_minimal">Minimal</string>
-    <string name="sonora_canvas_style_minimal_desc">Editorial-Raster &amp; klare Typografie</string>
-    <string name="sonora_canvas_style_retro_vinyl">Retro Vinyl</string>
-    <string name="sonora_canvas_style_retro_vinyl_desc">Sammlerhülle &amp; Schallplatte</string>
-    <string name="sonora_canvas_tab_colors">Farben</string>
-    <string name="sonora_canvas_tab_content">Inhalt</string>
-    <string name="sonora_canvas_tab_layout">Layout</string>
-    <string name="sonora_canvas_tab_style">Stil</string>
-    <string name="sonora_canvas_tagline">Musik, die man teilen möchte.</string>
-    <string name="sonora_canvas_title">Sonora Canvas</string>
-    <string name="sonora_canvas_toggle_artists">Künstlernamen</string>
-    <string name="sonora_canvas_toggle_artwork">Playlist-Cover</string>
-    <string name="sonora_canvas_toggle_description">Playlist-Beschreibung</string>
-    <string name="sonora_canvas_toggle_duration">Gesamtdauer</string>
-    <string name="sonora_canvas_toggle_numbers">Titelnummern</string>
-    <string name="sonora_canvas_toggle_owner">Playlist-Ersteller</string>
-    <string name="sonora_canvas_toggle_qr">Playlist-QR-Code</string>
-    <string name="sonora_canvas_toggle_remaining">Anzahl verbleibender Titel</string>
-    <string name="sonora_canvas_toggle_tagline">Marken-Slogan</string>
-    <string name="sonora_canvas_toggle_track_count">Gesamtanzahl Titel</string>
-    <string name="sonora_canvas_toggle_track_durations">Titeldauern</string>
-    <string name="sonora_canvas_toggle_track_thumbs">Album-Vorschaubilder</string>
-    <string name="sonora_canvas_toggle_tracklist">Titelliste</string>
-    <string name="sonora_canvas_track_count_title">Länge der Titelliste</string>
-    <string name="sonora_canvas_tracks_auto">Automatisch</string>
-    <string name="sonora_canvas_tracks_custom">Titel wählen</string>
-    <string name="sonora_canvas_tracks_limit_hint">Bis zu %1$d Titel passen sauber in %2$s %3$s.</string>
-    <string name="sonora_canvas_tracks_n">%1$d Titel</string>
-    <string name="sonora_canvas_tracks_selected_summary">%1$d ausgewählt</string>
-    <string name="sonora_canvas_wait_artwork">Warte, bis das Cover geladen ist…</string>
-    <string name="sorted_by_label">Sortiert: %1$s</string>
-    <string name="source_save_failed">Dieses Add-on konnte nicht gespeichert werden. Versuche es erneut.</string>
-    <string name="sources_current_stream">Aktuelle Stream-Quelle</string>
-    <string name="spotify_filter_hint">Spotify-Playlists filtern</string>
-    <string name="spotify_no_playlists_match">Keine Playlists passen zu „%1$s“</string>
-    <string name="stream_search_timeout">Zeitlimit für Stream-Suche</string>
-    <string name="stream_search_timeout_subtitle">Maximale Wartezeit für eine optionale Audioquellen-Suche. Die Wiedergabe kann früher mit einem verfügbaren Stream starten.</string>
-    <string name="support_cta">Kauf mir eine Pizzaa! 🍕</string>
-    <string name="support_headline">Füttere unseren\nEntwickler\n(Pizzaa 🍕)</string>
-    <string name="support_security_note">Sichere Zahlung mit UPI</string>
-    <string name="support_sticker_cd">Sticker-Illustration des Sonora-Entwicklers</string>
-    <string name="support_subtitle">Ich habe Hunger, aber mein Portemonnaie ist einsam 😭</string>
-    <string name="support_upi_copied">UPI-ID kopiert: %1$s</string>
-    <string name="support_us_title">Unterstütze uns</string>
-    <string name="unblock_recommendation_artist">%1$s entsperren</string>
-    <string name="widget_appearance">Widget-Darstellung</string>
-    <string name="widget_artwork_style">Cover</string>
-    <string name="widget_crimson_style">Karmesinrot</string>
-    <string name="widget_midnight_style">Mitternacht</string>
-    <plurals name="playlist_tracks_loaded">
-        <item quantity="one">%d Titel geladen</item>
-        <item quantity="other">%d Titel geladen</item>
+    <string name="create_playlist">Playlist erstellen</string>
+    <string name="playlist_name">Name der Playlist</string>
+    <string name="error_playlist_name_empty">Der Name der Playlist darf nicht leer sein.</string>
+    <string name="edit_artist">Künstler bearbeiten</string>
+    <string name="artist_name">Name des Künstlers</string>
+    <string name="error_artist_name_empty">Der Name des Künstlers darf nicht leer sein.</string>
+    <string name="duplicates">Duplikate</string>
+    <string name="skip_duplicates">Duplikate überspringen</string>
+    <string name="add_anyway">Trotzdem hinzufügen</string>
+    <string name="duplicates_description_single">Der Song befindet sich bereits in deiner Playlist</string>
+    <string name="duplicates_description_multiple">%d Songs sind bereits in deiner Playlist</string>
+    <plurals name="n_song">
+        <item quantity="one">%d Song</item>
+        <item quantity="other">%d Songs</item>
     </plurals>
-    <plurals name="spotify_playlists_count">
-        <item quantity="one">%1$d Playlist</item>
-        <item quantity="other">%1$d Playlists</item>
+    <plurals name="n_artist">
+        <item quantity="one">%d Künstler</item>
+        <item quantity="other">%d Künstler</item>
     </plurals>
+    <plurals name="n_album">
+        <item quantity="one">%d Album</item>
+        <item quantity="other">%d Alben</item>
+    </plurals>
+    <plurals name="n_playlist">
+        <item quantity="one">%d Playlist</item>
+        <item quantity="other">%d Playlists</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%d Woche</item>
+        <item quantity="other">%d Wochen</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%d Monat</item>
+        <item quantity="other">%d Monate</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%d Jahr</item>
+        <item quantity="other">%d Jahre</item>
+    </plurals>
+    <string name="playlist_imported">Playlist importiert</string>
+    <string name="removed_song_from_playlist">\"%s\" aus der Playlist entfernt</string>
+    <string name="playlist_synced">Playlist synchronisiert</string>
+    <string name="undo">Rückgängig machen</string>
+    <string name="lyrics_not_found">Songtext nicht gefunden</string>
+    <string name="sleep_timer">Schlaf-Timer</string>
+    <string name="end_of_song">Ende des Songs</string>
+    <plurals name="minute">
+        <item quantity="one">1 Minute</item>
+        <item quantity="other">%d Minuten</item>
+    </plurals>
+    <string name="error_no_stream">Kein Stream verfügbar</string>
+    <string name="error_no_internet">Keine Netzwerkverbindung</string>
+    <string name="error_timeout">Zeitüberschreitung</string>
+    <string name="error_unknown">Unbekannter Fehler</string>
+    <string name="action_like">Mag ich</string>
+    <string name="action_like_all">Allen „Mag ich“ geben</string>
+    <string name="action_remove_like">„Mag ich“ entfernen</string>
+    <string name="action_remove_like_all">Alle „Mag ich“ entfernen</string>
+    <string name="action_shuffle_on">Shuffle an</string>
+    <string name="action_shuffle_off">Shuffle aus</string>
+    <string name="repeat_mode_off">Wiederholungsmodus aus</string>
+    <string name="repeat_mode_one">Aktuellen Song wiederholen</string>
+    <string name="repeat_mode_all">Warteschlange wiederholen</string>
+    <string name="queue_all_songs">Alle Songs</string>
+    <string name="queue_searched_songs">Gesuchte Songs</string>
+    <string name="music_player">Musik-Player</string>
+    <string name="settings">Einstellungen</string>
+    <string name="appearance">Erscheinungsbild</string>
+    <string name="theme">Thema</string>
+    <string name="enable_dynamic_theme">Dynamisches Thema aktivieren</string>
+    <string name="dark_theme">Dunkles Thema</string>
+    <string name="dark_theme_on">An</string>
+    <string name="dark_theme_off">Aus</string>
+    <string name="dark_theme_follow_system">System-Standard</string>
+    <string name="pure_black">Reines Schwarz</string>
+    <string name="customize_navigation_tabs">Anpassen der Navigationsleiste</string>
+    <string name="player">Player</string>
+    <string name="player_text_alignment">Ausrichtung des Player-textes</string>
+    <string name="lyrics_text_position">Position des Songtextes</string>
+    <string name="sided">Seite</string>
+    <string name="left">Links</string>
+    <string name="center">Mitte</string>
+    <string name="right">Rechts</string>
+    <string name="player_slider_style">Stil des Player-Schiebereglers</string>
+    <string name="default_">Standard</string>
+    <string name="squiggly">Schnörkelig</string>
+    <string name="misc">Sonstiges</string>
+    <string name="default_open_tab">Standardmäßig geöffnete Registerkarte</string>
+    <string name="grid_cell_size">Größe der Rasterzellen</string>
+    <string name="small">Klein</string>
+    <string name="big">Groß</string>
+    <string name="content">Inhalt</string>
+    <string name="action_logout">Abmelden</string>
+    <string name="action_login">Anmelden</string>
+    <string name="login">Anmeldung</string>
+    <string name="not_logged_in">Nicht angemeldet</string>
+    <string name="login_failed">Anmeldung fehlgeschlagen</string>
+    <string name="content_language">Standard-Inhaltssprache</string>
+    <string name="content_country">Standard-Inhaltsland</string>
+    <string name="system_default">System-Standard</string>
+    <string name="enable_proxy">Proxy einschalten</string>
+    <string name="proxy_type">Proxy-Typ</string>
+    <string name="proxy_url">Proxy-URL</string>
+    <string name="restart_to_take_effect">Neustarten, damit Änderungen wirksam werden</string>
+    <string name="player_and_audio">Player und Audio</string>
+    <string name="audio_quality">Tonqualität</string>
+    <string name="audio_quality_auto">Automatisch</string>
+    <string name="audio_quality_high">Hoch</string>
+    <string name="audio_quality_low">Niedrig</string>
+    <string name="queue">Warteschlange</string>
+    <string name="persistent_queue">Dauerhafte Warteschlange</string>
+    <string name="persistent_queue_desc">Wiederherstellung der letzten Warteschlange beim Starten der App</string>
+    <string name="auto_load_more">Automatisch mehr Songs laden</string>
+    <string name="auto_load_more_desc">Automatisches Hinzufügen weiterer Songs, wenn das Ende der Warteschlange erreicht ist, sofern möglich</string>
+    <string name="skip_silence">Stille überspringen</string>
+    <string name="audio_normalization">Audio-Normalisierung</string>
+    <string name="auto_skip_next_on_error">Automatisch zum nächsten Song springen, wenn ein Fehler auftritt</string>
+    <string name="auto_skip_next_on_error_desc">Sorge für ein kontinuierliches Wiedergabeerlebnis</string>
+    <string name="stop_music_on_task_clear">Musik stoppen wenn die App aus dem Hintergrund gelöscht wird</string>
+    <string name="equalizer">Equalizer</string>
+    <string name="storage">Speicher</string>
+    <string name="cache">Cache</string>
+    <string name="image_cache">Bild-Cache</string>
+    <string name="song_cache">Song-Cache</string>
+    <string name="max_cache_size">Maximale Cache-Größe</string>
+    <string name="unlimited">Unbegrenzt</string>
+    <string name="clear_all_downloads">Alle Downloads löschen</string>
+    <string name="max_image_cache_size">Maximale Größe des Bild-Caches</string>
+    <string name="clear_image_cache">Bild-Cache löschen</string>
+    <string name="max_song_cache_size">Maximale Größe des Song-Cache</string>
+    <string name="clear_song_cache">Song-Cache löschen</string>
+    <string name="size_used">%s verwendet</string>
+    <string name="privacy">Privatsphäre</string>
+    <string name="listen_history">Hörverlauf</string>
+    <string name="pause_listen_history">Pausieren des Hörverlaufs</string>
+    <string name="clear_listen_history">Hörverlauf löschen</string>
+    <string name="clear_listen_history_confirm">Bist du sicher, dass du den gesamten Hörverlauf löschen willst?</string>
+    <string name="search_history">Suchverlauf</string>
+    <string name="pause_search_history">Suchverlauf anhalten</string>
+    <string name="clear_search_history">Suchverlauf löschen</string>
+    <string name="clear_search_history_confirm">Bist du sicher, dass du den gesamten Suchverlauf löschen willst?</string>
+    <string name="use_login_for_browse">Anmeldung zum Durchsuchen von Inhalten verwenden</string>
+    <string name="use_login_for_browse_desc">Dies kann Einfluss darauf haben, welche Inhalte du siehst und zeigt zum Beispiel nur Premium-Alben an, wenn Sie mit einem Premium-Konto angemeldet sind</string>
+    <string name="disable_screenshot">Screenshots deaktivieren</string>
+    <string name="disable_screenshot_desc">Wenn diese Option aktiviert ist, sind Screenshots und die App-Ansicht in „Zuletzt gesehen“ deaktiviert.</string>
+    <string name="enable_lrclib">LrcLib-Songtext-Anbieter aktivieren</string>
+    <string name="enable_kugou">KuGou-Songtext-Anbieter aktivieren</string>
+    <string name="hide_explicit">Explizite Inhalte ausblenden</string>
+    <string name="backup_restore">Sichern und Wiederherstellen</string>
+    <string name="action_backup">Sichern</string>
+    <string name="action_restore">Wiederherstellen</string>
+    <string name="imported_playlist">Importierte Playlist</string>
+    <string name="backup_create_success">Sicherung erfolgreich erstellt</string>
+    <string name="backup_create_failed">Konnte keine Sicherung erstellen</string>
+    <string name="restore_failed">Wiederherstellung der Sicherung fehlgeschlagen</string>
+    <string name="discord_integration">Discord-Integration</string>
+    <string name="discord_information">mochy verwendet die KizzyRPC-Bibliothek, um den Status deines Discord-Kontos zu setzen. Dazu wird die Discord-Gateway-Verbindung verwendet, was als Verstoß gegen die AGB von Discord angesehen werden kann. Es sind jedoch keine Fälle bekannt, in denen Benutzerkonten aus diesem Grund gesperrt wurden. Die Verwendung erfolgt auf eigene Gefahr.\n\nmochy extrahiert nur dein Token, alles andere wird lokal gespeichert.</string>
+    <string name="dismiss">Ablehnen</string>
+    <string name="options">Optionen</string>
+    <string name="preview">Vorschau</string>
+    <string name="enable_discord_rpc">Statusanzeige aktivieren</string>
+    <string name="about">Über</string>
+    <string name="app_version">App-Version</string>
+    <string name="new_version_available">Neue Version verfügbar</string>
+    <string name="translation_models">Übersetzungs-Modelle</string>
+    <string name="clear_translation_models">Lösche Übersetzungs-Modelle</string>
 </resources>

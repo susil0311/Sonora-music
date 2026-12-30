@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- TV theme for edge-to-edge landscape remote experience -->
-    <style name="Theme.Sonora.Tv" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:windowBackground">#0D0D0F</item>
-        <item name="android:windowNoTitle">true</item>
-        <item name="android:windowActionBar">false</item>
-    </style>
-</resources>

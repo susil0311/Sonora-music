@@ -1,12 +1,9 @@
-# Baseline profile for the app's own code: ahead-of-time compilation for
-# everything under our packages, the way the Compose and Media3 libraries
-# already ship theirs. Without it our code starts every install interpreted
-# and JIT-compiled piece by piece, which is the first-launch and first-scroll
-# jank a release build still had.
+# Mochy's own code, compiled ahead of time when the app is installed or updated.
 #
-# Wildcards rather than a recorded profile: recording one needs a macrobenchmark
-# run on an API 33+ or rooted device. This is a superset of any recorded journey
-# for our own code; the libraries' own profiles cover theirs.
-HSPLmoe/susil/sonora/**->**(**)**
-HSPLcom/my/kizzy/**->**(**)**
-Lmoe/susil/sonora/**;
+# Without this only the libraries' own profiles shipped, so every screen of the app ran in the
+# interpreter until the phone got round to compiling it in the background, which can take days.
+# Measured on Home scrolling: about twice the slow frames until then.
+HSPLcom/mochyy/mochymusic/**->**(**)**
+HSPLcom/music/**->**(**)**
+Lcom/mochyy/mochymusic/**;
+Lcom/music/**;

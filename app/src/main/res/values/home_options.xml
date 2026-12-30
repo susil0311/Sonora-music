@@ -1,7 +1,0 @@
-<resources>
-    <string name="home_compact">Compact layout</string>
-    <string name="home_small_art">Smaller covers</string>
-    <string name="home_hide_greeting">Hide greeting</string>
-    <string name="home_hide_quote">Hide quote</string>
-    <string name="home_hide_continue">Hide Continue listening</string>
-</resources>

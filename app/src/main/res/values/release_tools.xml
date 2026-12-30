@@ -1,9 +1,0 @@
-<resources>
-    <string name="release_unavailable">Unavailable</string>
-    <string name="release_reset">Show all tracks</string>
-    <string name="release_failed">Could not finish. Please try again.</string>
-    <string name="release_removed">Removed from playlist</string>
-    <string name="release_added">Added to playlist</string>
-    <string name="release_refresh">Refresh suggestions</string>
-    <string name="release_dismiss">Dismiss suggestion</string>
-</resources>

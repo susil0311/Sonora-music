@@ -1,63 +1,91 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-   Backup and device-transfer rules for Android 12 and newer; see
-   backup_rules.xml for why these files are excluded.
--->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="sharedpref" path="sonora_auth.xml" />
-        <exclude domain="sharedpref" path="sonora_auth_plain.xml" />
-        <exclude domain="sharedpref" path="sonora_sources.xml" />
-        <exclude domain="sharedpref" path="sonora_sources_plain.xml" />
-        <!-- Tester code and addon token: credentials for this phone's owner
-             (see AddonAuth); *_secure is encrypted, unsuffixed is legacy/fallback. -->
-        <exclude domain="sharedpref" path="bitchord_tester.xml" />
-        <exclude domain="sharedpref" path="bitchord_tester_secure.xml" />
-        <exclude domain="sharedpref" path="bitchord_addon_auth.xml" />
-        <exclude domain="sharedpref" path="bitchord_addon_auth_secure.xml" />
-        <!-- Playback queues are local session state; do not resurrect them after reinstall. -->
-        <exclude domain="sharedpref" path="sonora_last_played.xml" />
-        <exclude domain="sharedpref" path="sonora_bounded_context.xml" />
-        <exclude domain="sharedpref" path="sonora_party_queue_stash.xml" />
-        <!-- Party pseudonym key and party server/token/device identity: session state. -->
-        <exclude domain="sharedpref" path="sonora_party_secret.xml" />
-        <exclude domain="sharedpref" path="sonora_party_secret_plain.xml" />
-        <exclude domain="sharedpref" path="sonora_listen_together.xml" />
-        <!-- Drive backup: the account grant belongs to this phone (see DriveBackup). -->
-        <exclude domain="sharedpref" path="sonora_drive_backup.xml" />
-        <!-- Recognition matches are private to this device and listener profile. -->
-        <exclude domain="sharedpref" path="sonora_recognition_history.xml" />
-        <exclude domain="sharedpref" path="sonora_recognition_provider.xml" />
-        <!-- Other devices' listening and what this one last uploaded: Drive sync's, and re-fetched from Drive. -->
-        <exclude domain="file" path="listening-peers/" />
-        <exclude domain="file" path="listening-synced/" />
+        <exclude
+            domain="file"
+            path="./exoplayer" />
+        <exclude
+            domain="file"
+            path="./download" />
+        <exclude
+            domain="file"
+            path="./datastore" />
+        <exclude
+            domain="file"
+            path="./code_modules" />
+        <exclude
+            domain="file"
+            path="./module_files" />
+        <exclude
+            domain="file"
+            path="./module_data" />
+        <exclude
+            domain="root"
+            path="app_webview" />
+        <exclude
+            domain="database"
+            path="exoplayer_internal.db" />
+        <exclude
+            domain="sharedpref"
+            path="module_browser.xml" />
+        <exclude
+            domain="sharedpref"
+            path="mochy_link_tvs.xml" />
+        <exclude
+            domain="sharedpref"
+            path="tv_profiles.xml" />
+        <exclude
+            domain="sharedpref"
+            path="mochy_link.xml" />
+        <exclude
+            domain="sharedpref"
+            path="musixmatch.xml" />
+        <exclude
+            domain="sharedpref"
+            path="source_modules.xml" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="sonora_auth.xml" />
-        <exclude domain="sharedpref" path="sonora_auth_plain.xml" />
-        <exclude domain="sharedpref" path="sonora_sources.xml" />
-        <exclude domain="sharedpref" path="sonora_sources_plain.xml" />
-        <!-- Tester code and addon token: credentials for this phone's owner
-             (see AddonAuth); *_secure is encrypted, unsuffixed is legacy/fallback. -->
-        <exclude domain="sharedpref" path="bitchord_tester.xml" />
-        <exclude domain="sharedpref" path="bitchord_tester_secure.xml" />
-        <exclude domain="sharedpref" path="bitchord_addon_auth.xml" />
-        <exclude domain="sharedpref" path="bitchord_addon_auth_secure.xml" />
-        <!-- Playback queues are local session state; do not resurrect them after reinstall. -->
-        <exclude domain="sharedpref" path="sonora_last_played.xml" />
-        <exclude domain="sharedpref" path="sonora_bounded_context.xml" />
-        <exclude domain="sharedpref" path="sonora_party_queue_stash.xml" />
-        <!-- Party pseudonym key and party server/token/device identity: session state. -->
-        <exclude domain="sharedpref" path="sonora_party_secret.xml" />
-        <exclude domain="sharedpref" path="sonora_party_secret_plain.xml" />
-        <exclude domain="sharedpref" path="sonora_listen_together.xml" />
-        <!-- Drive backup: the account grant belongs to this phone (see DriveBackup). -->
-        <exclude domain="sharedpref" path="sonora_drive_backup.xml" />
-        <!-- Recognition matches are private to this device and listener profile. -->
-        <exclude domain="sharedpref" path="sonora_recognition_history.xml" />
-        <exclude domain="sharedpref" path="sonora_recognition_provider.xml" />
-        <!-- Other devices' listening and what this one last uploaded: Drive sync's, and re-fetched from Drive. -->
-        <exclude domain="file" path="listening-peers/" />
-        <exclude domain="file" path="listening-synced/" />
+        <exclude
+            domain="file"
+            path="./exoplayer" />
+        <exclude
+            domain="file"
+            path="./download" />
+        <exclude
+            domain="file"
+            path="./datastore" />
+        <exclude
+            domain="file"
+            path="./code_modules" />
+        <exclude
+            domain="file"
+            path="./module_files" />
+        <exclude
+            domain="file"
+            path="./module_data" />
+        <exclude
+            domain="root"
+            path="app_webview" />
+        <exclude
+            domain="database"
+            path="exoplayer_internal.db" />
+        <exclude
+            domain="sharedpref"
+            path="module_browser.xml" />
+        <exclude
+            domain="sharedpref"
+            path="mochy_link_tvs.xml" />
+        <exclude
+            domain="sharedpref"
+            path="tv_profiles.xml" />
+        <exclude
+            domain="sharedpref"
+            path="mochy_link.xml" />
+        <exclude
+            domain="sharedpref"
+            path="musixmatch.xml" />
+        <exclude
+            domain="sharedpref"
+            path="source_modules.xml" />
     </device-transfer>
 </data-extraction-rules>
