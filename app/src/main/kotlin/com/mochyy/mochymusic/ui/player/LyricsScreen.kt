@@ -138,15 +138,17 @@ private const val ActiveLineViewportFraction = 0.055f
 private val MinPastLineVisibleHeight = 72.dp
 
 // the list's top and bottom padding worked out from its height while measured, so the immersive toggle relayouts instead of recomposing
-private class LyricsListPadding : PaddingValues {
+internal val SonoraLyricEasing = androidx.compose.animation.core.CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
+
+private class LyricsListPadding(private val centered: Boolean) : PaddingValues {
     var heightPx = 0
     var density = 1f
 
     private fun listHeight() = (heightPx / density).dp
 
-    override fun calculateTopPadding() = maxOf(listHeight() * ActiveLineViewportFraction, MinPastLineVisibleHeight)
+    override fun calculateTopPadding() = if (centered) listHeight() * 0.5f else maxOf(listHeight() * ActiveLineViewportFraction, MinPastLineVisibleHeight)
 
-    override fun calculateBottomPadding() = listHeight() * 0.55f
+    override fun calculateBottomPadding() = listHeight() * (if (centered) 0.8f else 0.55f)
 
     override fun calculateLeftPadding(layoutDirection: LayoutDirection) = 0.dp
 
@@ -309,7 +311,7 @@ fun LyricsScreen(
         defaultValue = com.mochyy.mochymusic.constants.LyricsMotionStyle.MOTION,
     )
     val motionStyle = if (sonoraMotion) com.mochyy.mochymusic.constants.LyricsMotionStyle.LEGACY else mochyMotion
-    val followEasing = if (sonoraMotion) androidx.compose.animation.core.CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
+    val followEasing = if (sonoraMotion) SonoraLyricEasing
         else recenterEasingFor(motionStyle)
     val cascade = motionStyle.risesWords
 
@@ -416,7 +418,7 @@ fun LyricsScreen(
     }
 
     // collected rather than keyed on the line: a key is read in composition and recomposed the whole page on every line change
-    LaunchedEffect(followPlayback, lines, motionStyle, sonoraMotion) {
+    LaunchedEffect(followPlayback, lines, motionStyle, sonoraMotion, sonoraLyrics, unsynced) {
         if (!followPlayback) return@LaunchedEffect
         snapshotFlow { anchorIndex }.collectLatest { target ->
         if (target !in lines.indices) {
@@ -451,7 +453,8 @@ fun LyricsScreen(
             val collapsing = layoutInfo.visibleItemsInfo
                 .filter { it.index < targetRow && rows.getOrNull(it.index) is LyricRow.Interlude }
                 .sumOf { it.size }
-            val distance = (current - restingOffset - collapsing).toFloat()
+            val anchor = if (sonoraLyrics && !unsynced) (viewportHeight - visible.size).coerceAtLeast(0) / 2 else restingOffset
+            val distance = (current - anchor - collapsing).toFloat()
 
             stagger.anchorRow = targetRow
             listState.scroll {
@@ -577,7 +580,7 @@ fun LyricsScreen(
             // no menu button up here, on the lyrics page the options button takes the chevron's slot next to the seek bar within reach of the thumb
         }
 
-        val listPadding = remember { LyricsListPadding() }
+        val listPadding = remember(sonoraLyrics, unsynced) { LyricsListPadding(sonoraLyrics && !unsynced) }
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -775,6 +778,7 @@ fun LyricsScreen(
                                         }
                                         .onPlaced { lineCoords[index] = it },
                                     entry = shown.entry,
+                                    sonoraMotion = sonoraMotion,
                                     sonoraTypography = sonoraLyrics,
                                     syncedLine = !unsynced,
                                     state = state,

@@ -217,6 +217,7 @@ fun LyricsGlowLine(
     onLongClick: (() -> Unit)? = null,
 
     /** told where the words start across the row (px from its left edge), for the line the card grows into */
+    sonoraMotion: Boolean = false,
     sonoraTypography: Boolean = false,
     syncedLine: Boolean = true,
     onTextStart: ((Float) -> Unit)? = null,
@@ -229,11 +230,17 @@ fun LyricsGlowLine(
     holdSharpProvider: () -> Boolean = { false },
 ) {
     val wordMotion = motionStyle.risesWords
-    val targetAlpha = restingAlphaOf(state)
-    val targetScale = restingScaleOf(state)
+    val targetAlpha = if (sonoraTypography && syncedLine && state != LyricsLineState.ACTIVE) 0.45f else restingAlphaOf(state)
+    val targetScale = when {
+        !sonoraMotion -> restingScaleOf(state)
+        state == LyricsLineState.ACTIVE || !syncedLine -> 1f
+        else -> 0.98f
+    }
 
     // each ease starts only when its target changes and stays a state float so draw can follow without recomposing the whole row
-    val animSpec = tween<Float>(durationMillis = 600)
+    val animSpec = if (sonoraMotion) {
+        tween<Float>(durationMillis = 400, easing = SonoraLyricEasing)
+    } else tween<Float>(durationMillis = 600)
     val alphaState = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(targetAlpha, animSpec)
     val scaleState = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(targetScale, animSpec)
     // how sung the line is: the wave's strength, and the plain copy's share while it soft-lights

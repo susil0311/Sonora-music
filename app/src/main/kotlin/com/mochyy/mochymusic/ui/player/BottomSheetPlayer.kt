@@ -415,7 +415,8 @@ private fun PlayerSheet(
     // the colours the flagship's backdrop and cover fade drift between
     val ambient = rememberAmbientColors()
     // what sits under the play buttons: the card deck or the volume bar
-    val (barStyle, onBarStyle) = rememberEnumPreference(FlagshipBottomBarStyleKey, PlayerBottomBarStyle.STACK)
+    val (savedBarStyle, onBarStyle) = rememberEnumPreference(FlagshipBottomBarStyleKey, PlayerBottomBarStyle.STACK)
+    val barStyle = if (sonoraLayout) PlayerBottomBarStyle.VOLUME else savedBarStyle
     val cardLook = FlagshipCardLook
     StudioCameraEffect(studio, studioCapture, studioPieces, barStyle)
     val barLiftedState = remember { derivedStateOf { studioPieces.liftedPart == LiftedPart.BAR } }

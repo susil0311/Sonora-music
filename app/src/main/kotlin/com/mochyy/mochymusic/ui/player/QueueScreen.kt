@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.ui.player
 
 import com.mochyy.mochymusic.ui.component.queuePick
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -681,7 +682,7 @@ private fun QueueSongRow(
         horizontalArrangement = Arrangement.Start,
         modifier = Modifier
             .fillMaxWidth()
-            .height(60.dp)
+            .height(if (sonora && nowPlaying) 76.dp else 60.dp)
             .queuePick(item)
             .graphicsLayer {
                 val s = if (isDragging) 1.02f else 1f
@@ -690,11 +691,16 @@ private fun QueueSongRow(
             }
             // Inset like the swipe slab, so the press highlight and the lifted row share its shape.
             .padding(start = RowHighlightInset, end = highlightEnd)
-            .clip(RowHighlightShape)
+            .then(
+                if (sonora && nowPlaying) {
+                    val card = RoundedCornerShape(22.dp)
+                    Modifier.clip(card).border(1.dp, Color.White.copy(alpha = 0.15f), card)
+                } else Modifier.clip(RowHighlightShape)
+            )
             .background(
                 when {
                     isDragging -> Color.White.copy(alpha = 0.12f)
-                    nowPlaying -> Color.White.copy(alpha = if (sonora) 0.14f else 0.07f)
+                    nowPlaying -> Color.White.copy(alpha = if (sonora) 0.09f else 0.07f)
                     else -> Color.Transparent
                 }
             )

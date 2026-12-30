@@ -2,7 +2,7 @@
 <resources>
     <!-- Clipboard labels -->
     <string name="final_clipboard_streaming_link">Streaming link</string>
-    <string name="final_clipboard_room">Mochy room code</string>
+    <string name="final_clipboard_room">Sonora room code</string>
 
     <!-- Account import -->
     <string name="final_account_getting_ready">Getting ready…</string>

@@ -1204,7 +1204,7 @@ fun PlaylistHeader(
             }
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                PlayPill(isPlaying = isPlaying, onClick = onPlayClick)
+                PlayPill(isPlaying = isPlaying, circular = useClassic, onClick = onPlayClick)
                 Spacer(Modifier.width(9.dp))
                 CircleAction(
                     icon = R.drawable.shuffle,
@@ -1318,11 +1318,31 @@ internal fun PlaylistDescription(text: String, modifier: Modifier = Modifier) {
 
 // play and pause swap with a pop once toggled, skipping dual animatedcontent trees on the first mount frame
 @Composable
-internal fun PlayPill(isPlaying: Boolean, onClick: () -> Unit) {
+internal fun PlayPill(isPlaying: Boolean, circular: Boolean = false, onClick: () -> Unit) {
     val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(50)
     val contentTint = if (LookTheme.pureOutline) LookTheme.ink ?: Color.White else PillContent
+    if (circular) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.pressBounce(interaction).size(52.dp)
+                .clip(CircleShape).lookFill(PillFill, CircleShape)
+                .clickable(interactionSource = interaction, indication = RemoteFocus) {
+                    onClick()
+                },
+        ) {
+            AnimatedContent(targetState = isPlaying, transitionSpec = { glyphSwap() }, label = "sonoraPlay") { playing ->
+                Icon(
+                    painter = painterResource(if (playing) R.drawable.ic_untitled_pause else R.drawable.ic_untitled_play),
+                    contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
+                    tint = contentTint,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        return
+    }
     val initialPlaying = remember { isPlaying }
     var everToggled by remember { mutableStateOf(false) }
     if (isPlaying != initialPlaying && !everToggled) everToggled = true

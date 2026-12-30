@@ -407,7 +407,7 @@ internal fun ArtistActions(
                 onClick = onPlay,
             )
         } else {
-            PlayPill(isPlaying = isPlaying, onClick = onPlay)
+            PlayPill(isPlaying = isPlaying, circular = true, onClick = onPlay)
         }
         Spacer(Modifier.width(if (showSubscribe) 4.dp else 9.dp))
         CircleAction(
