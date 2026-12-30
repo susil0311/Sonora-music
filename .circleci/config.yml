@@ -32,7 +32,7 @@ jobs:
             test -x "$sdkmanager_bin"
             (set +o pipefail; yes | "$sdkmanager_bin" --sdk_root="$sdk_root" --licenses >/dev/null)
             "$sdkmanager_bin" --sdk_root="$sdk_root" --install \
-              "platforms;android-37" "build-tools;36.0.0" \
+              "platforms;android-37.0" "build-tools;36.0.0" \
               "ndk;27.0.12077973" "cmake;3.22.1"
       - run:
           name: Build and verify signed universal FOSS APK
