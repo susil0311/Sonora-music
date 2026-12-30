@@ -32,6 +32,14 @@ extensions.configure<ApplicationExtension> {
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
+        // Optional public payment address. A configured value will be visible in the APK.
+        val supportAddress = providers.gradleProperty("SONORA_SUPPORT_UPI")
+            .orElse(providers.environmentVariable("SONORA_SUPPORT_UPI"))
+            .orNull?.trim().orEmpty()
+        require(supportAddress.isEmpty() || supportAddress.matches(Regex("[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+"))) {
+            "Invalid SONORA_SUPPORT_UPI format"
+        }
+        buildConfigField("String", "SONORA_SUPPORT_UPI", "\"$supportAddress\"")
         applicationId = "moe.susil.sonora"
         minSdk = 24
         targetSdk = 37

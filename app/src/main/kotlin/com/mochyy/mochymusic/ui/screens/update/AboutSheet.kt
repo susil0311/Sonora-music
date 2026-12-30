@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -220,14 +221,14 @@ private val Licenses =
             tag = "GPL-3.0 · Offline",
             title = "Mochy Music · GNU General Public License v3.0",
             subtitle = "Free and open source software, full license bundled offline",
-            url = "$GithubRepoUrl/blob/main/LICENSE",
+            url = "$GithubRepoUrl/blob/feat/sonora-mochy/LICENSE",
             assetPath = Gpl3Asset,
         ),
         LicenseEntry(
             tag = "Offline",
             title = "Third-party notices & source links",
             subtitle = "Bundled copyrights, MIT/ISC/BSD notices and upstream repos",
-            url = "$GithubRepoUrl/blob/main/app/src/main/assets/licenses/third_party_notices.txt",
+            url = "$GithubRepoUrl/blob/feat/sonora-mochy/app/src/main/assets/licenses/third_party_notices.txt",
             assetPath = ThirdPartyNoticesAsset,
         ),
         LicenseEntry(
@@ -444,6 +445,32 @@ fun PopupSheetState.showAboutSheet(onOpenDevSpace: (Int) -> Unit = {}) {
     }
 }
 
+private fun PopupSheetState.showSonoraDeveloper() {
+    val popup = this
+    show(buttonBar = { SheetPrimaryButton(text = stringResource(R.string.done), onClick = popup::dismiss) }) {
+        val context = LocalContext.current
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GithubAvatar(url = githubAvatarUrl("susil0311"), size = 84.dp)
+            Text(stringResource(R.string.sonora_dev), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(stringResource(R.string.sonora_role), color = Color.White.copy(alpha = 0.72f))
+            Text(
+                stringResource(R.string.sonora_bio), color = Color.White,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+            AboutPillRow("GitHub · susil0311") { context.openUrl("https://github.com/susil0311") }
+            AboutPillRow("Instagram · @susil.archive_") { context.openUrl("https://www.instagram.com/susil.archive_") }
+            AboutPillRow("Telegram") { context.openUrl("https://t.me/mikey3op") }
+            AboutPillRow(stringResource(R.string.sonora_support)) { popup.showSupportSheet() }
+            Text(stringResource(R.string.sonora_footer), color = Color.White.copy(alpha = 0.72f))
+        }
+    }
+}
+
 private fun PopupSheetState.showCreditsSheet() {
     val popup = this
     show(buttonBar = { SheetPrimaryButton(text = stringResource(R.string.done), onClick = popup::dismiss) }) {
@@ -490,7 +517,7 @@ private fun ColumnScope.AboutSheetContent(
     Box(Modifier.fillMaxWidth()) {
         // zero-size layout places the spinning ring behind the top icon without pushing the column down
         VersionRing(
-            text = "MOCHY $installed",
+            text = "SONORA $installed",
             scrollProgress = { scrollState.value / ringScrollRangePx },
             modifier =
                 Modifier
@@ -531,20 +558,16 @@ private fun ColumnScope.AboutSheetContent(
                             .background(MenuRowSurface),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_mochy_mark),
+                    AsyncImage(
+                        model = R.mipmap.ic_launcher_foreground,
                         contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(76.dp),
                     )
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = stringResource(R.string.sonora_credit),
-                    fontSize = 12.sp,
-                )
-                Text(
-                    text = stringResource(R.string.about_app),
+                    text = stringResource(R.string.app_name),
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                     fontSize = 36.sp,
                     lineHeight = 38.sp,
                     fontWeight = FontWeight.Bold,
@@ -552,7 +575,7 @@ private fun ColumnScope.AboutSheetContent(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = stringResource(R.string.about_mochy_music_version, installed),
+                    text = "v$installed · ${BuildConfig.VERSION_CODE}",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.4).sp,
@@ -570,7 +593,7 @@ private fun ColumnScope.AboutSheetContent(
                         .padding(horizontal = 18.dp, vertical = 16.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.about_app_description),
+                    text = stringResource(R.string.sonora_tagline),
                     fontSize = 15.sp,
                     lineHeight = 19.sp,
                     fontWeight = FontWeight.Bold,
@@ -582,18 +605,43 @@ private fun ColumnScope.AboutSheetContent(
             SectionHeader(stringResource(R.string.about_actions))
             Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AboutPillRow(
-                    text = stringResource(R.string.about_support_me),
-                    onClick = { popup.showSupportSheet() },
-                )
-                AboutPillRow(
-                    text = stringResource(R.string.about_github),
-                    onClick = { context.openUrl(GithubRepoUrl) },
-                )
+                AboutPillRow(stringResource(R.string.sonora_updates)) {
+                    popup.showUpdateSheet(com.mochyy.mochymusic.core.updater.UpdateState.Checking, onOpenDevSpace)
+                }
+                AboutPillRow(stringResource(R.string.sonora_support)) { popup.showSupportSheet() }
+                AboutPillRow(stringResource(R.string.sonora_project)) { context.openUrl(GithubRepoUrl) }
+                AboutPillRow(stringResource(R.string.sonora_changelog)) { context.openUrl("$GithubRepoUrl/releases") }
+                AboutPillRow(stringResource(R.string.sonora_bug)) { context.openUrl("$GithubRepoUrl/issues") }
             }
 
             Spacer(Modifier.height(18.dp))
             SectionHeader(stringResource(R.string.about_meet_lead_dev))
+            Spacer(Modifier.height(8.dp))
+            PersonRow(
+                name = stringResource(R.string.sonora_dev),
+                subtitle = stringResource(R.string.sonora_role),
+                avatarUrl = githubAvatarUrl("susil0311"),
+                showArrow = true,
+                onClick = { popup.showSonoraDeveloper() },
+            )
+            Spacer(Modifier.height(18.dp))
+            SectionHeader(stringResource(R.string.sonora_legal))
+            Spacer(Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AboutPillRow(stringResource(R.string.sonora_privacy)) {
+                    context.openUrl("https://sonora-music-production.up.railway.app/privacy")
+                }
+                AboutPillRow(stringResource(R.string.sonora_terms)) {
+                    context.openUrl("https://sonora-music-production.up.railway.app/terms")
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            SectionHeader(stringResource(R.string.sonora_credits))
+            Spacer(Modifier.height(8.dp))
+            AboutPillRow(stringResource(R.string.sonora_credit)) {
+                context.openUrl("https://github.com/realidkroo/mochy-music")
+            }
             Spacer(Modifier.height(8.dp))
             Column(
                 modifier =
@@ -652,7 +700,7 @@ private fun ColumnScope.AboutSheetContent(
                     tag = "GPL-3.0",
                     title = offlineGplTitle,
                     subtitle = stringResource(R.string.about_license_offline_subtitle),
-                    url = "$GithubRepoUrl/blob/main/LICENSE",
+                    url = "$GithubRepoUrl/blob/feat/sonora-mochy/LICENSE",
                     assetPath = Gpl3Asset,
                 )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -675,6 +723,8 @@ private fun ColumnScope.AboutSheetContent(
 
             Spacer(Modifier.height(18.dp))
             SectionHeader(stringResource(R.string.about_cool_contributors))
+            Spacer(Modifier.height(8.dp))
+            AboutPillRow(stringResource(R.string.sonora_all_contributors)) { context.openUrl("$GithubRepoUrl/graphs/contributors") }
             Spacer(Modifier.height(8.dp))
             Column(
                 modifier =
@@ -904,19 +954,18 @@ private fun AboutPillRow(
             Modifier
                 .pressBounce(interaction, pressedScale = 0.97f)
                 .fillMaxWidth()
-                .height(44.dp)
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(MenuRowSurface)
                 .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = 18.dp, vertical = 12.dp),
     ) {
         Text(
             text = text,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.4).sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            color = Color.White,
         )
     }
 }

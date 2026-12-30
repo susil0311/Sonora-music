@@ -1,0 +1,29 @@
+<resources>
+    <string name="sonora_support_title">So… are we a thing now?</string>
+    <string name="sonora_support_body">A GitHub star helps other listeners find Sonora. My dev also accepts pizza money.\n\nTips are optional. Thanks for giving this little app a spin.</string>
+    <string name="sonora_star">Star on GitHub ★</string>
+    <string name="sonora_treat">Treat the dev 🍕</string>
+    <string name="sonora_later">Maybe later</string>
+    <string name="sonora_pizza_title">One more slice?</string>
+    <string name="sonora_pizza_body">My dev said “one more bug fix” three hours ago. Dinner’s still buffering.\n\nTips are optional. Thanks for listening either way.</string>
+    <string name="sonora_upi">Pay with UPI</string>
+    <string name="sonora_copy">Copy UPI ID</string>
+    <string name="sonora_copied">UPI ID copied</string>
+    <string name="sonora_no_upi">No UPI app opened. You can copy the ID instead.</string>
+    <string name="sonora_tagline">Find your next favourite. Go ahead, hit repeat.</string>
+    <string name="sonora_dev">Susil Kumar</string>
+    <string name="sonora_role">Creator and lead developer of Sonora</string>
+    <string name="sonora_bio">I built Sonora for the late-night sing-alongs, the same song on repeat, and the friends who finally confiscate your aux cord.</string>
+    <string name="sonora_support">Support Sonora</string>
+    <string name="sonora_updates">Check for updates</string>
+    <string name="sonora_changelog">Release notes</string>
+    <string name="sonora_bug">Report an issue</string>
+    <string name="sonora_credits">Mochy developers</string>
+    <string name="sonora_legal">Privacy and terms</string>
+    <string name="sonora_privacy">Privacy policy</string>
+    <string name="sonora_terms">Terms of use</string>
+    <string name="sonora_footer">Good music. Good taste. Good company.</string>
+    <string name="sonora_project">Sonora on GitHub</string>
+    <string name="sonora_all_contributors">All contributors on GitHub</string>
+    <string name="sonora_star_body">My dev said “one more bug fix” three hours ago. Dinner’s still buffering.\n\nA GitHub star helps other listeners find Sonora. Thanks for giving this little app a spin.</string>
+</resources>
