@@ -56,9 +56,6 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import moe.susil.sonora.BuildConfig
 import moe.susil.sonora.R
-import moe.susil.sonora.core.updater.GithubOwner
-import moe.susil.sonora.core.updater.GithubRepo
-import moe.susil.sonora.core.updater.GithubRepoUrl
 import moe.susil.sonora.ui.component.PopupSheetState
 import moe.susil.sonora.ui.component.RemoteFocus
 import moe.susil.sonora.ui.component.pressBounce
@@ -73,13 +70,12 @@ import moe.susil.sonora.ui.component.sheetHandleRoom
 import moe.susil.sonora.ui.theme.CircleShape
 import moe.susil.sonora.ui.theme.RoundedCornerShape
 
-@Immutable
-private data class LeadDevEntry(
-    val name: String,
-    val githubUser: String,
-    val devSpaceIndex: Int,
-    @DrawableRes val fallbackAvatar: Int,
-)
+// About links are independent of the release channel and upstream developer profiles.
+private const val SonoraOwner = "susil0311"
+private const val SonoraRepo = "Sonora-music"
+private const val SonoraProfile = "https://github.com/$SonoraOwner"
+private const val SonoraUrl = "$SonoraProfile/$SonoraRepo"
+private const val SonoraSources = "$SonoraUrl/blob/feat/sonora-reborn"
 
 @Immutable
 private data class CreditEntry(
@@ -87,6 +83,7 @@ private data class CreditEntry(
     val subtitle: String,
     val githubUser: String,
     val url: String,
+    val upstreamProfile: Int? = null,
 )
 
 @Immutable
@@ -112,27 +109,19 @@ private data class ContributorEntry(
     val profileUrl: String,
 )
 
-private val LeadDevs =
-    listOf(
-        LeadDevEntry(
-            name = "Roo",
-            githubUser = "realidkroo",
-            devSpaceIndex = 0,
-            fallbackAvatar = R.drawable.frame_51_3,
-        ),
-        LeadDevEntry(
-            name = "key",
-            githubUser = "realkeichi",
-            devSpaceIndex = 1,
-            fallbackAvatar = R.drawable.dev_keycii,
-        ),
-    )
-
 private val BaseCredits =
     listOf(
+        CreditEntry("Roo", "Mochy Music · Lead developer", "realidkroo",
+            "https://github.com/realidkroo", upstreamProfile = 0),
+        CreditEntry("Key", "Mochy Music · Lead developer", "realkeichi",
+            "https://github.com/realkeichi", upstreamProfile = 1),
+        CreditEntry("Mochy Music", "Original project", "realidkroo",
+            "https://github.com/realidkroo/Mochy-Music"),
+        CreditEntry("swtstvn", "Mochy Music · Promotion", "swtstvn",
+            "https://github.com/swtstvn"),
         CreditEntry(
             name = "vivizzz007",
-            subtitle = "Vivimusic dev, The base of this app",
+            subtitle = "Vivi Music · Upstream project",
             githubUser = "vivizzz007",
             url = "https://github.com/vivizzz007/vivi-music",
         ),
@@ -220,14 +209,14 @@ private val Licenses =
             tag = "GPL-3.0 · Offline",
             title = "Sonora · GNU General Public License v3.0",
             subtitle = "Free and open source software, full license bundled offline",
-            url = "$GithubRepoUrl/blob/main/LICENSE",
+            url = "$SonoraSources/LICENSE",
             assetPath = Gpl3Asset,
         ),
         LicenseEntry(
             tag = "Offline",
             title = "Third-party notices & source links",
             subtitle = "Bundled copyrights, MIT/ISC/BSD notices and upstream repos",
-            url = "$GithubRepoUrl/blob/main/app/src/main/assets/licenses/third_party_notices.txt",
+            url = "$SonoraSources/app/src/main/assets/licenses/third_party_notices.txt",
             assetPath = ThirdPartyNoticesAsset,
         ),
         LicenseEntry(
@@ -370,29 +359,9 @@ private val Licenses =
         ),
     )
 
-//  this guy promote the app
-private val ExtraContributors =
-    listOf(
-        ContributorEntry(
-            login = "swtstvn",
-            avatarUrl = githubAvatarUrl("swtstvn"),
-            profileUrl = "https://github.com/swtstvn",
-        ),
-    )
-
-private val FallbackContributors =
-    listOf(
-        ContributorEntry(
-            login = "realidkroo",
-            avatarUrl = githubAvatarUrl("realidkroo"),
-            profileUrl = "https://github.com/realidkroo",
-        ),
-        ContributorEntry(
-            login = "realkeichi",
-            avatarUrl = githubAvatarUrl("realkeichi"),
-            profileUrl = "https://github.com/realkeichi",
-        ),
-    ) + ExtraContributors
+private val FallbackContributors = listOf(
+    ContributorEntry(login = SonoraOwner, avatarUrl = githubAvatarUrl(SonoraOwner), profileUrl = SonoraProfile),
+)
 
 // kept in memory for the session so reopening the about sheet never hits github twice
 @Volatile
@@ -405,13 +374,13 @@ private suspend fun fetchContributors(): List<ContributorEntry> {
     cachedContributors?.let { return it }
     return withContext(Dispatchers.IO) {
         runCatching {
-            val url = URL("https://api.github.com/repos/$GithubOwner/$GithubRepo/contributors?per_page=30")
+            val url = URL("https://api.github.com/repos/$SonoraOwner/$SonoraRepo/contributors?per_page=30")
             val conn =
                 (url.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8_000
                     readTimeout = 8_000
                     setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("User-Agent", "mochy-android")
+                    setRequestProperty("User-Agent", "Sonora-Android")
                 }
             try {
                 val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
@@ -427,7 +396,6 @@ private suspend fun fetchContributors(): List<ContributorEntry> {
                         add(ContributorEntry(login = login, avatarUrl = avatar, profileUrl = html))
                     }
                 }.ifEmpty { FallbackContributors }
-                    .plus(ExtraContributors)
                     .distinctBy { it.login.lowercase() }
                     .also { cachedContributors = it }
             } finally {
@@ -579,12 +547,12 @@ private fun ColumnScope.AboutSheetContent(
             Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AboutPillRow(
-                    text = stringResource(R.string.about_support_me),
+                    text = stringResource(R.string.about_support_upstream),
                     onClick = { popup.showSupportSheet() },
                 )
                 AboutPillRow(
                     text = stringResource(R.string.about_github),
-                    onClick = { context.openUrl(GithubRepoUrl) },
+                    onClick = { context.openUrl(SonoraUrl) },
                 )
             }
 
@@ -599,16 +567,14 @@ private fun ColumnScope.AboutSheetContent(
                         .background(MenuRowSurface)
                         .padding(vertical = 6.dp),
             ) {
-                LeadDevs.forEach { dev ->
-                    PersonRow(
-                        name = dev.name,
-                        subtitle = null,
-                        avatarUrl = githubAvatarUrl(dev.githubUser),
-                        fallbackRes = dev.fallbackAvatar,
-                        showArrow = true,
-                        onClick = { onOpenDevSpace(dev.devSpaceIndex) },
-                    )
-                }
+                PersonRow(
+                    name = stringResource(R.string.developer_name),
+                    subtitle = "@$SonoraOwner",
+                    avatarUrl = githubAvatarUrl(SonoraOwner),
+                    fallbackRes = R.drawable.ic_mochy_mark,
+                    showArrow = true,
+                    onClick = { context.openUrl(SonoraProfile) },
+                )
             }
 
             Spacer(Modifier.height(18.dp))
@@ -628,7 +594,10 @@ private fun ColumnScope.AboutSheetContent(
                         subtitle = credit.subtitle,
                         avatarUrl = githubAvatarUrl(credit.githubUser),
                         showArrow = false,
-                        onClick = { context.openUrl(credit.url) },
+                        onClick = {
+                            val profile = credit.upstreamProfile
+                            if (profile != null) onOpenDevSpace(profile) else context.openUrl(credit.url)
+                        },
                     )
                 }
             }
@@ -648,7 +617,7 @@ private fun ColumnScope.AboutSheetContent(
                     tag = "GPL-3.0",
                     title = offlineGplTitle,
                     subtitle = stringResource(R.string.about_license_offline_subtitle),
-                    url = "$GithubRepoUrl/blob/main/LICENSE",
+                    url = "$SonoraSources/LICENSE",
                     assetPath = Gpl3Asset,
                 )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

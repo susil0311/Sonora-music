@@ -4,11 +4,12 @@
     <string name="about_app">About app</string>
     <string name="about_mochy_music_version">Sonora | %1$s</string>
     <string name="about_app_description">Sonora is a music app but\nkinda cool.</string>
+    <string name="about_support_upstream">Support Mochy →</string>
     <string name="about_actions">Actions</string>
     <string name="about_support_me">Support me please :3 \u2192</string>
-    <string name="about_github">Sonora github \u2192</string>
-    <string name="about_meet_lead_dev">Meet the lead dev</string>
-    <string name="about_we_wont_exist">We wont exist without these guys</string>
+    <string name="about_github">Sonora on GitHub \u2192</string>
+    <string name="about_meet_lead_dev">Sonora developer</string>
+    <string name="about_we_wont_exist">Upstream credits</string>
     <string name="about_and_more">And more \u2192</string>
     <string name="about_license">License</string>
     <string name="about_more_license">More about license</string>

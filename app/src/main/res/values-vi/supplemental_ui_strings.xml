@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="supplemental_support_enjoying">Bạn thích Sonora chứ?</string>
-    <string name="supplemental_support_title">Ủng hộ Sonora phát triển nhé!</string>
-    <string name="supplemental_support_body">cảm ơn bạn đã dùng thử! à này, Sonora sẽ luôn miễn phí, mãi là của bạn! &lt;3\n\nSẽ rất tuyệt nếu bạn ủng hộ nhà phát triển, dù chỉ một chút thôi!! &lt;3\ngắn sao cho repo của Sonora cũng đủ rồi. cảm ơn bạn lần nữa!</string>
+    <string name="supplemental_support_enjoying">Bạn thích Mochy Music chứ?</string>
+    <string name="supplemental_support_title">Ủng hộ Mochy phát triển nhé!</string>
+    <string name="supplemental_support_body">cảm ơn bạn đã dùng thử! à này, Mochy Music sẽ luôn miễn phí, mãi là của bạn! &lt;3\n\nSẽ rất tuyệt nếu bạn ủng hộ nhà phát triển, dù chỉ một chút thôi!! &lt;3\ngắn sao cho repo của Mochy cũng đủ rồi. cảm ơn bạn lần nữa!</string>
     <string name="supplemental_support_donate">Ủng hộ chúng tôi!</string>
     <string name="supplemental_support_star">Gắn sao cho repo!</string>
     <string name="supplemental_support_dismiss">mấy lời nài nỉ này đi chỗ khác nhé, Không!</string>
