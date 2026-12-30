@@ -1,7 +1,10 @@
-// the "support mochy's development" sheet: the auto prompt, help us! on the version sheet, and support me on about app all open this
-
 package moe.susil.sonora.ui.screens.donate
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -30,27 +33,43 @@ import moe.susil.sonora.R
 import moe.susil.sonora.core.updater.GithubRepoUrl
 import moe.susil.sonora.ui.component.PopupSheetHandleHeight
 import moe.susil.sonora.ui.component.PopupSheetState
+import moe.susil.sonora.ui.screens.update.SonoraUrl
 import moe.susil.sonora.ui.screens.update.openUrl
 
 // the band ends around her chest, above where her fade starts (56%), or the letters show through her
 private const val BandEndsOnCharacter = 0.53f
 
-/** shows the support sheet, donate us! pushes the donate sheet on top of it */
-fun PopupSheetState.showSupportSheet() {
+private const val UpiId = "iamsusil@fam"
+
+private fun Context.openSonoraTip() {
+    val uri = Uri.parse("upi://pay").buildUpon()
+        .appendQueryParameter("pa", UpiId)
+        .appendQueryParameter("pn", getString(R.string.developer_name))
+        .appendQueryParameter("tn", "Thank You so much for this support")
+        .build()
+    try {
+        startActivity(Intent(Intent.ACTION_VIEW, uri))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, getString(R.string.sonora_support_no_upi, UpiId), Toast.LENGTH_LONG).show()
+    }
+}
+
+fun PopupSheetState.showSupportSheet(upstream: Boolean = false) {
     val popup = this
-    show(fullBleed = true, topFade = false, buttonBar = { SupportButtons(popup) }) {
-        SupportSheetContent()
+    show(fullBleed = true, topFade = false, buttonBar = { SupportButtons(popup, upstream) }) {
+        SupportSheetContent(upstream)
     }
 }
 
 @Composable
-private fun SupportSheetContent() {
+private fun SupportSheetContent(upstream: Boolean) {
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val characterWidth = characterWidth(maxWidth, maxHeight)
         val bandHeight = PopupSheetHandleHeight + CharacterTop + characterWidth * CharacterAspect * BandEndsOnCharacter
 
         NameMarquee(
+            label = if (upstream) "MOCHY MUSIC" else "SONORA",
             modifier = Modifier
                 // starts up behind the handle so the blue runs right to the sheet's top edge, and takes no room of its own
                 .layout { measurable, constraints ->
@@ -72,14 +91,14 @@ private fun SupportSheetContent() {
             DonateCharacter(width = characterWidth)
             Spacer(Modifier.height(14.dp))
             Text(
-                text = stringResource(R.string.supplemental_support_enjoying),
+                text = stringResource(if (upstream) R.string.supplemental_support_enjoying else R.string.sonora_support_enjoying),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = DonateSoftText,
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = stringResource(R.string.supplemental_support_title),
+                text = stringResource(if (upstream) R.string.supplemental_support_title else R.string.sonora_support_title),
                 fontSize = 32.sp,
                 lineHeight = 36.sp,
                 fontWeight = FontWeight.Bold,
@@ -89,7 +108,7 @@ private fun SupportSheetContent() {
             )
             Spacer(Modifier.height(14.dp))
             Text(
-                text = stringResource(R.string.supplemental_support_body),
+                text = stringResource(if (upstream) R.string.supplemental_support_body else R.string.sonora_support_body),
                 fontSize = 13.5.sp,
                 lineHeight = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -102,23 +121,23 @@ private fun SupportSheetContent() {
 }
 
 @Composable
-private fun SupportButtons(popup: PopupSheetState) {
+private fun SupportButtons(popup: PopupSheetState, upstream: Boolean) {
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DonatePillButton(
-                text = stringResource(R.string.supplemental_support_donate),
-                onClick = { popup.showDonateSheet() },
+                text = stringResource(if (upstream) R.string.supplemental_support_donate else R.string.sonora_support_donate),
+                onClick = { if (upstream) popup.showDonateSheet() else context.openSonoraTip() },
                 modifier = Modifier.weight(1f),
             )
             DonatePillButton(
                 text = stringResource(R.string.supplemental_support_star),
-                onClick = { context.openUrl(GithubRepoUrl) },
+                onClick = { context.openUrl(if (upstream) GithubRepoUrl else SonoraUrl) },
                 modifier = Modifier.weight(1f),
             )
         }
         DonatePillButton(
-            text = stringResource(R.string.supplemental_support_dismiss),
+            text = stringResource(if (upstream) R.string.supplemental_support_dismiss else R.string.sonora_support_dismiss),
             onClick = popup::dismiss,
             quiet = true,
         )

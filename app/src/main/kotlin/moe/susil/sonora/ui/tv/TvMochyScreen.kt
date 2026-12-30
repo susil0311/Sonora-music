@@ -49,7 +49,7 @@ import moe.susil.sonora.link.tv.TvControl
 import moe.susil.sonora.link.tv.TvProfile
 import moe.susil.sonora.link.tv.TvProfiles
 import moe.susil.sonora.ui.component.LocalZoomOutOverlayState
-import moe.susil.sonora.ui.screens.donate.showDonateSheet
+import moe.susil.sonora.ui.screens.donate.showSupportSheet
 import moe.susil.sonora.ui.screens.update.rememberUpdateState
 import moe.susil.sonora.ui.screens.update.showUpdateSheet
 
@@ -89,7 +89,7 @@ internal fun TvMochyScreen(profile: TvProfile) {
             popup.showUpdateSheet(updateState)
         },
         TvMochyTile("support", stringResource(R.string.tv_mochy_support), stringResource(R.string.tv_mochy_support_detail), R.drawable.favorite) {
-            popup.showDonateSheet()
+            popup.showSupportSheet()
         },
     )
 

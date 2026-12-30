@@ -53,4 +53,10 @@
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
     </plurals>
+    <string name="sonora_support_enjoying">Enjoying Sonora?</string>
+    <string name="sonora_support_title">Support Sonora</string>
+    <string name="sonora_support_body">Thanks for listening. Tips are optional.\n\nChip in for pizza 🍕 via UPI or give Sonora a star on GitHub. Either way, you’ve made my day! ♡\n— Susil Kumar</string>
+    <string name="sonora_support_donate">Pay with UPI</string>
+    <string name="sonora_support_dismiss">Back to the music</string>
+    <string name="sonora_support_no_upi">No UPI app found. Send a tip from your phone to %1$s.</string>
 </resources>

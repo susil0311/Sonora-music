@@ -38,7 +38,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 
-private const val MarqueeText = "SONORA"
 
 // the band is this many capital-heights tall: two rows, the gap between them, a sliver under the bottom one, the top one tucked a bit past the edge
 private const val BandInCaps = 2.13f
@@ -63,14 +62,14 @@ private class MarqueeStrip(val image: ImageBitmap, val capHeight: Float, val mar
 
 /** two rows of MOCHY MUSIC on the blue band, the top one drifting right and the bottom one left, forever */
 @Composable
-fun NameMarquee(modifier: Modifier = Modifier, speed: Dp = 34.dp) {
+fun NameMarquee(label: String, modifier: Modifier = Modifier, speed: Dp = 34.dp) {
     val context = LocalContext.current
     val speedPx = with(LocalDensity.current) { speed.toPx() }
     var bandHeight by remember { mutableStateOf(0) }
 
     // the words are drawn into a picture once, off the main thread, so every frame after that only slides the picture
-    val strip by produceState<MarqueeStrip?>(null, bandHeight) {
-        if (bandHeight > 0) value = withContext(Dispatchers.Default) { buildStrip(context, bandHeight) }
+    val strip by produceState<MarqueeStrip?>(null, bandHeight, label) {
+        if (bandHeight > 0) value = withContext(Dispatchers.Default) { buildStrip(context, bandHeight, label) }
     }
 
     val elapsedNanos = remember { mutableLongStateOf(0L) }
@@ -119,7 +118,7 @@ private fun DrawScope.drawRow(strip: MarqueeStrip, startX: Float, capTop: Float,
     }
 }
 
-private fun buildStrip(context: Context, bandHeight: Int): MarqueeStrip {
+private fun buildStrip(context: Context, bandHeight: Int, label: String): MarqueeStrip {
     val capHeight = bandHeight / BandInCaps
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = ResourcesCompat.getFont(context, R.font.inter_extrabold)
@@ -133,10 +132,10 @@ private fun buildStrip(context: Context, bandHeight: Int): MarqueeStrip {
 
     // round letters dip a little past the baseline and the cap line, the margin keeps them whole
     val margin = ceil(capHeight * 0.05f) + 2f
-    val width = ceil(paint.measureText(MarqueeText) + margin * 2).toInt()
+    val width = ceil(paint.measureText(label) + margin * 2).toInt()
     val height = ceil(capHeight + margin * 2).toInt()
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    Canvas(bitmap).drawText(MarqueeText, margin, margin + capHeight, paint)
+    Canvas(bitmap).drawText(label, margin, margin + capHeight, paint)
     bitmap.prepareToDraw()
     return MarqueeStrip(bitmap.asImageBitmap(), capHeight, margin)
 }

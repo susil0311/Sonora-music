@@ -74,7 +74,7 @@ import moe.susil.sonora.ui.theme.RoundedCornerShape
 private const val SonoraOwner = "susil0311"
 private const val SonoraRepo = "Sonora-music"
 private const val SonoraProfile = "https://github.com/$SonoraOwner"
-private const val SonoraUrl = "$SonoraProfile/$SonoraRepo"
+internal const val SonoraUrl = "$SonoraProfile/$SonoraRepo"
 private const val SonoraSources = "$SonoraUrl/blob/feat/sonora-reborn"
 
 @Immutable
@@ -547,7 +547,7 @@ private fun ColumnScope.AboutSheetContent(
             Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AboutPillRow(
-                    text = stringResource(R.string.about_support_upstream),
+                    text = stringResource(R.string.sonora_support_title),
                     onClick = { popup.showSupportSheet() },
                 )
                 AboutPillRow(
@@ -579,6 +579,11 @@ private fun ColumnScope.AboutSheetContent(
 
             Spacer(Modifier.height(18.dp))
             SectionHeader(stringResource(R.string.about_we_wont_exist))
+            Spacer(Modifier.height(8.dp))
+            AboutPillRow(
+                text = stringResource(R.string.about_support_upstream),
+                onClick = { popup.showSupportSheet(upstream = true) },
+            )
             Spacer(Modifier.height(8.dp))
             Column(
                 modifier =
