@@ -1,0 +1,80 @@
+name: Android Release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Mobile and TV use the same universal APK. Wear is unavailable on this branch.
+        type: choice
+        required: true
+        default: mobile
+        options: [mobile, tv, all]
+      upload_apks:
+        description: Upload the signed APK for one day
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonora-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check requested target
+        env:
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          case "$PLATFORM" in
+            mobile|tv|all) echo "Building the shared phone and TV APK" ;;
+            *) echo "::error::This branch has no standalone Wear OS application."; exit 1 ;;
+          esac
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-disabled: true
+      - name: Build signed universal FOSS release
+        env:
+          RELEASE_STORE: ${{ secrets.KEYSTORE_BASE64 || secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in RELEASE_STORE STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing signing configuration for $name. Use Check for a debug build."
+              exit 1
+            fi
+          done
+          umask 077
+          mkdir -p app/keystore
+          trap 'rm -f app/keystore/release.keystore' EXIT
+          printf '%s' "$RELEASE_STORE" | base64 --decode > app/keystore/release.keystore
+          unset RELEASE_STORE
+          test -s app/keystore/release.keystore
+          ./gradlew :app:assembleUniversalFossRelease --no-daemon --no-configuration-cache --console=plain
+          apk=(app/build/outputs/apk/universalFoss/release/*.apk)
+          [[ ${#apk[@]} == 1 && -s "${apk[0]}" ]]
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify "${apk[0]}"
+          cp "${apk[0]}" Sonora-universal-release.apk
+      - uses: actions/upload-artifact@v6
+        if: inputs.upload_apks
+        with:
+          name: Sonora-universal-release
+          path: Sonora-universal-release.apk
+          retention-days: 1
+          if-no-files-found: error

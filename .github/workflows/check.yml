@@ -1,0 +1,46 @@
+name: Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload_debug_apk:
+        description: Build and upload the ARM64 debug APK for one day
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonora-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Sonora ARM64 FOSS
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-disabled: true
+      - name: Compile Kotlin and check Android resources
+        if: ${{ !inputs.upload_debug_apk }}
+        run: ./gradlew :app:compileArm64FossDebugKotlin :app:processArm64FossDebugResources --no-configuration-cache --console=plain
+      - name: Assemble ARM64 debug APK
+        if: inputs.upload_debug_apk
+        run: ./gradlew :app:assembleArm64FossDebug --no-configuration-cache --console=plain
+      - uses: actions/upload-artifact@v6
+        if: inputs.upload_debug_apk
+        with:
+          name: Sonora-arm64-debug
+          path: app/build/outputs/apk/arm64Foss/debug/*.apk
+          retention-days: 1
+          if-no-files-found: error
