@@ -1399,6 +1399,7 @@ private fun PlayerSheet(
             val pageHeader: @Composable (LikeSlot) -> Unit = { slot ->
                 val info = trackInfoState.value
                 SonoraPageHeader(
+                    originalButtons = sonoraLayout,
                     info = info,
                     onLike = { likeBurst.likeFromButton(slot, info.liked, playerConnection::toggleLike) },
                     likeModifier = Modifier.likeButtonTarget(likeBurst, slot),
@@ -1438,16 +1439,14 @@ private fun PlayerSheet(
                     controlsClearance = if (sonoraLayout) 0.dp else QueueButtonColumnHeight + 12.dp - SeekBarLift,
                     headerContent = if (sonoraLayout) ({ pageHeader(LikeSlot.QUEUE) }) else null,
                     queueActions = if (sonoraLayout) ({
-                        val shuffled = transportStateHolder.value.shuffleModeEnabled
-                        PressScaleActionButton(
-                            icon = R.drawable.shuffle, tint = Color.White,
-                            containerColor = if (shuffled) ButtonLit else Color.Transparent,
-                            onClick = { playerConnection.toggleShuffle() },
-                        )
-                        PressScaleActionButton(
-                            icon = R.drawable.all_inclusive, tint = Color.White,
-                            containerColor = if (infiniteQueue) ButtonLit else Color.Transparent,
-                            onClick = { playerConnection.setInfiniteQueueEnabled(!infiniteQueue) },
+                        val modes = transportStateHolder.value
+                        SonoraQueueModes(
+                            shuffle = modes.shuffleModeEnabled,
+                            repeat = modes.repeatMode,
+                            autoplay = infiniteQueue,
+                            onShuffle = { onMenuAction(com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.SHUFFLE) },
+                            onRepeat = { onMenuAction(com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.REPEAT) },
+                            onAutoplay = { playerConnection.setInfiniteQueueEnabled(!infiniteQueue) },
                         )
                     }) else null,
                     likeBurst = likeBurst,

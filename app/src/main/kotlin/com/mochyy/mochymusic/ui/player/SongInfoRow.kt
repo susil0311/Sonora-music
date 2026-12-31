@@ -207,27 +207,27 @@ fun SongInfoRow(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(if (sonora) 8.dp else 7.dp)) {
             val sidePlaced = (onSidePlaced?.let { Modifier.onGloballyPositioned(it) } ?: Modifier)
                 .onGloballyPositioned { onSidePositioned(it.boundsInRoot()) }
                 .then(sideModifier)
                 .then(if (sideLayer != null) Modifier.graphicsLayer(sideLayer) else Modifier)
             if (sideAction == com.mochyy.mochymusic.ui.player.studio.PlayerMenuAction.LIKE) {
                 val likeHaptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
-                PressScaleActionButton(
-                    icon = if (sonora) {
-                        if (trackInfo.liked) R.drawable.ic_np_star_filled else R.drawable.ic_np_star
-                    } else if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
+                val toggleLike: () -> Unit = {
+                    likeHaptics.play(if (trackInfo.liked) com.mochyy.mochymusic.ui.component.HapticCue.UNLIKE else com.mochyy.mochymusic.ui.component.HapticCue.LIKE)
+                    if (likeBurst != null) {
+                        likeBurst.likeFromButton(LikeSlot.PLAYER, trackInfo.liked, playerConnection::toggleLike)
+                    } else {
+                        playerConnection.toggleLike()
+                    }
+                }
+                if (sonora) SonoraStar(trackInfo.liked, sidePlaced.likeButtonTarget(likeBurst, LikeSlot.PLAYER), toggleLike)
+                else PressScaleActionButton(
+                    icon = if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
                     tint = if (trackInfo.liked) Color.White else Color.White.copy(alpha = 0.85f),
-                    containerColor = if (sonora) Color.Transparent else if (trackInfo.liked) ButtonLit else ButtonFill,
-                    onClick = {
-                        likeHaptics.play(if (trackInfo.liked) com.mochyy.mochymusic.ui.component.HapticCue.UNLIKE else com.mochyy.mochymusic.ui.component.HapticCue.LIKE)
-                        if (likeBurst != null) {
-                            likeBurst.likeFromButton(LikeSlot.PLAYER, trackInfo.liked, playerConnection::toggleLike)
-                        } else {
-                            playerConnection.toggleLike()
-                        }
-                    },
+                    containerColor = if (trackInfo.liked) ButtonLit else ButtonFill,
+                    onClick = toggleLike,
                     hasShadow = false,
                     modifier = sidePlaced.likeButtonTarget(likeBurst, LikeSlot.PLAYER),
                 )
@@ -335,10 +335,14 @@ private fun RowChevron(sonora: Boolean, open: () -> Boolean, hidden: () -> Boole
         label = "chevronTint",
         animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
     )
+    if (sonora) {
+        SonoraMore(modifier.graphicsLayer { alpha = if (isOpen || hidden()) 0f else 1f }, onClick)
+        return
+    }
     PressScaleActionButton(
-        icon = if (sonora) R.drawable.more_horiz else R.drawable.expand_less,
+        icon = R.drawable.expand_less,
         tint = chevronTint,
-        containerColor = if (sonora) Color.Transparent else chevronBgColor,
+        containerColor = chevronBgColor,
         onClick = onClick,
         hasShadow = false,
         modifier = modifier.graphicsLayer {

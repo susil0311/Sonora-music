@@ -1,5 +1,8 @@
 package com.mochyy.mochymusic.ui.player.flagship
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.media3.common.Player
+import com.mochyy.mochymusic.ui.player.SonoraGlyphs
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
@@ -164,6 +167,13 @@ internal fun FlagshipBottomBar(
     val ride = rememberBottomBarRide(progressProvider)
     if (!ride.built) return
     if (sonora) {
+        val modes by (LocalPlayerConnection.current ?: return).uiState.transportState.collectAsState()
+        val badge = when {
+            modes.repeatMode == Player.REPEAT_MODE_ONE -> SonoraGlyphs.QueueRepeatOne
+            modes.shuffleModeEnabled -> SonoraGlyphs.QueueShuffle
+            modes.repeatMode == Player.REPEAT_MODE_ALL -> SonoraGlyphs.QueueRepeat
+            else -> null
+        }
         val infinite by com.mochyy.mochymusic.utils.rememberPreference(
             com.mochyy.mochymusic.constants.InfiniteQueueKey, defaultValue = true,
         )
@@ -195,9 +205,10 @@ internal fun FlagshipBottomBar(
                     }
                 }
                 SonoraButton(
-                    if (infinite) R.drawable.sonora_queue_infinite else R.drawable.sonora_queue,
+                    R.drawable.sonora_queue,
                     R.string.ps_action_queue,
                     iconSize = 26.dp, selected = pages?.page == PlayerPage.QUEUE,
+                    badge = badge, autoplay = infinite,
                 ) { onAction(PlayerMenuAction.QUEUE) }
             }
             if (showDevice) OutputPill(onClick = { onAction(PlayerMenuAction.OUTPUT) }, labelOnly = true)
@@ -363,16 +374,36 @@ private fun SonoraButton(
     width: Dp = 48.dp,
     iconSize: Dp = 24.dp,
     selected: Boolean = false,
+    badge: ImageVector? = null,
+    autoplay: Boolean = false,
     action: () -> Unit,
 ) {
+    val source = remember { MutableInteractionSource() }
     Box(
-        Modifier.size(width, 48.dp).clip(RoundedCornerShape(50)).clickable(onClick = action),
+        Modifier.size(width, 48.dp).pressShrink(source).clip(RoundedCornerShape(50))
+            .clickable(source, null, onClick = action),
         contentAlignment = Alignment.Center,
     ) {
         if (selected) {
             Spacer(Modifier.size(35.dp).clip(RoundedCornerShape(7.dp)).background(Color.White.copy(alpha = 0.22f)))
         }
-        Icon(painterResource(icon), stringResource(description), tint = Color.White, modifier = Modifier.size(iconSize))
+        val vector = when (icon) {
+            R.drawable.sonora_queue -> SonoraGlyphs.Queue
+            R.drawable.sonora_lyrics_quote -> SonoraGlyphs.LyricsQuote
+            else -> null
+        }
+        val painter = if (vector == null) painterResource(icon) else rememberVectorPainter(vector)
+        Icon(painter, stringResource(description), tint = Color.White, modifier = Modifier.size(iconSize))
+        if (badge != null) SonoraBadge(badge, Modifier.align(Alignment.TopEnd))
+        if (autoplay) SonoraBadge(SonoraGlyphs.Infinity, Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+@Composable
+private fun SonoraBadge(icon: ImageVector, modifier: Modifier) {
+    Box(modifier.padding(4.dp).size(17.dp).background(Color.Black.copy(alpha = .65f), RoundedCornerShape(50)),
+        contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(13.dp), tint = Color.White)
     }
 }
 

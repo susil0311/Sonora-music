@@ -70,7 +70,7 @@ import com.mochyy.mochymusic.ui.component.RemoteFocus
 private const val DesignWidth = 1172f
 
 // where each button's centre sits across the row, as in the design
-private val SonoraCentres = floatArrayOf(0.205f, 0.5f, 0.795f)
+
 private val ThreeCentres = floatArrayOf(0.215f, 0.5f, 0.785f)
 private val TenCentres = floatArrayOf(0.1485f, 0.2981f, 0.5f, 0.7019f, 0.8507f)
 
@@ -138,7 +138,10 @@ fun FlagshipTransportRow(
                 val skipUnit = if (sonora) minOf(threeTouch * 0.8f, if (compact) 40.dp else 45.dp) /
                     shapes.pairWidth else unit
                 if (flight != null) FlightLanding(flight, shapes, playUnit, circle, skipUnit)
-                SlotRow(if (sonora) SonoraCentres else ThreeCentres) {
+                val skipTouch = if (sonora) minOf(if (compact) 58.dp else 63.dp, maxWidth * .29f) else threeTouch
+                // Match SpaceAround, including the wider play target.
+                val edge = if (sonora && maxWidth > 0.dp) (skipTouch / 2 + (maxWidth - playTouch - skipTouch * 2) / 6) / maxWidth else 0f
+                SlotRow(if (sonora) floatArrayOf(edge, .5f, 1f - edge) else ThreeCentres) {
                     SkipButton(
                         shapes = shapes, unit = skipUnit, backwards = true, flight = flight,
                         enabled = transportState.canSkipPrevious,
@@ -147,10 +150,11 @@ fun FlagshipTransportRow(
                         onHoldEnd = holdSpeed::end,
                         holdLabel = "0.5×", holdPulseMs = 900L,
                         description = stringResource(R.string.flagship_previous),
-                        touch = threeTouch,
+                        touch = skipTouch, sonoraSize = if (sonora) minOf(skipTouch, if (compact) 40.dp else 45.dp) else null,
                     )
                     PlayButton(
                         shapes = shapes, unit = playUnit, playing = transportState.isPlaying, ended = ended,
+                        sonoraSize = if (sonora) minOf(playTouch, if (compact) 58.dp else 74.dp) else null,
                         circle = false, onClick = onPlayPause, touch = playTouch, flight = flight,
                     )
                     SkipButton(
@@ -161,7 +165,7 @@ fun FlagshipTransportRow(
                         onHoldEnd = holdSpeed::end,
                         holdLabel = "2×", holdPulseMs = 420L,
                         description = stringResource(R.string.flagship_next),
-                        touch = threeTouch,
+                        touch = skipTouch, sonoraSize = if (sonora) minOf(skipTouch, if (compact) 40.dp else 45.dp) else null,
                     )
                 }
             }
@@ -278,6 +282,7 @@ private fun PlayButton(
     onClick: () -> Unit,
     circleSize: Dp = 0.dp,
     touch: Dp = ButtonTouch,
+    sonoraSize: Dp? = null,
     flight: TransportFlight? = null,
 ) {
     val haptics = LocalMochyHaptics.current
@@ -323,7 +328,17 @@ private fun PlayButton(
                     } else Modifier
                 ),
         ) {
-            if (ended) {
+            if (sonoraSize != null && !ended) {
+                Image(
+                    painter = painterResource(if (playing) R.drawable.sonora_pause else R.drawable.sonora_play),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(Color.White),
+                    modifier = Modifier.size(sonoraSize).graphicsLayer {
+                        scaleX = glyph.squash.value
+                        scaleY = glyph.squash.value
+                    },
+                )
+            } else if (ended) {
                 Image(
                     painter = painterResource(R.drawable.replay),
                     contentDescription = null,
@@ -355,6 +370,7 @@ private fun SkipButton(
     description: String,
     // narrower in the ten second row, where a wide one would reach into the ring beside it
     touch: Dp = ButtonTouch,
+    sonoraSize: Dp? = null,
     flight: TransportFlight? = null,
 ) {
     val scope = rememberCoroutineScope()
@@ -409,7 +425,14 @@ private fun SkipButton(
                 role = Role.Button
             },
     ) {
-        Spacer(
+        if (sonoraSize != null) {
+            Image(
+                painter = painterResource(if (backwards) R.drawable.sonora_previous else R.drawable.sonora_next),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(Color.White),
+                modifier = Modifier.size(sonoraSize).graphicsLayer { scaleY = .85f },
+            )
+        } else Spacer(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind { drawSkipGlyph(shapes, cycle.phase(), unit.toPx(), Color.White, backwards) },

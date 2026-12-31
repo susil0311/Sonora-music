@@ -294,6 +294,7 @@ fun QueueScreen(
                 )
             }
         }
+        queueActions?.invoke()
 
         // Pack-driven YouTube Music Up Next mood filters (disabled by default in mochy-essentials; hidden when disabled or unsupported)
         val queueMoodsEnabled by com.mochyy.mochymusic.backend.CatalogBackend.queueMoodsEnabled.collectAsState()
@@ -417,7 +418,7 @@ fun QueueScreen(
                 when (row) {
                     is QueueRow.Header -> QueueSectionHeader(
                         section = row.section,
-                        actions = if (row.section == QueueSection.NOW_PLAYING) queueActions else null,
+                        actions = null,
                         compact = sonoraQueue,
                         queueTitle = queueTitle,
                         onClearHistory = {

@@ -19,6 +19,7 @@ import com.mochyy.mochymusic.ui.player.models.TrackInfo
 @Composable
 internal fun SonoraPageHeader(
     info: TrackInfo,
+    originalButtons: Boolean,
     onLike: () -> Unit,
     likeModifier: Modifier,
     onMenu: () -> Unit,
@@ -49,7 +50,10 @@ internal fun SonoraPageHeader(
                 )
             }
         }
-        PressScaleActionButton(
+        if (originalButtons) {
+            SonoraStar(info.liked, likeModifier, onLike)
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(horizontal = 4.dp))
+        } else PressScaleActionButton(
             icon = if (info.liked) R.drawable.ic_np_star_filled else R.drawable.ic_np_star,
             tint = Color.White,
             containerColor = Color.Transparent,
@@ -57,7 +61,7 @@ internal fun SonoraPageHeader(
             modifier = likeModifier,
             size = 40.dp,
         )
-        PressScaleActionButton(
+        if (originalButtons) SonoraMore(menuModifier, onMenu) else PressScaleActionButton(
             icon = R.drawable.more_horiz,
             tint = Color.White,
             containerColor = Color.Transparent,
