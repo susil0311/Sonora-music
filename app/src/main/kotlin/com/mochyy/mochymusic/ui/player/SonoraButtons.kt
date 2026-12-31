@@ -1,5 +1,11 @@
 package com.mochyy.mochymusic.ui.player
 
+import com.mochyy.mochymusic.constants.CrossmixMode
+import com.mochyy.mochymusic.constants.CrossmixModeKey
+import com.mochyy.mochymusic.constants.CrossfadeEnabledKey
+import com.mochyy.mochymusic.constants.DefaultTransitionMode
+import com.mochyy.mochymusic.utils.rememberPreference
+import com.mochyy.mochymusic.utils.rememberEnumPreference
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -61,6 +67,13 @@ internal fun SonoraQueueModes(
                 else -> R.string.repeat_mode_off
             }, repeat != Player.REPEAT_MODE_OFF, onRepeat)
         Mode(SonoraGlyphs.Infinity, R.string.auto_load_more, autoplay, onAutoplay)
+        val (mode, setMode) = rememberEnumPreference(CrossmixModeKey, defaultValue = DefaultTransitionMode)
+        val (_, setCrossfade) = rememberPreference(CrossfadeEnabledKey, defaultValue = false)
+        val mixing = mode == CrossmixMode.CROSSMIX
+        Mode(SonoraGlyphs.QueueAutoMix, R.string.transition_crossmix, mixing) {
+            setMode(if (mixing) CrossmixMode.OFF else CrossmixMode.CROSSMIX)
+            setCrossfade(!mixing)
+        }
     }
 }
 
@@ -82,6 +95,29 @@ private fun RowScope.Mode(icon: ImageVector, label: Int, active: Boolean, action
 
 // Original Sonora player artwork from sharedUi's SonoraIcons.
 internal object SonoraGlyphs {
+    internal val QueueAutoMix: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "bc_queue_automix",
+            defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            path(stroke = stroke, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
+                moveTo(11.7f, 16.5f)
+                arcToRelative(5.65f, 5.65f, 0f, isMoreThanHalf = true, isPositiveArc = true, 0f, -9f)
+            }
+            path(fill = stroke, pathFillType = PathFillType.EvenOdd) {
+                moveTo(9.4f, 12f)
+                arcToRelative(5.8f, 5.8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 11.6f, 0f)
+                arcToRelative(5.8f, 5.8f, 0f, isMoreThanHalf = false, isPositiveArc = true, -11.6f, 0f)
+                close()
+                moveTo(13.8f, 12f)
+                arcToRelative(1.4f, 1.4f, 0f, isMoreThanHalf = false, isPositiveArc = true, 2.8f, 0f)
+                arcToRelative(1.4f, 1.4f, 0f, isMoreThanHalf = false, isPositiveArc = true, -2.8f, 0f)
+                close()
+            }
+        }.build()
+    }
+
     val More by lazy {
         ImageVector.Builder("More", 24.dp, 24.dp, 24f, 24f).apply {
             path(fill = stroke) {

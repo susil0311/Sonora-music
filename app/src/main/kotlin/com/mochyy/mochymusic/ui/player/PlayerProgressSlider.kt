@@ -97,6 +97,7 @@ fun PlayerProgressSlider(
     endTimeModifier: Modifier = Modifier,
     /** Horizontal inset for the track and timestamps; defaults to portrait's [PlayerHorizontalPadding]. */
     horizontalPadding: androidx.compose.ui.unit.Dp = PlayerHorizontalPadding,
+    onQuality: (() -> Unit)? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
@@ -294,43 +295,46 @@ fun PlayerProgressSlider(
         )
     }
 
-    Row(
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = horizontalPadding + 4.dp)
-    ) {
-        val timeStyle = MaterialTheme.typography.labelMedium
-        val restColor = Color.White.copy(alpha = TimeRestAlpha)
-        AnimatedContent(
-            targetState = if (failureLabel != null) FailureKey else if (showLoading) LoadingKey else null,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
-            label = "seekTimeLoading",
-            modifier = Modifier.timeLift(expand, pivotX = 0f) { minOf(stretch.floatValue, 0f) },
-        ) { state ->
-            if (state == LoadingKey) {
-                LoadingLabel(style = timeStyle, color = restColor)
-            } else if (state == FailureKey) {
-                Text(
-                    text = failureLabel ?: stringResource(R.string.error_title),
-                    style = timeStyle,
-                    color = StreamFailureRed,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            } else {
-                TimeText(text = elapsedText, style = timeStyle, color = timeColor)
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        if (onQuality != null && failureLabel == null && !showLoading) SonoraQuality(onQuality)
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding + 4.dp)
+        ) {
+            val timeStyle = MaterialTheme.typography.labelMedium
+            val restColor = Color.White.copy(alpha = TimeRestAlpha)
+            AnimatedContent(
+                targetState = if (failureLabel != null) FailureKey else if (showLoading) LoadingKey else null,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                label = "seekTimeLoading",
+                modifier = Modifier.timeLift(expand, pivotX = 0f) { minOf(stretch.floatValue, 0f) },
+            ) { state ->
+                if (state == LoadingKey) {
+                    LoadingLabel(style = timeStyle, color = restColor)
+                } else if (state == FailureKey) {
+                    Text(
+                        text = failureLabel ?: stringResource(R.string.error_title),
+                        style = timeStyle,
+                        color = StreamFailureRed,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    TimeText(text = elapsedText, style = timeStyle, color = timeColor)
+                }
             }
+            TimeText(
+                text = endText,
+                style = timeStyle,
+                color = timeColor,
+                modifier = (onEndTimePlaced?.let { Modifier.onGloballyPositioned(it) } ?: Modifier)
+                    .then(endTimeModifier)
+                    .timeLift(expand, pivotX = 1f) { maxOf(stretch.floatValue, 0f) },
+            )
         }
-        TimeText(
-            text = endText,
-            style = timeStyle,
-            color = timeColor,
-            modifier = (onEndTimePlaced?.let { Modifier.onGloballyPositioned(it) } ?: Modifier)
-                .then(endTimeModifier)
-                .timeLift(expand, pivotX = 1f) { maxOf(stretch.floatValue, 0f) },
-        )
     }
 }
 

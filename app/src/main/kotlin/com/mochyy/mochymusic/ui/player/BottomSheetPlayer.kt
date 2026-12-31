@@ -1438,6 +1438,7 @@ private fun PlayerSheet(
                     contentBottomInset = lyricsBottomInset,
                     controlsClearance = if (sonoraLayout) 0.dp else QueueButtonColumnHeight + 12.dp - SeekBarLift,
                     headerContent = if (sonoraLayout) ({ pageHeader(LikeSlot.QUEUE) }) else null,
+                    showPlaying = !sonoraLayout,
                     queueActions = if (sonoraLayout) ({
                         val modes = transportStateHolder.value
                         SonoraQueueModes(
@@ -1860,6 +1861,7 @@ private fun PlayerSheet(
                         ) {
                             com.mochyy.mochymusic.ui.utils.OwnScope {
                             PlayerProgressSlider(
+                                onQuality = if (sonoraLayout && !studioEngaged) ({ showStreamInfo = true }) else null,
                                 remainingOverride = if (sonoraLayout) sonoraRemaining else null,
                                 horizontalPadding = if (sonoraLayout) SonoraGutter else PlayerHorizontalPadding,
                                 active = sheetShowingState.value,

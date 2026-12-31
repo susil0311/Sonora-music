@@ -385,7 +385,7 @@ private fun SonoraButton(
         contentAlignment = Alignment.Center,
     ) {
         if (selected) {
-            Spacer(Modifier.size(35.dp).clip(RoundedCornerShape(7.dp)).background(Color.White.copy(alpha = 0.22f)))
+            Spacer(Modifier.size(35.dp).clip(RoundedCornerShape(7.dp)).background(Color.White.copy(alpha = 0.70f)))
         }
         val vector = when (icon) {
             R.drawable.sonora_queue -> SonoraGlyphs.Queue
@@ -393,9 +393,9 @@ private fun SonoraButton(
             else -> null
         }
         val painter = if (vector == null) painterResource(icon) else rememberVectorPainter(vector)
-        Icon(painter, stringResource(description), tint = Color.White, modifier = Modifier.size(iconSize))
-        if (badge != null) SonoraBadge(badge, Modifier.align(Alignment.TopEnd))
-        if (autoplay) SonoraBadge(SonoraGlyphs.Infinity, Modifier.align(Alignment.BottomEnd))
+        Icon(painter, stringResource(description), tint = if (selected) Color.Black.copy(alpha = .78f) else Color.White, modifier = Modifier.size(iconSize))
+        if (!selected && badge != null) SonoraBadge(badge, Modifier.align(Alignment.TopEnd))
+        if (!selected && autoplay) SonoraBadge(SonoraGlyphs.Infinity, Modifier.align(Alignment.BottomEnd))
     }
 }
 

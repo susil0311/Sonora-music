@@ -159,6 +159,32 @@ fun QueueScreen(
     var draggingSection by remember { mutableStateOf<QueueSection?>(null) }
     var awaitingCommit by remember { mutableStateOf(false) }
     val rows = localRows ?: playerRows
+    val original = queueActions != null
+    val upcoming = remember(playerRows, original) {
+        if (!original) emptyList() else playerRows.filterIsInstance<QueueRow.Song>()
+            .filter { it.section.reorderable }
+    }
+    var selecting by remember(original) { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(emptySet<Int>()) }
+    var pending by remember { mutableStateOf<List<QueueItemData>>(emptyList()) }
+    if (original) LaunchedEffect(upcoming) {
+        picked = picked.intersect(upcoming.map { it.item.uid }.toSet())
+        if (upcoming.isEmpty()) selecting = false
+    }
+    if (pending.isNotEmpty()) {
+        val songs = pending
+        val database = com.mochyy.mochymusic.LocalDatabase.current
+        com.mochyy.mochymusic.ui.menu.AddToPlaylistDialog(
+            isVisible = true,
+            onGetSong = {
+                database.withTransaction {
+                    songs.forEach { song -> song.metadata?.let { insert(it) } }
+                }
+                songs.map { it.mediaId }
+            },
+            onDismiss = { pending = emptyList() },
+        )
+    }
 
     // The committed order comes back from the player as a new playerRows: switch back to it then.
     LaunchedEffect(playerRows) {
@@ -393,7 +419,7 @@ fun QueueScreen(
                                     with(density) {
                                         morph!!.pageArtAnchor = androidx.compose.ui.geometry.Offset(
                                             origin.x + LyricsHeaderArtX.toPx(),
-                                            origin.y + (if (sonoraQueue) 6.dp else RowArtTop).toPx(),
+                                            origin.y + (RowArtTop).toPx(),
                                         )
                                     }
                                 }
@@ -409,7 +435,7 @@ fun QueueScreen(
                                 pageAnchor = morph.pageArtAnchor,
                                 localAnchor = androidx.compose.ui.geometry.Offset(
                                     LyricsHeaderArtX.toPx(),
-                                    (if (sonoraQueue) 6.dp else RowArtTop).toPx(),
+                                    (RowArtTop).toPx(),
                                 ),
                                 cardToPage = CardToPageArtScale,
                             )
@@ -418,7 +444,25 @@ fun QueueScreen(
                 when (row) {
                     is QueueRow.Header -> QueueSectionHeader(
                         section = row.section,
-                        actions = null,
+                        actions = if (original && row.section == upcoming.firstOrNull()?.section) ({
+                            Text(
+                                stringResource(if (selecting) R.string.done else R.string.mixit_select),
+                                color = Color.White.copy(alpha = .8f), fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                modifier = Modifier.clickable {
+                                    selecting = !selecting
+                                    picked = emptySet()
+                                }.padding(vertical = 12.dp, horizontal = 6.dp),
+                            )
+                            val canAdd = !selecting || picked.isNotEmpty()
+                            Icon(
+                                painterResource(R.drawable.playlist_add), stringResource(R.string.add_to_playlist),
+                                tint = Color.White.copy(alpha = if (canAdd) .8f else .32f),
+                                modifier = Modifier.size(44.dp).clickable(enabled = canAdd) {
+                                    pending = upcoming.filter { !selecting || it.item.uid in picked }.map { it.item }
+                                }.padding(10.dp),
+                            )
+                        }) else null,
                         compact = sonoraQueue,
                         queueTitle = queueTitle,
                         onClearHistory = {
@@ -451,7 +495,7 @@ fun QueueScreen(
                         val nowPlaying = row.section == QueueSection.NOW_PLAYING
                         SwipeActionsBox(
                             // The song playing can't be removed or moved next.
-                            enabled = draggingSection == null && !nowPlaying,
+                            enabled = !selecting && draggingSection == null && !nowPlaying,
                             start = {
                                 listOf(
                                     SwipeAction(
@@ -479,9 +523,18 @@ fun QueueScreen(
                                 nowPlaying = nowPlaying,
                                 isDragging = isDragging,
                                 onClick = {
-                                    if (nowPlaying) playerConnection.togglePlayPause() else playerConnection.playQueueItem(uid)
+                                    if (selecting && row.section.reorderable) {
+                                        picked = if (uid in picked) picked - uid else picked + uid
+                                    } else if (nowPlaying) playerConnection.togglePlayPause() else playerConnection.playQueueItem(uid)
                                 },
-                                handle = if (!row.section.reorderable) {
+                                handle = if (selecting && row.section.reorderable) {
+                                    {
+                                        androidx.compose.material3.Checkbox(
+                                            checked = uid in picked,
+                                            onCheckedChange = { checked -> picked = if (checked) picked + uid else picked - uid },
+                                        )
+                                    }
+                                } else if (!row.section.reorderable) {
                                     null
                                 } else {
                                     {
@@ -501,7 +554,14 @@ fun QueueScreen(
                                                     },
                                                 ),
                                         ) {
-                                            Icon(
+                                            if (original) {
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    repeat(2) {
+                                                        Box(Modifier.width(14.dp).height(2.dp)
+                                                            .background(Color.White.copy(alpha = .62f), RoundedCornerShape(1.dp)))
+                                                    }
+                                                }
+                                            } else Icon(
                                                 painter = painterResource(R.drawable.queue_drag_handle),
                                                 contentDescription = null,
                                                 tint = Color.White.copy(alpha = if (isDragging) 0.9f else 0.5f),
@@ -639,7 +699,7 @@ private fun QueueSectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                fontSize = 17.sp,
+                fontSize = if (compact) 14.sp else 17.sp,
                 lineHeight = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -647,10 +707,10 @@ private fun QueueSectionHeader(
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    fontSize = 13.sp,
+                    fontSize = if (compact) 14.sp else 13.sp,
                     lineHeight = 17.sp,
                     color = Color.White.copy(alpha = 0.6f),
-                    maxLines = 1,
+                    maxLines = if (compact) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -700,7 +760,7 @@ private fun QueueSongRow(
         horizontalArrangement = Arrangement.Start,
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (sonora && !nowPlaying) 52.dp else 60.dp)
+            .height(60.dp)
             .queuePick(item)
             .graphicsLayer {
                 val s = if (isDragging) 1.02f else 1f
@@ -730,7 +790,7 @@ private fun QueueSongRow(
             )
             .padding(start = LyricsHeaderArtX - RowHighlightInset, end = RowEndPadding - highlightEnd),
     ) {
-        Box(modifier = Modifier.size(if (!sonora) RowArtSize else if (nowPlaying) 48.dp else 40.dp)) {
+        Box(modifier = Modifier.size(if (!sonora) RowArtSize else if (nowPlaying) 48.dp else RowArtSize)) {
             AsyncImage(
                 model = artwork,
                 contentDescription = null,
@@ -751,7 +811,7 @@ private fun QueueSongRow(
         ) {
             Text(
                 text = item.title,
-                fontSize = if (sonora && nowPlaying) 17.sp else 15.sp,
+                fontSize = if (sonora) 16.sp else 15.sp,
                 lineHeight = 19.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
