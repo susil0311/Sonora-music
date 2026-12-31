@@ -587,6 +587,7 @@ fun PlayerSelectorOverlay(
                         ) {
                             when (style) {
                                 PlayerStyle.FLAGSHIP -> FlagshipPreview(flagship = true)
+                    PlayerStyle.SONORA -> SonoraStylePreview()
                                 PlayerStyle.TURNTABLE -> FlagshipPreview(turntable = true)
                                 PlayerStyle.MODULE -> CompositionLocalProvider(LocalModuleStyle provides moduleStyleAt(styles, index)) {
                                     AlternatePlayerStyle(style = style, actions = previewActions, preview = true, modifier = Modifier.fillMaxSize())

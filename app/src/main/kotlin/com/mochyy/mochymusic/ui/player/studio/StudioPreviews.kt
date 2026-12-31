@@ -2,6 +2,25 @@ package com.mochyy.mochymusic.ui.player.studio
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import com.mochyy.mochymusic.constants.SonoraThemeKey
+import com.mochyy.mochymusic.constants.SonoraTheme
+import com.mochyy.mochymusic.constants.SonoraVolumeKey
+import com.mochyy.mochymusic.constants.SonoraDeviceKey
+import com.mochyy.mochymusic.constants.SonoraTogetherKey
+import com.mochyy.mochymusic.constants.SonoraFullBleedKey
+import com.mochyy.mochymusic.constants.SonoraBadgeKey
+import com.mochyy.mochymusic.constants.SonoraPreviewKey
+import com.mochyy.mochymusic.constants.SonoraRemainingKey
+import com.mochyy.mochymusic.ui.player.SonoraHeaderTop
+import com.mochyy.mochymusic.ui.player.SonoraActionHeight
+import com.mochyy.mochymusic.ui.player.SonoraVolumeHeight
+import com.mochyy.mochymusic.ui.player.SonoraVolumeGap
+import com.mochyy.mochymusic.ui.player.SonoraDeviceHeight
+import com.mochyy.mochymusic.ui.player.SonoraPlayerWidth
+import com.mochyy.mochymusic.ui.player.SonoraGutter
+import com.mochyy.mochymusic.ui.player.SonoraBackdrop
+import com.mochyy.mochymusic.ui.player.PlayerControlStack
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -294,5 +313,57 @@ internal fun FlagshipPreview(
                     .padding(horizontal = 26.dp),
             )
         }
+    }
+}
+
+// The selector is a snapshot. Reuse the live controls, without starting a lyric clock.
+@Composable
+internal fun SonoraStylePreview() {
+    val connection = LocalPlayerConnection.current ?: return
+    val track by connection.uiState.trackInfo.collectAsState()
+    val (theme) = rememberEnumPreference(SonoraThemeKey, SonoraTheme.DEFAULT)
+    val (volume) = rememberPreference(SonoraVolumeKey, true)
+    val (device) = rememberPreference(SonoraDeviceKey, true)
+    val (together) = rememberPreference(SonoraTogetherKey, true)
+    val (full) = rememberPreference(SonoraFullBleedKey, false)
+    val (badge) = rememberPreference(SonoraBadgeKey, false)
+    val (preview) = rememberPreference(SonoraPreviewKey, true)
+    val (remaining) = rememberPreference(SonoraRemainingKey, true)
+    val top = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding() + SonoraHeaderTop
+    val bottom = flagshipBarFootprint() - FlagshipBarHeight + 10.dp
+    val bar = SonoraActionHeight + (if (volume) SonoraVolumeHeight + SonoraVolumeGap else 0.dp) +
+        (if (device) SonoraDeviceHeight else 0.dp)
+    BoxWithConstraints(Modifier.fillMaxSize().inert()) {
+        val width = minOf(maxWidth, SonoraPlayerWidth)
+        val room = (maxHeight - top - bottom - bar - 260.dp - (if (preview) 32.dp else 0.dp)).coerceAtLeast(54.dp)
+        val side = if (full) maxWidth else minOf(width - SonoraGutter * 2, room).coerceAtLeast(54.dp)
+        val density = LocalDensity.current
+        val seamPx = with(density) { (if (full) side else top + side).toPx() }
+        SonoraBackdrop(track.thumbnailUrl, theme, reduced = true, seam = { seamPx }, panel = { 0f })
+        Box(Modifier.align(Alignment.TopCenter).padding(top = if (full) 0.dp else top).size(side)) {
+            CoverArt(if (full) PlayerCoverStyle.EDGE_TO_EDGE else PlayerCoverStyle.SQUARED,
+                track, isPlaying = false, queueIndex = 0, fadeBottom = full)
+        }
+        PlayerControlStack(
+            sonora = true, volumeVisible = volume, mochySpacer = 0.dp, topReserve = top,
+            modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = SonoraPlayerWidth)
+                .fillMaxWidth().padding(bottom = bottom + bar),
+            details = {
+                Column {
+                    Spacer(Modifier.height(20.dp))
+                    SongInfoRow(sonora = true, sonoraBadge = badge)
+                    Spacer(Modifier.height(if (preview) 50.dp else 18.dp))
+                    PlayerProgressSlider(remainingOverride = remaining, active = false,
+                        horizontalPadding = SonoraGutter, sonora = true)
+                }
+            },
+            transport = { FlagshipTransportRow(layout = FlagshipTransportLayout.THREE, sonora = true) },
+        )
+        FlagshipBottomBar(
+            isActive = { false }, onAction = {}, preview = true, sonora = true,
+            showVolume = volume, showDevice = device, showTogether = together,
+            modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = SonoraPlayerWidth)
+                .padding(bottom = bottom).padding(horizontal = SonoraGutter),
+        )
     }
 }

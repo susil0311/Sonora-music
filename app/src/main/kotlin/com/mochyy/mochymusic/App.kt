@@ -95,6 +95,26 @@ class App : Application(), SingletonImageLoader.Factory {
             kotlinx.coroutines.runBlocking(Dispatchers.IO) { com.mochyy.mochymusic.importer.YouTubeSessions.start(this@App) }
         }
         com.mochyy.mochymusic.importer.transfer.TransferRestore.applyPending(this)
+        if (isMainProcess(this) && !isTelevision()) {
+            kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                if (dataStore.data.first()[SeparateSonoraStyleKey] != true) {
+                    dataStore.edit { prefs ->
+                        val previous = prefs[PlayerStyleKey]
+                        if (prefs[SonoraPlayerKey] != false) {
+                            if (previous == null || previous == PlayerStyle.FLAGSHIP.name ||
+                                PlayerStyle.fromStored(previous) == PlayerStyle.FLAGSHIP) {
+                                prefs[PlayerStyleKey] = PlayerStyle.SONORA.name
+                            }
+                            if (prefs[VideoModeReturnStyleKey] == PlayerStyle.FLAGSHIP.name) {
+                                prefs[VideoModeReturnStyleKey] = PlayerStyle.SONORA.name
+                            }
+                        }
+                        prefs.remove(SonoraPlayerKey)
+                        prefs[SeparateSonoraStyleKey] = true
+                    }
+                }
+            }
+        }
         // the folders a move to another drive left behind, cleared once nothing has them open
         com.mochyy.mochymusic.playback.StoragePlaces.cleanUpLeftovers(this)
         super.onCreate()

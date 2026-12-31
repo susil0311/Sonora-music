@@ -399,9 +399,9 @@ private fun PlayerSheet(
     )
     val (sonoraStats) = rememberPreference(com.mochyy.mochymusic.constants.SonoraStatsKey, defaultValue = false)
     val (sonoraTogether) = rememberPreference(com.mochyy.mochymusic.constants.SonoraTogetherKey, defaultValue = true)
-    val (sonoraPlayer) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
-    val (sonoraLyricsPage) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
-    val sonoraLayout = sonoraPlayer && playerStyle == PlayerStyle.FLAGSHIP && !onTv
+    val (sonoraLyricsEnabled) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
+    val sonoraLayout = playerStyle == PlayerStyle.SONORA && !onTv
+    val sonoraLyricsPage = sonoraLayout && sonoraLyricsEnabled
     val (sonoraAnimations) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true)
     val instantPages = sonoraLayout && (!sonoraAnimations || !com.mochyy.mochymusic.ui.utils.AppMotion.enabled)
     androidx.compose.runtime.SideEffect {
@@ -431,7 +431,7 @@ private fun PlayerSheet(
         else -> ControlsDrawShift
     }
     // the flagship: its own buttons and bottom bar, the cover frosting into moving colours
-    val isFlagship = playerStyle == PlayerStyle.FLAGSHIP
+    val isFlagship = playerStyle == PlayerStyle.FLAGSHIP || sonoraLayout
     // the flagship family's landscape layout draws the whole open player itself, the way the other styles do
     val landscapeFlagship = playerStyle.flagshipFamily && landscapeWindow
     // the flagship keeps its moving-colour background while the turntable uses the shared player background
@@ -1457,6 +1457,7 @@ private fun PlayerSheet(
                     screenHeight = screenHeight,
 
                     sonoraHeader = discoveryPortrait && sonoraLyricsPage,
+                    sonoraStyle = sonoraLayout,
                     headerContent = if (sonoraLyricsPage) ({ pageHeader(LikeSlot.LYRICS) }) else null,
                     contentBottomInset = lyricsBottomInset,
                     onImmersiveChange = { lyricsImmersive = it },
@@ -1481,6 +1482,7 @@ private fun PlayerSheet(
                     controlsClearance = if (sonoraLayout) 0.dp else QueueButtonColumnHeight + 12.dp - SeekBarLift,
                     headerContent = if (sonoraLayout) ({ pageHeader(LikeSlot.QUEUE) }) else null,
                     showPlaying = !sonoraLayout,
+                    sonoraQueue = sonoraLayout,
                     queueActions = if (sonoraLayout) ({
                         val modes = transportStateHolder.value
                         SonoraQueueModes(

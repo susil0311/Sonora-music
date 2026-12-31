@@ -803,6 +803,7 @@ enum class PlayerStyle(@StringRes val displayNameRes: Int, @StringRes val select
     BEDSIDE(R.string.final_player_style_bedside_clock, R.string.final_player_style_big_clock),
     // the nightstand as two tiles side by side, the music on one and the lyrics or a clock on the other, each scrolled on its own
     BEDSIDE_TILES(R.string.final_player_style_bedside, R.string.final_player_style_bedside),
+    SONORA(R.string.sonora_style_name, R.string.sonora_style_name),
     // a look module's own player, drawn from its layout; kept last so the others keep their places, and only offered while such a module is on
     MODULE(R.string.final_player_style_module, R.string.final_player_style_module);
 
@@ -812,7 +813,7 @@ enum class PlayerStyle(@StringRes val displayNameRes: Int, @StringRes val select
     val isBedside: Boolean get() = this == BEDSIDE || this == BEDSIDE_TILES
 
     /** drawn by the flagship's own player (cover, controls, card), not a design of its own */
-    val flagshipFamily: Boolean get() = this == FLAGSHIP || this == TURNTABLE
+    val flagshipFamily: Boolean get() = this == FLAGSHIP || this == SONORA || this == TURNTABLE
 
     // the flagship the full editor works on: cover, middle part, controls and bottom bar
     val hasFullEditor: Boolean get() = this == FLAGSHIP
@@ -839,6 +840,7 @@ enum class PlayerStyle(@StringRes val displayNameRes: Int, @StringRes val select
         // the selector's columns, each look with its variants stacked under it, a swipe down away
         val selectorColumns: List<List<PlayerStyle>> = listOf(
             listOf(FLAGSHIP),
+            listOf(SONORA),
             listOf(TURNTABLE),
             listOf(VIDEO),
             listOf(IPOD),
@@ -1584,7 +1586,8 @@ val SonoraThemeKey = stringPreferencesKey("sonoraPlayerTheme")
 val SonoraTogetherKey = booleanPreferencesKey("sonoraTogether")
 val SonoraStatsKey = booleanPreferencesKey("sonoraStats")
 val SonoraHistoryKey = booleanPreferencesKey("SonoraQueueHistory")
-val SonoraPlayerKey = booleanPreferencesKey("SonoraPlayer")
+val SonoraPlayerKey = booleanPreferencesKey("SonoraPlayer") // legacy, read only during migration
+val SeparateSonoraStyleKey = booleanPreferencesKey("separateSonoraStyleV1")
 
 val SonoraLyricsKey = booleanPreferencesKey("SonoraLyrics")
 

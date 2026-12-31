@@ -696,6 +696,7 @@ internal fun FlagshipLandscape(
                 }
                 if (lyricsMounted) {
                     LyricsScreen(
+                        sonoraStyle = sonoraTheme != null,
                         onClose = { pages.close() },
                         screenHeight = screenHeight,
                         contentBottomInset = 0.dp,
@@ -724,6 +725,7 @@ internal fun FlagshipLandscape(
                 }
                 if (queueMounted) {
                     QueueScreen(
+                        sonoraQueue = sonoraTheme != null,
                         onClose = { pages.close() },
                         contentBottomInset = 0.dp,
                         controlsClearance = 0.dp,

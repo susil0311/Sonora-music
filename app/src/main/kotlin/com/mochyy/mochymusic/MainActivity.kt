@@ -1753,9 +1753,8 @@ class MainActivity : ComponentActivity() {
         // and the bedside is a clock on the nightstand, a row of notifications over it would only glow in the dark
         val portrait = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
         // on its side the phone has little height to spare, so every style gets the whole of it
-        val (sonoraEnabled) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
         val (sonoraHideStatus) = rememberPreference(com.mochyy.mochymusic.constants.SonoraStatusKey, defaultValue = true)
-        val hidePortraitStatus = if (sonoraEnabled && playerStyle == com.mochyy.mochymusic.constants.PlayerStyle.FLAGSHIP) sonoraHideStatus else !statusBarShown
+        val hidePortraitStatus = if (playerStyle == com.mochyy.mochymusic.constants.PlayerStyle.SONORA) sonoraHideStatus else !statusBarShown
         val styleHidesStatusBar = hidePortraitStatus || !portrait || playerStyle == com.mochyy.mochymusic.constants.PlayerStyle.VIDEO || playerStyle.isBedside
         // a module's live surface gone fullscreen takes both bars' room too, only while it's up
         val surfaceFullscreen = com.mochyy.mochymusic.ui.player.styles.SurfaceSession.fullscreen

@@ -126,9 +126,9 @@ fun QueueScreen(
     controls: PageControls? = null,
     modifier: Modifier = Modifier,
     headerContent: (@Composable () -> Unit)? = null,
+    sonoraQueue: Boolean = false,
     queueActions: (@Composable () -> Unit)? = null,
 ) {
-    val (sonoraQueue) = com.mochyy.mochymusic.utils.rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
     if (!sonoraQueue && com.mochyy.mochymusic.ui.theme.LookTheme.treeQueue) {
         TreeQueueScreen(
             onClose = onClose,

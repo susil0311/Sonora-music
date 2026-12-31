@@ -216,6 +216,7 @@ fun LyricsScreen(
     // off where the lyrics sit in a panel beside the cover, with no header of their own (the landscape flagship)
     showHeader: Boolean = true,
     sonoraHeader: Boolean = false,
+    sonoraStyle: Boolean = false,
 
     // the page sits right on a cover-coloured background, so resting lines can soft-light onto it
     onCoverBackdrop: Boolean = false,
@@ -282,8 +283,9 @@ fun LyricsScreen(
     LyricsReadings(lines, mediaMetadata?.id, viewModel.database, lyricsEntity)
 
     val (motionSetting) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true)
-    val sonoraMotion = motionSetting && com.mochyy.mochymusic.ui.utils.AppMotion.enabled
-    val (sonoraLyrics) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
+    val (sonoraLyricsSetting) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
+    val sonoraLyrics = sonoraStyle && sonoraLyricsSetting
+    val sonoraMotion = sonoraLyrics && motionSetting && com.mochyy.mochymusic.ui.utils.AppMotion.enabled
     val instantLyrics = sonoraLyrics && !sonoraMotion
     val framePosition = sharedPosition ?: rememberPlayerLyricClock(
         playerConnection, sonoraLyrics && !unsynced && lines.isNotEmpty(),
