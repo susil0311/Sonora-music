@@ -533,6 +533,8 @@ fun MorphingCover(
     miniVideo: Boolean = false,
     // how far the controls under the cover were moved in px, its region ends where they start so the cover zooms with them, read while laying out only
     coverOffsetProvider: () -> Float = { 0f },
+    discoveryPortrait: Boolean = false,
+    discoverySleeve: FloatArray? = null,
     // told when a youtube video starts or stops showing on the cover, so the chevron can offer the full video mode
     onVideoShowingChange: (Boolean) -> Unit = {},
     // the new flagship's moving colours, fed from the picture, the video or the animated cover, and the backdrop when it's set to ambient
@@ -608,7 +610,7 @@ fun MorphingCover(
     // the wide bar's pill shrinks on a short screen, and the mini player's cover and buttons with it
     val miniScale = pillFrame.height / com.mochyy.mochymusic.constants.MiniPlayerHeight
 
-    val endpoints = remember(maxWidth, maxHeight, statusBarTop, coverStyle, pillFrame) {
+    val endpoints = remember(maxWidth, maxHeight, statusBarTop, coverStyle, pillFrame, discoveryPortrait) {
         val miniHeight = pillFrame.height
         val miniArtHeight = 48.dp * miniScale
         // 8dp in from the pill's edge like its top and bottom, so the cover lines up with the nav bar's frist tab highlight
@@ -637,9 +639,9 @@ fun MorphingCover(
             miniPrevX = miniPrevX,
             firstButtonX = firstButtonX,
 
-            lyricsArtSize = LyricsHeaderArtSize,
-            lyricsArtX = LyricsHeaderArtX,
-            lyricsArtY = statusBarTop + LyricsHeaderArtTopFromStatusBar,
+            lyricsArtSize = if (discoveryPortrait) SonoraHeaderArt else LyricsHeaderArtSize,
+            lyricsArtX = if (discoveryPortrait) SonoraGutter + (maxWidth - SonoraPlayerWidth).coerceAtLeast(0.dp) / 2 else LyricsHeaderArtX,
+            lyricsArtY = statusBarTop + if (discoveryPortrait) SonoraHeaderTop + 3.dp else LyricsHeaderArtTopFromStatusBar,
             fullTextX = 24.dp,
             fullTextY = maxHeight * 0.63f + 24.dp,
             fullTextWidth = (maxWidth - 48.dp).coerceAtLeast(0.dp),
@@ -664,7 +666,7 @@ fun MorphingCover(
     val foot: () -> Float = remember(stage, fullness) { if (stage == null) ({ 1f }) else ({ stage.foot(fullness()) }) }
 
     val currentCoverOffset by androidx.compose.runtime.rememberUpdatedState(coverOffsetProvider)
-    val endpointsPx = remember(endpoints, density, moduleCover, fullness) {
+    val endpointsPx = remember(endpoints, density, moduleCover, fullness, discoverySleeve) {
         with(density) {
             MorphEndpointsPx(
                 // the collapsed mini player doesn't play the video any more, so a video song keeps the same square squircle cover as any other
@@ -699,7 +701,7 @@ fun MorphingCover(
                 statusTopPx = statusBarTop.toPx(),
                 dpPx = density.density,
                 coverOffset = { currentCoverOffset() },
-                targetArt = if (moduleCover) ({ com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.rect }) else ({ null }),
+                targetArt = if (moduleCover) ({ com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.rect }) else ({ discoverySleeve }),
                 fullness = fullness,
             )
         }

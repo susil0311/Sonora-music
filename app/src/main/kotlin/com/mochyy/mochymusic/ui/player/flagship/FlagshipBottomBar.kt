@@ -185,31 +185,39 @@ internal fun FlagshipBottomBar(
                 AppleVolume(listening = !preview && ride.awake, height = SonoraVolumeHeight, sonora = true)
                 Spacer(Modifier.height(SonoraVolumeGap))
             }
-            Row(
-                modifier = Modifier.fillMaxWidth().height(SonoraActionHeight),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                SonoraButton(
-                    R.drawable.sonora_lyrics_quote, R.string.ps_action_lyrics,
-                    iconSize = 26.dp, selected = pages?.page == PlayerPage.LYRICS,
-                ) { onAction(PlayerMenuAction.LYRICS) }
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // Discovery Dial reserves an extra segment when computing the side insets.
+                val reserved = if (showTogether) 194.dp else 129.dp
+                val inset = ((maxWidth - 88.dp - reserved) / 4).coerceAtLeast(0.dp)
+                val divider = if (showTogether) 1.dp else 0.dp
+                val segment = ((maxWidth - inset * 2 - 88.dp - divider) / (if (showTogether) 2 else 1))
+                    .coerceIn(0.dp, 64.dp)
                 Row(
-                    Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = inset).height(SonoraActionHeight),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    SonoraButton(R.drawable.sonora_airplay, R.string.flagship_output_change, 64.dp, 19.5.dp) { onAction(PlayerMenuAction.OUTPUT) }
-                    if (showTogether) {
-                        Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(alpha = 0.24f)))
-                        SonoraButton(R.drawable.sonora_person, R.string.social_listen_together, 64.dp, 22.dp, action = onTogether)
+                    SonoraButton(
+                        R.drawable.sonora_lyrics_quote, R.string.ps_action_lyrics,
+                        iconSize = 26.dp, selected = pages?.page == PlayerPage.LYRICS,
+                    ) { onAction(PlayerMenuAction.LYRICS) }
+                    Row(
+                        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SonoraButton(R.drawable.sonora_airplay, R.string.flagship_output_change, segment, 19.5.dp) { onAction(PlayerMenuAction.OUTPUT) }
+                        if (showTogether) {
+                            Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(alpha = 0.24f)))
+                            SonoraButton(R.drawable.sonora_person, R.string.social_listen_together, segment, 22.dp, action = onTogether)
+                        }
                     }
+                    SonoraButton(
+                        R.drawable.sonora_queue,
+                        R.string.ps_action_queue,
+                        iconSize = 26.dp, selected = pages?.page == PlayerPage.QUEUE,
+                        badge = badge, autoplay = infinite,
+                    ) { onAction(PlayerMenuAction.QUEUE) }
                 }
-                SonoraButton(
-                    R.drawable.sonora_queue,
-                    R.string.ps_action_queue,
-                    iconSize = 26.dp, selected = pages?.page == PlayerPage.QUEUE,
-                    badge = badge, autoplay = infinite,
-                ) { onAction(PlayerMenuAction.QUEUE) }
             }
             if (showDevice) OutputPill(onClick = { onAction(PlayerMenuAction.OUTPUT) }, labelOnly = true)
         }
@@ -373,7 +381,7 @@ private fun speakersWidth(heightPx: Float): Float = (QuietSpeakerWidth + LoudSpe
 private fun SonoraButton(
     icon: Int,
     description: Int,
-    width: Dp = 48.dp,
+    width: Dp = 44.dp,
     iconSize: Dp = 24.dp,
     selected: Boolean = false,
     badge: ImageVector? = null,
@@ -382,7 +390,7 @@ private fun SonoraButton(
 ) {
     val source = remember { MutableInteractionSource() }
     Box(
-        Modifier.size(width, 48.dp).pressShrink(source).clip(RoundedCornerShape(50))
+        Modifier.size(width, SonoraActionHeight).pressShrink(source).clip(RoundedCornerShape(50))
             .clickable(source, null, onClick = action),
         contentAlignment = Alignment.Center,
     ) {
@@ -426,7 +434,7 @@ private fun OutputPill(onClick: () -> Unit, modifier: Modifier = Modifier, label
         else -> stringResource(active.kind.labelRes())
     }
     if (labelOnly) {
-        Box(Modifier.height(SonoraDeviceHeight).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Box(Modifier.height(SonoraDeviceHeight).padding(top = 18.dp).clickable(onClick = onClick), contentAlignment = Alignment.TopCenter) {
             Text(label, fontSize = 12.sp, color = Color.White.copy(alpha = 0.72f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

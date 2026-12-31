@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.isSpecified
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import androidx.compose.ui.res.stringResource
@@ -72,7 +73,9 @@ internal fun SonoraPreview(
     }
     // Keep the same measured line while fetching, switching songs or viewing the queue.
     Row(
-        Modifier.fillMaxWidth().offset(y = 6.dp).heightIn(min = 32.dp)
+        Modifier.fillMaxWidth().offset(y = 6.dp).height(with(androidx.compose.ui.platform.LocalDensity.current) {
+            (androidx.compose.material3.MaterialTheme.typography.titleMedium.lineHeight.takeIf { it.isSpecified }?.toDp() ?: 24.dp) + 8.dp
+        })
             .clickable(onClick = if (lyricsOpen) changeSource else open)
             .padding(horizontal = SonoraGutter, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

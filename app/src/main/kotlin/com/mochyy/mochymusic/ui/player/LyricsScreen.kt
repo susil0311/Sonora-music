@@ -215,6 +215,7 @@ fun LyricsScreen(
 
     // off where the lyrics sit in a panel beside the cover, with no header of their own (the landscape flagship)
     showHeader: Boolean = true,
+    sonoraHeader: Boolean = false,
 
     // the page sits right on a cover-coloured background, so resting lines can soft-light onto it
     onCoverBackdrop: Boolean = false,
@@ -612,14 +613,14 @@ fun LyricsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .stableStatusBarsPadding()
-                .padding(horizontal = LyricsHeaderArtX)
-                // matches where the morph layer draws the cover, so the hitbox sits on the artwork and the menu centres against it
-                .padding(top = LyricsHeaderArtTopFromStatusBar, bottom = 10.dp)
+                    .then(if (sonoraHeader) Modifier.sonoraHeader() else Modifier
+                        .padding(horizontal = LyricsHeaderArtX)
+                        .padding(top = LyricsHeaderArtTopFromStatusBar, bottom = 10.dp))
         ) {
 
             Box(
                 modifier = Modifier
-                    .size(LyricsHeaderArtSize)
+                    .size(if (sonoraHeader) SonoraHeaderArt else LyricsHeaderArtSize)
                     .clip(RoundedCornerShape(10.dp))
 
                     .clickable { if (immersive) immersive = false else onClose() }

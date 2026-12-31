@@ -405,7 +405,7 @@ private fun sonoraItems(): List<SettingsItem> {
     val (theme, selectTheme) = rememberEnumPreference(SonoraThemeKey, SonoraTheme.DEFAULT)
     val sheet = LocalZoomOutOverlayState.current
     val themeTitle = stringResource(R.string.sonora_theme)
-    val (fullWidth) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = true)
+    val (fullWidth) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = false)
     return listOf(
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraPlayerKey, true, R.string.sonora_player, "SonoraPlayer", style = true),
         SettingsItem(
@@ -419,7 +419,7 @@ private fun sonoraItems(): List<SettingsItem> {
             iconShape = CircleShape,
             onClick = { sheet.showSonoraThemeSheet(theme, selectTheme) },
         ),
-        sonoraToggle(com.mochyy.mochymusic.constants.SonoraFullBleedKey, true, R.string.sonora_fullbleed, "SonoraFullBleedKey", parent = selected),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraFullBleedKey, false, R.string.sonora_fullbleed, "SonoraFullBleedKey", parent = selected),
         switchItem(
             key = "Sonora full screen detail artwork",
             title = stringResource(R.string.sonora_detail_art),

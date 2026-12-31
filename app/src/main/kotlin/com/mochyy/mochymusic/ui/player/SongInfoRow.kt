@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -119,6 +120,7 @@ fun SongInfoRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
+            .then(if (sonora) Modifier.height(60.dp) else Modifier)
             .padding(horizontal = if (sonora) SonoraGutter else PlayerHorizontalPadding)
     ) {
         Column(
@@ -207,7 +209,8 @@ fun SongInfoRow(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(if (sonora) 8.dp else 7.dp)) {
+        Row(modifier = if (sonora) Modifier.padding(start = 10.dp) else Modifier,
+            horizontalArrangement = Arrangement.spacedBy(if (sonora) 8.dp else 7.dp)) {
             val sidePlaced = (onSidePlaced?.let { Modifier.onGloballyPositioned(it) } ?: Modifier)
                 .onGloballyPositioned { onSidePositioned(it.boundsInRoot()) }
                 .then(sideModifier)
@@ -392,7 +395,7 @@ private fun SongLines(
             FadingOverflowText(
                 text = title,
                 style = androidx.compose.material3.MaterialTheme.typography.titleLarge.let {
-                    if (sonora) it.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    if (sonora) it.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
                     else it.copy(fontWeight = FontWeight.Bold)
                 },
                 color = Color.White,
@@ -435,11 +438,11 @@ private fun SongLines(
             Text(
                 text = artist,
                 style = androidx.compose.material3.MaterialTheme.typography.titleMedium.let {
-                    if (sonora) it.copy(fontSize = 18.sp, fontWeight = FontWeight.Normal) else it
+                    if (sonora) it.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium) else it
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = Color.White.copy(alpha = if (sonora) 0.60f else 0.7f),
+                color = Color.White.copy(alpha = if (sonora) 0.72f else 0.7f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer { alpha = infoAlpha() }

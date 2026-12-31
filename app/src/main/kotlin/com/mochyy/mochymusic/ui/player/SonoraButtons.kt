@@ -26,6 +26,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.mochyy.mochymusic.R
@@ -57,7 +59,7 @@ internal fun SonoraQueueModes(
     shuffle: Boolean, repeat: Int, autoplay: Boolean,
     onShuffle: () -> Unit, onRepeat: () -> Unit, onAutoplay: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = SonoraGutter, vertical = 4.dp),
+    Row(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = SonoraPlayerWidth).fillMaxWidth().padding(horizontal = SonoraGutter, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Mode(SonoraGlyphs.QueueShuffle, R.string.shuffle, shuffle, onShuffle)
         Mode(if (repeat == Player.REPEAT_MODE_ONE) SonoraGlyphs.QueueRepeatOne else SonoraGlyphs.QueueRepeat,

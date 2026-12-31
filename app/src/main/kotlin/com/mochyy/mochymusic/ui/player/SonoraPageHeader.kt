@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
@@ -26,16 +27,16 @@ internal fun SonoraPageHeader(
     menuModifier: Modifier,
 ) {
     Row(
-        modifier = Modifier.padding(start = 12.dp),
+        modifier = Modifier.padding(start = 12.dp).then(if (originalButtons) Modifier.height(60.dp) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).padding(end = 4.dp)) {
+        Column(Modifier.weight(1f).padding(end = if (originalButtons) 10.dp else 4.dp)) {
             Text(
                 text = info.title,
                 color = Color.White,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-                lineHeight = 21.sp,
+                fontSize = if (originalButtons) 17.6.sp else 16.sp,
+                lineHeight = if (originalButtons) 22.4.sp else 21.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -43,8 +44,9 @@ internal fun SonoraPageHeader(
                 Text(
                     text = info.artist,
                     color = Color.White.copy(alpha = 0.72f),
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
+                    fontSize = if (originalButtons) 12.8.sp else 14.sp,
+                    fontWeight = if (originalButtons) FontWeight.Medium else FontWeight.Normal,
+                    lineHeight = if (originalButtons) 17.6.sp else 19.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

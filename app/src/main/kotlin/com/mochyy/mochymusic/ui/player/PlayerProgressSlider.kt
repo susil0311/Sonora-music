@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -315,14 +316,14 @@ fun PlayerProgressSlider(
         )
     }
 
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().offset(y = if (sonora) (-9).dp else 0.dp), contentAlignment = Alignment.Center) {
         if (onQuality != null && failureLabel == null && !showLoading) SonoraQuality(onQuality)
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = horizontalPadding + 4.dp)
+                .padding(horizontal = horizontalPadding + if (sonora) 0.dp else 4.dp)
         ) {
             val timeStyle = MaterialTheme.typography.labelMedium
             val restColor = Color.White.copy(alpha = TimeRestAlpha)

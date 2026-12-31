@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -407,7 +408,7 @@ private fun PlayerSheet(
         transition.instant = instantPages
         transition.sonora = sonoraLayout
     }
-    val (sonoraFullBleed) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = true)
+    val (sonoraFullBleed) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = false)
     val (sonoraPreview) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPreviewKey, defaultValue = true)
     val (sonoraVolume) = rememberPreference(com.mochyy.mochymusic.constants.SonoraVolumeKey, defaultValue = true)
     val (sonoraHandle) = rememberPreference(com.mochyy.mochymusic.constants.SonoraHandleKey, defaultValue = true)
@@ -761,7 +762,7 @@ private fun PlayerSheet(
     }
     val lyricPosition = rememberPlayerLyricClock(
         playerConnection,
-        sheetShowingState.value && ((sonoraLayout && sonoraPreview && !showQueueState.value) ||
+        sheetShowingState.value && ((sonoraLayout && sonoraPreview) ||
             (sonoraLyricsPage && lyricsPageMountedState.value)),
     )
     val queuePageMountedState = remember {
@@ -786,6 +787,20 @@ private fun PlayerSheet(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
         val screenHeight = maxHeight
+        val discoveryPortrait = sonoraLayout && !landscapeFlagship
+        val squareSleeve = discoveryPortrait && !sonoraFullBleed && !studioEngaged
+        val sleeveTop = statusBarTopInset + SonoraHeaderTop
+        var deckHeight by remember(screenHeight, screenWidth) { mutableStateOf(0.dp) }
+        val sleeveRoom = (screenHeight - deckHeight - sleeveTop).coerceAtLeast(0.dp)
+        val sleeveSide = minOf(sleeveRoom, minOf(screenWidth, SonoraPlayerWidth) - SonoraGutter * 2)
+            .coerceAtLeast(SonoraHeaderArt)
+        val groupOffset = ((sleeveRoom - sleeveSide) / 2).coerceAtLeast(0.dp)
+        val sleeveRect = remember(squareSleeve, screenWidth, deckHeight, sleeveTop, density) {
+            if (!squareSleeve || deckHeight == 0.dp) null else with(density) {
+                floatArrayOf(((screenWidth - sleeveSide) / 2).toPx(), (sleeveTop + groupOffset).toPx(),
+                    sleeveSide.toPx(), sleeveSide.toPx())
+            }
+        }
         // Keep the square sleeve flush with the sides. Only the artwork and its fade
         // follow this offset, leaving the slider and controls in their measured slots.
         val artOffset = if (sonoraLayout && sonoraFullBleed && !sonoraPortrait && !landscapeFlagship) {
@@ -1100,6 +1115,8 @@ private fun PlayerSheet(
                     buttonFlight = buttonFlight,
                     miniVideo = playerStyle == PlayerStyle.VIDEO,
                     coverOffsetProvider = artShift,
+                    discoveryPortrait = discoveryPortrait && (sonoraLyricsPage || transition.page == PlayerPage.QUEUE),
+                    discoverySleeve = sleeveRect,
                     onLongPressCover = holdToStudio,
                     studioArtModifier = if (playerStyle.flagshipFamily) {
                         Modifier
@@ -1439,6 +1456,7 @@ private fun PlayerSheet(
                     onClose = { transition.close() },
                     screenHeight = screenHeight,
 
+                    sonoraHeader = discoveryPortrait && sonoraLyricsPage,
                     headerContent = if (sonoraLyricsPage) ({ pageHeader(LikeSlot.LYRICS) }) else null,
                     contentBottomInset = lyricsBottomInset,
                     onImmersiveChange = { lyricsImmersive = it },
@@ -1556,7 +1574,7 @@ private fun PlayerSheet(
                 val volumeBarModifier = Modifier
                     .align(Alignment.BottomCenter)
                     .widthIn(max = if (sonoraLayout) SonoraPlayerWidth else 600.dp)
-                    .padding(bottom = flagshipBarFootprint() - FlagshipBarHeight)
+                    .padding(bottom = flagshipBarFootprint() - FlagshipBarHeight + if (sonoraLayout) 10.dp else 0.dp)
                     .padding(horizontal = if (sonoraLayout) SonoraGutter else 26.dp)
                     .onGloballyPositioned { if (state.isExpanded) rects.bottomBar = it.boundsInRoot() }
                     .studioAnchor(studioAnchors) { it.volumeBar }
@@ -1594,7 +1612,7 @@ private fun PlayerSheet(
 
             // the transport row sits centred betwen the seek bar and the card, measured against where the bar is drawn and reading the nav bar only when there's no card, or it recomposed the whole player through the bar's hide animation
             val belowControls = when {
-                sonoraLayout -> flagshipBarFootprint() - FlagshipBarHeight + SonoraActionHeight +
+                sonoraLayout -> flagshipBarFootprint() - FlagshipBarHeight + 10.dp + SonoraActionHeight +
                     (if (sonoraVolume) SonoraVolumeHeight + SonoraVolumeGap else 0.dp) +
                     (if (sonoraDevice) SonoraDeviceHeight else 0.dp)
                 showVolumeBar -> flagshipBarFootprint()
@@ -1622,10 +1640,14 @@ private fun PlayerSheet(
                 sonora = sonoraLayout,
                 volumeVisible = sonoraVolume,
                 mochySpacer = transportSpacer,
+                topReserve = sleeveTop,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .widthIn(max = if (sonoraLayout) SonoraPlayerWidth else 600.dp)
                     .fillMaxWidth()
+                    .then(if (squareSleeve) Modifier.onSizeChanged { measured ->
+                        deckHeight = with(density) { measured.height.toDp() }
+                    } else Modifier)
                     .padding(bottom = belowControls + transportGap.coerceAtLeast(0.dp))
                     // where the editor's hold put them; only placed, so a drag never recomposes
                     .offset { androidx.compose.ui.unit.IntOffset(0, layoutTweaks.controlsOffset().roundToInt()) }
@@ -1655,6 +1677,7 @@ private fun PlayerSheet(
 
                     Box(
                         modifier = Modifier
+                            .then(if (squareSleeve && deckHeight > 0.dp) Modifier.offset(y = -groupOffset) else Modifier)
                             .studioAnchor(studioAnchors) { it.songInfo }
                             .studioMiddleLayer(studioParts) { it.songInfo }
                             .graphicsLayer {
@@ -1716,7 +1739,7 @@ private fun PlayerSheet(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(if (sonoraLayout) 18.dp else 16.dp))
 
                     com.mochyy.mochymusic.ui.utils.OwnScope {
                     if (lyricsMountedState.value &&
@@ -1870,7 +1893,7 @@ private fun PlayerSheet(
                             }
                     ) {
                         if (sonoraLayout && !studioEngaged && sheetShowingState.value &&
-                            ((sonoraPreview && !showQueueState.value) || showLyricsState.value)
+                            (sonoraPreview || showLyricsState.value)
                         ) {
                             SonoraPreview(
                                 clock = lyricPosition,
