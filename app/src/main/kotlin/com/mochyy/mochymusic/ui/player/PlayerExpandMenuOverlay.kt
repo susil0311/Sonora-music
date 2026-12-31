@@ -8,6 +8,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -164,13 +166,16 @@ internal fun ExpandMenuOverlay(
         ((screenHeight * 0.19f) + 93.dp - controlsDrawShift).coerceAtLeast(0.dp)
     }
 
-    val menuBottomDp = if (chevronRect != null) {
-        val screenHeightPx = with(density) { screenHeight.toPx() }
-        val topPx = (screenHeightPx - chevronRect.top).coerceAtLeast(0f)
-        with(density) { (topPx + 14.dp.toPx()).toDp() }
-    } else {
-        chevronBottomDp + 48.dp
-    }
+    val safe = WindowInsets.safeDrawing
+    val topInset = with(density) { safe.getTop(this).toDp() } + 8.dp
+    val bottomInset = with(density) { safe.getBottom(this).toDp() } + 8.dp
+    val anchorTop = with(density) { chevronRect?.top?.toDp() } ?: (screenHeight - chevronBottomDp - 34.dp)
+    val anchorBottom = screenHeight - chevronBottomDp
+    val above = anchorTop - 14.dp - topInset
+    val below = screenHeight - anchorBottom - 14.dp - bottomInset
+    val openDown = below > above
+    val menuTop = if (openDown) (anchorBottom + 14.dp).coerceAtLeast(topInset) else topInset
+    val menuBottom = if (openDown) bottomInset else (screenHeight - anchorTop + 14.dp).coerceAtLeast(bottomInset)
 
     val fromLeft = chevronRect != null && chevronRect.center.x < with(density) { screenWidth.toPx() } / 2f
     val chevronStartDp = with(density) { (chevronRect?.left ?: 0f).coerceAtLeast(0f).toDp() }
@@ -193,28 +198,26 @@ internal fun ExpandMenuOverlay(
     ) {
         Column(
             modifier = modifier
-                .then(
-                    if (fromLeft) {
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = chevronStartDp + (chevronSizeDp - 34.dp) / 2, bottom = menuBottomDp)
-                    } else {
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = chevronEndDp, bottom = menuBottomDp)
-                    },
+                .align(when {
+                    openDown && fromLeft -> Alignment.TopStart
+                    openDown -> Alignment.TopEnd
+                    fromLeft -> Alignment.BottomStart
+                    else -> Alignment.BottomEnd
+                })
+                .padding(
+                    start = if (fromLeft) chevronStartDp + (chevronSizeDp - 34.dp) / 2 else 0.dp,
+                    end = if (fromLeft) 0.dp else chevronEndDp + (chevronSizeDp - 34.dp) / 2,
+                    top = menuTop,
+                    bottom = menuBottom,
                 )
-                .then(
-                    if ((34.dp + MenuItemBlurRoom * 2 + 16.dp) * menuItems.size > screenHeight - menuBottomDp) {
-                        Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true)
-                    } else {
-                        Modifier
-                    },
-                ),
+                .verticalScroll(rememberScrollState(), reverseScrolling = !openDown),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = if (fromLeft) Alignment.Start else Alignment.End,
         ) {
-            menuItems.forEachIndexed { index, item ->
+            // Keep the nearest action and stagger order consistent on both sides of the anchor.
+            menuItems.indices.forEach { position ->
+                val index = if (openDown) menuItems.lastIndex - position else position
+                val item = menuItems[index]
                 val itemAnim = itemProgress[index]
                 OwnScope {
                     val itemShown by remember(itemAnim) { derivedStateOf { itemAnim.value > 0.005f } }
@@ -227,7 +230,7 @@ internal fun ExpandMenuOverlay(
                                 .graphicsLayer {
                                     val progress = itemAnim.value.coerceIn(0f, 1.25f)
                                     alpha = progress.coerceIn(0f, 1f)
-                                    translationY = (1f - progress) * 55f
+                                    translationY = (1f - progress) * (if (openDown) -55f else 55f)
                                     val scale = (0.7f + 0.3f * progress).coerceAtLeast(0.01f)
                                     scaleX = scale
                                     scaleY = scale
@@ -305,7 +308,7 @@ internal fun ExpandMenuOverlay(
             OverlayChevron(
                 open = isVisible,
                 onClick = onDismiss,
-                size = if (fromLeft) chevronSizeDp else 34.dp,
+                size = chevronSizeDp,
             )
         }
     }
