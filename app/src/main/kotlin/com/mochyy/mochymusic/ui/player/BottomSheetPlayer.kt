@@ -1434,7 +1434,7 @@ private fun PlayerSheet(
             }
 
             if (pillMorph) FlagshipPillMorphSurface(transition = transition, morph = morph)
-            else ExpandingCardSurface(transition = transition, morph = morph, look = cardLook)
+            else if (!sonoraLayout) ExpandingCardSurface(transition = transition, morph = morph, look = cardLook)
 
             val pageHeader: @Composable (LikeSlot) -> Unit = { slot ->
                 val info = trackInfoState.value
@@ -1463,12 +1463,12 @@ private fun PlayerSheet(
                     isSheetDraggingProvider = remember(state) { { !state.isExpanded && !state.isCollapsed && !state.isDismissed } },
                     isMorphing = lyricsMorphingState.value,
                     enterProgressProvider = { transition.cardMorphProgress(PlayerPage.LYRICS) },
-                    morph = morph,
+                    morph = if (sonoraLayout) null else morph,
                     onSwitchSource = { showLyricsSource = true },
                     onCoverBackdrop = backgroundStyle.takesSoftLight,
                     modifier = Modifier
                         .fillMaxSize()
-                        .pageTransitionLayer(PlayerPage.LYRICS, transition, morph, pageLook, modulateAlpha = true) { lyricsPageProgressState.value },
+                        .pageTransitionLayer(PlayerPage.LYRICS, transition, morph, pageLook, modulateAlpha = true, plainPanel = sonoraLayout) { lyricsPageProgressState.value },
                 )
             }
             }
@@ -1495,10 +1495,10 @@ private fun PlayerSheet(
                     likeBurst = likeBurst,
                     onImmersiveChange = { queueImmersive = it },
                     enterProgressProvider = { transition.cardMorphProgress(PlayerPage.QUEUE) },
-                    morph = morph,
+                    morph = if (sonoraLayout) null else morph,
                     modifier = Modifier
                         .fillMaxSize()
-                        .pageTransitionLayer(PlayerPage.QUEUE, transition, morph, pageLook) { queuePageProgressState.value },
+                        .pageTransitionLayer(PlayerPage.QUEUE, transition, morph, pageLook, plainPanel = sonoraLayout) { queuePageProgressState.value },
                 )
             }
             }

@@ -472,12 +472,19 @@ internal fun Modifier.pageTransitionLayer(
     look: PlayerCardLook = FlagshipCardLook,
     // the fade goes onto each row instead of one buffer, which would cut soft-lit lyrics off from the background
     modulateAlpha: Boolean = false,
+    plainPanel: Boolean = false,
     crossfadeProgress: () -> Float,
 ): Modifier {
     val cardClip = remember { InsetRoundRectShape() }
     return graphicsLayer {
         if (transition.isCardMorph(page)) {
             val e = transition.headerProgress
+            if (plainPanel) {
+                // The shared artwork and rows already follow the header in both directions.
+                alpha = smoothstepF(e.coerceIn(0f, 1f))
+                if (modulateAlpha) compositingStrategy = CompositingStrategy.ModulateAlpha
+                return@graphicsLayer
+            }
             if (e < 0.9995f) {
                 val r = expandingCardRect(morph.cardRectOr(size.width, size.height, this), size.width, size.height, e)
                 cardClip.left = r.left
