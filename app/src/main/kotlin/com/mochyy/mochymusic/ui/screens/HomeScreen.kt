@@ -1496,7 +1496,7 @@ fun HomeScreen(
                 }
 
                 if (!launchHold && catalogAvailable && !youtubeSignedIn) {
-                    item(key = "sonora_youtube_sign_in", contentType = "sign_in") {
+                    homeItem("sonora_youtube_sign_in", revealSeen, "sign_in") {
                         SonoraPlaylistBanner()
                     }
                 }
@@ -2077,36 +2077,42 @@ private fun SonoraPlaylistBanner() {
         if (pressed) .98f else 1f, spring(stiffness = 900f), label = "playlistSignIn",
     )
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(22.dp)
-    Column(
-        Modifier.fillMaxWidth()
+    val shape = HomeCardShape
+    val action = stringResource(R.string.sonora_google_sign_in)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
             .padding(horizontal = HomeContentInset, vertical = 8.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
-            .background(Brush.linearGradient(listOf(colors.surfaceContainerHigh, colors.surfaceContainerLow)))
-            .border(1.dp, colors.outlineVariant.copy(alpha = .55f), shape)
+            .background(colors.surfaceContainerHigh)
+            .border(1.dp, colors.outlineVariant.copy(alpha = 0.35f), shape)
             .clickable(
-                interactionSource = interaction, indication = null,
+                interactionSource = interaction,
+                indication = null,
                 role = androidx.compose.ui.semantics.Role.Button,
-                onClickLabel = stringResource(R.string.sonora_google_sign_in),
             ) { overlay.showYouTubeSignInSheet() }
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.sonora_youtube_banner), color = colors.onSurface,
-            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(4.dp))
-        Text(stringResource(R.string.sonora_youtube_sync), color = colors.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.background(Color.White, CircleShape).padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            androidx.compose.foundation.Image(painterResource(R.drawable.sonora_google_g), null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.sonora_google_sign_in), color = Color.Black,
-                fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.size(40.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Image(
+                painterResource(R.drawable.sonora_google_g), null, Modifier.size(21.dp),
+            )
         }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(action, color = colors.onSurface, style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.sonora_youtube_banner), color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium)
+        }
+        Icon(
+            painter = painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = colors.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 

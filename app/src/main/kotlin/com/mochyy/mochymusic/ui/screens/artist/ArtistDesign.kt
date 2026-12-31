@@ -373,6 +373,7 @@ internal fun ArtistIdentity(
     aspect: Float?,
     signature: ArtistSignature?,
     footer: Boolean = false,
+    bannerHeight: Dp? = null,
     onLogoError: () -> Unit = {},
 ) {
     var inkFailed by remember(signature) { mutableStateOf(false) }
@@ -381,7 +382,9 @@ internal fun ArtistIdentity(
     val url = mark ?: ink?.imageUrl
     if (footer && ink == null) return
     androidx.compose.runtime.key(name, url) {
-        ArtistHeading(name, url, ink?.aspect ?: aspect, ink, Modifier, centered = true, footer = footer) {
+        val placement = if (footer) Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 20.dp) else Modifier
+        ArtistHeading(name, url, ink?.aspect ?: aspect, ink, placement, centered = !footer,
+            footer = footer, bannerHeight = bannerHeight) {
             if (mark != null) onLogoError() else inkFailed = true
         }
     }
@@ -396,6 +399,7 @@ private fun ArtistHeading(
     modifier: Modifier,
     centered: Boolean = false,
     footer: Boolean = false,
+    bannerHeight: Dp? = null,
     onSignatureError: () -> Unit,
 ) {
     var logoLoaded by remember(logoUrl) { mutableStateOf(false) }
@@ -411,9 +415,17 @@ private fun ArtistHeading(
     ) {
         Box(contentAlignment = if (centered) Alignment.BottomCenter else Alignment.BottomStart) {
             if (logoUrl != null) {
-                val aspect = (logoAspect ?: 3f).coerceIn(0.6f, 12f)
-                val maxWidth = if (centered) androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp * 0.82f else 260.dp
-                val width = min(maxWidth, (if (footer) 56.dp else 72.dp) * aspect) * (if (ink != null && !footer) 0.7f else 1f)
+                val aspect = if (footer || centered) (logoAspect ?: 1f).coerceIn(0.4f, 6f)
+                    else (logoAspect ?: 3f).coerceIn(0.6f, 12f)
+                val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+                val width = when {
+                    footer -> min((screen - 48.dp).coerceAtLeast(1.dp), 56.dp * aspect)
+                    centered -> {
+                        val heightLimit = bannerHeight?.times(0.30f) ?: 72.dp
+                        min(screen * 0.82f, heightLimit * aspect) * (if (ink != null) 0.7f else 1f)
+                    }
+                    else -> min(260.dp, 72.dp * aspect)
+                }
                 val svg = ink?.format == "svg"
                 val context = LocalContext.current
                 val image = remember(context, logoUrl, ink) {
@@ -429,7 +441,7 @@ private fun ArtistHeading(
                     onError = { if (centered || ink != null) onSignatureError() },
                     contentDescription = name,
                     contentScale = ContentScale.Fit,
-                    alignment = Alignment.BottomStart,
+                    alignment = if (centered) Alignment.BottomCenter else Alignment.BottomStart,
                     onSuccess = { logoLoaded = true },
                     modifier = Modifier.lookCover()
                         .size(width = width, height = width / aspect)
@@ -447,9 +459,18 @@ private fun ArtistHeading(
                 )
             }
         }
-        if (centered && ink != null && logoLoaded) {
+        if ((centered || footer) && ink != null && logoLoaded) {
+            val signed = stringResource(R.string.sonora_signed_by, name)
+            val caption = androidx.compose.ui.text.buildAnnotatedString {
+                append(signed)
+                val start = signed.indexOf(name)
+                if (start >= 0 && name.isNotBlank()) {
+                    addStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold), start, start + name.length)
+                }
+            }
             Text(
-                text = stringResource(R.string.sonora_signed_by, name),
+                text = caption,
+                textAlign = if (footer) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center,
                 color = Color.White.copy(alpha = 0.8f),
                 style = PlaylistStatsStyle.copy(fontSize = 13.sp, lineHeight = 18.sp),
                 modifier = Modifier.padding(top = 6.dp),

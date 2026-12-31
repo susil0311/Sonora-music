@@ -397,11 +397,15 @@ fun ArtistScreen(
                         ) {
                             Box(
                                 modifier = Modifier.fillMaxWidth()
-                                    .heightIn(min = if (landscape) 0.dp else (bannerHeight - 20.dp).coerceAtLeast(0.dp))
-                                    .padding(top = 14.dp, bottom = 7.dp),
+                                    .heightIn(min = if (landscape) 0.dp else bannerHeight)
+                                    .padding(top = 14.dp, bottom = if (landscape) 7.dp else 20.dp),
                                 contentAlignment = Alignment.BottomCenter,
                             ) {
-                                ArtistIdentity(name, artistLogo, header?.logoAspect, signature, onLogoError = { logoFailed = true })
+                                ArtistIdentity(
+                                    name, artistLogo, header?.logoAspect, signature,
+                                    bannerHeight = bannerHeight,
+                                    onLogoError = { logoFailed = true },
+                                )
                             }
                             Spacer(Modifier.height(16.dp))
                             val isThisQueue = name.isNotEmpty() && queueTitleState.value == name
@@ -581,7 +585,6 @@ fun ArtistScreen(
                                     }
                                 }
                                 if (footerInk != null) {
-                                    Spacer(Modifier.height(18.dp))
                                     ArtistIdentity(name, null, null, footerInk, footer = true)
                                 }
                             }
