@@ -379,7 +379,7 @@ private fun SongLines(
         }.collectAsState(initial = null)
         val larp = rememberLarpMode()
         val badge = when {
-            larp != null -> larpBadgeText(larp)
+            larp != null && (!sonora || showFormatBadge) -> larpBadgeText(larp)
             showFormatBadge -> streamBadgeText(facts, showSampleRate)
             else -> null
         }

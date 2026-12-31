@@ -1,6 +1,17 @@
 package com.mochyy.mochymusic.ui.screens.settings
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import com.mochyy.mochymusic.constants.PlayerEndTimestamp
+import com.mochyy.mochymusic.constants.PlayerEndTimestampKey
+import com.mochyy.mochymusic.constants.PlayerStatusBarDefault
+import com.mochyy.mochymusic.constants.PlayerStatusBarKey
+import com.mochyy.mochymusic.constants.SonoraRemainingKey
+import com.mochyy.mochymusic.constants.SonoraStatusKey
+import com.mochyy.mochymusic.ui.player.PlayerAudioDisplay
+import com.mochyy.mochymusic.ui.player.rememberSonoraAudioDisplay
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -85,22 +96,18 @@ fun NowPlayingSettingsScreen(navController: NavController) {
         searchBar = { SubSettingsSearchBar(query = query, onQueryChange = { query = it }) },
     ) {
         if (sonora) SettingsSection(stringResource(R.string.sonora_style_name), sonoraItems().matching(query))
-        SettingsSection(stringResource(R.string.settings_on_the_player), badgeItems(sonora).matching(query))
-        SettingsSection(stringResource(R.string.settings_section_lyrics), lyricsItems().matching(query))
+        SettingsSection(stringResource(R.string.settings_on_the_player), (playerItems() + if (playerStyle.flagshipFamily) displayItems(sonora) else emptyList()).matching(query))
+        SettingsSection(stringResource(R.string.settings_section_lyrics), lyricsItems(sonora).matching(query))
         SettingsSection(stringResource(R.string.settings_section_videos), videoItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_canvas), canvasItems(navController).matching(query))
-        SettingsSection(stringResource(R.string.settings_related), relatedItems(navController, sonora).matching(query))
+        SettingsSection(stringResource(R.string.settings_related), relatedItems(navController, sonora, playerStyle.flagshipFamily).matching(query))
         Spacer(Modifier.height(140.dp))
     }
 }
 
 @Composable
-private fun badgeItems(sonora: Boolean): List<SettingsItem> {
+private fun playerItems(): List<SettingsItem> {
     val (detailStyle, setDetailStyle) = rememberEnumPreference(PlaylistStyleKey, PlaylistStyle.CLASSIC)
-    val (formatBadge, onFormatBadgeChange) = rememberPreference(
-        if (sonora) com.mochyy.mochymusic.constants.SonoraBadgeKey else ShowFormatBadgeKey, defaultValue = !sonora,
-    )
-    val (formatSampleRate, onFormatSampleRateChange) = rememberPreference(ShowFormatSampleRateKey, defaultValue = true)
     return listOf(
         switchItem(
             key = "Sonora full screen detail artwork",
@@ -110,7 +117,35 @@ private fun badgeItems(sonora: Boolean): List<SettingsItem> {
             onCheckedChange = { setDetailStyle(if (it) PlaylistStyle.FLOW else PlaylistStyle.CLASSIC) },
         ),
         sonoraToggle(com.mochyy.mochymusic.constants.KeepScreenOn, false, R.string.keep_screen_on_when_player_is_expanded, "SonoraKeepScreenOn"),
-        switchItem(
+    )
+}
+
+@Composable
+private fun displayItems(sonora: Boolean): List<SettingsItem> {
+    val (formatSampleRate, onFormatSampleRateChange) = rememberPreference(ShowFormatSampleRateKey, defaultValue = true)
+    val (formatBadge, onFormatBadgeChange) = rememberPreference(ShowFormatBadgeKey, defaultValue = true)
+    val (display, setDisplay) = rememberSonoraAudioDisplay()
+    val titleVisible = if (sonora) display == PlayerAudioDisplay.TITLE else formatBadge
+    val (statusShown, setStatusShown) = rememberPreference(PlayerStatusBarKey, defaultValue = PlayerStatusBarDefault)
+    val (timestamp, setTimestamp) = rememberEnumPreference(PlayerEndTimestampKey, defaultValue = PlayerEndTimestamp.END_TIME)
+    return listOf(
+        if (sonora) sonoraToggle(SonoraStatusKey, true, R.string.sonora_status, "SonoraStatusKey")
+        else switchItem(
+            key = TopBarHighlightKey,
+            title = stringResource(R.string.sonora_status),
+            icon = painterResource(R.drawable.tune),
+            checked = !statusShown,
+            onCheckedChange = { setStatusShown(!it) },
+        ),
+        if (sonora) sonoraToggle(SonoraRemainingKey, true, R.string.sonora_remaining, "SonoraRemainingKey")
+        else switchItem(
+            key = "Remaining time",
+            title = stringResource(R.string.sonora_remaining),
+            icon = painterResource(R.drawable.speed),
+            checked = timestamp == PlayerEndTimestamp.TIME_LEFT,
+            onCheckedChange = { setTimestamp(if (it) PlayerEndTimestamp.TIME_LEFT else PlayerEndTimestamp.END_TIME) },
+        ),
+        if (sonora) audioLocationItem(display, setDisplay) else switchItem(
             key = "Audio format badge",
             title = stringResource(R.string.appearance_format_badge),
             icon = painterResource(R.drawable.graphic_eq),
@@ -123,13 +158,54 @@ private fun badgeItems(sonora: Boolean): List<SettingsItem> {
             icon = painterResource(R.drawable.speed),
             checked = formatSampleRate,
             onCheckedChange = onFormatSampleRateChange,
-            subOptionOf = formatBadge,
+            visible = titleVisible,
+            subOptionOf = titleVisible,
         ),
     )
 }
 
 @Composable
-private fun lyricsItems(): List<SettingsItem> {
+private fun audioLocationItem(display: PlayerAudioDisplay, select: (PlayerAudioDisplay) -> Unit): SettingsItem {
+    var open by remember { mutableStateOf(false) }
+    val label = stringResource(R.string.appearance_format_badge)
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(label) },
+            text = {
+                Column {
+                    PlayerAudioDisplay.entries.forEach { option ->
+                        TextButton(onClick = {
+                            select(option)
+                            open = false
+                        }) {
+                            Text((if (option == display) "✓ " else "") + stringResource(option.label))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
+    return SettingsItem(
+        title = { Text(label) },
+        highlightKey = "Audio format badge",
+        isSubOption = true,
+        descriptionText = stringResource(display.label),
+        searchText = label + " " + stringResource(R.string.sonora_stats),
+        icon = painterResource(R.drawable.graphic_eq),
+        iconShape = CircleShape,
+        onClick = { open = true },
+    )
+}
+
+@Composable
+private fun lyricsItems(sonora: Boolean): List<SettingsItem> {
+    val (lyricsEnabled) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, true)
+    val (motion) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, true)
+    val sonoraLyrics = sonora && lyricsEnabled
     val (youtubeTranslations, onYoutubeTranslationsChange) = rememberPreference(YouTubeCaptionTranslationKey, defaultValue = true)
     val (syncLyricsToVideo, onSyncLyricsToVideoChange) = rememberPreference(SyncLyricsToVideoKey, defaultValue = true)
     val (romanizeAsMain, onRomanizeAsMainChange) = rememberPreference(LyricsRomanizeAsMainKey, defaultValue = false)
@@ -170,7 +246,7 @@ private fun lyricsItems(): List<SettingsItem> {
             icon = painterResource(R.drawable.sparks),
             checked = highBloom,
             onCheckedChange = onHighBloomChange,
-            visible = lyricsStyle.shaded,
+            visible = lyricsStyle.shaded || (sonoraLyrics && motion && com.mochyy.mochymusic.ui.utils.AppMotion.enabled),
         ),
         // the blend needs android 10, older phones never see it
         switchItem(
@@ -179,7 +255,7 @@ private fun lyricsItems(): List<SettingsItem> {
             icon = painterResource(R.drawable.palette),
             checked = softLight,
             onCheckedChange = onSoftLightChange,
-            visible = SoftLightSupported,
+            visible = !sonoraLyrics && SoftLightSupported,
         ),
         switchItem(
             key = "Floating lyrics overlay bubble",
@@ -353,7 +429,7 @@ private fun canvasItems(navController: NavController): List<SettingsItem> {
 
 // how the player looks lives in customize, these take people to the right card there
 @Composable
-private fun relatedItems(navController: NavController, sonora: Boolean): List<SettingsItem> {
+private fun relatedItems(navController: NavController, sonora: Boolean, hasDisplayItems: Boolean): List<SettingsItem> {
     val openCustomise = { key: String ->
         SettingsHighlight.pending = key
         navController.navigate("customisation_settings")
@@ -361,13 +437,13 @@ private fun relatedItems(navController: NavController, sonora: Boolean): List<Se
     val (lyrics) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, true)
     val (motion) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, true)
     return listOfNotNull(
-        if (sonora && lyrics && motion) null else linkItem(
+        if (sonora && lyrics && motion && com.mochyy.mochymusic.ui.utils.AppMotion.enabled) null else linkItem(
             key = "Lyrics animation style",
             title = stringResource(R.string.appearance_lyrics_animation),
             icon = painterResource(R.drawable.lyrics),
             onClick = { openCustomise("Lyrics animation") },
         ),
-        if (sonora) null else linkItem(
+        if (hasDisplayItems) null else linkItem(
             key = "Hide Top Bar status bar player",
             title = stringResource(R.string.settings_hide_top_bar),
             icon = painterResource(R.drawable.tune),
@@ -423,12 +499,9 @@ private fun sonoraItems(): List<SettingsItem> {
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraOriginKey, true, R.string.sonora_origin, "SonoraOriginKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraPreviewKey, true, R.string.sonora_preview, "SonoraPreviewKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraTogetherKey, true, R.string.sonora_together, "SonoraTogether"),
-        sonoraToggle(com.mochyy.mochymusic.constants.SonoraStatsKey, false, R.string.sonora_stats, "SonoraStats"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraVolumeKey, true, R.string.sonora_volume, "SonoraVolumeKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraHandleKey, true, R.string.sonora_handle, "SonoraHandleKey"),
-        sonoraToggle(com.mochyy.mochymusic.constants.SonoraStatusKey, true, R.string.sonora_status, "SonoraStatusKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraDeviceKey, true, R.string.sonora_device, "SonoraDeviceKey"),
-        sonoraToggle(com.mochyy.mochymusic.constants.SonoraRemainingKey, true, R.string.sonora_remaining, "SonoraRemainingKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraReduceBlurKey, false, R.string.sonora_reduceblur, "SonoraReduceBlurKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraHistoryKey, false, R.string.sonora_history, "SonoraQueueHistory"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraLyricsKey, true, R.string.sonora_lyrics, "SonoraLyrics"),

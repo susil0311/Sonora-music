@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sonora_style_name" translatable="false">Sonora</string>
+    <string name="player_audio_header">Above artwork · Codec and bitrate</string>
+    <string name="player_audio_title">Beside song title</string>
+    <string name="player_audio_timeline">Below seek bar</string>
+    <string name="player_audio_off">Off</string>
 </resources>

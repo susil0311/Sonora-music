@@ -397,10 +397,10 @@ private fun PlayerSheet(
         com.mochyy.mochymusic.constants.SonoraThemeKey,
         com.mochyy.mochymusic.constants.SonoraTheme.DEFAULT,
     )
-    val (sonoraStats) = rememberPreference(com.mochyy.mochymusic.constants.SonoraStatsKey, defaultValue = false)
     val (sonoraTogether) = rememberPreference(com.mochyy.mochymusic.constants.SonoraTogetherKey, defaultValue = true)
     val (sonoraLyricsEnabled) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
     val sonoraLayout = playerStyle == PlayerStyle.SONORA && !onTv
+    val audioDisplay = if (sonoraLayout) rememberSonoraAudioDisplay().first else PlayerAudioDisplay.OFF
     val sonoraLyricsPage = sonoraLayout && sonoraLyricsEnabled
     val (sonoraAnimations) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true)
     val instantPages = sonoraLayout && (!sonoraAnimations || !com.mochyy.mochymusic.ui.utils.AppMotion.enabled)
@@ -412,7 +412,6 @@ private fun PlayerSheet(
     val (sonoraPreview) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPreviewKey, defaultValue = true)
     val (sonoraVolume) = rememberPreference(com.mochyy.mochymusic.constants.SonoraVolumeKey, defaultValue = true)
     val (sonoraHandle) = rememberPreference(com.mochyy.mochymusic.constants.SonoraHandleKey, defaultValue = true)
-    val (sonoraBadge) = rememberPreference(com.mochyy.mochymusic.constants.SonoraBadgeKey, defaultValue = false)
     val (sonoraDevice) = rememberPreference(com.mochyy.mochymusic.constants.SonoraDeviceKey, defaultValue = true)
     val (sonoraRemaining) = rememberPreference(com.mochyy.mochymusic.constants.SonoraRemainingKey, defaultValue = true)
     val (sonoraReduceBlur) = rememberPreference(com.mochyy.mochymusic.constants.SonoraReduceBlurKey, defaultValue = false)
@@ -1691,7 +1690,7 @@ private fun PlayerSheet(
                         com.mochyy.mochymusic.ui.utils.OwnScope {
                         SongInfoRow(
                             sonora = sonoraLayout,
-                            sonoraBadge = sonoraBadge,
+                            sonoraBadge = audioDisplay == PlayerAudioDisplay.TITLE,
                             onTitlePositioned = { if (state.isExpanded && !isTurntable) rectSlots.songInfo = it },
                             onChevronPositioned = { if (state.isExpanded && !isTurntable) rectSlots.chevronButton = it },
                             isExpandMenuOpen = { showExpandMenu },
@@ -1912,7 +1911,7 @@ private fun PlayerSheet(
                             com.mochyy.mochymusic.ui.utils.OwnScope {
                             PlayerProgressSlider(
                                     sonora = sonoraLayout,
-                                onQuality = if (sonoraLayout && !studioEngaged) ({ showStreamInfo = true }) else null,
+                                onQuality = if (audioDisplay == PlayerAudioDisplay.TIMELINE && !studioEngaged) ({ showStreamInfo = true }) else null,
                                 remainingOverride = if (sonoraLayout) sonoraRemaining else null,
                                 horizontalPadding = if (sonoraLayout) SonoraGutter else PlayerHorizontalPadding,
                                 active = sheetShowingState.value,
@@ -1992,7 +1991,7 @@ private fun PlayerSheet(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (sonoraOrigin) SonoraOrigin(Modifier) { transition.open(PlayerPage.QUEUE) }
-                    if (sonoraStats) SonoraStreamStats { showStreamInfo = true }
+                    if (audioDisplay == PlayerAudioDisplay.HEADER) SonoraStreamStats { showStreamInfo = true }
                 }
             }
             // over everything on the player, pages included; a tv closes it with the back button instead
