@@ -43,6 +43,7 @@ import com.mochyy.mochymusic.module.catalog.AccountInfo
 import com.mochyy.mochymusic.module.catalog.extractBrandPageId
 import com.mochyy.mochymusic.module.catalog.hasYouTubeAuthCookie
 import com.mochyy.mochymusic.module.catalog.normalizeDataSyncId
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -127,6 +128,13 @@ fun YouTubeLoginWebContent(
             val normalizedDataSyncId = pageId ?: normalizeDataSyncId(rawDataSyncId)
             scope.launch(Dispatchers.IO) {
                 try {
+                    // A second login must never run against the currently open library.
+                    val existing = context.dataStore.data.first()
+                    if (!existing[InnerTubeCookieKey].isNullOrBlank() || existing[com.mochyy.mochymusic.importer.YouTubeSessions.key] != null) {
+                        withContext(Dispatchers.Main) { clearWebSession(YOUTUBE_SESSION_ORIGINS) }
+                        com.mochyy.mochymusic.importer.YouTubeSessions.add(context, cookie, visitorData, rawDataSyncId, pageId, authUser)
+                        return@launch
+                    }
                     // account details need the new session, the app would set these from prefs anyway
                     CatalogBackend.cookie = cookie
                     visitorData?.let { CatalogBackend.visitorData = it }

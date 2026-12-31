@@ -14,7 +14,7 @@ import java.io.File
 // stores each feed payload in its own cache file instead of SharedPreferences so megabytes of json aren't pinned in heap forever
 class HomeFeedCache(context: Context) {
     private val appContext = context.applicationContext
-    private val dir = File(appContext.cacheDir, "home_feed").apply { mkdirs() }
+    private val dir = File(appContext.cacheDir, com.mochyy.mochymusic.importer.YouTubeSessions.scoped("home_feed")).apply { mkdirs() }
     private val json = Json { ignoreUnknownKeys = true }
 
     fun loadHomePage(): HomePage? = load(KEY_HOME_PAGE)
@@ -66,6 +66,7 @@ class HomeFeedCache(context: Context) {
 
     // one-time migration from the old SharedPreferences store so upgrading users keep warm feeds while emptying the heap-pinned xml
     private fun migrateLegacy(key: String, target: File): String? {
+        if (dir.name != "home_feed") return null
         val legacyFile = File(appContext.filesDir.parentFile, "shared_prefs/home_feed_cache.xml")
         if (!legacyFile.exists()) return null
         val prefs = appContext.getSharedPreferences("home_feed_cache", Context.MODE_PRIVATE)

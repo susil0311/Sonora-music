@@ -91,7 +91,7 @@ internal object TransferArchive {
 
     // creds and api keys never ride along in a backup zip
     val LoginKeys: Set<String> = setOf(
-        InnerTubeCookieKey, VisitorDataKey, DataSyncIdKey, AuthUserKey, PageIdKey, AccountNameKey, AccountEmailKey, AccountChannelHandleKey,
+        com.mochyy.mochymusic.importer.YouTubeSessions.key, InnerTubeCookieKey, VisitorDataKey, DataSyncIdKey, AuthUserKey, PageIdKey, AccountNameKey, AccountEmailKey, AccountChannelHandleKey,
         DiscordAccessTokenKey, DiscordRefreshTokenKey, DiscordTokenExpiresAtKey, DiscordLoginStateKey,
         DiscordLoginVerifierKey, DiscordProfileKey, EnableDiscordRPCKey,
         LastFMSessionKey, LastFMUsernameKey, EnableLastFMScrobblingKey,

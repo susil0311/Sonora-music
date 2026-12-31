@@ -1527,6 +1527,7 @@ class HomeViewModel @Inject constructor(
                         CatalogBackend.accountInfo().onSuccess { info ->
                             accountName.value = info.name
                             accountImageUrl.value = info.thumbnailUrl
+                            com.mochyy.mochymusic.importer.YouTubeSessions.describe(context, cookie, info)
                         }.onFailure {
                             reportException(it)
                         }

@@ -92,7 +92,7 @@ object YouTubeLikesMemory {
         }
     }
 
-    private fun file(context: Context) = File(context.filesDir, FILE_NAME)
+    private fun file(context: Context) = File(com.mochyy.mochymusic.importer.YouTubeSessions.files(context), FILE_NAME)
 
     private fun read(context: Context): Memory = runCatching {
         file(context).takeIf { it.exists() }?.readText()?.let { json.decodeFromString<Memory>(it) }
@@ -101,7 +101,7 @@ object YouTubeLikesMemory {
     private fun write(context: Context, memory: Memory) {
         runCatching {
             // write-then-rename so a crash mid-write never leaves half a list
-            val temp = File(context.filesDir, "$FILE_NAME.tmp")
+            val temp = File(com.mochyy.mochymusic.importer.YouTubeSessions.files(context), "$FILE_NAME.tmp")
             temp.writeText(json.encodeToString(memory))
             if (!temp.renameTo(file(context))) {
                 file(context).writeText(json.encodeToString(memory))

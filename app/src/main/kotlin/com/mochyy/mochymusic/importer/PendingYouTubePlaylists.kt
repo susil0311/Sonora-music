@@ -211,7 +211,7 @@ object PendingYouTubePlaylists {
         }
     }
 
-    private fun file(context: Context) = File(context.filesDir, FILE_NAME)
+    private fun file(context: Context) = File(com.mochyy.mochymusic.importer.YouTubeSessions.files(context), FILE_NAME)
 
     private fun loadLocked(context: Context): State = runCatching {
         val f = file(context)

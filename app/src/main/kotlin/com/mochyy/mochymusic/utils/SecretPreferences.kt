@@ -85,6 +85,7 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
         // yt cookies, tokens, api keys - stuff nobody else should ever see
         val SecretKeys: List<Preferences.Key<String>> = listOf(
             InnerTubeCookieKey,
+            com.mochyy.mochymusic.importer.YouTubeSessions.key,
             VisitorDataKey,
             DataSyncIdKey,
             AuthUserKey,

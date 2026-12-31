@@ -20,6 +20,9 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.screens.settings.importsync.rememberYouTubeSignedIn
 import com.mochyy.mochymusic.ui.screens.settings.importsync.showYouTubeSignInSheet
+import com.mochyy.mochymusic.ui.screens.settings.importsync.showYouTubeAccountsSheet
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -2015,6 +2018,7 @@ fun HomeScreen(
                             }
                             .height(44.dp)
                             .clip(RoundedCornerShape(50))
+                            .then(if (youtubeSignedIn) Modifier.accountSwipe() else Modifier)
                             .clickable(onClick = openProfilePopup),
                         contentAlignment = Alignment.CenterEnd
                     ) {
@@ -2102,6 +2106,43 @@ private fun SonoraPlaylistBanner() {
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.sonora_google_sign_in), color = Color.Black,
                 fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun Modifier.accountSwipe(): Modifier {
+    val overlay = LocalZoomOutOverlayState.current
+    val vm: com.mochyy.mochymusic.viewmodels.ImportSyncViewModel = hiltViewModel()
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    return pointerInput(vm, overlay) {
+        var distance = 0f
+        val threshold = 32.dp.toPx()
+        detectHorizontalDragGestures(
+            onDragStart = { distance = 0f },
+            onDragEnd = {
+                if (kotlin.math.abs(distance) >= threshold) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    val saved = com.mochyy.mochymusic.importer.YouTubeSessions.labels(com.mochyy.mochymusic.utils.PreferencesCache.snapshot.value)
+                    val index = saved.indexOfFirst { it.active }
+                    if (saved.size < 2 || index < 0 || vm.youTubeState.value.running ||
+                        vm.liveSyncState.value.overallStatus is com.mochyy.mochymusic.utils.SyncStatus.Syncing) {
+                        overlay.showYouTubeAccountsSheet(vm)
+                    } else {
+                        val next = (index + (if (distance < 0f) 1 else -1) + saved.size) % saved.size
+                        scope.launch {
+                            runCatching { com.mochyy.mochymusic.importer.YouTubeSessions.select(context, saved[next].id) }.onFailure {
+                                android.widget.Toast.makeText(context, R.string.yt_login_failed, 0).show()
+                            }
+                        }
+                    }
+                }
+            },
+        ) { change, delta ->
+            change.consume()
+            distance += delta
         }
     }
 }

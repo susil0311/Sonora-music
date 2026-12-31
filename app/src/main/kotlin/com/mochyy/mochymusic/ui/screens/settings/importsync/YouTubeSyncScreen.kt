@@ -180,6 +180,11 @@ fun YouTubeSyncScreen(
             )
         } else {
             YouTubeSignedOutCard()
+            val sessionPrefs by com.mochyy.mochymusic.utils.PreferencesCache.snapshot
+            if (com.mochyy.mochymusic.importer.YouTubeSessions.labels(sessionPrefs).isNotEmpty()) {
+                PrimaryPillButton(text = stringResource(R.string.yt_accounts_title), loading = false,
+                    enabled = true, onClick = { overlay.showYouTubeAccountsSheet(viewModel) })
+            }
 
             Spacer(Modifier.height(12.dp))
 

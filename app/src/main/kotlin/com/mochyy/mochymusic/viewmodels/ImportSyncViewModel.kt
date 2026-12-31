@@ -221,15 +221,14 @@ class ImportSyncViewModel @Inject constructor(
         _ytSwitchingTo.value = account
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                YouTubeAccountSwitch.switchTo(context, account)
-                youTubeSync.refreshMeta()
-                loadYouTubeAccounts()
+                com.mochyy.mochymusic.importer.YouTubeSessions.channel(context, account)
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(context, R.string.yt_login_failed, android.widget.Toast.LENGTH_SHORT).show()
+                }
             } finally {
                 _ytSwitchingTo.value = null
             }
-            withContext(Dispatchers.Main) { onSwitched() }
-            // the new channel's library comes in straight away instead of waiting for the next automatic sync
-            youTubeSync.syncNow()
         }
     }
     fun cleanupDuplicatePlaylists() = youTubeSync.cleanupDuplicates()

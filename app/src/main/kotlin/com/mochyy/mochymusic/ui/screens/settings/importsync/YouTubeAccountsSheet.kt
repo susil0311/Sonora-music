@@ -2,6 +2,13 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.importsync
 
+import com.mochyy.mochymusic.importer.YouTubeSessions
+import com.mochyy.mochymusic.utils.PreferencesCache
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -54,15 +61,19 @@ private val RowStrip = Color(0xFF4F4F4F)
 
 // the channels this youtube login can act as, in the profile sheet's look; a tap switches and the sheet closes
 fun PopupSheetState.showYouTubeAccountsSheet(viewModel: ImportSyncViewModel) {
+    val host = this
     viewModel.loadYouTubeAccounts()
     var handle: PopupSheetHandle? = null
     handle = showWithHandle(surface = Onb.Page) {
-        YouTubeAccountsList(viewModel, onSwitched = { handle?.dismiss() })
+        YouTubeAccountsList(viewModel, onSwitched = { handle?.dismiss() }, add = {
+            handle?.dismiss()
+            host.showYouTubeSignInSheet()
+        })
     }
 }
 
 @Composable
-private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSwitched: () -> Unit) {
+private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSwitched: () -> Unit, add: () -> Unit) {
     val accounts by viewModel.ytAccounts.collectAsState()
     val switching by viewModel.ytSwitchingTo.collectAsState()
     Column(
@@ -79,33 +90,88 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 2.dp, bottom = 14.dp),
         )
-        val list = accounts
-        when {
-            list == null -> Box(Modifier.fillMaxWidth().height(84.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
-            }
-            list.isEmpty() -> Text(
-                stringResource(R.string.yt_accounts_none),
-                color = Onb.Muted,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(start = 2.dp, bottom = 8.dp),
-            )
-            else -> Column(
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                list.forEach { account ->
-                    AccountRow(
-                        account = account,
-                        busy = switching == account,
-                        onClick = if (account.selected || switching != null) null else ({ viewModel.switchYouTubeAccount(account, onSwitched) }),
-                    )
+        val prefs by PreferencesCache.snapshot
+        val saved = remember(prefs) { YouTubeSessions.labels(prefs) }
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val sync by viewModel.youTubeState.collectAsState()
+        val live by viewModel.liveSyncState.collectAsState()
+        var removing by remember { mutableStateOf<String?>(null) }
+        var opening by remember { mutableStateOf<String?>(null) }
+        val busy = switching != null || opening != null || sync.running ||
+            live.overallStatus is com.mochyy.mochymusic.utils.SyncStatus.Syncing
+        Text(if (sync.running) "Wait for sync to finish" else "Switching reopens Sonora with a separate library.",
+            color = Onb.Muted, fontSize = 13.sp)
+        Column(
+            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            saved.groupBy { it.group }.forEach { (group, channels) ->
+                val active = channels.any { it.active }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(channels.firstOrNull { it.email.isNotBlank() }?.email ?: "YouTube Music",
+                        modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = Onb.Muted, fontSize = 13.sp)
+                    if (!active) Text("Remove", color = Color.White, fontSize = 13.sp,
+                        modifier = Modifier.clickable(enabled = !busy) { removing = group }.padding(12.dp))
+                }
+                if (removing == group) {
+                    Text("Remove this login and all its channels from this device? Local libraries will stay on disk.",
+                        color = Onb.Muted, fontSize = 14.sp)
+                    Row {
+                        Text("Cancel", color = Color.White, modifier = Modifier.clickable { removing = null }.padding(12.dp))
+                        Text("Remove account", color = Color.White, modifier = Modifier.clickable(enabled = !busy) {
+                            scope.launch {
+                                runCatching { YouTubeSessions.remove(context, group) }.onFailure {
+                                    android.widget.Toast.makeText(context, R.string.yt_login_failed, 0).show()
+                                }
+                                removing = null
+                            }
+                        }.padding(12.dp))
+                    }
+                }
+                channels.forEach { channel ->
+                    Row(
+                        Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(22.dp))
+                            .background(ProfileRowSurface).clickable(enabled = !busy && !channel.active) {
+                                opening = channel.id
+                                scope.launch {
+                                    runCatching { YouTubeSessions.select(context, channel.id) }.onFailure {
+                                        opening = null
+                                        android.widget.Toast.makeText(context, R.string.yt_login_failed, 0).show()
+                                    }
+                                }
+                            }.padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val label = channel.name.ifBlank { channel.handle.ifBlank { "YouTube Music" } }
+                        AccountCircle(channel.avatar, label, 50.dp)
+                        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                            Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(listOf(if (channel.brand) "Brand account" else "Personal", channel.handle)
+                                .filter { it.isNotBlank() }.joinToString(" · "), color = Onb.Muted,
+                                fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (channel.active) Icon(painterResource(R.drawable.check),
+                            stringResource(R.string.yt_accounts_current_cd), tint = Color.White, modifier = Modifier.size(20.dp))
+                        if (opening == channel.id) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White)
+                    }
+                }
+                if (active) {
+                    if (accounts == null) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White)
+                    accounts.orEmpty().filterNot { candidate ->
+                        candidate.selected || channels.any { !candidate.handle.isNullOrBlank() && it.handle == candidate.handle }
+                    }.forEach { account ->
+                        AccountRow(account, switching == account,
+                            if (busy) null else ({ viewModel.switchYouTubeAccount(account, onSwitched) }))
+                    }
                 }
             }
         }
+        Text("+  Add Google account", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(22.dp))
+                .background(ProfileRowSurface).clickable(enabled = !busy, onClick = add).padding(18.dp))
     }
 }
 

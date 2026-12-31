@@ -10,7 +10,7 @@ object PendingYouTubeLikes {
     private const val FILE_NAME = "yt_pending_likes.txt"
     private val lock = Any()
 
-    private fun file(context: Context) = File(context.filesDir, FILE_NAME)
+    private fun file(context: Context) = File(com.mochyy.mochymusic.importer.YouTubeSessions.files(context), FILE_NAME)
 
     /** Returns pending liked video IDs (backwards-compatible helper). */
     fun read(context: Context): Set<String> = synchronized(lock) {
@@ -88,7 +88,7 @@ object PendingYouTubeLikes {
                 if (liked) "+$id" else "-$id"
             }
             // write-then-rename so a crash mid-write never leaves half a list
-            val temp = File(context.filesDir, "$FILE_NAME.tmp")
+            val temp = File(com.mochyy.mochymusic.importer.YouTubeSessions.files(context), "$FILE_NAME.tmp")
             temp.writeText(encoded)
             if (!temp.renameTo(target)) {
                 target.writeText(encoded)

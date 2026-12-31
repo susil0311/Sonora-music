@@ -15,7 +15,7 @@ object PlaylistAddedHere {
     fun add(context: Context, playlistId: String, songIds: List<String>) {
         if (songIds.isEmpty()) return
         synchronized(lock) {
-            val prefs = context.getSharedPreferences(Prefs, Context.MODE_PRIVATE)
+            val prefs = context.getSharedPreferences(com.mochyy.mochymusic.importer.YouTubeSessions.scoped(Prefs), Context.MODE_PRIVATE)
             val before = addedLocked(prefs, playlistId)
             val now = (songIds + before).distinct().take(MaxRemembered)
             val removals = pendingRemovalsLocked(prefs, playlistId) - songIds.toSet()
@@ -31,7 +31,7 @@ object PlaylistAddedHere {
         if (songIds.isEmpty()) return
         synchronized(lock) {
             val confirmed = songIds.toSet()
-            val prefs = context.getSharedPreferences(Prefs, Context.MODE_PRIVATE)
+            val prefs = context.getSharedPreferences(com.mochyy.mochymusic.importer.YouTubeSessions.scoped(Prefs), Context.MODE_PRIVATE)
             val remaining = addedLocked(prefs, playlistId).filterNot { it in confirmed }
             val seen = prefs.getStringSet(seenKey(playlistId), null)?.toSet()?.let { it + confirmed }
             prefs.edit {
@@ -46,7 +46,7 @@ object PlaylistAddedHere {
         if (songIds.isEmpty()) return
         synchronized(lock) {
             val ids = songIds.toSet()
-            val prefs = context.getSharedPreferences(Prefs, Context.MODE_PRIVATE)
+            val prefs = context.getSharedPreferences(com.mochyy.mochymusic.importer.YouTubeSessions.scoped(Prefs), Context.MODE_PRIVATE)
             val remainingAdds = addedLocked(prefs, playlistId).filterNot { it in ids }
             val removals = pendingRemovalsLocked(prefs, playlistId) + ids
             prefs.edit {
@@ -61,7 +61,7 @@ object PlaylistAddedHere {
         if (songIds.isEmpty()) return
         synchronized(lock) {
             val ids = songIds.toSet()
-            val prefs = context.getSharedPreferences(Prefs, Context.MODE_PRIVATE)
+            val prefs = context.getSharedPreferences(com.mochyy.mochymusic.importer.YouTubeSessions.scoped(Prefs), Context.MODE_PRIVATE)
             val remaining = pendingRemovalsLocked(prefs, playlistId) - ids
             val seen = prefs.getStringSet(seenKey(playlistId), null)?.toSet()?.let { it - ids }
             prefs.edit {
@@ -73,17 +73,17 @@ object PlaylistAddedHere {
 
     // newest first: songs added locally that have NOT yet been confirmed on YouTube
     fun added(context: Context, playlistId: String): List<String> = synchronized(lock) {
-        addedLocked(context.getSharedPreferences(Prefs, Context.MODE_PRIVATE), playlistId)
+        addedLocked(context.getSharedPreferences(com.mochyy.mochymusic.importer.YouTubeSessions.scoped(Prefs), Context.MODE_PRIVATE), playlistId)
     }
 
     // songs removed locally that have NOT yet been confirmed removed on YouTube
     fun pendingRemovals(context: Context, playlistId: String): Set<String> = synchronized(lock) {
-        pendingRemovalsLocked(context.getSharedPreferences(Prefs, Context.MODE_PRIVATE), playlistId)
+        pendingRemovalsLocked(context.getSharedPreferences(com.mochyy.mochymusic.importer.YouTubeSessions.scoped(Prefs), Context.MODE_PRIVATE), playlistId)
     }
 
     /** Total number of pending per-track additions and removals across all synced playlists. */
     fun pendingMutationCount(context: Context): Int = synchronized(lock) {
-        val prefs = context.getSharedPreferences(Prefs, Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences(com.mochyy.mochymusic.importer.YouTubeSessions.scoped(Prefs), Context.MODE_PRIVATE)
         var count = 0
         for ((key, value) in prefs.all) {
             when {
@@ -100,7 +100,7 @@ object PlaylistAddedHere {
 
     // what youtube's copy held at the last sync; null before the first one
     fun remoteSeen(context: Context, playlistId: String): Set<String>? = synchronized(lock) {
-        context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).getStringSet(seenKey(playlistId), null)?.toSet()
+        context.getSharedPreferences(com.mochyy.mochymusic.importer.YouTubeSessions.scoped(Prefs), Context.MODE_PRIVATE).getStringSet(seenKey(playlistId), null)?.toSet()
     }
 
     // after a sync: youtube's list, and only the still-unpushed local additions (anything already in remoteIds is cleared!)
@@ -108,7 +108,7 @@ object PlaylistAddedHere {
         synchronized(lock) {
             val remoteSet = remoteIds.toSet()
             val unconfirmedAdds = stillAdded.filterNot { it in remoteSet }.take(MaxRemembered)
-            context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).edit {
+            context.getSharedPreferences(com.mochyy.mochymusic.importer.YouTubeSessions.scoped(Prefs), Context.MODE_PRIVATE).edit {
                 putStringSet(seenKey(playlistId), remoteSet)
                 if (unconfirmedAdds.isEmpty()) remove(addedKey(playlistId)) else putString(addedKey(playlistId), JSONArray(unconfirmedAdds).toString())
                 if (stillRemoved.isEmpty()) remove(removedKey(playlistId)) else putStringSet(removedKey(playlistId), stillRemoved)
@@ -118,7 +118,7 @@ object PlaylistAddedHere {
 
     fun clearPlaylist(context: Context, playlistId: String) {
         synchronized(lock) {
-            context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).edit {
+            context.getSharedPreferences(com.mochyy.mochymusic.importer.YouTubeSessions.scoped(Prefs), Context.MODE_PRIVATE).edit {
                 remove(addedKey(playlistId))
                 remove(seenKey(playlistId))
                 remove(removedKey(playlistId))
@@ -128,7 +128,7 @@ object PlaylistAddedHere {
 
     fun clearAll(context: Context) {
         synchronized(lock) {
-            context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).edit { clear() }
+            context.getSharedPreferences(com.mochyy.mochymusic.importer.YouTubeSessions.scoped(Prefs), Context.MODE_PRIVATE).edit { clear() }
         }
     }
 

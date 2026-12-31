@@ -1723,7 +1723,7 @@ class MusicService :
         // restore persisted queue files off the main thread and apply player state right after queue load without a racy delay
         if (dataStore.get(PersistentQueueKey, true)) {
             scope.launch(Dispatchers.IO) {
-                val restoredQueue = filesDir.resolve(PERSISTENT_QUEUE_FILE)
+                val restoredQueue = com.mochyy.mochymusic.importer.YouTubeSessions.files(this@MusicService).resolve(PERSISTENT_QUEUE_FILE)
                     .takeIf { it.exists() }
                     ?.let { queueFile ->
                         runCatching {
@@ -1738,7 +1738,7 @@ class MusicService :
                         }.getOrNull()
                     }
 
-                val restoredAutomix = filesDir.resolve(PERSISTENT_AUTOMIX_FILE)
+                val restoredAutomix = com.mochyy.mochymusic.importer.YouTubeSessions.files(this@MusicService).resolve(PERSISTENT_AUTOMIX_FILE)
                     .takeIf { it.exists() }
                     ?.let { automixFile ->
                         runCatching {
@@ -1753,7 +1753,7 @@ class MusicService :
                         }.getOrNull()
                     }
 
-                val restoredPlayerState = filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE)
+                val restoredPlayerState = com.mochyy.mochymusic.importer.YouTubeSessions.files(this@MusicService).resolve(PERSISTENT_PLAYER_STATE_FILE)
                     .takeIf { it.exists() }
                     ?.let { playerStateFile ->
                         runCatching {
@@ -2198,14 +2198,14 @@ class MusicService :
     private fun Queue.withRestoredManualSongs(): Queue {
         if (this !is ListQueue) return this
         val manual = runCatching {
-            val file = filesDir.resolve(PERSISTENT_MANUAL_QUEUE_FILE)
+            val file = com.mochyy.mochymusic.importer.YouTubeSessions.files(this@MusicService).resolve(PERSISTENT_MANUAL_QUEUE_FILE)
             if (!file.exists()) return@runCatching emptySet<Int>()
             file.inputStream().use { fis ->
                 ObjectInputStream(fis).use { ois -> (ois.readObject() as IntArray).toSet() }
             }
         }.getOrDefault(emptySet())
         val savedPlaylistId = playlistId ?: runCatching {
-            val file = filesDir.resolve(PERSISTENT_PLAYLIST_ID_FILE)
+            val file = com.mochyy.mochymusic.importer.YouTubeSessions.files(this@MusicService).resolve(PERSISTENT_PLAYLIST_ID_FILE)
             if (!file.exists()) return@runCatching null
             file.readText().trim().ifBlank { null }
         }.getOrNull()
@@ -2220,11 +2220,11 @@ class MusicService :
     }
 
     private fun clearPersistedQueueFiles() {
-        runCatching { filesDir.resolve(PERSISTENT_QUEUE_FILE).delete() }
-        runCatching { filesDir.resolve(PERSISTENT_AUTOMIX_FILE).delete() }
-        runCatching { filesDir.resolve(PERSISTENT_MANUAL_QUEUE_FILE).delete() }
-        runCatching { filesDir.resolve(PERSISTENT_PLAYLIST_ID_FILE).delete() }
-        runCatching { filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE).delete() }
+        runCatching { com.mochyy.mochymusic.importer.YouTubeSessions.files(this@MusicService).resolve(PERSISTENT_QUEUE_FILE).delete() }
+        runCatching { com.mochyy.mochymusic.importer.YouTubeSessions.files(this@MusicService).resolve(PERSISTENT_AUTOMIX_FILE).delete() }
+        runCatching { com.mochyy.mochymusic.importer.YouTubeSessions.files(this@MusicService).resolve(PERSISTENT_MANUAL_QUEUE_FILE).delete() }
+        runCatching { com.mochyy.mochymusic.importer.YouTubeSessions.files(this@MusicService).resolve(PERSISTENT_PLAYLIST_ID_FILE).delete() }
+        runCatching { com.mochyy.mochymusic.importer.YouTubeSessions.files(this@MusicService).resolve(PERSISTENT_PLAYER_STATE_FILE).delete() }
     }
 
     fun hasAudioFocusForPlayback(): Boolean {
@@ -5353,8 +5353,8 @@ class MusicService :
             val writePlaylistId = writeQueue
 
             fun writeAtomicObject(fileName: String, obj: Any) {
-                val target = filesDir.resolve(fileName)
-                val temp = filesDir.resolve("$fileName.tmp")
+                val target = com.mochyy.mochymusic.importer.YouTubeSessions.files(this@MusicService).resolve(fileName)
+                val temp = com.mochyy.mochymusic.importer.YouTubeSessions.files(this@MusicService).resolve("$fileName.tmp")
                 temp.outputStream().use { fos ->
                     ObjectOutputStream(fos).use { oos -> oos.writeObject(obj) }
                 }
@@ -5376,7 +5376,7 @@ class MusicService :
                     }
 
                     if (writePlaylistId) runCatching {
-                        val file = filesDir.resolve(PERSISTENT_PLAYLIST_ID_FILE)
+                        val file = com.mochyy.mochymusic.importer.YouTubeSessions.files(this@MusicService).resolve(PERSISTENT_PLAYLIST_ID_FILE)
                         if (playlistIdToSave != null) file.writeText(playlistIdToSave) else file.delete()
                     }.onFailure {
                         Timber.tag(TAG).e(it, "Failed to save active playlist id")

@@ -91,6 +91,9 @@ class App : Application(), SingletonImageLoader.Factory {
         if (com.mochyy.mochymusic.utils.chylog.ChyLog.isLogProcess()) return
         // init random-key vault first so transfer restore and settings can use it right away
         com.mochyy.mochymusic.utils.SecretVault.init(this)
+        if (isMainProcess(this) && !isTelevision()) {
+            kotlinx.coroutines.runBlocking(Dispatchers.IO) { com.mochyy.mochymusic.importer.YouTubeSessions.start(this@App) }
+        }
         com.mochyy.mochymusic.importer.transfer.TransferRestore.applyPending(this)
         // the folders a move to another drive left behind, cleared once nothing has them open
         com.mochyy.mochymusic.playback.StoragePlaces.cleanUpLeftovers(this)
@@ -428,6 +431,7 @@ class App : Application(), SingletonImageLoader.Factory {
 
             Timber.d("forgetAccount: Clearing DataStore preferences")
             context.dataStore.edit { settings ->
+                com.mochyy.mochymusic.importer.YouTubeSessions.signOut(settings)
                 settings.remove(InnerTubeCookieKey)
                 settings.remove(VisitorDataKey)
                 settings.remove(DataSyncIdKey)
