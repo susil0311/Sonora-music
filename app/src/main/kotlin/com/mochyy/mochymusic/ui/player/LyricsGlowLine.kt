@@ -310,8 +310,8 @@ fun LyricsGlowLine(
     }
     val lineHeightSp = when {
         !sonoraTypography -> LyricsLineHeight.value
-        tamil -> if (syncedLine) 32f else 30f
-        else -> if (syncedLine) 36f else 34f
+        syncedLine -> 41f
+        else -> 38f
     }
     val leadStyle = MaterialTheme.typography.headlineSmall.copy(
         fontSize = lineSize,
@@ -446,7 +446,7 @@ fun LyricsGlowLine(
                 positionProvider = positionProvider,
                 waveAmplitudeProvider = { if (waveEnabled && !suppressEffectsProvider()) waveAmplitudeState.value else 0f },
                 // The rise is drawn, not shaded, so it runs with the shader setting off too.
-                riseAmplitudeProvider = { waveAmplitudeState.value },
+                riseAmplitudeProvider = { if (sonoraTypography && !sonoraMotion) 0f else waveAmplitudeState.value },
                 motionStyle = motionStyle,
                 fontWeight = LyricsSungWeight,
                 baseColor = unsungColor,
@@ -507,7 +507,7 @@ fun LyricsGlowLine(
                 highBloom = highBloom,
                 textAlign = textAlign,
                 motionStyle = motionStyle,
-                riseAmplitudeProvider = { waveAmplitudeState.value },
+                riseAmplitudeProvider = { if (sonoraTypography && !sonoraMotion) 0f else waveAmplitudeState.value },
             )
         }
 

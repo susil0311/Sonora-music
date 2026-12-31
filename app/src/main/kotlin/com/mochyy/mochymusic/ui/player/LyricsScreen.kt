@@ -283,6 +283,7 @@ fun LyricsScreen(
     val (motionSetting) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true)
     val sonoraMotion = motionSetting && com.mochyy.mochymusic.ui.utils.AppMotion.enabled
     val (sonoraLyrics) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
+    val instantLyrics = sonoraLyrics && !sonoraMotion
     val framePosition = sharedPosition ?: rememberPlayerLyricClock(
         playerConnection, sonoraLyrics && !unsynced && lines.isNotEmpty(),
     )
@@ -334,7 +335,7 @@ fun LyricsScreen(
     val motionStyle = if (sonoraMotion) com.mochyy.mochymusic.constants.LyricsMotionStyle.LEGACY else mochyMotion
     val followEasing = if (sonoraMotion) SonoraLyricEasing
         else recenterEasingFor(motionStyle)
-    val cascade = motionStyle.risesWords
+    val cascade = !instantLyrics && motionStyle.risesWords
 
     // opens already on the playing line since scrolling down to it fought the open transition, read once without subscribing or the whole page recomposed every line change
     val initialRow = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
@@ -425,7 +426,7 @@ fun LyricsScreen(
     // kept as State so the 420ms hide/show only relayouts the list inset instead of recomposing LyricsScreen every frame
     val immersion = animateFloatAsState(
         targetValue = if (immersive) 1f else 0f,
-        animationSpec = tween(durationMillis = 420, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)),
+        animationSpec = tween(durationMillis = if (instantLyrics) 0 else 420, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)),
         label = "lyricsImmersion",
     )
 
@@ -445,12 +446,15 @@ fun LyricsScreen(
         snapshotFlow { focusIndex }.collectLatest { target ->
         if (target !in lines.indices) {
             // before the first line the page glides back to the top, unsynced lyrics have no line to follow so they stay where they were read
-            if (returnLyricsToStart(target, lines.size, unsynced)) listState.animateScrollToItem(0)
+            if (returnLyricsToStart(target, lines.size, unsynced)) {
+                    if (instantLyrics) listState.scrollToItem(0) else listState.animateScrollToItem(0)
+                }
             return@collectLatest
         }
         val targetRow = rowOfLine[target]
         val travelMs = when {
-            !sonoraMotion -> RecenterDurationMs
+            instantLyrics -> 0
+                !sonoraMotion -> RecenterDurationMs
             previousLine < 0 || target != previousLine + 1 -> 400
             sonoraLyrics -> sonoraLeadMs(lines, previousLine).toInt()
             else -> {
@@ -486,7 +490,7 @@ fun LyricsScreen(
                 .filter { it.index < targetRow && rows.getOrNull(it.index) is LyricRow.Interlude }
                 .sumOf { it.size }
             val anchor = if (sonoraLyrics && !unsynced) (viewportHeight - visible.size).coerceAtLeast(0) / 2 else restingOffset
-            val distance = (current - anchor - collapsing).toFloat()
+            val distance = (current - anchor - (if (sonoraLyrics) 0 else collapsing)).toFloat()
 
             stagger.anchorRow = targetRow
             listState.scroll {
@@ -518,12 +522,14 @@ fun LyricsScreen(
                     val info = listState.layoutInfo
                     -(info.viewportStartOffset + info.viewportEndOffset) / 2
                 } else 0
-                listState.animateScrollToItem(targetRow, offset)
+                // Measure offscreen lines once, then make a single correction for their actual height.
+                if (instantLyrics) listState.scrollToItem(targetRow, offset)
+                else listState.animateScrollToItem(targetRow, offset)
             if (sonoraLyrics && !unsynced) {
                 val measured = listState.layoutInfo
                 measured.visibleItemsInfo.firstOrNull { it.index == targetRow }?.let { line ->
                     val center = measured.viewportStartOffset + (viewportHeight - line.size).coerceAtLeast(0) / 2
-                    listState.animateScrollBy((line.offset - center).toFloat(), tween(if (sonoraMotion) 400 else 160, easing = followEasing))
+                    listState.animateScrollBy((line.offset - center).toFloat(), tween(if (instantLyrics) 0 else 400, easing = followEasing))
                 }
             }
         }
@@ -543,7 +549,7 @@ fun LyricsScreen(
     val mirrored = rememberLyricsMirrored(lines)
 
     // the boring and plain styles are styles 1 and 2 with the shader left out
-    val lyricsWaveAnimation = motionStyle.shaded
+    val lyricsWaveAnimation = !instantLyrics && motionStyle.shaded
     // the lines' blur by their distance from the sung one is an element blur, the glass blur switch doesn't touch it
     val (lineBlurAllowed) = rememberPreference(com.mochyy.mochymusic.constants.ElementBlurKey, defaultValue = true)
     val (lyricsHighBloom) = rememberPreference(LyricsHighBloomKey, defaultValue = true)

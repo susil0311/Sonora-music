@@ -98,6 +98,7 @@ fun PlayerProgressSlider(
     /** Horizontal inset for the track and timestamps; defaults to portrait's [PlayerHorizontalPadding]. */
     horizontalPadding: androidx.compose.ui.unit.Dp = PlayerHorizontalPadding,
     onQuality: (() -> Unit)? = null,
+    sonora: Boolean = false,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
@@ -258,19 +259,38 @@ fun PlayerProgressSlider(
         animationSpec = SeekBarExpandSpring,
         label = "playerSeekExpand",
     )
+    val originalTrack = sonora && seekBarStyle == com.mochyy.mochymusic.ui.component.SeekBarStyle.DEFAULT
+    val sliderHeight = if (originalTrack) 34.dp else 28.dp
     val timeColor = remember(expand) { ColorProducer { Color.White.copy(alpha = TimeRestAlpha + (1f - TimeRestAlpha) * expand.value) } }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(28.dp)
+            .height(sliderHeight)
     ) {
         Slider(
             state = sliderState,
             interactionSource = trackInteractionSource,
             thumb = { Spacer(modifier = Modifier.size(0.dp)) },
             track = {
-                com.mochyy.mochymusic.ui.component.SeekBarTrack(
+                if (originalTrack && !showBuffering) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+                        val thickness = (7.dp.toPx() + 5.dp.toPx() * expand.value.coerceIn(0f, 1f))
+                        val y = (size.height - thickness) / 2f
+                        val radius = androidx.compose.ui.geometry.CornerRadius(thickness / 2f)
+                        val width = size.width * fill.fraction.coerceIn(0f, 1f)
+                        val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+                        drawRoundRect(
+                            Color.White.copy(alpha = .26f), androidx.compose.ui.geometry.Offset(0f, y),
+                            androidx.compose.ui.geometry.Size(size.width, thickness), radius,
+                        )
+                        if (width > 0f) drawRoundRect(
+                            Color.White.copy(alpha = .92f),
+                            androidx.compose.ui.geometry.Offset(if (rtl) size.width - width else 0f, y),
+                            androidx.compose.ui.geometry.Size(width, thickness), radius,
+                        )
+                    }
+                } else com.mochyy.mochymusic.ui.component.SeekBarTrack(
                     style = seekBarStyle,
                     fractionProvider = { fill.fraction },
                     activeColor = barActiveColor,
@@ -284,7 +304,7 @@ fun PlayerProgressSlider(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(28.dp)
+                .height(sliderHeight)
                 .padding(horizontal = horizontalPadding)
                 .onSizeChanged { fill.widthPx = it.width.toFloat() }
                 .then(onSeekBarPlaced?.let { Modifier.onGloballyPositioned(it) } ?: Modifier)

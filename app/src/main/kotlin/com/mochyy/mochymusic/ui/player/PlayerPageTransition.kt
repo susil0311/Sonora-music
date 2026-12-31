@@ -71,6 +71,15 @@ private const val MaxCarriedVelocity = 4.5f
 // drives the lyrics and queue pages, one header value carries the cover and title up and a page growing out of the card is linked to it so they move as one, all values are animatables read in layer and draw blocks
 @Stable
 internal class PlayerPageTransition(private val scope: CoroutineScope) {
+    var instant = false
+
+    private suspend fun settlePage(target: PlayerPage) {
+        lyrics.snapTo(0f)
+        queue.snapTo(0f)
+        linked = target
+        header.snapTo(if (target == PlayerPage.NONE) 0f else 1f)
+    }
+
     /** Where things are headed. */
     var page by mutableStateOf(PlayerPage.NONE)
         private set
@@ -138,6 +147,7 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
         job?.cancel()
         job = scope.launch {
             finishDrag()
+            if (instant) { settlePage(target); return@launch }
             if (linked == target || header.value < 0.001f) {
                 // From the player (or turning round mid-close): grow out of the card.
                 if (linked != target) {
@@ -199,6 +209,7 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
 
     fun close() {
         // The page stays put while the deck is built, so the controls don't start sliding in yet
+        if (instant) return reset()
         val prepare = page != PlayerPage.NONE && closeNeedsPreparing()
         if (!prepare) {
             page = PlayerPage.NONE
@@ -296,6 +307,7 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
         job?.cancel()
         job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             finishDrag()
+            if (instant) { settlePage(page); return@launch }
             header.animateTo(
                 targetValue = if (open) 1f else 0f,
                 animationSpec = if (open) PlayerPageOpenSpring else PlayerPageCloseSpring,

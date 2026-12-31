@@ -120,6 +120,10 @@ fun FlagshipTransportRow(
             playerConnection.togglePlayPause()
         }
     }
+    val (motionSetting) = com.mochyy.mochymusic.utils.rememberPreference(
+        com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true,
+    )
+    val motion = !sonora || (motionSetting && com.mochyy.mochymusic.ui.utils.AppMotion.enabled)
     val ended = transportState.playbackState == Player.STATE_ENDED
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -132,13 +136,16 @@ fun FlagshipTransportRow(
         if (flight != null && layout != FlagshipTransportLayout.THREE) FlightLanding(flight, shapes, unit, circle)
         when (layout) {
             FlagshipTransportLayout.THREE -> {
-                val playTouch = if (sonora) minOf(if (compact) 76.dp else 92.dp, maxWidth * 0.31f) else threeTouch
+                // Keep the reference targets until the whole row runs out of space.
+                val preferredPlay = if (compact) 76.dp else 92.dp
+                val fit = (maxWidth / (preferredPlay + 106.dp)).coerceIn(0f, 1f)
+                val playTouch = if (sonora) preferredPlay * fit else threeTouch
                 val playUnit = if (sonora) minOf(playTouch * 0.82f, if (compact) 34.dp else 38.dp) /
                     maxOf(shapes.playSize.height, shapes.playSize.width, 1f) else unit
                 val skipUnit = if (sonora) minOf(threeTouch * 0.8f, if (compact) 40.dp else 45.dp) /
                     shapes.pairWidth else unit
                 if (flight != null) FlightLanding(flight, shapes, playUnit, circle, skipUnit)
-                val skipTouch = if (sonora) minOf(53.dp, maxWidth * .29f) else threeTouch
+                val skipTouch = if (sonora) 53.dp * fit else threeTouch
                 // Match SpaceAround, including the wider play target.
                 val edge = if (sonora && maxWidth > 0.dp) (skipTouch / 2 + (maxWidth - playTouch - skipTouch * 2) / 6) / maxWidth else 0f
                 SlotRow(if (sonora) floatArrayOf(edge, .5f, 1f - edge) else ThreeCentres) {
@@ -150,12 +157,12 @@ fun FlagshipTransportRow(
                         onHoldEnd = holdSpeed::end,
                         holdLabel = "0.5×", holdPulseMs = 900L,
                         description = stringResource(R.string.flagship_previous),
-                        touch = skipTouch, sonoraSize = if (sonora) minOf(skipTouch, if (compact) 40.dp else 45.dp) else null,
+                        touch = skipTouch, motion = motion, sonoraSize = if (sonora) minOf(skipTouch, if (compact) 40.dp else 45.dp) else null,
                     )
                     PlayButton(
                         shapes = shapes, unit = playUnit, playing = transportState.isPlaying, ended = ended,
-                        loading = sonora && transportState.playbackState == Player.STATE_BUFFERING,
-                        sonoraSize = if (sonora) minOf(playTouch, if (compact) 58.dp else 74.dp) else null,
+                        loading = sonora && !transportState.isPlaying && transportState.playbackState == Player.STATE_BUFFERING,
+                        motion = motion, sonoraSize = if (sonora) minOf(playTouch, if (compact) 58.dp else 74.dp) else null,
                         circle = false, onClick = onPlayPause, touch = playTouch, flight = flight,
                     )
                     SkipButton(
@@ -166,7 +173,7 @@ fun FlagshipTransportRow(
                         onHoldEnd = holdSpeed::end,
                         holdLabel = "2×", holdPulseMs = 420L,
                         description = stringResource(R.string.flagship_next),
-                        touch = skipTouch, sonoraSize = if (sonora) minOf(skipTouch, if (compact) 40.dp else 45.dp) else null,
+                        touch = skipTouch, motion = motion, sonoraSize = if (sonora) minOf(skipTouch, if (compact) 40.dp else 45.dp) else null,
                     )
                 }
             }
@@ -285,12 +292,14 @@ private fun PlayButton(
     circleSize: Dp = 0.dp,
     touch: Dp = ButtonTouch,
     sonoraSize: Dp? = null,
+    motion: Boolean = true,
     flight: TransportFlight? = null,
 ) {
     val haptics = LocalMochyHaptics.current
     val source = remember { MutableInteractionSource() }
     val press = pressScale(source)
     val glyph = rememberPlayGlyph(playing)
+    val animateGlyph = motion
     val description = stringResource(if (playing) R.string.flagship_pause else R.string.flagship_play)
     val glyphColor = if (circle) Color.Black else Color.White
     Box(
@@ -299,7 +308,7 @@ private fun PlayButton(
             .landingSpot(flight, FlightPart.PLAY)
             .size(touch)
             .graphicsLayer {
-                val s = press()
+                val s = if (animateGlyph) press() else 1f
                 scaleX = s
                 scaleY = s
             }
@@ -342,8 +351,9 @@ private fun PlayButton(
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(Color.White),
                     modifier = Modifier.size(sonoraSize).graphicsLayer {
-                        scaleX = glyph.squash.value
-                        scaleY = glyph.squash.value
+                        val scale = if (animateGlyph) glyph.squash.value else 1f
+                        scaleX = scale
+                        scaleY = scale
                     },
                 )
             } else if (ended) {
@@ -379,6 +389,7 @@ private fun SkipButton(
     // narrower in the ten second row, where a wide one would reach into the ring beside it
     touch: Dp = ButtonTouch,
     sonoraSize: Dp? = null,
+    motion: Boolean = true,
     flight: TransportFlight? = null,
 ) {
     val scope = rememberCoroutineScope()
@@ -388,8 +399,8 @@ private fun SkipButton(
     val press = pressScale(source)
     var holding by remember { mutableStateOf(false) }
     // the triangles keep running while it's held, so the button itself shows it's going faster or slower
-    LaunchedEffect(holding) {
-        while (holding) {
+    LaunchedEffect(holding, motion) {
+        while (holding && motion) {
             launch { cycle.step() }
             kotlinx.coroutines.delay(holdPulseMs)
         }
@@ -406,7 +417,7 @@ private fun SkipButton(
             .landingSpot(flight, if (backwards) FlightPart.PREVIOUS else FlightPart.NEXT)
             .size(touch)
             .graphicsLayer {
-                val s = press()
+                val s = if (motion) press() else 1f
                 scaleX = s
                 scaleY = s
                 alpha = if (enabled) 1f else SkipDisabledAlpha
@@ -415,7 +426,7 @@ private fun SkipButton(
                 enabled = enabled,
                 onTap = {
                     haptics.play(HapticCue.SKIP)
-                    scope.launch { cycle.step() }
+                    if (motion) scope.launch { cycle.step() }
                     onClick()
                 },
                 onHoldStart = {
@@ -438,7 +449,14 @@ private fun SkipButton(
                 painter = painterResource(if (backwards) R.drawable.sonora_previous else R.drawable.sonora_next),
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(Color.White),
-                modifier = Modifier.size(sonoraSize).graphicsLayer { scaleY = .85f },
+                modifier = Modifier.size(sonoraSize).graphicsLayer {
+                    scaleY = .85f
+                    if (motion) {
+                        val phase = cycle.phase().coerceIn(0f, 1f)
+                        val pulse = 1f - kotlin.math.abs(2f * phase - 1f)
+                        translationX = (if (backwards) -1f else 1f) * size.width * .09f * pulse
+                    }
+                },
             )
         } else Spacer(
             modifier = Modifier

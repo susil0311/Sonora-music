@@ -182,7 +182,7 @@ internal fun FlagshipBottomBar(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (showVolume) {
-                AppleVolume(listening = !preview && ride.awake, height = SonoraVolumeHeight)
+                AppleVolume(listening = !preview && ride.awake, height = SonoraVolumeHeight, sonora = true)
                 Spacer(Modifier.height(SonoraVolumeGap))
             }
             Row(
@@ -245,7 +245,7 @@ internal fun FlagshipBottomBar(
 
 // the volume the way the iphone does it: a thin line that swells under the finger, stretches past its ends and springs back
 @Composable
-private fun AppleVolume(listening: Boolean, height: Dp = VolumeRowHeight) {
+private fun AppleVolume(listening: Boolean, height: Dp = VolumeRowHeight, sonora: Boolean = false) {
     val volume = rememberMusicVolume(listening)
     val scope = rememberCoroutineScope()
     // read while drawing only, so a drag redraws the line at the screen's own rate and recomposes nothing
@@ -339,14 +339,16 @@ private fun AppleVolume(listening: Boolean, height: Dp = VolumeRowHeight) {
                     val left = quietPx + gapPx + minOf(s, 0f)
                     val right = size.width - loudPx - gapPx + maxOf(s, 0f)
                     // a little thinner the further it's stretched, like a band pulled tight
-                    val thickness = (TrackThin.toPx() + (TrackThick.toPx() - TrackThin.toPx()) * h) * (1f - 0.18f * pull)
+                    val thin = if (sonora) 6.dp else TrackThin
+            val thick = if (sonora) 10.dp else TrackThick
+            val thickness = (thin.toPx() + (thick.toPx() - thin.toPx()) * h) * (1f - 0.18f * pull)
                     val radius = CornerRadius(thickness / 2f)
                     val top = cy - thickness / 2f
-                    drawRoundRect(Color.White.copy(alpha = 0.32f + 0.08f * h), Offset(left, top), Size(right - left, thickness), radius)
+                    drawRoundRect(Color.White.copy(alpha = if (sonora) .24f else 0.32f + 0.08f * h), Offset(left, top), Size(right - left, thickness), radius)
                     val level = if (volume.isDragging) volume.shown else line.value
                     val filled = (right - left) * level.coerceIn(0f, 1f)
                     if (filled > 0.5f) {
-                        drawRoundRect(Color.White, Offset(left, top), Size(filled.coerceAtLeast(thickness), thickness), radius)
+                        drawRoundRect(if (sonora) Color.White.copy(alpha = .78f) else Color.White, Offset(left, top), Size(filled.coerceAtLeast(thickness), thickness), radius)
                     }
                     val alpha = 0.6f + 0.4f * h.coerceAtMost(1f)
                     drawQuietSpeaker(
@@ -385,7 +387,7 @@ private fun SonoraButton(
         contentAlignment = Alignment.Center,
     ) {
         if (selected) {
-            Spacer(Modifier.size(35.dp).clip(RoundedCornerShape(7.dp)).background(Color.White.copy(alpha = 0.70f)))
+            Spacer(Modifier.size(35.dp).clip(RoundedCornerShape(7.dp)).background(Color.White.copy(alpha = 0.62f)))
         }
         val vector = when (icon) {
             R.drawable.sonora_queue -> SonoraGlyphs.Queue

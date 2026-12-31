@@ -401,6 +401,9 @@ private fun PlayerSheet(
     val (sonoraPlayer) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
     val (sonoraLyricsPage) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
     val sonoraLayout = sonoraPlayer && playerStyle == PlayerStyle.FLAGSHIP && !onTv
+    val (sonoraAnimations) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true)
+    val instantPages = sonoraLayout && (!sonoraAnimations || !com.mochyy.mochymusic.ui.utils.AppMotion.enabled)
+    androidx.compose.runtime.SideEffect { transition.instant = instantPages }
     val (sonoraFullBleed) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = true)
     val (sonoraPreview) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPreviewKey, defaultValue = true)
     val (sonoraVolume) = rememberPreference(com.mochyy.mochymusic.constants.SonoraVolumeKey, defaultValue = true)
@@ -700,14 +703,15 @@ private fun PlayerSheet(
     // driven from a flow so opening lyrics or queue never reads page flags in the root player scope
     val controlsHiddenAnim = remember { androidx.compose.animation.core.Animatable(0f) }
     val controlsHiddenState = controlsHiddenAnim.asState()
-    LaunchedEffect(transition, sonoraLayout, sonoraLyricsPage) {
+    LaunchedEffect(transition, sonoraLayout, sonoraLyricsPage, instantPages) {
         snapshotFlow {
             val page = transition.page
             (lyricsImmersive && page == PlayerPage.LYRICS) || (queueImmersive && page == PlayerPage.QUEUE)
         }.collectLatest { hide ->
             // Reverse the deck in place if the user changes scroll direction.
             val target = if (hide) 1f else 0f
-            if (sonoraLayout || (sonoraLyricsPage && transition.page == PlayerPage.LYRICS)) {
+            if (instantPages) controlsHiddenAnim.snapTo(target)
+            else if (sonoraLayout || (sonoraLyricsPage && transition.page == PlayerPage.LYRICS)) {
                 controlsHiddenAnim.animateTo(target, tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing))
             } else {
                 controlsHiddenAnim.animateTo(target, com.mochyy.mochymusic.ui.utils.MochyMotion.Morph)
@@ -1875,6 +1879,7 @@ private fun PlayerSheet(
                         ) {
                             com.mochyy.mochymusic.ui.utils.OwnScope {
                             PlayerProgressSlider(
+                                    sonora = sonoraLayout,
                                 onQuality = if (sonoraLayout && !studioEngaged) ({ showStreamInfo = true }) else null,
                                 remainingOverride = if (sonoraLayout) sonoraRemaining else null,
                                 horizontalPadding = if (sonoraLayout) SonoraGutter else PlayerHorizontalPadding,

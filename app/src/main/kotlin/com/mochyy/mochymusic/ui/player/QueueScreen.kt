@@ -152,6 +152,10 @@ fun QueueScreen(
     val (sonoraHistory) = com.mochyy.mochymusic.utils.rememberPreference(
         com.mochyy.mochymusic.constants.SonoraHistoryKey, defaultValue = false,
     )
+    val (queueMotion) = com.mochyy.mochymusic.utils.rememberPreference(
+        com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true,
+    )
+    val instantQueue = sonoraQueue && (!queueMotion || !com.mochyy.mochymusic.ui.utils.AppMotion.enabled)
     val showHistory = !sonoraQueue || sonoraHistory
     val playerRows = remember(queueItems, currentIndex, showPlaying, showHistory) {
         buildQueueRows(queueItems, currentIndex, showPlaying, showHistory)
@@ -260,7 +264,7 @@ fun QueueScreen(
     val immersion by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (immersive) 1f else 0f,
         animationSpec = tween(
-            durationMillis = 420,
+            durationMillis = if (instantQueue) 0 else 420,
             easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.2f, 1f),
         ),
         label = "queueImmersion",
@@ -423,7 +427,7 @@ fun QueueScreen(
             ) { rowIndex, row ->
                 val growsFromCard = morph != null && rowIndex == nextRowIndex
                 // ReorderableItem owns the drag offset. Only animate placement of its neighbours.
-                val rowMotion = if (!sonoraQueue) Modifier.animateItem() else Modifier.animateItem(
+                val rowMotion = if (instantQueue) Modifier else if (!sonoraQueue) Modifier.animateItem() else Modifier.animateItem(
                     fadeInSpec = if (draggingSection != null) null else tween(200),
                     fadeOutSpec = null,
                     placementSpec = tween(
@@ -539,6 +543,7 @@ fun QueueScreen(
                         ) {
                             QueueSongRow(
                                 sonora = sonoraQueue,
+                                instant = instantQueue,
                                 selected = selecting && row.section.reorderable && uid in picked,
                                 highlightEnd = highlightEnd,
                                 item = row.item,
@@ -761,6 +766,7 @@ private fun QueueSectionHeader(
 @Composable
 private fun QueueSongRow(
     sonora: Boolean,
+    instant: Boolean,
     selected: Boolean,
     item: QueueItemData,
     dimmed: Boolean,
@@ -790,7 +796,7 @@ private fun QueueSongRow(
             .height(60.dp)
             .queuePick(item)
             .graphicsLayer {
-                val s = if (isDragging) 1.02f else 1f
+                val s = if (isDragging && !instant) 1.02f else 1f
                 scaleX = s
                 scaleY = s
             }
