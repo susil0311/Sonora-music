@@ -512,6 +512,7 @@ private fun sonoraItems(): List<SettingsItem> {
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraVolumeKey, true, R.string.sonora_volume, "SonoraVolumeKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraHandleKey, true, R.string.sonora_handle, "SonoraHandleKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraDeviceKey, true, R.string.sonora_device, "SonoraDeviceKey"),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraDisableBlendKey, false, R.string.sonora_disable_blend_effects, "Disable blend effects"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraReduceBlurKey, false, R.string.sonora_reduceblur, "SonoraReduceBlurKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraHistoryKey, false, R.string.sonora_history, "SonoraQueueHistory"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraLyricsKey, true, R.string.sonora_lyrics, "SonoraLyrics"),

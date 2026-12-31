@@ -100,6 +100,8 @@ fun PlayerProgressSlider(
     horizontalPadding: androidx.compose.ui.unit.Dp = PlayerHorizontalPadding,
     onQuality: (() -> Unit)? = null,
     sonora: Boolean = false,
+    railInk: Color? = null,
+    timeInk: Color? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
@@ -277,6 +279,7 @@ fun PlayerProgressSlider(
                 if (originalTrack) {
                     val upgrade by playerConnection.qualityUpgrade.collectAsState()
                     SonoraSeekTrack(
+                        ink = railInk,
                         fraction = { fill.fraction },
                         expansion = { expand.value },
                         loading = buffering || upgrade != null,
@@ -308,7 +311,7 @@ fun PlayerProgressSlider(
         )
     }
 
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().offset(y = if (sonora) (-9).dp else 0.dp), contentAlignment = Alignment.Center) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().offset(y = if (sonora) (-9).dp else 0.dp).sonoraDodge(if (failureLabel == null) timeInk else null), contentAlignment = Alignment.Center) {
         if (onQuality != null && failureLabel == null && !showLoading) SonoraQuality(onQuality)
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -582,6 +585,7 @@ private const val SonoraMinWaitMs = 600L
 
 @Composable
 private fun SonoraSeekTrack(
+    ink: Color?,
     fraction: () -> Float,
     expansion: () -> Float,
     loading: Boolean,
@@ -611,7 +615,7 @@ private fun SonoraSeekTrack(
         animationSpec = if (animate) loopTween(SonoraMorphMs) else androidx.compose.animation.core.snap(),
         label = "sonoraSeekFill",
     )
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(12.dp)) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(12.dp).sonoraDodge(ink)) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(12.dp)) {
             val thickness = (7.dp.toPx() + 5.dp.toPx() * expansion().coerceIn(0f, 1f))
             val y = (size.height - thickness) / 2f
@@ -619,11 +623,11 @@ private fun SonoraSeekTrack(
             val width = size.width * fraction().coerceIn(0f, 1f) * fill.value
             val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
             drawRoundRect(
-                Color.White.copy(alpha = .26f), androidx.compose.ui.geometry.Offset(0f, y),
+                Color.White.copy(alpha = if (ink == null) .26f else .60f), androidx.compose.ui.geometry.Offset(0f, y),
                 androidx.compose.ui.geometry.Size(size.width, thickness), radius,
             )
             if (width > 0f) drawRoundRect(
-                Color.White.copy(alpha = .92f),
+                Color.White.copy(alpha = if (ink == null) .92f else 1f),
                 androidx.compose.ui.geometry.Offset(if (rtl) size.width - width else 0f, y),
                 androidx.compose.ui.geometry.Size(width, thickness), radius,
             )

@@ -88,6 +88,8 @@ import com.mochyy.mochymusic.ui.motion.MotionGroup
 import com.mochyy.mochymusic.ui.motion.curved
 import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.player.rememberBottomBarRide
+import com.mochyy.mochymusic.ui.player.sonoraAdd
+import com.mochyy.mochymusic.ui.player.sonoraDodge
 import com.mochyy.mochymusic.ui.player.ridesUp
 import com.mochyy.mochymusic.ui.player.PlayerPage
 import com.mochyy.mochymusic.ui.player.PlayerPageTransition
@@ -161,6 +163,8 @@ internal fun FlagshipBottomBar(
     showVolume: Boolean = true,
     showDevice: Boolean = true,
     showTogether: Boolean = true,
+    railInk: Color? = null,
+    buttonInk: Color? = null,
     onTogether: () -> Unit = {},
 ) {
     if (LocalPlayerConnection.current == null) return
@@ -182,7 +186,7 @@ internal fun FlagshipBottomBar(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (showVolume) {
-                AppleVolume(listening = !preview && ride.awake, height = SonoraVolumeHeight, sonora = true)
+                AppleVolume(listening = !preview && ride.awake, height = SonoraVolumeHeight, sonora = true, ink = railInk)
                 Spacer(Modifier.height(SonoraVolumeGap))
             }
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -199,27 +203,27 @@ internal fun FlagshipBottomBar(
                 ) {
                     SonoraButton(
                         R.drawable.sonora_lyrics_quote, R.string.ps_action_lyrics,
-                        iconSize = 26.dp, selected = pages?.page == PlayerPage.LYRICS,
+                        ink = buttonInk, iconSize = 26.dp, selected = pages?.page == PlayerPage.LYRICS,
                     ) { onAction(PlayerMenuAction.LYRICS) }
                     Row(
                         Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SonoraButton(R.drawable.sonora_airplay, R.string.flagship_output_change, segment, 19.5.dp) { onAction(PlayerMenuAction.OUTPUT) }
+                        SonoraButton(R.drawable.sonora_airplay, R.string.flagship_output_change, segment, 19.5.dp, ink = buttonInk) { onAction(PlayerMenuAction.OUTPUT) }
                         if (showTogether) {
                             Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(alpha = 0.24f)))
-                            SonoraButton(R.drawable.sonora_person, R.string.social_listen_together, segment, 22.dp, action = onTogether)
+                            SonoraButton(R.drawable.sonora_person, R.string.social_listen_together, segment, 22.dp, ink = buttonInk, action = onTogether)
                         }
                     }
                     SonoraButton(
                         R.drawable.sonora_queue,
                         R.string.ps_action_queue,
-                        iconSize = 26.dp, selected = pages?.page == PlayerPage.QUEUE,
+                        ink = buttonInk, iconSize = 26.dp, selected = pages?.page == PlayerPage.QUEUE,
                         badge = badge, autoplay = infinite,
                     ) { onAction(PlayerMenuAction.QUEUE) }
                 }
             }
-            if (showDevice) OutputPill(onClick = { onAction(PlayerMenuAction.OUTPUT) }, labelOnly = true)
+            if (showDevice) OutputPill(onClick = { onAction(PlayerMenuAction.OUTPUT) }, labelOnly = true, modifier = Modifier.sonoraAdd(buttonInk != null, 0.85f))
         }
         return
     }
@@ -253,7 +257,7 @@ internal fun FlagshipBottomBar(
 
 // the volume the way the iphone does it: a thin line that swells under the finger, stretches past its ends and springs back
 @Composable
-private fun AppleVolume(listening: Boolean, height: Dp = VolumeRowHeight, sonora: Boolean = false) {
+private fun AppleVolume(listening: Boolean, height: Dp = VolumeRowHeight, sonora: Boolean = false, ink: Color? = null) {
     val volume = rememberMusicVolume(listening)
     val scope = rememberCoroutineScope()
     // read while drawing only, so a drag redraws the line at the screen's own rate and recomposes nothing
@@ -331,6 +335,7 @@ private fun AppleVolume(listening: Boolean, height: Dp = VolumeRowHeight, sonora
                     true
                 }
             }
+            .sonoraDodge(ink)
             .drawWithCache {
                 val iconPx = SpeakerHeight.toPx()
                 val quietPx = QuietSpeakerWidth * iconPx
@@ -352,11 +357,11 @@ private fun AppleVolume(listening: Boolean, height: Dp = VolumeRowHeight, sonora
             val thickness = (thin.toPx() + (thick.toPx() - thin.toPx()) * h) * (1f - 0.18f * pull)
                     val radius = CornerRadius(thickness / 2f)
                     val top = cy - thickness / 2f
-                    drawRoundRect(Color.White.copy(alpha = if (sonora) .24f else 0.32f + 0.08f * h), Offset(left, top), Size(right - left, thickness), radius)
+                    drawRoundRect(Color.White.copy(alpha = if (ink != null) .60f else if (sonora) .24f else 0.32f + 0.08f * h), Offset(left, top), Size(right - left, thickness), radius)
                     val level = if (volume.isDragging) volume.shown else line.value
                     val filled = (right - left) * level.coerceIn(0f, 1f)
                     if (filled > 0.5f) {
-                        drawRoundRect(if (sonora) Color.White.copy(alpha = .78f) else Color.White, Offset(left, top), Size(filled.coerceAtLeast(thickness), thickness), radius)
+                        drawRoundRect(if (sonora && ink == null) Color.White.copy(alpha = .78f) else Color.White, Offset(left, top), Size(filled.coerceAtLeast(thickness), thickness), radius)
                     }
                     val alpha = 0.6f + 0.4f * h.coerceAtMost(1f)
                     drawQuietSpeaker(
@@ -386,11 +391,12 @@ private fun SonoraButton(
     selected: Boolean = false,
     badge: ImageVector? = null,
     autoplay: Boolean = false,
+    ink: Color? = null,
     action: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     Box(
-        Modifier.size(width, SonoraActionHeight).pressShrink(source).clip(RoundedCornerShape(50))
+        Modifier.size(width, SonoraActionHeight).sonoraDodge(if (selected) null else ink).pressShrink(source).clip(RoundedCornerShape(50))
             .clickable(source, null, onClick = action),
         contentAlignment = Alignment.Center,
     ) {
@@ -434,7 +440,7 @@ private fun OutputPill(onClick: () -> Unit, modifier: Modifier = Modifier, label
         else -> stringResource(active.kind.labelRes())
     }
     if (labelOnly) {
-        Box(Modifier.height(SonoraDeviceHeight).padding(top = 18.dp).clickable(onClick = onClick), contentAlignment = Alignment.TopCenter) {
+        Box(modifier.height(SonoraDeviceHeight).padding(top = 18.dp).clickable(onClick = onClick), contentAlignment = Alignment.TopCenter) {
             Text(label, fontSize = 12.sp, color = Color.White.copy(alpha = 0.72f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

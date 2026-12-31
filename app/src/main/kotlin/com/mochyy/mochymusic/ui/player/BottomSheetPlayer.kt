@@ -414,6 +414,7 @@ private fun PlayerSheet(
     val (sonoraHandle) = rememberPreference(com.mochyy.mochymusic.constants.SonoraHandleKey, defaultValue = true)
     val (sonoraDevice) = rememberPreference(com.mochyy.mochymusic.constants.SonoraDeviceKey, defaultValue = true)
     val (sonoraRemaining) = rememberPreference(com.mochyy.mochymusic.constants.SonoraRemainingKey, defaultValue = true)
+    val (disableSonoraBlend) = rememberPreference(com.mochyy.mochymusic.constants.SonoraDisableBlendKey, defaultValue = false)
     val (sonoraReduceBlur) = rememberPreference(com.mochyy.mochymusic.constants.SonoraReduceBlurKey, defaultValue = false)
     val (sonoraPortrait) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPortraitKey, defaultValue = false)
     val (sonoraOrigin) = rememberPreference(com.mochyy.mochymusic.constants.SonoraOriginKey, defaultValue = true)
@@ -798,6 +799,10 @@ private fun PlayerSheet(
         val screenWidth = maxWidth
         val screenHeight = maxHeight
         val discoveryPortrait = sonoraLayout && !landscapeFlagship
+        val blendControls = discoveryPortrait && !disableSonoraBlend && !studioEngaged && !seeVideo && !videoShowing
+        val softened = sonoraTheme != com.mochyy.mochymusic.constants.SonoraTheme.SIMPLE
+        val railInk = if (!blendControls) null else if (softened) Color(0xFFA8A8A8) else Color(0xFFB0B0B0)
+        val buttonInk = if (!blendControls) null else if (softened) Color(0xFFA2A2A2) else Color(0xFFAAAAAA)
         val squareSleeve = discoveryPortrait && !sonoraFullBleed && !studioEngaged
         val sleeveTop = statusBarTopInset + SonoraHeaderTop
         var deckHeight by remember(screenHeight, screenWidth) { mutableStateOf(0.dp) }
@@ -1622,6 +1627,8 @@ private fun PlayerSheet(
                         if (sonoraLayout && selected == transition.page) transition.close() else onMenuAction(action)
                     },
                     sonora = sonoraLayout,
+                    railInk = railInk,
+                    buttonInk = buttonInk,
                     showVolume = sonoraVolume,
                     showDevice = sonoraDevice,
                     showTogether = sonoraTogether,
@@ -1702,6 +1709,7 @@ private fun PlayerSheet(
                     Box(
                         modifier = Modifier
                             .then(if (squareSleeve && deckHeight > 0.dp) Modifier.offset(y = -groupOffset) else Modifier)
+                            .sonoraAdd(blendControls, 0.85f)
                             .studioAnchor(studioAnchors) { it.songInfo }
                             .studioMiddleLayer(studioParts) { it.songInfo }
                             .graphicsLayer {
@@ -1934,6 +1942,8 @@ private fun PlayerSheet(
                             com.mochyy.mochymusic.ui.utils.OwnScope {
                             PlayerProgressSlider(
                                     sonora = sonoraLayout,
+                                railInk = railInk,
+                                timeInk = buttonInk,
                                 onQuality = if (audioDisplay == PlayerAudioDisplay.TIMELINE && !studioEngaged) ({ showStreamInfo = true }) else null,
                                 remainingOverride = if (sonoraLayout) sonoraRemaining else null,
                                 horizontalPadding = if (sonoraLayout) SonoraGutter else PlayerHorizontalPadding,
@@ -1956,6 +1966,7 @@ private fun PlayerSheet(
                         val follow = (layoutTweaks.controlsOffset() + layoutTweaks.cardGrowth()) / 2f
                         androidx.compose.ui.unit.IntOffset(0, (-buttonsLift.toPx() - follow).roundToInt())
                     }
+                    .sonoraAdd(blendControls)
                     .studioAnchor(studioAnchors) { it.transport }
                     .studioTransportLayer(studioParts)
                     .studioPiece(studioPieces, StudioPieces.TRANSPORT)
@@ -2013,7 +2024,7 @@ private fun PlayerSheet(
                         .padding(top = statusBarTopInset + if (sonoraHandle) 18.dp else 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (sonoraOrigin) SonoraOrigin(Modifier) { transition.open(PlayerPage.QUEUE) }
+                    if (sonoraOrigin) SonoraOrigin(Modifier.sonoraAdd(blendControls)) { transition.open(PlayerPage.QUEUE) }
                     if (audioDisplay == PlayerAudioDisplay.HEADER) SonoraStreamStats { showStreamInfo = true }
                 }
             }
