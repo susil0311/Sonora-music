@@ -26,6 +26,10 @@ fun releaseSecret(name: String): String? = localProperties.getProperty(name) ?: 
 val releaseKeystore = file("keystore/release.keystore")
 val hasReleaseSigning = releaseKeystore.exists() && listOf("STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD").all { releaseSecret(it) != null }
 
+val sonoraAssets = project(":modules:pack").layout.buildDirectory.dir("generated/sonoraAssets")
+tasks.matching { it.name == "preBuild" || (it.name.startsWith("merge") && it.name.endsWith("Assets")) }
+    .configureEach { dependsOn(":modules:pack:prepareSonoraProviders") }
+
 extensions.configure<ApplicationExtension> {
     namespace = "com.mochyy.mochymusic"
     compileSdk = 37
@@ -210,6 +214,7 @@ extensions.configure<ApplicationExtension> {
     }
 
     sourceSets {
+        getByName("main").assets.srcDir(sonoraAssets)
         getByName("fdroid") {
             java.directories.add("src/foss/kotlin")
             res.directories.add("src/foss/res")

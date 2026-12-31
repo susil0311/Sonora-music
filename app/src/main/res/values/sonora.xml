@@ -35,4 +35,7 @@
     <string name="sonora_signed_by">Signed by %1$s</string>
     <string name="sonora_collaborators">Collaborators</string>
     <string name="sonora_invite">Invite</string>
+    <string name="sonora_youtube_banner">Bring your YouTube playlists to Sonora</string>
+    <string name="sonora_youtube_sync">Sign in to keep your playlists in sync.</string>
+    <string name="sonora_google_sign_in">Sign in with Google</string>
 </resources>

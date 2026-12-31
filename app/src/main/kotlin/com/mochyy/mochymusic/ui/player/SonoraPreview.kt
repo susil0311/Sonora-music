@@ -209,7 +209,7 @@ internal fun SonoraQuality(open: () -> Unit) {
     val id = metadata?.id ?: return
     key(id) {
         val facts by remember(connection, id) { connection.streamFacts(id) }.collectAsState(initial = null)
-        val codec = facts?.codec ?: return@key
+        val codec = facts?.codec
         if (codec == "FLAC" || codec == "ALAC") {
             Row(Modifier.clickable(onClick = open), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.foundation.Canvas(Modifier.size(16.dp, 10.dp)) {
@@ -224,11 +224,10 @@ internal fun SonoraQuality(open: () -> Unit) {
                 Spacer(Modifier.width(4.dp))
                 Text("Lossless", color = Color.White, fontSize = 12.sp, maxLines = 1)
             }
-            return@key
+        } else if (!codec.isNullOrBlank()) {
+            Text(codec, color = Color.White.copy(alpha = .9f), fontSize = 12.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 88.dp).clickable(onClick = open))
         }
-        val label = codec
-        Text(label, color = Color.White.copy(alpha = .9f), fontSize = 12.sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 88.dp).clickable(onClick = open))
     }
 }

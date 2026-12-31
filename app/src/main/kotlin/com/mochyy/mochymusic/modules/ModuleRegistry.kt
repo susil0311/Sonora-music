@@ -47,7 +47,6 @@ import com.mochyy.mochymusic.modules.local.LocalModule
 import com.mochyy.mochymusic.modules.pack.InstalledPackInfo
 import com.mochyy.mochymusic.modules.pack.MochyPackManager
 import com.mochyy.mochymusic.modules.pack.PackCheckOutcome
-import com.mochyy.mochymusic.modules.pack.PreinstalledPacks
 import com.mochyy.mochymusic.modules.pack.PreparedPack
 import com.mochyy.mochymusic.modules.pack.sandbox.PackSandbox
 import com.mochyy.mochymusic.modules.security.ModuleNetworkAccess
@@ -262,7 +261,10 @@ class ModuleRegistry @Inject constructor(
     /** installed .mochypck binary packs shown in modules settings */
     val installedPacks: StateFlow<List<InstalledPackInfo>> = _installedPacks.asStateFlow()
 
-    // the first load and the preinstalled pack, done in the background as mochy starts
+    @Volatile private var coreIds = emptySet<String>()
+    @Volatile private var coreGrant: ModuleOrigin.Pack? = null
+
+    // Load the built-in services before publishing routes, including on first launch.
     private val startup: Job
 
     init {
@@ -280,12 +282,10 @@ class ModuleRegistry @Inject constructor(
         // lyrics modules have to be in the lyrics sources before the first song asks for lyrics
         startup = scope.launch {
             refresh()
-            // after the first load, so its tidy-up can't sweep away the folder the install is writing
-            preinstall()
             firstGraph()
             // Only the singleton's initial load schedules these jobs. Opening settings also calls refresh().
             for (entry in entries.value) {
-                val pack = entry.origin as? ModuleOrigin.Pack ?: continue
+                val pack = grantIdentity(entry.origin, entry.id) ?: continue
                 val provider = entry.module as? BridgedModule ?: continue
                 if (!entry.active || !provider.supportsLibExpose) continue
                 val grants = PlaylistGrants(context, pack, entry.id)
@@ -320,15 +320,10 @@ class ModuleRegistry @Inject constructor(
             .onFailure { Timber.w(it, "Couldn't build the first app graph") }
     }
 
-    // mochy essentials comes inside the app, so it goes in on the first start without anyone picking it
-    private fun preinstall() {
-        runCatching {
-            val prepared = PreinstalledPacks.due(context, prefs) ?: return
-            if (installPack(prepared) != null) PreinstalledPacks.markChecked(context, prefs) else prepared.stagedFile.delete()
-        }.onFailure { Timber.w(it, "Couldn't put the preinstalled pack in") }
-    }
+    // Existing playlist permissions remain bound to the original provider and code hash.
+    private fun grantIdentity(origin: ModuleOrigin, id: String): ModuleOrigin.Pack? =
+        if (origin == ModuleOrigin.BuiltIn && id in coreIds) coreGrant else origin as? ModuleOrigin.Pack
 
-    /** waits until the pack that comes with mochy is in, so a first start or an update doesn't ask for a pack it already has */
     suspend fun awaitStartup() = startup.join()
 
     fun module(id: String): MochyModule? = modules.firstOrNull { it.first.info.id == id }?.first
@@ -340,7 +335,7 @@ class ModuleRegistry @Inject constructor(
 
     fun all(): List<MochyModule> = modules.map { it.first }
 
-    fun isEnabled(id: String): Boolean = prefs.getBoolean("enabled_$id", id == SourceModules.YouTubeId)
+    fun isEnabled(id: String): Boolean = prefs.getBoolean("enabled_$id", id == SourceModules.YouTubeId || id in coreIds)
 
     fun hasAcknowledgedScriptWarning(id: String): Boolean = prefs.getBoolean("script_warn_ack_$id", false)
 
@@ -655,6 +650,8 @@ class ModuleRegistry @Inject constructor(
 
     // a community provider can't share an id with a module from anywhere else, only with an older copy of its own pack
     private fun takenIdIn(prepared: PreparedPack): String? {
+        if (prepared.index.packId == coreGrant?.packId) return prepared.index.packId
+        prepared.index.providers.firstOrNull { it.id in coreIds }?.let { return it.id }
         if (prepared.official) return null
         val packId = prepared.index.packId
         return prepared.index.providers.map { it.id }.firstOrNull { id ->
@@ -764,6 +761,7 @@ class ModuleRegistry @Inject constructor(
         }
         if (base != null && !ModuleUrlGuard.isSafeRemoteUrl(base, reach = reach)) return null
         val newId = if (base != null) WebModuleManifest.idFor(base, manifest) else LocalModule.idFor(manifest)
+        if (newId in coreIds) return null
         if (expectedId != null && newId != expectedId) return null
         val current = module(newId)
         if (expectedId != null && current == null) return null
@@ -820,7 +818,7 @@ class ModuleRegistry @Inject constructor(
             context, key, apk,
             expectedId = if (ready.unverified) key else expectedId,
             approvedHash = ready.approvedHash,
-            allowId = { !ready.unverified || mayTakeUnverified(it) },
+            allowId = { it !in coreIds && (!ready.unverified || mayTakeUnverified(it)) },
         ) ?: return null
         val id = installed.module.info.id
         if (!installed.verified && (!ready.unverified || !UnverifiedCode.active() || installed.module.signIn != null ||
@@ -1108,6 +1106,10 @@ class ModuleRegistry @Inject constructor(
     // ---- loading --------------------------------------------------------------------------------
 
     private fun load(): List<Pair<MochyModule, ModuleOrigin>> {
+        val core = MochyPackManager.loadSonora(context, prefs)
+        val services = core?.providers.orEmpty().map { it.module to ModuleOrigin.BuiltIn }
+        coreIds = services.map { it.first.info.id }.toSet()
+        coreGrant = core?.info?.let { ModuleOrigin.Pack(it.packId, it.name, it.packSha256, official = true) }
         val builtIn = listOf<MochyModule>(MonochromeModule(), JioSaavnModule()).map { it to ModuleOrigin.BuiltIn }
         val apps = discover()
         val savedCode = savedCodeModules()
@@ -1152,7 +1154,7 @@ class ModuleRegistry @Inject constructor(
         // a module app, code zip, or official .mochypck replaces a built-in module with its id
         val replacing = (apps + code + officialProviders).map { it.first.info.id }.toSet()
         migrateMonochromeSwitch()
-        return (builtIn.filter { it.first.info.id !in replacing } + officialProviders + apps + code + web + local + community + scripts)
+        return (services + builtIn.filter { it.first.info.id !in replacing } + officialProviders + apps + code + web + local + community + scripts)
             .distinctBy { it.first.info.id }
             .onEach { (module, origin) ->
                 module.attach(hostFor(module, origin))
@@ -1183,11 +1185,12 @@ class ModuleRegistry @Inject constructor(
 
     private fun hostFor(module: MochyModule, origin: ModuleOrigin) = object : ModuleHost, LibExpose.Host {
         override fun playlists(request: String): String {
-            if (origin !is ModuleOrigin.Pack || module !is BridgedModule || !module.supportsLibExpose) {
+            val identity = grantIdentity(origin, module.info.id) ?: return LibExpose.UNAVAILABLE
+            if (module !is BridgedModule || !module.supportsLibExpose) {
                 return LibExpose.UNAVAILABLE
             }
             // Never resolve a provider by a name supplied in an RPC.
-            return PlaylistGrants(context, origin, id).request(library, request) {
+            return PlaylistGrants(context, identity, id).request(library, request) {
                 isEnabled(id) && loaded?.any { it.first === module && it.second == origin } == true
             }
         }
@@ -1196,7 +1199,7 @@ class ModuleRegistry @Inject constructor(
         private val safeId = ModuleSanitizer.safeSegment(id)
         private val domain = "module:$safeId"
         // only packs signed with mochy's key are trusted like mochy's own modules; a community pack gets every guard a zip gets
-        private val official = origin is ModuleOrigin.Pack && origin.official
+        private val official = grantIdentity(origin, id)?.official == true
         private val builtIn = id in BuiltInIds || official
         private val script = origin is ModuleOrigin.Code && origin.unverified
         private fun accessible() = !script || (UnverifiedCode.active() && isEnabled(id) &&

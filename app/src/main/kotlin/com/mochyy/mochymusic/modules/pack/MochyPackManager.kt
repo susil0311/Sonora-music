@@ -115,26 +115,15 @@ internal object MochyPackManager {
         uri: Uri,
         fileName: String,
         installedPackIds: Set<String>,
-    ): PackCheckOutcome = check(context, fileName, installedPackIds, preinstalled = false) { context.contentResolver.openInputStream(uri) }
-
-    /** the same checks for a pack inside mochy's own apk, which is trusted like mochy's own code whatever key signed it */
-    fun checkPreinstalled(context: Context, assetPath: String, installedPackIds: Set<String>): PackCheckOutcome =
-        check(context, assetPath.substringAfterLast('/'), installedPackIds, preinstalled = true) { context.assets.open(assetPath) }
+    ): PackCheckOutcome = check(context, fileName, installedPackIds) { context.contentResolver.openInputStream(uri) }
 
     private fun check(
         context: Context,
         fileName: String,
         installedPackIds: Set<String>,
-        preinstalled: Boolean,
         open: () -> InputStream?,
     ): PackCheckOutcome {
-        // a folder of its own for the preinstalled one, and one per check by hand, so several packs picked at once each keep their file until added
-        val stageDir = if (preinstalled) {
-            File(context.cacheDir, "pack_preinstall").apply {
-                deleteRecursively()
-                mkdirs()
-            }
-        } else {
+        val stageDir = run {
             val root = File(context.cacheDir, "pack_check").apply { mkdirs() }
             // checks nobody added or cancelled are cleared once they're an hour old
             val stale = System.currentTimeMillis() - 60 * 60 * 1000L
@@ -178,8 +167,7 @@ internal object MochyPackManager {
             val extracted = MochyPackReader.extractPayload(stagedFile, verified.header, tempDir)
             val apk = extracted[verified.index.codePath]
             if (apk != null && apk.isFile) {
-                // the apk's own signature already covers a pack inside it, and debug builds aren't signed with the release key
-                official = preinstalled || CodeModules.signedLikeMochy(context, apk)
+                official = CodeModules.signedLikeMochy(context, apk)
                 signerSha256 = CodeModules.signerFingerprints(context, apk).singleOrNull()
                 if (!official) domains = declaredDomains(apk)
                 dexCount = dexEntries(apk).size
@@ -220,7 +208,7 @@ internal object MochyPackManager {
                 stagedFile = stagedFile,
                 alreadyInstalled = verified.index.packId in installedPackIds,
                 bundled = bundled,
-                preinstalled = preinstalled,
+                preinstalled = false,
             ),
         )
     }
@@ -378,8 +366,70 @@ internal object MochyPackManager {
             if (!info.official && (info.signerSha256 == null ||
                     CodeModules.signerFingerprints(context, apk).singleOrNull() != info.signerSha256)) return null
         }
+        openProviders(context, info, index, dir, parts[0], apk)
+    }.onFailure {
+        Timber.tag(Tag).w(it, "Couldn't load pack %s", info.packId)
+    }.getOrNull()
+
+    // Only the two assets generated at build time can supply the built-in catalog.
+    // No URI, downloaded code, or installed-pack preferences participate in this path.
+    fun loadSonora(context: Context, prefs: SharedPreferences): LoadedPack? = runCatching {
+        val inspected = context.assets.open("sonora/providers.idx").use { MochyPackReader.inspect(it) }
+        check(inspected is PackInspectResult.Valid && inspected.header.moduleApiVersion == MODULE_API_VERSION)
+        val index = inspected.index
+        val expected = index.files.single { it.path == index.codePath }.sha256
+        check(expected.matches(Regex("[a-fA-F0-9]{64}")))
+        val sourceHash = context.assets.open("sonora/source.sha256").bufferedReader().use { it.readText().trim() }
+        val root = File(context.codeCacheDir, "sonora_services")
+        val dir = File(root, expected)
+        check(dir.isDirectory || dir.mkdirs())
+        val apk = File(dir, "providers.apk")
+        if (!apk.isFile || !sha256File(apk).equals(expected, true)) {
+            val tmp = File.createTempFile("providers", ".tmp", dir)
+            try {
+                tmp.outputStream().use { out ->
+                    check(tmp.setReadOnly())
+                    context.assets.open("sonora/providers.bin").use { it.copyTo(out) }
+                }
+                check(sha256File(tmp).equals(expected, true))
+                check(tmp.renameTo(apk))
+            } finally {
+                tmp.delete()
+            }
+        }
+        check(apk.setReadOnly())
+        // Retain provider IDs and the original grant identity across upgrades.
+        val info = InstalledPackInfo(
+            packId = index.packId, name = "Sonora", version = index.version,
+            author = index.author, description = index.description, packSha256 = sourceHash,
+            signerSha256 = null, official = true, folder = "", fileName = "",
+            capabilities = index.capabilities, providerIds = index.providers.map { it.id },
+            installedAt = 0L, iconPath = null,
+        )
+        val core = checkNotNull(openProviders(context, info, index, dir, "sonora", apk))
+        check(core.providers.isNotEmpty())
+        if (core.providers.size != index.providers.size) {
+            Timber.tag(Tag).w("Some Sonora services failed to load, retaining the old copy")
+            return@runCatching core
+        }
+        // Retire only the old bundled copy. Never sign out or clear the providers' data.
+        val old = savedPacks(prefs)
+        val retained = old.filterNot { it.packId == info.packId && it.preinstalled && it.official }
+        if (old.size != retained.size) prefs.edit {
+            putString(PacksKey, encodePacks(retained))
+            remove("pack_trust_${info.packId}")
+            remove("preinstalled_checked_for")
+        }
+        root.listFiles()?.filter { it != dir }?.forEach { it.deleteRecursively() }
+        core
+    }.onFailure { Timber.tag(Tag).e(it, "Could not start Sonora services") }.getOrNull()
+
+    private fun openProviders(
+        context: Context, info: InstalledPackInfo, index: MochyPackIndex,
+        dir: File, safePack: String, apk: File,
+    ): LoadedPack? = runCatching {
         val bridges: () -> ModuleBridge = when {
-            info.official -> inProcessBridges(context, dir, parts[0], apk)
+            info.official -> inProcessBridges(context, dir, safePack, apk)
             // community code never runs in mochy's own process, where it could read every file and key mochy has
             !PackSandbox.isSupported || index.nativeAbis.isNotEmpty() -> return null
             else -> sandboxBridges(context, "${info.packId}@${info.packSha256}", apk)

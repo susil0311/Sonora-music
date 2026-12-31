@@ -15,6 +15,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
+import com.mochyy.mochymusic.ui.screens.settings.importsync.rememberYouTubeSignedIn
+import com.mochyy.mochymusic.ui.screens.settings.importsync.showYouTubeSignInSheet
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -726,6 +731,7 @@ fun HomeScreen(
 
     val isLoading: Boolean by viewModel.isLoading.collectAsStateWithLifecycle()
     val isLoadingMore by viewModel.isLoadingMore.collectAsStateWithLifecycle()
+    val youtubeSignedIn = rememberYouTubeSignedIn()
     val catalogAvailable by com.mochyy.mochymusic.backend.CatalogBackend.isAvailable.collectAsState()
     // keeplistening stays null until the first local load lands, and right after a launch home shows its bones through the intro and reveals its content after
     val launchHold = rememberLaunchHold()
@@ -1486,6 +1492,12 @@ fun HomeScreen(
                     }
                 }
 
+                if (!launchHold && catalogAvailable && !youtubeSignedIn) {
+                    item(key = "sonora_youtube_sign_in", contentType = "sign_in") {
+                        SonoraPlaylistBanner()
+                    }
+                }
+
                 if (!launchHold && !catalogAvailable && activeHomeServiceName == null) {
                     item(key = "byos_offline_banner", contentType = "byos_banner") {
                         ByosOfflineBanner(
@@ -2049,5 +2061,47 @@ fun HomeScreen(
 
         }
     }
+    }
+}
+
+@Composable
+private fun SonoraPlaylistBanner() {
+    val overlay = LocalZoomOutOverlayState.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) .98f else 1f, spring(stiffness = 900f), label = "playlistSignIn",
+    )
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = HomeContentInset, vertical = 8.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(colors.surfaceContainerHigh, colors.surfaceContainerLow)))
+            .border(1.dp, colors.outlineVariant.copy(alpha = .55f), shape)
+            .clickable(
+                interactionSource = interaction, indication = null,
+                role = androidx.compose.ui.semantics.Role.Button,
+                onClickLabel = stringResource(R.string.sonora_google_sign_in),
+            ) { overlay.showYouTubeSignInSheet() }
+            .padding(16.dp),
+    ) {
+        Text(stringResource(R.string.sonora_youtube_banner), color = colors.onSurface,
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(R.string.sonora_youtube_sync), color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.background(Color.White, CircleShape).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.foundation.Image(painterResource(R.drawable.sonora_google_g), null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.sonora_google_sign_in), color = Color.Black,
+                fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }

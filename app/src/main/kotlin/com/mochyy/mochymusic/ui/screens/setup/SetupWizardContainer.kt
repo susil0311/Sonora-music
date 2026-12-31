@@ -42,8 +42,6 @@ private const val SheetAfterIntroMillis = 120L
 fun SetupWizardContainer(
     isVisible: Boolean,
     isStacked: Boolean = false,
-    modulePackOnly: Boolean = false,
-    onModulePackDone: () -> Unit = {},
     onSetupCompleted: (String, Uri?) -> Unit,
     content: @Composable () -> Unit
 ) {
@@ -123,8 +121,6 @@ fun SetupWizardContainer(
                     }
             ) {
                 SetupWizardScreen(
-                    modulePackOnly = modulePackOnly,
-                    onModulePackDone = onModulePackDone,
                     onComplete = onSetupCompleted,
                     onDrag = { delta ->
                         val resistance = 1f - (dragOffsetY / 2000f).coerceIn(0f, 0.8f)
