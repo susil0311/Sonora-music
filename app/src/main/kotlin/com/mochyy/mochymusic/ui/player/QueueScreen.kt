@@ -316,7 +316,9 @@ fun QueueScreen(
                     .clip(RoundedCornerShape(10.dp))
                     // With the controls hidden, the first tap brings them back; the next closes.
                     .clickable { if (immersive) immersive = false else onClose() },
-            )
+            ) {
+                if (original && !instantQueue) NowPlayingIndicator()
+            }
             if (headerContent != null) {
                 headerContent()
             } else {
@@ -404,21 +406,24 @@ fun QueueScreen(
                     layout(placeable.width, placeable.height + inset) { placeable.place(0, 0) }
                 }
                 .nestedScroll(scrollWatcher)
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithCache {
-                    val top = (ListTopFade.toPx() / size.height).coerceIn(0f, 0.5f)
-                    val bottom = 1f - ((if (sonoraQueue) 28.dp else ListBottomFade).toPx() / size.height).coerceIn(0f, 0.5f)
-                    val fade = Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        top to Color.Black,
-                        bottom to Color.Black,
-                        1f to Color.Transparent,
-                    )
-                    onDrawWithContent {
-                        drawContent()
-                        drawRect(brush = fade, blendMode = BlendMode.DstIn)
-                    }
-                },
+                .then(
+                    if (sonoraQueue && (draggingSection != null || instantQueue)) Modifier
+                    else Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithCache {
+                            val top = (ListTopFade.toPx() / size.height.coerceAtLeast(1f)).coerceIn(0f, 0.5f)
+                            val bottom = 1f - ((if (sonoraQueue) 28.dp else ListBottomFade).toPx() / size.height.coerceAtLeast(1f)).coerceIn(0f, 0.5f)
+                            val fade = Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                top to Color.Black,
+                                bottom to Color.Black,
+                                1f to Color.Transparent,
+                            )
+                            onDrawWithContent {
+                                drawContent()
+                                drawRect(brush = fade, blendMode = BlendMode.DstIn)
+                            }
+                        }
+                ),
         ) {
             itemsIndexed(
                 items = rows,
@@ -787,21 +792,29 @@ private fun QueueSongRow(
             .build()
     }
     val interactionSource = remember { MutableInteractionSource() }
+    val lift = if (sonora && !instant) androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (isDragging) 1f else 0f,
+        animationSpec = tween(160), label = "Queue drag lift",
+    ) else null
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start,
         modifier = Modifier
             .fillMaxWidth()
-            .height(60.dp)
+            .height(if (sonora && !nowPlaying) 56.dp else 60.dp)
             .queuePick(item)
             .graphicsLayer {
-                val s = if (isDragging && !instant) 1.02f else 1f
+                val s = if (sonora) 1f + .012f * (lift?.value ?: 0f) else if (isDragging) 1.02f else 1f
                 scaleX = s
                 scaleY = s
             }
             // Inset like the swipe slab, so the press highlight and the lifted row share its shape.
             .padding(start = RowHighlightInset, end = highlightEnd)
+            .then(if (lift == null) Modifier else Modifier.graphicsLayer {
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+                shadowElevation = 6.dp.toPx() * lift.value
+            })
             .then(
                 if (sonora && selected) {
                     val shape = RoundedCornerShape(14.dp)
@@ -813,7 +826,7 @@ private fun QueueSongRow(
             )
             .background(
                 when {
-                    isDragging -> Color.White.copy(alpha = if (sonora) .10f else .12f)
+                    isDragging -> Color.White.copy(alpha = if (sonora) .18f else .12f)
                     sonora && selected -> Color.White.copy(alpha = .13f)
                     nowPlaying -> Color.White.copy(alpha = if (sonora) 0.09f else 0.07f)
                     else -> Color.Transparent

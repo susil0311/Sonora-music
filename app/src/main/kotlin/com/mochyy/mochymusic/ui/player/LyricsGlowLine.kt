@@ -233,6 +233,7 @@ fun LyricsGlowLine(
     val wordMotion = motionStyle.risesWords
     val targetAlpha = if (sonoraTypography && syncedLine && state != LyricsLineState.ACTIVE) 0.60f else restingAlphaOf(state)
     val targetScale = when {
+        sonoraTypography && !sonoraMotion -> 1f
         !sonoraMotion -> restingScaleOf(state)
         state == LyricsLineState.ACTIVE || !syncedLine -> 1f
         else -> 0.98f
@@ -241,7 +242,7 @@ fun LyricsGlowLine(
     // each ease starts only when its target changes and stays a state float so draw can follow without recomposing the whole row
     val animSpec = if (sonoraMotion) {
         tween<Float>(durationMillis = 400, easing = SonoraLyricEasing)
-    } else tween<Float>(durationMillis = 600)
+    } else tween<Float>(durationMillis = if (sonoraTypography) 0 else 600)
     val alphaState = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(targetAlpha, animSpec)
     val scaleState = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(targetScale, animSpec)
     // how sung the line is: the wave's strength, and the plain copy's share while it soft-lights
@@ -251,7 +252,7 @@ fun LyricsGlowLine(
     )
 
     // Only lines without word timing move as a whole; word-synced ones rise word by word.
-    val wholeLineRise = wordMotion && entry.words.isNullOrEmpty()
+    val wholeLineRise = (!sonoraTypography || sonoraMotion) && wordMotion && entry.words.isNullOrEmpty()
     val dropState = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(
         target = if (state == LyricsLineState.ACTIVE || !wholeLineRise) 0f else 1f,
         spec = androidx.compose.animation.core.spring(
@@ -310,6 +311,7 @@ fun LyricsGlowLine(
     }
     val lineHeightSp = when {
         !sonoraTypography -> LyricsLineHeight.value
+        tamil -> if (syncedLine) 37f else 35f
         syncedLine -> 41f
         else -> 38f
     }

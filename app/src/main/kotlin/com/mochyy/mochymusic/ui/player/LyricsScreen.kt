@@ -335,7 +335,7 @@ fun LyricsScreen(
     val motionStyle = if (sonoraMotion) com.mochyy.mochymusic.constants.LyricsMotionStyle.LEGACY else mochyMotion
     val followEasing = if (sonoraMotion) SonoraLyricEasing
         else recenterEasingFor(motionStyle)
-    val cascade = !instantLyrics && motionStyle.risesWords
+    val cascade = !instantLyrics && (sonoraLyrics || motionStyle.risesWords)
 
     // opens already on the playing line since scrolling down to it fought the open transition, read once without subscribing or the whole page recomposed every line change
     val initialRow = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
@@ -383,10 +383,10 @@ fun LyricsScreen(
     }
 
     LaunchedEffect(followPlayback, listState, sonoraLyrics, unsynced) {
-        if (followPlayback || (sonoraLyrics && !unsynced)) return@LaunchedEffect
+        if (followPlayback || (sonoraLyrics && unsynced)) return@LaunchedEffect
         snapshotFlow { userScrollingState.value }.collectLatest { scrolling ->
             if (!scrolling) {
-                delay(IdleRecenterDelayMs)
+                delay(if (sonoraLyrics) 5_000L else IdleRecenterDelayMs)
                 followPlayback = true
             }
         }
@@ -452,6 +452,7 @@ fun LyricsScreen(
             return@collectLatest
         }
         val targetRow = rowOfLine[target]
+            val staggerNext = cascade && (!sonoraLyrics || (previousLine >= 0 && target == previousLine + 1))
         val travelMs = when {
             instantLyrics -> 0
                 !sonoraMotion -> RecenterDurationMs
@@ -502,7 +503,7 @@ fun LyricsScreen(
                 ) { value, _ ->
                     val consumed = scrollBy(value - previous)
                     previous += consumed
-                    if (cascade && consumed != 0f) {
+                    if (staggerNext && consumed != 0f) {
                         // rows below the active line hold back by what just scrolled, then catch up on their own
                         for (item in listState.layoutInfo.visibleItemsInfo) {
                             if (item.index > targetRow) stagger.holdBack(item.index, consumed)

@@ -403,7 +403,10 @@ private fun PlayerSheet(
     val sonoraLayout = sonoraPlayer && playerStyle == PlayerStyle.FLAGSHIP && !onTv
     val (sonoraAnimations) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true)
     val instantPages = sonoraLayout && (!sonoraAnimations || !com.mochyy.mochymusic.ui.utils.AppMotion.enabled)
-    androidx.compose.runtime.SideEffect { transition.instant = instantPages }
+    androidx.compose.runtime.SideEffect {
+        transition.instant = instantPages
+        transition.sonora = sonoraLayout
+    }
     val (sonoraFullBleed) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = true)
     val (sonoraPreview) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPreviewKey, defaultValue = true)
     val (sonoraVolume) = rememberPreference(com.mochyy.mochymusic.constants.SonoraVolumeKey, defaultValue = true)
@@ -935,6 +938,10 @@ private fun PlayerSheet(
 
         // a sideways swipe on the mini player slides the row of songs with it, the same as a swipe on the open player's cover
         val songCarousel = LocalSongCarousel.current
+        androidx.compose.runtime.SideEffect {
+            songCarousel?.sonora = sonoraLayout
+            songCarousel?.instant = instantPages
+        }
         val miniSwipe = remember(songCarousel, density) {
             val flingPx = with(density) { MiniSwipeFling.toPx() }
             songCarousel?.let { row ->

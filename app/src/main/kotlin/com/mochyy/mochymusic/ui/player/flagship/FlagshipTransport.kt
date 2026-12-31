@@ -163,8 +163,7 @@ fun FlagshipTransportRow(
                     )
                     PlayButton(
                         shapes = shapes, unit = playUnit, playing = transportState.isPlaying, ended = ended,
-                        loading = sonora && !transportState.isPlaying && transportState.playbackState == Player.STATE_BUFFERING,
-                        motion = motion, sonoraSize = playIcon,
+                            motion = motion, sonoraSize = playIcon,
                         circle = false, onClick = onPlayPause, touch = playTouch, flight = flight,
                     )
                     SkipButton(
@@ -272,11 +271,11 @@ private fun SlotRow(centres: FloatArray, content: @Composable () -> Unit) {
 
 // shrinks a little under the finger and springs back, read while drawing only
 @Composable
-private fun pressScale(source: MutableInteractionSource): () -> Float {
+private fun pressScale(source: MutableInteractionSource, sonora: Boolean = false): () -> Float {
     val pressed by source.collectIsPressedAsState()
     val scale = animateFloatAsState(
-        targetValue = if (pressed) 0.86f else 1f,
-        animationSpec = spring(dampingRatio = 0.54f, stiffness = 720f),
+        targetValue = if (!pressed) 1f else if (sonora) .93f else .86f,
+        animationSpec = if (sonora) androidx.compose.animation.core.tween(120) else spring(dampingRatio = 0.54f, stiffness = 720f),
         label = "flagshipPress",
     )
     return { scale.value }
@@ -288,7 +287,6 @@ private fun PlayButton(
     unit: Dp,
     playing: Boolean,
     ended: Boolean,
-    loading: Boolean = false,
     circle: Boolean,
     onClick: () -> Unit,
     circleSize: Dp = 0.dp,
@@ -299,7 +297,7 @@ private fun PlayButton(
 ) {
     val haptics = LocalMochyHaptics.current
     val source = remember { MutableInteractionSource() }
-    val press = pressScale(source)
+    val press = pressScale(source, sonoraSize != null)
     val glyph = rememberPlayGlyph(playing)
     val animateGlyph = motion
     val description = stringResource(if (playing) R.string.flagship_pause else R.string.flagship_play)
@@ -341,13 +339,7 @@ private fun PlayButton(
                     } else Modifier
                 ),
         ) {
-            if (loading && sonoraSize != null) {
-                androidx.compose.material3.CircularProgressIndicator(
-                    modifier = Modifier.size(minOf(sonoraSize, if (sonoraSize <= 58.dp) 30.dp else 38.dp)),
-                    color = Color.White,
-                    strokeWidth = 3.dp,
-                )
-            } else if (sonoraSize != null && !ended) {
+            if (sonoraSize != null && !ended) {
                 Image(
                     painter = painterResource(if (playing) R.drawable.sonora_pause else R.drawable.sonora_play),
                     contentDescription = null,
@@ -398,7 +390,7 @@ private fun SkipButton(
     val haptics = LocalMochyHaptics.current
     val cycle = remember(flight) { (if (backwards) flight?.previousCycle else flight?.nextCycle) ?: SkipCycleState() }
     val source = remember { MutableInteractionSource() }
-    val press = pressScale(source)
+    val press = pressScale(source, sonoraSize != null)
     var holding by remember { mutableStateOf(false) }
     // the triangles keep running while it's held, so the button itself shows it's going faster or slower
     LaunchedEffect(holding, motion) {

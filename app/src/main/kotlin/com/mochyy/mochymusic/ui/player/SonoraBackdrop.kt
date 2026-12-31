@@ -54,6 +54,10 @@ internal fun SonoraBackdrop(
     panel: () -> Float,
 ) {
     val context = LocalContext.current.applicationContext
+    val (motion) = com.mochyy.mochymusic.utils.rememberPreference(
+        com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true,
+    )
+    val still = !motion || !com.mochyy.mochymusic.ui.utils.AppMotion.enabled
     val cacheKey = url?.let { it to theme }
     val initial = remember(cacheKey) { cacheKey?.let(artCache::get) }
     val art by produceState<BackdropArt?>(initial, cacheKey) {
@@ -76,9 +80,9 @@ internal fun SonoraBackdrop(
         }?.also { artCache.put(cacheKey, it) }
     }
     Crossfade(art, Modifier.fillMaxSize().background(Color(0xFF18181B)),
-        animationSpec = tween(if (reduced) 0 else 620), label = "Sonora cover") { frame ->
+        animationSpec = tween(if (still) 0 else if (reduced) 220 else 380), label = "Sonora cover") { frame ->
         if (frame == null) return@Crossfade
-        frame.palette?.let { LegacyDrift(it, reduced) }
+        frame.palette?.let { LegacyDrift(it, reduced || still) }
         frame.mesh?.let { mesh ->
             Canvas(Modifier.fillMaxSize()) {
                 if (size.height > 1f && size.width > 0f) drawMesh(mesh, seam().coerceIn(0f, size.height - 1f), 1f)

@@ -193,7 +193,7 @@ private fun FlyingPart(
     Spacer(
         Modifier
             .size(FlightBox)
-            .graphicsLayer { fly(flight, part, shown, miniUnit, endAlpha) }
+            .graphicsLayer { fly(flight, part, shown, miniUnit, endAlpha, iconSize) }
             .drawBehind {
                 // the mini player's words are dark on a light theme, the open player's are always white
                 val tint = flight.leaves?.tint ?: Color.White
@@ -202,16 +202,11 @@ private fun FlyingPart(
                 if (destination == null || iconSize == null) {
                     draw(color)
                 } else {
-                    // Follow the finger in both directions. Finish before the real controls take over.
-                    val blend = smooth(((progress - .16f) / .50f).coerceIn(0f, 1f))
-                    if (blend < 1f) draw(color.copy(alpha = color.alpha * (1f - blend)))
-                    if (blend > 0f) {
-                        val width = iconSize.roundToPx().toFloat()
-                        val height = if (part == FlightPart.PLAY) width else width * .85f
-                        translate((size.width - width) / 2f, (size.height - height) / 2f) {
-                            with(destination) {
-                                draw(Size(width, height), alpha = blend, colorFilter = ColorFilter.tint(color))
-                            }
+                    val width = iconSize.roundToPx().toFloat()
+                    val height = if (part == FlightPart.PLAY) width else width * .85f
+                    translate((size.width - width) / 2f, (size.height - height) / 2f) {
+                        with(destination) {
+                            draw(Size(width, height), colorFilter = ColorFilter.tint(color))
                         }
                     }
                 }
@@ -219,7 +214,7 @@ private fun FlyingPart(
     )
 }
 
-private fun GraphicsLayerScope.fly(flight: TransportFlight, part: FlightPart, shown: () -> Float, miniUnit: (MiniButtons) -> Dp, endAlpha: Float) {
+private fun GraphicsLayerScope.fly(flight: TransportFlight, part: FlightPart, shown: () -> Float, miniUnit: (MiniButtons) -> Dp, endAlpha: Float, icon: Dp?) {
     val leaves = flight.leaves
     val lands = flight.lands
     val root = flight.root
@@ -228,7 +223,7 @@ private fun GraphicsLayerScope.fly(flight: TransportFlight, part: FlightPart, sh
         alpha = 0f
         return
     }
-    val p = flight.progress()
+    val p = flight.progress().coerceIn(0f, 1f)
     val own = when (part) {
         FlightPart.PREVIOUS -> leaves.previous
         FlightPart.PLAY -> leaves.play
@@ -238,7 +233,11 @@ private fun GraphicsLayerScope.fly(flight: TransportFlight, part: FlightPart, sh
     val from = own ?: leaves.play
     val to = root.localPositionOf(spot, Offset(spot.size.width / 2f, spot.size.height / 2f))
     val targetUnit = if (part == FlightPart.PLAY) lands.unit else lands.skipUnit
-    val scale = mix(miniUnit(leaves) / targetUnit, 1f, p)
+    val startScale = if (icon != null && icon > 0.dp) {
+        val mini = if (part == FlightPart.PLAY) 36.dp else 21.dp
+        mini.roundToPx().toFloat() / icon.roundToPx().coerceAtLeast(1)
+    } else if (targetUnit > 0.dp) miniUnit(leaves) / targetUnit else 1f
+    val scale = mix(startScale, 1f, p)
     scaleX = scale
     scaleY = scale
     translationX = mix(from.x, to.x, p) - size.width / 2f

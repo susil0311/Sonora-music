@@ -72,6 +72,10 @@ private const val MaxCarriedVelocity = 4.5f
 @Stable
 internal class PlayerPageTransition(private val scope: CoroutineScope) {
     var instant = false
+    var sonora = false
+    private fun switchMotion(): androidx.compose.animation.core.AnimationSpec<Float> =
+        if (sonora) androidx.compose.animation.core.tween(280, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+        else SwitchSpring
 
     private suspend fun settlePage(target: PlayerPage) {
         lyrics.snapTo(0f)
@@ -186,8 +190,8 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
                 }
                 coroutineScope {
                     launch { header.animateTo(1f, PlayerPageOpenSpring) }
-                    launch { animatableOf(target).animateTo(1f, SwitchSpring) }
-                    launch { animatableOf(other(target)).animateTo(0f, SwitchSpring) }
+                    launch { animatableOf(target).animateTo(1f, switchMotion()) }
+                    launch { animatableOf(other(target)).animateTo(0f, switchMotion()) }
                 }
                 // Settled: tie the page to the header again, so closing it shrinks it into the card.
                 animatableOf(target).snapTo(1f)
@@ -236,7 +240,7 @@ internal class PlayerPageTransition(private val scope: CoroutineScope) {
             val fading = animatableOf(other(linked))
             coroutineScope {
                 launch { header.animateTo(0f, PlayerPageCloseSpring) }
-                launch { fading.animateTo(0f, SwitchSpring) }
+                launch { fading.animateTo(0f, switchMotion()) }
             }
         }
     }
@@ -489,6 +493,13 @@ internal fun Modifier.pageTransitionLayer(
             }
         } else {
             val p = crossfadeProgress()
+            if (transition.sonora) {
+                // Both panels share the artwork anchor. Keep the header at full scale.
+                alpha = p.coerceIn(0f, 1f)
+                translationX = (if (page == PlayerPage.QUEUE) 16.dp else (-16).dp).toPx() * (1f - alpha)
+                if (modulateAlpha) compositingStrategy = CompositingStrategy.ModulateAlpha
+                return@graphicsLayer
+            }
             alpha = (p / 0.45f).coerceIn(0f, 1f)
             if (modulateAlpha) compositingStrategy = CompositingStrategy.ModulateAlpha
             val s = 0.88f + 0.12f * p

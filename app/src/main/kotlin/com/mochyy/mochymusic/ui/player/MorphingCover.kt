@@ -1558,7 +1558,7 @@ fun MorphingCover(
             )
 
             if (pillFrame.withPrevious) {
-                MiniPreviousButton(progressProvider = progressProvider, endpointsPx = endpointsPx, size = miniPlaySize, flight = buttonFlight)
+                MiniPreviousButton(progressProvider = progressProvider, endpointsPx = endpointsPx, size = miniPlaySize, flight = buttonFlight, sonora = sonoraTheme != null)
             }
 
             Box(
@@ -1594,7 +1594,10 @@ fun MorphingCover(
                         if (ended) {
                             Icon(painter = painterResource(R.drawable.replay), contentDescription = null, tint = tint, modifier = Modifier.size(MiniReplaySize))
                         } else {
-                            AnimatedPlayGlyph(playing = isPlaying, color = tint, height = MiniPlayHeight)
+                            if (sonoraTheme != null) Icon(
+                                    painterResource(if (isPlaying) R.drawable.sonora_pause else R.drawable.sonora_play),
+                                    contentDescription = null, tint = tint, modifier = Modifier.requiredSize(36.dp),
+                                ) else AnimatedPlayGlyph(playing = isPlaying, color = tint, height = MiniPlayHeight)
                         }
                     }
                 }
@@ -1633,7 +1636,8 @@ fun MorphingCover(
                         }
                     },
                 ) {
-                    AnimatedSkipGlyph(cycle = skipCycle, backwards = false, color = MaterialTheme.colorScheme.onSurface, width = MiniSkipWidth)
+                    if (sonoraTheme != null) SonoraMiniSkip(R.drawable.sonora_next)
+                    else AnimatedSkipGlyph(cycle = skipCycle, backwards = false, color = MaterialTheme.colorScheme.onSurface, width = MiniSkipWidth)
                 }
             }
         }
@@ -1642,7 +1646,7 @@ fun MorphingCover(
 
 // the wide mini player's previous button, fading and growing away with the open like play and next
 @Composable
-private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: MorphEndpointsPx, size: Dp, flight: TransportFlight?) {
+private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: MorphEndpointsPx, size: Dp, flight: TransportFlight?, sonora: Boolean) {
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
     val haptics = LocalMochyHaptics.current
@@ -1668,7 +1672,8 @@ private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: Morph
                 playerConnection?.seekToPrevious()
             },
         ) {
-            AnimatedSkipGlyph(cycle = cycle, backwards = true, color = MaterialTheme.colorScheme.onSurface, width = MiniSkipWidth)
+            if (sonora) SonoraMiniSkip(R.drawable.sonora_previous)
+            else AnimatedSkipGlyph(cycle = cycle, backwards = true, color = MaterialTheme.colorScheme.onSurface, width = MiniSkipWidth)
         }
     }
 }
@@ -1682,6 +1687,12 @@ private val MiniButtonHighlight = RoundedHighlight(
 )
 
 // the old icons' size in their 20dp box: the play triangle nearly as tall, the skip pair nearly as wide
+@Composable
+private fun SonoraMiniSkip(icon: Int) {
+    Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.requiredSize(21.dp).graphicsLayer { scaleY = .85f })
+}
+
 private val MiniPlayHeight = 19.dp
 private val MiniSkipWidth = 19.dp
 private val MiniReplaySize = 20.dp

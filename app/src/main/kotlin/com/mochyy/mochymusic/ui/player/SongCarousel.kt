@@ -91,7 +91,12 @@ private const val EdgeGive = 0.3f
 
 @Stable
 class SongCarousel internal constructor(private val scope: CoroutineScope) {
-    /** Where the row is, in steps. At rest it's [step]. Read while drawing or placing only. */
+    // Tap skips dissolve. A swipe keeps its spatial movement through the spring release.
+    internal var sonora by mutableStateOf(false)
+    internal var instant by mutableStateOf(false)
+    private var swipeInFlight by mutableStateOf(false)
+    internal val dissolve: Boolean get() = sonora && !swipeInFlight
+
     var position by mutableFloatStateOf(0f)
         private set
 
@@ -310,7 +315,8 @@ class SongCarousel internal constructor(private val scope: CoroutineScope) {
         headingTo = to
         job = scope.launch {
             var lastNanos = 0L
-            var resting = false
+            var resting = instant
+            if (resting) position = to
             while (!resting) {
                 resting = withFrameNanos { now ->
                     val dt = if (lastNanos == 0L) 1f / 120f else ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, MaxFrameSec)
@@ -327,6 +333,7 @@ class SongCarousel internal constructor(private val scope: CoroutineScope) {
                 if (pendingSkip != null && abs(position - to) < SkipDistance && abs(velocity) < SkipSpeed) firePendingSkip()
             }
             position = to
+            swipeInFlight = false
             velocity = 0f
             headingTo = Float.NaN
             firePendingSkip()
@@ -370,6 +377,7 @@ class SongCarousel internal constructor(private val scope: CoroutineScope) {
     // a finger took the row; from here it sits exactly under the finger
     fun startDrag() {
         hold()
+        swipeInFlight = true
         dragFrom = position
         dragging = true
     }
@@ -485,6 +493,12 @@ fun rememberTextSlots(carousel: SongCarousel): List<CarouselSong> {
 // a line of text riding the row, it travels part of its own width per song and is gone by about two thirds of the way so leaving and arriving lines never sit on top of each other
 fun Modifier.carouselText(carousel: SongCarousel, slot: CarouselSong): Modifier = graphicsLayer {
     val o = carousel.offsetOf(slot)
+    if (carousel.dissolve) {
+        val distance = abs(o).coerceIn(0f, 1f)
+        alpha = (1f - distance * 1.48f).coerceIn(0f, 1f)
+        translationY = o.coerceIn(-1f, 1f) * size.height * .16f
+        return@graphicsLayer
+    }
     translationX = o * size.width * TextTravel
     alpha = (1f - abs(o) * TextFade).coerceIn(0f, 1f)
 }
@@ -528,7 +542,9 @@ fun CarouselPictures(
                                 alpha = 0f
                                 return@graphicsLayer
                             }
-                            if (o != 0f) {
+                            if (carousel.dissolve) {
+                                alpha = carousel.crossfadeAlpha(slot)
+                            } else if (o != 0f) {
                                 val stepW = pageWidth?.invoke(size.width) ?: size.width
                                 translationX = o * (stepW + (cardGap?.invoke(size.width) ?: 0f))
                             }
@@ -544,7 +560,7 @@ fun CarouselPictures(
                             .graphicsLayer {
                                 val o = carousel.offsetOf(slot)
                                 if (abs(o) >= 1f) return@graphicsLayer
-                                if (o != 0f && parallax != 0f) {
+                                if (!carousel.dissolve && o != 0f && parallax != 0f) {
                                     val stepW = pageWidth?.invoke(size.width) ?: size.width
                                     translationX = -o * stepW * parallax * (parallaxShare?.invoke() ?: 1f)
                                 }
