@@ -7,7 +7,18 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.withSaveLayer
+import androidx.compose.ui.unit.constrainWidth
+import com.mochyy.mochymusic.playback.PlayerConnection
+import com.mochyy.mochymusic.ui.player.sonora.LyricClock
+import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
@@ -41,12 +52,11 @@ internal fun SonoraPreview(
     val lines = lyrics.lines
     val entity by connection.currentLyrics.collectAsState(initial = null)
     val loaded = metadata != null && entity?.id == metadata?.id
-    val playback = remember(connection) {
-        PlaybackClock(connection) { connection.lyricsOffsetMs.value.toLong() }
-    }
-    val clock = com.mochyy.mochymusic.ui.player.sonora.rememberFramePosition(playback, loaded && !lyricsOpen && lines.isNotEmpty())
+    val clock = rememberStripClock(
+        connection, metadata?.id, loaded && lyrics.mediaId == metadata?.id && !lyricsOpen && lines.isNotEmpty(),
+    )
     val current by remember(lines, clock) {
-        derivedStateOf { sonoraSungIndex(lines, clock()) }
+        derivedStateOf(structuralEqualityPolicy()) { sonoraSungIndex(lines, clock()) }
     }
     val provider = entity?.provider?.takeIf {
         loaded && it.isNotBlank() && it != "Unknown" &&
@@ -146,20 +156,11 @@ private fun StripText(line: StripLine, clock: () -> Long) {
     val fade = ((end - start) * .28f).coerceIn(160f, 700f)
     val rtl = remember(line.text) { java.text.Bidi(line.text, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseLevel == 1 }
     val timed = remember(line) { com.mochyy.mochymusic.ui.player.sonora.timedLine(line.text, words, entry?.syllables != null) }
-    val strip = Modifier.clipToBounds().graphicsLayer {
-            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-            alpha = if (entry == null || line.end <= start) .88f
-                else .88f * ((end - clock()) / fade).coerceIn(0f, 1f)
-        }.layout { measurable, constraints ->
-            val child = measurable.measure(constraints.copy(maxWidth = Constraints.Infinity))
-            val width = minOf(child.width, constraints.maxWidth)
-            layout(width, child.height) {
-                val t = if (entry == null || child.width == width) 0f else
-                    (((clock() - start).toFloat() / (sungEnd - start) - .12f) / .70f).coerceIn(0f, 1f)
-                val amount = t * t * (3f - 2f * t)
-                child.place(((width - child.width) * if (rtl) 1f - amount else amount).toInt(), 0)
-            }
-        }
+    val strip = Modifier.graphicsLayer {
+        alpha = if (entry == null) .88f else .88f * ((end - clock()) / fade).coerceIn(0f, 1f)
+    }.lyricStripScroll(rtl, rasterizeText = timed == null) {
+        if (entry == null) 0f else stripScrollAmount(clock(), start, sungEnd)
+    }
     val style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(
         fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold,
     )
@@ -203,4 +204,116 @@ internal fun SonoraQuality(open: () -> Unit) {
                 modifier = Modifier.widthIn(max = 88.dp).clickable(onClick = open))
         }
     }
+}
+
+// Keep the timeline independent of composition. A new position sample must
+// not cancel an in-flight frame or restart the line transition.
+@Composable
+private fun rememberStripClock(connection: PlayerConnection, track: String?, enabled: Boolean): () -> Long {
+    val playing by connection.isEffectivelyPlaying.collectAsState()
+    val offset by connection.lyricsOffsetMs.collectAsState()
+    val position = remember(connection, track) {
+        mutableLongStateOf(connection.progressState.value.position)
+    }
+    LaunchedEffect(connection, track, enabled, playing) {
+        if (!enabled) return@LaunchedEffect
+        if (!playing) {
+            connection.progressState.collect { position.longValue = it.position }
+            return@LaunchedEffect
+        }
+        val engine = LyricClock(connection.effectivePositionMs)
+        var previous = Long.MIN_VALUE
+        var generation = 0L
+        while (true) {
+            withFrameNanos { vsync ->
+                val system = System.nanoTime()
+                val now = if (kotlin.math.abs(system - vsync) < 250_000_000L) vsync else system
+                val reported = connection.effectivePositionMs
+                if (previous != Long.MIN_VALUE && kotlin.math.abs(reported - previous) > 500L) generation++
+                previous = reported
+                position.longValue = engine.frame(now / 1_000_000.0, reported, Double.NaN, generation)
+            }
+        }
+    }
+    val offsetState = rememberUpdatedState(offset)
+    return remember(position) { { position.longValue + offsetState.value.toLong() } }
+}
+
+private val GLOW_ROOM = 10.dp
+private const val STRIP_SCROLL_START = 0.12f
+private const val STRIP_SCROLL_END = 0.82f
+private val STRIP_EDGE_FADE = 22.dp
+
+/** Zenith's eased travel, with a hold at each end of the scroll window. */
+private fun stripScrollAmount(positionMs: Long, startMs: Long, endMs: Long): Float {
+    if (endMs <= startMs) return 0f
+    val progress = (positionMs - startMs).toFloat() / (endMs - startMs)
+    val t = ((progress - STRIP_SCROLL_START) / (STRIP_SCROLL_END - STRIP_SCROLL_START)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/** Measures the actual text before clipping it to the row's available width. */
+@Composable
+private fun Modifier.lyricStripScroll(
+    rtl: Boolean,
+    rasterizeText: Boolean,
+    amount: () -> Float,
+): Modifier {
+    val overflow = remember { mutableFloatStateOf(0f) }
+    return this
+        .drawWithCache {
+            val outset = GLOW_ROOM.toPx()
+            val bounds = Rect(0f, -outset, size.width, size.height + outset)
+            val paint = Paint()
+            val fadeWidth = minOf(STRIP_EDGE_FADE.toPx(), size.width / 3f)
+            onDrawWithContent {
+                val range = overflow.floatValue
+                if (range <= 0f) {
+                    drawContent()
+                } else if (fadeWidth > 0f) {
+                    val consumed = range * amount()
+                    val startFade = (consumed / fadeWidth).coerceIn(0f, 1f)
+                    val endFade = ((range - consumed) / fadeWidth).coerceIn(0f, 1f)
+                    val leftFade = if (rtl) endFade else startFade
+                    val rightFade = if (rtl) startFade else endFade
+                    val edge = fadeWidth / size.width
+                    // Clip horizontally without trimming the strip's existing vertical glow.
+                    clipRect(top = bounds.top, bottom = bounds.bottom) {
+                        drawContext.canvas.withSaveLayer(bounds, paint) {
+                            this@onDrawWithContent.drawContent()
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    0f to Color.White.copy(alpha = 1f - leftFade),
+                                    edge to Color.White,
+                                    (1f - edge) to Color.White,
+                                    1f to Color.White.copy(alpha = 1f - rightFade),
+                                ),
+                                topLeft = bounds.topLeft,
+                                size = bounds.size,
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        .layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+            val width = constraints.constrainWidth(placeable.width)
+            val range = (placeable.width - width).coerceAtLeast(0).toFloat()
+            overflow.floatValue = range
+            layout(width, placeable.height) {
+                if (range <= 0f || width == 0) {
+                    placeable.place(0, 0)
+                } else {
+                    placeable.placeWithLayer(0, 0) {
+                        // Move one rasterized plain-text line instead of re-snapping
+                        // individual glyphs as its fractional position changes.
+                        if (rasterizeText) compositingStrategy = CompositingStrategy.Offscreen
+                        val consumed = range * amount()
+                        translationX = if (rtl) consumed - range else -consumed
+                    }
+                }
+            }
+        }
 }
