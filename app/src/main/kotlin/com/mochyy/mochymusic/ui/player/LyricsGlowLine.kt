@@ -218,6 +218,7 @@ fun LyricsGlowLine(
 
     /** told where the words start across the row (px from its left edge), for the line the card grows into */
     sonoraMotion: Boolean = false,
+    sonoraClock: (() -> Long)? = null,
     sonoraTypography: Boolean = false,
     syncedLine: Boolean = true,
     onTextStart: ((Float) -> Unit)? = null,
@@ -420,7 +421,24 @@ fun LyricsGlowLine(
             TranslationSubText(translation, translationLoading, translationColor, textAlign, above = true)
         }
 
-        if (karaokeActive) {
+        val swept = remember(leadText, words, entry.syllables, hasRuby, sonoraMotion, sonoraClock) {
+            if (sonoraMotion && sonoraClock != null && !hasRuby && !words.isNullOrEmpty()) {
+                com.mochyy.mochymusic.ui.player.sonora.timedLine(leadText, words, entry.syllables != null)
+            } else null
+        }
+        if (karaokeActive && swept != null && sonoraClock != null) {
+            com.mochyy.mochymusic.ui.player.sonora.SweptLyricLine(
+                line = swept,
+                clock = sonoraClock,
+                style = leadStyle.copy(fontWeight = LyricsSungWeight),
+                dimAlpha = 0.45f,
+                glowAlpha = if (highBloom && !suppressEffectsProvider()) 0.62f else 0f,
+                feather = true,
+                rise = true,
+                laneLocked = alignment != LyricsAlignment.CENTER,
+                alignEnd = !onLeft,
+            )
+        } else if (karaokeActive) {
             KaraokeSweepText(
                 text = leadText,
                 words = words!!,

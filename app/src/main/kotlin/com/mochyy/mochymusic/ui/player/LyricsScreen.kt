@@ -281,23 +281,26 @@ fun LyricsScreen(
 
     val (sonoraMotion) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true)
     val (sonoraLyrics) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
-    val currentIndex by remember(lines, unsynced, sonoraLyrics, progress, lyricsOffsetMs) {
+    val framePosition = com.mochyy.mochymusic.ui.player.sonora.rememberFramePosition(
+        positionProvider, sonoraLyrics && !unsynced && lines.isNotEmpty(),
+    )
+    val currentIndex by remember(lines, unsynced, sonoraLyrics, progress, lyricsOffsetMs, framePosition) {
         derivedStateOf { when {
             unsynced -> -1
-            sonoraLyrics -> sonoraSungIndex(lines, progress.value.position + lyricsOffsetMs.value)
+            sonoraLyrics -> sonoraSungIndex(lines, framePosition())
             else -> LyricsUtils.findCurrentLineIndex(lines, progress.value.position + lyricsOffsetMs.value)
         } }
     }
 
-    val anchorIndex by remember(lines, unsynced, sonoraLyrics, progress, lyricsOffsetMs) {
-        derivedStateOf { if (unsynced) -1 else lyricAnchorIndex(lines, progress.value.position + lyricsOffsetMs.value, sonoraLyrics) }
+    val anchorIndex by remember(lines, unsynced, sonoraLyrics, progress, lyricsOffsetMs, framePosition) {
+        derivedStateOf { if (unsynced) -1 else lyricAnchorIndex(lines, if (sonoraLyrics) framePosition() else progress.value.position + lyricsOffsetMs.value, sonoraLyrics) }
     }
 
     // Lead only the viewport. Word sweeps and overlapping voices use the audible position.
-    val focusIndex by remember(lines, unsynced, sonoraLyrics, sonoraMotion, progress, lyricsOffsetMs) {
+    val focusIndex by remember(lines, unsynced, sonoraLyrics, sonoraMotion, progress, lyricsOffsetMs, framePosition) {
         derivedStateOf {
             if (!sonoraLyrics || !sonoraMotion || unsynced) return@derivedStateOf anchorIndex
-            val now = progress.value.position + lyricsOffsetMs.value
+            val now = framePosition()
             val lead = sonoraLeadMs(lines, currentIndex)
             val next = lyricAnchorIndex(lines, now + lead, true)
             if (next in lines.indices && next >= anchorIndex) next else anchorIndex
@@ -825,6 +828,7 @@ fun LyricsScreen(
                                     entry = shown.entry,
                                     sonoraMotion = sonoraMotion,
                                     sonoraTypography = sonoraLyrics,
+                                    sonoraClock = if (sonoraLyrics && !unsynced) framePosition else null,
                                     syncedLine = !unsynced,
                                     state = state,
                                     blurStage = blurStage,

@@ -9,9 +9,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Constraints
 import com.mochyy.mochymusic.lyrics.LyricsEntry
 import androidx.compose.foundation.clickable
@@ -29,7 +27,6 @@ import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.SizeTransform
-import androidx.compose.ui.graphics.Brush
 import com.mochyy.mochymusic.ui.player.styles.rememberStyleLyrics
 
 @Composable
@@ -44,12 +41,12 @@ internal fun SonoraPreview(
     val lines = lyrics.lines
     val entity by connection.currentLyrics.collectAsState(initial = null)
     val loaded = metadata != null && entity?.id == metadata?.id
-    val progress = connection.progressState.collectAsState()
-    val offset = connection.lyricsOffsetMs.collectAsState()
-    val current by remember(lines, connection) {
-        derivedStateOf {
-            sonoraSungIndex(lines, progress.value.position + offset.value)
-        }
+    val playback = remember(connection) {
+        PlaybackClock(connection) { connection.lyricsOffsetMs.value.toLong() }
+    }
+    val clock = com.mochyy.mochymusic.ui.player.sonora.rememberFramePosition(playback, loaded && !lyricsOpen && lines.isNotEmpty())
+    val current by remember(lines, clock) {
+        derivedStateOf { sonoraSungIndex(lines, clock()) }
     }
     val provider = entity?.provider?.takeIf {
         loaded && it.isNotBlank() && it != "Unknown" &&
@@ -85,7 +82,7 @@ internal fun SonoraPreview(
                 modifier = Modifier.weight(1f, fill = false),
                 label = "sonoraLyric",
             ) { line ->
-                StripText(line) { progress.value.position + offset.value }
+                StripText(line, clock)
             }
         }
         Text("  ›", fontSize = 20.sp, lineHeight = 24.sp, color = Color.White.copy(alpha = 0.65f))
@@ -143,28 +140,13 @@ private fun StripText(line: StripLine, clock: () -> Long) {
     val entry = line.entry
     val start = entry?.time ?: 0L
     val end = line.end.takeIf { it > start } ?: (start + 4000L)
-    val words = entry?.words.orEmpty()
+    val words = entry?.syllables ?: entry?.words.orEmpty()
     val sungEnd = words.lastOrNull()?.let { (it.endTime * 1000).toLong() }
         ?.takeIf { it > start }?.coerceAtMost(end) ?: end
     val fade = ((end - start) * .28f).coerceIn(160f, 700f)
     val rtl = remember(line.text) { java.text.Bidi(line.text, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseLevel == 1 }
-    val ranges = remember(line) {
-        var cursor = 0
-        words.mapNotNull { word ->
-            val token = word.text.trim()
-            val from = line.text.indexOf(token, cursor)
-            if (from < 0 || token.isEmpty()) null else {
-                cursor = from + token.length
-                Triple(word, from, cursor)
-            }
-        }
-    }
-    var layout by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
-    Text(
-        line.text, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-        fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold,
-        color = Color.White, onTextLayout = { layout = it },
-        modifier = Modifier.clipToBounds().graphicsLayer {
+    val timed = remember(line) { com.mochyy.mochymusic.ui.player.sonora.timedLine(line.text, words, entry?.syllables != null) }
+    val strip = Modifier.clipToBounds().graphicsLayer {
             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
             alpha = if (entry == null || line.end <= start) .88f
                 else .88f * ((end - clock()) / fade).coerceIn(0f, 1f)
@@ -177,43 +159,20 @@ private fun StripText(line: StripLine, clock: () -> Long) {
                 val amount = t * t * (3f - 2f * t)
                 child.place(((width - child.width) * if (rtl) 1f - amount else amount).toInt(), 0)
             }
-        }.drawWithContent {
-            val measured = layout
-            if (measured == null || ranges.isEmpty()) {
-                drawContent()
-            } else {
-                val seconds = clock() / 1000.0
-                val active = ranges.firstOrNull { it.first.endTime > seconds }
-                if (active == null) {
-                    drawContent()
-                } else {
-                    val (word, from, to) = active
-                    val t = ((seconds - word.startTime) / (word.endTime - word.startTime).coerceAtLeast(.001))
-                        .coerceIn(0.0, 1.0).toFloat()
-                    val a = measured.getHorizontalPosition(from, true)
-                    val b = measured.getHorizontalPosition(to, true)
-                    val edge = (a + (b - a) * t).coerceIn(0f, size.width)
-                    drawContent()
-                    // Grow the leading feather from zero so the first word starts dim.
-                    val feather = minOf(30.dp.toPx(), if (rtl) size.width - edge else edge)
-                    val dim = Color.Black.copy(alpha = .45f)
-                    val mask = if (feather < .5f) {
-                        androidx.compose.ui.graphics.SolidColor(dim)
-                    } else {
-                        Brush.horizontalGradient(
-                            colors = if (rtl) listOf(dim, Color.Transparent) else listOf(Color.Transparent, dim),
-                            startX = if (rtl) edge - feather else edge,
-                            endX = if (rtl) edge else edge + feather,
-                        )
-                    }
-                    drawRect(brush = mask,
-                        topLeft = androidx.compose.ui.geometry.Offset(if (rtl) 0f else edge, 0f),
-                        size = androidx.compose.ui.geometry.Size(if (rtl) edge else size.width - edge, size.height),
-                        blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
-                }
-            }
-        },
+        }
+    val style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(
+        fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold,
     )
+    if (timed != null) {
+        com.mochyy.mochymusic.ui.player.sonora.SweptLyricLine(
+            line = timed, clock = clock, style = style, dimAlpha = 0.55f,
+            modifier = strip, maxLines = 1, rise = false, feather = true,
+            glowAlpha = if (timed.growingWords.isEmpty()) 0f else 0.62f,
+        )
+    } else {
+        Text(line.text, modifier = strip, style = style, color = Color.White,
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+    }
 }
 
 @Composable

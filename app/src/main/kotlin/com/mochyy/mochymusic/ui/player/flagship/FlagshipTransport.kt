@@ -138,7 +138,7 @@ fun FlagshipTransportRow(
                 val skipUnit = if (sonora) minOf(threeTouch * 0.8f, if (compact) 40.dp else 45.dp) /
                     shapes.pairWidth else unit
                 if (flight != null) FlightLanding(flight, shapes, playUnit, circle, skipUnit)
-                val skipTouch = if (sonora) minOf(if (compact) 58.dp else 63.dp, maxWidth * .29f) else threeTouch
+                val skipTouch = if (sonora) minOf(53.dp, maxWidth * .29f) else threeTouch
                 // Match SpaceAround, including the wider play target.
                 val edge = if (sonora && maxWidth > 0.dp) (skipTouch / 2 + (maxWidth - playTouch - skipTouch * 2) / 6) / maxWidth else 0f
                 SlotRow(if (sonora) floatArrayOf(edge, .5f, 1f - edge) else ThreeCentres) {
@@ -154,6 +154,7 @@ fun FlagshipTransportRow(
                     )
                     PlayButton(
                         shapes = shapes, unit = playUnit, playing = transportState.isPlaying, ended = ended,
+                        loading = sonora && transportState.playbackState == Player.STATE_BUFFERING,
                         sonoraSize = if (sonora) minOf(playTouch, if (compact) 58.dp else 74.dp) else null,
                         circle = false, onClick = onPlayPause, touch = playTouch, flight = flight,
                     )
@@ -278,6 +279,7 @@ private fun PlayButton(
     unit: Dp,
     playing: Boolean,
     ended: Boolean,
+    loading: Boolean = false,
     circle: Boolean,
     onClick: () -> Unit,
     circleSize: Dp = 0.dp,
@@ -328,7 +330,13 @@ private fun PlayButton(
                     } else Modifier
                 ),
         ) {
-            if (sonoraSize != null && !ended) {
+            if (loading && sonoraSize != null) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.size(minOf(sonoraSize, if (sonoraSize <= 58.dp) 30.dp else 38.dp)),
+                    color = Color.White,
+                    strokeWidth = 3.dp,
+                )
+            } else if (sonoraSize != null && !ended) {
                 Image(
                     painter = painterResource(if (playing) R.drawable.sonora_pause else R.drawable.sonora_play),
                     contentDescription = null,

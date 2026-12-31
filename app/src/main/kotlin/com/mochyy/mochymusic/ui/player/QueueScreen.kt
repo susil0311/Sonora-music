@@ -411,10 +411,10 @@ fun QueueScreen(
                 val growsFromCard = morph != null && rowIndex == nextRowIndex
                 // ReorderableItem owns the drag offset. Only animate placement of its neighbours.
                 val rowMotion = if (!sonoraQueue) Modifier.animateItem() else Modifier.animateItem(
-                    fadeInSpec = if (draggingSection != null) null else tween(220),
+                    fadeInSpec = if (draggingSection != null) null else tween(200),
                     fadeOutSpec = null,
                     placementSpec = tween(
-                        durationMillis = if (draggingSection != null) 140 else 280,
+                        durationMillis = if (draggingSection != null) 140 else 200,
                         easing = androidx.compose.animation.core.FastOutSlowInEasing,
                     ),
                 )
@@ -526,6 +526,7 @@ fun QueueScreen(
                         ) {
                             QueueSongRow(
                                 sonora = sonoraQueue,
+                                    selected = selecting && row.section.reorderable && uid in picked,
                                 highlightEnd = highlightEnd,
                                 item = row.item,
                                 dimmed = row.section == QueueSection.HISTORY,
@@ -550,7 +551,7 @@ fun QueueScreen(
                                         Box(
                                             contentAlignment = Alignment.Center,
                                             modifier = Modifier
-                                                .size(HandleSize)
+                                                .size(if (original) 48.dp else HandleSize)
                                                 .draggableHandle(
                                                     onDragStarted = {
                                                         localRows = rows
@@ -744,6 +745,7 @@ private fun QueueSectionHeader(
 @Composable
 private fun QueueSongRow(
     sonora: Boolean,
+    selected: Boolean,
     item: QueueItemData,
     dimmed: Boolean,
     /** The song playing: a light highlight and the playing bars over its cover. */
@@ -779,14 +781,18 @@ private fun QueueSongRow(
             // Inset like the swipe slab, so the press highlight and the lifted row share its shape.
             .padding(start = RowHighlightInset, end = highlightEnd)
             .then(
-                if (sonora && nowPlaying) {
+                if (sonora && selected) {
+                    val shape = RoundedCornerShape(14.dp)
+                    Modifier.clip(shape).border(1.dp, Color.White.copy(alpha = .36f), shape)
+                } else if (sonora && nowPlaying) {
                     val card = RoundedCornerShape(16.dp)
                     Modifier.clip(card).border(1.dp, Color.White.copy(alpha = 0.15f), card)
-                } else Modifier.clip(RowHighlightShape)
+                } else if (sonora) Modifier.clip(RoundedCornerShape(14.dp)) else Modifier.clip(RowHighlightShape)
             )
             .background(
                 when {
-                    isDragging -> Color.White.copy(alpha = 0.12f)
+                    isDragging -> Color.White.copy(alpha = if (sonora) .10f else .12f)
+                    sonora && selected -> Color.White.copy(alpha = .13f)
                     nowPlaying -> Color.White.copy(alpha = if (sonora) 0.09f else 0.07f)
                     else -> Color.Transparent
                 }
@@ -821,18 +827,18 @@ private fun QueueSongRow(
             Text(
                 text = item.title,
                 fontSize = if (sonora) 16.sp else 15.sp,
-                lineHeight = 19.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White,
+                lineHeight = if (sonora) 24.sp else 19.sp,
+                fontWeight = if (sonora) FontWeight.Medium else FontWeight.SemiBold,
+                color = if (sonora) Color.White.copy(alpha = .92f) else Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (item.artist.isNotBlank()) {
                 Text(
                     text = item.artist,
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    color = Color.White.copy(alpha = 0.6f),
+                    fontSize = if (sonora) 14.sp else 13.sp,
+                    lineHeight = if (sonora) 20.sp else 17.sp,
+                    color = Color.White.copy(alpha = if (sonora) .72f else .6f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -843,7 +849,7 @@ private fun QueueSongRow(
             handle()
         } else {
             // Same text width as the rows that have a handle.
-            Spacer(modifier = Modifier.width(4.dp + HandleSize))
+            Spacer(modifier = Modifier.width(if (sonora) 52.dp else 4.dp + HandleSize))
         }
     }
 }
