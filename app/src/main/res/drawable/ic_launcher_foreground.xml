@@ -1,32 +1,7 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- static launcher foreground and widget art, a little bigger like the old static icon -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="229"
-    android:viewportHeight="229">
-    <group
-        android:translateX="-3"
-        android:translateY="-3">
-        <path
-            android:pathData="M163.5 96.3493C180.167 105.972 180.167 130.028 163.5 139.651L108 171.694C91.3333 181.316 70.5 169.288 70.5 150.043V85.9569C70.5 66.7119 91.3333 54.6838 108 64.3063L163.5 96.3493Z"
-            android:fillColor="#FFFFFF"
-            android:strokeColor="#212121"
-            android:strokeWidth="19"
-            android:strokeLineJoin="round" />
-        <path
-            android:pathData="M97 112L108.5 98L120 112"
-            android:fillColor="#00000000"
-            android:strokeColor="#212121"
-            android:strokeWidth="11"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <path
-            android:pathData="M110.325 125C111.871 133.439 121.868 148.704 142.944 149.92"
-            android:fillColor="#00000000"
-            android:strokeColor="#212121"
-            android:strokeWidth="11"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="240" android:viewportHeight="240">
+    <group android:translateX="2.5" android:translateY="2.5">
+        <path android:fillColor="#FFFFFF" android:pathData="M 62 135 C 46 81 104 37 151 68 C 111 65 113 134 62 135 Z M 173 100 C 189 154 131 198 84 167 C 124 170 122 101 173 100 Z M 85 148 C 118 137 107 98 150 87 C 118 99 128 139 85 148 Z M 153 77 a 11 11 0 1 0 22 0 a 11 11 0 1 0 -22 0 Z M 60 158 a 11 11 0 1 0 22 0 a 11 11 0 1 0 -22 0 Z" />
     </group>
 </vector>

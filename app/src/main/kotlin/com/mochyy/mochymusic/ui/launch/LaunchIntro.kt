@@ -145,10 +145,10 @@ private val SplashIconSize = 288.dp
 private const val SplashViewport = 235f
 private const val SplashMaskRadius = 96f / 288f * SplashViewport
 
-// ic_splash_mark and ic_mochy_mark are the same shapes; the splash one sits 58,48 further in
-private val MarkOffset = Offset(58f, 48f)
+// ic_splash_mark and ic_mochy_mark are the same shapes; both use a centred square viewport
+private val MarkOffset = Offset(53.5f, 53.5f)
 private const val MarkViewportWidth = 128f
-private const val MarkViewportHeight = 139f
+private const val MarkViewportHeight = 128f
 
 // the splash viewport's centre: the point the flight scales around
 private val Pivot = Offset(SplashViewport / 2f, SplashViewport / 2f)
@@ -441,58 +441,15 @@ private fun Density.placementAt(state: LaunchIntroState, size: IntSize): MarkPla
 
 /** the two marks, in the splash drawable's units, ready to draw at any scale */
 private class LaunchMarkArt {
-    private val triangle = path(
-        "M163.5 96.3493C180.167 105.972 180.167 130.028 163.5 139.651L108 171.694C91.3333 181.316 " +
-            "70.5 169.288 70.5 150.043V85.9569C70.5 66.7119 91.3333 54.6838 108 64.3063L163.5 96.3493Z"
-    )
-    // the face: the little chevron and the smile under it
-    private val face = path("M97 112L108.5 98L120 112M110.325 125C111.871 133.439 121.868 148.704 142.944 149.92")
-    private val mask = Path().apply { addCircle(Pivot.x, Pivot.y, SplashMaskRadius, Path.Direction.CW) }
-
-    // ic_splash_mark: a white shape with a dark outline and a dark face
-    private val fill = paint(android.graphics.Color.WHITE) { style = Paint.Style.FILL }
-    private val darkOutline = paint(0xFF212121.toInt()) {
-        style = Paint.Style.STROKE
-        strokeWidth = 19f
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val darkFace = paint(0xFF212121.toInt()) {
-        style = Paint.Style.STROKE
-        strokeWidth = 11f
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-
-    // ic_mochy_mark: the same outline and face, white, nothing filled
-    private val lightOutline = paint(android.graphics.Color.WHITE) {
-        style = Paint.Style.STROKE
-        strokeWidth = 19f
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val lightFace = paint(android.graphics.Color.WHITE) {
-        style = Paint.Style.STROKE
-        strokeWidth = 11f
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
+    private val orbit = path("M 62 135 C 46 81 104 37 151 68 C 111 65 113 134 62 135 Z M 173 100 C 189 154 131 198 84 167 C 124 170 122 101 173 100 Z M 85 148 C 118 137 107 98 150 87 C 118 99 128 139 85 148 Z M 153 77 a 11 11 0 1 0 22 0 a 11 11 0 1 0 -22 0 Z M 60 158 a 11 11 0 1 0 22 0 a 11 11 0 1 0 -22 0 Z")
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
 
     fun draw(canvas: android.graphics.Canvas, filledAlpha: Float, outlineAlpha: Float, filledScale: Float = 1f) {
-        // each mark is faded as a whole, so its overlapping strokes never show through each other
-        if (filledAlpha > 0.002f) {
-            canvas.saveLayerAlpha(LayerBounds, (filledAlpha * 255f).toInt())
-            canvas.scale(filledScale, filledScale, Pivot.x, Pivot.y)
-            canvas.clipPath(mask)
-            canvas.drawPath(triangle, fill)
-            canvas.drawPath(triangle, darkOutline)
-            canvas.drawPath(face, darkFace)
-            canvas.restore()
-        }
-        if (outlineAlpha > 0.002f) {
-            canvas.saveLayerAlpha(ArtBounds, (outlineAlpha * 255f).toInt())
-            canvas.drawPath(triangle, lightOutline)
-            canvas.drawPath(face, lightFace)
-            canvas.restore()
-        }
+        ink.alpha = ((filledAlpha + outlineAlpha).coerceIn(0f, 1f) * 255f).toInt()
+        canvas.save()
+        canvas.scale(filledScale, filledScale, Pivot.x, Pivot.y)
+        canvas.drawPath(orbit, ink)
+        canvas.restore()
     }
 
     private fun path(data: String): Path = PathParser.createPathFromPathData(data)

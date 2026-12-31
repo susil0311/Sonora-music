@@ -62,7 +62,7 @@ class AppIcon private constructor(
         // the ready-made ones, each family's in the order its row shows them
         val presets: List<AppIcon> = listOf(
             Default,
-            AppIcon("MarkWhite", "IconMarkWhite", AppIconFamily.Mark, R.drawable.ic_launcher_mark, R.color.app_icon_white, R.string.app_icon_white),
+            AppIcon("MarkWhite", "IconMarkWhite", AppIconFamily.Mark, R.drawable.ic_launcher_outline_dark, android.R.color.white, R.string.app_icon_white),
             AppIcon("MarkBlack", "IconMarkBlack", AppIconFamily.Mark, R.drawable.ic_launcher_mark, R.color.app_icon_black, R.string.app_icon_black),
             AppIcon("MarkMaterial", "IconMarkMaterial", AppIconFamily.Mark, R.drawable.ic_launcher_mark, R.color.app_icon_material, R.string.app_icon_material),
             AppIcon("MarkTransparent", "IconMarkTransparent", AppIconFamily.Mark, R.drawable.ic_launcher_mark, null, R.string.app_icon_transparent),
@@ -104,12 +104,14 @@ object AppIcons {
 
     fun current(context: Context): AppIcon = cached ?: (
         prefs(context).getString(Key, null)?.let { name -> AppIcon.entries.firstOrNull { it.name == name } } ?: AppIcon.Default
-    ).also { cached = it }
+    ).let { saved -> if (saved.name.endsWith("White")) AppIcon.presets.first { it.name == "MarkWhite" } else AppIcon.Default }.also { cached = it }
 
     /** the icon a launch came from, read off the alias that started it; null for anything but a tap on an icon */
     fun launchedFrom(intent: Intent?): AppIcon? {
         val started = intent?.component?.className ?: return null
-        return AppIcon.entries.firstOrNull { started.endsWith(".${it.alias}") }
+        return AppIcon.entries.firstOrNull { started.endsWith(".${it.alias}") }?.let { currentIcon ->
+            if (currentIcon.name.endsWith("White")) AppIcon.presets.first { it.name == "MarkWhite" } else AppIcon.Default
+        }
     }
 
     /** whether this launch's splash showed [icon] itself: only an anime one, and only on android 13+, which can pick a splash per launch */

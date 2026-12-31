@@ -1,4 +1,3 @@
-// customisation's launcher icons: the one in use, and behind a chevron every family's ready-made ones and a custom colour each
 
 package com.mochyy.mochymusic.ui.screens.gesture
 
@@ -67,8 +66,6 @@ import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.utils.AppIcon
-import com.mochyy.mochymusic.utils.AppIconColor
-import com.mochyy.mochymusic.utils.AppIconFamily
 import com.mochyy.mochymusic.utils.AppIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -80,10 +77,6 @@ private val TileShape by squarable { RoundedCornerShape(TileSize * 0.27f) }
 private val TileRing = Color.White.copy(alpha = 0.12f)
 private val TileRingPicked = Color.White.copy(alpha = 0.9f)
 
-// the custom colours sit in two rows of six, which fit across any phone
-private val SwatchSize = 30.dp
-private const val SwatchesPerRow = 6
-
 @Composable
 internal fun IconsSection() {
     val context = LocalContext.current
@@ -91,19 +84,13 @@ internal fun IconsSection() {
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf(AppIcons.current(context)) }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    // the family whose colours are open under its customize button
-    var customizing by remember { mutableStateOf<AppIconFamily?>(null) }
-    // each family's custom tile keeps the colour last picked for it, starting from the one in use
-    val customColors = remember { mutableStateMapOf<AppIconFamily, AppIconColor>().apply { picked.color?.let { put(picked.family, it) } } }
     // load only the active icon while collapsed so opening customisation skips decoding the full gallery
     val pickedPainter = rememberResourcePainter(picked.foreground)
 
     fun pick(icon: AppIcon) {
-        icon.color?.let { customColors[icon.family] = it }
         if (icon == picked) return
         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
         picked = icon
-        // the next launch's splash goes with it: the icon itself for an anime one, the bare mark for the rest
         context.findActivity()?.let { AppIcons.syncSplash(it, icon) }
         // the package manager is a call to the system, kept off the main thread
         scope.launch(Dispatchers.IO) { AppIcons.apply(context.applicationContext, icon) }
@@ -123,33 +110,20 @@ internal fun IconsSection() {
             exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(tween()),
         ) {
             val art = rememberIconArt()
-            Column {
-                AppIconFamily.entries.forEach { family ->
-                    FamilyIcons(
-                        family = family,
-                        picked = picked,
-                        customColor = customColors[family] ?: AppIconColor.entries.first(),
-                        art = art,
-                        customizing = customizing == family,
-                        onPick = ::pick,
-                        onCustomize = { customizing = if (customizing == family) null else family },
-                    )
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                listOf(AppIcon.Default, AppIcon.presets.first { it.name == "MarkWhite" }).forEach { icon ->
+                    IconTile(icon, art, icon == picked, { pick(icon) }) {
+                        TileLabel(stringResource(icon.label), icon == picked)
+                    }
                 }
-                Text(
-                    text = stringResource(R.string.customise_icons_caption),
-                    style = CaptionStyle,
-                    color = Color.White.copy(alpha = 0.45f),
-                    modifier = Modifier.padding(start = CardTextInset, end = CardTextInset, top = 16.dp),
-                )
             }
         }
     }
 }
 
-// each piece of art loaded once and shared by every tile, through coil so the anime bitmap decodes off the main thread (it cost 20 ms on the page's first frame)
 @Composable
 private fun rememberIconArt(): Map<Int, Painter> {
-    val ids = remember { AppIcon.entries.map { it.foreground }.distinct() }
+    val ids = listOf(R.drawable.ic_launcher_mark, R.drawable.ic_launcher_outline_dark)
     return ids.associateWith { rememberResourcePainter(it) }
 }
 
@@ -209,53 +183,6 @@ private fun PickedIcon(icon: AppIcon, painter: Painter, expanded: Boolean, onTog
     }
 }
 
-// one family: its ready-made icons swiped sideways with its custom one last, and its colours under customize
-@Composable
-private fun FamilyIcons(
-    family: AppIconFamily,
-    picked: AppIcon,
-    customColor: AppIconColor,
-    art: Map<Int, Painter>,
-    customizing: Boolean,
-    onPick: (AppIcon) -> Unit,
-    onCustomize: () -> Unit,
-) {
-    Spacer(Modifier.height(18.dp))
-    Text(
-        text = stringResource(family.title),
-        style = CaptionStyle,
-        color = Color.White.copy(alpha = 0.5f),
-        modifier = Modifier.padding(horizontal = CardTextInset),
-    )
-    Spacer(Modifier.height(10.dp))
-    // swiped sideways: a family's tiles and its custom one don't fit across a phone with their names
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(PaddingValues(horizontal = CardTextInset)),
-    ) {
-        AppIcon.presets.filter { it.family == family }.forEach { icon ->
-            IconTile(icon = icon, art = art, picked = icon == picked, onClick = { onPick(icon) }) {
-                TileLabel(text = stringResource(icon.label), picked = icon == picked)
-            }
-        }
-        val custom = AppIcon.custom(family, customColor)
-        IconTile(icon = custom, art = art, picked = custom == picked, onClick = { onPick(custom) }) {
-            CustomizeButton(open = customizing, onClick = onCustomize)
-        }
-    }
-    AnimatedVisibility(
-        visible = customizing,
-        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(tween()),
-        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(tween()),
-    ) {
-        ColorSwatches(selected = customColor, onPick = { color -> onPick(AppIcon.custom(family, color)) })
-    }
-}
-
-// a tile you tap to wear that icon, with its name or its customize button under it
 @Composable
 private fun IconTile(icon: AppIcon, art: Map<Int, Painter>, picked: Boolean, onClick: () -> Unit, label: @Composable () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
@@ -307,61 +234,5 @@ private fun TileLabel(text: String, picked: Boolean) {
         color = Color.White.copy(alpha = if (picked) 0.95f else 0.6f),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-    )
-}
-
-// the pill under a custom tile that opens and closes its family's colours, filled while they're open
-@Composable
-private fun CustomizeButton(open: Boolean, onClick: () -> Unit) {
-    val fill by animateColorAsState(if (open) Color.White.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.1f), tween(220), label = "customizeFill")
-    val interaction = remember { MutableInteractionSource() }
-    Text(
-        text = stringResource(R.string.app_icon_customize),
-        style = CaptionStyle,
-        color = if (open) Color.Black else Color.White.copy(alpha = 0.85f),
-        maxLines = 1,
-        modifier = Modifier
-            .pressBounce(interaction, pressedScale = 0.92f)
-            .clip(CircleShape)
-            .drawBehind { drawRect(fill) }
-            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 4.dp),
-    )
-}
-
-// the twelve custom colours; tapping one puts the family's art on it straight away
-@Composable
-private fun ColorSwatches(selected: AppIconColor, onPick: (AppIconColor) -> Unit) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = CardTextInset, end = CardTextInset, top = 16.dp),
-    ) {
-        AppIconColor.entries.chunked(SwatchesPerRow).forEach { row ->
-            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                row.forEach { color -> Swatch(color = color, selected = color == selected, onClick = { onPick(color) }) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Swatch(color: AppIconColor, selected: Boolean, onClick: () -> Unit) {
-    val ring by animateColorAsState(if (selected) TileRingPicked else TileRing, tween(220), label = "swatchRing")
-    val name = stringResource(color.label)
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .size(SwatchSize)
-            .pressBounce(interaction, pressedScale = 0.9f)
-            .clip(CircleShape)
-            .background(colorResource(color.background))
-            .border(if (selected) 2.dp else 1.dp, ring, CircleShape)
-            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
-            .semantics {
-                contentDescription = name
-                this.selected = selected
-            },
     )
 }
