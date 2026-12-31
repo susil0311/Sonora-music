@@ -149,15 +149,16 @@ internal class LyricsLineInsets(
 )
 
 // the anchored side lines up with the artwork and the far side keeps room for the 1.06 zoom, both give back the tap highlight inset
-internal fun lyricsLineInsets(alignment: LyricsAlignment, sonora: Boolean = false): LyricsLineInsets {
-    val anchored = (if (sonora) 28.dp else LyricsHeaderArtX) - LyricsTapPadH
-    val zoom = (if (sonora) 30.dp else LyricsLineHorizontalPadding) - LyricsTapPadH
+internal fun lyricsLineInsets(alignment: LyricsAlignment, sonora: Boolean = false, width: androidx.compose.ui.unit.Dp = 360.dp, duet: Boolean = false): LyricsLineInsets {
+    val margin = when { width < 520.dp -> 24.dp; width >= 900.dp -> 42.dp; else -> 34.dp }
+    val anchored = (if (sonora) margin else LyricsHeaderArtX) - LyricsTapPadH
+    val zoom = (if (sonora) margin + (if (duet && alignment != LyricsAlignment.CENTER) width * 0.15f else 0.dp) else LyricsLineHorizontalPadding) - LyricsTapPadH
     val (start, end) = when (alignment) {
         LyricsAlignment.START -> anchored to zoom
         LyricsAlignment.CENTER -> zoom to zoom
         LyricsAlignment.END -> zoom to anchored
     }
-    return LyricsLineInsets(start, end, top = (if (sonora) 8.dp else 16.dp) - LyricsTapPadV, padH = LyricsTapPadH, padV = LyricsTapPadV)
+    return LyricsLineInsets(start, end, top = (when { !sonora -> 16.dp; width < 520.dp -> 10.dp; width >= 900.dp -> 16.dp; else -> 12.5.dp }) - LyricsTapPadV, padH = LyricsTapPadH, padV = LyricsTapPadV)
 }
 
 private const val ActiveUnsungAlpha = 0.58f
@@ -220,6 +221,8 @@ fun LyricsGlowLine(
     sonoraMotion: Boolean = false,
     sonoraClock: (() -> Long)? = null,
     sonoraTypography: Boolean = false,
+    paneWidth: androidx.compose.ui.unit.Dp = 360.dp,
+    duet: Boolean = false,
     syncedLine: Boolean = true,
     onTextStart: ((Float) -> Unit)? = null,
 
@@ -231,17 +234,23 @@ fun LyricsGlowLine(
     holdSharpProvider: () -> Boolean = { false },
 ) {
     val wordMotion = motionStyle.risesWords
-    val targetAlpha = if (sonoraTypography && syncedLine && state != LyricsLineState.ACTIVE) 0.60f else restingAlphaOf(state)
+    val split = remember(entry.text, entry.words, entry.syllables) {
+        splitBackingVocal(entry.text, entry.syllables ?: entry.words)
+    }
+    val soloBacking = sonoraTypography && split.lead.isBlank() && split.backing != null
+    val background = entry.isBackground || soloBacking
+    val targetAlpha = if (sonoraTypography && syncedLine && state != LyricsLineState.ACTIVE) 0.50f else restingAlphaOf(state)
     val targetScale = when {
         sonoraTypography && !sonoraMotion -> 1f
         !sonoraMotion -> restingScaleOf(state)
         state == LyricsLineState.ACTIVE || !syncedLine -> 1f
+        background -> 0.90f
         else -> 0.98f
     }
 
     // each ease starts only when its target changes and stays a state float so draw can follow without recomposing the whole row
     val animSpec = if (sonoraMotion) {
-        tween<Float>(durationMillis = 400, easing = SonoraLyricEasing)
+        androidx.compose.animation.core.spring<Float>(dampingRatio = 0.9f, stiffness = 100f)
     } else tween<Float>(durationMillis = if (sonoraTypography) 0 else 600)
     val alphaState = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(targetAlpha, animSpec)
     val scaleState = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(targetScale, animSpec)
@@ -262,7 +271,15 @@ fun LyricsGlowLine(
     )
 
     val blurRadiusState = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(
-        target = BlurStageRadii[blurStage.coerceIn(0, BlurStageRadii.lastIndex)],
+        target = if (sonoraTypography) with(androidx.compose.ui.platform.LocalDensity.current) {
+            when {
+                blurStage == 0 -> 0.dp
+                state == LyricsLineState.PAST -> 3.dp
+                blurStage == 1 -> 2.dp
+                blurStage == 2 -> 3.dp
+                else -> 4.dp
+            }.toPx().coerceAtMost(BlurStageRadii.max())
+        } else BlurStageRadii[blurStage.coerceIn(0, BlurStageRadii.lastIndex)],
         spec = tween(durationMillis = 350),
     )
 
@@ -292,28 +309,28 @@ fun LyricsGlowLine(
         LyricsAlignment.END -> androidx.compose.ui.Alignment.End
     }
 
-    val insets = lyricsLineInsets(alignment, sonoraTypography)
-
-    // the pieces as the source timed them, so this style sweeps syllable by syllable without the gaps other styles add
-    val parts = remember(entry.text, entry.words, entry.syllables) {
-        splitBackingVocal(entry.text, entry.syllables ?: entry.words)
-    }
+    val insets = lyricsLineInsets(alignment, sonoraTypography, paneWidth, duet)
+    val parts = if (soloBacking) LyricLineParts(split.backing.orEmpty(), null, split.backingWords, null) else split
     val leadText = parts.lead
     val words = parts.leadWords
     // a word-timed line sweeps while it's sung, the only kind whose words still to come stay dim
     val sweepsWords = !words.isNullOrEmpty() && leadText.isNotEmpty()
     val hasRuby = !ruby.isNullOrEmpty()
     val tamil = sonoraTypography && remember(leadText) { leadText.any { it.code in 0x0B80..0x0BFF } }
+    val compact = paneWidth < 520.dp
+    val wide = paneWidth >= 900.dp
+    val baseSp = when { compact -> 28f; wide -> 48f; else -> 34f }
+    val backingSp = baseSp * when { compact -> 0.857f; wide -> 0.667f; else -> 0.65f }
     val lineSize = when {
         !sonoraTypography -> LyricsFontSize
-        tamil -> if (syncedLine) 25.sp else 23.sp
-        else -> if (syncedLine) 29.sp else 26.sp
+        background -> backingSp.sp
+        tamil && compact -> if (syncedLine) 25.sp else 23.sp
+        else -> baseSp.sp
     }
     val lineHeightSp = when {
         !sonoraTypography -> LyricsLineHeight.value
-        tamil -> if (syncedLine) 37f else 35f
-        syncedLine -> 41f
-        else -> 38f
+        tamil -> lineSize.value * 1.48f
+        else -> lineSize.value * (if (wide) 1.17f else 1.2f)
     }
     val leadStyle = MaterialTheme.typography.headlineSmall.copy(
         fontSize = lineSize,
@@ -423,25 +440,62 @@ fun LyricsGlowLine(
             TranslationSubText(translation, translationLoading, translationColor, textAlign, above = true)
         }
 
-        val swept = remember(leadText, words, entry.syllables, hasRuby, sonoraMotion, sonoraClock) {
-            if (sonoraMotion && sonoraClock != null && !hasRuby && !words.isNullOrEmpty()) {
+        val before = sonoraTypography && (parts.backingWords?.firstOrNull()?.startTime ?: Double.MAX_VALUE) <
+            (words?.firstOrNull()?.startTime ?: Double.MIN_VALUE)
+        val backingContent: @Composable () -> Unit = {
+            parts.backing?.let { backing ->
+                BackingVocalLine(
+                    text = backing,
+                    am = sonoraTypography,
+                    clock = if (sonoraMotion) sonoraClock else null,
+                    syllables = entry.syllables != null,
+                    backingSp = backingSp,
+                    alignEnd = !onLeft,
+                    before = before,
+                    allowGlow = !suppressEffectsProvider(),
+                    color = textColor,
+
+                    slide = leadText.isNotEmpty(),
+                    words = parts.backingWords,
+                    positionProvider = sonoraClock ?: positionProvider,
+                    waveAmplitudeProvider = { if (waveEnabled && !suppressEffectsProvider()) waveAmplitudeState.value else 0f },
+                    sweep = sweepActive,
+
+                    expandProvider = { if (sonoraTypography && !syncedLine) 1f else waveAmplitudeState.value },
+                    highBloom = highBloom,
+                    textAlign = textAlign,
+                    motionStyle = motionStyle,
+                    riseAmplitudeProvider = { if (sonoraTypography && !sonoraMotion) 0f else waveAmplitudeState.value },
+                )
+            }
+        }
+        if (before) backingContent()
+        val swept = remember(leadText, words, entry.syllables, sonoraMotion, sonoraClock) {
+            if (sonoraMotion && sonoraClock != null && !words.isNullOrEmpty()) {
                 com.mochyy.mochymusic.ui.player.sonora.timedLine(leadText, words, entry.syllables != null)
             } else null
         }
         if (karaokeActive && swept != null && sonoraClock != null) {
+            val annotationLayout = remember(swept) { arrayOfNulls<TextLayoutResult>(1) }
             com.mochyy.mochymusic.ui.player.sonora.SweptLyricLine(
+                annotationLayout = annotationLayout,
+                modifier = rememberRubyOverlay(
+                    layoutHolder = annotationLayout, ruby = ruby, textLength = leadText.length,
+                    placement = rubyPlacement, dimColor = readingColor, litColor = textColor,
+                    headProvider = { swept.revealedChars(sonoraClock()) },
+                ),
                 line = swept,
                 clock = sonoraClock,
                 style = leadStyle.copy(fontWeight = LyricsSungWeight),
-                dimAlpha = 0.45f,
+                dimAlpha = 0.35f,
                 glowAlpha = if (highBloom && com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur &&
                     swept.growingWords.isNotEmpty() && !suppressEffectsProvider()) 0.62f else 0f,
-                feather = true,
+                amMotion = true, feather = true,
                 rise = true,
                 laneLocked = alignment != LyricsAlignment.CENTER,
                 alignEnd = !onLeft,
             )
-        } else if (karaokeActive) {
+        } else if (karaokeActive && !sonoraTypography) {
             KaraokeSweepText(
                 text = leadText,
                 words = words!!,
@@ -494,24 +548,7 @@ fun LyricsGlowLine(
             textAlign = textAlign,
         )
 
-        parts.backing?.let { backing ->
-            BackingVocalLine(
-                text = backing,
-                color = textColor,
-
-                slide = leadText.isNotEmpty(),
-                words = parts.backingWords,
-                positionProvider = positionProvider,
-                waveAmplitudeProvider = { if (waveEnabled && !suppressEffectsProvider()) waveAmplitudeState.value else 0f },
-                sweep = sweepActive,
-
-                expandProvider = { waveAmplitudeState.value },
-                highBloom = highBloom,
-                textAlign = textAlign,
-                motionStyle = motionStyle,
-                riseAmplitudeProvider = { if (sonoraTypography && !sonoraMotion) 0f else waveAmplitudeState.value },
-            )
-        }
+        if (!before) backingContent()
 
         // the translation sits below the line and its romanisation, the menu toggle used to write into flows nothing collected
         if (!translationAbove) {
@@ -1307,6 +1344,13 @@ private val WhitespaceRun = Regex("\\s{2,}")
 
 @Composable
 private fun BackingVocalLine(
+    am: Boolean,
+    clock: (() -> Long)?,
+    syllables: Boolean,
+    backingSp: Float,
+    alignEnd: Boolean,
+    before: Boolean,
+    allowGlow: Boolean,
     text: String,
     color: ColorProducer,
     slide: Boolean,
@@ -1322,7 +1366,10 @@ private fun BackingVocalLine(
     riseAmplitudeProvider: () -> Float = waveAmplitudeProvider,
 ) {
 
-    val expand = rememberBackingExpand(words, positionProvider, expandProvider)
+    val expand = if (am && clock == null) expandProvider else rememberBackingExpand(words, positionProvider, expandProvider, am)
+    val timed = remember(text, words, syllables, clock) {
+        if (clock != null && !words.isNullOrEmpty()) com.mochyy.mochymusic.ui.player.sonora.timedLine(text, words, syllables) else null
+    }
     val wordMotion = motionStyle.risesWords
 
     // keep the sweep as long as the backing line is on screen, dropping it early made the text flash to full brightness
@@ -1356,10 +1403,29 @@ private fun BackingVocalLine(
                     placeable.place(0, if (slide) height - placeable.height else 0)
                 }
             }
-            .graphicsLayer { alpha = expand().coerceIn(0f, 1f) },
+            .graphicsLayer {
+                alpha = expand().coerceIn(0f, 1f)
+                if (clock != null) {
+                    scaleX = 0.9f + alpha * 0.1f
+                    scaleY = scaleX
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (alignEnd) 1f else 0f, 0.5f)
+                }
+            }
+            .then(if (!am || !slide) Modifier else if (before) Modifier.padding(bottom = 15.dp) else Modifier.padding(top = 15.dp)),
     ) {
-
-        if (useSweep) {
+        val backingStyle = MaterialTheme.typography.headlineSmall.copy(
+            fontSize = if (am) backingSp.sp else BackingVocalFontSize,
+            lineHeight = if (am) (backingSp * 1.2f).sp else BackingVocalLineHeight,
+            fontWeight = FontWeight.Bold, textAlign = textAlign,
+        ).withLetterMotionFeatures(wordMotion)
+        if (useSweep && timed != null && clock != null) {
+            com.mochyy.mochymusic.ui.player.sonora.SweptLyricLine(
+                line = timed, clock = clock, style = backingStyle, dimAlpha = 0.35f,
+                glowAlpha = if (allowGlow && highBloom && com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur &&
+                    timed.growingWords.isNotEmpty()) 0.62f else 0f,
+                amMotion = true, feather = true, rise = true, laneLocked = textAlign != TextAlign.Center, alignEnd = alignEnd,
+            )
+        } else if (useSweep && !am) {
             KaraokeSweepText(
                 text = text,
                 words = words!!,
@@ -1378,12 +1444,7 @@ private fun BackingVocalLine(
             BasicText(
                 text = text,
                 // same font features as the karaoke copy so the line keeps its width and wrapping when it switches
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = BackingVocalFontSize,
-                    lineHeight = BackingVocalLineHeight,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = textAlign,
-                ).withLetterMotionFeatures(wordMotion),
+                style = backingStyle,
                 color = color,
                 overflow = TextOverflow.Clip,
             )
@@ -1399,7 +1460,10 @@ private fun rememberBackingExpand(
     words: List<com.mochyy.mochymusic.lyrics.WordTimestamp>?,
     positionProvider: () -> Long,
     lineAmplitudeProvider: () -> Float,
+    am: Boolean,
 ): () -> Float {
+    val leadIn = if (am) 0.95 else BackingLeadInSec
+    val tail = if (am) 0.25 else BackingTailSec
     val firstStart = remember(words) { words?.firstOrNull()?.startTime }
     val lastEnd = remember(words) { words?.lastOrNull()?.endTime }
     // untimed backing vocals simply follow the parent line amplitude without running a 120 hz frame loop
@@ -1410,7 +1474,7 @@ private fun rememberBackingExpand(
 
     val state = remember(words) { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(words, positionProvider) {
+    LaunchedEffect(words, positionProvider, am) {
         var lastSec = Double.NaN
         while (true) {
             var sec = 0.0
@@ -1420,9 +1484,9 @@ private fun rememberBackingExpand(
                 val next = when {
                     sec >= firstStart && sec <= lastEnd -> 1f
                     sec < firstStart -> smoothstep(
-                        ((sec - (firstStart - BackingLeadInSec)) / BackingLeadInSec).toFloat()
+                        ((sec - (firstStart - leadIn)) / leadIn).toFloat()
                     )
-                    else -> 1f - smoothstep(((sec - lastEnd) / BackingTailSec).toFloat())
+                    else -> 1f - smoothstep(((sec - lastEnd) / tail).toFloat())
                 }
                 if (next != state.floatValue) {
                     state.floatValue = next
@@ -1431,15 +1495,15 @@ private fun rememberBackingExpand(
             }
             val paused = sec == lastSec
             lastSec = sec
-            val offWindow = sec < firstStart - BackingLeadInSec - 0.25 || sec > lastEnd + BackingTailSec + 0.25
+            val offWindow = sec < firstStart - leadIn - 0.25 || sec > lastEnd + tail + 0.25
             // rest backing lines that are closed and out of range or paused instead of waking at 120 hz
             if (!changed && paused && (positionProvider as? PlaybackClock)?.awaitIfPaused() == true) {
                 lastSec = Double.NaN
                 continue
             }
             if (!changed && (offWindow || (paused && state.floatValue <= 0f))) {
-                val waitMs = if (!paused && sec < firstStart - BackingLeadInSec - 0.25) {
-                    ((firstStart - BackingLeadInSec - 0.2 - sec) * 1000.0).toLong().coerceIn(32L, 180L)
+                val waitMs = if (!paused && sec < firstStart - leadIn - 0.25) {
+                    ((firstStart - leadIn - 0.2 - sec) * 1000.0).toLong().coerceIn(32L, 180L)
                 } else {
                     180L
                 }

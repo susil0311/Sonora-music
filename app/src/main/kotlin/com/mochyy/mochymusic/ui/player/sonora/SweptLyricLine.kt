@@ -90,6 +90,8 @@ internal fun SweptLyricLine(
     /** What the words are set in — see [PanelVoice] for which lines differ. */
     color: Color = Color.White,
     unsungColor: Color = color,
+    annotationLayout: Array<TextLayoutResult?>? = null,
+    amMotion: Boolean = false,
 ) {
     var layout by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
 
@@ -162,6 +164,7 @@ internal fun SweptLyricLine(
                         drawContent()
                     } else {
                         riseWith(
+                            amMotion = amMotion,
                             layout = measured,
                             line = line,
                             positionMs = drawnAt(),
@@ -202,7 +205,10 @@ internal fun SweptLyricLine(
             color = unsungColor.copy(alpha = dimAlpha),
             maxLines = maxLines,
             overflow = overflow,
-            onTextLayout = { layout = it },
+            onTextLayout = {
+                layout = it
+                annotationLayout?.set(0, it)
+            },
             modifier = riseAgainst(room),
         )
         if (glowAlpha > 0.01f) {
@@ -348,6 +354,7 @@ private fun ContentDrawScope.glowGrown(
  * on it draws exactly once, the same as it did before any of this.
  */
 private fun ContentDrawScope.riseWith(
+    amMotion: Boolean,
     layout: TextLayoutResult,
     line: LyricLine,
     positionMs: Long,
@@ -383,7 +390,13 @@ private fun ContentDrawScope.riseWith(
             // at precisely the lift [LyricLine.wordLift] would give it — so the
             // cheaper single slice takes over without a step.
             val held = line.growingAt(index)?.takeIf { positionMs in it.startMs..it.restsAtMs }
-            val lift = line.wordLift(index, positionMs)
+            val lift = if (amMotion && held == null) {
+                val word = line.words[index]
+                val age = positionMs - word.startMs
+                if (age <= 0L) continue
+                val release = ((word.endMs + 700L - positionMs) / 700f).coerceIn(0f, 1f)
+                amWordRise(age) * release
+            } else line.wordLift(index, positionMs)
             // A word with nothing happening to it is left to the flat run,
             // which is the whole of the line for all but a syllable of it.
             if (held == null && lift <= 0.01f) continue
@@ -737,4 +750,20 @@ private fun ContentDrawScope.sweepTo(
             )
         }
     }
+}
+
+// Normal word response in am-lyrics, sampled once for both text layers.
+// Unit mass, stiffness 14 and damping 7. Held letters have their own growth curve.
+private val amRiseSamples = FloatArray(201) { i ->
+    val seconds = i / 100.0
+    val phase = kotlin.math.sqrt(1.75) * seconds
+    (1.0 - kotlin.math.exp(-3.5 * seconds) *
+        (kotlin.math.cos(phase) + 3.5 / kotlin.math.sqrt(1.75) * kotlin.math.sin(phase))).toFloat()
+}
+
+private fun amWordRise(ageMs: Long): Float {
+    if (ageMs >= 2000L) return 1f
+    val index = (ageMs / 10).toInt()
+    val start = amRiseSamples[index]
+    return start + (amRiseSamples[index + 1] - start) * (ageMs % 10).toFloat() / 10f
 }

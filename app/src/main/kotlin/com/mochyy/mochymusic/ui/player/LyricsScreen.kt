@@ -4,7 +4,6 @@ package com.mochyy.mochymusic.ui.player
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -147,22 +146,20 @@ private val MinPastLineVisibleHeight = 72.dp
 // the list's top and bottom padding worked out from its height while measured, so the immersive toggle relayouts instead of recomposing
 internal val SonoraLyricEasing = androidx.compose.animation.core.CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
 
-// The row already includes 8 dp of breathing room above the text.
-private val PhoneLyricTop = 32.dp
-
-private class LyricsListPadding(private val centered: Boolean, private val phone: Boolean) : PaddingValues {
+// Match am-lyrics container breakpoints using the lyrics pane, including split screens.
+private class LyricsListPadding(private val selected: Float?, private val plain: Boolean) : PaddingValues {
     var heightPx = 0
     var density = 1f
 
     private fun listHeight() = (heightPx / density).dp
 
     override fun calculateTopPadding() = when {
-        phone -> PhoneLyricTop
-        centered -> listHeight() * 0.5f
+        plain -> 22.dp
+        selected != null -> listHeight() * selected
         else -> maxOf(listHeight() * ActiveLineViewportFraction, MinPastLineVisibleHeight)
     }
 
-    override fun calculateBottomPadding() = listHeight() * (if (centered || phone) 0.8f else 0.55f)
+    override fun calculateBottomPadding() = listHeight() * (if (selected != null) 1f - selected else 0.55f)
 
     override fun calculateLeftPadding(layoutDirection: LayoutDirection) = 0.dp
 
@@ -301,7 +298,7 @@ fun LyricsScreen(
     val (sonoraLyricsSetting) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
     val sonoraLyrics = sonoraStyle && sonoraLyricsSetting
     val phoneLyrics = sonoraLyrics && sonoraHeader
-    val centeredLyrics = sonoraLyrics && !phoneLyrics && !unsynced
+    val amSynced = sonoraLyrics && !unsynced
     val sonoraMotion = sonoraLyrics && motionSetting && com.mochyy.mochymusic.ui.utils.AppMotion.enabled
     val instantLyrics = sonoraLyrics && !sonoraMotion
     val framePosition = sharedPosition ?: rememberPlayerLyricClock(
@@ -320,11 +317,15 @@ fun LyricsScreen(
     }
 
     // Lead only the viewport. Word sweeps and overlapping voices use the audible position.
+    val leads = remember(lines, sonoraMotion) {
+        if (sonoraMotion) LongArray(lines.size) { sonoraLeadMs(lines, it) } else LongArray(0)
+    }
+    val initialLead = remember(lines) { sonoraLeadMs(lines, -1) }
     val focusIndex by remember(lines, unsynced, sonoraLyrics, sonoraMotion, progress, lyricsOffsetMs, framePosition) {
         derivedStateOf {
             if (!sonoraLyrics || !sonoraMotion || unsynced) return@derivedStateOf anchorIndex
             val now = framePosition()
-            val lead = sonoraLeadMs(lines, currentIndex)
+            val lead = leads.getOrElse(currentIndex) { initialLead }
             val next = lyricAnchorIndex(lines, now + lead, true)
             if (next in lines.indices && next >= anchorIndex) next else anchorIndex
         }
@@ -493,11 +494,12 @@ fun LyricsScreen(
         }
         val targetRow = rowOfLine[target]
             val staggerNext = cascade && (!sonoraLyrics || (previousLine >= 0 && target == previousLine + 1))
-        val travelMs = when {
+        val spring = if (sonoraMotion) amSpring(lines, target - 1) else null
+                val travelMs = when {
             instantLyrics -> 0
                 !sonoraMotion -> RecenterDurationMs
             previousLine < 0 || target != previousLine + 1 -> 400
-            sonoraLyrics -> sonoraLeadMs(lines, previousLine).toInt()
+            sonoraLyrics -> leads[previousLine].toInt()
             else -> {
                 val end = lines[previousLine].words?.lastOrNull()?.endTime
                 if (end == null) 350 else (lines[target].time - (end * 1000).toLong()).coerceIn(350L, 500L).toInt()
@@ -531,11 +533,10 @@ fun LyricsScreen(
                 .filter { it.index < targetRow && rows.getOrNull(it.index) is LyricRow.Interlude }
                 .sumOf { it.size }
             val anchor = when {
-                    phoneLyrics -> layoutInfo.beforeContentPadding
-                    centeredLyrics -> (viewportHeight - visible.size).coerceAtLeast(0) / 2
+                    amSynced -> layoutInfo.beforeContentPadding
                     else -> restingOffset
                 }
-            val distance = (current - anchor - (if (centeredLyrics) 0 else collapsing)).toFloat()
+            val distance = (current - anchor - collapsing).toFloat()
 
             stagger.anchorRow = targetRow
             listState.scroll {
@@ -543,7 +544,9 @@ fun LyricsScreen(
                 androidx.compose.animation.core.animate(
                     initialValue = 0f,
                     targetValue = distance,
-                    animationSpec = tween(durationMillis = travelMs, easing = followEasing),
+                    animationSpec = if (spring != null) androidx.compose.animation.core.spring<Float>(
+                                    dampingRatio = spring.ratio, stiffness = spring.frequency * spring.frequency,
+                                ) else tween(durationMillis = travelMs, easing = followEasing),
                 ) { value, _ ->
                     val consumed = scrollBy(value - previous)
                     previous += consumed
@@ -563,22 +566,10 @@ fun LyricsScreen(
                     .coerceIn(0, (rows.size - 1).coerceAtLeast(0))
                 listState.scrollToItem(stagingRow, 0)
             }
-            val offset = if (centeredLyrics) {
-                    val info = listState.layoutInfo
-                    -(info.viewportStartOffset + info.viewportEndOffset) / 2
-                } else 0
-                // Measure offscreen lines once, then make a single correction for their actual height.
-                if (instantLyrics) listState.scrollToItem(targetRow, offset)
-                else listState.animateScrollToItem(targetRow, offset)
-            if (centeredLyrics) {
-                val measured = listState.layoutInfo
-                measured.visibleItemsInfo.firstOrNull { it.index == targetRow }?.let { line ->
-                    val center = measured.viewportStartOffset + (viewportHeight - line.size).coerceAtLeast(0) / 2
-                    listState.animateScrollBy((line.offset - center).toFloat(), tween(if (instantLyrics) 0 else 400, easing = followEasing))
+            if (instantLyrics) listState.scrollToItem(targetRow, 0)
+                    else listState.animateScrollToItem(targetRow, 0)
                 }
-            }
-        }
-        } finally {
+            } finally {
             autoScrollCount = (autoScrollCount - 1).coerceAtLeast(0)
         }
         }
@@ -635,13 +626,13 @@ fun LyricsScreen(
             lines = shareable.map { it.second },
             entries = shareable.map { lines[it.first] },
             held = held,
-            flightSource = bounds()?.let {
+            flightSource = bounds()?.let { sourceRect ->
                 ShareFlightSource(
                     lyricIndex = index,
                     text = shareable[held].second,
                     style = restingLineStyle(lineBaseStyle, active = state == LyricsLineState.ACTIVE, letterMotion = cascade),
                     alignment = alignment,
-                    insets = lyricsLineInsets(alignment, sonoraLyrics),
+                    insets = lyricsLineInsets(alignment, sonoraLyrics, with(density) { sourceRect.width.toDp() }, useAgentAlignment),
                     scale = restingScaleOf(state),
                     alpha = restingAlphaOf(state),
                     bounds = bounds,
@@ -682,8 +673,7 @@ fun LyricsScreen(
             }
         }
 
-        val listPadding = remember(centeredLyrics, phoneLyrics, unsynced) { LyricsListPadding(centeredLyrics, phoneLyrics && !unsynced) }
-        Box(
+        androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 // without it the box shrinks to the no-lyrics text and parks it on the left edge
@@ -713,8 +703,7 @@ fun LyricsScreen(
                     val inset = ((controls?.height() ?: contentBottomInset) * (1f - immersion.value)).coerceAtLeast(0.dp).roundToPx()
                     val inner = constraints.offset(vertical = -inset)
                     // keep the list padding derived from the stable container height instead of changing contentpadding every frame of the immersion animation
-                    listPadding.heightPx = if (centeredLyrics) inner.maxHeight else constraints.maxHeight
-                    listPadding.density = this.density
+
                     val placeable = measurable.measure(inner)
                     layout(
                         constraints.constrainWidth(placeable.width),
@@ -722,6 +711,18 @@ fun LyricsScreen(
                     ) { placeable.place(0, 0) }
                 }
         ) {
+            val paneWidth = maxWidth
+            val selected = when {
+                !amSynced -> null
+                paneWidth < 520.dp -> 0.18f
+                paneWidth >= 900.dp -> 0.20f
+                else -> 0.12f
+            }
+            val listPadding = remember(selected, sonoraLyrics, unsynced, constraints.maxHeight, density.density) {
+                LyricsListPadding(selected, sonoraLyrics && unsynced)
+            }
+            listPadding.heightPx = constraints.maxHeight
+            listPadding.density = density.density
             if (lines.isEmpty()) {
                 if (lyricsEntity == null) {
 
@@ -844,11 +845,21 @@ fun LyricsScreen(
                                     }
                                 }
                                 val state = look.state
-                                val blurStage = if (!lineBlurAllowed || !inactiveBlur) 0 else look.blurStage
+                                val blurStage = when {
+                            !lineBlurAllowed || !inactiveBlur -> 0
+                            sonoraLyrics && look.blurStage == 2 && index > currentIndex + 2 -> 3
+                            else -> look.blurStage
+                        }
 
                                 val shown = rememberShownLyric(entry, romanizeAsMain)
                                 val rowIndex = rowOfLine[index]
-                                val lineAlignment = alignmentFor(entry, useAgentAlignment, mirrored)
+                                val singer = remember(lines, index, sonoraLyrics, useAgentAlignment) {
+                            if (sonoraLyrics && useAgentAlignment && entry.isBackground) {
+                                lines.subList(0, index).lastOrNull { !it.isBackground }
+                                    ?: lines.firstOrNull { !it.isBackground } ?: entry
+                            } else entry
+                        }
+                        val lineAlignment = alignmentFor(singer, useAgentAlignment, mirrored)
                                 // any alignment grows from the card: a centred or right-aligned line measures where its words start
                                 val growsFromCard by remember(index, lines, morph) {
                                     derivedStateOf { morph != null && index == cardLine }
@@ -902,6 +913,8 @@ fun LyricsScreen(
                                     entry = shown.entry,
                                     sonoraMotion = sonoraMotion,
                                     sonoraTypography = sonoraLyrics,
+                            paneWidth = paneWidth,
+                            duet = useAgentAlignment,
                                     sonoraClock = if (sonoraLyrics && !unsynced) framePosition else null,
                                     syncedLine = !unsynced,
                                     state = state,
@@ -989,9 +1002,20 @@ internal fun sonoraSungIndex(lines: List<LyricsEntry>, positionMs: Long): Int {
     return low - 1
 }
 
+private data class AmSpring(val ratio: Float, val frequency: Float)
+
+private fun amSpring(lines: List<LyricsEntry>, index: Int): AmSpring {
+    val line = lines.getOrNull(index) ?: lines.firstOrNull()
+    if (line == null || (line.words.isNullOrEmpty() && line.syllables.isNullOrEmpty())) return AmSpring(0.9f, 10f)
+    val gap = if (index in 0 until lines.lastIndex) lines[index + 1].time - LyricsUtils.lineEndMs(lines, index) else 0L
+    val t = (gap.coerceIn(200L, 750L) - 200L) / 550f
+    return AmSpring(0.92f - 0.1f * t, 6.2831853f / (0.58f + 0.17f * t))
+}
+
 internal fun sonoraLeadMs(lines: List<LyricsEntry>, index: Int): Long {
-    if (index !in lines.indices || index == lines.lastIndex) return 350L
-    return (lines[index + 1].time - LyricsUtils.lineEndMs(lines, index)).coerceIn(350L, 500L)
+    val (ratio, frequency) = amSpring(lines, index)
+    val envelope = kotlin.math.sqrt(1.0 - ratio * ratio)
+    return (580 * kotlin.math.ln(1000 / envelope) / (ratio * frequency)).roundToInt().toLong()
 }
 
 // the line the list rests on: the sung one, or an earlier one whose words are still running into it
@@ -1001,7 +1025,7 @@ internal fun lyricAnchorIndex(lines: List<LyricsEntry>, positionMs: Long, exact:
     if (i <= 0 || i >= lines.size) return i
     while (i > 0) {
         val previous = i - 1
-        val endMs = lines[previous].words
+        val endMs = (if (exact) lines[previous].syllables ?: lines[previous].words else lines[previous].words)
             ?.lastOrNull()
             ?.let { (it.endTime * 1000).toLong() }
             ?: return i
