@@ -377,20 +377,30 @@ private fun sonoraToggle(
     parent: Boolean? = null,
 ): SettingsItem {
     val (checked, change) = rememberPreference(preference, defaultValue = defaultValue)
+    val playerToggle = preference == com.mochyy.mochymusic.constants.SonoraPlayerKey
+    val (layout, setLayout) = rememberEnumPreference(
+        com.mochyy.mochymusic.constants.PlayerStyleKey, com.mochyy.mochymusic.constants.PlayerStyle.FLAGSHIP,
+    )
+    val active = checked && (!playerToggle || layout == com.mochyy.mochymusic.constants.PlayerStyle.FLAGSHIP)
     return switchItem(
         key = searchKey,
         title = stringResource(label),
         icon = painterResource(R.drawable.graphic_eq),
-        checked = checked,
-        onCheckedChange = change,
+        checked = active,
+        onCheckedChange = { value ->
+            if (playerToggle && value) setLayout(com.mochyy.mochymusic.constants.PlayerStyle.FLAGSHIP)
+            change(value)
+        },
         subOptionOf = parent,
-        description = if (!style) null else if (checked) "Sonora" else stringResource(R.string.ps_ipod_classic),
+        description = if (!style) null else if (active) "Sonora" else stringResource(R.string.ps_ipod_classic),
     )
 }
 
 @Composable
 private fun sonoraItems(): List<SettingsItem> {
-    val (selected) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
+    val (enabled) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPlayerKey, defaultValue = true)
+    val (layout) = rememberEnumPreference(com.mochyy.mochymusic.constants.PlayerStyleKey, com.mochyy.mochymusic.constants.PlayerStyle.FLAGSHIP)
+    val selected = enabled && layout == com.mochyy.mochymusic.constants.PlayerStyle.FLAGSHIP
     val (detailStyle, setDetailStyle) = rememberEnumPreference(PlaylistStyleKey, PlaylistStyle.CLASSIC)
     val (theme, selectTheme) = rememberEnumPreference(SonoraThemeKey, SonoraTheme.DEFAULT)
     val sheet = LocalZoomOutOverlayState.current

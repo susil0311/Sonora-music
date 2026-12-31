@@ -752,6 +752,11 @@ private fun PlayerSheet(
     val lyricsPageMountedState = remember {
         derivedStateOf { lyricsPageProgressState.value > 0.001f || transition.preparing == PlayerPage.LYRICS }
     }
+    val lyricPosition = rememberPlayerLyricClock(
+        playerConnection,
+        sheetShowingState.value && ((sonoraLayout && sonoraPreview && !showQueueState.value) ||
+            (sonoraLyricsPage && lyricsPageMountedState.value)),
+    )
     val queuePageMountedState = remember {
         derivedStateOf { queuePageProgressState.value > 0.001f || transition.preparing == PlayerPage.QUEUE }
     }
@@ -1419,6 +1424,7 @@ private fun PlayerSheet(
             com.mochyy.mochymusic.ui.utils.OwnScope {
             if (lyricsPageMountedState.value && sheetShowingState.value) {
                 LyricsScreen(
+                    sharedPosition = lyricPosition,
                     onClose = { transition.close() },
                     screenHeight = screenHeight,
 
@@ -1853,9 +1859,10 @@ private fun PlayerSheet(
                             }
                     ) {
                         if (sonoraLayout && !studioEngaged && sheetShowingState.value &&
-                            (sonoraPreview || showLyricsState.value)
+                            ((sonoraPreview && !showQueueState.value) || showLyricsState.value)
                         ) {
                             SonoraPreview(
+                                clock = lyricPosition,
                                 lyricsOpen = showLyricsState.value,
                                 open = { transition.open(PlayerPage.LYRICS) },
                                 changeSource = { showLyricsSource = true },

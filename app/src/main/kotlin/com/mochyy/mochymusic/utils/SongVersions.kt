@@ -61,7 +61,7 @@ object SongVersions {
                 async { CatalogBackend.search("$name $artist", filter).getOrNull()?.items.orEmpty() }
             }.awaitAll().flatten()
         }
-        val wantsOtherTake = OtherTake.containsMatchIn(title)
+
         return found.asSequence()
             .filterIsInstance<SongItem>()
             .filter { it.id != videoId }
@@ -70,7 +70,7 @@ object SongVersions {
             .filter { sameTitle(normalizeCanvasSongTitle(stripArtistPrefix(it.title, artist)), name) }
             // an upload from anyone but the artist is a lyric video, a cover or a karaoke track
             .filter { song -> song.artists.any { sameArtist(normalizeCanvasArtistName(it.name), artist) } }
-            .filter { wantsOtherTake || !OtherTake.containsMatchIn("${it.title} ${it.album?.name.orEmpty()}") }
+            .filter { sameRecording(title, it.title, it.album?.name) }
             .sortedBy { abs((it.duration ?: 0) - lengthSeconds) }
             .distinctBy { it.id }
             .toList()
@@ -88,6 +88,7 @@ object SongVersions {
             .filterIsInstance<SongItem>()
             .filterNot { it.isVideoSong }
         return songs.firstOrNull { song ->
+            sameRecording(videoTitle, song.title, song.album?.name) &&
             sameTitle(normalizeCanvasSongTitle(song.title), title) &&
                 song.artists.any { sameArtist(normalizeCanvasArtistName(it.name), artist) }
         }
@@ -115,16 +116,22 @@ object SongVersions {
     private fun stripArtistPrefix(title: String, artist: String): String =
         title.replace(Regex("^\\s*${Regex.escape(artist)}\\s*[-\u2013\u2014|:]\\s*", RegexOption.IGNORE_CASE), "")
 
-    private fun sameTitle(a: String, b: String) =
-        a.equals(b, ignoreCase = true) ||
-            (a.length >= 4 && b.length >= 4 && (a.contains(b, ignoreCase = true) || b.contains(a, ignoreCase = true)))
+    private fun sameTitle(a: String, b: String) = a.isNotBlank() && a.equals(b, ignoreCase = true)
 
-    private fun sameArtist(a: String, b: String) =
-        a.isNotEmpty() && b.isNotEmpty() && (a.contains(b, ignoreCase = true) || b.contains(a, ignoreCase = true))
+    private fun sameArtist(a: String, b: String) = a.isNotBlank() && a.equals(b, ignoreCase = true)
+
+    internal fun sameRecording(request: String, candidate: String, album: String?): Boolean {
+        fun versions(value: String) = OtherTake.findAll(value).map { it.value.lowercase() }.toSet()
+        val requested = versions(request)
+        val offered = versions(candidate)
+        if (requested != offered) return false
+        // Prefer the requested upload over an ambiguous album edition.
+        return versions(album.orEmpty()).all { it in requested }
+    }
 
     // words that mean a different recording of the song, in its title or its album's name
     private val OtherTake = Regex(
-        "\\b(?:live|acoustic|karaoke|instrumental|cover|remix|sped ?up|slowed|reverb|nightcore|piano|demo|8d)\\b",
+        "\\b(?:live|acoustic|karaoke|instrumental|cover|remix|sped ?up|slowed|reverb|nightcore|piano|demo|remaster(?:ed)?|explicit|clean|8d)\\b",
         RegexOption.IGNORE_CASE,
     )
 

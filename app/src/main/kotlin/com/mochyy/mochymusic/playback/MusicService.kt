@@ -976,8 +976,46 @@ class MusicService :
 
     private val songUrlCache = java.util.concurrent.ConcurrentHashMap<String, CachedSongUrl>()
 
-    // music video id to its studio upload id for this session, empty string when no studio upload exists
-    private val studioIds = java.util.concurrent.ConcurrentHashMap<String, String>()
+    // Overlapping Media3 opens share one resolution, including failures.
+    // A forced quality refresh must never inherit the previous request.
+    private val resolvingStreams = java.util.concurrent.ConcurrentHashMap<
+        Triple<String, String, Boolean>,
+        kotlinx.coroutines.CompletableDeferred<Result<com.mochyy.mochymusic.module.catalog.BackendAudioStream>>
+    >()
+
+    private suspend fun resolveOnce(mediaId: String, tier: String): Result<com.mochyy.mochymusic.module.catalog.BackendAudioStream> {
+        val key = Triple(mediaId, tier, studioForVideos)
+        val pending = kotlinx.coroutines.CompletableDeferred<Result<com.mochyy.mochymusic.module.catalog.BackendAudioStream>>()
+        resolvingStreams.putIfAbsent(key, pending)?.let { return it.await() }
+        try {
+            val result = resolveAudioStreamWithStudio(mediaId)
+            pending.complete(result)
+            return result
+        } catch (error: Throwable) {
+            pending.completeExceptionally(error)
+            throw error
+        } finally {
+            resolvingStreams.remove(key, pending)
+        }
+    }
+
+    // Bound positive matches and expire failed lookups quickly.
+    private data class StudioMatch(val id: String?, val until: Long)
+    private val studioIds = android.util.LruCache<String, StudioMatch>(256)
+    private val studioLocks = Array(32) { kotlinx.coroutines.sync.Mutex() }
+
+    private suspend fun studioMatch(mediaId: String, title: String, artist: String): String? {
+        val key = "$mediaId|$title|$artist"
+        return studioLocks[key.hashCode() and 31].withLock {
+            val now = android.os.SystemClock.elapsedRealtime()
+            val cached = studioIds.get(key)
+            if (cached != null && now < cached.until) return@withLock cached.id
+            val id = com.mochyy.mochymusic.utils.SongVersions.songVersionId(title, artist)
+                ?.takeIf { it != mediaId }
+            studioIds.put(key, StudioMatch(id, now + if (id == null) 60_000L else 1_800_000L))
+            id
+        }
+    }
 
     // songs youtube refused that play their music video's sound instead, said once each time one starts
     private val musicVideoAudioSongs = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -4731,7 +4769,7 @@ class MusicService :
 
             Timber.tag("MusicService").i("FETCHING STREAM: $mediaId | quality=$streamQuality")
             val playbackData = runBlocking(Dispatchers.IO) {
-                resolveAudioStreamWithStudio(mediaId)
+                if (shouldBypassCache) resolveAudioStreamWithStudio(mediaId) else resolveOnce(mediaId, tierKey)
             }.getOrElse { throwable ->
                 when (throwable) {
                     is PlaybackException -> throw throwable
@@ -4830,6 +4868,7 @@ class MusicService :
     // swaps a music video for its studio upload when the setting is on, even when the stream pack ignores preferStudio
     private suspend fun resolveAudioStreamWithStudio(mediaId: String): Result<com.mochyy.mochymusic.module.catalog.BackendAudioStream> {
         val metered = connectivityManager.isActiveNetworkMetered
+        var triedStudio = false
         if (studioForVideos) {
             val meta = currentMediaMetadata.value?.takeIf { it.id == mediaId }
             val dbSong = if (meta?.isVideoSong == true) null else database.song(mediaId).first()
@@ -4838,11 +4877,8 @@ class MusicService :
                 val title = meta?.title ?: dbSong?.song?.title
                 val artist = (meta?.artists?.firstOrNull()?.name ?: dbSong?.artists?.firstOrNull()?.name)?.removeSuffix(" - Topic")
                 val studioId = if (!title.isNullOrBlank() && !artist.isNullOrBlank()) {
-                    studioIds[mediaId]?.takeIf { it.isNotEmpty() } ?: run {
-                        com.mochyy.mochymusic.utils.SongVersions.songVersionId(title, artist)
-                            ?.takeIf { it != mediaId }
-                            .also { studioIds[mediaId] = it.orEmpty() }
-                    }
+                    triedStudio = true
+                    studioMatch(mediaId, title, artist)
                 } else {
                     null
                 }
@@ -4866,14 +4902,10 @@ class MusicService :
             preferStudio = studioForVideos,
         )
         val data = first.getOrNull() ?: return first
-        if (!studioForVideos || data.fromStudio || !data.fromMusicVideo) return first
+        if (triedStudio || !studioForVideos || data.fromStudio || !data.fromMusicVideo) return first
         val title = data.title?.takeIf { it.isNotBlank() } ?: return first
         val artist = data.author?.removeSuffix(" - Topic")?.takeIf { it.isNotBlank() } ?: return first
-        val studioId = studioIds[mediaId]?.takeIf { it.isNotEmpty() } ?: run {
-            com.mochyy.mochymusic.utils.SongVersions.songVersionId(title, artist)
-                ?.takeIf { it != mediaId }
-                .also { studioIds[mediaId] = it.orEmpty() }
-        } ?: return first
+        val studioId = studioMatch(mediaId, title, artist) ?: return first
         val studio = CatalogBackend.resolveAudioStream(
             videoId = studioId,
             quality = streamQuality.name,

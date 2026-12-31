@@ -616,7 +616,16 @@ constructor(
                 _batch.value = TransferBatch(
                     ids.map { id -> transferItem(id, byId[id] ?: known[id], songs[id]) },
                 )
-                if (running.isEmpty() && recovering.isEmpty()) break
+                // A retry may have just finished between building the rows and
+                // polling the manager. Publish the terminal snapshot before stopping.
+                if (running.isEmpty() && recovering.isEmpty()) {
+                    val latest = downloads.value
+                    _batch.value = TransferBatch(ids.mapNotNull { id ->
+                        latest[id]?.takeUnless { it.state == Download.STATE_REMOVING }
+                            ?.let { transferItem(id, it, songs[id]) }
+                    })
+                    break
+                }
                 delay(500)
             }
             // a batch that ended on an out-of-date entry in downloads can't spin this loop

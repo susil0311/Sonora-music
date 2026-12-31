@@ -97,7 +97,7 @@ private enum class Step {
     Welcome, Terms, BeforeThat,
     ImportAsk, Providers, ProviderSetup, WhatToSync, SyncOptions,
     WelcomeBack, Restoring,
-    Profile, Hello, BlurWarning,
+    Profile, Taste, Hello, BlurWarning,
     TutorialEditor, TutorialGestures, TutorialMenu,
     Done,
 }
@@ -162,7 +162,7 @@ fun SetupWizardScreen(
             cardNumber = profile.cardNumber ?: vm.cardNumber,
             joinedText = vm.joinedText(profile.joinedEpochDay),
         )
-        history.add(Step.TutorialEditor)
+        history.add(Step.Done)
     }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
@@ -362,7 +362,7 @@ fun SetupWizardScreen(
     val card = restoredCard ?: CardInfo(username = username, photo = profilePicUri, cardNumber = vm.cardNumber, joinedText = stringResource(R.string.profile_joined_at, vm.joinedDateText))
 
     fun afterSettings(replaceCurrent: Boolean = false) {
-        go(Step.TutorialEditor, replaceCurrent = replaceCurrent)
+        go(Step.Done, replaceCurrent = replaceCurrent)
     }
 
     // after hello: the blur warning only on a phone that struggles with it, then on to the tutorial
@@ -537,8 +537,10 @@ fun SetupWizardScreen(
                                 },
                                 cardNumber = vm.cardNumber,
                                 joinedText = stringResource(R.string.profile_joined_at, vm.joinedDateText),
-                                onNext = { if (username.isNotBlank()) go(Step.Hello) },
+                                onNext = { if (username.isNotBlank()) go(Step.Taste) },
                             )
+
+                            Step.Taste -> MusicTastePage { go(Step.Hello) }
 
                             Step.Hello -> HelloCardStep(
                                 card = card,
@@ -559,7 +561,7 @@ fun SetupWizardScreen(
                                 TutorialPage(
                                     page = page,
                                     onNext = { go(next) },
-                                    onSkip = { go(next) },
+                                    onSkip = { go(Step.Done) },
                                 )
                             }
 

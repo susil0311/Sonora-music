@@ -907,12 +907,19 @@ class HomeViewModel @Inject constructor(
             return
         }
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-        val picked = database.artists(com.mochyy.mochymusic.constants.ArtistSortType.CREATE_DATE, true).first()
-            .filter { it.artist.isYouTubeArtist }
-            .take(5)
+        val prefs = context.getSharedPreferences(com.mochyy.mochymusic.ui.screens.setup.TastePrefs, Context.MODE_PRIVATE)
+        val artists = org.json.JSONObject(prefs.getString("artists", "{}") ?: "{}")
+        val languages = prefs.getStringSet("languages", null).orEmpty()
+        val selected = artists.keys().asSequence().map { id ->
+            com.mochyy.mochymusic.db.entities.Artist(
+                com.mochyy.mochymusic.db.entities.ArtistEntity(id = id, name = artists.getString(id)), 0,
+            )
+        }.toList()
+        val picked = (selected + database.artists(com.mochyy.mochymusic.constants.ArtistSortType.CREATE_DATE, true).first()
+            .filter { it.artist.isYouTubeArtist }).distinctBy { it.id }.take(5)
         try {
             starterSongs.value = coroutineScope {
-                picked.map { artist ->
+                val artistPicks = picked.map { artist ->
                     async {
                         // an artist page leads with its top songs, one of the first few so a reinstall doesn't greet you with the very same card
                         val top = artistPage(artist.id)?.sections.orEmpty().firstNotNullOfOrNull { section ->
@@ -924,7 +931,17 @@ class HomeViewModel @Inject constructor(
                             artistThumbnail = artist.artist.thumbnailUrl,
                         )
                     }
-                }.awaitAll().filterNotNull()
+                }
+                val languagePicks = languages.shuffled().take(3).map { language ->
+                    async {
+                        val songs = CatalogBackend.search("$language songs", com.mochyy.mochymusic.module.catalog.SearchFilter.FILTER_SONG)
+                            .getOrNull()?.items.orEmpty().filterIsInstance<SongItem>()
+                            .filterExplicit(hideExplicit).filterNot { it.isVideoSong }
+                        val song = songs.take(5).randomOrNull() ?: return@async null
+                        StarterSong(song, song.artists.firstOrNull()?.name ?: language, song.thumbnail)
+                    }
+                }
+                (artistPicks + languagePicks).awaitAll().filterNotNull().distinctBy { it.song.id }
             }
         } finally {
             // a failed or cancelled ask must not leave the hero waiting on it
@@ -1392,10 +1409,9 @@ class HomeViewModel @Inject constructor(
     }
 
     fun refresh() {
-        if (isRefreshing.value) return
+        if (!isRefreshing.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                isRefreshing.value = true
                 load()
             } finally {
                 isRefreshing.value = false

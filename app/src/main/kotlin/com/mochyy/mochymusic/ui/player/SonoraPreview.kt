@@ -43,6 +43,7 @@ import com.mochyy.mochymusic.ui.player.styles.rememberStyleLyrics
 @Composable
 internal fun SonoraPreview(
     lyricsOpen: Boolean,
+    clock: () -> Long,
     open: () -> Unit,
     changeSource: () -> Unit,
 ) {
@@ -52,9 +53,10 @@ internal fun SonoraPreview(
     val lines = lyrics.lines
     val entity by connection.currentLyrics.collectAsState(initial = null)
     val loaded = metadata != null && entity?.id == metadata?.id
-    val clock = rememberStripClock(
-        connection, metadata?.id, loaded && lyrics.mediaId == metadata?.id && !lyricsOpen && lines.isNotEmpty(),
+    val (motion) = com.mochyy.mochymusic.utils.rememberPreference(
+        com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true,
     )
+    val animate = motion && com.mochyy.mochymusic.ui.utils.AppMotion.enabled
     val current by remember(lines, clock) {
         derivedStateOf(structuralEqualityPolicy()) { sonoraSungIndex(lines, clock()) }
     }
@@ -84,7 +86,9 @@ internal fun SonoraPreview(
             AnimatedContent(
                 targetState = StripLine(current, entry, label, end),
                 transitionSpec = {
-                    slideInVertically(tween(340, easing = FastOutSlowInEasing)) { (it * .35f).toInt() }
+                    if (!animate) {
+                        androidx.compose.animation.fadeIn(tween(100)).togetherWith(fadeOut(tween(100)))
+                    } else slideInVertically(tween(340, easing = FastOutSlowInEasing)) { (it * .35f).toInt() }
                         .togetherWith(fadeOut(tween(340, easing = FastOutSlowInEasing)) +
                             slideOutVertically(tween(340, easing = FastOutSlowInEasing)) { -(it * .35f).toInt() })
                         .using(SizeTransform(clip = false) { _, _ -> tween(340, easing = FastOutSlowInEasing) })
@@ -92,7 +96,7 @@ internal fun SonoraPreview(
                 modifier = Modifier.weight(1f, fill = false),
                 label = "sonoraLyric",
             ) { line ->
-                StripText(line, clock)
+                StripText(line, clock, animate)
             }
         }
         Text("  ›", fontSize = 20.sp, lineHeight = 24.sp, color = Color.White.copy(alpha = 0.65f))
@@ -146,7 +150,7 @@ internal fun SonoraStreamStats(open: () -> Unit) {
 private data class StripLine(val index: Int, val entry: LyricsEntry?, val text: String, val end: Long)
 
 @Composable
-private fun StripText(line: StripLine, clock: () -> Long) {
+private fun StripText(line: StripLine, clock: () -> Long, animate: Boolean) {
     val entry = line.entry
     val start = entry?.time ?: 0L
     val end = line.end.takeIf { it > start } ?: (start + 4000L)
@@ -159,7 +163,7 @@ private fun StripText(line: StripLine, clock: () -> Long) {
     val strip = Modifier.graphicsLayer {
         alpha = if (entry == null) .88f else .88f * ((end - clock()) / fade).coerceIn(0f, 1f)
     }.lyricStripScroll(rtl, rasterizeText = timed == null) {
-        if (entry == null) 0f else stripScrollAmount(clock(), start, sungEnd)
+        if (entry == null || !animate) 0f else stripScrollAmount(clock(), start, sungEnd)
     }
     val style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(
         fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold,
@@ -167,8 +171,8 @@ private fun StripText(line: StripLine, clock: () -> Long) {
     if (timed != null) {
         com.mochyy.mochymusic.ui.player.sonora.SweptLyricLine(
             line = timed, clock = clock, style = style, dimAlpha = 0.55f,
-            modifier = strip, maxLines = 1, rise = false, feather = true,
-            glowAlpha = if (timed.growingWords.isEmpty()) 0f else 0.62f,
+            modifier = strip, maxLines = 1, rise = false, feather = animate,
+            glowAlpha = if (!animate || !com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur || timed.growingWords.isEmpty()) 0f else 0.62f,
         )
     } else {
         Text(line.text, modifier = strip, style = style, color = Color.White,
@@ -209,14 +213,18 @@ internal fun SonoraQuality(open: () -> Unit) {
 // Keep the timeline independent of composition. A new position sample must
 // not cancel an in-flight frame or restart the line transition.
 @Composable
-private fun rememberStripClock(connection: PlayerConnection, track: String?, enabled: Boolean): () -> Long {
+internal fun rememberPlayerLyricClock(connection: PlayerConnection, enabled: Boolean): () -> Long {
+    val metadata by connection.mediaMetadata.collectAsState()
+    val track = metadata?.id
+    val visible by connection.isUiVisible.collectAsState()
+    val running = enabled && visible && track != null
     val playing by connection.isEffectivelyPlaying.collectAsState()
     val offset by connection.lyricsOffsetMs.collectAsState()
-    val position = remember(connection, track) {
-        mutableLongStateOf(connection.progressState.value.position)
+    val position = remember(connection, track, running) {
+        mutableLongStateOf(if (running) connection.effectivePositionMs else 0L)
     }
-    LaunchedEffect(connection, track, enabled, playing) {
-        if (!enabled) return@LaunchedEffect
+    LaunchedEffect(connection, track, running, playing) {
+        if (!running) return@LaunchedEffect
         if (!playing) {
             connection.progressState.collect { position.longValue = it.position }
             return@LaunchedEffect

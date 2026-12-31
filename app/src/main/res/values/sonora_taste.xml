@@ -1,0 +1,8 @@
+<resources>
+    <string name="sonora_taste_title">What do you listen to?</string>
+    <string name="sonora_taste_hint">Choose music languages and up to five artists for your first Home recommendations. You can skip this.</string>
+    <string name="sonora_taste_find">Search for an artist</string>
+    <string name="sonora_taste_continue">Continue</string>
+    <string name="sonora_taste_skip">Skip for now</string>
+    <string name="sonora_taste_error">Artist search is unavailable. Try again or continue.</string>
+</resources>

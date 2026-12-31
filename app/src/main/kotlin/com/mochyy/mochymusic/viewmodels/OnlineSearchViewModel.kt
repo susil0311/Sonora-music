@@ -131,8 +131,15 @@ constructor(
                 activeServiceName = activeMod.info.name
                 serviceSearching = true
                 val res = withContext(Dispatchers.IO) {
-                    runCatching { activeMod.search(query, limit = 25) }.getOrElse { IntegrationSearchResult() }
+                    try {
+                        activeMod.search(query, limit = 25)
+                    } catch (cancel: kotlinx.coroutines.CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        null
+                    }
                 }
+                summaryFailed = res == null
                 serviceResult = res
                 serviceSearching = false
                 return@launch
@@ -147,7 +154,11 @@ constructor(
     }
 
     fun retry() {
-        if (activeServiceId != null) return
+        if (activeServiceId != null) {
+            summaryFailed = false
+            start(selectedSource)
+            return
+        }
         val activeFilter = filter.value
         if (activeFilter == null) {
             summaryFailed = false

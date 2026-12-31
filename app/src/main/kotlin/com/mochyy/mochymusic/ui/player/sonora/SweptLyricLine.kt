@@ -23,22 +23,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.lyrics.WordTimestamp
-import com.mochyy.mochymusic.ui.player.PlaybackClock
-
-// One frame sample shared by every visible row. Suspend on pause until seek,
-// offset change or playback resume. Only layout and draw read the raw clock.
-@Composable
-internal fun rememberFramePosition(clock: PlaybackClock, enabled: Boolean): () -> Long {
-    val position = remember(clock) { mutableLongStateOf(0L) }
-    LaunchedEffect(clock, enabled) {
-        if (!enabled) return@LaunchedEffect
-        while (true) {
-            withFrameNanos { position.longValue = clock() }
-            clock.awaitIfPaused()
-        }
-    }
-    return remember(clock) { { position.longValue } }
-}
 
 // Sonora PlayerLyrics.kt, fe67f8d. Read the host playback clock directly in draw.
 private const val PHASE_BEFORE = 0

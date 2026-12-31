@@ -223,6 +223,7 @@ fun LyricsScreen(
     controls: PageControls? = null,
 
     modifier: Modifier = Modifier,
+    sharedPosition: (() -> Long)? = null,
     headerContent: (@Composable () -> Unit)? = null,
 ) {
     if (headerContent == null && com.mochyy.mochymusic.ui.theme.LookTheme.terminalLyrics) {
@@ -279,10 +280,11 @@ fun LyricsScreen(
     // romanisation and translation, shared with the player styles that perform the lyrics
     LyricsReadings(lines, mediaMetadata?.id, viewModel.database, lyricsEntity)
 
-    val (sonoraMotion) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true)
+    val (motionSetting) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true)
+    val sonoraMotion = motionSetting && com.mochyy.mochymusic.ui.utils.AppMotion.enabled
     val (sonoraLyrics) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
-    val framePosition = com.mochyy.mochymusic.ui.player.sonora.rememberFramePosition(
-        positionProvider, sonoraLyrics && !unsynced && lines.isNotEmpty(),
+    val framePosition = sharedPosition ?: rememberPlayerLyricClock(
+        playerConnection, sonoraLyrics && !unsynced && lines.isNotEmpty(),
     )
     val currentIndex by remember(lines, unsynced, sonoraLyrics, progress, lyricsOffsetMs, framePosition) {
         derivedStateOf { when {
@@ -437,13 +439,13 @@ fun LyricsScreen(
     }
 
     // collected rather than keyed on the line: a key is read in composition and recomposed the whole page on every line change
-    LaunchedEffect(followPlayback, lines, motionStyle, sonoraMotion, sonoraLyrics, unsynced) {
+    LaunchedEffect(followPlayback, lines, framePosition, motionStyle, sonoraMotion, sonoraLyrics, unsynced) {
         if (!followPlayback) return@LaunchedEffect
         var previousLine = -1
         snapshotFlow { focusIndex }.collectLatest { target ->
         if (target !in lines.indices) {
             // before the first line the page glides back to the top, unsynced lyrics have no line to follow so they stay where they were read
-            if (!unsynced && lines.isNotEmpty()) listState.animateScrollToItem(0)
+            if (returnLyricsToStart(target, lines.size, unsynced)) listState.animateScrollToItem(0)
             return@collectLatest
         }
         val targetRow = rowOfLine[target]
@@ -532,8 +534,8 @@ fun LyricsScreen(
     }
 
     /** Which gap, if any, is happening right now. [NoInterlude] when a line is being sung. */
-    val activeInterlude by remember(lines, rows) {
-        derivedStateOf { activeInterludeOf(rows, progress.value.position + lyricsOffsetMs.value) }
+    val activeInterlude by remember(lines, rows, framePosition, sonoraLyrics) {
+        derivedStateOf { activeInterludeOf(rows, if (sonoraLyrics) framePosition() else progress.value.position + lyricsOffsetMs.value) }
     }
 
     // only honour the agent tags when the song has more than one voice, untagged lines count as the lead voice and background vocals are left out so a solo track doesn't fake a second voice
@@ -1101,3 +1103,6 @@ internal fun LyricsLoadingDots(
         }
     }
 }
+
+internal fun returnLyricsToStart(target: Int, count: Int, unsynced: Boolean): Boolean =
+    target < 0 && count > 0 && !unsynced

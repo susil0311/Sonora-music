@@ -119,6 +119,11 @@ class App : Application(), SingletonImageLoader.Factory {
         applicationScope.launch(Dispatchers.IO) {
             com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
             try {
+                com.mochyy.mochymusic.importer.LegacySonoraLibrary.importOnce(this@App, musicDatabase.get())
+            } catch (e: Exception) {
+                reportException(e)
+            }
+            try {
                 musicDatabase.get().query { purgeTimestampArtists() }
             } catch (e: Exception) {
                 reportException(e)

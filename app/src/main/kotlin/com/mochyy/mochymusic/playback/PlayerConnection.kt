@@ -187,6 +187,8 @@ class PlayerConnection(
         combine(steerTarget, steerNow) { target, now -> if (target == null) null else now?.song?.id }.distinctUntilChanged()
 
     // the remote while it steers something, so every button below knows where it goes
+    val canReorderQueue = steerTarget.map { it == null }.distinctUntilChanged()
+
     private fun steering(): RemoteControl? = if (steerTarget.value == null) null else remote
 
     val isEffectivelyPlaying = combine(

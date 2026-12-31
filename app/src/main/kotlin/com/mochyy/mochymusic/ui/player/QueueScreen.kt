@@ -140,7 +140,10 @@ fun QueueScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     // one value for list, current index and title so the sections are never split against a stale index
     val snapshot by playerConnection.queueSnapshot.collectAsState()
+    val localQueue by playerConnection.canReorderQueue.collectAsState(initial = false)
     val queueItems = snapshot.items
+    val stableIds = remember(queueItems) { queueItems.map { it.uid }.toSet().size == queueItems.size }
+    val canReorder = localQueue && stableIds
     val currentIndex = snapshot.currentIndex
     val queueTitle = snapshot.title
     val trackInfo by playerConnection.uiState.trackInfo.collectAsState()
@@ -158,10 +161,18 @@ fun QueueScreen(
     var localRows by remember { mutableStateOf<List<QueueRow>?>(null) }
     var draggingSection by remember { mutableStateOf<QueueSection?>(null) }
     var awaitingCommit by remember { mutableStateOf(false) }
+    var dragGeneration by remember { mutableStateOf(0L) }
+    LaunchedEffect(canReorder) {
+        if (!canReorder) {
+            draggingSection = null
+            localRows = null
+            awaitingCommit = false
+        }
+    }
     val rows = localRows ?: playerRows
     val original = queueActions != null
-    val upcoming = remember(playerRows, original) {
-        if (!original) emptyList() else playerRows.filterIsInstance<QueueRow.Song>()
+    val upcoming = remember(playerRows, original, stableIds) {
+        if (!original || !stableIds) emptyList() else playerRows.filterIsInstance<QueueRow.Song>()
             .filter { it.section.reorderable }
     }
     var selecting by remember(original) { mutableStateOf(false) }
@@ -193,9 +204,11 @@ fun QueueScreen(
             awaitingCommit = false
         }
     }
-    LaunchedEffect(awaitingCommit) {
+    LaunchedEffect(awaitingCommit, dragGeneration) {
         if (awaitingCommit) {
+            val token = dragGeneration
             delay(CommitWaitMs)
+            if (token != dragGeneration || draggingSection != null) return@LaunchedEffect
             localRows = null
             awaitingCommit = false
         }
@@ -230,7 +243,7 @@ fun QueueScreen(
         val playerIndex = moved?.let { song -> playerRows.indexOfFirst { it.key == song.key } } ?: -1
         val newAfter = moved?.let { precedingUid(local, index, currentUid) }
         val oldAfter = precedingUid(playerRows, playerIndex, currentUid)
-        if (section == null || moved == null || playerIndex < 0 || newAfter == null || newAfter == oldAfter) {
+        if (!canReorder || section == null || moved == null || playerIndex < 0 || newAfter == null || newAfter == oldAfter) {
             localRows = null
             return
         }
@@ -497,14 +510,14 @@ fun QueueScreen(
                         modifier = enter,
                         animateItemModifier = rowMotion,
                         // only rows of the section being dragged in take part, so a song can't be dropped into another section or into history by dragging past a header
-                        enabled = row.section.reorderable &&
+                        enabled = canReorder && row.section.reorderable &&
                             (draggingSection == null || draggingSection == row.section),
                     ) { isDragging ->
                         val uid = row.item.uid
                         val nowPlaying = row.section == QueueSection.NOW_PLAYING
                         SwipeActionsBox(
                             // The song playing can't be removed or moved next.
-                            enabled = !selecting && draggingSection == null && !nowPlaying,
+                            enabled = stableIds && !selecting && draggingSection == null && !nowPlaying,
                             start = {
                                 listOf(
                                     SwipeAction(
@@ -514,7 +527,7 @@ fun QueueScreen(
                                     ) { playerConnection.removeQueueItems(listOf(uid)) },
                                 )
                             },
-                            end = {
+                            end = if (!canReorder) null else {
                                 listOf(
                                     SwipeAction(
                                         icon = R.drawable.swipe_play_next,
@@ -526,13 +539,14 @@ fun QueueScreen(
                         ) {
                             QueueSongRow(
                                 sonora = sonoraQueue,
-                                    selected = selecting && row.section.reorderable && uid in picked,
+                                selected = selecting && row.section.reorderable && uid in picked,
                                 highlightEnd = highlightEnd,
                                 item = row.item,
                                 dimmed = row.section == QueueSection.HISTORY,
                                 nowPlaying = nowPlaying,
                                 isDragging = isDragging,
                                 onClick = {
+                                    if (!stableIds && !nowPlaying) return@QueueSongRow
                                     if (selecting && row.section.reorderable) {
                                         picked = if (uid in picked) picked - uid else picked + uid
                                     } else if (nowPlaying) playerConnection.togglePlayPause() else playerConnection.playQueueItem(uid)
@@ -544,7 +558,7 @@ fun QueueScreen(
                                             onCheckedChange = { checked -> picked = if (checked) picked + uid else picked - uid },
                                         )
                                     }
-                                } else if (!row.section.reorderable) {
+                                } else if (!canReorder || !row.section.reorderable) {
                                     null
                                 } else {
                                     {
@@ -554,6 +568,8 @@ fun QueueScreen(
                                                 .size(if (original) 48.dp else HandleSize)
                                                 .draggableHandle(
                                                     onDragStarted = {
+                                                        dragGeneration++
+                                                        awaitingCommit = false
                                                         localRows = rows
                                                         draggingSection = row.section
                                                         haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)

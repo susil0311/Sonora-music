@@ -42,6 +42,9 @@ class TransferImporter @Inject constructor(
     suspend fun stage(source: Uri, onProgress: (Float) -> Unit): Result<TransferManifest> = withContext(Dispatchers.IO) {
         if (!running.tryLock()) return@withContext Result.failure(TransferException(context.getString(R.string.s3_transfer_import_running)))
         try {
+            if (File(TransferRestore.stagingDir(context), TransferRestore.ReadyMarker).exists()) {
+                return@withContext Result.failure(TransferException(context.getString(R.string.s3_transfer_import_running)))
+            }
             runCatching { unpackAndConvert(source, onProgress) }
                 .onFailure { TransferRestore.stagingDir(context).deleteRecursively() }
                 .friendly()
@@ -51,6 +54,7 @@ class TransferImporter @Inject constructor(
     }
 
     private fun unpackAndConvert(source: Uri, onProgress: (Float) -> Unit): TransferManifest {
+        val targetProfile = com.mochyy.mochymusic.link.tv.TvProfiles.databaseName(context)
         val manifest = readManifest(source)
         val declaredBytes = manifest.bytes.coerceAtLeast(0L)
         val headroom = (declaredBytes / 10L).coerceIn(MinSpareBytes, MaxSpareBytes)
@@ -110,6 +114,7 @@ class TransferImporter @Inject constructor(
         // written last: without it the next start throws the half-made folder away instead of using it
         File(staging, TransferRestore.ReadyMarker).writeText(
             JSONObject()
+                .put("database", targetProfile)
                 .put("songs", manifest.songs)
                 .put("playlists", manifest.playlists)
                 .put("missingLocal", missingLocal)
@@ -303,6 +308,9 @@ class TransferImporter @Inject constructor(
     private fun convertLibrary(library: File, localSongs: File, mover: PathMover): Int {
         var missing = 0
         SQLiteDatabase.openDatabase(library.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            check(hasMigrationPath(db.version, com.mochyy.mochymusic.db.MusicDatabaseVersion)) {
+                "Unsupported library database version"
+            }
             db.beginTransaction()
             try {
                 if (mover.from.isNotEmpty()) rewritePaths(db, mover)

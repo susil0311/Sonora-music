@@ -405,6 +405,14 @@ fun OnlineSearchResult(
                         item(key = "service_loading") {
                             SearchPillLoader()
                         }
+                    } else if (summaryFailed && result == null) {
+                        item(key = "service_error") {
+                            SearchStatusMessage(
+                                message = stringResource(R.string.error_unknown),
+                                actionLabel = stringResource(R.string.retry),
+                                onAction = viewModel::retry,
+                            )
+                        }
                     } else if (result == null || (result.tracks.isEmpty() && result.artists.isEmpty() && result.albums.isEmpty() && result.playlists.isEmpty())) {
                         item(key = "service_empty") {
                             Box(

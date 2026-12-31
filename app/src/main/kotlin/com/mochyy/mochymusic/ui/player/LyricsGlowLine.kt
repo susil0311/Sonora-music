@@ -432,7 +432,8 @@ fun LyricsGlowLine(
                 clock = sonoraClock,
                 style = leadStyle.copy(fontWeight = LyricsSungWeight),
                 dimAlpha = 0.45f,
-                glowAlpha = if (highBloom && !suppressEffectsProvider()) 0.62f else 0f,
+                glowAlpha = if (highBloom && com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur &&
+                    swept.growingWords.isNotEmpty() && !suppressEffectsProvider()) 0.62f else 0f,
                 feather = true,
                 rise = true,
                 laneLocked = alignment != LyricsAlignment.CENTER,

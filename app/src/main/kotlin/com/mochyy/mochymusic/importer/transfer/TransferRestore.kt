@@ -9,7 +9,7 @@ import android.util.Log
 import androidx.datastore.preferences.core.edit
 import com.mochyy.mochymusic.MainActivity
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.db.InternalDatabase
+import com.mochyy.mochymusic.link.tv.TvProfiles
 import com.mochyy.mochymusic.markOnboardedOnThisInstall
 import com.mochyy.mochymusic.playback.MusicService
 import com.mochyy.mochymusic.playback.StoragePlaces
@@ -18,6 +18,7 @@ import com.mochyy.mochymusic.utils.AppIcons
 import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.utils.isMainProcess
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 import java.io.File
 import kotlin.system.exitProcess
@@ -40,14 +41,28 @@ object TransferRestore {
         val staging = stagingDir(app)
         if (!staging.exists()) return
         val ready = File(staging, ReadyMarker)
+        val journal = RestoreJournal(staging)
+        if (journal.pending) {
+            // Never replay a partially consumed staging directory.
+            journal.recover()
+            if (!journal.committed) restoreOriginalSettings(app, staging)
+            staging.deleteRecursively()
+            return
+        }
         if (!ready.exists()) {
             // the import was closed halfway through unpacking, so there's nothing whole to use
             staging.deleteRecursively()
             StoragePlaces.sdCards(app).forEach { File(it.root, DownloadsStagingName).deleteRecursively() }
             return
         }
-        runCatching { swapIn(app, staging, JSONObject(ready.readText())) }
-            .onFailure { Log.e(Tag, "Couldn't finish the import", it) }
+        try {
+            swapIn(app, staging, JSONObject(ready.readText()), journal)
+            journal.commit()
+        } catch (failure: Exception) {
+            Log.e(Tag, "Couldn't finish the import", failure)
+            journal.recover()
+            if (!journal.committed) restoreOriginalSettings(app, staging)
+        }
         staging.deleteRecursively()
     }
 
@@ -75,61 +90,106 @@ object TransferRestore {
         }
     }
 
-    // files first and the library last, so a stop halfway leaves an app that still starts and can import again
-    private fun swapIn(context: Context, staging: File, ready: JSONObject) {
+    // Install only after staging has validated the incoming library.
+    private fun swapIn(context: Context, staging: File, ready: JSONObject, journal: RestoreJournal) {
+        val databaseName = TvProfiles.databaseName(context)
+        check(ready.optString("database", databaseName) == databaseName)
+        val library = File(staging, TransferArchive.LibraryEntry)
+        check(library.isFile && library.length() > 0)
         val externalDownloadsRoot = ready.optString("downloadsRoot").takeIf { it.isNotBlank() }?.let(::File)
         val externalDownloadsStage = externalDownloadsRoot?.let { File(it, DownloadsStagingName) }?.takeIf { it.exists() }
         val carriesDownloads = externalDownloadsStage != null || File(staging, TransferArchive.FilesPrefix + StoredKind.Downloads.folder).exists()
-        moveFiles(context, File(staging, TransferArchive.FilesPrefix))
+        check(externalDownloadsRoot == null || externalDownloadsStage != null)
+        for (item in File(staging, TransferArchive.FilesPrefix).listFiles().orEmpty()) {
+            journal.replace(File(context.filesDir, item.name), item)
+        }
         if (externalDownloadsStage != null) {
             val target = File(externalDownloadsRoot, StoredKind.Downloads.folder)
-            target.deleteRecursively()
-            if (!externalDownloadsStage.renameTo(target)) {
-                externalDownloadsStage.copyRecursively(target, overwrite = true)
-                externalDownloadsStage.deleteRecursively()
+            journal.replace(target, externalDownloadsStage)
+        }
+        if (carriesDownloads) {
+            val marker = File(context.noBackupFilesDir, "storage_place_${StoredKind.Downloads.folder}.txt")
+            val replacement = externalDownloadsRoot?.let { root ->
+                File(staging, "volume.tmp").apply { writeText(root.path) }
             }
-            // keep downloads pointed at the SD card where they were staged instead of moving back to internal storage
-            StoragePlaces.pointToRoot(context, StoredKind.Downloads, externalDownloadsRoot)
-        } else if (carriesDownloads) {
-            // the import's downloads landed on the phone, so a card that held the old ones is let go; a backup without songs leaves them be
-            StoragePlaces.resetToPhone(context, StoredKind.Downloads)
+            journal.replace(marker, replacement)
         }
         File(staging, TransferArchive.MediaEntry).takeIf { it.exists() }?.let { media ->
             // the streaming cache's index lived in the old media database, so the cache starts over with the new one
             StoragePlaces.dir(context, StoredKind.SongCache).deleteRecursively()
-            replaceDatabase(context.getDatabasePath(TransferArchive.MediaDatabaseName), media)
+            journal.database(context.getDatabasePath(TransferArchive.MediaDatabaseName), media)
         }
+        journal.database(context.getDatabasePath(databaseName), library)
+        saveOriginalSettings(context, staging)
         restorePrefs(context, File(staging, TransferArchive.PrefsPrefix))
         File(staging, TransferArchive.SettingsEntry).takeIf { it.exists() }?.let { settings ->
             val json = JSONObject(settings.readText())
             runBlocking { context.dataStore.edit { TransferArchive.jsonIntoPreferences(json, it) } }
         }
-        replaceDatabase(context.getDatabasePath(InternalDatabase.DB_NAME), File(staging, TransferArchive.LibraryEntry))
         markOnboardedOnThisInstall(context)
-        File(context.noBackupFilesDir, NoteName).writeText(ready.toString())
+        val note = File(staging, "note.tmp").apply { writeText(ready.toString()) }
+        journal.replace(File(context.noBackupFilesDir, NoteName), note)
     }
 
-    private fun moveFiles(context: Context, from: File) {
-        for (item in from.listFiles().orEmpty()) {
-            val target = File(context.filesDir, item.name)
-            target.deleteRecursively()
-            if (!item.renameTo(target)) {
-                item.copyRecursively(target, overwrite = true)
+    // Only retain the settings this archive will change. Never snapshot login keys.
+    private fun saveOriginalSettings(context: Context, staging: File) {
+        val undo = JSONObject()
+        fun keep(name: String, incoming: JSONObject, previous: JSONObject) {
+            val values = JSONObject()
+            for (key in incoming.keys()) {
+                if (key !in TransferArchive.LoginKeys) values.put(key, previous.opt(key) ?: JSONObject.NULL)
+            }
+            undo.put(name, values)
+        }
+        for (file in File(staging, TransferArchive.PrefsPrefix).listFiles().orEmpty()) {
+            val logical = file.name.removeSuffix(".json")
+            val name = TransferArchive.PrefsToCarry[logical] ?: continue
+            val incoming = JSONObject(file.readText())
+            keysLeftBehind(logical, incoming).forEach { incoming.remove(it) }
+            keep(logical, incoming, TransferArchive.sharedPreferencesToJson(
+                context.getSharedPreferences(name, Context.MODE_PRIVATE),
+            ))
+        }
+        val settings = File(staging, TransferArchive.SettingsEntry)
+        if (settings.exists()) {
+            val original = runBlocking { context.dataStore.data.first() }
+            keep("_settings", JSONObject(settings.readText()),
+                TransferArchive.preferencesToJson(original, TransferArchive.LoginKeys))
+        }
+        val temp = File(staging, "undo.tmp")
+        temp.outputStream().use { out ->
+            out.write(undo.toString().toByteArray())
+            out.fd.sync()
+        }
+        check(temp.renameTo(File(staging, "undo.json")))
+    }
+
+    private fun restoreOriginalSettings(context: Context, staging: File) {
+        val saved = File(staging, "undo.json")
+        if (!saved.exists()) return
+        val undo = JSONObject(saved.readText())
+        for (logical in undo.keys()) {
+            val values = undo.getJSONObject(logical)
+            if (logical == "_settings") {
+                runBlocking {
+                    context.dataStore.edit { prefs ->
+                        for (key in values.keys()) {
+                            if (values.isNull(key)) prefs.remove(androidx.datastore.preferences.core.stringPreferencesKey(key))
+                        }
+                        TransferArchive.jsonIntoPreferences(values, prefs)
+                    }
+                }
+            } else {
+                val name = TransferArchive.PrefsToCarry[logical] ?: continue
+                val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
+                for (key in values.keys()) if (values.isNull(key)) editor.remove(key)
+                TransferArchive.jsonIntoSharedPreferences(values, editor)
+                check(editor.commit())
+                if (logical == "app_icon") runCatching { AppIcons.apply(context, AppIcons.current(context)) }
             }
         }
     }
 
-    private fun replaceDatabase(target: File, staged: File) {
-        if (!staged.exists()) return
-        target.parentFile?.mkdirs()
-        // a leftover wal from the empty database would be replayed onto the imported one and break it
-        listOf("", "-wal", "-shm", "-journal").forEach { File(target.path + it).delete() }
-        if (!staged.renameTo(target)) {
-            staged.copyTo(target, overwrite = true)
-        }
-    }
-
-    // merged into what's there, so anything set during onboarding that the old app never had stays
     private fun restorePrefs(context: Context, folder: File) {
         for (file in folder.listFiles().orEmpty()) {
             val logicalName = file.name.removeSuffix(".json")
@@ -138,7 +198,7 @@ object TransferRestore {
             keysLeftBehind(logicalName, json).forEach { json.remove(it) }
             val editor = context.getSharedPreferences(fileName, Context.MODE_PRIVATE).edit()
             TransferArchive.jsonIntoSharedPreferences(json, editor)
-            editor.commit()
+            check(editor.commit())
             // the launcher icon is a switched-on alias, not just the saved pick, so flip it to match
             if (logicalName == "app_icon") runCatching { AppIcons.apply(context, AppIcons.current(context)) }
         }
