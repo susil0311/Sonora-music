@@ -274,23 +274,15 @@ fun PlayerProgressSlider(
             interactionSource = trackInteractionSource,
             thumb = { Spacer(modifier = Modifier.size(0.dp)) },
             track = {
-                if (originalTrack && !showBuffering) {
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-                        val thickness = (7.dp.toPx() + 5.dp.toPx() * expand.value.coerceIn(0f, 1f))
-                        val y = (size.height - thickness) / 2f
-                        val radius = androidx.compose.ui.geometry.CornerRadius(thickness / 2f)
-                        val width = size.width * fill.fraction.coerceIn(0f, 1f)
-                        val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
-                        drawRoundRect(
-                            Color.White.copy(alpha = .26f), androidx.compose.ui.geometry.Offset(0f, y),
-                            androidx.compose.ui.geometry.Size(size.width, thickness), radius,
-                        )
-                        if (width > 0f) drawRoundRect(
-                            Color.White.copy(alpha = .92f),
-                            androidx.compose.ui.geometry.Offset(if (rtl) size.width - width else 0f, y),
-                            androidx.compose.ui.geometry.Size(width, thickness), radius,
-                        )
-                    }
+                if (originalTrack) {
+                    val upgrade by playerConnection.qualityUpgrade.collectAsState()
+                    SonoraSeekTrack(
+                        fraction = { fill.fraction },
+                        expansion = { expand.value },
+                        loading = buffering || upgrade != null,
+                        active = active && failureLabel == null,
+                        held = held,
+                    )
                 } else com.mochyy.mochymusic.ui.component.SeekBarTrack(
                     style = seekBarStyle,
                     fractionProvider = { fill.fraction },
@@ -580,6 +572,112 @@ private fun LoadingLabel(style: TextStyle, color: Color) {
                 maxLines = 1,
                 modifier = Modifier.graphicsLayer { alpha = lit },
             )
+        }
+    }
+}
+
+private const val SonoraBand = 0.34f
+private const val SonoraMorphMs = 450
+private const val SonoraMinWaitMs = 600L
+
+@Composable
+private fun SonoraSeekTrack(
+    fraction: () -> Float,
+    expansion: () -> Float,
+    loading: Boolean,
+    active: Boolean,
+    held: Boolean,
+) {
+    val motion = com.mochyy.mochymusic.ui.utils.AppMotion.enabled
+    val waiting = active && loading
+    var retained by remember { mutableStateOf(waiting) }
+    val started = remember { longArrayOf(0L) }
+    LaunchedEffect(waiting, active, motion) {
+        if (waiting) {
+            started[0] = android.os.SystemClock.uptimeMillis()
+            retained = true
+        } else {
+            if (active && motion && retained) {
+                val elapsed = android.os.SystemClock.uptimeMillis() - started[0]
+                if (elapsed < SonoraMinWaitMs) delay(SonoraMinWaitMs - elapsed)
+            }
+            retained = false
+        }
+    }
+    val show = active && !held && (waiting || retained)
+    val animate = motion && active && !held
+    val fill = animateFloatAsState(
+        targetValue = if (show) 0f else 1f,
+        animationSpec = if (animate) loopTween(SonoraMorphMs) else androidx.compose.animation.core.snap(),
+        label = "sonoraSeekFill",
+    )
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(12.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+            val thickness = (7.dp.toPx() + 5.dp.toPx() * expansion().coerceIn(0f, 1f))
+            val y = (size.height - thickness) / 2f
+            val radius = androidx.compose.ui.geometry.CornerRadius(thickness / 2f)
+            val width = size.width * fraction().coerceIn(0f, 1f) * fill.value
+            val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+            drawRoundRect(
+                Color.White.copy(alpha = .26f), androidx.compose.ui.geometry.Offset(0f, y),
+                androidx.compose.ui.geometry.Size(size.width, thickness), radius,
+            )
+            if (width > 0f) drawRoundRect(
+                Color.White.copy(alpha = .92f),
+                androidx.compose.ui.geometry.Offset(if (rtl) size.width - width else 0f, y),
+                androidx.compose.ui.geometry.Size(width, thickness), radius,
+            )
+        }
+        if (active && !held) SonoraSeekHighlight(show, motion, expansion)
+    }
+}
+
+@Composable
+private fun SonoraSeekHighlight(show: Boolean, motion: Boolean, expansion: () -> Float) {
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    androidx.compose.animation.AnimatedVisibility(
+        visible = show,
+        enter = if (!motion) androidx.compose.animation.EnterTransition.None else
+            fadeIn(loopTween(SonoraMorphMs)) + androidx.compose.animation.scaleIn(
+                animationSpec = loopTween(SonoraMorphMs),
+                initialScale = 0f,
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (rtl) 1f else 0f, 0.5f),
+            ),
+        exit = if (!motion) androidx.compose.animation.ExitTransition.None else fadeOut(loopTween(SonoraMorphMs)),
+    ) {
+        val phase = if (motion) rememberInfiniteTransition(label = "sonoraSeekWait").animateFloat(
+            initialValue = -SonoraBand,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = loopTween(1000, easing = androidx.compose.animation.core.LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "sonoraSeekBand",
+        ) else null
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+            if (size.width <= 0f) return@Canvas
+            val thickness = 7.dp.toPx() + 5.dp.toPx() * expansion().coerceIn(0f, 1f)
+            val top = (size.height - thickness) / 2f
+            val band = size.width * SonoraBand
+            val radius = androidx.compose.ui.geometry.CornerRadius(thickness / 2f)
+            if (phase == null) {
+                drawRoundRect(
+                    Color.White.copy(alpha = .65f),
+                    androidx.compose.ui.geometry.Offset((size.width - band) / 2f, top),
+                    androidx.compose.ui.geometry.Size(band, thickness), radius,
+                )
+            } else {
+                val x = size.width * if (rtl) 1f - SonoraBand - phase.value else phase.value
+                drawRoundRect(
+                    brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        colors = listOf(Color.Transparent, Color.White.copy(alpha = .92f), Color.Transparent),
+                        startX = x, endX = x + band,
+                    ),
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, top),
+                    size = androidx.compose.ui.geometry.Size(size.width, thickness),
+                    cornerRadius = radius,
+                )
+            }
         }
     }
 }
