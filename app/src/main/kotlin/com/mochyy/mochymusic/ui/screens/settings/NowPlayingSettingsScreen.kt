@@ -209,6 +209,9 @@ private fun lyricsItems(sonora: Boolean): List<SettingsItem> {
     val (youtubeTranslations, onYoutubeTranslationsChange) = rememberPreference(YouTubeCaptionTranslationKey, defaultValue = true)
     val (syncLyricsToVideo, onSyncLyricsToVideoChange) = rememberPreference(SyncLyricsToVideoKey, defaultValue = true)
     val (romanizeAsMain, onRomanizeAsMainChange) = rememberPreference(LyricsRomanizeAsMainKey, defaultValue = false)
+    val (blurInactive, changeBlurInactive) = rememberPreference(
+        com.mochyy.mochymusic.constants.InactiveLyricsBlurKey, defaultValue = true,
+    )
     val (highBloom, onHighBloomChange) = rememberPreference(LyricsHighBloomKey, defaultValue = true)
     val (softLight, onSoftLightChange) = rememberPreference(LyricsSoftLightKey, defaultValue = true)
     val (lyricsStyle) = rememberEnumPreference(LyricsMotionStyleKey, defaultValue = LyricsMotionStyle.MOTION)
@@ -238,6 +241,13 @@ private fun lyricsItems(sonora: Boolean): List<SettingsItem> {
             icon = painterResource(R.drawable.lyrics),
             checked = romanizeAsMain,
             onCheckedChange = onRomanizeAsMainChange,
+        ),
+        switchItem(
+            key = "Blur inactive lyrics",
+            title = stringResource(R.string.lyrics_blur_inactive_lines),
+            icon = painterResource(R.drawable.lyrics),
+            checked = blurInactive,
+            onCheckedChange = changeBlurInactive,
         ),
         // only the shaded lyric styles have a bloom to make softer
         switchItem(

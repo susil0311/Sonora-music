@@ -5,6 +5,13 @@ package com.mochyy.mochymusic.ui.player
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -140,15 +147,22 @@ private val MinPastLineVisibleHeight = 72.dp
 // the list's top and bottom padding worked out from its height while measured, so the immersive toggle relayouts instead of recomposing
 internal val SonoraLyricEasing = androidx.compose.animation.core.CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
 
-private class LyricsListPadding(private val centered: Boolean) : PaddingValues {
+// The row already includes 8 dp of breathing room above the text.
+private val PhoneLyricTop = 32.dp
+
+private class LyricsListPadding(private val centered: Boolean, private val phone: Boolean) : PaddingValues {
     var heightPx = 0
     var density = 1f
 
     private fun listHeight() = (heightPx / density).dp
 
-    override fun calculateTopPadding() = if (centered) listHeight() * 0.5f else maxOf(listHeight() * ActiveLineViewportFraction, MinPastLineVisibleHeight)
+    override fun calculateTopPadding() = when {
+        phone -> PhoneLyricTop
+        centered -> listHeight() * 0.5f
+        else -> maxOf(listHeight() * ActiveLineViewportFraction, MinPastLineVisibleHeight)
+    }
 
-    override fun calculateBottomPadding() = listHeight() * (if (centered) 0.8f else 0.55f)
+    override fun calculateBottomPadding() = listHeight() * (if (centered || phone) 0.8f else 0.55f)
 
     override fun calculateLeftPadding(layoutDirection: LayoutDirection) = 0.dp
 
@@ -226,6 +240,7 @@ fun LyricsScreen(
 
     modifier: Modifier = Modifier,
     sharedPosition: (() -> Long)? = null,
+    controlsTouched: () -> Boolean = { false },
     headerContent: (@Composable () -> Unit)? = null,
 ) {
     if (headerContent == null && com.mochyy.mochymusic.ui.theme.LookTheme.terminalLyrics) {
@@ -285,6 +300,8 @@ fun LyricsScreen(
     val (motionSetting) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true)
     val (sonoraLyricsSetting) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
     val sonoraLyrics = sonoraStyle && sonoraLyricsSetting
+    val phoneLyrics = sonoraLyrics && sonoraHeader
+    val centeredLyrics = sonoraLyrics && !phoneLyrics && !unsynced
     val sonoraMotion = sonoraLyrics && motionSetting && com.mochyy.mochymusic.ui.utils.AppMotion.enabled
     val instantLyrics = sonoraLyrics && !sonoraMotion
     val framePosition = sharedPosition ?: rememberPlayerLyricClock(
@@ -397,9 +414,10 @@ fun LyricsScreen(
 
     var immersive by remember { mutableStateOf(false) }
 
-    LaunchedEffect(immersive, listState, sonoraLyrics) {
+    val touching by rememberUpdatedState(controlsTouched)
+    LaunchedEffect(immersive, listState, sonoraLyrics, mediaMetadata?.id) {
         if (immersive) return@LaunchedEffect
-        snapshotFlow { userScrollingState.value }.collectLatest { scrolling ->
+        snapshotFlow { userScrollingState.value || (sonoraLyrics && touching()) }.collectLatest { scrolling ->
             if (!scrolling && controls?.mayHide != false) {
                 delay(if (sonoraLyrics) 5_000L else ImmersiveDelayMs)
                 immersive = true
@@ -408,7 +426,26 @@ fun LyricsScreen(
     }
     WakeControls(controls) { immersive = false }
 
-    LaunchedEffect(listState) {
+    val threshold = with(density) { 20.dp.toPx() }
+    val scrollControls = remember(threshold, controls) {
+        object : NestedScrollConnection {
+            private var travel = 0f
+            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f) {
+                    if (travel * available.y < 0f) travel = 0f
+                    travel += available.y
+                    if (kotlin.math.abs(travel) >= threshold) {
+                        immersive = travel < 0f && controls?.mayHide != false
+                        travel = 0f
+                    }
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
+
+    LaunchedEffect(listState, phoneLyrics) {
+        if (phoneLyrics) return@LaunchedEffect
         var previous = -1L
         snapshotFlow {
             listState.firstVisibleItemIndex.toLong() * 1_000_000L +
@@ -443,7 +480,7 @@ fun LyricsScreen(
     }
 
     // collected rather than keyed on the line: a key is read in composition and recomposed the whole page on every line change
-    LaunchedEffect(followPlayback, lines, framePosition, motionStyle, sonoraMotion, sonoraLyrics, unsynced) {
+    LaunchedEffect(followPlayback, lines, framePosition, motionStyle, sonoraMotion, sonoraLyrics, unsynced, phoneLyrics) {
         if (!followPlayback) return@LaunchedEffect
         var previousLine = -1
         snapshotFlow { focusIndex }.collectLatest { target ->
@@ -493,8 +530,12 @@ fun LyricsScreen(
             val collapsing = layoutInfo.visibleItemsInfo
                 .filter { it.index < targetRow && rows.getOrNull(it.index) is LyricRow.Interlude }
                 .sumOf { it.size }
-            val anchor = if (sonoraLyrics && !unsynced) (viewportHeight - visible.size).coerceAtLeast(0) / 2 else restingOffset
-            val distance = (current - anchor - (if (sonoraLyrics) 0 else collapsing)).toFloat()
+            val anchor = when {
+                    phoneLyrics -> layoutInfo.beforeContentPadding
+                    centeredLyrics -> (viewportHeight - visible.size).coerceAtLeast(0) / 2
+                    else -> restingOffset
+                }
+            val distance = (current - anchor - (if (centeredLyrics) 0 else collapsing)).toFloat()
 
             stagger.anchorRow = targetRow
             listState.scroll {
@@ -522,14 +563,14 @@ fun LyricsScreen(
                     .coerceIn(0, (rows.size - 1).coerceAtLeast(0))
                 listState.scrollToItem(stagingRow, 0)
             }
-            val offset = if (sonoraLyrics && !unsynced) {
+            val offset = if (centeredLyrics) {
                     val info = listState.layoutInfo
                     -(info.viewportStartOffset + info.viewportEndOffset) / 2
                 } else 0
                 // Measure offscreen lines once, then make a single correction for their actual height.
                 if (instantLyrics) listState.scrollToItem(targetRow, offset)
                 else listState.animateScrollToItem(targetRow, offset)
-            if (sonoraLyrics && !unsynced) {
+            if (centeredLyrics) {
                 val measured = listState.layoutInfo
                 measured.visibleItemsInfo.firstOrNull { it.index == targetRow }?.let { line ->
                     val center = measured.viewportStartOffset + (viewportHeight - line.size).coerceAtLeast(0) / 2
@@ -555,6 +596,7 @@ fun LyricsScreen(
     // the boring and plain styles are styles 1 and 2 with the shader left out
     val lyricsWaveAnimation = !instantLyrics && motionStyle.shaded
     // the lines' blur by their distance from the sung one is an element blur, the glass blur switch doesn't touch it
+    val (inactiveBlur) = rememberPreference(com.mochyy.mochymusic.constants.InactiveLyricsBlurKey, defaultValue = true)
     val (lineBlurAllowed) = rememberPreference(com.mochyy.mochymusic.constants.ElementBlurKey, defaultValue = true)
     val (lyricsHighBloom) = rememberPreference(LyricsHighBloomKey, defaultValue = true)
     val (softLightLyrics) = rememberPreference(LyricsSoftLightKey, defaultValue = true)
@@ -608,7 +650,7 @@ fun LyricsScreen(
         )
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize().then(if (phoneLyrics) Modifier.nestedScroll(scrollControls) else Modifier)) {
 
         if (showHeader) Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -640,18 +682,38 @@ fun LyricsScreen(
             }
         }
 
-        val listPadding = remember(sonoraLyrics, unsynced) { LyricsListPadding(sonoraLyrics && !unsynced) }
+        val listPadding = remember(centeredLyrics, phoneLyrics, unsynced) { LyricsListPadding(centeredLyrics, phoneLyrics && !unsynced) }
         Box(
             modifier = Modifier
                 .weight(1f)
                 // without it the box shrinks to the no-lyrics text and parks it on the left edge
                 .fillMaxWidth()
+                .then(if (phoneLyrics && immersive) Modifier.pointerInput(listState) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        if (down.position.y < size.height / 2f) return@awaitEachGesture
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.singleOrNull() ?: break
+                            if (change.id != down.id || change.isConsumed ||
+                                (change.position - down.position).getDistance() > viewConfiguration.touchSlop ||
+                                change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) break
+                            if (!change.pressed) {
+                                if (!listState.isScrollInProgress) {
+                                    change.consume()
+                                    immersive = false
+                                }
+                                break
+                            }
+                        }
+                    }
+                } else Modifier)
                 // ends at the top of the seek bar and is read in layout, it used to reach 28dp past it so lines scrolled behind the bar, and the immersive toggle no longer recomposes the page
                 .layout { measurable, constraints ->
                     val inset = ((controls?.height() ?: contentBottomInset) * (1f - immersion.value)).coerceAtLeast(0.dp).roundToPx()
                     val inner = constraints.offset(vertical = -inset)
                     // keep the list padding derived from the stable container height instead of changing contentpadding every frame of the immersion animation
-                    listPadding.heightPx = if (sonoraLyrics) inner.maxHeight else constraints.maxHeight
+                    listPadding.heightPx = if (centeredLyrics) inner.maxHeight else constraints.maxHeight
                     listPadding.density = this.density
                     val placeable = measurable.measure(inner)
                     layout(
@@ -695,7 +757,7 @@ fun LyricsScreen(
                                         val fade = Brush.verticalGradient(
                                             0f to Color.Transparent,
                                             0.004f to Color.Transparent,
-                                            TopFadeFraction to Color.Black,
+                                            (if (phoneLyrics) 0.04f else TopFadeFraction) to Color.Black,
                                             (if (sonoraLyrics) 0.88f else BottomFadeStart) to Color.Black,
                                             0.996f to Color.Transparent,
                                             1f to Color.Transparent,
@@ -782,7 +844,7 @@ fun LyricsScreen(
                                     }
                                 }
                                 val state = look.state
-                                val blurStage = if (!lineBlurAllowed) 0 else look.blurStage
+                                val blurStage = if (!lineBlurAllowed || !inactiveBlur) 0 else look.blurStage
 
                                 val shown = rememberShownLyric(entry, romanizeAsMain)
                                 val rowIndex = rowOfLine[index]

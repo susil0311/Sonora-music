@@ -1109,6 +1109,7 @@ val DeeplApiKey = stringPreferencesKey("deeplApiKey")
 val DeeplFormalityKey = stringPreferencesKey("deeplFormality")
 val LyricsGlowEffectKey = booleanPreferencesKey("lyricsGlowEffect")
 val AppleMusicLyricsBlurKey = booleanPreferencesKey("appleMusicLyricsBlur")
+val InactiveLyricsBlurKey = booleanPreferencesKey("inactiveLyricsBlur")
 val LyricsStandardBlurKey = booleanPreferencesKey("lyricsStandardBlur")
 
 // how the active lyric line animates, a new key since the old one belonged to renderers that no longer exist and may still hold old values on upgrade

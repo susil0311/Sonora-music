@@ -306,8 +306,8 @@ fun LyricsGlowLine(
     val tamil = sonoraTypography && remember(leadText) { leadText.any { it.code in 0x0B80..0x0BFF } }
     val lineSize = when {
         !sonoraTypography -> LyricsFontSize
-        tamil -> if (syncedLine) 24.sp else 22.sp
-        else -> if (syncedLine) 29.sp else 26.sp
+        tamil -> if (syncedLine) 25.sp else 23.sp
+        else -> if (syncedLine) 30.sp else 27.sp
     }
     val lineHeightSp = when {
         !sonoraTypography -> LyricsLineHeight.value

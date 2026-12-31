@@ -700,6 +700,7 @@ private fun PlayerSheet(
     // where the seek bar's top is on screen, held in a plain array because it's only read when a swipe begins
     val seekBarTop = remember { floatArrayOf(Float.NaN) }
 
+    val lyricTouch = remember { mutableStateOf(false) }
     var lyricsImmersive by remember { mutableStateOf(false) }
     // the queue hides the controls the same way when scrolled, each page with its own flag so one never hides the other's controls
     var queueImmersive by remember { mutableStateOf(false) }
@@ -1061,6 +1062,19 @@ private fun PlayerSheet(
             state = state,
 
             modifier = modifier
+                .then(if (sonoraLyricsPage && showLyricsState.value) Modifier.pointerInput(lyricTouch) {
+                    // Observe touches without consuming them, including a held seek or volume drag.
+                    try {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                lyricTouch.value = event.changes.any { it.pressed }
+                            }
+                        }
+                    } finally {
+                        lyricTouch.value = false
+                    }
+                } else Modifier)
                 .graphicsLayer {
 
                     val r = menuReveal.floatValue
@@ -1470,6 +1484,7 @@ private fun PlayerSheet(
                     headerContent = if (sonoraLyricsPage) ({ pageHeader(LikeSlot.LYRICS) }) else null,
                     contentBottomInset = lyricsBottomInset,
                     onImmersiveChange = { lyricsImmersive = it },
+                    controlsTouched = { lyricTouch.value },
                     isSheetDraggingProvider = remember(state) { { !state.isExpanded && !state.isCollapsed && !state.isDismissed } },
                     isMorphing = lyricsMorphingState.value,
                     enterProgressProvider = { transition.cardMorphProgress(PlayerPage.LYRICS) },
