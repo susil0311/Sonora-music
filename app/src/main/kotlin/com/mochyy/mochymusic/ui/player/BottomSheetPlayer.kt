@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import com.mochyy.mochymusic.ui.player.studio.playHoldRamp
 import androidx.compose.ui.draw.clip
@@ -699,12 +700,18 @@ private fun PlayerSheet(
     // driven from a flow so opening lyrics or queue never reads page flags in the root player scope
     val controlsHiddenAnim = remember { androidx.compose.animation.core.Animatable(0f) }
     val controlsHiddenState = controlsHiddenAnim.asState()
-    LaunchedEffect(transition) {
+    LaunchedEffect(transition, sonoraLayout, sonoraLyricsPage) {
         snapshotFlow {
             val page = transition.page
             (lyricsImmersive && page == PlayerPage.LYRICS) || (queueImmersive && page == PlayerPage.QUEUE)
-        }.collect { hide ->
-            controlsHiddenAnim.animateTo(if (hide) 1f else 0f, com.mochyy.mochymusic.ui.utils.MochyMotion.Morph)
+        }.collectLatest { hide ->
+            // Reverse the deck in place if the user changes scroll direction.
+            val target = if (hide) 1f else 0f
+            if (sonoraLayout || (sonoraLyricsPage && transition.page == PlayerPage.LYRICS)) {
+                controlsHiddenAnim.animateTo(target, tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            } else {
+                controlsHiddenAnim.animateTo(target, com.mochyy.mochymusic.ui.utils.MochyMotion.Morph)
+            }
         }
     }
 
@@ -1609,7 +1616,7 @@ private fun PlayerSheet(
                         val hidden = controlsHiddenState.value
                         alpha = (1f - hidden) * (if (isTurntable) turntablePageProgressState.value else 1f)
 
-                        translationY = hidden * size.height * 0.55f
+                        translationY = hidden * size.height * (if (sonoraLayout) 1f else 0.55f)
                         // hidden over the lyrics or behind the turntable's controls they let touches through, a layer that ate every touch used to block the lyrics, record and swipes
                         letTouchesThroughWhenHidden()
                     }

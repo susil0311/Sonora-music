@@ -279,12 +279,29 @@ fun LyricsScreen(
     // romanisation and translation, shared with the player styles that perform the lyrics
     LyricsReadings(lines, mediaMetadata?.id, viewModel.database, lyricsEntity)
 
-    val currentIndex by remember(lines, unsynced) {
-        derivedStateOf { if (unsynced) -1 else LyricsUtils.findCurrentLineIndex(lines, progress.value.position + lyricsOffsetMs.value) }
+    val (sonoraMotion) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true)
+    val (sonoraLyrics) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
+    val currentIndex by remember(lines, unsynced, sonoraLyrics, progress, lyricsOffsetMs) {
+        derivedStateOf { when {
+            unsynced -> -1
+            sonoraLyrics -> sonoraSungIndex(lines, progress.value.position + lyricsOffsetMs.value)
+            else -> LyricsUtils.findCurrentLineIndex(lines, progress.value.position + lyricsOffsetMs.value)
+        } }
     }
 
-    val anchorIndex by remember(lines, unsynced) {
-        derivedStateOf { if (unsynced) -1 else lyricAnchorIndex(lines, progress.value.position + lyricsOffsetMs.value) }
+    val anchorIndex by remember(lines, unsynced, sonoraLyrics, progress, lyricsOffsetMs) {
+        derivedStateOf { if (unsynced) -1 else lyricAnchorIndex(lines, progress.value.position + lyricsOffsetMs.value, sonoraLyrics) }
+    }
+
+    // Lead only the viewport. Word sweeps and overlapping voices use the audible position.
+    val focusIndex by remember(lines, unsynced, sonoraLyrics, sonoraMotion, progress, lyricsOffsetMs) {
+        derivedStateOf {
+            if (!sonoraLyrics || !sonoraMotion || unsynced) return@derivedStateOf anchorIndex
+            val now = progress.value.position + lyricsOffsetMs.value
+            val lead = sonoraLeadMs(lines, currentIndex)
+            val next = lyricAnchorIndex(lines, now + lead, true)
+            if (next in lines.indices && next >= anchorIndex) next else anchorIndex
+        }
     }
 
     // pre-warm line wraps off the main thread once the list has measured, so scrolling past the first screenful hits the cache instead of measuring on the ui thread
@@ -305,8 +322,6 @@ fun LyricsScreen(
         }
     }
 
-    val (sonoraMotion) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true)
-    val (sonoraLyrics) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
     val (mochyMotion) = com.mochyy.mochymusic.utils.rememberEnumPreference(
         com.mochyy.mochymusic.constants.LyricsMotionStyleKey,
         defaultValue = com.mochyy.mochymusic.constants.LyricsMotionStyle.MOTION,
@@ -422,7 +437,7 @@ fun LyricsScreen(
     LaunchedEffect(followPlayback, lines, motionStyle, sonoraMotion, sonoraLyrics, unsynced) {
         if (!followPlayback) return@LaunchedEffect
         var previousLine = -1
-        snapshotFlow { anchorIndex }.collectLatest { target ->
+        snapshotFlow { focusIndex }.collectLatest { target ->
         if (target !in lines.indices) {
             // before the first line the page glides back to the top, unsynced lyrics have no line to follow so they stay where they were read
             if (!unsynced && lines.isNotEmpty()) listState.animateScrollToItem(0)
@@ -432,6 +447,7 @@ fun LyricsScreen(
         val travelMs = when {
             !sonoraMotion -> RecenterDurationMs
             previousLine < 0 || target != previousLine + 1 -> 400
+            sonoraLyrics -> sonoraLeadMs(lines, previousLine).toInt()
             else -> {
                 val end = lines[previousLine].words?.lastOrNull()?.endTime
                 if (end == null) 350 else (lines[target].time - (end * 1000).toLong()).coerceIn(350L, 500L).toInt()
@@ -493,12 +509,16 @@ fun LyricsScreen(
                     .coerceIn(0, (rows.size - 1).coerceAtLeast(0))
                 listState.scrollToItem(stagingRow, 0)
             }
-            listState.animateScrollToItem(targetRow, 0)
+            val offset = if (sonoraLyrics && !unsynced) {
+                    val info = listState.layoutInfo
+                    -(info.viewportStartOffset + info.viewportEndOffset) / 2
+                } else 0
+                listState.animateScrollToItem(targetRow, offset)
             if (sonoraLyrics && !unsynced) {
                 val measured = listState.layoutInfo
                 measured.visibleItemsInfo.firstOrNull { it.index == targetRow }?.let { line ->
                     val center = measured.viewportStartOffset + (viewportHeight - line.size).coerceAtLeast(0) / 2
-                    listState.animateScrollBy((line.offset - center).toFloat(), tween(160, easing = followEasing))
+                    listState.animateScrollBy((line.offset - center).toFloat(), tween(if (sonoraMotion) 400 else 160, easing = followEasing))
                 }
             }
         }
@@ -877,9 +897,28 @@ fun LyricsScreen(
 /** Sentinel for "no instrumental gap is playing right now". */
 internal const val NoInterlude = Int.MIN_VALUE
 
+// The shared Mochy finder anticipates by 300 ms. Sonora highlights at the
+// timestamp itself, including the first frame of the new word.
+internal fun sonoraSungIndex(lines: List<LyricsEntry>, positionMs: Long): Int {
+    if (lines.isEmpty()) return -1
+    if (positionMs >= LyricsUtils.lyricsEndMs(lines)) return lines.size
+    var low = 0
+    var high = lines.size
+    while (low < high) {
+        val mid = (low + high) ushr 1
+        if (lines[mid].time <= positionMs) low = mid + 1 else high = mid
+    }
+    return low - 1
+}
+
+internal fun sonoraLeadMs(lines: List<LyricsEntry>, index: Int): Long {
+    if (index !in lines.indices || index == lines.lastIndex) return 350L
+    return (lines[index + 1].time - LyricsUtils.lineEndMs(lines, index)).coerceIn(350L, 500L)
+}
+
 // the line the list rests on: the sung one, or an earlier one whose words are still running into it
-internal fun lyricAnchorIndex(lines: List<LyricsEntry>, positionMs: Long): Int {
-    var i = LyricsUtils.findCurrentLineIndex(lines, positionMs)
+internal fun lyricAnchorIndex(lines: List<LyricsEntry>, positionMs: Long, exact: Boolean = false): Int {
+    var i = if (exact) sonoraSungIndex(lines, positionMs) else LyricsUtils.findCurrentLineIndex(lines, positionMs)
     // the line finder returns the lien count once playback is past the final line, so don't walk back from there, there's no active line to anchor
     if (i <= 0 || i >= lines.size) return i
     while (i > 0) {

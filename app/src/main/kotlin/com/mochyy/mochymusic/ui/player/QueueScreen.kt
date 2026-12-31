@@ -409,6 +409,15 @@ fun QueueScreen(
                 contentType = { _, row -> row.contentType },
             ) { rowIndex, row ->
                 val growsFromCard = morph != null && rowIndex == nextRowIndex
+                // ReorderableItem owns the drag offset. Only animate placement of its neighbours.
+                val rowMotion = if (!sonoraQueue) Modifier.animateItem() else Modifier.animateItem(
+                    fadeInSpec = if (draggingSection != null) null else tween(220),
+                    fadeOutSpec = null,
+                    placementSpec = tween(
+                        durationMillis = if (draggingSection != null) 140 else 280,
+                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                    ),
+                )
                 // on each row's own root not a wrapper, since animateitem and the reorder's lift only work on the item's root node
                 val enter = Modifier
                         .then(
@@ -470,15 +479,14 @@ fun QueueScreen(
                                 rows.mapNotNull { (it as? QueueRow.Song)?.takeIf { song -> song.section == QueueSection.HISTORY }?.item?.uid }
                             )
                         },
-                        modifier = Modifier.animateItem().then(enter),
+                        modifier = rowMotion.then(enter),
                     )
 
                     QueueRow.Empty -> Text(
                         text = stringResource(R.string.pc_queue_empty),
                         fontSize = 14.sp,
                         color = Color.White.copy(alpha = 0.45f),
-                        modifier = Modifier
-                            .animateItem()
+                        modifier = rowMotion
                             .then(enter)
                             .padding(start = LyricsHeaderArtX, top = 6.dp, bottom = 12.dp),
                     )
@@ -487,6 +495,7 @@ fun QueueScreen(
                         state = reorderState,
                         key = row.key,
                         modifier = enter,
+                        animateItemModifier = rowMotion,
                         // only rows of the section being dragged in take part, so a song can't be dropped into another section or into history by dragging past a header
                         enabled = row.section.reorderable &&
                             (draggingSection == null || draggingSection == row.section),

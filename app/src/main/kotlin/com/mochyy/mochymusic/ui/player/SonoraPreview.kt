@@ -28,7 +28,8 @@ import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import androidx.compose.ui.res.stringResource
-import com.mochyy.mochymusic.lyrics.LyricsUtils
+import androidx.compose.animation.SizeTransform
+import androidx.compose.ui.graphics.Brush
 import com.mochyy.mochymusic.ui.player.styles.rememberStyleLyrics
 
 @Composable
@@ -47,7 +48,7 @@ internal fun SonoraPreview(
     val offset = connection.lyricsOffsetMs.collectAsState()
     val current by remember(lines, connection) {
         derivedStateOf {
-            if (lines.isEmpty()) -1 else LyricsUtils.findCurrentLineIndex(lines, progress.value.position + offset.value)
+            sonoraSungIndex(lines, progress.value.position + offset.value)
         }
     }
     val provider = entity?.provider?.takeIf {
@@ -77,8 +78,9 @@ internal fun SonoraPreview(
                 targetState = StripLine(current, entry, label, end),
                 transitionSpec = {
                     slideInVertically(tween(340, easing = FastOutSlowInEasing)) { (it * .35f).toInt() }
-                        .togetherWith(fadeOut(tween(340)) +
+                        .togetherWith(fadeOut(tween(340, easing = FastOutSlowInEasing)) +
                             slideOutVertically(tween(340, easing = FastOutSlowInEasing)) { -(it * .35f).toInt() })
+                        .using(SizeTransform(clip = false) { _, _ -> tween(340, easing = FastOutSlowInEasing) })
                 },
                 modifier = Modifier.weight(1f, fill = false),
                 label = "sonoraLyric",
@@ -192,7 +194,19 @@ private fun StripText(line: StripLine, clock: () -> Long) {
                     val b = measured.getHorizontalPosition(to, true)
                     val edge = (a + (b - a) * t).coerceIn(0f, size.width)
                     drawContent()
-                    drawRect(Color.Black.copy(alpha = .45f),
+                    // Grow the leading feather from zero so the first word starts dim.
+                    val feather = minOf(30.dp.toPx(), if (rtl) size.width - edge else edge)
+                    val dim = Color.Black.copy(alpha = .45f)
+                    val mask = if (feather < .5f) {
+                        androidx.compose.ui.graphics.SolidColor(dim)
+                    } else {
+                        Brush.horizontalGradient(
+                            colors = if (rtl) listOf(dim, Color.Transparent) else listOf(Color.Transparent, dim),
+                            startX = if (rtl) edge - feather else edge,
+                            endX = if (rtl) edge else edge + feather,
+                        )
+                    }
+                    drawRect(brush = mask,
                         topLeft = androidx.compose.ui.geometry.Offset(if (rtl) 0f else edge, 0f),
                         size = androidx.compose.ui.geometry.Size(if (rtl) edge else size.width - edge, size.height),
                         blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
