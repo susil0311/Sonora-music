@@ -76,7 +76,7 @@ private fun SlotSheetContent(
         }
         if (slot == Slot.Lyrics) {
             val (enabled, change) = com.mochyy.mochymusic.utils.rememberPreference(
-                com.mochyy.mochymusic.constants.LastWaveOptInKey, defaultValue = false,
+                com.mochyy.mochymusic.constants.LastWaveOptInKey, defaultValue = true,
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,

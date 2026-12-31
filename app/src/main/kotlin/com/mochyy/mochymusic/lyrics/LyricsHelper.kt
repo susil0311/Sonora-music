@@ -55,7 +55,7 @@ constructor(
             // a source paused in the app graph keeps its place in the order but isn't asked
             .filterNot { com.mochyy.mochymusic.modules.graph.AppRoutes.isPaused(com.mochyy.mochymusic.modules.graph.Slot.Lyrics, it) }
             .mapNotNull { LyricsProviderRegistry.getProviderByName(it) }
-            .filterNot { it === LastWaveLyricsProvider && preferences[com.mochyy.mochymusic.constants.LastWaveOptInKey] != true }
+            .filterNot { it === LastWaveLyricsProvider && preferences[com.mochyy.mochymusic.constants.LastWaveOptInKey] == false }
     }
 
     // the app behaviour switch that lets the saved provider order beat the feature count

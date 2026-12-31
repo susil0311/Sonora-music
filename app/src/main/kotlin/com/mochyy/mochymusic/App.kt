@@ -132,7 +132,7 @@ class App : Application(), SingletonImageLoader.Factory {
         PreferencesCache.start(this, applicationScope)
         applicationScope.launch(Dispatchers.IO) {
             var previous: Boolean? = null
-            dataStore.data.map { it[com.mochyy.mochymusic.constants.LastWaveOptInKey] == true }
+            dataStore.data.map { it[com.mochyy.mochymusic.constants.LastWaveOptInKey] != false }
                 .distinctUntilChanged().collect { enabled ->
                     com.mochyy.mochymusic.lyrics.LyricsProviderRegistry.enableLastWave(enabled)
                     if (enabled && previous == false) {
