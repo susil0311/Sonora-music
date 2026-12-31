@@ -144,8 +144,10 @@ fun FlagshipTransportRow(
                     maxOf(shapes.playSize.height, shapes.playSize.width, 1f) else unit
                 val skipUnit = if (sonora) minOf(threeTouch * 0.8f, if (compact) 40.dp else 45.dp) /
                     shapes.pairWidth else unit
-                if (flight != null) FlightLanding(flight, shapes, playUnit, circle, skipUnit)
                 val skipTouch = if (sonora) 53.dp * fit else threeTouch
+                val playIcon = if (sonora) minOf(playTouch, if (compact) 58.dp else 74.dp) else null
+                val skipIcon = if (sonora) minOf(skipTouch, if (compact) 40.dp else 45.dp) else null
+                if (flight != null) FlightLanding(flight, shapes, playUnit, circle, skipUnit, playIcon, skipIcon)
                 // Match SpaceAround, including the wider play target.
                 val edge = if (sonora && maxWidth > 0.dp) (skipTouch / 2 + (maxWidth - playTouch - skipTouch * 2) / 6) / maxWidth else 0f
                 SlotRow(if (sonora) floatArrayOf(edge, .5f, 1f - edge) else ThreeCentres) {
@@ -157,12 +159,12 @@ fun FlagshipTransportRow(
                         onHoldEnd = holdSpeed::end,
                         holdLabel = "0.5×", holdPulseMs = 900L,
                         description = stringResource(R.string.flagship_previous),
-                        touch = skipTouch, motion = motion, sonoraSize = if (sonora) minOf(skipTouch, if (compact) 40.dp else 45.dp) else null,
+                        touch = skipTouch, motion = motion, sonoraSize = skipIcon,
                     )
                     PlayButton(
                         shapes = shapes, unit = playUnit, playing = transportState.isPlaying, ended = ended,
                         loading = sonora && !transportState.isPlaying && transportState.playbackState == Player.STATE_BUFFERING,
-                        motion = motion, sonoraSize = if (sonora) minOf(playTouch, if (compact) 58.dp else 74.dp) else null,
+                        motion = motion, sonoraSize = playIcon,
                         circle = false, onClick = onPlayPause, touch = playTouch, flight = flight,
                     )
                     SkipButton(
@@ -173,7 +175,7 @@ fun FlagshipTransportRow(
                         onHoldEnd = holdSpeed::end,
                         holdLabel = "2×", holdPulseMs = 420L,
                         description = stringResource(R.string.flagship_next),
-                        touch = skipTouch, motion = motion, sonoraSize = if (sonora) minOf(skipTouch, if (compact) 40.dp else 45.dp) else null,
+                        touch = skipTouch, motion = motion, sonoraSize = skipIcon,
                     )
                 }
             }

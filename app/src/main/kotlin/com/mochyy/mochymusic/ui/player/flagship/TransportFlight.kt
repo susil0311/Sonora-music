@@ -61,7 +61,10 @@ internal data class MiniButtons(
 
 /** the open player's row: its shapes, one design unit of them, and the white circle round play, 0 when it has none */
 @Immutable
-internal data class OpenButtons(val shapes: TransportShapes, val unit: Dp, val circle: Dp, val skipUnit: Dp)
+internal data class OpenButtons(
+    val shapes: TransportShapes, val unit: Dp, val circle: Dp, val skipUnit: Dp,
+    val playIcon: Dp? = null, val skipIcon: Dp? = null,
+)
 
 /** [progress] is how far the sheet is open; while it moves one set of buttons is drawn over it and both ends hide their own */
 @Stable
@@ -95,8 +98,11 @@ internal const val SkipDisabledAlpha = 0.36f
 
 /** tells the flight what the open row looks like, and that it's gone once it leaves */
 @Composable
-internal fun FlightLanding(flight: TransportFlight, shapes: TransportShapes, unit: Dp, circle: Dp, skipUnit: Dp = unit) {
-    val row = OpenButtons(shapes, unit, circle, skipUnit)
+internal fun FlightLanding(
+    flight: TransportFlight, shapes: TransportShapes, unit: Dp, circle: Dp, skipUnit: Dp = unit,
+    playIcon: Dp? = null, skipIcon: Dp? = null,
+) {
+    val row = OpenButtons(shapes, unit, circle, skipUnit, playIcon, skipIcon)
     SideEffect { if (flight.lands != row) flight.lands = row }
     DisposableEffect(flight) {
         onDispose {
@@ -125,12 +131,14 @@ internal fun FlyingTransport(flight: TransportFlight, shown: () -> Float) {
 
         FlyingPart(
             flight, FlightPart.PREVIOUS, shown,
+            iconSize = row.skipIcon, icon = R.drawable.sonora_previous,
             miniUnit = { it.skipWidth / shapes.pairWidth },
             endAlpha = if (transport.canSkipPrevious) 1f else SkipDisabledAlpha,
         ) { color -> drawSkipGlyph(shapes, flight.previousCycle.phase(), row.skipUnit.toPx(), color, backwards = true) }
 
         FlyingPart(
             flight, FlightPart.NEXT, shown,
+            iconSize = row.skipIcon, icon = R.drawable.sonora_next,
             miniUnit = { it.skipWidth / shapes.pairWidth },
             endAlpha = if (transport.canSkipNext) 1f else SkipDisabledAlpha,
         ) { color -> drawSkipGlyph(shapes, flight.nextCycle.phase(), row.skipUnit.toPx(), color, backwards = false) }
@@ -149,6 +157,8 @@ internal fun FlyingTransport(flight: TransportFlight, shown: () -> Float) {
         }
         FlyingPart(
             flight, FlightPart.PLAY, shown,
+            iconSize = if (ended) null else row.playIcon,
+            icon = if (transport.isPlaying) R.drawable.sonora_pause else R.drawable.sonora_play,
             miniUnit = { (if (ended) it.replaySize / ReplayShare else it.playHeight) / shapes.playSize.height },
             endAlpha = 1f,
         ) { color ->
@@ -175,8 +185,11 @@ private fun FlyingPart(
     shown: () -> Float,
     miniUnit: (MiniButtons) -> Dp,
     endAlpha: Float,
+    iconSize: Dp?,
+    icon: Int,
     draw: DrawScope.(Color) -> Unit,
 ) {
+    val destination = if (iconSize != null) painterResource(icon) else null
     Spacer(
         Modifier
             .size(FlightBox)
@@ -184,7 +197,24 @@ private fun FlyingPart(
             .drawBehind {
                 // the mini player's words are dark on a light theme, the open player's are always white
                 val tint = flight.leaves?.tint ?: Color.White
-                draw(lerp(tint, Color.White, sheetBackdropAlpha(flight.progress())))
+                val progress = flight.progress()
+                val color = lerp(tint, Color.White, sheetBackdropAlpha(progress))
+                if (destination == null || iconSize == null) {
+                    draw(color)
+                } else {
+                    // Follow the finger in both directions. Finish before the real controls take over.
+                    val blend = smooth(((progress - .16f) / .50f).coerceIn(0f, 1f))
+                    if (blend < 1f) draw(color.copy(alpha = color.alpha * (1f - blend)))
+                    if (blend > 0f) {
+                        val width = iconSize.roundToPx().toFloat()
+                        val height = if (part == FlightPart.PLAY) width else width * .85f
+                        translate((size.width - width) / 2f, (size.height - height) / 2f) {
+                            with(destination) {
+                                draw(Size(width, height), alpha = blend, colorFilter = ColorFilter.tint(color))
+                            }
+                        }
+                    }
+                }
             },
     )
 }
