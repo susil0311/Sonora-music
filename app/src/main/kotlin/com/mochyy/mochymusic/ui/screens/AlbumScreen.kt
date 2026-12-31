@@ -22,6 +22,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -51,7 +54,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEachReversed
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.LocalDatabase
@@ -63,6 +65,7 @@ import com.mochyy.mochymusic.constants.HideExplicitKey
 import com.mochyy.mochymusic.constants.HideVideoSongsKey
 import com.mochyy.mochymusic.db.entities.Album
 import com.mochyy.mochymusic.extensions.toMediaItem
+import com.mochyy.mochymusic.playback.queues.ListQueue
 import com.mochyy.mochymusic.playback.queues.LocalAlbumRadio
 import com.mochyy.mochymusic.ui.component.HomeCardHighlight
 import com.mochyy.mochymusic.ui.component.HomeCardSpacing
@@ -137,16 +140,34 @@ fun AlbumScreen(
     var isSearching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     val focusRequester = remember { FocusRequester() }
-    val shownSongs = remember(filteredSongs, isSearching, query.text) {
+    var order by rememberSaveable(viewModel.albumId) { mutableStateOf(AlbumOrder.TRACK) }
+    val trackNumbers = remember(albumWithSongs) {
+        albumWithSongs?.songs?.mapIndexed { index, song -> song.id to index + 1 }?.toMap().orEmpty()
+    }
+    val ordered = remember(filteredSongs, order) {
+        when (order) {
+            AlbumOrder.TRACK -> filteredSongs
+            AlbumOrder.TITLE -> filteredSongs.sortedBy { it.song.title.lowercase() }
+            AlbumOrder.REVERSE -> filteredSongs.sortedByDescending { it.song.title.lowercase() }
+            AlbumOrder.ARTIST -> filteredSongs.sortedBy { it.artists.firstOrNull()?.name.orEmpty().lowercase() }
+        }
+    }
+    val shownSongs = remember(ordered, isSearching, query.text) {
         val typed = query.text.trim()
         if (!isSearching || typed.isEmpty()) {
-            filteredSongs
+            ordered
         } else {
-            filteredSongs.filter { song ->
+            ordered.filter { song ->
                 song.song.title.contains(typed, ignoreCase = true) ||
                     song.artists.any { it.name.contains(typed, ignoreCase = true) }
             }
         }
+    }
+    val windows by playerConnection.queueWindows.collectAsState()
+    val matchesQueue = remember(windows, shownSongs, albumWithSongs) {
+        val subset = shownSongs.size != albumWithSongs?.songs?.size
+        shownSongs.isNotEmpty() && (if (subset) windows.size == shownSongs.size else windows.size >= shownSongs.size) &&
+            shownSongs.indices.all { windows[it].mediaItem.mediaId == shownSongs[it].id }
     }
     val closeSearch = {
         isSearching = false
@@ -171,9 +192,11 @@ fun AlbumScreen(
         BackHandler(onBack = onExitSelectionMode)
     }
 
-    LaunchedEffect(filteredSongs) {
-        selection.fastForEachReversed { songId ->
-            if (filteredSongs.find { it.id == songId } == null) selection.remove(songId)
+    LaunchedEffect(shownSongs) {
+        if (selection.isNotEmpty()) {
+            val visible = shownSongs.mapTo(HashSet()) { it.id }
+            selection.removeAll { it !in visible }
+            if (selection.isEmpty()) inSelectMode = false
         }
     }
 
@@ -192,7 +215,7 @@ fun AlbumScreen(
         }
     }
     val album = albumWithSongs
-    val totalSeconds = remember(filteredSongs) { filteredSongs.sumOf { it.song.duration } }
+    val totalSeconds = remember(filteredSongs) { filteredSongs.sumOf { it.song.duration.coerceAtLeast(0) } }
     val featuredArtists = rememberFeaturedArtists(filteredSongs, { filteredSongs.flatMap { it.artists } }, id = { it.id }, name = { it.name })
     val mainArtistName = album?.artists?.firstOrNull()?.name
     // the shelves are built outside composition, so their titles are read here first
@@ -206,17 +229,36 @@ fun AlbumScreen(
 
     fun play(startIndex: Int = 0, shuffled: Boolean = false) {
         val current = album ?: return
-        playerConnection.service.getAutomix(playlistId)
-        playerConnection.playQueue(
-            if (shuffled) {
-                LocalAlbumRadio(current.copy(songs = current.songs.shuffled()))
-            } else {
-                LocalAlbumRadio(current, startIndex = startIndex)
-            }
-        )
+        if (startIndex !in shownSongs.indices) return
+        val tracks = if (shuffled) shownSongs.shuffled() else shownSongs
+        // Album radio drops the original album length from its first continuation.
+        // A subset must stay a fixed queue to avoid restoring excluded songs.
+        if (tracks.size != current.songs.size || (isSearching && query.text.isNotBlank())) {
+            playerConnection.playQueue(ListQueue(
+                title = current.album.title,
+                items = tracks.map { it.toMediaItem() },
+                startIndex = startIndex,
+                disableShuffle = true,
+            ))
+        } else {
+            playerConnection.service.getAutomix(playlistId)
+            playerConnection.playQueue(LocalAlbumRadio(current.copy(songs = tracks), startIndex = startIndex))
+        }
     }
 
+    val sleeveTrack = filteredSongs.firstOrNull()
+    val sleeveVisible by remember(lazyListState) {
+        derivedStateOf { lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset == 0 }
+    }
     PlaylistDetailScaffold(
+        albumSourceId = viewModel.albumId,
+        albumMotion = if (!isSearching && sleeveTrack != null && album?.album?.thumbnailUrl != null) ({
+            com.mochyy.mochymusic.ui.player.AlbumMotion(
+                sleeveTrack.id, sleeveTrack.song.title,
+                sleeveTrack.artists.joinToString { it.name }.ifBlank { mainArtistName.orEmpty() },
+                sleeveTrack.song.duration,
+            ) { sleeveVisible }
+        }) else null,
         sonoraRelease = true,
         sharedElementKey = "album-${viewModel.albumId}",
         coverUrl = album?.album?.thumbnailUrl,
@@ -249,16 +291,16 @@ fun AlbumScreen(
         modeBar = if (inSelectMode) {
             PlaylistModeBar.Select(
                 count = selection.size,
-                allSelected = selection.size == filteredSongs.size && selection.isNotEmpty(),
+                allSelected = selection.size == shownSongs.size && selection.isNotEmpty(),
                 onToggleAll = {
                     val selectAll = selection.size != filteredSongs.size
                     selection.clear()
-                    if (selectAll) selection.addAll(filteredSongs.map { it.id })
+                    if (selectAll) selection.addAll(shownSongs.map { it.id })
                 },
                 onMore = {
                     menuState.show {
                         SelectionSongMenu(
-                            songSelection = selection.mapNotNull { id -> filteredSongs.find { it.id == id } },
+                            songSelection = selection.toHashSet().let { ids -> shownSongs.filter { it.id in ids } },
                             onDismiss = menuState::dismiss,
                             clearAction = onExitSelectionMode,
                         )
@@ -279,10 +321,13 @@ fun AlbumScreen(
         }
 
         if (!isSearching) item(key = "album_header", contentType = "header") {
-            val isThisAlbum = mediaMetadataState.value?.album?.id == album.album.id
+            val now = mediaMetadataState.value
+            val isThisAlbum = matchesQueue && now?.id?.let { it in trackNumbers } == true
             val isPlaying = isPlayingState.value
             PlaylistHeader(
                 onSearchClick = { isSearching = true },
+                canPlay = filteredSongs.isNotEmpty(),
+                sortControl = { AlbumOrderMenu(order) { order = it } },
                 title = album.album.title,
                 creators = album.artists.map { CreatorUi(name = it.name, avatarUrl = it.thumbnailUrl, artistId = it.id) },
                 description = description?.takeIf { it.isNotBlank() },
@@ -314,6 +359,13 @@ fun AlbumScreen(
 
         if (!tracksReady) return@PlaylistDetailScaffold
 
+        if (shownSongs.isEmpty()) item(key = "album_empty") {
+            Text(
+                text = stringResource(if (filteredSongs.isEmpty()) R.string.album_tracks_hidden else R.string.album_search_empty),
+                color = Color.White.copy(alpha = 0.78f),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+            )
+        }
         itemsIndexed(
             items = shownSongs,
             key = { _, song -> song.id },
@@ -333,6 +385,7 @@ fun AlbumScreen(
             ) {
                 val active by remember(song.id) { derivedStateOf { song.id == mediaMetadataState.value?.id } }
                 PlaylistTrackRow(
+                    albumTrackNumber = trackNumbers[song.id],
                     thumbnailUrl = song.song.thumbnailUrl,
                     songId = song.id,
                     title = song.song.title,
@@ -348,11 +401,11 @@ fun AlbumScreen(
                     onClick = {
                         if (inSelectMode) {
                             onCheckedChange(song.id !in selection)
-                        } else if (song.id == mediaMetadataState.value?.id) {
+                        } else if (song.id == mediaMetadataState.value?.id && matchesQueue) {
                             playerConnection.togglePlayPause()
                         } else {
                             // the index in the whole album, which hidden songs may have shifted
-                            play(startIndex = album.songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0))
+                            play(startIndex = position)
                         }
                     },
                     onLongClick = {
@@ -524,5 +577,33 @@ private fun AlbumRetry(onRetry: () -> Unit) {
                 .clickable(onClick = onRetry)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         )
+    }
+}
+
+private enum class AlbumOrder(val label: Int) {
+    TRACK(R.string.album_order_track),
+    TITLE(R.string.album_order_title_asc),
+    REVERSE(R.string.album_order_title_desc),
+    ARTIST(R.string.album_order_artist),
+}
+
+@Composable
+private fun AlbumOrderMenu(selected: AlbumOrder, select: (AlbumOrder) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) {
+            Text(stringResource(selected.label) + "  ▾", color = Color.White)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            AlbumOrder.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text((if (selected == option) "✓  " else "") + stringResource(option.label)) },
+                    onClick = {
+                        select(option)
+                        open = false
+                    },
+                )
+            }
+        }
     }
 }

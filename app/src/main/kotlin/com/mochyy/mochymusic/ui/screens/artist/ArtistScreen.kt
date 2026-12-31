@@ -11,6 +11,12 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.res.painterResource
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.combinedClickable
 import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.motion.tween
@@ -215,9 +221,10 @@ fun ArtistScreen(
     val isLocalArtist = libraryArtist?.artist?.isLocal == true
 
     // the colour comes off the banner: Apple's frame once it's there, the photo until then
-    val themeColor by rememberCoverThemeColor(appleStill ?: photo?.resize(544, 544))
+    val themeColor by rememberCoverThemeColor(appleStill ?: photo?.resize(544, 544) ?: header?.bannerUrl ?: header?.avatarUrl)
     val background = animateColorAsState(
-        targetValue = themeColor ?: MaterialTheme.colorScheme.background,
+        targetValue = themeColor?.let { androidx.compose.ui.graphics.lerp(it, Color.Black, 0.24f) }
+            ?: MaterialTheme.colorScheme.background,
         animationSpec = tween(600),
         label = "artistTheme",
     )
@@ -271,6 +278,11 @@ fun ArtistScreen(
     val obscured = LocalAppContentObscured.current
     val edgeBlur = rememberCoverBlurAvailable()
 
+    var expandedTop by rememberSaveable(viewModel.artistId) { mutableStateOf(false) }
+    val stats = listOf(
+        artistStats(page?.subscriberCountText?.takeIf { showSubscriberCount }, null),
+        artistStats(null, page?.monthlyListenerCount?.takeIf { showMonthlyListeners }),
+    ).filter { it.isNotBlank() }
     val signature = rememberArtistInk(name)
     var logoFailed by remember(header?.logoUrl) { mutableStateOf(false) }
     val artistLogo = header?.logoUrl?.takeIf { it.isNotBlank() && !logoFailed }
@@ -351,7 +363,7 @@ fun ArtistScreen(
                 topBlur = false,
                 bottomBlurFraction = 0.42f,
                 stillUrl = appleStill,
-                motionUrl = header?.motionUrl?.takeIf { opened && showBackgroundVideo },
+                motionUrl = header?.motionUrl?.takeIf { opened && showBackgroundVideo && com.mochyy.mochymusic.ui.utils.AppMotion.enabled },
                 playMotion = { opened && atRest && !obscured.value },
                 edgeBlur = edgeBlur,
                 height = bannerHeight,
@@ -391,30 +403,6 @@ fun ArtistScreen(
                             ) {
                                 ArtistIdentity(name, artistLogo, header?.logoAspect, signature, onLogoError = { logoFailed = true })
                             }
-                            val stats = listOf(
-                                artistStats(page?.subscriberCountText?.takeIf { showSubscriberCount }, null),
-                                artistStats(null, page?.monthlyListenerCount?.takeIf { showMonthlyListeners }),
-                            ).filter { it.isNotBlank() }
-                            if (stats.isNotEmpty()) {
-                                androidx.compose.foundation.layout.Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    stats.forEach { label ->
-                                        Text(
-                                            text = label,
-                                            style = PlaylistStatsStyle.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                                            color = Color.White.copy(alpha = 0.85f),
-                                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                                .clip(RoundedCornerShape(50))
-                                                .background(Color.White.copy(alpha = 0.10f))
-                                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                                        )
-                                    }
-                                }
-                            }
                             Spacer(Modifier.height(16.dp))
                             val isThisQueue = name.isNotEmpty() && queueTitleState.value == name
                             ArtistActions(
@@ -431,7 +419,7 @@ fun ArtistScreen(
                         }
                     }
 
-                    item(key = "release", contentType = "release") {
+                    if (release != null) item(key = "release", contentType = "release") {
                         val releaseAlbum = release?.album
                         val releaseSong = release?.song
                         val nowPlaying = mediaMetadataState.value
@@ -439,10 +427,9 @@ fun ArtistScreen(
                             (releaseAlbum != null && nowPlaying?.album?.id == releaseAlbum.browseId) ||
                                 (releaseSong != null && nowPlaying?.id == releaseSong.id)
                             )
-                        ArtistReleasePager(
-                            release = release,
-                            bio = bio?.takeIf { showArtistDescription },
-                            artistName = name,
+                        SonoraArtistRelease(
+                            release = release ?: return@item,
+                            onMenu = { releaseAlbum?.let { showItemMenu(it) } ?: releaseSong?.let { showItemMenu(it) } },
                             releaseSaved = releaseSaved,
                             isReleasePlaying = releasePlaying,
                             onReleaseClick = {
@@ -459,13 +446,6 @@ fun ArtistScreen(
                                 }
                             },
                             onReleaseSave = viewModel::toggleReleaseSaved,
-                            onBioClick = {
-                                coroutineScope.launch {
-                                    // the bio is the last thing before the bottom spacer
-                                    val target = (lazyListState.layoutInfo.totalItemsCount - 2).coerceAtLeast(0)
-                                    lazyListState.animateScrollToItem(target)
-                                }
-                            },
                             modifier = Modifier.padding(top = 20.dp),
                         )
                     }
@@ -486,6 +466,8 @@ fun ArtistScreen(
                         artistShelves(
                             shelves = shelves,
                             shelfTitles = shelfTitles,
+                            expandedTop = expandedTop,
+                            toggleTop = { expandedTop = !expandedTop },
                             screenWidth = screenWidth,
                             artistId = viewModel.artistId,
                             mediaMetadataId = playingSongId,
@@ -574,11 +556,29 @@ fun ArtistScreen(
                         )
                     }
 
-                    if ((!bio.isNullOrBlank() && showArtistDescription) || footerInk != null) {
+                    if ((!bio.isNullOrBlank() && showArtistDescription) || footerInk != null || stats.isNotEmpty()) {
                         item(key = "about", contentType = "about") {
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                if (!bio.isNullOrBlank() && showArtistDescription) {
-                                    ArtistAbout(name = name, bio = bio, modifier = Modifier.padding(top = 30.dp))
+                                ArtistAbout(name, bio?.takeIf { showArtistDescription }, Modifier.padding(top = 28.dp))
+                                if (stats.isNotEmpty()) {
+                                    androidx.compose.foundation.layout.Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, start = 24.dp, end = 24.dp),
+                                    ) {
+                                        stats.forEach { label ->
+                                            Text(
+                                                text = label,
+                                                style = PlaylistStatsStyle.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                                                color = Color.White.copy(alpha = 0.85f),
+                                                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(Color.White.copy(alpha = 0.10f))
+                                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                            )
+                                        }
+                                    }
                                 }
                                 if (footerInk != null) {
                                     Spacer(Modifier.height(18.dp))
@@ -622,6 +622,8 @@ private data class ArtistShelfTitles(
 private fun LazyListScope.artistShelves(
     shelves: ArtistShelves,
     shelfTitles: ArtistShelfTitles,
+    expandedTop: Boolean,
+    toggleTop: () -> Unit,
     screenWidth: Dp,
     artistId: String,
     mediaMetadataId: () -> String?,
@@ -648,8 +650,30 @@ private fun LazyListScope.artistShelves(
                     .revealOnAppear(key = "top_songs_title", seenState = revealSeen),
             )
         }
-        item(key = "top_songs", contentType = "track_grid") {
-            val rows = minOf(3, songs.size)
+        if (songs.size > 4) item(key = "top_songs_toggle") {
+            androidx.compose.material3.TextButton(onClick = toggleTop, modifier = Modifier.padding(start = 12.dp)) {
+                Text(stringResource(if (expandedTop) R.string.artist_collapse_tracks else R.string.artist_expand_tracks),
+                    color = Color.White.copy(alpha = 0.85f))
+            }
+        }
+        if (expandedTop && songs.size > 4) {
+            items(songs, key = { "artist_top_${it.id}" }, contentType = { "artist_top_track" }) { song ->
+                Box(Modifier.fillMaxWidth().padding(horizontal = PlaylistInset, vertical = 3.dp)) {
+                    HomeTrackRow(
+                        thumbnailUrl = song.thumbnail,
+                        songId = song.id,
+                        title = song.title,
+                        subtitle = song.album?.name ?: song.artists.joinToString { it.name },
+                        isActive = song.id == mediaMetadataId(),
+                        isPlaying = isPlaying,
+                        onClick = { onPlaySong(song) },
+                        onLongClick = { onMenu(song) },
+                        onMoreClick = { onMenu(song) },
+                    )
+                }
+            }
+        } else if (songs.isNotEmpty()) item(key = "top_songs", contentType = "track_grid") {
+            val rows = minOf(4, songs.size)
             val gridState = rememberLazyGridState()
             val snap = remember(gridState) {
                 SnapLayoutInfoProvider(lazyGridState = gridState, positionInLayout = { _, _ -> 0f })
@@ -964,10 +988,11 @@ private fun LazyListScope.librarySection(
     }
 }
 
-/** the bio at the foot of the page: six lines, and a tap opens the rest in place */
+/** the bio at the foot of the page: two lines, and a tap opens the rest in place */
 @Composable
-private fun ArtistAbout(name: String, bio: String, modifier: Modifier = Modifier) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
+private fun ArtistAbout(name: String, bio: String?, modifier: Modifier = Modifier) {
+    var expanded by rememberSaveable(name, bio) { mutableStateOf(false) }
+    var clipped by remember(bio) { mutableStateOf(false) }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -975,23 +1000,31 @@ private fun ArtistAbout(name: String, bio: String, modifier: Modifier = Modifier
     ) {
         Text(
             text = stringResource(R.string.artist_about, name),
-            style = AboutTitleStyle,
+            style = MaterialTheme.typography.titleMedium,
             color = Color.White,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(8.dp))
+        if (bio.isNullOrBlank()) return@Column
+        Spacer(Modifier.height(6.dp))
         Text(
             text = bio,
-            style = AboutBodyStyle,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            onTextLayout = { if (!expanded) clipped = it.hasVisualOverflow },
             color = Color.White.copy(alpha = 0.82f),
-            maxLines = if (expanded) Int.MAX_VALUE else 6,
+            maxLines = if (expanded) Int.MAX_VALUE else 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .animateContentSize(spring(dampingRatio = 0.9f, stiffness = 420f))
+                .then(if (com.mochyy.mochymusic.ui.utils.AppMotion.enabled) Modifier.animateContentSize(spring(dampingRatio = 0.9f, stiffness = 420f)) else Modifier)
                 .clip(RoundedCornerShape(8.dp))
-                .clickable(interactionSource = null, indication = RemoteFocus) { expanded = !expanded },
+                .clickable(enabled = clipped || expanded, interactionSource = null, indication = RemoteFocus) { expanded = !expanded },
         )
+        if (clipped || expanded) {
+            androidx.compose.material3.TextButton(onClick = { expanded = !expanded }) {
+                Text(stringResource(if (expanded) R.string.artist_collapse_tracks else R.string.artist_read_bio), color = Color.White)
+            }
+        }
     }
 }
 
@@ -1012,5 +1045,60 @@ private fun ArtistRetry(onRetry: () -> Unit) {
                 .clickable(onClick = onRetry)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         )
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun SonoraArtistRelease(
+    release: com.mochyy.mochymusic.viewmodels.ArtistRelease,
+    releaseSaved: Boolean,
+    isReleasePlaying: Boolean,
+    onReleaseClick: () -> Unit,
+    onReleasePlay: () -> Unit,
+    onReleaseSave: () -> Unit,
+    onMenu: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(24.dp)
+    androidx.compose.foundation.layout.Row(
+        modifier.fillMaxWidth().padding(horizontal = 24.dp)
+            .clip(shape).background(Color.White.copy(alpha = 0.09f))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            .combinedClickable(onClick = onReleaseClick, onLongClick = onMenu)
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(88.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.2f)),
+            contentAlignment = Alignment.BottomEnd) {
+            AsyncImage(
+                model = release.thumbnailUrl?.resize(320, 320), contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+            )
+            IconButton(onClick = onReleasePlay) {
+                Icon(
+                    painterResource(if (isReleasePlaying) R.drawable.ic_untitled_pause else R.drawable.ic_untitled_play),
+                    stringResource(if (isReleasePlaying) R.string.pause else R.string.play),
+                    modifier = Modifier.size(34.dp).background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(50)).padding(9.dp),
+                    tint = Color.White,
+                )
+            }
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
+            Text(release.label, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(release.title, style = MaterialTheme.typography.titleMedium, color = Color.White,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(release.subtitle, release.dateLabel).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (release.album != null) IconButton(onClick = onReleaseSave) {
+            Icon(
+                painterResource(if (releaseSaved) R.drawable.library_add_check else R.drawable.library_add),
+                stringResource(if (releaseSaved) R.string.pc_in_library else R.string.add_to_library),
+                tint = Color.White,
+            )
+        }
     }
 }

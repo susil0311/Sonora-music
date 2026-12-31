@@ -311,6 +311,8 @@ fun PlaylistDetailScaffold(
     /** px a pull to refresh has the page pulled down by, it eats the pull before the list's own bounce sees it */
     refreshPull: (() -> Float)? = null,
     sonoraRelease: Boolean = false,
+    albumMotion: (@Composable () -> Unit)? = null,
+    albumSourceId: String? = null,
     content: LazyListScope.() -> Unit,
 ) {
     // a bar that replaces the top bar sits over the list and there's no cover band to push the first rows down, so the list starts below the bar's measured height and from the top when it opens
@@ -351,11 +353,22 @@ fun PlaylistDetailScaffold(
     val effectiveShowCover = !customDetailLayout && showCover && (roundCapsule || playlistStyle == PlaylistStyle.FLOW)
     val effectiveRoundCapsule = !customDetailLayout && (roundCapsule || (showCover && playlistStyle == PlaylistStyle.MINIMAL))
     val classicBackdrop = !customDetailLayout && showCover && !roundCapsule && playlistStyle == PlaylistStyle.CLASSIC
-    val framedCover: (@Composable (Modifier) -> Unit)? = remember(cover, coverUrl) {
+    val framedCover: (@Composable (Modifier) -> Unit)? = remember(cover, coverUrl, albumMotion, albumSourceId, release) {
         when {
             cover != null -> cover
             !coverUrl.isNullOrEmpty() -> { mod ->
-                AsyncImage(
+                if (release && albumMotion != null) {
+                    val source = if (albumSourceId != null) com.mochyy.mochymusic.ui.player.albumSource(albumSourceId, coverUrl) else Modifier
+                    Box(mod.then(source)) {
+                        AsyncImage(
+                            model = coverUrl.resize(544, 544),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().lookCover(),
+                        )
+                        albumMotion()
+                    }
+                } else AsyncImage(
                     model = coverUrl.resize(544, 544),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
@@ -492,6 +505,7 @@ fun PlaylistDetailScaffold(
         ) {
             if (effectiveShowCover) {
                 PlaylistCoverBackdrop(
+                    albumMotion = if (wideSleeve) albumMotion else null,
                     coverUrl = coverUrl,
                     cover = cover,
                     coverHeight = coverHeight,
@@ -566,6 +580,7 @@ private const val PulledSoftShare = 0.6f
 
 @Composable
 private fun PlaylistCoverBackdrop(
+    albumMotion: (@Composable () -> Unit)? = null,
     coverUrl: String?,
     cover: (@Composable (Modifier) -> Unit)?,
     coverHeight: Dp,
@@ -638,6 +653,7 @@ private fun PlaylistCoverBackdrop(
                     ),
             )
         }
+        albumMotion?.invoke()
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -1721,6 +1737,7 @@ fun PlaylistTrackRow(
     /** Optional like action; hidden when a selection-mode trailing control is present. */
     liked: Boolean? = null,
     onLikeClick: (() -> Unit)? = null,
+    albumTrackNumber: Int? = null,
 ) {
     // only allocate selection animatable and coroutine scope once a row is actually selected
     var everSelected by remember { mutableStateOf(selected) }
@@ -1757,7 +1774,16 @@ fun PlaylistTrackRow(
             )
             .padding(start = if (sonora) 24.dp else PlaylistInset, end = 24.dp, top = verticalPadding, bottom = verticalPadding)
     ) {
-        Box(
+        if (albumTrackNumber != null) {
+            Box(Modifier.width(34.dp).height(48.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = if (isActive && isPlaying) "▶" else albumTrackNumber.toString(),
+                    style = TrackTitleStyle.copy(fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium),
+                    color = Color.White.copy(alpha = if (isActive) 1f else 0.65f),
+                    maxLines = 1,
+                )
+            }
+        } else Box(
             modifier = Modifier
                 .size(if (sonora) 48.dp else 39.dp)
                 .then(coverModifier)

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_order_track">Track number</string>
+    <string name="album_order_title_asc">Title A–Z</string>
+    <string name="album_order_title_desc">Title Z–A</string>
+    <string name="album_order_artist">Artist</string>
+    <string name="album_tracks_hidden">All tracks are hidden by your playback filters.</string>
+    <string name="album_search_empty">No tracks match your search.</string>
+    <string name="artist_expand_tracks">Show all songs</string>
+    <string name="artist_collapse_tracks">Show less</string>
+    <string name="artist_read_bio">Read more</string>
+</resources>

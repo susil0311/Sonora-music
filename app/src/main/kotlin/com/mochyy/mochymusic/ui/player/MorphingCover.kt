@@ -706,6 +706,15 @@ fun MorphingCover(
             )
         }
     }
+    val albumTransition = LocalAlbumTransition.current
+    val albumId = currentMetadata?.album?.id
+    if (sonoraTheme != null && !alternateStyle && !isDiscStyle && !editMode && albumId != null && trackInfo.thumbnailUrl != null) {
+        DisposableEffect(albumTransition, endpointsPx, albumId) {
+            val target = AlbumCoverTransition.Target(albumId) { endpointsPx.fullArt() }
+            albumTransition.target = target
+            onDispose { if (albumTransition.target === target) albumTransition.target = null }
+        }
+    }
     val pull = coverDrop?.takeIf { stage != null }
     // the pull as the cover has it on the sheet: it comes with the last part of an open, and the mini player's and a page's thumbnail have none
     val dropOnSheet: () -> Float = remember(pull, progressProvider, lyricsProgressProvider, fullness) {
@@ -1122,7 +1131,8 @@ fun MorphingCover(
                         val lp = lyricsProgressProvider()
                         // BottomSheet already translates the sheet horizontally by state.horizontalOffset
                         endpointsPx.fillArtRect(p, 0f, lp, artRectBuf)
-                        val artX = artRectBuf[0]
+                        if (!alternateStyle) alpha = 1f - albumTransition.opacity(p)
+                    val artX = artRectBuf[0]
                         val artY = artRectBuf[1]
                         val artW = artRectBuf[2]
                         val artH = artRectBuf[3]

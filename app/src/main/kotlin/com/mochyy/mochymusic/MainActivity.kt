@@ -984,6 +984,7 @@ class MainActivity : ComponentActivity() {
                     com.mochyy.mochymusic.ui.component.LocalChromeScrollCollapse provides chromeScrollCollapse,
 
                     LocalPlayerConnection provides playerConnection,
+                                    com.mochyy.mochymusic.ui.player.LocalAlbumTransition provides remember { com.mochyy.mochymusic.ui.player.AlbumCoverTransition() },
                     LocalGlassState provides glassState,
                     LocalHideAppChrome provides hideAppChrome,
                     com.mochyy.mochymusic.ui.theme.LocalDetailAccentState provides detailAccentState,
@@ -1314,6 +1315,7 @@ class MainActivity : ComponentActivity() {
                                                         } else Modifier
                                                     ),
                                             )
+                                            com.mochyy.mochymusic.ui.player.AlbumCoverFlight { playerBottomSheetState.progress }
                                         }
                                         }
 
