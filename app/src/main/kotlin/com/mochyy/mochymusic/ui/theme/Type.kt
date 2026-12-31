@@ -36,6 +36,22 @@ internal val InterBoldOverride = FontFamily(
     Font(R.font.inter_extrabold, FontWeight.ExtraBold),
 )
 
+internal val SFProDisplay = FontFamily(
+    Font(R.font.sf_pro_display_regular, FontWeight.W400),
+    Font(R.font.sf_pro_display_regular, FontWeight.W500),
+    Font(R.font.sf_pro_display_medium, FontWeight.W600),
+    Font(R.font.sf_pro_display_semibold, FontWeight.W700),
+    Font(R.font.sf_pro_display_bold, FontWeight.W800),
+)
+
+internal val SFProDisplayLegacy = FontFamily(
+    Font(R.font.sf_pro_display_regular, FontWeight.W400),
+    Font(R.font.sf_pro_display_medium, FontWeight.W500),
+    Font(R.font.sf_pro_display_semibold, FontWeight.W600),
+    Font(R.font.sf_pro_display_bold, FontWeight.W700),
+    Font(R.font.sf_pro_display_heavy, FontWeight.W800),
+)
+
 internal val BundledBbhBartle = FontFamily(
     Font(R.font.bbh_bartle_regular, FontWeight.Normal),
 )

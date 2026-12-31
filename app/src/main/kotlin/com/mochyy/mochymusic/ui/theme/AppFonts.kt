@@ -142,11 +142,21 @@ internal object AppFonts {
         val mono: FontCapabilities,
     )
 
+    private const val SonoraDefaultId = "builtin_sonora_default"
+    private const val SonoraLegacyId = "builtin_sonora_legacy"
+
     private val InterCaps = FontCapabilities(
         supportsBold = true,
         supportsExtraBold = true,
         supportsItalic = false,
         supportsLight = true,
+    )
+
+    private val SonoraCaps = FontCapabilities(
+        supportsBold = true,
+        supportsExtraBold = true,
+        supportsItalic = false,
+        supportsLight = false,
     )
 
     private val BbhBartleCaps = FontCapabilities(
@@ -448,6 +458,8 @@ internal object AppFonts {
             BuiltinSystemId -> FontFamily.Default
             BuiltinSerifId -> FontFamily.Serif
             BuiltinMonoId -> FontFamily.Monospace
+            SonoraDefaultId -> SFProDisplay
+            SonoraLegacyId -> SFProDisplayLegacy
             BuiltinBbhBartleId -> BundledBbhBartle
             else -> customFamilies[fontId] ?: lookFamily ?: BundledInter
         }
@@ -621,6 +633,8 @@ internal object AppFonts {
 
     private fun defaultBuiltinOptions(caps: BuiltinSystemCaps): List<FontOption> = listOf(
         FontOption(BuiltinInterId, "Inter", InterCaps),
+        FontOption(SonoraDefaultId, "Sonora Default · SF Pro Display", SonoraCaps),
+        FontOption(SonoraLegacyId, "Sonora Legacy · SF Pro Display", SonoraCaps),
         FontOption(BuiltinSystemId, "System", caps.system),
         FontOption(BuiltinSerifId, "Serif", caps.serif),
         FontOption(BuiltinMonoId, "Monospace", caps.mono),
@@ -646,6 +660,7 @@ internal object AppFonts {
             BuiltinSystemId -> caps.system
             BuiltinSerifId -> caps.serif
             BuiltinMonoId -> caps.mono
+            SonoraDefaultId, SonoraLegacyId -> SonoraCaps
             BuiltinBbhBartleId -> BbhBartleCaps
             else -> config.customFonts.firstOrNull { it.id == effectiveId }?.capabilities() ?: InterCaps
         }
@@ -868,6 +883,6 @@ internal object AppFonts {
 
     private class InvalidFontException : IOException()
 
-    private val BuiltinIds = setOf(BuiltinInterId, BuiltinSystemId, BuiltinSerifId, BuiltinMonoId, BuiltinBbhBartleId)
+    private val BuiltinIds = setOf(BuiltinInterId, BuiltinSystemId, BuiltinSerifId, BuiltinMonoId, BuiltinBbhBartleId, SonoraDefaultId, SonoraLegacyId)
     private val FontIdRegex = Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
 }
