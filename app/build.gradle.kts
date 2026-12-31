@@ -214,7 +214,7 @@ extensions.configure<ApplicationExtension> {
     }
 
     sourceSets {
-        getByName("main").assets.srcDir(sonoraAssets)
+        getByName("main").assets.srcDir(sonoraAssets.get().asFile)
         getByName("fdroid") {
             java.directories.add("src/foss/kotlin")
             res.directories.add("src/foss/res")
