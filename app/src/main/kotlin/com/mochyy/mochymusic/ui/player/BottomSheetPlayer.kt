@@ -768,6 +768,16 @@ private fun PlayerSheet(
         derivedStateOf { queuePageProgressState.value > 0.001f || transition.preparing == PlayerPage.QUEUE }
     }
 
+    // Sonora pages draw their own header. Only the standard lyrics page needs
+    // the flying title when switching between two different header styles.
+    fun customHeaderShare(): Float {
+        if (!sonoraLayout) return 0f
+        if (sonoraLyricsPage) return 1f
+        val queue = queuePageProgressState.value
+        val total = queue + lyricsPageProgressState.value
+        return if (total > 0f) queue / total else 0f
+    }
+
     val lyricsMountedState = remember { derivedStateOf { lyricsProgressState.value > 0.001f } }
 
     val lyricsMorphingState = remember {
@@ -1517,9 +1527,7 @@ private fun PlayerSheet(
                     handOff = !isTurntable,
                     endRoom = { queuePageProgressState.value },
                     modifier = Modifier.graphicsLayer {
-                        val custom = (if (sonoraLyricsPage) lyricsPageProgressState.value else 0f) +
-                            (if (sonoraLayout) queuePageProgressState.value else 0f)
-                        alpha = (1f - custom).coerceIn(0f, 1f)
+                        alpha = 1f - customHeaderShare()
                     },
                 )
             }
@@ -1710,8 +1718,8 @@ private fun PlayerSheet(
                                 val lp = lyricsProgressState.value
                                 when {
                                     lp <= 0f -> 1f
-                                    rectSlots.songInfo != null -> 0f
-                                    else -> 1f - lp
+                                    rectSlots.songInfo == null -> 1f - lp
+                                    else -> (1f - lp) * customHeaderShare()
                                 }
                             },
                             badgeTuck = { smoothstepF(lyricsProgressState.value / 0.5f) },
