@@ -531,7 +531,7 @@ fun QueueScreen(
                                     ) { playerConnection.removeQueueItems(listOf(uid)) },
                                 )
                             },
-                            end = if (!canReorder) null else {
+                            end = if (!canReorder) null else ({
                                 listOf(
                                     SwipeAction(
                                         icon = R.drawable.swipe_play_next,
@@ -539,7 +539,7 @@ fun QueueScreen(
                                         label = stringResource(R.string.play_next),
                                     ) { playerConnection.playQueueItemNext(uid) },
                                 )
-                            },
+                            }),
                         ) {
                             QueueSongRow(
                                 sonora = sonoraQueue,
