@@ -1,4 +1,4 @@
-// lyrics provider registry: zero built-in online providers; populated dynamically by installed .mochypck packs and lyrics modules
+// Built-in LastWave plus providers published by installed modules and packs.
 
 package com.mochyy.mochymusic.lyrics
 
@@ -29,11 +29,23 @@ object LyricsProviderRegistry {
         _version.update { it + 1 }
     }
 
-    val hasOnlineProviders: Boolean get() = moduleProviders.isNotEmpty() || packProviders.isNotEmpty()
+    @Volatile
+    internal var lastWaveEnabled = false
+        private set
 
-    val providerNames: List<String> get() = (moduleProviders.keys + packProviders.keys).distinct()
+    internal fun enableLastWave(enabled: Boolean) {
+        if (lastWaveEnabled == enabled) return
+        lastWaveEnabled = enabled
+        _version.update { it + 1 }
+    }
 
-    fun getProviderByName(name: String): LyricsProvider? = moduleProviders[name] ?: packProviders[name]
+    val hasOnlineProviders: Boolean get() = hasExternalProviders || lastWaveEnabled
+    internal val hasExternalProviders: Boolean get() = moduleProviders.isNotEmpty() || packProviders.isNotEmpty()
+
+    val providerNames: List<String> get() = getDefaultProviderOrder()
+
+    fun getProviderByName(name: String): LyricsProvider? =
+        moduleProviders[name] ?: packProviders[name] ?: LastWaveLyricsProvider.takeIf { lastWaveEnabled && name == it.name }
 
     fun isLastResort(name: String): Boolean = packProviders[name]?.descriptor?.isLastResort == true
 
@@ -63,7 +75,8 @@ object LyricsProviderRegistry {
         providers.filter { it in providerNames }.joinToString(",")
 
     fun getDefaultProviderOrder(): List<String> =
-        (moduleProviders.keys.toList() + packProviders.keys.toList()).distinct()
+        (moduleProviders.keys.toList() + packProviders.keys.toList() +
+            if (lastWaveEnabled) listOf(LastWaveLyricsProvider.name) else emptyList()).distinct()
 
     fun getProviderNameForEnum(enum: PreferredLyricsProvider): String = when (enum) {
         PreferredLyricsProvider.LRCLIB -> "LrcLib"
@@ -79,13 +92,17 @@ object LyricsProviderRegistry {
             ?: name
 
     fun getProject(name: String): LyricsProject? {
+        if (getProviderByName(name) === LastWaveLyricsProvider) {
+            return LyricsProject("LastWave", "https://github.com/Clash-Projects/LastWaveLyricsAPI")
+        }
         val desc = packProviders[name]?.descriptor ?: return null
         val projectName = desc.projectName ?: return null
         val projectUrl = desc.projectUrl ?: return null
         return LyricsProject(projectName, projectUrl)
     }
 
-    fun getWebsite(name: String): String? = packProviders[name]?.descriptor?.websiteUrl
+    fun getWebsite(name: String): String? = if (getProviderByName(name) === LastWaveLyricsProvider)
+        "https://clashgram.org" else packProviders[name]?.descriptor?.websiteUrl
 }
 
 data class LyricsProject(val name: String, val repoUrl: String)

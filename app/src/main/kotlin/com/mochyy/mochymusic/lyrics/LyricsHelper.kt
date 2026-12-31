@@ -55,6 +55,7 @@ constructor(
             // a source paused in the app graph keeps its place in the order but isn't asked
             .filterNot { com.mochyy.mochymusic.modules.graph.AppRoutes.isPaused(com.mochyy.mochymusic.modules.graph.Slot.Lyrics, it) }
             .mapNotNull { LyricsProviderRegistry.getProviderByName(it) }
+            .filterNot { it === LastWaveLyricsProvider && preferences[com.mochyy.mochymusic.constants.LastWaveOptInKey] != true }
     }
 
     // the app behaviour switch that lets the saved provider order beat the feature count
@@ -156,7 +157,7 @@ constructor(
         }
 
         // wait for preinstalled packs (mochy-essentials) to finish booting before concluding there are no lyrics providers
-        if (!LyricsProviderRegistry.hasOnlineProviders) {
+        if (!LyricsProviderRegistry.hasExternalProviders) {
             withTimeoutOrNull(StartupWaitMs) {
                 runCatching { moduleRegistry.get().awaitStartup() }
             }
@@ -171,12 +172,15 @@ constructor(
             val (lastResort, regular) = providers.withIndex()
                 .partition { LyricsProviderRegistry.isLastResort(it.value.name) }
             // ask the top provider first and stop as soon as a synced match lands, so fast hits never hit additional volunteer servers
-            var candidates = fetchIndexed(mediaMetadata, regular.take(FIRST_WAVE))
+            // A transport failure isn't a catalogue miss. Keep trying the other sources.
+            val unavailable = java.util.concurrent.atomic.AtomicBoolean(false)
+            val onUnavailable: () -> Unit = { unavailable.set(true) }
+            var candidates = fetchIndexed(mediaMetadata, regular.take(FIRST_WAVE), onUnavailable)
             // picking parses every candidate's lyrics, so it runs off the main thread the player calls from
             var best = withContext(Dispatchers.Default) { pickBest(mediaMetadata, candidates, providers.size, orderFirst) }
             for ((order, provider) in regular.drop(FIRST_WAVE)) {
                 if (isSettled(mediaMetadata, best)) break
-                val found = fetchCandidate(mediaMetadata, provider, order) ?: continue
+                val found = fetchCandidate(mediaMetadata, provider, order, onUnavailable) ?: continue
                 candidates = candidates + found
                 best = withContext(Dispatchers.Default) { pickBest(mediaMetadata, candidates, providers.size, orderFirst) }
             }
@@ -184,7 +188,7 @@ constructor(
                 candidates = candidates + fetchIndexed(mediaMetadata, lastResort)
                 best = withContext(Dispatchers.Default) { pickBest(mediaMetadata, candidates, providers.size, orderFirst) }
             }
-            if (best == null) return@withPermit LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
+            if (best == null) return@withPermit LyricsWithProvider(LYRICS_NOT_FOUND, if (unavailable.get()) NotReadyProvider else "Unknown")
             val result = LyricsWithProvider(best.lyrics, best.providerName)
             bestCache.put(mediaMetadata.id, result)
             result
@@ -217,9 +221,10 @@ constructor(
     private suspend fun fetchIndexed(
         mediaMetadata: MediaMetadata,
         providers: List<IndexedValue<LyricsProvider>>,
+        onUnavailable: () -> Unit = {},
     ): List<ProviderCandidate> = coroutineScope {
         providers.map { (order, provider) ->
-            async(Dispatchers.Default) { fetchCandidate(mediaMetadata, provider, order) }
+            async(Dispatchers.Default) { fetchCandidate(mediaMetadata, provider, order, onUnavailable) }
         }.awaitAll().filterNotNull()
     }
 
@@ -233,6 +238,7 @@ constructor(
         mediaMetadata: MediaMetadata,
         provider: LyricsProvider,
         order: Int,
+        onUnavailable: () -> Unit = {},
     ): ProviderCandidate? {
         if (!provider.isEnabled(context) || com.mochyy.mochymusic.utils.OfflineMode.isOn) return null
         val lyrics = try {
@@ -251,6 +257,8 @@ constructor(
             reportException(e)
             null
         }
+        // LastWave returns an empty string for a confirmed miss and null on failure.
+        if (provider === LastWaveLyricsProvider && lyrics == null) onUnavailable()
         val found = !lyrics.isNullOrBlank() && lyrics != LYRICS_NOT_FOUND
         // what the lyrics slot's smart sort learns from
         com.mochyy.mochymusic.modules.graph.ProviderStats.record(com.mochyy.mochymusic.modules.graph.Slot.Lyrics, provider.name, found)
@@ -492,7 +500,7 @@ constructor(
     ) {
         currentLyricsJob?.cancel()
 
-        val cacheKey = "$songArtists-$songTitle".replace(" ", "")
+        val cacheKey = listOf(mediaId, songArtists, songTitle, album, duration, LyricsProviderRegistry.version.value).joinToString("\u0000")
         cache.get(cacheKey)?.let { results ->
             results.forEach {
                 callback(it)
@@ -530,7 +538,7 @@ constructor(
                     }
                 }
             }
-            cache.put(cacheKey, allResult)
+            if (allResult.isNotEmpty()) cache.put(cacheKey, allResult)
         }
 
         currentLyricsJob?.join()

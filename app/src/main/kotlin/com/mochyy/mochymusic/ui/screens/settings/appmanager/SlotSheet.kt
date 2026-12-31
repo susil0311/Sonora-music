@@ -74,6 +74,22 @@ private fun SlotSheetContent(
             // plugged in is the wire from the packs, the same switch as cutting it on the canvas
             AppSwitch(checked = view?.live == true, onCheckedChange = { viewModel.setPlugged(slot, it) }, modifier = Modifier.padding(start = 12.dp))
         }
+        if (slot == Slot.Lyrics) {
+            val (enabled, change) = com.mochyy.mochymusic.utils.rememberPreference(
+                com.mochyy.mochymusic.constants.LastWaveOptInKey, defaultValue = false,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, bottom = 6.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    SheetLabel(stringResource(R.string.last_wave_provider))
+                    Text(stringResource(R.string.last_wave_consent), fontFamily = InterFontFamily,
+                        fontSize = 12.sp, lineHeight = 16.sp, color = LabColors.Secondary)
+                }
+                AppSwitch(checked = enabled, onCheckedChange = { change(it) }, modifier = Modifier.padding(start = 12.dp))
+            }
+        }
         if (view == null || slot.switchOnly) return@Column
         if (slot == Slot.Lyrics) {
             LabSegmented(

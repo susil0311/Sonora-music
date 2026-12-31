@@ -130,6 +130,17 @@ class App : Application(), SingletonImageLoader.Factory {
         if (isMainProcess(this)) com.mochyy.mochymusic.utils.chylog.ChyLog.start(this)
 
         PreferencesCache.start(this, applicationScope)
+        applicationScope.launch(Dispatchers.IO) {
+            var previous: Boolean? = null
+            dataStore.data.map { it[com.mochyy.mochymusic.constants.LastWaveOptInKey] == true }
+                .distinctUntilChanged().collect { enabled ->
+                    com.mochyy.mochymusic.lyrics.LyricsProviderRegistry.enableLastWave(enabled)
+                    if (enabled && previous == false) {
+                        runCatching { musicDatabase.get().clearLyricsMisses() }.onFailure { reportException(it) }
+                    }
+                    previous = enabled
+                }
+        }
         com.mochyy.mochymusic.profiles.ProfileIdentity.start(this, applicationScope)
         if (!isTelevision() && isMainProcess(this)) AppFonts.start(this, applicationScope)
         // tokens saved before the vault existed are sealed on the first start after the update
