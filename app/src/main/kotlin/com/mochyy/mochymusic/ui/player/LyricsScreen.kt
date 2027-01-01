@@ -147,7 +147,11 @@ private val MinPastLineVisibleHeight = 72.dp
 internal val SonoraLyricEasing = androidx.compose.animation.core.CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
 
 // Match am-lyrics container breakpoints using the lyrics pane, including split screens.
-private class LyricsListPadding(private val selected: Float?, private val plain: Boolean) : PaddingValues {
+private class LyricsListPadding(
+    private val selected: Float?,
+    private val plain: Boolean,
+    private val fixed: Boolean,
+) : PaddingValues {
     var heightPx = 0
     var density = 1f
 
@@ -155,11 +159,16 @@ private class LyricsListPadding(private val selected: Float?, private val plain:
 
     override fun calculateTopPadding() = when {
         plain -> 22.dp
+        fixed -> 30.dp
         selected != null -> listHeight() * selected
         else -> maxOf(listHeight() * ActiveLineViewportFraction, MinPastLineVisibleHeight)
     }
 
-    override fun calculateBottomPadding() = listHeight() * (if (selected != null) 1f - selected else 0.55f)
+    override fun calculateBottomPadding() = when {
+        fixed -> listHeight() * 0.8f
+        selected != null -> listHeight() * (1f - selected)
+        else -> listHeight() * 0.55f
+    }
 
     override fun calculateLeftPadding(layoutDirection: LayoutDirection) = 0.dp
 
@@ -716,15 +725,16 @@ fun LyricsScreen(
                 }
         ) {
             val paneWidth = maxWidth
+            val fixed = amSynced && paneWidth < 520.dp && anchorPercent !in 12..40
             val selected = when {
                 !amSynced -> null
                 anchorPercent in 12..40 -> anchorPercent / 100f
-                paneWidth < 520.dp -> 0.18f
+                fixed -> null
                 paneWidth >= 900.dp -> 0.20f
                 else -> 0.12f
             }
-            val listPadding = remember(selected, sonoraLyrics, unsynced, constraints.maxHeight, density.density) {
-                LyricsListPadding(selected, sonoraLyrics && unsynced)
+            val listPadding = remember(selected, fixed, sonoraLyrics, unsynced, constraints.maxHeight, density.density) {
+                LyricsListPadding(selected, sonoraLyrics && unsynced, fixed)
             }
             listPadding.heightPx = constraints.maxHeight
             listPadding.density = density.density
@@ -844,17 +854,13 @@ fun LyricsScreen(
                                 val entry = row.entry
 
                                 // worked out per row, so a line change only recomposes the few rows whose look changes
-                                val look by remember(index, lines, unsynced) {
+                                val look by remember(index, lines, unsynced, framePosition, sonoraLyrics, progress, lyricsOffsetMs) {
                                     derivedStateOf {
-                                        lineLook(index, currentIndex, anchorIndex, unsynced, activeInterlude != NoInterlude)
+                                        lineLook(index, currentIndex, anchorIndex, unsynced, activeInterlude != NoInterlude, sonoraLyrics)
                                     }
                                 }
                                 val state = look.state
-                                val blurStage = when {
-                            !lineBlurAllowed || !inactiveBlur -> 0
-                            sonoraLyrics && look.blurStage == 2 && index > currentIndex + 2 -> 3
-                            else -> look.blurStage
-                        }
+                                val blurStage = if (lineBlurAllowed && inactiveBlur) look.blurStage else 0
 
                                 val shown = rememberShownLyric(entry, romanizeAsMain)
                                 val rowIndex = rowOfLine[index]
@@ -918,6 +924,7 @@ fun LyricsScreen(
                                     entry = shown.entry,
                                     sonoraMotion = sonoraMotion,
                                     sonoraTypography = sonoraLyrics,
+                                    sonoraDistance = look.distance,
                                     tamilSizeDelta = if (sonoraLyrics) tamilDelta.coerceIn(-2, 2) else 0,
                                     highlightWords = !sonoraLyrics || wordHighlight,
                                     highlightBacking = !sonoraLyrics || backingHighlight,
@@ -1062,9 +1069,9 @@ internal fun usesAgentAlignment(lines: List<LyricsEntry>): Boolean {
 }
 
 // how a line looks right now: its state, and how blurred it is by its distance from the sung line
-internal data class LineLook(val state: LyricsLineState, val blurStage: Int)
+internal data class LineLook(val state: LyricsLineState, val blurStage: Int, val distance: Int = 0)
 
-internal fun lineLook(index: Int, current: Int, anchor: Int, unsynced: Boolean, interlude: Boolean): LineLook {
+internal fun lineLook(index: Int, current: Int, anchor: Int, unsynced: Boolean, interlude: Boolean, sonora: Boolean = false): LineLook {
     // no timing: every line is equally current, so all of them read at full strength
     if (unsynced) return LineLook(LyricsLineState.ACTIVE, 0)
     val distance = when {
@@ -1080,7 +1087,9 @@ internal fun lineLook(index: Int, current: Int, anchor: Int, unsynced: Boolean, 
         index < current -> LyricsLineState.PAST
         else -> LyricsLineState.DEFAULT
     }
-    val blurStage = when (kotlin.math.abs(distance)) {
+    val steps = kotlin.math.abs(distance).coerceAtMost(5)
+    if (sonora) return LineLook(state, steps, steps)
+    val blurStage = when (steps) {
         0 -> 0
         1 -> 1
         else -> 2

@@ -223,11 +223,14 @@ internal fun rememberPlayerLyricClock(connection: PlayerConnection, enabled: Boo
     val running = enabled && visible && track != null
     val playing by connection.isEffectivelyPlaying.collectAsState()
     val offset by connection.lyricsOffsetMs.collectAsState()
-    val position = remember(connection, track, running) {
+    // Visible rows retain this clock while the activity is stopped.
+    // Pause frame sampling without replacing their position state.
+    val position = remember(connection, track) {
         mutableLongStateOf(if (running) connection.effectivePositionMs else 0L)
     }
     LaunchedEffect(connection, track, running, playing) {
         if (!running) return@LaunchedEffect
+        position.longValue = connection.effectivePositionMs
         if (!playing) {
             connection.progressState.collect { position.longValue = it.position }
             return@LaunchedEffect

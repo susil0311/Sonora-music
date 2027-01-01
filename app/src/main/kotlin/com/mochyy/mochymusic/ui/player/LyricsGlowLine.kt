@@ -150,7 +150,7 @@ internal class LyricsLineInsets(
 
 // the anchored side lines up with the artwork and the far side keeps room for the 1.06 zoom, both give back the tap highlight inset
 internal fun lyricsLineInsets(alignment: LyricsAlignment, sonora: Boolean = false, width: androidx.compose.ui.unit.Dp = 360.dp, duet: Boolean = false): LyricsLineInsets {
-    val margin = when { width < 520.dp -> 24.dp; width >= 900.dp -> 42.dp; else -> 34.dp }
+    val margin = when { width < 520.dp -> 30.dp; width >= 900.dp -> 42.dp; else -> 34.dp }
     val anchored = (if (sonora) margin else LyricsHeaderArtX) - LyricsTapPadH
     val zoom = (if (sonora) margin + (if (duet && alignment != LyricsAlignment.CENTER) width * 0.15f else 0.dp) else LyricsLineHorizontalPadding) - LyricsTapPadH
     val (start, end) = when (alignment) {
@@ -231,9 +231,10 @@ fun LyricsGlowLine(
     tamilSizeDelta: Int = 0,
     highlightWords: Boolean = true,
     highlightBacking: Boolean = true,
+    sonoraDistance: Int = 0,
     // read inside graphicsLayer/draw so scroll start/stop suppresses blur and wave without recomposing every row
     suppressEffectsProvider: () -> Boolean = { suppressEffects },
-    // only the blur steps aside, for as long as someone is reading around the page
+    // Keep browsed lines sharp and lift the Sonora resting opacity.
     holdSharpProvider: () -> Boolean = { false },
 ) {
     val wordMotion = motionStyle.risesWords
@@ -242,7 +243,18 @@ fun LyricsGlowLine(
     }
     val soloBacking = sonoraTypography && split.lead.isBlank() && split.backing != null
     val background = entry.isBackground || soloBacking
-    val targetAlpha = if (sonoraTypography && syncedLine && state != LyricsLineState.ACTIVE) 0.50f else restingAlphaOf(state)
+    val targetAlpha = when {
+        !sonoraTypography || !syncedLine -> restingAlphaOf(state)
+        state == LyricsLineState.ACTIVE -> 1f
+        holdSharpProvider() -> 0.80f
+        else -> when (sonoraDistance) {
+            0, 1 -> 0.86f
+            2 -> 0.78f
+            3 -> 0.70f
+            4 -> 0.64f
+            else -> 0.60f
+        }
+    }
     val targetScale = when {
         sonoraTypography && !sonoraMotion -> 1f
         !sonoraMotion -> restingScaleOf(state)
@@ -255,7 +267,6 @@ fun LyricsGlowLine(
     val animSpec = if (sonoraMotion) {
         androidx.compose.animation.core.spring<Float>(dampingRatio = 0.9f, stiffness = 100f)
     } else tween<Float>(durationMillis = if (sonoraTypography) 0 else 600)
-    val alphaState = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(targetAlpha, animSpec)
     val scaleState = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(targetScale, animSpec)
     // how sung the line is: the wave's strength, and the plain copy's share while it soft-lights
     val waveAmplitudeState = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(
@@ -277,13 +288,12 @@ fun LyricsGlowLine(
         target = if (sonoraTypography) with(androidx.compose.ui.platform.LocalDensity.current) {
             when {
                 blurStage == 0 -> 0.dp
-                state == LyricsLineState.PAST -> 3.dp
-                blurStage == 1 -> 2.dp
-                blurStage == 2 -> 3.dp
-                else -> 4.dp
+                blurStage <= 2 -> 1.dp
+                blurStage == 3 -> 1.7.dp
+                else -> 2.4.dp
             }.toPx().coerceAtMost(BlurStageRadii.max())
         } else BlurStageRadii[blurStage.coerceIn(0, BlurStageRadii.lastIndex)],
-        spec = tween(durationMillis = 350),
+        spec = tween(durationMillis = if (sonoraTypography) 400 else 350),
     )
 
     val baseColor = LocalContentColor.current
@@ -320,19 +330,32 @@ fun LyricsGlowLine(
     val sweepsWords = !words.isNullOrEmpty() && leadText.isNotEmpty()
     val hasRuby = !ruby.isNullOrEmpty()
     val tamil = sonoraTypography && remember(leadText) { leadText.any { it.code in 0x0B80..0x0BFF } }
+    val swept = remember(leadText, words, entry.syllables, sonoraMotion, sonoraClock) {
+        if (sonoraMotion && sonoraClock != null && !words.isNullOrEmpty()) {
+            com.mochyy.mochymusic.ui.player.sonora.timedLine(leadText, words, entry.syllables != null)
+        } else null
+    }
+    // The timed renderer already dims its unsung text.
+    val future = state == LyricsLineState.DEFAULT || state == LyricsLineState.UPCOMING
+    val plainDim = if (sonoraTypography && syncedLine && future && swept == null) 0.45f else 1f
+    val alphaState = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(targetAlpha * plainDim, animSpec)
     val compact = paneWidth < 520.dp
     val wide = paneWidth >= 900.dp
-    val baseSp = when { compact -> 28f; wide -> 48f; else -> 34f }
-    val backingSp = baseSp * when { compact -> 0.857f; wide -> 0.667f; else -> 0.65f }
+    val baseSp = when { compact -> if (syncedLine) 34f else 30f; wide -> 48f; else -> 34f }
+    val backingSp = when { compact -> 23f; wide -> baseSp * 0.667f; else -> baseSp * 0.65f }
     val baseSize = when {
         !sonoraTypography -> LyricsFontSize
         background -> backingSp.sp
-        tamil && compact -> if (syncedLine) 25.sp else 23.sp
+        tamil && compact -> if (syncedLine) 32.sp else 29.sp
         else -> baseSp.sp
     }
     val lineSize = if (tamil) (baseSize.value + tamilSizeDelta).sp else baseSize
     val lineHeightSp = when {
         !sonoraTypography -> LyricsLineHeight.value
+        compact && tamil -> maxOf(if (background) 29f else if (syncedLine) 41f else 36f, lineSize.value * 1.35f)
+        compact && leadText.any { it.code in 0x0900..0x0DFF } -> lineSize.value * 1.45f
+        compact && background -> 29f
+        compact && syncedLine -> 41f
         tamil -> lineSize.value * 1.48f
         else -> lineSize.value * (if (wide) 1.17f else 1.2f)
     }
@@ -343,7 +366,7 @@ fun LyricsGlowLine(
         lineHeightStyle = if (hasRuby) rubyLineHeightStyle(rubyPlacement) else null,
         textAlign = textAlign,
     ).withLetterMotionFeatures(wordMotion)
-    // kept above the sweep/plain switch, so the line already has its bold breaks the moment it goes plain again
+    // Keep plain text wrapping consistent with the sung weight.
     val steadyWrap = rememberSteadyWrap(leadText, leadStyle.copy(fontWeight = LyricsSungWeight))
 
     // the row's own frame, so a centred or right-aligned line can say where its words start inside it
@@ -477,12 +500,11 @@ fun LyricsGlowLine(
             }
         }
         if (before) backingContent()
-        val swept = remember(leadText, words, entry.syllables, sonoraMotion, sonoraClock) {
-            if (sonoraMotion && sonoraClock != null && !words.isNullOrEmpty()) {
-                com.mochyy.mochymusic.ui.player.sonora.timedLine(leadText, words, entry.syllables != null)
-            } else null
-        }
-        if (karaokeActive && swept != null && sonoraClock != null) {
+        if (swept != null && sonoraClock != null) {
+            // Keep the same layout through handover. The sweep sleeps outside its timed phase.
+            val tail = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(
+                if (state == LyricsLineState.PAST) 1f else 0.45f, animSpec,
+            )
             val annotationLayout = remember(swept) { arrayOfNulls<TextLayoutResult>(1) }
             com.mochyy.mochymusic.ui.player.sonora.SweptLyricLine(
                 annotationLayout = annotationLayout,
@@ -494,11 +516,11 @@ fun LyricsGlowLine(
                 line = swept,
                 clock = sonoraClock,
                 style = leadStyle.copy(fontWeight = LyricsSungWeight),
-                dimAlpha = 0.35f,
-                glowAlpha = if (highBloom && com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur &&
+                dimAlpha = tail.value,
+                glowAlpha = if (!tamil && karaokeActive && highBloom && com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur &&
                     swept.growingWords.isNotEmpty() && !suppressEffectsProvider()) 0.62f else 0f,
-                amMotion = true, feather = true,
-                rise = true,
+                amMotion = true, feather = karaokeActive,
+                rise = !tamil,
                 laneLocked = alignment != LyricsAlignment.CENTER,
                 alignEnd = !onLeft,
             )
@@ -530,7 +552,7 @@ fun LyricsGlowLine(
                 // same characters as the lead text, with a line break wherever the bold line wraps
                 text = steadyWrap.text,
                 style = leadStyle.copy(
-                    fontWeight = if (state == LyricsLineState.ACTIVE) LyricsSungWeight else LyricsRestingWeight,
+                    fontWeight = if (sonoraTypography || state == LyricsLineState.ACTIVE) LyricsSungWeight else LyricsRestingWeight,
                 ),
                 color = textColor,
                 // no maxlines cap, a capped line turned into dots and lost the rest of its words
@@ -1433,10 +1455,10 @@ private fun BackingVocalLine(
         ).withLetterMotionFeatures(wordMotion)
         if (useSweep && timed != null && clock != null) {
             com.mochyy.mochymusic.ui.player.sonora.SweptLyricLine(
-                line = timed, clock = clock, style = backingStyle, dimAlpha = 0.35f,
-                glowAlpha = if (allowGlow && highBloom && com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur &&
+                line = timed, clock = clock, style = backingStyle, dimAlpha = 0.45f,
+                glowAlpha = if (!tamil && allowGlow && highBloom && com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur &&
                     timed.growingWords.isNotEmpty()) 0.62f else 0f,
-                amMotion = true, feather = true, rise = true, laneLocked = textAlign != TextAlign.Center, alignEnd = alignEnd,
+                amMotion = true, feather = true, rise = !tamil, laneLocked = textAlign != TextAlign.Center, alignEnd = alignEnd,
             )
         } else if (useSweep && !am) {
             KaraokeSweepText(
