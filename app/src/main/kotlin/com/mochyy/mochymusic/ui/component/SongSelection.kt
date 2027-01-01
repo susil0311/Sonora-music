@@ -56,7 +56,6 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
     var count by mutableIntStateOf(0)
         private set
     fun tracks() = songs.values.map { it.song }
-    //prabowo kontol 
     // the newest picks with their covers, for the sheet's little pile
     fun pile(size: Int): List<Pair<Any, String?>> = songs.values.toList().takeLast(size).map { it.key to it.song.thumbnailUrl }
     fun contains(key: Any): Boolean = count > 0 && key in songs
@@ -172,7 +171,15 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
 
     fun dispatch(event: MotionEvent): Boolean {
         val action = event.actionMasked
-        if (action == MotionEvent.ACTION_DOWN) consumeTail = false
+        if (action == MotionEvent.ACTION_DOWN) {
+            // Android can drop the end of an interrupted drag and reuse its pointer ID.
+            // A new gesture must reach the page even when the old drag never got UP.
+            consumeTail = false
+            if (primary != -1) {
+                reset()
+                release(null)
+            }
+        }
         if (consumeTail) return true
         if (primary == -1) return press(action, Offset(event.x, event.y), event.eventTime, event.getPointerId(0)) { send(event) }
         val i = event.findPointerIndex(primary)
@@ -204,7 +211,6 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
         val over = targets.lastOrNull { target ->
             val node = target.node
             node != null && node.isAttached && (!target.wholePage || target.since > liftedAt) && node.boundsInWindow().contains(finger)
-            //kontol prabowo
         }
         if (over?.playlist?.id != hovering?.id) {
             hovering = over?.playlist
@@ -219,7 +225,6 @@ internal class SongSelection(private val view: View, private val send: (MotionEv
         }
         return true
     }
-    // biji satu anjing
 
     // the overlay decides what a release means; without one there's nowhere to drop, so the picks just go
     private fun release(target: Target?) {

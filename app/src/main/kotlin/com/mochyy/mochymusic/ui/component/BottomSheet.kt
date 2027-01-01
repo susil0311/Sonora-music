@@ -455,17 +455,22 @@ fun BottomSheet(
                         .onPlaced { sheetCoordinates[0] = it }
                         // any touch on the sheet for whoever wants to know it's in use, watched like the press tilt so it takes nothing from anyone
                         .then(
-                            if (onTouchActivity == null) Modifier else Modifier.pointerInput(Unit) {
-                                awaitPointerEventScope {
-                                    var touching = false
-                                    while (true) {
-                                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                                        val now = event.changes.any { it.pressed }
-                                        if (now != touching) {
-                                            touching = now
-                                            currentOnTouchActivity?.invoke(now)
+                            if (onTouchActivity == null) Modifier else Modifier.pointerInput(state) {
+                                var touching = false
+                                try {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val now = event.changes.any { it.pressed }
+                                            if (now != touching) {
+                                                touching = now
+                                                currentOnTouchActivity?.invoke(now)
+                                            }
                                         }
                                     }
+                                } finally {
+                                    // A cancelled pointer scope may never receive the final up.
+                                    if (touching) currentOnTouchActivity?.invoke(false)
                                 }
                             }
                         )
