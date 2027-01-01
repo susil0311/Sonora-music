@@ -179,41 +179,34 @@ internal object YouTubeSessions {
                 p[PageIdKey] == initial[PageIdKey] && p[DataSyncIdKey] == initial[DataSyncIdKey] &&
                 registry(p).active() == active && !registry(p).has("pending") &&
                 CatalogBackend.cookie == cookie && (CatalogBackend.authUser ?: "0") == auth &&
-                CatalogBackend.pageId == page && p[OfflineModeKey] != true
+                CatalogBackend.pageId == page && !CatalogBackend.offline && p[OfflineModeKey] != true
 
         if (kotlinx.coroutines.withTimeoutOrNull(10_000L) { CatalogBackend.isAvailable.first { it } } != true)
             return@withContext emptyList()
-        val loginOwner = owner(initial[DataSyncIdKey])
-        val found = linkedMapOf<Pair<String, String?>, CatalogAccount>()
-        for (attempt in 0..1) {
-            if (attempt > 0) kotlinx.coroutines.delay(850)
-            if (!sameLogin(context.dataStore.data.first())) {
-                if (attempt == 0) continue
-                return@withContext emptyList()
-            }
-            val result = kotlinx.coroutines.withTimeoutOrNull(8_000L) {
-                CatalogBackend.accounts().getOrNull()
-            }.orEmpty()
-            for (candidate in result) {
-                val user = candidate.authUser?.trim()?.takeIf { it.isNotBlank() } ?: auth
-                if (user != auth || !user.all(Char::isDigit)) continue
-                val brand = extractBrandPageId(candidate.pageId, candidate.dataSyncId)
-                val candidateOwner = owner(candidate.dataSyncId)
-                if (loginOwner != null && candidateOwner != null && candidateOwner != loginOwner) continue
-                val identity = user to brand
-                if (candidate.selected || found[identity]?.selected != true)
-                    found[identity] = candidate.copy(authUser = user, pageId = brand)
-            }
-            if (found.keys.any { it.first == auth && it.second != null } &&
-                found.containsKey(auth to null)) break
+        val loginOwner = channelOwner(initial[DataSyncIdKey])
+        if (!sameLogin(context.dataStore.data.first())) {
+            kotlinx.coroutines.delay(850)
+            if (!sameLogin(context.dataStore.data.first())) return@withContext emptyList()
         }
+        val found = discoverChannels(
+            auth, loginOwner,
+            provider = {
+                kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                    CatalogBackend.accounts().getOrNull()
+                }.orEmpty()
+            },
+            fallback = { web ->
+                if (!sameLogin(context.dataStore.data.first())) emptyList()
+                else YouTubeChannelLookup.fetch(web, cookie, auth, page, initial[VisitorDataKey])
+            },
+        )
         if (found.isEmpty()) return@withContext emptyList()
         var accepted = false
         context.dataStore.edit { p ->
             if (!sameLogin(p)) return@edit
             val root = registry(p)
             val current = snapshot(p, root)
-            for (channel in found.values) {
+            for (channel in found) {
                 val id = upsertChannel(root, current, channel)
                 if (id == active) {
                     for (field in listOf(AccountNameKey, AccountChannelHandleKey, AccountEmailKey)) {
@@ -224,21 +217,16 @@ internal object YouTubeSessions {
             p[key] = root.toString()
             accepted = true
         }
-        if (accepted) found.values.toList() else emptyList()
+        if (accepted) found else emptyList()
     }
-
-    // Only a compound sync ID establishes the owner. A page ID alone can be
-    // shared by managers signed in with different Google accounts.
-    private fun owner(sync: String?): String? =
-        sync?.substringAfter("||", "")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
 
     suspend fun add(context: Context, cookie: String, visitor: String?, sync: String?, page: String?, auth: String?) =
         stage(context) { root, _ ->
             val rows = root.rows()
             val ids = rows.keys().asSequence().toList()
-            val ownerId = owner(sync)
+            val ownerId = channelOwner(sync)
             val existingGroup = ownerId?.let { ownerKey ->
-                ids.firstOrNull { owner(rows.getJSONObject(it).field(DataSyncIdKey)) == ownerKey }
+                ids.firstOrNull { channelOwner(rows.getJSONObject(it).field(DataSyncIdKey)) == ownerKey }
                     ?.let { rows.getJSONObject(it).group() }
             }
             val id = ids.firstOrNull {
