@@ -34,6 +34,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.foundation.interaction.PressInteraction
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterIsInstance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
@@ -269,13 +276,73 @@ private fun SlotRow(centres: FloatArray, content: @Composable () -> Unit) {
     }
 }
 
+// Draw outside the 53 dp skip target without expanding its hit area.
+@Composable
+private fun Modifier.sonoraFeedback(source: MutableInteractionSource, active: Boolean): Modifier {
+    if (!active) return this
+    val amount = remember(source) { Animatable(0f) }
+    LaunchedEffect(source) {
+        source.interactions.filterIsInstance<PressInteraction>().collectLatest { event ->
+            when (event) {
+                is PressInteraction.Press -> amount.animateTo(1f, androidx.compose.animation.core.tween(100))
+                is PressInteraction.Release -> {
+                    // A quick tap can deliver down and up in a single frame.
+                    if (amount.value < .7f) amount.animateTo(.7f, androidx.compose.animation.core.tween(55))
+                    amount.animateTo(0f, androidx.compose.animation.core.tween(260))
+                }
+                is PressInteraction.Cancel -> amount.animateTo(0f, androidx.compose.animation.core.tween(100))
+                else -> Unit
+            }
+        }
+    }
+    return drawBehind {
+        val progress = amount.value
+        if (progress > 0f) {
+            drawCircle(
+                color = Color.White.copy(alpha = .16f * progress),
+                radius = 30.dp.toPx() * (.76f + .24f * progress),
+            )
+        }
+    }
+}
+
+// Move the rear triangle forward while a new one grows into the gap.
+// Keep the original vector intact at rest and mirror travel for Previous.
+private fun Modifier.sonoraSkipCycle(backwards: Boolean, phase: () -> Float) = drawWithContent {
+    val p = phase().coerceIn(0f, 1f)
+    if (p <= 0f || p >= 1f) {
+        drawContent()
+        return@drawWithContent
+    }
+    val direction = if (backwards) -1f else 1f
+    val step = size.width * .436f * direction
+    fun triangle(front: Boolean, offset: Float, factor: Float) {
+        val left = if (front == backwards) 0f else center.x
+        val pivot = androidx.compose.ui.geometry.Offset(left + size.width * .25f, center.y)
+        translate(left = offset) {
+            scale(scale = factor, pivot = pivot) {
+                clipRect(left = left, right = left + size.width * .5f) {
+                    this@drawWithContent.drawContent()
+                }
+            }
+        }
+    }
+    triangle(true, step * p * .35f, 1f - p)
+    triangle(false, step * p, 1f)
+    triangle(false, -step * (1f - p) * .35f, p)
+}
+
 // shrinks a little under the finger and springs back, read while drawing only
 @Composable
 private fun pressScale(source: MutableInteractionSource, sonora: Boolean = false): () -> Float {
     val pressed by source.collectIsPressedAsState()
     val scale = animateFloatAsState(
         targetValue = if (!pressed) 1f else if (sonora) .93f else .86f,
-        animationSpec = if (sonora) androidx.compose.animation.core.tween(120) else spring(dampingRatio = 0.54f, stiffness = 720f),
+        animationSpec = when {
+            !sonora -> spring(dampingRatio = 0.54f, stiffness = 720f)
+            pressed -> androidx.compose.animation.core.tween(100)
+            else -> spring(dampingRatio = .72f, stiffness = 520f)
+        },
         label = "flagshipPress",
     )
     return { scale.value }
@@ -307,6 +374,7 @@ private fun PlayButton(
         modifier = Modifier
             .landingSpot(flight, FlightPart.PLAY)
             .size(touch)
+            .sonoraFeedback(source, sonoraSize != null && motion)
             .graphicsLayer {
                 val s = if (animateGlyph) press() else 1f
                 scaleX = s
@@ -340,16 +408,27 @@ private fun PlayButton(
                 ),
         ) {
             if (sonoraSize != null && !ended) {
-                Image(
-                    painter = painterResource(if (playing) R.drawable.sonora_pause else R.drawable.sonora_play),
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(Color.White),
-                    modifier = Modifier.size(sonoraSize).graphicsLayer {
-                        val scale = if (animateGlyph) glyph.squash.value else 1f
-                        scaleX = scale
-                        scaleY = scale
-                    },
+                val pauseFraction = animateFloatAsState(
+                    targetValue = if (playing) 1f else 0f,
+                    animationSpec = androidx.compose.animation.core.tween(if (motion) 210 else 0),
+                    label = "sonoraPlayPause",
                 )
+                repeat(2) { index ->
+                    val pause = index == 1
+                    Image(
+                        painter = painterResource(if (pause) R.drawable.sonora_pause else R.drawable.sonora_play),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(Color.White),
+                        modifier = Modifier.size(sonoraSize).graphicsLayer {
+                            val fraction = if (motion) pauseFraction.value else if (playing) 1f else 0f
+                            val visibility = if (pause) fraction else 1f - fraction
+                            alpha = visibility
+                            val squash = if (motion) glyph.squash.value else 1f
+                            scaleX = (.62f + .38f * visibility) * squash
+                            scaleY = (.84f + .16f * visibility) * squash
+                        },
+                    )
+                }
             } else if (ended) {
                 Image(
                     painter = painterResource(R.drawable.replay),
@@ -410,6 +489,7 @@ private fun SkipButton(
         modifier = Modifier
             .landingSpot(flight, if (backwards) FlightPart.PREVIOUS else FlightPart.NEXT)
             .size(touch)
+            .sonoraFeedback(source, sonoraSize != null && motion && enabled)
             .graphicsLayer {
                 val s = if (motion) press() else 1f
                 scaleX = s
@@ -443,14 +523,9 @@ private fun SkipButton(
                 painter = painterResource(if (backwards) R.drawable.sonora_previous else R.drawable.sonora_next),
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(Color.White),
-                modifier = Modifier.size(sonoraSize).graphicsLayer {
-                    scaleY = .85f
-                    if (motion) {
-                        val phase = cycle.phase().coerceIn(0f, 1f)
-                        val pulse = 1f - kotlin.math.abs(2f * phase - 1f)
-                        translationX = (if (backwards) -1f else 1f) * size.width * .09f * pulse
-                    }
-                },
+                modifier = Modifier.size(sonoraSize)
+                    .graphicsLayer { scaleY = .85f }
+                    .then(if (motion) Modifier.sonoraSkipCycle(backwards) { cycle.phase() } else Modifier),
             )
         } else Spacer(
             modifier = Modifier
