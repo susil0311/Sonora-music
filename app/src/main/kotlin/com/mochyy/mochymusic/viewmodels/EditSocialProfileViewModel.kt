@@ -71,7 +71,7 @@ class EditSocialProfileViewModel @Inject constructor(
     fun removeLocalPhoto() {
         viewModelScope.launch {
             ProfileStore.removePhoto(context)
-            socials.restoreDiscordAvatar()
+            socials.syncAvatarChoice()
         }
     }
 
