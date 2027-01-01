@@ -228,6 +228,9 @@ fun LyricsGlowLine(
 
     // set when the page sits right on a cover background: the resting look is white soft-lit onto it
     blend: LyricsBackdropBlend? = null,
+    tamilSizeDelta: Int = 0,
+    highlightWords: Boolean = true,
+    highlightBacking: Boolean = true,
     // read inside graphicsLayer/draw so scroll start/stop suppresses blur and wave without recomposing every row
     suppressEffectsProvider: () -> Boolean = { suppressEffects },
     // only the blur steps aside, for as long as someone is reading around the page
@@ -312,7 +315,7 @@ fun LyricsGlowLine(
     val insets = lyricsLineInsets(alignment, sonoraTypography, paneWidth, duet)
     val parts = if (soloBacking) LyricLineParts(split.backing.orEmpty(), null, split.backingWords, null) else split
     val leadText = parts.lead
-    val words = parts.leadWords
+    val words = parts.leadWords.takeIf { highlightWords && (!background || highlightBacking) }
     // a word-timed line sweeps while it's sung, the only kind whose words still to come stay dim
     val sweepsWords = !words.isNullOrEmpty() && leadText.isNotEmpty()
     val hasRuby = !ruby.isNullOrEmpty()
@@ -321,12 +324,13 @@ fun LyricsGlowLine(
     val wide = paneWidth >= 900.dp
     val baseSp = when { compact -> 28f; wide -> 48f; else -> 34f }
     val backingSp = baseSp * when { compact -> 0.857f; wide -> 0.667f; else -> 0.65f }
-    val lineSize = when {
+    val baseSize = when {
         !sonoraTypography -> LyricsFontSize
         background -> backingSp.sp
         tamil && compact -> if (syncedLine) 25.sp else 23.sp
         else -> baseSp.sp
     }
+    val lineSize = if (tamil) (baseSize.value + tamilSizeDelta).sp else baseSize
     val lineHeightSp = when {
         !sonoraTypography -> LyricsLineHeight.value
         tamil -> lineSize.value * 1.48f
@@ -441,15 +445,18 @@ fun LyricsGlowLine(
         }
 
         val before = sonoraTypography && (parts.backingWords?.firstOrNull()?.startTime ?: Double.MAX_VALUE) <
-            (words?.firstOrNull()?.startTime ?: Double.MIN_VALUE)
+            (parts.leadWords?.firstOrNull()?.startTime ?: Double.MIN_VALUE)
         val backingContent: @Composable () -> Unit = {
             parts.backing?.let { backing ->
+                val tamilBacking = sonoraTypography && remember(backing) { backing.any { it.code in 0x0B80..0x0BFF } }
                 BackingVocalLine(
+                    highlight = highlightWords && highlightBacking,
+                    tamil = tamilBacking,
                     text = backing,
                     am = sonoraTypography,
                     clock = if (sonoraMotion) sonoraClock else null,
                     syllables = entry.syllables != null,
-                    backingSp = backingSp,
+                    backingSp = if (tamilBacking) backingSp + tamilSizeDelta else backingSp,
                     alignEnd = !onLeft,
                     before = before,
                     allowGlow = !suppressEffectsProvider(),
@@ -1344,6 +1351,8 @@ private val WhitespaceRun = Regex("\\s{2,}")
 
 @Composable
 private fun BackingVocalLine(
+    highlight: Boolean,
+    tamil: Boolean,
     am: Boolean,
     clock: (() -> Long)?,
     syllables: Boolean,
@@ -1367,14 +1376,14 @@ private fun BackingVocalLine(
 ) {
 
     val expand = if (am && clock == null) expandProvider else rememberBackingExpand(words, positionProvider, expandProvider, am)
-    val timed = remember(text, words, syllables, clock) {
-        if (clock != null && !words.isNullOrEmpty()) com.mochyy.mochymusic.ui.player.sonora.timedLine(text, words, syllables) else null
+    val timed = remember(text, words, syllables, clock, highlight) {
+        if (highlight && clock != null && !words.isNullOrEmpty()) com.mochyy.mochymusic.ui.player.sonora.timedLine(text, words, syllables) else null
     }
     val wordMotion = motionStyle.risesWords
 
     // keep the sweep as long as the backing line is on screen, dropping it early made the text flash to full brightness
     val visible by remember(expand) { derivedStateOf { expand() > 0.01f } }
-    val useSweep = !words.isNullOrEmpty() && (sweep || visible)
+    val useSweep = highlight && !words.isNullOrEmpty() && (sweep || visible)
 
     Box(
         modifier = Modifier
@@ -1415,7 +1424,11 @@ private fun BackingVocalLine(
     ) {
         val backingStyle = MaterialTheme.typography.headlineSmall.copy(
             fontSize = if (am) backingSp.sp else BackingVocalFontSize,
-            lineHeight = if (am) (backingSp * 1.2f).sp else BackingVocalLineHeight,
+            lineHeight = when {
+                tamil -> (backingSp * 1.48f).sp
+                am -> (backingSp * 1.2f).sp
+                else -> BackingVocalLineHeight
+            },
             fontWeight = FontWeight.Bold, textAlign = textAlign,
         ).withLetterMotionFeatures(wordMotion)
         if (useSweep && timed != null && clock != null) {

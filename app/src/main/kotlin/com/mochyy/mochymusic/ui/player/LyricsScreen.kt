@@ -297,6 +297,10 @@ fun LyricsScreen(
     val (motionSetting) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true)
     val (sonoraLyricsSetting) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, defaultValue = true)
     val sonoraLyrics = sonoraStyle && sonoraLyricsSetting
+    val (anchorPercent) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricAnchorPercentKey, 0)
+    val (tamilDelta) = rememberPreference(com.mochyy.mochymusic.constants.SonoraTamilSizeDeltaKey, 0)
+    val (wordHighlight) = rememberPreference(com.mochyy.mochymusic.constants.SonoraWordHighlightKey, true)
+    val (backingHighlight) = rememberPreference(com.mochyy.mochymusic.constants.SonoraBackingHighlightKey, true)
     val phoneLyrics = sonoraLyrics && sonoraHeader
     val amSynced = sonoraLyrics && !unsynced
     val sonoraMotion = sonoraLyrics && motionSetting && com.mochyy.mochymusic.ui.utils.AppMotion.enabled
@@ -481,7 +485,7 @@ fun LyricsScreen(
     }
 
     // collected rather than keyed on the line: a key is read in composition and recomposed the whole page on every line change
-    LaunchedEffect(followPlayback, lines, framePosition, motionStyle, sonoraMotion, sonoraLyrics, unsynced, phoneLyrics) {
+    LaunchedEffect(followPlayback, lines, framePosition, motionStyle, sonoraMotion, sonoraLyrics, unsynced, phoneLyrics, anchorPercent) {
         if (!followPlayback) return@LaunchedEffect
         var previousLine = -1
         snapshotFlow { focusIndex }.collectLatest { target ->
@@ -714,6 +718,7 @@ fun LyricsScreen(
             val paneWidth = maxWidth
             val selected = when {
                 !amSynced -> null
+                anchorPercent in 12..40 -> anchorPercent / 100f
                 paneWidth < 520.dp -> 0.18f
                 paneWidth >= 900.dp -> 0.20f
                 else -> 0.12f
@@ -913,8 +918,11 @@ fun LyricsScreen(
                                     entry = shown.entry,
                                     sonoraMotion = sonoraMotion,
                                     sonoraTypography = sonoraLyrics,
-                            paneWidth = paneWidth,
-                            duet = useAgentAlignment,
+                                    tamilSizeDelta = if (sonoraLyrics) tamilDelta.coerceIn(-2, 2) else 0,
+                                    highlightWords = !sonoraLyrics || wordHighlight,
+                                    highlightBacking = !sonoraLyrics || backingHighlight,
+                                    paneWidth = paneWidth,
+                                    duet = useAgentAlignment,
                                     sonoraClock = if (sonoraLyrics && !unsynced) framePosition else null,
                                     syncedLine = !unsynced,
                                     state = state,

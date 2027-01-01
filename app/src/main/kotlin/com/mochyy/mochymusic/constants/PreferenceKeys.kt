@@ -1607,3 +1607,9 @@ val SonoraDisableBlendKey = booleanPreferencesKey("sonoraDisableBlendEffects")
 val SonoraReduceBlurKey = booleanPreferencesKey("sonoraReduceBlur")
 val SonoraPortraitKey = booleanPreferencesKey("sonoraPortrait")
 val SonoraOriginKey = booleanPreferencesKey("sonoraOrigin")
+
+// Zero preserves the adaptive pane anchor and the original script-specific type scale.
+val SonoraLyricAnchorPercentKey = intPreferencesKey("sonoraLyricAnchorPercent")
+val SonoraTamilSizeDeltaKey = intPreferencesKey("sonoraTamilSizeDeltaSp")
+val SonoraWordHighlightKey = booleanPreferencesKey("sonoraWordHighlight")
+val SonoraBackingHighlightKey = booleanPreferencesKey("sonoraBackingHighlight")

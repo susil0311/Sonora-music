@@ -262,6 +262,10 @@ internal val SettingsIndex = listOf(
 
     SettingsEntry("ArtistSignatures", "App behaviour", "general_settings", "artist signature server proxy", R.string.signature_title),
     SettingsEntry("Lyrics", "Lyrics", LyricsSettingsRoute, "words provider sync", R.string.settings_section_lyrics),
+    SettingsEntry("Active line position", "Lyrics", LyricsSettingsRoute, "sonora lyrics alignment anchor height scroll", R.string.sonora_anchor_label),
+    SettingsEntry("Tamil lyric size", "Lyrics", LyricsSettingsRoute, "sonora tamil font size text தமிழ்", R.string.sonora_tamil_size_label),
+    SettingsEntry("Highlight each word", "Lyrics", LyricsSettingsRoute, "sonora lyrics word highlighting karaoke sweep", R.string.sonora_words_label),
+    SettingsEntry("Highlight backing vocals", "Lyrics", LyricsSettingsRoute, "sonora lyrics background vocals chorus harmony", R.string.sonora_backing_words_label),
     SettingsEntry("Blur inactive lyrics", "Lyrics", LyricsSettingsRoute, "inactive lines blur", R.string.lyrics_blur_inactive_lines),
     SettingsEntry("Show island lines early", "Lyrics", LyricsSettingsRoute, "island timing delay", R.string.settings_island_lyrics_lead),
     SettingsEntry("Timestamp matching", "Now playing", NowPlayingSettingsRoute, "video lyrics sync timestamp", R.string.appearance_timestamp_matching),

@@ -518,4 +518,12 @@
     <string name="mixit_clear_all_confirm">Tap again to reset all %1$d custom transitions</string>
     <string name="mixit_need_two_songs">Add at least 2 songs to customize transitions</string>
     <string name="settings_section_streaming">Streaming Link Resolver</string>
+    <string name="sonora_anchor_label">Active line position</string>
+    <string name="sonora_tamil_size_label">Tamil lyric size</string>
+    <string name="sonora_words_label">Highlight each word</string>
+    <string name="sonora_backing_words_label">Highlight backing vocals</string>
+    <string name="sonora_lyrics_auto">Automatic</string>
+    <string name="sonora_lyrics_standard">Default</string>
+    <string name="sonora_appearance_section">Player appearance</string>
+    <string name="sonora_controls_section">Player controls</string>
 </resources>
