@@ -69,12 +69,28 @@ fun PopupSheetState.showYouTubeAccountsSheet(viewModel: ImportSyncViewModel) {
         YouTubeAccountsList(viewModel, onSwitched = { handle?.dismiss() }, add = {
             handle?.dismiss()
             host.showYouTubeSignInSheet()
+        }, pickChannel = {
+            var picker: PopupSheetHandle? = null
+            picker = host.showWithHandle(fullBleed = true, surface = Onb.Page) {
+                Text("Sign in, then use YouTube Music’s profile menu to switch channels before saving.",
+                    color = Onb.Muted, fontSize = 14.sp,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = sheetHandleRoom() + 12.dp, bottom = 8.dp))
+                YouTubeChannelPicker(
+                    onSignedIn = {
+                        viewModel.refreshYouTubeMeta()
+                        viewModel.loadYouTubeAccounts()
+                        picker?.dismiss()
+                    },
+                    onExit = { picker?.dismiss() },
+                    modifier = Modifier.fillMaxWidth().weight(1f).windowInsetsPadding(WindowInsets.navigationBars),
+                )
+            }
         })
     }
 }
 
 @Composable
-private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSwitched: () -> Unit, add: () -> Unit) {
+private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSwitched: () -> Unit, add: () -> Unit, pickChannel: () -> Unit) {
     val accounts by viewModel.ytAccounts.collectAsState()
     val switching by viewModel.ytSwitchingTo.collectAsState()
     Column(
@@ -191,6 +207,8 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
                 }
             }
         }
+        Text("Choose a missing channel in YouTube Music", color = Color.White, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clickable(enabled = !busy, onClick = pickChannel).padding(vertical = 14.dp))
         Text("+  Add Google account", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(22.dp))
                 .background(ProfileRowSurface).clickable(enabled = !busy, onClick = add).padding(18.dp))

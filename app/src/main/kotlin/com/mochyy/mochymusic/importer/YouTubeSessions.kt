@@ -138,32 +138,118 @@ internal object YouTubeSessions {
     suspend fun select(context: Context, id: String) = stage(context) { _, _ -> id }
 
     suspend fun channel(context: Context, account: CatalogAccount) = stage(context) { root, current ->
+        upsertChannel(root, current, account)
+    }
+
+    // Save the channel without activating it or copying the current library's sync state.
+    private fun upsertChannel(root: JSONObject, current: JSONObject, account: CatalogAccount): String {
         val page = extractBrandPageId(account.pageId, account.dataSyncId)
-        val auth = account.authUser?.trim()?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: "0"
+        val auth = account.authUser?.trim()?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+            ?: current.field(AuthUserKey).ifBlank { "0" }
         val rows = root.rows()
         val id = rows.keys().asSequence().firstOrNull {
             val r = rows.getJSONObject(it)
             r.group() == current.group() && r.page() == page && r.field(AuthUserKey).ifBlank { "0" } == auth
         } ?: UUID.randomUUID().toString()
         val row = rows.optJSONObject(id) ?: JSONObject()
-        row.put("group", current.group()).put("avatar", account.thumbnailUrl)
-            .put(InnerTubeCookieKey.name, current.field(InnerTubeCookieKey))
-            .put(VisitorDataKey.name, current.field(VisitorDataKey))
-            .put(AuthUserKey.name, auth).put(PageIdKey.name, page).put(DataSyncIdKey.name, account.dataSyncId)
-            .put(AccountNameKey.name, account.name).put(AccountEmailKey.name, account.email ?: current.field(AccountEmailKey))
-            .put(AccountChannelHandleKey.name, account.handle)
+        if (row !== current) {
+            row.put("group", current.group())
+                .put(InnerTubeCookieKey.name, current.field(InnerTubeCookieKey))
+                .put(VisitorDataKey.name, current.field(VisitorDataKey))
+                .put(AuthUserKey.name, auth).put(PageIdKey.name, page)
+            account.dataSyncId?.takeIf { it.isNotBlank() }?.let { row.put(DataSyncIdKey.name, it) }
+        }
+        account.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { row.put("avatar", it) }
+        account.name.takeIf { it.isNotBlank() }?.let { row.put(AccountNameKey.name, it) }
+        account.handle?.takeIf { it.isNotBlank() }?.let { row.put(AccountChannelHandleKey.name, it) }
+        account.email?.takeIf { it.isNotBlank() }?.let { row.put(AccountEmailKey.name, it) }
+        if (row.field(AccountEmailKey).isBlank()) row.put(AccountEmailKey.name, current.field(AccountEmailKey))
         rows.put(id, row)
-        id
+        return id
     }
+
+    suspend fun discover(context: Context): List<CatalogAccount> = withContext(Dispatchers.IO) {
+        val initial = context.dataStore.data.first()
+        val cookie = initial[InnerTubeCookieKey]?.takeIf { it.isNotBlank() } ?: return@withContext emptyList()
+        val active = registry(initial).active()
+        val auth = initial[AuthUserKey]?.trim().orEmpty().ifBlank { "0" }
+        val page = extractBrandPageId(initial[PageIdKey], initial[DataSyncIdKey])
+        fun sameLogin(p: Preferences): Boolean =
+            p[InnerTubeCookieKey] == cookie && p[AuthUserKey] == initial[AuthUserKey] &&
+                p[PageIdKey] == initial[PageIdKey] && p[DataSyncIdKey] == initial[DataSyncIdKey] &&
+                registry(p).active() == active && !registry(p).has("pending") &&
+                CatalogBackend.cookie == cookie && (CatalogBackend.authUser ?: "0") == auth &&
+                CatalogBackend.pageId == page && p[OfflineModeKey] != true
+
+        if (kotlinx.coroutines.withTimeoutOrNull(10_000L) { CatalogBackend.isAvailable.first { it } } != true)
+            return@withContext emptyList()
+        val loginOwner = owner(initial[DataSyncIdKey])
+        val found = linkedMapOf<Pair<String, String?>, CatalogAccount>()
+        for (attempt in 0..1) {
+            if (attempt > 0) kotlinx.coroutines.delay(850)
+            if (!sameLogin(context.dataStore.data.first())) {
+                if (attempt == 0) continue
+                return@withContext emptyList()
+            }
+            val result = kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                CatalogBackend.accounts().getOrNull()
+            }.orEmpty()
+            for (candidate in result) {
+                val user = candidate.authUser?.trim()?.takeIf { it.isNotBlank() } ?: auth
+                if (user != auth || !user.all(Char::isDigit)) continue
+                val brand = extractBrandPageId(candidate.pageId, candidate.dataSyncId)
+                val candidateOwner = owner(candidate.dataSyncId)
+                if (loginOwner != null && candidateOwner != null && candidateOwner != loginOwner) continue
+                val identity = user to brand
+                if (candidate.selected || found[identity]?.selected != true)
+                    found[identity] = candidate.copy(authUser = user, pageId = brand)
+            }
+            if (found.keys.any { it.first == auth && it.second != null } &&
+                found.containsKey(auth to null)) break
+        }
+        if (found.isEmpty()) return@withContext emptyList()
+        var accepted = false
+        context.dataStore.edit { p ->
+            if (!sameLogin(p)) return@edit
+            val root = registry(p)
+            val current = snapshot(p, root)
+            for (channel in found.values) {
+                val id = upsertChannel(root, current, channel)
+                if (id == active) {
+                    for (field in listOf(AccountNameKey, AccountChannelHandleKey, AccountEmailKey)) {
+                        current.field(field).takeIf { it.isNotBlank() }?.let { p[field] = it }
+                    }
+                }
+            }
+            p[key] = root.toString()
+            accepted = true
+        }
+        if (accepted) found.values.toList() else emptyList()
+    }
+
+    // Only a compound sync ID establishes the owner. A page ID alone can be
+    // shared by managers signed in with different Google accounts.
+    private fun owner(sync: String?): String? =
+        sync?.substringAfter("||", "")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
 
     suspend fun add(context: Context, cookie: String, visitor: String?, sync: String?, page: String?, auth: String?) =
         stage(context) { root, _ ->
             val rows = root.rows()
-            val id = rows.keys().asSequence().firstOrNull {
+            val ids = rows.keys().asSequence().toList()
+            val ownerId = owner(sync)
+            val existingGroup = ownerId?.let { ownerKey ->
+                ids.firstOrNull { owner(rows.getJSONObject(it).field(DataSyncIdKey)) == ownerKey }
+                    ?.let { rows.getJSONObject(it).group() }
+            }
+            val id = ids.firstOrNull {
                 val r = rows.getJSONObject(it)
-                !sync.isNullOrBlank() && r.field(DataSyncIdKey) == sync && r.page() == page
+                r.page() == page && (
+                    (existingGroup != null && r.group() == existingGroup) ||
+                    (!sync.isNullOrBlank() && r.field(DataSyncIdKey) == sync && (page == null || ownerId != null)) ||
+                    (r.field(InnerTubeCookieKey) == cookie && r.field(AuthUserKey).ifBlank { "0" } == (auth ?: "0"))
+                )
             } ?: UUID.randomUUID().toString()
-            val row = rows.optJSONObject(id) ?: JSONObject().put("group", id)
+            val row = rows.optJSONObject(id) ?: JSONObject().put("group", existingGroup ?: id)
             row.put(InnerTubeCookieKey.name, cookie).put(VisitorDataKey.name, visitor)
                 .put(DataSyncIdKey.name, sync).put(PageIdKey.name, page).put(AuthUserKey.name, auth)
             rows.put(id, row)

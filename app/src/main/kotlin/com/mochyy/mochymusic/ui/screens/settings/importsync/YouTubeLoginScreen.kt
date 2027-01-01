@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -80,6 +81,7 @@ private const val READ_CONFIG_JS = """
       return null;
     };
     return {
+      loggedIn: get('LOGGED_IN'),
       visitorData: get('VISITOR_DATA'),
       dataSyncId: get('DATASYNC_ID'),
       delegatedSessionId: get('DELEGATED_SESSION_ID'),
@@ -99,6 +101,24 @@ fun YouTubeLoginWebContent(
     onUrlChange: (String) -> Unit = {},
     onLoadingChange: (Boolean) -> Unit = {},
 ) {
+    LoginBrowser(onSignedIn, onExit, modifier, onUrlChange, onLoadingChange, manual = false)
+}
+
+@Composable
+internal fun YouTubeChannelPicker(onSignedIn: (AccountInfo?) -> Unit, onExit: () -> Unit, modifier: Modifier) {
+    LoginBrowser(onSignedIn, onExit, modifier, {}, {}, manual = true)
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun LoginBrowser(
+    onSignedIn: (AccountInfo?) -> Unit,
+    onExit: () -> Unit,
+    modifier: Modifier,
+    onUrlChange: (String) -> Unit,
+    onLoadingChange: (Boolean) -> Unit,
+    manual: Boolean,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val currentOnSignedIn by rememberUpdatedState(onSignedIn)
@@ -108,23 +128,46 @@ fun YouTubeLoginWebContent(
     var saving by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
 
+    // The login sheet is disposed as soon as sign-in succeeds.
+    fun discoverChannels() {
+        val app = context.applicationContext as? com.mochyy.mochymusic.App ?: return
+        app.applicationScope.launch(Dispatchers.IO) {
+            try {
+                com.mochyy.mochymusic.importer.YouTubeSessions.discover(app)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Timber.w("YouTube channel refresh failed. Retry in the account switcher.")
+            }
+        }
+    }
+
     fun finishLogin(
         view: WebView,
         url: String,
     ) {
-        if (saving || finished) return
+        if (saving || finished || !isYouTubeMusicOrigin(view.url)) return
         val cm = CookieManager.getInstance()
         cm.flush()
         val cookie = cm.getCookie(url) ?: return
         if (!hasYouTubeAuthCookie(cookie)) return
         saving = true
         view.evaluateJavascript(READ_CONFIG_JS) { raw ->
+            if (!isYouTubeMusicOrigin(view.url) || view !== webView) {
+                saving = false
+                return@evaluateJavascript
+            }
             val config = runCatching { JSONObject(raw) }.getOrNull()
             val visitorData = config?.optString("visitorData")?.trim()?.takeIf { it.isNotBlank() && it != "null" }
             val rawDataSyncId = config?.optString("dataSyncId")?.trim()?.takeIf { it.isNotBlank() && it != "null" }
             val explicitPageId = config?.optString("delegatedSessionId")?.trim()?.takeIf { it.isNotBlank() && it != "null" }
             val authUser = config?.optString("sessionIndex")?.trim()?.takeIf { it.isNotBlank() && it.all(Char::isDigit) }
             val pageId = extractBrandPageId(explicitPageId, rawDataSyncId)
+            if (manual && (config?.optString("loggedIn") != "true" || (rawDataSyncId == null && pageId == null))) {
+                saving = false
+                Toast.makeText(context, R.string.yt_login_failed, Toast.LENGTH_SHORT).show()
+                return@evaluateJavascript
+            }
             val normalizedDataSyncId = pageId ?: normalizeDataSyncId(rawDataSyncId)
             scope.launch(Dispatchers.IO) {
                 try {
@@ -135,6 +178,7 @@ fun YouTubeLoginWebContent(
                         com.mochyy.mochymusic.importer.YouTubeSessions.add(context, cookie, visitorData, rawDataSyncId, pageId, authUser)
                         val added = CatalogBackend.accountInfo().getOrNull()
                         if (added != null) com.mochyy.mochymusic.importer.YouTubeSessions.describe(context, cookie, added)
+                        discoverChannels()
                         withContext(Dispatchers.Main) {
                             finished = true
                             currentOnSignedIn(added)
@@ -163,6 +207,7 @@ fun YouTubeLoginWebContent(
                         settings[AccountChannelHandleKey] = info?.channelHandle.orEmpty()
                     }
                     withContext(Dispatchers.Main) {
+                        discoverChannels()
                         // Session cookies are now encrypted in DataStore; purge live Google cookies from global WebView storage
                         clearWebSession(YOUTUBE_SESSION_ORIGINS)
                         finished = true
@@ -186,6 +231,10 @@ fun YouTubeLoginWebContent(
 
     DisposableEffect(Unit) {
         onDispose {
+            if (manual && !finished) {
+                val app = context.applicationContext as? com.mochyy.mochymusic.App
+                app?.applicationScope?.launch(Dispatchers.Main.immediate) { clearWebSession(YOUTUBE_SESSION_ORIGINS) }
+            }
             webView?.apply {
                 stopLoading()
                 destroy()
@@ -196,7 +245,7 @@ fun YouTubeLoginWebContent(
 
     Box(modifier = modifier) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(if (manual) Modifier.padding(bottom = 64.dp) else Modifier),
             factory = { ctx ->
                 WebView(ctx).apply {
                     // see CaptureWebContent: wrap_content makes chromium lay pages out at zero height
@@ -248,7 +297,7 @@ fun YouTubeLoginWebContent(
                             ) {
                                 currentOnLoadingChange(false)
                                 url?.let(currentOnUrlChange)
-                                if (url != null && isYouTubeMusicOrigin(url)) finishLogin(view, url)
+                                if (!manual && url != null && isYouTubeMusicOrigin(url)) finishLogin(view, url)
                             }
                         }
                     loadUrl(LOGIN_URL)
@@ -256,6 +305,19 @@ fun YouTubeLoginWebContent(
                 }
             },
         )
+        if (manual && !saving) {
+            androidx.compose.material3.Button(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
+                onClick = {
+                    val view = webView
+                    val url = view?.url
+                    if (view != null && url != null && isYouTubeMusicOrigin(url) &&
+                        hasYouTubeAuthCookie(CookieManager.getInstance().getCookie(url).orEmpty())
+                    ) finishLogin(view, url)
+                    else Toast.makeText(context, R.string.yt_login_failed, Toast.LENGTH_SHORT).show()
+                },
+            ) { androidx.compose.material3.Text("Use selected channel") }
+        }
         if (saving) {
             Box(
                 contentAlignment = Alignment.Center,
